@@ -1,0 +1,75 @@
+name: Transient Workflow Recovery
+
+on:
+  workflow_run:
+    workflows:
+      - Reaper CI
+      - Reaper Native C
+      - Reaper Desktop Build
+      - NOO TAH Node.js compatibility
+      - CodeQL
+      - Architecture Contract
+      - Beelzebul security gate
+      - Prose quality
+      - System capability profile
+      - Quality, Repeatability and Native Contract
+      - GUI neuro-profile
+      - README live desktop screenshot
+      - Pull Request Preflight
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: transient-workflow-recovery-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry-transient-failure:
+    name: Retry only a transient infrastructure failure
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      (github.event.workflow_run.event == 'pull_request' ||
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Classify the failed job logs
+        id: classify
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          logs="$(gh run view "${RUN_ID}" --log-failed 2>&1 || true)"
+          if [[ -z "${logs}" ]]; then
+            echo "retry=false" >> "${GITHUB_OUTPUT}"
+            echo "No failure logs were available; leave the run unchanged."
+            exit 0
+          fi
+
+          transient_pattern='ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|connection reset by peer|TLS handshake timeout|HTTP (429|5[0-9]{2})|rate limit exceeded|Too Many Requests|Service Unavailable|Bad Gateway|Gateway Timeout|The hosted runner lost communication|Runner communication error|timed out waiting for a response|Operation timed out'
+
+          if printf '%s\n' "${logs}" | grep -Eiq "${transient_pattern}"; then
+            echo "retry=true" >> "${GITHUB_OUTPUT}"
+            echo "Transient infrastructure signature detected."
+          else
+            echo "retry=false" >> "${GITHUB_OUTPUT}"
+            echo "No known transient infrastructure signature found. Do not retry deterministic failures."
+          fi
+
+      - name: Re-run failed jobs once
+        if: steps.classify.outputs.retry == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run rerun "${RUN_ID}" --failed
