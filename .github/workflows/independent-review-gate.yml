@@ -1,0 +1,58 @@
+name: Independent Review Gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: write
+
+concurrency:
+  group: pno-independent-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  independent-review:
+    name: Evaluate independent review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: write
+    steps:
+      - name: Check out the exact policy revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check whether the base branch contains the trusted PNO evaluator
+        id: pno-baseline
+        run: |
+          if test -s .github/scripts/pno-independent-review.mjs && test -s independent-review-policy.v1.json; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::PNO bootstrap change: the trusted evaluator is not yet present in the base branch. No PNO approval is issued."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test the PNO evaluator
+        if: steps.pno-baseline.outputs.available == 'true'
+        run: node --test .github/scripts/pno-independent-review.test.mjs
+      - name: Evaluate independent approvals for the current head SHA
+        if: steps.pno-baseline.outputs.available == 'true'
+        run: node .github/scripts/pno-independent-review.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PNO_BASE_SHA: ${{ github.event.pull_request.base.sha }}
