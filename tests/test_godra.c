@@ -114,9 +114,9 @@ static int test_reports_line_and_column(void)
 static int test_gdx_round_trip(void)
 {
     static const char source[] =
-        "section bridge.test\n"
-        "$value := 7 * 6\n"
-        "check value == 42\n";
+        "§ bridge.test\n"
+        "¤ λ := 7 · 6\n"
+        "⊢ λ ≡ 42\n";
     unsigned char exchange[1024];
     char decoded[1024];
     size_t written = 0u;
