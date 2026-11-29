@@ -727,6 +727,8 @@ static int parse_assertion(Parser *parser)
     return parse_expression(parser, 1);
 }
 
+static int parse_statement(Parser *parser);
+
 static int parse_block(Parser *parser)
 {
     if (!enter_depth(parser)) return 0;
