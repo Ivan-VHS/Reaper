@@ -79,6 +79,28 @@ async function api(repository, token, path, method, body) {
   return data;
 }
 
+async function disableAutoMerge(token, pullRequestNodeId) {
+  const response = await fetch("https://api.github.com/graphql", {
+    method: "POST",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: "Bearer " + token,
+      "X-GitHub-Api-Version": API_VERSION,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      query: "mutation($pullRequestId: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId }) { pullRequest { id } } }",
+      variables: { pullRequestId: pullRequestNodeId }
+    })
+  });
+  const text = await response.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
+  if (!response.ok || (data.errors && data.errors.length)) {
+    throw new Error("could not disable native auto-merge after PNO rejection: " + (data.errors?.[0]?.message || data.message || response.status));
+  }
+}
+
 async function listAll(repository, token, path) {
   const result = [];
   for (let page = 1; page <= 20; page++) {
@@ -128,12 +150,19 @@ async function main() {
   const required = high ? policy.high_assurance.required_approvals : policy.default_required_approvals;
   const authors = commits.flatMap((x) => [x.author && x.author.login, x.committer && x.committer.login]).filter(Boolean);
   const result = evaluateReviews({ reviews, pullRequestAuthor: pr.user && pr.user.login, headSha, commitAuthors: authors, requiredApprovals: required, requirePassedVerification: high && policy.high_assurance.require_passed_verification });
+  let autoMergeState = "not enabled";
+  if (!result.approved && pr.auto_merge) {
+    if (!pr.node_id) throw new Error("PNO rejected the review but the PR has no GraphQL node ID for disabling auto-merge");
+    await disableAutoMerge(token, pr.node_id);
+    autoMergeState = "disabled after failed re-evaluation";
+  }
   const lines = [
     "Repository: " + repository, "Pull request: #" + prNumber, "Head SHA: " + headSha,
     "Classification: " + (high ? "high-assurance" : "standard"),
     "Required independent approvals: " + required, "Eligible approvals: " + result.eligible.length,
     "Independent verification passed: " + (result.hasPassed ? "yes" : "no"),
-    "Decision: " + (result.approved ? "requirements satisfied" : "BLOCKED: " + result.reasons.join("; "))
+    "Decision: " + (result.approved ? "requirements satisfied" : "BLOCKED: " + result.reasons.join("; ")),
+    "Native auto-merge: " + autoMergeState
   ];
   const details = [
     "This check validates GitHub review identity, current-head binding, contributor separation and declared attestation structure.",
