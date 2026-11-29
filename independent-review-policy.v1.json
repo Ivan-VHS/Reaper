@@ -1,0 +1,27 @@
+{
+  "schema": "pno.independent-review-policy.v1",
+  "policy_version": "1.0.0",
+  "project": {
+    "repository": "Ivan-VHS/Reaper",
+    "name": "Reaper",
+    "domain": "Programming language, compiler, runtime and native ABI"
+  },
+  "default_required_approvals": 1,
+  "high_assurance": {
+    "required_approvals": 2,
+    "require_passed_verification": true,
+    "path_prefixes": [
+      "language/",
+      "src/",
+      "include/",
+      "stdlib/",
+      "reaper/",
+      "security/",
+      ".github/workflows/"
+    ],
+    "exact_paths": [
+      "LANGUAGE.md",
+      "project-contract.json"
+    ]
+  }
+}
