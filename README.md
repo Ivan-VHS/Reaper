@@ -1,18 +1,15 @@
 # Reaper
 
 
-## 🧸 Детский отдел
+## 🧸 Kids’ Corner
 
-**Что это?** Reaper — язык программирования: ты записываешь точные команды, а инструменты Reaper проверяют их или выполняют.
+**What is this?** Reaper is a programming language: you write clear instructions, and its tools check or run them.
 
-**Как начать?** Начни с раздела **Quick start** выше. Сейчас основная эталонная среда работает на Python; ветка нативной реализации на C17 пока частичная и экспериментальная.
+**How do I use it?** Start with **Quick start** above. The current reference runtime is Python; the native C17 track is still partial and experimental.
 
-**Важно помнить:** Запланированная возможность ещё не обязательно готова. Нативный компилятор пока не равен по возможностям эталонной среде — проверяй статус каждой функции.
+**Remember:** A planned feature is not automatically ready. The native compiler is not yet equal to the reference runtime, so check the status before relying on a feature.
 
-**Маленький словарик:** компилятор — переводчик программы; парсер — проверяющий грамматику; runtime — механизм, который выполняет инструкции.
-
-
-Reaper is a systems-programming language and local development workbench for compiler tooling, embedded software and hardware-adjacent programs.
+**Little dictionary:** compiler = a translator; parser = a grammar checker; runtime = the engine that follows the instructions.
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
