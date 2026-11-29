@@ -1,5 +1,17 @@
 # Reaper documentation
 
+
+## 🧸 Kids’ Corner
+
+**What is this?** This is the map of Reaper’s documentation. It points to explanations of the language, tools and their limits.
+
+**How do I use it?** Choose one topic and open its page. For your first steps, return to the main README and its Quick start section.
+
+**Remember:** A list of documents is a map, not a promise that every described feature is already implemented.
+
+**Little dictionary:** documentation = the project’s guide; index = a table of contents; limit = a boundary.
+
+
 Start with the [project README](../README.md) for installation, first commands and current implementation status. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
 
 ## Key pages
