@@ -77,7 +77,7 @@ static void test_most_operator_family(void)
 
 static void test_nested_brackets_precede_catalogue_operators(void)
 {
-    const char *source = "emit [[\\\"value\\\"]][0][0]\\n";
+    const char *source = "emit [["value"]][0][0]\n";
     ReaperTokenArray tokens = {0};
     ReaperLexError error = {{0}, 0u, 0u};
     size_t open_brackets = 0u;
