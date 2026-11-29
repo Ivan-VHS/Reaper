@@ -209,7 +209,7 @@ class Lexer:
     def _operator_or_punctuation(self) -> None:
         start_line, start_column = self.line, self.column
         triplet = self.source[self.index:self.index + 3]
-        if token_is_reserved(triplet):
+        if triplet and triplet[0] not in "()[]{}," and token_is_reserved(triplet):
             for _ in range(3):
                 self._advance()
             self._append_token(Token("CATALOG_OPERATOR", triplet, start_line, start_column))
