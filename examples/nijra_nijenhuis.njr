@@ -1,0 +1,7 @@
+§ nijenhuis.geometry
+¤ M : SmoothManifold := manifold(4)
+¤ N : End(T(M)) := op⟦X ↦ A · X⟧
+⊢ torsion(N) ≡ 0
+¤ P(λ) := N − λ · I
+¤ Ldot := comm(P(λ), L)
+⊢ compatible(P, π)
