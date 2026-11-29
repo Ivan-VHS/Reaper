@@ -1,4 +1,4 @@
-#include "nijra.h"
+#include "reaper/nijra.h"
 
 #include <assert.h>
 #include <stdio.h>
