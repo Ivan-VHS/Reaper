@@ -1,5 +1,17 @@
 # Six Reaper applications for DAK
 
+
+## 🧸 Kids’ Corner
+
+**What is this?** This folder contains six separate starter projects for Reaper-based applications. Think of them as six workbenches, each for a different job.
+
+**How do I use it?** Choose one application from the table, open its own folder, and read its README before trying anything.
+
+**Remember:** A starter project is not automatically a finished, installable app. Check each app’s own status and instructions.
+
+**Little dictionary:** application = a tool for one job; starter = a beginning; status = what is ready today.
+
+
 Six independent Reaper-language application foundations live here:
 
 | Product | Responsibility |
