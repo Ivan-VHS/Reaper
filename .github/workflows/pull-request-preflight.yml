@@ -1,0 +1,79 @@
+name: Pull Request Preflight
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pull-request-preflight-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preflight:
+    name: Pull Request Preflight
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out the exact pull request head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify current PR metadata and mergeability
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ready=false
+          for attempt in 1 2 3 4 5 6; do
+            pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+            head_sha="$(jq -r '.head.sha' <<< "${pr}")"
+            head_repo="$(jq -r '.head.repo.full_name // ""' <<< "${pr}")"
+            base_ref="$(jq -r '.base.ref' <<< "${pr}")"
+            draft="$(jq -r '.draft' <<< "${pr}")"
+            mergeable="$(jq -r '.mergeable // "unknown"' <<< "${pr}")"
+
+            if [[ "${head_sha}" != "${EXPECTED_HEAD_SHA}" || "${head_repo}" != "${GITHUB_REPOSITORY}" || "${base_ref}" != "main" || "${draft}" != "false" ]]; then
+              echo "::error::Pull request identity, base branch, draft state or head SHA changed."
+              exit 1
+            fi
+
+            if [[ "${mergeable}" == "true" ]]; then
+              ready=true
+              break
+            fi
+            if [[ "${mergeable}" == "false" ]]; then
+              echo "::error::GitHub reports a merge conflict."
+              exit 1
+            fi
+
+            echo "GitHub is still calculating mergeability (attempt ${attempt}/6)."
+            sleep 5
+          done
+
+          if [[ "${ready}" != "true" ]]; then
+            echo "::error::GitHub did not confirm mergeability."
+            exit 1
+          fi
+
+      - name: Check whitespace and patch integrity
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "${BASE_REF}"
+          git diff --check "origin/${BASE_REF}...HEAD"
+          git diff --stat "origin/${BASE_REF}...HEAD"
