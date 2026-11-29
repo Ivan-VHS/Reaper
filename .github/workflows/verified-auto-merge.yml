@@ -4,6 +4,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
   workflow_dispatch:
 
 permissions:
@@ -78,6 +80,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      checks: write
     steps:
       - name: Confirm validated PR head is unchanged
         env:
@@ -91,6 +94,30 @@ jobs:
             echo "Auto-merge blocked: PR head changed while validation was running."
             exit 1
           fi
+      - name: Check out trusted PNO evaluator from the base revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .pno-trusted
+          persist-credentials: false
+      - name: Set up Node.js for PNO
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Require independent approval for the current head
+        working-directory: .pno-trusted
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PNO_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          test -s .github/scripts/pno-independent-review.mjs
+          node --test .github/scripts/pno-independent-review.test.mjs
+          node .github/scripts/pno-independent-review.mjs
+
       - name: Enable squash auto-merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
