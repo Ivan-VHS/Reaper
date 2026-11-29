@@ -17,11 +17,14 @@
       "stdlib/",
       "reaper/",
       "security/",
-      ".github/workflows/"
+      ".github/workflows/",
+      ".github/scripts/"
     ],
     "exact_paths": [
       "LANGUAGE.md",
-      "project-contract.json"
+      "project-contract.json",
+      "independent-review-policy.v1.json",
+      "schemas/independent-review-policy.v1.schema.json"
     ]
   }
 }
