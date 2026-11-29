@@ -65,7 +65,7 @@ The initial standard library should keep the constructor set small. Aliases are 
 - `capture_span(result, name)` — retrieve the source span of a capture.
 - `capture_list(result, name)` — retrieve values produced by `capture_each`.
 
-All functions return explicit typed results. The normative shape is `Result<Option<PatternMatch>, PatternError>` for one-match operations and `Result<List<PatternMatch>, PatternError>` for scans. Transformation functions return `Result<Text, PatternError>`. A missing capture, invalid pattern, exhausted quota or invalid replacement is not silently converted to empty text.
+All functions return explicit typed results. The normative shape is `Result<Option<PatternMatch>, PatternError>` for one-match operations and `Result<List<PatternMatch>, PatternError>` for scans. Transformation functions return `Result<Text, PatternError>`. A replacement is either literal `Text` or a pure `craft` callback from one completed `PatternMatch` to `Text`; the callback runs only after a complete match has been selected and consumes the normal instruction budget. A missing capture, invalid pattern, exhausted quota or invalid replacement is not silently converted to empty text.
 
 ### 3.2 Example: SNOBOL-style decomposition, Reaper semantics
 
@@ -99,7 +99,10 @@ This is a design example. `sequence`, `capture`, `full_match_text` and the other
 
 ```reaper
 make token_pattern := choice(
-    capture("keyword", literal("when")),
+    capture("keyword", sequence(
+        literal("when"),
+        lookahead(choice(any_of(" \t\n"), end()))
+    )),
     capture("identifier", sequence(
         span("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_"),
         repeat(any_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789"), 0, 63)
@@ -208,15 +211,19 @@ For parsers that require many states, a later state-machine abstraction may prov
 
 Reserve a dedicated diagnostic family before implementation:
 
-- `RPR-PAT-001` — invalid pattern constructor or argument;
-- `RPR-PAT-002` — invalid or duplicate capture declaration;
-- `RPR-PAT-003` — incompatible capture layout across alternatives;
-- `RPR-PAT-004` — invalid repetition bounds or zero-progress repetition;
-- `RPR-PAT-005` — unsupported pattern feature;
-- `RPR-PAT-006` — pattern or subject limit exceeded;
-- `RPR-PAT-007` — invalid Unicode/byte boundary;
-- `RPR-PAT-008` — invalid replacement or missing capture;
-- `RPR-TBL-001` — table capacity or key contract violation.
+Proposed IDs in the existing Reaper diagnostic family (not registered or active yet):
+
+- `RPR-E0200` — invalid pattern constructor or argument;
+- `RPR-E0201` — invalid or duplicate capture declaration;
+- `RPR-E0202` — incompatible capture layout across alternatives;
+- `RPR-E0203` — invalid repetition bounds or zero-progress repetition;
+- `RPR-E0204` — unsupported pattern feature;
+- `RPR-E0205` — pattern, subject, scan or capture quota exceeded;
+- `RPR-E0206` — invalid Unicode/byte boundary;
+- `RPR-E0207` — invalid replacement or missing capture;
+- `RPR-E0210` — table capacity, key or value contract violation.
+
+Registration in `docs/errors/DIAGNOSTICS.md`, CLI explanation support and LSP publication are implementation gates. These proposed IDs must not be emitted by current builds.
 
 Diagnostics must preserve file, line, column, source span and related capture/constructor locations. Error wording is stable enough for tests, but tools should key off diagnostic IDs rather than parsing prose.
 
