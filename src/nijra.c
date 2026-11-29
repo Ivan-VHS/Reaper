@@ -396,7 +396,7 @@ static int parser_fail(Parser *parser, const char *code, const char *message)
 
 static int enter_depth(Parser *parser)
 {
-    if (parser->depth >= NIJRA_MAX_NESTING) {
+    if (parser->depth >= NIJRA_MAX_PARSER_FRAMES) {
         return parser_fail(parser, "NJR-E008", "parser nesting limit exceeded");
     }
     ++parser->depth;
