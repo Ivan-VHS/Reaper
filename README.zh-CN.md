@@ -10,6 +10,10 @@ Reaper 是一款面向编译器工具、嵌入式软件和硬件相关程序的�
 
 **状态：**已提供 Python 参考运行时、CLI/REPL、Windows Studio 基础、stdio LSP/DAP 服务及部分原生 C17 路线。原生编译器功能对等和特权硬件服务尚未完成。
 
+## HARVEST 创意与研究框架包
+
+HARVEST 为 Reaper 提供 16 个版本化能力模块，涵盖语音特征配置、创作周期、时间线、语言指标、冲突记录、文化背景、证据追踪、音频注释、韵律与押韵指标、专辑结构以及协作与影响关系图。共享核心模块提供契约验证、诊断、快照存储、事务状态转换和同步依赖 DAG。详见 [HARVEST Reaper 集成说明](docs/HARVEST_REAPER_INTEGRATION.md)。在运行时与 CI 证据确认符合性之前，该软件包仍标记为 `authored_unverified`。
+
 ## 组件
 
 - Reaper 源语言、词法/语法分析器、参考运行时和诊断。
