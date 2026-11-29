@@ -380,6 +380,11 @@ static int one_op(char character)
     return strchr("+-*/%<>(){}[],=:;.!?@|~&^", character) != NULL;
 }
 
+static int starts_structural_punctuation(char character)
+{
+    return strchr("()[]{},", character) != NULL;
+}
+
 static int is_pair_operator(const char *source)
 {
     static const char *const operators[] = {
@@ -695,7 +700,8 @@ int reaper_lex(
                 '\0'
             };
 
-            if (reaper_token_catalog_lookup(candidate) != NULL) {
+            if (!starts_structural_punctuation(cursor[0]) &&
+                reaper_token_catalog_lookup(candidate) != NULL) {
                 if (!append_token(
                         out,
                         REAPER_TOK_CATALOG_OPERATOR,
