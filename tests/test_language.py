@@ -191,6 +191,9 @@ class RuntimeTests(unittest.TestCase):
     def test_indexing(self) -> None:
         self.assertEqual(self.capture("make xs := [10, 20]\nemit xs[1]"), ["20"])
 
+    def test_nested_bracket_closers_are_not_catalogue_operators(self) -> None:
+        self.assertEqual(self.capture('emit [["value"]][0][0]'), ["value"])
+
     def test_division_by_zero_has_location(self) -> None:
         with self.assertRaisesRegex(ReaperRuntimeError, "division by zero"):
             self.capture("emit 4 / 0")
