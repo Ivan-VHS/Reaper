@@ -98,7 +98,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          REQUIRED_WORKFLOWS: '["Reaper CI","Architecture Contract","Beelzebul security gate","Prose quality","System capability profile","Reaper Native C","CodeQL","Quality, Repeatability and Native Contract","NOO TAH Node.js compatibility"]'
+          REQUIRED_WORKFLOWS: '["Reaper CI","Architecture Contract","Beelzebul security gate","Prose quality","System capability profile","Reaper Native C","CodeQL","Quality, Repeatability and Native Contract","NOO TAH Node.js compatibility","Reaper Desktop Build","GUI neuro-profile","README live desktop screenshot"]'
         shell: bash
         run: |
           set -euo pipefail
