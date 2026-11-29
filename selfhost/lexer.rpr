@@ -26,10 +26,6 @@ craft is_ascii_digit(char) {
     yield char >= "0" and char <= "9"
 }
 
-craft is_identifier_continue(char) {
-    yield is_ascii_letter(char) or is_ascii_digit(char) or char == "_"
-}
-
 craft keyword_kind(word) {
     when word == "make" or word == "пусть" { yield "MAKE" }
     when word == "vary" or word == "переменная" { yield "VARY" }
@@ -152,7 +148,7 @@ craft tokenize(source) {
 
     craft scan_operator(start_line, start_column) {
         make triplet := current(0) ++ current(1) ++ current(2)
-        when token_is_reserved(triplet) {
+        when char != "[" and char != "]" and char != "(" and char != ")" and char != "{" and char != "}" and char != "," and token_is_reserved(triplet) {
             make ignored_first := advance()
             make ignored_second := advance()
             make ignored_third := advance()
