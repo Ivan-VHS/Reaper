@@ -17,6 +17,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  candidate-validation:
+    name: Validate proposed PNO verifier without credentials
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the proposed verifier
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: .pno-candidate
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check verifier syntax
+        run: node --check .pno-candidate/.github/scripts/pno-independent-review.mjs
+      - name: Run unit tests without approval credentials
+        run: node --test .pno-candidate/.github/scripts/pno-independent-review.test.mjs
+
   independent-review:
     name: Evaluate independent review
     runs-on: ubuntu-latest
