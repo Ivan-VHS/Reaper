@@ -65,6 +65,7 @@ export craft workframe_catalog() {
         ["workframe.cross-frame.v1", "кроссфрейм", "bridge"],
         ["workframe.frame-package-reuse.v1", "фреймпакет", "package-reuse"],
         ["workframe.framework-layer.v1", "фреймворк-слой", "layer"],
+        ["workframe.frame-link.v1", "фреймолинк", "link"],
         ["workframe.frame-matrix.v1", "фреймоматрица", "matrix"],
         ["workframe.framework-module.v1", "фреймворк-модуль", "module"],
         ["workframe.work-system.v1", "воркосистема", "system"]
