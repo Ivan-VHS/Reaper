@@ -37,9 +37,9 @@ python -m reaper program.rpr --native program
 Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. The Python runtime remains authoritative for those constructs. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
 
 
-## Nijra — operator-geometry notation
+## GodRa — operator-geometry notation
 
-Reaper also provides the experimental Nijra front-end for compact mathematical models and explicit proof obligations. Nijra uses the .njr extension and does not change the existing .rpr grammar.
+Reaper also provides the experimental GodRa front-end for compact mathematical models and explicit proof obligations. GodRa uses the .gdr extension and does not change the existing .rpr grammar.
 
     § nijenhuis.geometry
     ¤ N : End(T(M)) := op⟦X ↦ A · X⟧
@@ -54,6 +54,6 @@ The ASCII spelling is accepted by the same grammar:
 
 Run the native syntax checker with:
 
-    reaper-nijra examples/nijra_nijenhuis.njr
+    reaper-godra examples/godra_nijenhuis.gdr
 
-The v0.1 checker validates syntax and bounded source structure only. It does not execute programs, lower Nijra into Reaper IR, or prove torsion/Poisson/Lax identities. See docs/NIJRA_LANGUAGE_SPEC.md for the grammar, limits, operator precedence and staged mathematical semantics.
+The v0.1 checker validates syntax and bounded source structure only. It does not execute programs, lower GodRa into Reaper IR, or prove torsion/Poisson/Lax identities. See docs/GODRA_LANGUAGE_SPEC.md for the grammar, limits, operator precedence and staged mathematical semantics.
