@@ -185,7 +185,7 @@ The target matrix is Windows x64/ARM64, Linux x64/ARM64 and macOS x64/ARM64, usi
 - This specification owns grammar, aliases, precedence, diagnostics and source limits.
 - The same conformance corpus must pass in both projects.
 - Feature negotiation is explicit. Unsupported required features are rejected, never silently erased.
-- Source spans are byte offsets plus one-based line and Unicode code-point columns. Wire offsets are unsigned 32-bit byte offsets.
+- The lexer retains token source-byte slices and one-based line/Unicode-code-point positions; public diagnostics report line and column. A future typed GodRa IR will formalize explicit byte-offset source spans. GDX payload length is an unsigned 32-bit byte count.
 - Identifiers compare by exact UTF-8 byte sequence in v0.1. No locale-sensitive case folding or implicit Unicode normalization occurs.
 - GDX carries validated source, not a claimed proof or a pre-verified AST.
 - This milestone establishes source-level interoperability and deterministic validation. Full GodRa IR lowering and semantic kernel adapters are follow-on work and are not claimed as complete.
