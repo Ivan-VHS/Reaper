@@ -129,7 +129,7 @@ while IFS= read -r encoded_pr; do
   missing_workflows=""
   while IFS= read -r required_workflow; do
     [[ -z "$required_workflow" ]] && continue
-    success_count="$(jq -r --arg name "$required_workflow" '[.[] | select(.name == $name and .event == "pull_request" and .status == "completed" and .conclusion == "success")] | length' <<< "$runs")"
+    success_count="$(jq -r --arg name "$required_workflow" '[.[] | select(.name == $name and (.event == "pull_request" or .event == "push") and .status == "completed" and .conclusion == "success")] | length' <<< "$runs")"
     if [[ "$success_count" -eq 0 ]]; then
       if [[ -n "$missing_workflows" ]]; then missing_workflows="$missing_workflows, "; fi
       missing_workflows="$missing_workflows$required_workflow"
