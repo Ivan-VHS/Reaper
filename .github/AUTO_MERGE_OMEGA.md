@@ -10,7 +10,7 @@ A PR is eligible only when all of these conditions hold:
 - GitHub confirms that the exact current head is mergeable and has no conflicts or unresolved base-branch divergence.
 - Every Actions workflow run on the exact head SHA is complete and successful. A whole workflow skipped by its own path filter is tolerated only when it is not on the required-workflow list.
 - Every commit check-run and commit status on that SHA is complete and successful.
-- Every repository-specific required workflow listed in `auto-merge-omega-policy.v1.json` has a successful `pull_request` run for that exact head.
+- Every repository-specific required workflow listed in `auto-merge-omega-policy.v1.json` has a successful `pull_request` or `push` run for that exact head. Path-filtered workflows are mandatory whenever they are triggered; workflows that are not triggered by the changed paths are not falsely treated as failed.
 - A non-author human reviewer, not a bot, approved the exact current head SHA.
 - No latest human review is `CHANGES_REQUESTED`.
 - All review threads are resolved.
