@@ -51,6 +51,26 @@ review_state() {
       elif any($latest[]; .login != $author and .state == "APPROVED" and .commit_id == $sha) then "approved"
       else "missing-current-head-human-approval" end
   ' <<< "$reviews_json"
+
+}
+
+get_unresolved_review_threads() {
+  local cursor="" unresolved=0 page has_next page_unresolved
+  while true; do
+    if [[ -n "$cursor" ]]; then
+      page="$(gh api graphql -f query="$THREADS_QUERY" -F owner="$REPO_OWNER" -F name="$REPO_NAME" -F number="$PR_NUMBER" -F cursor="$cursor")" || return 1
+    else
+      page="$(gh api graphql -f query="$THREADS_QUERY" -F owner="$REPO_OWNER" -F name="$REPO_NAME" -F number="$PR_NUMBER")" || return 1
+    fi
+    jq -e '.data.repository.pullRequest.reviewThreads' >/dev/null <<< "$page" || return 1
+    page_unresolved="$(jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false)] | length' <<< "$page")" || return 1
+    unresolved=$((unresolved + page_unresolved))
+    has_next="$(jq -r '.data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage' <<< "$page")" || return 1
+    if [[ "$has_next" != "true" ]]; then break; fi
+    cursor="$(jq -r '.data.repository.pullRequest.reviewThreads.pageInfo.endCursor' <<< "$page")" || return 1
+    if [[ -z "$cursor" || "$cursor" == "null" ]]; then return 1; fi
+  done
+  printf '%s' "$unresolved"
 }
 
 prs="$(gh api --paginate --jq '.[] | @base64' "repos/$REPOSITORY/pulls?state=open&base=$BASE_BRANCH&per_page=100")"
@@ -182,31 +202,8 @@ while IFS= read -r encoded_pr; do
 
   REPO_OWNER="$(printf '%s' "$REPOSITORY" | cut -d/ -f1)"
   REPO_NAME="$(printf '%s' "$REPOSITORY" | cut -d/ -f2)"
-  cursor=""
-  unresolved=0
-  while true; do
-    if [[ -n "$cursor" ]]; then
-      page="$(gh api graphql -f query="$THREADS_QUERY" -F owner="$REPO_OWNER" -F name="$REPO_NAME" -F number="$PR_NUMBER" -F cursor="$cursor")"
-    else
-      page="$(gh api graphql -f query="$THREADS_QUERY" -F owner="$REPO_OWNER" -F name="$REPO_NAME" -F number="$PR_NUMBER")"
-    fi
-    if ! jq -e '.data.repository.pullRequest.reviewThreads' >/dev/null <<< "$page"; then
-      block_pr "review-thread state could not be read; refusing to merge"
-      unresolved=-1
-      break
-    fi
-    page_unresolved="$(jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false)] | length' <<< "$page")"
-    unresolved=$((unresolved + page_unresolved))
-    has_next="$(jq -r '.data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage' <<< "$page")"
-    if [[ "$has_next" != "true" ]]; then break; fi
-    cursor="$(jq -r '.data.repository.pullRequest.reviewThreads.pageInfo.endCursor' <<< "$page")"
-    if [[ -z "$cursor" || "$cursor" == "null" ]]; then
-      block_pr "review-thread pagination failed; refusing to merge"
-      unresolved=-1
-      break
-    fi
-  done
-  if [[ "$unresolved" -lt 0 ]]; then
+  if ! unresolved="$(get_unresolved_review_threads)"; then
+    block_pr "review-thread state could not be read; refusing to merge"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
@@ -223,12 +220,16 @@ while IFS= read -r encoded_pr; do
   final_mergeable="$(jq -r '.mergeable // "unknown"' <<< "$final_pr")"
   final_mergeable_state="$(jq -r '.mergeable_state // "unknown"' <<< "$final_pr")"
   final_merged="$(jq -r '.merged // false' <<< "$final_pr")"
+  final_state="$(jq -r '.state // ""' <<< "$final_pr")"
+  final_base="$(jq -r '.base.ref // ""' <<< "$final_pr")"
+  final_repo="$(jq -r '.head.repo.full_name // ""' <<< "$final_pr")"
+  final_draft="$(jq -r '.draft // true' <<< "$final_pr")"
   if [[ "$final_merged" == "true" ]]; then
     echo "PR was merged while verification was running."
     echo "::endgroup::"
     continue
   fi
-  if [[ "$final_head" != "$HEAD_SHA" || "$final_mergeable" != "true" || "$final_mergeable_state" == "dirty" || "$final_mergeable_state" == "behind" || "$final_mergeable_state" == "unknown" || "$final_mergeable_state" == "blocked" ]]; then
+  if [[ "$final_state" != "open" || "$final_base" != "$BASE_BRANCH" || "$final_repo" != "$REPOSITORY" || "$final_draft" != "false" || "$final_head" != "$HEAD_SHA" || "$final_mergeable" != "true" || "$final_mergeable_state" == "dirty" || "$final_mergeable_state" == "behind" || "$final_mergeable_state" == "unknown" || "$final_mergeable_state" == "blocked" ]]; then
     block_pr "the final head-SHA or mergeability recheck failed"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
@@ -238,6 +239,19 @@ while IFS= read -r encoded_pr; do
   final_review_state="$(review_state "$final_reviews" "$PR_AUTHOR" "$HEAD_SHA")"
   if [[ "$final_review_state" != "approved" ]]; then
     block_pr "the final independent-review recheck failed: $final_review_state"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  fi
+
+  if ! final_unresolved="$(get_unresolved_review_threads)"; then
+    block_pr "final review-thread state could not be read; refusing to merge"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  fi
+  if [[ "$final_unresolved" -gt 0 ]]; then
+    block_pr "$final_unresolved unresolved review thread(s) remain at final recheck"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
