@@ -46,7 +46,7 @@ jobs:
           ' .github/auto-merge-omega-policy.v1.json >/dev/null
 
   evaluate-and-enable:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'pull_request_review' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
