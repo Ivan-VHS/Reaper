@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   validate-policy:
-    if: github.event_name == "pull_request"
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -46,7 +46,7 @@ jobs:
           ' .github/auto-merge-omega-policy.v1.json >/dev/null
 
   evaluate-and-enable:
-    if: github.event_name != "pull_request"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
