@@ -257,6 +257,60 @@ while IFS= read -r encoded_pr; do
     continue
   fi
 
+  # Recheck every machine assurance result immediately before requesting merge.
+  final_runs="$(gh api --paginate --jq '.workflow_runs[]' "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100" | jq -s --arg sha "$HEAD_SHA" '
+    [ .[] | select(.head_sha == $sha) | select(.event != "schedule" and .event != "workflow_dispatch") | select(.name != "Verified Mainline Auto-Merge" and .name != ".github/workflows/verified-auto-merge.yml") ]
+    | sort_by([.name, .event, .updated_at])
+    | group_by([.name, .event])
+    | map(.[-1])
+  ')"
+  final_bad_runs="$(jq -r '[.[] | select(.status != "completed" or (.conclusion != "success" and .conclusion != "neutral" and .conclusion != "skipped")) | (.name + " [" + .event + "]: " + .status + "/" + (.conclusion // "-"))] | join("; ")' <<< "$final_runs")"
+  if [[ -n "$final_bad_runs" ]]; then
+    block_pr "final Actions recheck found pending or unsuccessful workflows: $final_bad_runs"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  fi
+
+  final_missing_workflows=""
+  while IFS= read -r required_workflow; do
+    [[ -z "$required_workflow" ]] && continue
+    success_count="$(jq -r --arg name "$required_workflow" '[.[] | select(.name == $name and (.event == "pull_request" or .event == "push") and .status == "completed" and .conclusion == "success")] | length' <<< "$final_runs")"
+    if [[ "$success_count" -eq 0 ]]; then
+      if [[ -n "$final_missing_workflows" ]]; then final_missing_workflows="$final_missing_workflows, "; fi
+      final_missing_workflows="$final_missing_workflows$required_workflow"
+    fi
+  done < <(jq -r '.required_workflows[]' "$POLICY_FILE")
+  if [[ -n "$final_missing_workflows" ]]; then
+    block_pr "final required-workflow recheck is incomplete: $final_missing_workflows"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  fi
+
+  final_checks="$(gh api --paginate --jq '.check_runs[]' "repos/$REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100" | jq -s '
+    [ .[] | select(((.name // "") | ascii_downcase | contains("auto-merge")) | not) ]
+    | sort_by([.name, (.app.id // 0), (.completed_at // .started_at // "")])
+    | group_by([.name, (.app.id // 0)])
+    | map(.[-1])
+  ')"
+  final_bad_checks="$(jq -r '[.[] | select(.status != "completed" or (.conclusion != "success" and .conclusion != "neutral" and .conclusion != "skipped")) | (.name + ": " + .status + "/" + (.conclusion // "-"))] | join("; ")' <<< "$final_checks")"
+  if [[ -n "$final_bad_checks" ]]; then
+    block_pr "final commit-check recheck found pending or unsuccessful checks: $final_bad_checks"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  fi
+
+  final_statuses="$(gh api --paginate "repos/$REPOSITORY/commits/$HEAD_SHA/statuses?per_page=100" --jq '.[]' | jq -s 'sort_by([.context, .updated_at]) | group_by(.context) | map(.[-1])')"
+  final_bad_statuses="$(jq -r '[.[] | select(.state != "success") | (.context + ": " + .state)] | join("; ")' <<< "$final_statuses")"
+  if [[ -n "$final_bad_statuses" ]]; then
+    block_pr "final commit-status recheck found pending or unsuccessful statuses: $final_bad_statuses"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  fi
+
   current_auto="$(jq -r 'if .auto_merge == null then "false" else "true" end' <<< "$final_pr")"
   if [[ "$current_auto" == "true" ]]; then
     echo "Native GitHub auto-merge is already enabled for this fully verified PR."
