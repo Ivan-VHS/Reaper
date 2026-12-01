@@ -94,4 +94,20 @@ make unreachable := compiler["compile_source"](
 )
 assert(unreachable[0] == "ERR" and unreachable[1] == "RPR-E3108", "statement after top-level return was ignored")
 
+make trapping := compiler["compile_source"](
+    "make unused := 1 // 0\nemit 7\n",
+    "memory:compiler-trapping-arithmetic"
+)
+assert(trapping[0] == "OK", "program containing a runtime arithmetic trap did not lower")
+make trapping_code := trapping[1][8][3][0][1]
+vary trapping_index := 0
+vary division_preserved := false
+loop while trapping_index < size(trapping_code) {
+    when trapping_code[trapping_index][0] == "div" {
+        change division_preserved := true
+    }
+    change trapping_index := trapping_index + 1
+}
+assert(division_preserved, "DCE removed a potentially trapping unused division")
+
 emit "SELFHOST_COMPILER_PIPELINE_OK"
