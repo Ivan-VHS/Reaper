@@ -4,8 +4,8 @@
   "version": 1,
   "deterministic": true,
   "budgets": { "max_steps": 8, "max_memory_bytes": 0 },
-  "declared_effects": ["network"],
-  "granted_effects": ["network"],
+  "declared_effects": [],
+  "granted_effects": [],
   "compatibility": { "requires": [] },
   "nodes": [
     { "id": "fetch-data", "kind": "source", "depends_on": [], "effects": ["network"], "cost": { "steps": 1, "memory_bytes": 0 } }
