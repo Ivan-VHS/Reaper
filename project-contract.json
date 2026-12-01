@@ -211,6 +211,17 @@
         "examples/framework_registry.rpr",
         ".github/workflows/ci.yml"
       ]
+    },
+    {
+      "id": "runtime.engine-foundry",
+      "status": "partial",
+      "summary": "Twenty Reaper-native engine profile operations share a validated descriptor, bounded registry, explicit lifecycle and cooperative reference-worker dispatch; native parity and privileged host adapters remain unimplemented.",
+      "evidence": [
+        "stdlib/engine_foundry.rpr",
+        "selfhost/engine_foundry.rpr",
+        "docs/ENGINE_FOUNDRY_V1.md",
+        "tests/test_self_hosting.py"
+      ]
     }
   ],
   "interfaces": [
@@ -338,7 +349,8 @@
     "The arena-slot API limits tracked reference-runtime allocations and rejects escaped region allocations; it is not a zero-allocation host arena.",
     "Ephemeral comparison overwrites only its owned mutable working buffers and cannot erase caller-owned or immutable copies.",
     "Contract graph, lease, local-only and rollback checks are runtime preflight functions until the native compiler gains compile-time evaluation, type-level leases and effect-checked module headers.",
-    "Governance framework descriptors are metadata-only at v1; they do not confer real-world authority, make legally binding decisions, execute administrative workflows or grant ambient network, filesystem or database access."
+    "Governance framework descriptors are metadata-only at v1; they do not confer real-world authority, make legally binding decisions, execute administrative workflows or grant ambient network, filesystem or database access.",
+    "Engine Foundry reference dispatch uses cooperative worker accounting, not a security sandbox or OS-enforced isolation; native targets and non-pure effects fail closed until trusted host adapters exist."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -349,6 +361,7 @@
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
     "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts.",
-    "Versioned governance-domain framework APIs built on explicit authority, provenance, result, source-span and effect/capability contracts."
+    "Versioned governance-domain framework APIs built on explicit authority, provenance, result, source-span and effect/capability contracts.",
+    "Versioned Engine Foundry profiles, caller-owned bounded instance registries, lifecycle evidence and explicit host-adapter execution boundaries."
   ]
 }

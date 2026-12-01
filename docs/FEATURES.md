@@ -5,6 +5,7 @@
 | Semantic Core v1 | normative semantic baseline, versioned machine contract and initial conformance seed | available as specification; Typed AST / cross-backend IR contracts pending |
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | broad compatibility implementation; temporary oracle, not normative authority |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
+| Engine Foundry | twenty Reaper engine profile operations, bounded caller-owned registry, lifecycle gates and cooperative reference dispatch | reference-runtime partial; native/privileged backends pending |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
 | Allocation | partition/split, distribute, weighted allocation | implemented |
