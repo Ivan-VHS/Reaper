@@ -1,0 +1,358 @@
+{
+  "schema": "reaper.programming-code-engine/v1",
+  "concept": "programming-code-engine",
+  "version": "1.0.0",
+  "language": "Reaper",
+  "source_extension": ".rpr",
+  "status": "shared-capability-registry; compiler-backend-parity-incomplete",
+  "principles": [
+    "single-lifecycle-not-keywords",
+    "versioned-contracts",
+    "source-span-preservation",
+    "deterministic-generation",
+    "explicit-effects-and-capabilities",
+    "evidence-backed-maturity"
+  ],
+  "ownership": {
+    "reaper": "general source language, normative semantics, diagnostics, typed IR, optimization and compiler orchestration",
+    "pytyliki": "native mechanisms, target ABI, memory/resource constraints, hardware effects and constrained native backends",
+    "ventusample": "domain-specific offline audio scripting and DSP-chain execution; no general-purpose runtime"
+  },
+  "capabilities": [
+    {
+      "id": "PCE-001",
+      "phrase": "Programming Source Code Device",
+      "capability": "source-workspace",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "evidence": [
+        "LANGUAGE.md",
+        "docs/REAPER_LANGUAGE_GRAMMAR_V1.md"
+      ],
+      "acceptance": [
+        "stable-source-identity",
+        "UTF-8-byte-spans",
+        "source-map-roundtrip"
+      ]
+    },
+    {
+      "id": "PCE-002",
+      "phrase": "Software Development Program Code Apparatus",
+      "capability": "project-module-model",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "evidence": [
+        "docs/ARCHITECTURE.md",
+        "docs/IMPLEMENTATION_ROADMAP.md"
+      ],
+      "acceptance": [
+        "versioned-module-contracts",
+        "dependency-resolution",
+        "cycle-and-compatibility-checks"
+      ]
+    },
+    {
+      "id": "PCE-003",
+      "phrase": "Code Writing Programming Code Mechanism",
+      "capability": "source-authoring",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "evidence": [
+        "reaper/language_service.py"
+      ],
+      "acceptance": [
+        "completion-and-diagnostics-use-semantic-core",
+        "formatting-preserves-source"
+      ]
+    },
+    {
+      "id": "PCE-004",
+      "phrase": "Computer Programming Computer Code Engine",
+      "capability": "compiler-coordinator",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "evidence": [
+        "docs/COMPILER_PIPELINE_V1.md",
+        "docs/NATIVE_COMPILER.md"
+      ],
+      "acceptance": [
+        "one-verified-ir-for-vm-and-native",
+        "explicit-backend-selection"
+      ]
+    },
+    {
+      "id": "PCE-005",
+      "phrase": "Software Engineering Software Code Equipment",
+      "capability": "engineering-verification",
+      "owner": "Reaper",
+      "maturity": "implemented",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "conformance/manifest.v1.json"
+      ],
+      "acceptance": [
+        "positive-negative-boundary-and-determinism-tests",
+        "CI-evidence"
+      ]
+    },
+    {
+      "id": "PCE-006",
+      "phrase": "Program Authoring Codebase Machinery",
+      "capability": "module-graph-authoring",
+      "owner": "Reaper",
+      "maturity": "specified",
+      "evidence": [
+        "docs/ARCHITECTURE.md",
+        "docs/IMPLEMENTATION_ROADMAP.md"
+      ],
+      "acceptance": [
+        "module-identity",
+        "imports-exports",
+        "dependency-provenance"
+      ]
+    },
+    {
+      "id": "PCE-007",
+      "phrase": "Code Generation Script Automaton",
+      "capability": "deterministic-code-generation",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "evidence": [
+        "docs/NATIVE_IR_EXECUTION.md",
+        "include/reaper/compiler_ir.h"
+      ],
+      "acceptance": [
+        "same-input-identical-C17-output",
+        "unsupported-constructs-rejected"
+      ]
+    },
+    {
+      "id": "PCE-008",
+      "phrase": "Code Implementation Instructions Robot",
+      "capability": "checked-code-transforms",
+      "owner": "Reaper",
+      "maturity": "specified",
+      "evidence": [
+        "docs/REAPER_AUTONOMOUS_EVOLUTION.md"
+      ],
+      "acceptance": [
+        "bounded-plan",
+        "pinned-source",
+        "reviewable-diff",
+        "rollback-evidence"
+      ]
+    },
+    {
+      "id": "PCE-009",
+      "phrase": "Algorithm Design Commands Computer",
+      "capability": "typed-algorithm-design",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "evidence": [
+        "docs/REAPER_SEMANTIC_CORE_V1.md"
+      ],
+      "acceptance": [
+        "typed-expression-rules",
+        "stable-evaluation-order",
+        "algorithm-golden-vectors"
+      ]
+    },
+    {
+      "id": "PCE-010",
+      "phrase": "Scriptwriting Syntax Processor",
+      "capability": "lexer-parser",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "evidence": [
+        "docs/REAPER_LANGUAGE_GRAMMAR_V1.md",
+        "reaper/lexer.py",
+        "reaper/parser.py"
+      ],
+      "acceptance": [
+        "positive-negative-grammar-tests",
+        "precise-diagnostics",
+        "span-fidelity"
+      ]
+    },
+    {
+      "id": "PCE-011",
+      "phrase": "Source Coding Program Instructions Hardware",
+      "capability": "target-hardware-contracts",
+      "owner": "Pytyliki",
+      "maturity": "partial",
+      "evidence": [
+        "docs/HARDWARE_LANGUAGE.md"
+      ],
+      "acceptance": [
+        "target-abi-validation",
+        "typed-address-spaces",
+        "capability-gated-effects"
+      ]
+    },
+    {
+      "id": "PCE-012",
+      "phrase": "Application Development Machine Code System",
+      "capability": "application-target-lowering",
+      "owner": "Reaper+Pytyliki",
+      "maturity": "specified",
+      "evidence": [
+        "docs/HARDWARE_LANGUAGE.md",
+        "docs/NATIVE_IR_EXECUTION.md"
+      ],
+      "acceptance": [
+        "typed-target-request",
+        "verified-lowering",
+        "target-conformance"
+      ]
+    },
+    {
+      "id": "PCE-013",
+      "phrase": "Program Development Assembly Code Instrument",
+      "capability": "assembly-backend",
+      "owner": "Pytyliki",
+      "maturity": "planned",
+      "evidence": [
+        "docs/HARDWARE_LANGUAGE.md"
+      ],
+      "acceptance": [
+        "target-assembler-emitter",
+        "relocation-tests",
+        "object-disassembly-goldens"
+      ]
+    },
+    {
+      "id": "PCE-014",
+      "phrase": "Software Construction Binary Code Appliance",
+      "capability": "object-binary-production",
+      "owner": "Pytyliki",
+      "maturity": "planned",
+      "evidence": [
+        "docs/HARDWARE_LANGUAGE.md"
+      ],
+      "acceptance": [
+        "object-writer-or-verified-toolchain-contract",
+        "linker-map-validation",
+        "reproducible-artifact-hash"
+      ]
+    },
+    {
+      "id": "PCE-015",
+      "phrase": "Code Crafting Executable Code Contraption",
+      "capability": "verified-executable-construction",
+      "owner": "Reaper+Pytyliki",
+      "maturity": "planned",
+      "evidence": [
+        "docs/NATIVE_COMPILER.md"
+      ],
+      "acceptance": [
+        "verified-IR-to-artifact-path",
+        "runtime-contract-tests",
+        "independent-loader-validation"
+      ]
+    },
+    {
+      "id": "PCE-016",
+      "phrase": "System Programming Code Structure Construct",
+      "capability": "systems-type-effect-model",
+      "owner": "Reaper+Pytyliki",
+      "maturity": "partial",
+      "evidence": [
+        "docs/HARDWARE_LANGUAGE.md",
+        "docs/REAPER_SEMANTIC_CORE_V1.md"
+      ],
+      "acceptance": [
+        "ownership-and-lifetime-checks",
+        "explicit-effects",
+        "ABI-and-layout-vectors"
+      ]
+    },
+    {
+      "id": "PCE-017",
+      "phrase": "Algorithmic Programming Code Syntax Machine Unit",
+      "capability": "typed-syntax-ir-transform",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "evidence": [
+        "include/reaper/compiler_ir.h",
+        "docs/NATIVE_IR_EXECUTION.md"
+      ],
+      "acceptance": [
+        "HIR-MIR-LIR-invariants",
+        "operand-and-span-verification",
+        "negative-IR-tests"
+      ]
+    },
+    {
+      "id": "PCE-018",
+      "phrase": "Code Creation Programming Script Computing Device",
+      "capability": "source-to-ir-synthesis",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "evidence": [
+        "docs/NATIVE_IR_EXECUTION.md"
+      ],
+      "acceptance": [
+        "typed-source-to-HIR",
+        "source-map-preservation",
+        "no-implicit-coercion"
+      ]
+    },
+    {
+      "id": "PCE-019",
+      "phrase": "Program Synthesis Software Instructions Processing Unit",
+      "capability": "constrained-program-synthesis",
+      "owner": "Reaper",
+      "maturity": "specified",
+      "evidence": [
+        "docs/RFORGE_PRODUCT_FACTORY.md"
+      ],
+      "acceptance": [
+        "bounded-search-space",
+        "deterministic-ranking",
+        "generated-output-validation"
+      ]
+    },
+    {
+      "id": "PCE-020",
+      "phrase": "Software Implementation Algorithmic Instructions Mechanical System",
+      "capability": "cross-repository-build-pipeline",
+      "owner": "Reaper+Pytyliki",
+      "maturity": "partial",
+      "evidence": [
+        "docs/FEDERATED_INTEGRATION.md",
+        "docs/REAPER_LANGUAGE_INTEGRATION.md"
+      ],
+      "acceptance": [
+        "versioned-interchange-schema",
+        "cross-repo-compatibility-CI",
+        "evidence-provenance-bundle"
+      ]
+    }
+  ],
+  "compiler_route": [
+    "source",
+    "lex-parse",
+    "resolve-type-effect",
+    "typed-hir",
+    "verify",
+    "mir",
+    "lir",
+    "c17-emission",
+    "host-toolchain"
+  ],
+  "unsupported_claims": [
+    "complete-rpr-native-parity",
+    "direct-assembly-emitter",
+    "native-linker",
+    "direct-elf-pe-macho-writer",
+    "general-machine-code-backend",
+    "firmware-programming",
+    "implicit-hardware-access"
+  ],
+  "handoff": {
+    "pytyliki_schema": "pytyliki.native-codegen-request/v1",
+    "target_contract": "versioned-target-profile-and-capability-grant",
+    "ventusample_surface": "Ventu Audio Script v1 (.vas), offline-only",
+    "rule": "A registry entry is not implementation evidence; every maturity transition requires source, tests and CI."
+  }
+}
