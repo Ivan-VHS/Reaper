@@ -5,6 +5,7 @@ Start with the [project README](../README.md) for installation, first commands a
 ## Key pages
 - [NEXUS system-service boundaries](NEXUS_SYSTEM_SERVICE_BOUNDARIES_V1.md) — service ownership and evidence limits.
 - [Platform evidence contract](PLATFORM_EVIDENCE_CONTRACT.md) — versioned WHEA/EDAC event envelopes and trust boundaries.
+- [Pytyliki EBU R128 consumer contract v1](AUDIO_LOUDNESS_INTEROP_V1.md) — validate loudness evidence and build an analysis-only gain estimate.
 
 - [Features and maturity](FEATURES.md)
 - [Expressive Precision: Syntax Design Rules v1](EXPRESSIVE_PRECISION_SYNTAX_V1.md) — concise composition, exact aliases, reusable flow, grammar stability and evidence gates for syntax evolution.
