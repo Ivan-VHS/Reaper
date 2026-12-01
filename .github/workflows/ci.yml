@@ -96,7 +96,7 @@ jobs:
             python -m reaper --check --syntax-only "$source"
             local output
             output="$(python -m reaper "$source")"
-            printf '%s\\n' "$output"
+            printf '%s\n' "$output"
             grep -Fqx "$marker" <<<"$output"
           }
 
