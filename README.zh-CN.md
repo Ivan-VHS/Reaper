@@ -1,56 +1,59 @@
 # Reaper
 
-Reaper 是一款面向编译器工具、嵌入式软件和硬件相关程序的系统编程语言与本地开发工作台。
+**用自己的语言，构建贴近机器的系统软件。**
+
+Reaper 将编程语言与本地开发工作台结合，为编译器工程、嵌入式软件和硬件相关开发提供一套不断演进的环境。它希望让底层意图更容易表达、检查和迭代，同时不掩盖程序真正要求机器执行的操作。
+
+项目将源语言、诊断系统、参考运行时和熟悉的开发工具整合在一起。你可以在同一工作空间中编写程序、检查语法、探索行为，并连接语言工具服务。
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg"><img src="assets/readme/dashboard-light.svg" alt="Reaper 语言与开发工具" width="100%"></picture>
+## 不只是另一个开发工具
 
-[![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper?style=flat-square)](LICENSE)
+- **独立的源语言。** Reaper 提供自己的词法分析器、解析器、源码诊断和 .rpr 程序参考运行时。
+- **完整的本地开发循环。** CLI、REPL 和 Windows Studio 基础界面支持编写、检查与快速迭代。
+- **编辑器集成。** 标准输入/输出 LSP 与 DAP 服务，可将语言智能和调试工作流连接到兼容编辑器。
+- **原生系统方向。** 实验性的 C17 实现与参考运行时并行探索原生编译器路径；目前尚未实现完整功能对等。
+- **明确的外部运行时边界。** NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时，而不是悄悄嵌入替代实现。
+- **可组合的应用工具。** Jora 工具链探索如何将不同能力组装为专用应用。
+- **研究扩展。** HARVEST 定义了版本化领域模块，覆盖创意研究、证据跟踪、音频注释与协作分析。
 
-**状态：**已提供 Python 参考运行时、CLI/REPL、Windows Studio 基础、stdio LSP/DAP 服务及部分原生 C17 路线。原生编译器功能对等和特权硬件服务尚未完成。
+## 让语义清晰可见
 
-## 组件
+Reaper 面向重视类型、诊断、运行时行为和硬件边界的系统软件开发。参考实现与原生实现是两条独立且明确的路线；实验性原生组件不会被包装成完整兼容。硬件服务和特权操作仍需要各自的契约与实现。
 
-- Reaper 源语言、词法/语法分析器、参考运行时和诊断。
-- CLI、REPL、Windows Studio 基础、LSP 与 DAP 服务。
-- 实验性 C17 原生实现；当前尚未与参考运行时功能对等。
-- NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时。
-- Jora 项目脚手架和能力组合；目录中的应用包仍是规范，不是可安装的编辑器。
+## 开始使用 Reaper
 
-文档：[功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Jora 工厂](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md)。
+**参考运行时：** Python 3.10–3.12。**可选兼容工具：** Node.js 22/24。**原生路线：** CMake 3.16+ 与 C17 编译器。Windows Studio 需要 Tkinter。
 
-## 快速开始
-
-要求：参考运行时使用 Python 3.10–3.12；可选兼容性测试使用 Node.js 22/24；Windows Studio 需要 Tkinter；原生路线需要 CMake 3.16+ 和 C17 编译器。
-
-```sh
+~~~sh
 python -m venv .venv
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
 python -m reaper examples/flow.rpr
-```
+~~~
 
-启动 Studio 或 REPL：
+启动 Studio 基础界面或交互式 REPL：
 
-```sh
+~~~sh
 python reaper_desktop.py
 python -m reaper --repl
-```
+~~~
 
-参考运行时测试：
+运行参考运行时测试：
 
-```sh
+~~~sh
 python -m unittest discover -s tests -v
-```
+~~~
 
-## 架构与状态
+## 探索语言与工具
 
-.rpr 参考运行时、部分 C17 原生实现、开发工具和外部运行时适配器是不同的工作路线。目录条目或计划不代表功能已经实现。
+[功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [硬件语言](docs/HARDWARE_LANGUAGE.md) · [Studio 与 IDE](docs/REAPER_IDE.md) · [Kora 标准库](docs/KORA.md) · [NOO TAH 运行时桥接](docs/NOO_TAH.md) · [文档索引](docs/README.md)
 
-- [实现路线图](docs/IMPLEMENTATION_ROADMAP.md)
-- [Kora 标准库助手](docs/KORA.md)
-- [文档索引](docs/README.md)
-- [生态共享标准](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
+Jora 与研究扩展见 [Jora 应用工厂](docs/JORA_APPLICATION_FACTORY.md) 和 [HARVEST 集成](docs/HARVEST_REAPER_INTEGRATION.md)。
 
-[贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [Apache-2.0 许可证](LICENSE)
+## 工程准则
+
+行为必须可检查，边界必须明确，参考执行与原生执行必须诚实区分。可组合的契约优先于隐藏的魔法。
+
+贡献前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请通过 [SECURITY.md](SECURITY.md) 报告。Reaper 采用 [Apache-2.0 License](LICENSE)。

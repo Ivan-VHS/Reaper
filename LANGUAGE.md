@@ -19,6 +19,10 @@ make total := [1, 2, 3] :: map(double) :: sum()
 emit "total = " ++ text(total)
 ```
 
+## Expressive syntax contract
+
+Reaper favors concise composition without hidden semantics. The current `::` first-argument flow form remains the canonical pipeline operator; reusable patterns belong in named `craft` functions and standard-library combinators. Localized keyword aliases are explicit exact mappings, not fuzzy spelling rules. Every new syntax form must be specified and tested across the canonical frontend, runtime/VM, diagnostics and editor services before it is described as available. See [Expressive Precision: Syntax Design Rules v1](docs/EXPRESSIVE_PRECISION_SYNTAX_V1.md).
+
 Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md).\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
 
 ## Integrated product layer
@@ -35,3 +39,25 @@ python -m reaper program.rpr --native program
 ```
 
 Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. The Python runtime remains authoritative for those constructs. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
+
+
+## GodRa — operator-geometry notation
+
+Reaper also provides the experimental GodRa front-end for compact mathematical models and explicit proof obligations. GodRa uses the .gdr extension and does not change the existing .rpr grammar.
+
+    § nijenhuis.geometry
+    ¤ N : End(T(M)) := op⟦X ↦ A · X⟧
+    ⊢ torsion(N) ≡ 0
+    ¤ P(λ) := N − λ · I
+
+The ASCII spelling is accepted by the same grammar:
+
+    section nijenhuis.geometry
+    $N : End(T(M)) := op{ X -> A * X }
+    check torsion(N) == 0
+
+Run the native syntax checker with:
+
+    reaper-godra examples/godra_nijenhuis.gdr
+
+The v0.1 checker validates syntax and bounded source structure only. It does not execute programs, lower GodRa into Reaper IR, or prove torsion/Poisson/Lax identities. See docs/GODRA_LANGUAGE_SPEC.md for the grammar, limits, operator precedence and staged mathematical semantics.
