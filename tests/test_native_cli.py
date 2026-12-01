@@ -27,17 +27,17 @@ class NativeCompilerCliTests(unittest.TestCase):
     def test_explicit_python_backend_runs_treewalk(self) -> None:
         with tempfile.TemporaryDirectory(prefix="reaper-backend-py-") as folder:
             source = Path(folder) / "program.rpr"
-            source.write_text("emit 2 + 3\\n", encoding="utf-8")
+            source.write_text("emit 2 + 3\n", encoding="utf-8")
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 result = main(["--backend=py", str(source)])
             self.assertEqual(result, 0, output.getvalue())
-            self.assertEqual(output.getvalue(), "5\\n")
+            self.assertEqual(output.getvalue(), "5\n")
 
     def test_auto_backend_requires_explicit_fallback_permission(self) -> None:
         with tempfile.TemporaryDirectory(prefix="reaper-backend-auto-") as folder:
             source = Path(folder) / "program.rpr"
-            source.write_text("emit [1, 2, 3]\\n", encoding="utf-8")
+            source.write_text("emit [1, 2, 3]\n", encoding="utf-8")
             output = io.StringIO()
             errors = io.StringIO()
             with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
@@ -50,7 +50,7 @@ class NativeCompilerCliTests(unittest.TestCase):
     def test_auto_backend_reports_opted_in_python_fallback_as_json(self) -> None:
         with tempfile.TemporaryDirectory(prefix="reaper-backend-auto-") as folder:
             source = Path(folder) / "program.rpr"
-            source.write_text("emit [1, 2, 3]\\n", encoding="utf-8")
+            source.write_text("emit [1, 2, 3]\n", encoding="utf-8")
             output = io.StringIO()
             errors = io.StringIO()
             with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
@@ -73,7 +73,7 @@ class NativeCompilerCliTests(unittest.TestCase):
             self.skipTest("GCC-compatible C compiler is not installed")
         with tempfile.TemporaryDirectory(prefix="reaper-backend-auto-") as folder:
             source = Path(folder) / "program.rpr"
-            source.write_text("emit 1 // 0\\n", encoding="utf-8")
+            source.write_text("emit 1 // 0\n", encoding="utf-8")
             output = io.StringIO()
             errors = io.StringIO()
             with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
