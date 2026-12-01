@@ -120,6 +120,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(arguments)
     if args.allow_fallback and args.backend != "auto":
         parser.error("--allow-fallback requires --backend=auto")
+    if args.backend in {"native", "auto"} and (
+        args.steps != 1_000_000 or args.items != 100_000 or args.text_length != 1_000_000
+        or args.heap_bytes != 64 * 1024 * 1024 or args.open_resources != 64
+    ):
+        parser.error("native backends use their own fixed runtime limits; custom Python runtime limits cannot be combined with --backend=native/auto")
     if args.backend is not None:
         if args.engine != "treewalk":
             parser.error("--backend cannot be combined with --engine; use --backend=py for the tree-walk runtime")
@@ -399,6 +404,7 @@ def main(argv: list[str] | None = None) -> int:
             if not args.json:
                 print(line)
 
+        fallback_reason: str | None = None
         if args.backend in {"native", "auto"}:
             from .native_compiler import (
                 NativeCompileError,
@@ -429,6 +435,13 @@ def main(argv: list[str] | None = None) -> int:
                             timeout=60,
                             check=False,
                         )
+                    except OSError as error:
+                        message = f"native executable could not start: {error}"
+                        if args.json:
+                            print(json.dumps({"ok": False, "file": str(path), "backend": "native", "error": {"type": type(error).__name__, "message": message}}, ensure_ascii=False))
+                        else:
+                            print(f"reaper: {message}", file=sys.stderr)
+                        return 1
                     except subprocess.TimeoutExpired:
                         message = "native program exceeded the 60-second execution limit"
                         if args.json:
@@ -517,12 +530,20 @@ def main(argv: list[str] | None = None) -> int:
         if audit:
             audit.record("execution_completed", output_lines=len(output_lines))
         if args.json:
-            print(json.dumps({
+            result = {
                 "ok": True,
                 "file": str(path),
                 "output": output_lines,
                 "profile": profile_data if args.profile else None,
-            }, ensure_ascii=False))
+            }
+            if args.backend is not None:
+                result["backend"] = "py"
+                result["requested_backend"] = args.backend
+                result["fallback"] = (
+                    {"from": "native", "to": "py", "reason": fallback_reason}
+                    if fallback_reason is not None else None
+                )
+            print(json.dumps(result, ensure_ascii=False))
         elif args.profile and profile_data is not None:
             print(
                 f"Reaper profile: {profile_data['elapsed_seconds']:.9f}s; "
