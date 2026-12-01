@@ -88,11 +88,11 @@ make lexical_error := compiler["compile_source"](
 )
 assert(lexical_error[0] == "ERR" and lexical_error[1] == "RPR-E1001", "invalid character was not diagnosed")
 
-make unreachable := compiler["compile_source"](
+make module_yield := compiler["compile_source"](
     "yield 1\nemit 2\n",
-    "memory:compiler-unreachable"
+    "memory:compiler-module-yield"
 )
-assert(unreachable[0] == "ERR" and unreachable[1] == "RPR-E3108", "statement after top-level return was ignored")
+assert(module_yield[0] == "ERR" and module_yield[1] == "RPR-E3108", "module-scope yield was accepted")
 
 make trapping := compiler["compile_source"](
     "make unused := 1 // 0\nemit 7\n",
