@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile package and tests
@@ -37,7 +37,7 @@ jobs:
         run: python tools/validate_markdown_inventory.py
       - name: Test Markdown integrity validator
         run: python -m unittest discover -s tests -p "test_markdown_inventory.py" -v
-      - name: Validate Duck Sovereign Canon palette
+      - name: Validate DAK Sovereign Canon palette
         run: python tools/validate_visual_canon.py reaper/ui_theme.py
       - name: Validate MOST function contract registry
         run: python tools/validate_most_functions.py
@@ -46,10 +46,10 @@ jobs:
 
       - name: Test Jora and HARVEST source-pack integration
         run: python -m unittest tests.test_jora -v
-      - name: Build wheel and verify bundled HARVEST pack
+      - name: Build wheel and verify bundled contract data
         run: |
           python -m pip wheel . --no-deps --wheel-dir dist
-          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'"
+          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'"
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate example
@@ -60,6 +60,12 @@ jobs:
         run: python -m reaper --check examples/typed_registry.rpr
       - name: Run Reaper Typed Registry conformance fixtures
         run: python -m reaper examples/typed_registry.rpr
+      - name: Validate Neural Systems v1 example
+        run: python -m reaper --check examples/neural_systems.rpr
+      - name: Run Neural Systems v1 conformance fixtures
+        run: |
+          python -m reaper examples/neural_systems.rpr | tee neural-systems.txt
+          grep -qx "REAPER_NEURAL_SYSTEMS:PASS" neural-systems.txt
       - name: Validate Mora archive contracts example
         run: python -m reaper --check examples/mora_archive_contracts.rpr
       - name: Run Mora archive contract regression fixture
@@ -70,6 +76,10 @@ jobs:
         run: python -m reaper --check examples/early_math.rpr
       - name: Run early-math invariant example
         run: python -m reaper examples/early_math.rpr
+      - name: Validate mathematical research planning example
+        run: python -m reaper --check examples/mathematical_research.rpr
+      - name: Run mathematical research planning example
+        run: python -m reaper examples/mathematical_research.rpr
       - name: Run end-to-end read-only device audit example
         run: |
           python -m reaper examples/device_audit.rpr

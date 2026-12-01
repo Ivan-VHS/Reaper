@@ -8,7 +8,7 @@ Move language implementation logic into Reaper source files. The finished compil
 
 `selfhost/lexer.rpr` is the first executable frontend component implemented in Reaper itself. It performs scanning in Reaper functions and uses only the language's existing string indexing, lists, comparisons, loops, flow-independent control statements and standard collection operations. The Python interpreter is only the bootstrap host that executes this Reaper program.
 
-The stage-0 lexer currently covers ASCII identifiers and digits, keywords, decimal/integer literals, strings and escapes, comments, newlines, punctuation, operators and source positions. It returns a structured error token for an invalid character or malformed string. The Python lexer accepts Unicode identifiers; that compatibility gap is deliberate and must be closed before the self-hosted frontend can replace the reference lexer.
+The stage-0 lexer covers ASCII identifiers, digits, keywords, decimal/integer literals, strings and escapes, comments, newlines, punctuation, operators and source positions. It also recognizes the explicit Unicode script ranges in `selfhost/lexer.rpr` and combining marks. This is a bounded range table, not full Unicode XID_Start/XID_Continue parity: unlisted scripts and newer Unicode assignments remain a compatibility gap. It returns a structured error token for an invalid character or malformed string. Its positions are bootstrap character columns, not yet the canonical UTF-8 byte and editor UTF-16 projections.
 
 The Python test suite executes the Reaper source and checks its internal assertions. This proves that the lexer logic is running as Reaper code; it does **not** prove a self-hosting compiler or complete frontend parity.
 
@@ -60,7 +60,8 @@ Each module contains Reaper-level assertions and is invoked by the existing boot
 
 ## Immediate next work
 
-- Close Unicode identifier parity in the self-hosted lexer.
+- Expand the bounded Unicode range table toward complete identifier-property parity, with golden cases for every supported script and explicit tests for rejected unlisted code points.
+- Add UTF-8 byte-span and editor UTF-16 projections without changing the existing canonical token semantics.
 - Expand token conformance to every keyword, operator, escape, whitespace and malformed-source case.
 - Extend the Reaper-written frontend with declarations, function definitions, blocks, conditionals, iteration and loop statements.
 - Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
