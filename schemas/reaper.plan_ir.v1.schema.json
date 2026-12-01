@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.ivan-vhs.dev/reaper.plan-ir.v1.schema.json",
+  "$id": "urn:ivan-vhs:reaper.plan-ir:v1",
   "title": "Reaper Plan IR v1",
   "type": "object",
   "additionalProperties": false,
