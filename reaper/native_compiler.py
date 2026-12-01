@@ -770,7 +770,7 @@ def build_executable(
         ]
         environment = {
             key: os.environ.get(key)
-            for key in ("CPATH", "C_INCLUDE_PATH", "LIBRARY_PATH", "SDKROOT")
+            for key in ("PATH", "CPATH", "C_INCLUDE_PATH", "LIBRARY_PATH", "SDKROOT", "COMPILER_PATH", "GCC_EXEC_PREFIX")
         }
         identity = {
             "schema": _NATIVE_CACHE_SCHEMA,
