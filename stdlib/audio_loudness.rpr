@@ -12,7 +12,10 @@ export craft audio_loudness_integer(value, minimum, maximum) {
 }
 
 export craft audio_loudness_report_valid(report) {
-    when kind(report) != "map" or size(report) != 14 {
+    when kind(report) != "map" {
+        yield false
+    }
+    when size(report) != 14 {
         yield false
     }
     when not ("schema" in report) or
