@@ -189,7 +189,7 @@
     {
       "id": "repository-os.semantic-ontology.v1",
       "status": "partial",
-      "summary": "Reaper-native Repository OS ontology and policy contract with executable validation for evidence-backed contracts/history, architecture dependencies, KnowledgeIR, PlanIR, artifact provenance references, snapshot ancestry, lifecycle transitions and gated auto-promotion; persistent inventory, cryptographic verification, package/recovery services and provider adapters remain peer/runtime work.",
+      "summary": "Reaper-native Repository OS ontology and policy contract with executable validation for evidence-backed contracts/history, architecture and package dependency graphs, KnowledgeIR, PlanIR, package repository metadata, artifact provenance references, snapshot ancestry, lifecycle transitions and gated auto-promotion; persistent inventory, cryptographic verification, package/recovery services and provider adapters remain peer/runtime work.",
       "evidence": [
         "language/repository_os.v1.json",
         "selfhost/repository_os.rpr",
