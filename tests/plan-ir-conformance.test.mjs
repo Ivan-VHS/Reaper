@@ -60,6 +60,12 @@ test("SYSV64 is restricted to the x86_64 little-endian LP64 target", () => {
   assert.ok(validatePlan(plan).errors.some((error) => error.code === "RPR-PLAN-E006"));
 });
 
+test("DABI64 is restricted to the x86_64 little-endian kernel target", () => {
+  const plan = JSON.parse(readFileSync(path.join(base, "valid/boot.plan.json"), "utf8"));
+  plan.target.architecture = "aarch64";
+  assert.ok(validatePlan(plan).errors.some((error) => error.code === "RPR-PLAN-E006"));
+});
+
 test("Plan IR versions use canonical SemVer core numbers", () => {
   const plan = JSON.parse(readFileSync(path.join(base, "valid/minimal.plan.json"), "utf8"));
   plan.plan_version = "1.0.1-rc.1+build.7";
