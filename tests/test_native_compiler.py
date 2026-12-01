@@ -7,6 +7,8 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
+import reaper.native_compiler as native_compiler
+
 from reaper.native_compiler import (
     NativeCompileError,
     NativeToolchainError,
@@ -98,7 +100,7 @@ class NativeCompilerTests(unittest.TestCase):
             cached_name = "program.exe" if os.name == "nt" else "program"
             (entries[0] / cached_name).write_bytes(b"corrupt cache payload")
 
-            with patch("reaper.native_compiler.subprocess.run", wraps=__import__("reaper.native_compiler", fromlist=["subprocess"]).subprocess.run) as run:
+            with patch("reaper.native_compiler.subprocess.run", wraps=native_compiler.subprocess.run) as run:
                 build_executable(
                     PROGRAM, output, filename="cached.rpr",
                     compiler=compiler, cache_dir=cache,
