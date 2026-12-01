@@ -2,26 +2,40 @@
 # Nodes are supplied in canonical topological order; this makes cycle checks
 # bounded and deterministic without host-language graph helpers.
 
+export craft text_valid(value, limit) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > limit {
+        yield false
+    }
+    yield true
+}
+
+export craft node_id_valid(value) {
+    when not text_valid(value, 128) {
+        yield false
+    }
+    # The edge-key delimiter is "->". Forbidding ">" in stable IDs makes
+    # the concatenated pair encoding injective without locale-sensitive escaping.
+    each character in value {
+        when character == ">" {
+            yield false
+        }
+    }
+    yield true
+}
+
 export craft node_ids_valid(nodes) {
     when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) > 4096 {
         yield false
     }
     make seen := {}
     each node_id in nodes {
-        when not text_valid(node_id, 128) {
+        when not node_id_valid(node_id) {
             yield false
         }
         when node_id in seen {
             yield false
         }
         change seen[node_id] := true
-    }
-    yield true
-}
-
-export craft text_valid(value, limit) {
-    when kind(value) != "text" or size(value) == 0 or size(value) > limit {
-        yield false
     }
     yield true
 }
@@ -52,7 +66,7 @@ export craft graph_valid(graph) {
         when kind(edge) != "list" or size(edge) != 2 {
             yield false
         }
-        when not text_valid(edge[0], 128) or not text_valid(edge[1], 128) {
+        when not node_id_valid(edge[0]) or not node_id_valid(edge[1]) {
             yield false
         }
         when not (edge[0] in rank_by_id) or not (edge[1] in rank_by_id) {
@@ -71,7 +85,8 @@ export craft graph_valid(graph) {
 }
 
 export craft invalidation_set(graph, changed_node) {
-    when not graph_valid(graph) or not (changed_node in graph.nodes) {
+    when not graph_valid(graph) or not node_id_valid(changed_node) or
+         not (changed_node in graph.nodes) {
         yield ["invalid", {}]
     }
     make affected := {changed_node: true}
@@ -87,8 +102,25 @@ export craft invalidation_set(graph, changed_node) {
     yield ["ready", affected]
 }
 
+export craft sha256_valid(value) {
+    when kind(value) != "text" or size(value) != 64 {
+        yield false
+    }
+    make digits := [
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "a", "b", "c", "d", "e", "f",
+        "A", "B", "C", "D", "E", "F"
+    ]
+    each character in value {
+        when not (character in digits) {
+            yield false
+        }
+    }
+    yield true
+}
+
 export craft cache_identity_valid(source_sha256, ir_version, rule_version, toolchain_id) {
-    when kind(source_sha256) != "text" or size(source_sha256) != 64 {
+    when not sha256_valid(source_sha256) {
         yield false
     }
     when kind(ir_version) != "number" or ir_version < 1 or ir_version % 1 != 0 {
@@ -105,6 +137,10 @@ export craft cache_reusable(old_identity, current_identity) {
         yield false
     }
     when size(old_identity) != 4 or size(current_identity) != 4 {
+        yield false
+    }
+    when not cache_identity_valid(old_identity[0], old_identity[1], old_identity[2], old_identity[3]) or
+         not cache_identity_valid(current_identity[0], current_identity[1], current_identity[2], current_identity[3]) {
         yield false
     }
     yield old_identity[0] == current_identity[0] and
