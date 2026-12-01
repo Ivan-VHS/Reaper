@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ivan-vhs.dev/reaper.plan-ir.v1.schema.json",
+  "title": "Reaper Plan IR v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "plan_id",
+    "version",
+    "deterministic",
+    "budgets",
+    "declared_effects",
+    "granted_effects",
+    "compatibility",
+    "nodes"
+  ],
+  "properties": {
+    "schema": { "const": "reaper.plan-ir/v1" },
+    "plan_id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+    "version": { "const": 1 },
+    "deterministic": { "const": true },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_steps", "max_memory_bytes"],
+      "properties": {
+        "max_steps": { "type": "integer", "minimum": 1, "maximum": 18446744073709551615 },
+        "max_memory_bytes": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 }
+      }
+    },
+    "declared_effects": { "$ref": "#/$defs/effects" },
+    "granted_effects": { "$ref": "#/$defs/effects" },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requires"],
+      "properties": {
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "version"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,95}$" },
+              "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" }
+            }
+          }
+        }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "depends_on", "effects", "cost"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+          "kind": { "enum": ["source", "policy_check", "compatibility_check", "transform", "state_transition", "sink"] },
+          "depends_on": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" }
+          },
+          "effects": { "$ref": "#/$defs/effects" },
+          "cost": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["steps", "memory_bytes"],
+            "properties": {
+              "steps": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+              "memory_bytes": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 }
+            }
+          },
+          "contract_ref": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,95}$" },
+          "accepted_versions": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" }
+          },
+          "transition": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to", "guard"],
+            "properties": {
+              "from": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "to": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "guard": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,95}$" }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "kind": { "const": "state_transition" } }, "required": ["kind"] },
+            "then": { "required": ["transition"] },
+            "else": { "not": { "required": ["transition"] } }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "compatibility_check" } }, "required": ["kind"] },
+            "then": { "required": ["contract_ref", "accepted_versions"] }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "effects": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": ["file.read", "file.write", "process", "clock", "network", "device.read", "device.write", "randomness"]
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema": "reaper.plan-ir/v1",
+  "plan_id": "network.case",
+  "version": 1,
+  "deterministic": true,
+  "budgets": { "max_steps": 8, "max_memory_bytes": 0 },
+  "declared_effects": ["network"],
+  "granted_effects": ["network"],
+  "compatibility": { "requires": [] },
+  "nodes": [
+    { "id": "fetch-data", "kind": "source", "depends_on": [], "effects": ["network"], "cost": { "steps": 1, "memory_bytes": 0 } }
+  ]
+}

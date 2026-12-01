@@ -1,0 +1,44 @@
+{
+  "schema": "reaper.plan-ir-conformance/v1",
+  "contract": "reaper.plan-ir/v1",
+  "suite_version": "1.0.0",
+  "status": "bootstrap-validator",
+  "cases": [
+    {
+      "id": "release-plan-happy-path",
+      "file": "valid-release-plan.json",
+      "expected": "valid",
+      "topological_order": ["inspect-source", "verify-pytyliki-abi", "release-policy", "admit-release", "emit-report"]
+    },
+    {
+      "id": "independent-roots-order",
+      "file": "valid-independent-roots.json",
+      "expected": "valid",
+      "topological_order": ["collect-a", "collect-b", "combine", "report"]
+    },
+    {
+      "id": "dependency-cycle",
+      "file": "invalid-cycle.json",
+      "expected": "invalid",
+      "error_code": "RPR-PLAN-0003"
+    },
+    {
+      "id": "ungranted-effect",
+      "file": "invalid-effect.json",
+      "expected": "invalid",
+      "error_code": "RPR-PLAN-0004"
+    },
+    {
+      "id": "incomplete-state-transition",
+      "file": "invalid-transition.json",
+      "expected": "invalid",
+      "error_code": "RPR-PLAN-0006"
+    },
+    {
+      "id": "budget-exceeded",
+      "file": "invalid-budget.json",
+      "expected": "invalid",
+      "error_code": "RPR-PLAN-0005"
+    }
+  ]
+}

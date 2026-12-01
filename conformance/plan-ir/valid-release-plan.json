@@ -1,0 +1,21 @@
+{
+  "schema": "reaper.plan-ir/v1",
+  "plan_id": "dak.release.admission",
+  "version": 1,
+  "deterministic": true,
+  "budgets": { "max_steps": 32, "max_memory_bytes": 0 },
+  "declared_effects": [],
+  "granted_effects": [],
+  "compatibility": {
+    "requires": [
+      { "id": "pytyliki.c-abi", "version": "1.0.0" }
+    ]
+  },
+  "nodes": [
+    { "id": "inspect-source", "kind": "source", "depends_on": [], "effects": [], "cost": { "steps": 1, "memory_bytes": 0 } },
+    { "id": "verify-pytyliki-abi", "kind": "compatibility_check", "depends_on": ["inspect-source"], "effects": [], "cost": { "steps": 2, "memory_bytes": 0 }, "contract_ref": "pytyliki.c-abi", "accepted_versions": ["1.0.0"] },
+    { "id": "release-policy", "kind": "policy_check", "depends_on": ["verify-pytyliki-abi"], "effects": [], "cost": { "steps": 4, "memory_bytes": 0 } },
+    { "id": "admit-release", "kind": "state_transition", "depends_on": ["release-policy"], "effects": [], "cost": { "steps": 1, "memory_bytes": 0 }, "transition": { "from": "planned", "to": "admitted", "guard": "policy.release-ready" } },
+    { "id": "emit-report", "kind": "sink", "depends_on": ["admit-release"], "effects": [], "cost": { "steps": 1, "memory_bytes": 0 } }
+  ]
+}
