@@ -7,8 +7,8 @@
   "required": ["schema", "plan_id", "plan_version", "target", "compatibility", "nodes"],
   "properties": {
     "schema": {"const": "reaper.plan-ir/v1"},
-    "plan_id": {"type": "string", "pattern": "^[a-z][a-z0-9._-]{1,63}$"},
-    "plan_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "plan_id": {"type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$"},
+    "plan_version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"},
     "target": {
       "type": "object",
       "additionalProperties": false,
@@ -28,7 +28,7 @@
       "additionalProperties": false,
       "required": ["language_spec", "plan_ir", "contracts"],
       "properties": {
-        "language_spec": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "language_spec": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"},
         "plan_ir": {"const": "1.0.0"},
         "contracts": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
       }
@@ -41,7 +41,7 @@
         "additionalProperties": false,
         "required": ["id", "kind", "depends_on", "state", "state_history", "requires", "effects", "resource_budget"],
         "properties": {
-          "id": {"type": "string", "pattern": "^[a-z][a-z0-9._-]{1,63}$"},
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$"},
           "kind": {"type": "string", "enum": ["policy", "check", "operation", "artifact", "handoff"]},
           "depends_on": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
           "state": {"type": "string", "enum": ["declared", "validated", "admitted", "running", "succeeded", "failed", "blocked", "cancelled"]},
