@@ -2,25 +2,44 @@
 # This module never reads audio buffers, modifies samples or authorizes file writes.
 
 export craft audio_loudness_integer(value, minimum, maximum) {
-    when kind(value) != "number" or value != value {
+    when kind(value) != "number" {
+        yield false
+    }
+    when value != value {
         yield false
     }
     yield value >= minimum and value <= maximum and value % 1 == 0
 }
 
 export craft audio_loudness_report_valid(report) {
-    when kind(report) != "map" {
+    when kind(report) != "map" or size(report) != 14 {
         yield false
     }
     when not ("schema" in report) or
+         not ("algorithm" in report) or
+         not ("mode" in report) or
+         not ("sample_rate" in report) or
+         not ("channels" in report) or
+         not ("frames" in report) or
+         not ("momentary_valid" in report) or
+         not ("momentary_lufs_milli" in report) or
+         not ("short_term_valid" in report) or
+         not ("short_term_lufs_milli" in report) or
+         not ("integrated_valid" in report) or
+         not ("integrated_lufs_milli" in report) or
+         not ("integrated_blocks_total" in report) or
+         not ("integrated_blocks_used" in report) {
+        yield false
+    }
+    when kind(report.schema) != "text" or
          report.schema != "pytyliki.audio-loudness.v1" {
         yield false
     }
-    when not ("algorithm" in report) or
+    when kind(report.algorithm) != "text" or
          report.algorithm != "itu-r.bs.1770-5" {
         yield false
     }
-    when not ("mode" in report) or report.mode != "ebu-r128" {
+    when kind(report.mode) != "text" or report.mode != "ebu-r128" {
         yield false
     }
     when not audio_loudness_integer(report.sample_rate, 48000, 48000) {
