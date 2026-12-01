@@ -24,6 +24,63 @@ class NativeCompilerCliTests(unittest.TestCase):
             self.assertEqual(result, 0, output.getvalue())
             self.assertIn("int main(void)", c_file.read_text(encoding="utf-8"))
 
+    def test_explicit_python_backend_runs_treewalk(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-backend-py-") as folder:
+            source = Path(folder) / "program.rpr"
+            source.write_text("emit 2 + 3\\n", encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                result = main(["--backend=py", str(source)])
+            self.assertEqual(result, 0, output.getvalue())
+            self.assertEqual(output.getvalue(), "5\\n")
+
+    def test_auto_backend_requires_explicit_fallback_permission(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-backend-auto-") as folder:
+            source = Path(folder) / "program.rpr"
+            source.write_text("emit [1, 2, 3]\\n", encoding="utf-8")
+            output = io.StringIO()
+            errors = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                result = main(["--backend=auto", str(source)])
+            self.assertEqual(result, 1)
+            self.assertEqual(output.getvalue(), "")
+            self.assertIn("--allow-fallback", errors.getvalue())
+            self.assertNotIn("[1, 2, 3]", output.getvalue())
+
+    def test_auto_backend_reports_opted_in_python_fallback_as_json(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-backend-auto-") as folder:
+            source = Path(folder) / "program.rpr"
+            source.write_text("emit [1, 2, 3]\\n", encoding="utf-8")
+            output = io.StringIO()
+            errors = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                result = main(["--backend=auto", "--allow-fallback", "--json", str(source)])
+            self.assertEqual(result, 0)
+            report = __import__("json").loads(output.getvalue())
+            self.assertTrue(report["ok"])
+            self.assertEqual(report["requested_backend"], "auto")
+            self.assertEqual(report["backend"], "py")
+            self.assertEqual(report["output"], ["[1, 2, 3]"])
+            self.assertEqual(report["fallback"]["from"], "native")
+            self.assertEqual(report["fallback"]["to"], "py")
+            self.assertIn("outside the native scalar subset", report["fallback"]["reason"])
+            self.assertEqual(errors.getvalue(), "")
+
+    def test_auto_backend_does_not_fallback_after_native_runtime_error(self) -> None:
+        try:
+            find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+        with tempfile.TemporaryDirectory(prefix="reaper-backend-auto-") as folder:
+            source = Path(folder) / "program.rpr"
+            source.write_text("emit 1 // 0\\n", encoding="utf-8")
+            output = io.StringIO()
+            errors = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                result = main(["--backend=auto", "--allow-fallback", str(source)])
+            self.assertNotEqual(result, 0)
+            self.assertNotIn("falling back to Python", errors.getvalue())
+
     def test_native_flag_builds_executable(self) -> None:
         try:
             find_c_compiler()
