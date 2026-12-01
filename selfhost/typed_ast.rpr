@@ -1,0 +1,155 @@
+# Reaper-native Typed AST contract validator
+# Record: [kind, type, binding_id, effects, span, value, children].
+# Module: ["reaper.typed-ast.v1", source_id, source_length, root].
+# Span offsets are codepoint indices in this bootstrap revision, half-open.
+# This module validates Typed AST structure; it does not infer types or resolve names.
+
+craft typed_ast_kind_supported(kind) {
+    yield kind == "program" or kind == "block" or kind == "declare" or kind == "change" or kind == "emit" or kind == "yield" or kind == "function" or kind == "when" or kind == "each" or kind == "while" or kind == "import" or kind == "export" or kind == "expression" or kind == "literal" or kind == "name" or kind == "unary" or kind == "binary" or kind == "call" or kind == "index" or kind == "list"
+}
+
+craft typed_ast_type_shape_valid(type_value) {
+    when size(type_value) != 4 { yield false }
+    when type_value[0] != "primitive" and type_value[0] != "compound" and type_value[0] != "generic" { yield false }
+    when size(type_value[1]) == 0 { yield false }
+
+    when type_value[0] == "primitive" {
+        when type_value[1] != "unit" and type_value[1] != "bool" and type_value[1] != "char" and type_value[1] != "text" and type_value[1] != "never" and type_value[1] != "unknown" and type_value[1] != "i8" and type_value[1] != "i16" and type_value[1] != "i32" and type_value[1] != "i64" and type_value[1] != "i128" and type_value[1] != "u8" and type_value[1] != "u16" and type_value[1] != "u32" and type_value[1] != "u64" and type_value[1] != "u128" and type_value[1] != "f32" and type_value[1] != "f64" {
+            yield false
+        }
+        when size(type_value[2]) != 0 or size(type_value[3]) != 0 { yield false }
+    }
+
+    when type_value[0] == "compound" {
+        when type_value[1] != "Array" and type_value[1] != "Slice" and type_value[1] != "Option" and type_value[1] != "Result" and type_value[1] != "Pointer" and type_value[1] != "Reference" and type_value[1] != "Atomic" and type_value[1] != "Tuple" and type_value[1] != "Function" {
+            yield false
+        }
+        when type_value[1] == "Array" or type_value[1] == "Slice" or type_value[1] == "Option" or type_value[1] == "Pointer" or type_value[1] == "Reference" or type_value[1] == "Atomic" {
+            when size(type_value[2]) != 1 { yield false }
+        }
+        when type_value[1] == "Result" {
+            when size(type_value[2]) != 2 { yield false }
+        }
+    }
+
+    vary index := 0
+    loop while index < size(type_value[2]) {
+        when not typed_ast_type_shape_valid(type_value[2][index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft typed_ast_effect_known(effect) {
+    yield effect == "io" or effect == "mmio" or effect == "irq" or effect == "dma" or effect == "clock" or effect == "process" or effect == "network" or effect == "unsafe" or effect == "alloc" or effect == "panic"
+}
+
+craft typed_ast_effects_valid(effects) {
+    vary index := 0
+    loop while index < size(effects) {
+        when not typed_ast_effect_known(effects[index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when effects[previous] == effects[index] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft typed_ast_binding_required(kind) {
+    yield kind == "name" or kind == "declare" or kind == "change" or kind == "function" or kind == "each" or kind == "export"
+}
+
+craft typed_ast_node_make(kind, type_value, binding_id, effects, span, value, children, source_length) {
+    when not typed_ast_kind_supported(kind) { yield ["ERR", "unsupported typed AST node kind", kind] }
+    when not typed_ast_type_shape_valid(type_value) { yield ["ERR", "invalid typed AST type record"] }
+    when typed_ast_binding_required(kind) and binding_id == nothing {
+        yield ["ERR", "typed AST binding identity is required", kind]
+    }
+    when binding_id != nothing and size(binding_id) == 0 {
+        yield ["ERR", "typed AST binding identity cannot be empty", kind]
+    }
+    when not typed_ast_effects_valid(effects) { yield ["ERR", "invalid typed AST effect set", kind] }
+    when size(span) != 2 or span[0] < 0 or span[1] < span[0] or span[1] > source_length {
+        yield ["ERR", "typed AST span outside source", span]
+    }
+    make node := [kind, type_value, binding_id, effects, span, value, children]
+    when not typed_ast_validate_tree(node, source_length) { yield ["ERR", "invalid typed AST node tree", kind] }
+    yield ["OK", node]
+}
+
+craft typed_ast_node_valid(node, source_length) {
+    when size(node) != 7 { yield false }
+    when not typed_ast_kind_supported(node[0]) { yield false }
+    when not typed_ast_type_shape_valid(node[1]) { yield false }
+    when typed_ast_binding_required(node[0]) and node[2] == nothing { yield false }
+    when node[2] != nothing and size(node[2]) == 0 { yield false }
+    when not typed_ast_effects_valid(node[3]) { yield false }
+    when size(node[4]) != 2 or node[4][0] < 0 or node[4][1] < node[4][0] or node[4][1] > source_length { yield false }
+    when size(node[6]) < 0 { yield false }
+    yield true
+}
+
+craft typed_ast_validate_tree(node, source_length) {
+    when not typed_ast_node_valid(node, source_length) { yield false }
+    vary index := 0
+    loop while index < size(node[6]) {
+        make child := node[6][index]
+        when not typed_ast_node_valid(child, source_length) { yield false }
+        when child[4][0] < node[4][0] or child[4][1] > node[4][1] { yield false }
+        when not typed_ast_validate_tree(child, source_length) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft typed_ast_module_make(source_id, source_length, root) {
+    when size(source_id) == 0 { yield ["ERR", "typed AST source identity is empty"] }
+    when source_length < 0 { yield ["ERR", "typed AST source length is negative"] }
+    when not typed_ast_validate_tree(root, source_length) { yield ["ERR", "typed AST root is invalid"] }
+    when root[0] != "program" { yield ["ERR", "typed AST module root must be program"] }
+    when root[4][0] != 0 or root[4][1] != source_length {
+        yield ["ERR", "typed AST root span must cover the source", root[4]]
+    }
+    yield ["OK", ["reaper.typed-ast.v1", source_id, source_length, root]]
+}
+
+craft typed_ast_module_validate(module) {
+    when size(module) != 4 { yield ["ERR", "typed AST module record must have four fields"] }
+    when module[0] != "reaper.typed-ast.v1" { yield ["ERR", "unsupported typed AST schema", module[0]] }
+    when size(module[1]) == 0 or module[2] < 0 { yield ["ERR", "invalid typed AST module identity or source length"] }
+    when not typed_ast_validate_tree(module[3], module[2]) { yield ["ERR", "typed AST module contains invalid nodes"] }
+    when module[3][0] != "program" { yield ["ERR", "typed AST module root must be program"] }
+    when module[3][4][0] != 0 or module[3][4][1] != module[2] { yield ["ERR", "typed AST root span must cover the source"] }
+    yield ["OK", [module[1], module[2]]]
+}
+
+make t_unit := ["primitive", "unit", [], []]
+make t_i64 := ["primitive", "i64", [], []]
+make leaf_name := typed_ast_node_make("name", t_i64, "binding:counter", [], [4, 11], "counter", [], 20)
+make leaf_value := typed_ast_node_make("literal", t_i64, nothing, [], [14, 15], 1, [], 20)
+make binary := typed_ast_node_make("binary", t_i64, nothing, [], [4, 15], "+", [leaf_name[1], leaf_value[1]], 20)
+make root := typed_ast_node_make("program", t_unit, nothing, [], [0, 20], nothing, [binary[1]], 20)
+make module := typed_ast_module_make("memory:typed-ast-sample", 20, root[1])
+
+assert(leaf_name[0] == "OK", "typed name node construction failed")
+assert(leaf_value[0] == "OK", "typed literal node construction failed")
+assert(binary[0] == "OK", "typed binary node construction failed")
+assert(root[0] == "OK", "typed program node construction failed")
+assert(module[0] == "OK", "typed AST module construction failed")
+assert(typed_ast_module_validate(module[1])[0] == "OK", "valid typed AST module rejected")
+assert(not typed_ast_node_valid(["name", t_i64, nothing, [], [1, 2], "missing", []], 20), "unresolved name accepted")
+assert(typed_ast_node_make("name", t_i64, " ", [], [1, 2], "x", [], 20)[0] == "OK", "non-empty binding id rejected")
+assert(typed_ast_node_make("name", t_i64, nothing, [], [1, 2], "x", [], 20)[0] == "ERR", "missing binding identity accepted")
+assert(typed_ast_node_make("name", ["primitive", "bad", [], []], "b1", [], [1, 2], "x", [], 20)[0] == "ERR", "unknown type accepted")
+assert(typed_ast_node_make("name", t_i64, "b1", ["unknown-effect"], [1, 2], "x", [], 20)[0] == "ERR", "unknown effect accepted")
+assert(typed_ast_node_make("name", t_i64, "b1", ["io", "io"], [1, 2], "x", [], 20)[0] == "ERR", "duplicate effect accepted")
+assert(typed_ast_node_make("binary", t_i64, nothing, [], [4, 3], "+", [], 20)[0] == "ERR", "reversed span accepted")
+assert(typed_ast_node_make("binary", t_i64, nothing, [], [19, 21], "+", [], 20)[0] == "ERR", "out-of-source span accepted")
+assert(typed_ast_module_make("", 20, root[1])[0] == "ERR", "empty source id accepted")
+assert(typed_ast_module_make("bad:root", 20, binary[1])[0] == "ERR", "non-program root accepted")
+assert(typed_ast_module_validate(["wrong.schema", "sample", 20, root[1]])[0] == "ERR", "unknown module schema accepted")
+
+emit "SELFHOST_TYPED_AST_OK"
