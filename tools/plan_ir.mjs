@@ -23,8 +23,16 @@ function add(errors, code, path, message) {
   errors.push({ code, path, message });
 }
 
+function compareText(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function sortSet(values) {
-  return [...values].sort((a, b) => a.localeCompare(b, "en"));
+  return [...values].sort(compareText);
+}
+
+function hasOnlyKeys(value, allowed) {
+  return Object.keys(value).every((key) => allowed.includes(key));
 }
 
 export function validatePlan(plan) {
@@ -32,7 +40,8 @@ export function validatePlan(plan) {
   if (!isRecord(plan)) return { ok: false, errors: [{ code: "RPR-PLAN-E001", path: "$", message: "plan must be an object" }] };
 
   const requiredTop = ["schema", "plan_id", "plan_version", "target", "compatibility", "nodes"];
-  if (requiredTop.some((key) => !(key in plan)) || plan.schema !== "reaper.plan-ir/v1" ||
+  if (!hasOnlyKeys(plan, requiredTop) ||
+      requiredTop.some((key) => !(key in plan)) || plan.schema !== "reaper.plan-ir/v1" ||
       !ID.test(plan.plan_id ?? "") || !SEMVER.test(plan.plan_version ?? "") ||
       !isRecord(plan.target) || !isRecord(plan.compatibility) || !Array.isArray(plan.nodes) || plan.nodes.length === 0) {
     add(errors, "RPR-PLAN-E001", "$", "missing or malformed required plan fields");
@@ -40,20 +49,23 @@ export function validatePlan(plan) {
   }
 
   const target = plan.target;
-  if (typeof target.triple !== "string" || target.triple.length === 0 ||
+  const targetKeys = ["triple", "architecture", "abi", "pointer_bits", "byte_order", "memory_model", "allocator"];
+  if (!hasOnlyKeys(target, targetKeys) ||
+      typeof target.triple !== "string" || target.triple.length === 0 ||
       typeof target.architecture !== "string" || target.architecture.length === 0 ||
       !["SYSV64", "DABI64", "OTHER"].includes(target.abi) ||
       ![32, 64].includes(target.pointer_bits) ||
       !["little", "big"].includes(target.byte_order) ||
       !["hosted", "freestanding"].includes(target.memory_model) ||
       !["system", "arena", "none"].includes(target.allocator) ||
-      (target.architecture === "x86_64" && target.abi === "SYSV64" && target.pointer_bits !== 64) ||
+      (target.abi === "SYSV64" && (target.architecture !== "x86_64" || target.pointer_bits !== 64 || target.byte_order !== "little")) ||
       (target.abi === "DABI64" && target.pointer_bits !== 64)) {
     add(errors, "RPR-PLAN-E006", "$.target", "target architecture, pointer width and ABI are inconsistent");
   }
 
   const compat = plan.compatibility;
-  if (!SEMVER.test(compat.language_spec ?? "") || compat.plan_ir !== "1.0.0" ||
+  if (!hasOnlyKeys(compat, ["language_spec", "plan_ir", "contracts"]) ||
+      !SEMVER.test(compat.language_spec ?? "") || compat.plan_ir !== "1.0.0" ||
       !Array.isArray(compat.contracts) ||
       compat.contracts.some((item) => typeof item !== "string" || item.length === 0) ||
       new Set(compat.contracts).size !== compat.contracts.length) {
@@ -64,7 +76,9 @@ export function validatePlan(plan) {
   for (let index = 0; index < plan.nodes.length; index += 1) {
     const node = plan.nodes[index];
     const path = "$.nodes[" + index + "]";
-    if (!isRecord(node) || !ID.test(node.id ?? "") || !KINDS.has(node.kind) ||
+    if (!isRecord(node) ||
+        !hasOnlyKeys(node, ["id", "kind", "depends_on", "state", "state_history", "requires", "effects", "resource_budget"]) ||
+        !ID.test(node.id ?? "") || !KINDS.has(node.kind) ||
         !Array.isArray(node.depends_on) || !STATES.has(node.state) ||
         !Array.isArray(node.state_history) || node.state_history.length === 0 ||
         node.state_history.some((state) => !STATES.has(state)) ||
@@ -83,8 +97,14 @@ export function validatePlan(plan) {
       if (node[field].some((value) => typeof value !== "string" || value.length === 0)) {
         add(errors, "RPR-PLAN-E001", path + "." + field, "entries must be non-empty strings");
       }
+      if (new Set(node[field]).size !== node[field].length) {
+        add(errors, "RPR-PLAN-E001", path + "." + field, "entries must be unique");
+      }
     }
     const budget = node.resource_budget;
+    if (!hasOnlyKeys(budget, ["max_steps", "max_bytes", "allocations"])) {
+      add(errors, "RPR-PLAN-E001", path + ".resource_budget", "unknown resource budget field");
+    }
     for (const field of ["max_steps", "max_bytes", "allocations"]) {
       if (!Number.isSafeInteger(budget[field]) || budget[field] < 0) {
         add(errors, "RPR-PLAN-E001", path + ".resource_budget." + field, "budget must be a non-negative safe integer");
@@ -134,8 +154,8 @@ export function topologicalOrder(nodes) {
       outgoing.get(dependency).push(node.id);
     }
   }
-  for (const children of outgoing.values()) children.sort((a, b) => a.localeCompare(b, "en"));
-  const ready = [...nodes.filter((node) => indegree.get(node.id) === 0).map((node) => node.id)].sort((a, b) => a.localeCompare(b, "en"));
+  for (const children of outgoing.values()) children.sort((a, b) => compareText(a, b));
+  const ready = [...nodes.filter((node) => indegree.get(node.id) === 0).map((node) => node.id)].sort((a, b) => compareText(a, b));
   const result = [];
   while (ready.length > 0) {
     const current = ready.shift();
@@ -144,7 +164,7 @@ export function topologicalOrder(nodes) {
       indegree.set(next, indegree.get(next) - 1);
       if (indegree.get(next) === 0) {
         ready.push(next);
-        ready.sort((a, b) => a.localeCompare(b, "en"));
+        ready.sort((a, b) => compareText(a, b));
       }
     }
   }
@@ -156,7 +176,7 @@ export function canonicalPlan(plan) {
     schema: plan.schema,
     plan_id: plan.plan_id,
     plan_version: plan.plan_version,
-    target: Object.fromEntries(Object.entries(plan.target).sort(([a], [b]) => a.localeCompare(b, "en"))),
+    target: Object.fromEntries(Object.entries(plan.target).sort(([a], [b]) => compareText(a, b))),
     compatibility: {
       language_spec: plan.compatibility.language_spec,
       plan_ir: plan.compatibility.plan_ir,
@@ -170,7 +190,7 @@ export function canonicalPlan(plan) {
       state_history: [...node.state_history],
       requires: sortSet(node.requires),
       effects: sortSet(node.effects),
-      resource_budget: Object.fromEntries(Object.entries(node.resource_budget).sort(([a], [b]) => a.localeCompare(b, "en")))
+      resource_budget: Object.fromEntries(Object.entries(node.resource_budget).sort(([a], [b]) => compareText(a, b)))
     })).sort((a, b) => a.id.localeCompare(b.id, "en"))
   };
   return JSON.stringify(canonical, null, 2) + "\n";
