@@ -35,3 +35,28 @@ test("dependency tie-break is stable and independent of source ordering", () => 
   ];
   assert.deepEqual(topologicalOrder(nodes), ["a.first", "b.middle", "z.last"]);
 });
+
+test("unknown schema fields and duplicate set entries are rejected", () => {
+  const validPath = path.join(base, "valid/minimal.plan.json");
+  const valid = JSON.parse(readFileSync(validPath, "utf8"));
+
+  const rootExtension = structuredClone(valid);
+  rootExtension.unversioned = true;
+  assert.ok(validatePlan(rootExtension).errors.some((error) => error.code === "RPR-PLAN-E001"));
+
+  const targetExtension = structuredClone(valid);
+  targetExtension.target.hosted_runtime = "glibc";
+  assert.ok(validatePlan(targetExtension).errors.some((error) => error.code === "RPR-PLAN-E006"));
+
+  const duplicateEffect = structuredClone(valid);
+  duplicateEffect.nodes[0].effects.push(duplicateEffect.nodes[0].effects[0]);
+  assert.ok(validatePlan(duplicateEffect).errors.some((error) => error.code === "RPR-PLAN-E001"));
+});
+
+test("SYSV64 is restricted to the x86_64 little-endian LP64 target", () => {
+  const validPath = path.join(base, "valid/minimal.plan.json");
+  const plan = JSON.parse(readFileSync(validPath, "utf8"));
+  plan.target.architecture = "aarch64";
+  assert.ok(validatePlan(plan).errors.some((error) => error.code === "RPR-PLAN-E006"));
+});
+
