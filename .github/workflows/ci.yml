@@ -80,6 +80,13 @@ jobs:
         run: python -m reaper --check examples/mathematical_research.rpr
       - name: Run mathematical research planning example
         run: python -m reaper examples/mathematical_research.rpr
+
+      - name: Validate theory claim DAG v1 example
+        run: python -m reaper --check examples/theory_claim_dag_v1.rpr
+      - name: Run theory claim DAG v1 conformance example
+        run: |
+          python -m reaper examples/theory_claim_dag_v1.rpr | tee theory-claim-dag.txt
+          grep -qx "REAPER_THEORY_CLAIM_DAG_V1:PASS" theory-claim-dag.txt
       - name: Run end-to-end read-only device audit example
         run: |
           python -m reaper examples/device_audit.rpr
