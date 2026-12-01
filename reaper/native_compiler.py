@@ -649,7 +649,7 @@ def _cache_manifest(
     if manifest_path.is_symlink() or executable.is_symlink():
         return None
     try:
-        if manifest_path.stat().st_size > 64 * 1024:
+        if manifest_path.stat().st_size > 1024 * 1024:
             return None
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if (
@@ -715,10 +715,12 @@ def _publish_cache_entry(
         return
 
 
-def _restore_cached_executable(cached: Path, destination: Path) -> None:
+def _restore_cached_executable(cached: Path, destination: Path, expected_sha256: str) -> None:
     with tempfile.TemporaryDirectory(prefix=".reaper-aot-cache-", dir=destination.parent) as temporary:
         staged = Path(temporary) / destination.name
         shutil.copy2(cached, staged)
+        if _stable_file_hash(staged) != expected_sha256:
+            raise NativeToolchainError("cached executable changed while it was being restored")
         staged.replace(destination)
 
 
@@ -794,9 +796,19 @@ def build_executable(
         cache_entry = cache_root / cache_key
         executable_suffix = ".exe" if os.name == "nt" else ""
         cached_executable = cache_entry / f"program{executable_suffix}"
-        if _cache_manifest(cache_entry, f"program{executable_suffix}", cache_key, identity) is not None:
-            _restore_cached_executable(cached_executable, destination)
-            return destination
+        cached_manifest = _cache_manifest(
+            cache_entry, f"program{executable_suffix}", cache_key, identity
+        )
+        if cached_manifest is not None:
+            try:
+                _restore_cached_executable(
+                    cached_executable, destination,
+                    str(cached_manifest["executable_sha256"]),
+                )
+            except (OSError, NativeToolchainError):
+                pass
+            else:
+                return destination
 
     # Build beside the requested output so a failed compiler invocation never
     # destroys a previously working binary.
