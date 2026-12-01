@@ -1,0 +1,96 @@
+# Reaper-side validator and analysis-only gain preflight for Pytyliki EBU R128 reports.
+# This module never reads audio buffers, modifies samples or authorizes file writes.
+
+export craft audio_loudness_integer(value, minimum, maximum) {
+    when kind(value) != "number" or value != value {
+        yield false
+    }
+    yield value >= minimum and value <= maximum and value % 1 == 0
+}
+
+export craft audio_loudness_report_valid(report) {
+    when kind(report) != "map" {
+        yield false
+    }
+    when not ("schema" in report) or
+         report.schema != "pytyliki.audio-loudness.v1" {
+        yield false
+    }
+    when not ("algorithm" in report) or
+         report.algorithm != "itu-r.bs.1770-5" {
+        yield false
+    }
+    when not ("mode" in report) or report.mode != "ebu-r128" {
+        yield false
+    }
+    when not audio_loudness_integer(report.sample_rate, 48000, 48000) {
+        yield false
+    }
+    when not audio_loudness_integer(report.channels, 1, 2) {
+        yield false
+    }
+    when not audio_loudness_integer(report.frames, 1, 20000000) {
+        yield false
+    }
+    when kind(report.momentary_valid) != "boolean" or
+         kind(report.short_term_valid) != "boolean" or
+         kind(report.integrated_valid) != "boolean" {
+        yield false
+    }
+    when not audio_loudness_integer(report.momentary_lufs_milli, -1000000, 1000000) or
+         not audio_loudness_integer(report.short_term_lufs_milli, -1000000, 1000000) or
+         not audio_loudness_integer(report.integrated_lufs_milli, -70000, 1000000) {
+        yield false
+    }
+    when not audio_loudness_integer(report.integrated_blocks_total, 0, 4163) or
+         not audio_loudness_integer(report.integrated_blocks_used, 0, 4163) or
+         report.integrated_blocks_used > report.integrated_blocks_total {
+        yield false
+    }
+
+    when report.momentary_valid and report.frames < 19200 {
+        yield false
+    }
+    when not report.momentary_valid and report.momentary_lufs_milli != 0 {
+        yield false
+    }
+    when report.short_term_valid and report.frames < 144000 {
+        yield false
+    }
+    when not report.short_term_valid and report.short_term_lufs_milli != 0 {
+        yield false
+    }
+    when report.frames < 19200 and report.integrated_blocks_total != 0 {
+        yield false
+    }
+    when report.integrated_valid and report.integrated_blocks_used == 0 {
+        yield false
+    }
+    when not report.integrated_valid and
+         (report.integrated_lufs_milli != 0 or report.integrated_blocks_used != 0) {
+        yield false
+    }
+
+    yield true
+}
+
+# Returns [accepted, result_code, gain_milli_lu, safety_status].
+# A gain estimate is not an instruction to modify samples or write a file.
+export craft audio_loudness_gain_plan(report, target_lufs_milli) {
+    when not audio_loudness_report_valid(report) {
+        yield [false, "AUDIO_REPORT_INVALID", 0, "NO_AUDIO_MUTATION"]
+    }
+    when not audio_loudness_integer(target_lufs_milli, -36000, 0) {
+        yield [false, "AUDIO_TARGET_OUT_OF_RANGE", 0, "NO_AUDIO_MUTATION"]
+    }
+    when not report.integrated_valid {
+        yield [false, "AUDIO_INTEGRATED_LOUDNESS_UNAVAILABLE", 0, "NO_AUDIO_MUTATION"]
+    }
+
+    yield [
+        true,
+        "GAIN_ESTIMATE_ONLY",
+        target_lufs_milli - report.integrated_lufs_milli,
+        "TRUE_PEAK_NOT_MEASURED"
+    ]
+}
