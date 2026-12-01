@@ -6,6 +6,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from reaper.cli import main
@@ -79,6 +80,22 @@ class NativeCompilerCliTests(unittest.TestCase):
             with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
                 result = main(["--backend=auto", "--allow-fallback", str(source)])
             self.assertNotEqual(result, 0)
+            self.assertNotIn("falling back to Python", errors.getvalue())
+
+    def test_auto_backend_does_not_mask_native_c_compiler_failure(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-backend-auto-") as folder:
+            source = Path(folder) / "program.rpr"
+            source.write_text("emit 2 + 3\n", encoding="utf-8")
+            output = io.StringIO()
+            errors = io.StringIO()
+            failed = subprocess.CompletedProcess(["fakecc"], 1, "", "synthetic C compiler failure")
+            with patch("reaper.native_compiler.find_c_compiler", return_value="fakecc"), \
+                 patch("reaper.native_compiler.subprocess.run", return_value=failed), \
+                 contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                result = main(["--backend=auto", "--allow-fallback", str(source)])
+            self.assertEqual(result, 1)
+            self.assertEqual(output.getvalue(), "")
+            self.assertIn("C compiler failed", errors.getvalue())
             self.assertNotIn("falling back to Python", errors.getvalue())
 
     def test_native_flag_builds_executable(self) -> None:
