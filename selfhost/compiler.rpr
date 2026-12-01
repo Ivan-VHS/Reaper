@@ -354,7 +354,7 @@ craft compiler_analyze_program(source, tree, source_id) {
     when root[0] != "OK" { yield ["ERR", "RPR-E3199", "could not construct typed program", 1, 1] }
     make module := typed_ast["typed_ast_module_make"](source_id, source_length, root[1])
     when module[0] != "OK" { yield ["ERR", "RPR-E3199", "typed AST module validation failed", 1, 1, module] }
-    yield ["OK", module[1]]
+    yield ["OK", module[1], symbols]
 }
 
 craft compiler_temp_find(bindings, binding_id) {
@@ -708,7 +708,8 @@ craft compile_source(source, source_id) {
         lowered[1],
         cfg[1],
         optimized[1],
-        optimized[2]
+        optimized[2],
+        typed[2]
     ]]
 }
 
