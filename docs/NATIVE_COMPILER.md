@@ -50,12 +50,12 @@ The compiler is launched with an argument vector, never through a shell. The gen
 | emit | Integer, boolean, or string output at top level |
 | when / otherwise | Conditional blocks |
 | loop while | Bounded while loop |
-| Expressions | +, -, *, //, %, **, comparisons, and, or, not |
+| Expressions | +, -, *, //, %, **, comparisons, not |
 | Strings | String literals and bindings; equality and output only |
 | Integers | Checked signed 64-bit arithmetic; floor division and modulo follow Reaper semantics, while overflow and division by zero fail at runtime |
 | Diagnostics | Unknown names, duplicate bindings, immutable assignment, bad arity and unsupported types are rejected before C generation |
 
-Boolean values are represented as int64_t at the C ABI boundary. Function arguments and results are integers. Every function path must yield a value. Native functions cannot write output or mutate global bindings, keeping calls side-effect free. The generated runtime enforces a one-million-step limit and a 256-frame call-depth limit.
+Boolean values are represented as int64_t at the C ABI boundary. Function arguments and results are integers. Every function path must yield a value. Native functions cannot write output or mutate global bindings, keeping calls side-effect free. The generated runtime enforces a one-million-step limit and a 256-frame call-depth limit.\n\nThe native backend rejects `and` and `or` for now. Semantic Core v1 requires short-circuit operators to return the selected operand value; the current scalar C lowering would reduce them to a boolean. Accepting that lowering would create a semantic fork, so these expressions remain available through the tree-walk runtime and VM until operand-preserving native lowering is implemented.
 
 ## Explicit native-backend limits
 
