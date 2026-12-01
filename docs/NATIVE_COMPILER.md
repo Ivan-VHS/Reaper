@@ -7,7 +7,7 @@
 
 ## Purpose
 
-The reference interpreter remains the compatibility definition for the full Reaper language. The Native AOT path adds a separate, statically checked route for programs that fit a deliberately narrow scalar subset:
+The normative language contract is [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md). The Python interpreter is the temporary executable compatibility implementation and differential oracle; it does not define the language. The Native AOT path adds a separate, statically checked route for programs that fit a deliberately narrow scalar subset:
 
 \`\`\`text
 .rpr source
@@ -80,10 +80,10 @@ The backend does not infer that an unsupported construct is safe, and it does no
 
 ## Development gates
 
-1. Keep the Python parser/runtime as the semantics oracle until differential tests cover the whole language.
+1. Treat Semantic Core v1 and the versioned conformance corpus as normative. Use the Python implementation only as a temporary executable oracle while implementations are brought into conformance.
 2. Add a new construct only with a type rule, a defined runtime behavior, a negative test and a native execution test.
 3. Extend the source map before introducing optimization passes so C diagnostics can be mapped back to .rpr locations.
 4. Keep generated C inspectable through --emit-c.
 5. Do not describe the backend as a direct ELF linker, a full native interpreter, or self-hosting. Those milestones require their own implementation and acceptance tests.
 
-The next compiler milestones are typed collection lowering, explicit runtime-call contracts, ownership and deterministic drop, a versioned canonical native IR, and a direct object/ELF backend. Each remains separate from this first AOT slice until its conformance tests pass.
+The current native AOT compiler analyzes the parsed AST directly; it does not yet consume the Python stack IR or a canonical Typed AST. The next gates are a versioned Typed AST, a shared verified IR contract, explicit runtime-call/effect contracts, collection lowering, ownership and deterministic drop, and only then additional machine-code/object backends. LLVM, WASM and JIT are roadmap targets, not current capabilities. Each milestone needs conformance tests before it is advertised.
