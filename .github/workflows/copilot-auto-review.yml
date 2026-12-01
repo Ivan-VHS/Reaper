@@ -37,7 +37,7 @@ jobs:
 
           if response="$(gh api --method POST -H "X-GitHub-Api-Version: 2026-03-10" "repos/$REPOSITORY/pulls/$PR_NUMBER/copilot-code-review" 2>&1)"; then
             printf '%s\n' "$response"
-          elif grep -Eiq 'HTTP[ /]?(409|Conflict)|status[^0-9]*409' <<< "$response"; then
+          elif grep -Eiq 'HTTP(/[^[:space:]]+)?[[:space:]]+409|409[[:space:]]+Conflict|status[^0-9]*409' <<< "$response"; then
             echo "::notice::A Copilot review is already pending for this pull request."
           else
             printf '%s\n' "$response" >&2
