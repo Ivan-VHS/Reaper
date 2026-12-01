@@ -1,0 +1,106 @@
+# Engine Foundry v1 conformance.
+import "../stdlib/engine_foundry.rpr" as foundry
+
+craft foundry_test_worker(left, right) {
+    yield left * right + 1
+}
+
+make request := [
+    "engine.demo",
+    "reaper_reference",
+    1000,
+    65536,
+    ["pure"],
+    [],
+    "selfhost/engine_foundry.rpr"
+]
+
+assert(foundry.engine_foundry_catalog_valid(), "engine catalogue invariant failed")
+assert(size(foundry.engine_foundry_catalog()) == 20, "catalogue must expose twenty profiles")
+
+make created := [
+    foundry.harvester_motor_generate(request),
+    foundry.gatherer_powerplant_create(request),
+    foundry.collector_drive_instantiate(request),
+    foundry.scavenger_mechanism_launch(request),
+    foundry.reaper_propulsion_system_initialize(request),
+    foundry.executioner_power_unit_produce(request),
+    foundry.destroyer_core_construct(request),
+    foundry.terminator_runtime_initialize(request),
+    foundry.extinguisher_execution_engine_summon(request),
+    foundry.processor_processing_engine_materialize(request),
+    foundry.compiler_computing_engine_originate(request),
+    foundry.translator_software_engine_generate_instance(request),
+    foundry.interpreter_system_engine_bring_forth(request),
+    foundry.transformer_engine_module_reproduce(request),
+    foundry.generator_operating_core_allocate(request),
+    foundry.assembler_processing_unit_deploy(request),
+    foundry.orchestrator_execution_unit_activate(request),
+    foundry.engine_kernel_invoke(request),
+    foundry.runtime_generator_fork(request),
+    foundry.executor_automation_engine_provision(request)
+]
+
+assert(size(created) == 20, "all public engine operations must be callable")
+vary index := 0
+each result in created {
+    assert(result[0] == "OK", "engine creation failed")
+    assert(result[1][2] == foundry.engine_foundry_catalog()[index][0], "operation resolved to the wrong profile")
+    assert(result[1][11] == "requested", "new engines must start in requested state")
+    change index := index + 1
+}
+
+make engine := created[0][1]
+make registered := foundry.engine_foundry_register([], engine)
+assert(registered[0] == "OK", "valid engine was not registered")
+assert(size(registered[1]) == 1, "registry did not retain the engine")
+assert(foundry.engine_foundry_find(registered[1], "engine.demo")[2] == "harvester.motor", "registry lookup failed")
+assert(foundry.engine_foundry_register(registered[1], engine)[0] == "ERR", "duplicate engine id was accepted")
+
+make invalid_request := ["bad", "unknown-target", 1000, 65536, ["pure"], [], "fixture"]
+assert(foundry.engine_foundry_request_check(invalid_request)[0] == "ERR", "unknown target was accepted")
+make missing_capability := ["bad", "reaper_reference", 1000, 65536, ["mmio.read"], [], "fixture"]
+assert(foundry.engine_foundry_request_check(missing_capability)[0] == "ERR", "effect without a capability declaration was accepted")
+make oversized_request := ["bad", "reaper_reference", 60001, 65536, ["pure"], [], "fixture"]
+assert(foundry.engine_foundry_request_check(oversized_request)[0] == "ERR", "oversized budget was accepted")
+assert(foundry.engine_foundry_create("unknown.profile", request)[0] == "ERR", "unknown profile was accepted")
+
+assert(foundry.engine_foundry_execute(engine, foundry_test_worker, [6, 7], nothing)[0] == "ERR", "unstarted engine executed")
+make provisioned := foundry.engine_foundry_transition(engine, "provisioned", "host-provisioned")
+assert(provisioned[0] == "OK", "host provisioning transition failed")
+make ready := foundry.engine_foundry_transition(provisioned[1], "ready", "runtime-ready")
+assert(ready[0] == "OK", "runtime-ready transition failed")
+make active := foundry.engine_foundry_transition(ready[1], "active", "activation-authorized")
+assert(active[0] == "OK", "activation transition failed")
+
+make run := foundry.engine_foundry_dispatch(registered[1], "engine.demo", foundry_test_worker, [6, 7], nothing)
+assert(run[0] == "ERR", "registry did not enforce the stored lifecycle state")
+make active_registry := foundry.engine_foundry_register([], active[1])
+assert(active_registry[0] == "OK", "active engine could not be registered")
+make completed := foundry.engine_foundry_dispatch(active_registry[1], "engine.demo", foundry_test_worker, [6, 7], nothing)
+assert(completed[0] == "OK", "active reference engine failed to dispatch")
+assert(completed[1]["status"] == "completed", "cooperative worker did not complete")
+assert(completed[1]["value"] == 43, "worker result was not preserved")
+assert(completed[1]["isolation"] == "cooperative_reference_runtime", "execution boundary was not reported")
+
+make stopping := foundry.engine_foundry_transition(active[1], "stopping", "stop-requested")
+assert(stopping[0] == "OK", "stop request transition failed")
+make stopped := foundry.engine_foundry_transition(stopping[1], "stopped", "host-stopped")
+assert(stopped[0] == "OK", "host stop transition failed")
+assert(foundry.engine_foundry_transition(stopped[1], "ready", "runtime-ready")[0] == "ERR", "terminal engine restarted")
+
+make native_request := ["engine.native", "reaper_native", 1000, 65536, ["pure"], [], "native fixture"]
+make native_created := foundry.harvester_motor_generate(native_request)
+make native_provisioned := foundry.engine_foundry_transition(native_created[1], "provisioned", "host-provisioned")
+make native_ready := foundry.engine_foundry_transition(native_provisioned[1], "ready", "runtime-ready")
+make native_active := foundry.engine_foundry_transition(native_ready[1], "active", "activation-authorized")
+assert(foundry.engine_foundry_execute(native_active[1], foundry_test_worker, [1, 2], nothing)[0] == "ERR", "unimplemented native backend was presented as executable")
+
+make privileged_request := ["engine.mmio", "reaper_reference", 1000, 65536, ["mmio.read"], ["mmio.read"], "adapter fixture"]
+make privileged_created := foundry.engine_kernel_invoke(privileged_request)
+make privileged_provisioned := foundry.engine_foundry_transition(privileged_created[1], "provisioned", "host-provisioned")
+make privileged_ready := foundry.engine_foundry_transition(privileged_provisioned[1], "ready", "runtime-ready")
+make privileged_active := foundry.engine_foundry_transition(privileged_ready[1], "active", "activation-authorized")
+assert(foundry.engine_foundry_execute(privileged_active[1], foundry_test_worker, [], nothing)[0] == "ERR", "non-pure effect bypassed adapter boundary")
+
+emit "SELFHOST_ENGINE_FOUNDRY_OK"

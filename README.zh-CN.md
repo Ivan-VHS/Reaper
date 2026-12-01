@@ -62,7 +62,7 @@ python -m unittest discover -s tests -v
 
 ## 探索语言与工具
 
-[功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [硬件语言](docs/HARDWARE_LANGUAGE.md) · [Studio 与 IDE](docs/REAPER_IDE.md) · [Kora 标准库](docs/KORA.md) · [NOO TAH 运行时桥接](docs/NOO_TAH.md) · [文档索引](docs/README.md)
+[Engine Foundry](docs/ENGINE_FOUNDRY_V1.md) · [功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [硬件语言](docs/HARDWARE_LANGUAGE.md) · [Studio 与 IDE](docs/REAPER_IDE.md) · [Kora 标准库](docs/KORA.md) · [NOO TAH 运行时桥接](docs/NOO_TAH.md) · [文档索引](docs/README.md)
 
 Jora 与研究扩展见 [Jora 应用工厂](docs/JORA_APPLICATION_FACTORY.md) 和 [HARVEST 集成](docs/HARVEST_REAPER_INTEGRATION.md)。
 

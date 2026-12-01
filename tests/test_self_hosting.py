@@ -91,6 +91,9 @@ class SelfHostingBootstrapTests(unittest.TestCase):
     def test_reaper_written_processor_kernel_contract_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/processor_kernel.rpr", "SELFHOST_PROCESSOR_KERNEL_OK")
 
+    def test_reaper_written_engine_foundry_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/engine_foundry.rpr", "SELFHOST_ENGINE_FOUNDRY_OK")
+
     def test_reaper_written_lsp_positions_run_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/lsp_positions.rpr", "SELFHOST_LSP_POSITIONS_OK")
 
