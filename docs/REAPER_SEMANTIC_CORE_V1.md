@@ -27,7 +27,7 @@ This v1 contract freezes the behavior covered below. It does not silently standa
 - Localized aliases are exact lexer mappings. They do not introduce alternate semantic rules.
 - Reserved catalog entries are not executable syntax merely because they appear in a token catalog.
 
-The current Python parser represents syntax as a `Node` tree. That implementation shape is not itself the cross-backend AST wire format. A versioned, span-complete AST exchange contract remains a migration deliverable.
+The current Python parser represents syntax as a `Node` tree. Its implemented grammar is recorded in [Reaper .rpr Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md); that grammar profile does not include catalog-only reserved syntax. The parser `Node` shape is not itself the cross-backend AST wire format. A versioned, span-complete AST exchange contract remains a migration deliverable.
 
 ## 3. Binding and scope semantics
 
@@ -91,12 +91,12 @@ source
 ```
 
 The repository already has a Python AST, a conservative type checker, a Python stack IR with a verifier, a bytecode assembler/VM, and a separate native C17 AOT compiler. They are not yet one shared pipeline:
-- the type checker currently returns diagnostics rather than a canonical Typed AST;
+- the type checker currently returns diagnostics rather than a canonical Typed AST; a Reaper-native Typed AST v1 schema and structural validator now exist, but no semantic producer constructs typed nodes from the current parser/typechecker yet;
 - the Python IR is a stack instruction model and is not yet a versioned cross-language interchange format;
 - the native AOT compiler currently analyzes the parsed AST directly instead of consuming the same typed IR;
 - the native C17 IR and Python IR are not claimed to be equivalent.
 
-Therefore, this v1 establishes semantic authority and an initial executable conformance baseline; it does **not** claim Typed AST v1 or cross-backend IR v1 has shipped. Those require their own schemas, serializers, verifiers, fixtures and compatibility review.
+Therefore, this v1 establishes semantic authority and an initial executable conformance baseline; it does **not** claim Typed AST v1 or cross-backend IR v1 has shipped. The Typed AST structure is now specified in [language/typed_ast.v1.schema.json](../language/typed_ast.v1.schema.json) and validated by [selfhost/typed_ast.rpr](../selfhost/typed_ast.rpr). That validator is a Reaper-authored structural contract, not a type inference/name-resolution engine. Cross-backend IR still requires its own schema, serializer, verifier, fixtures and compatibility review.
 
 Every future IR pass must state and verify its preconditions and postconditions. Invalid IR must be rejected before execution or code generation. Optimization is valid only when optimized and unoptimized programs retain the same observable semantics.
 
@@ -133,7 +133,7 @@ Add cases for evaluation order, short-circuiting, numeric boundaries, errors, sc
 
 The end-to-end status ledger for all fifteen architecture workstreams is maintained in [the Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md).
 
-1. Expand golden token, AST, span, typed-AST and IR fixtures from the implemented grammar.
+1. Expand golden token, AST, span, Typed AST and IR fixtures from the implemented grammar; see [Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md).
 2. Introduce a stable source-map/span contract with UTF-8 byte offsets and explicit UTF-16 projections.
 3. Make type analysis produce a verified Typed AST before lowering.
 4. Version the canonical IR envelope and make the verifier authoritative for all producers.
