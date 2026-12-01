@@ -4,6 +4,15 @@ This directory contains versioned, machine-readable fixtures governed by `reaper
 
 ## Run
 
+Validate requirement-to-fixture links and exercise the validator itself:
+
+```sh
+node tools/validate_conformance_traceability.mjs
+node --test tests/conformance-traceability.test.mjs
+```
+
+Run the executable conformance corpus:
+
 ```sh
 python -m unittest tests.test_conformance -v
 ```
