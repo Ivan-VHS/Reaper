@@ -113,18 +113,20 @@ export function validatePlan(plan) {
     if (target.allocator === "none" && budget.allocations !== 0) {
       add(errors, "RPR-PLAN-E007", path + ".resource_budget.allocations", "allocator=none requires allocations=0");
     }
-    let state = "declared";
-    if (node.state_history[0] !== "declared") {
+    let state = node.state_history[0];
+    let invalidHistory = state !== "declared";
+    if (invalidHistory) {
       add(errors, "RPR-PLAN-E005", path + ".state_history", "history must start at declared");
     }
     for (const next of node.state_history.slice(1)) {
       if (!TRANSITIONS[state]?.has(next)) {
         add(errors, "RPR-PLAN-E005", path + ".state_history", "illegal state transition " + state + " -> " + next);
+        invalidHistory = true;
         break;
       }
       state = next;
     }
-    if (state !== node.state) {
+    if (!invalidHistory && state !== node.state) {
       add(errors, "RPR-PLAN-E005", path + ".state", "current state must equal the final history item");
     }
   }
@@ -135,7 +137,8 @@ export function validatePlan(plan) {
     }
   }
 
-  if (byId.size === plan.nodes.length) {
+  const hasInvalidDependency = errors.some((error) => error.code === "RPR-PLAN-E003");
+  if (byId.size === plan.nodes.length && !hasInvalidDependency) {
     const ordering = topologicalOrder([...byId.values()]);
     if (ordering.length !== byId.size) add(errors, "RPR-PLAN-E004", "$.nodes", "dependency graph contains a cycle");
   }
