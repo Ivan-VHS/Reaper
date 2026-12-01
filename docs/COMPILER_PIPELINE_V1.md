@@ -70,7 +70,7 @@ The entry point returns `["OK", pipeline]` or a structured error beginning with 
 | `RPR-E0001` / `RPR-E0002` | Invalid source identity / source-size limit |
 | `RPR-E1001` | Lexical error |
 | `RPR-E2001` | Parser error |
-| `RPR-E3101`–`RPR-E3107` | Name, declaration, mutability, type, feature or integer-literal error |
+| `RPR-E3101`–`RPR-E3108` | Name, declaration, mutability, type, feature or integer-literal error |
 | `RPR-E3199` | Internal Typed AST construction/validation failure |
 | `RPR-E4101`–`RPR-E4105` | Typed AST to MIR lowering or MIR verification failure |
 | `RPR-E4201` / `RPR-E4202` | Optimizer input/output verification failure |
