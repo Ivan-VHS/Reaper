@@ -80,6 +80,13 @@ jobs:
         run: python -m reaper --check examples/mathematical_research.rpr
       - name: Run mathematical research planning example
         run: python -m reaper examples/mathematical_research.rpr
+
+      - name: Validate canonical Theory IR v1 example
+        run: python -m reaper --check examples/theory_ir_v1.rpr
+      - name: Run canonical Theory IR v1 conformance example
+        run: |
+          python -m reaper examples/theory_ir_v1.rpr | tee theory-ir.txt
+          grep -qx "REAPER_THEORY_IR_V1:PASS" theory-ir.txt
       - name: Run end-to-end read-only device audit example
         run: |
           python -m reaper examples/device_audit.rpr
