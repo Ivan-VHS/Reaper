@@ -34,3 +34,10 @@ Reaper exposes eighteen in-process product services through `reaper.products` an
 ## Architecture foundation registry
 
 The native C17 core exposes a stable 66-concept architecture catalog and nine semantic layers through include/reaper/architecture.h. It provides exact key/Russian-name lookup, bounded dependency graph validation, cycle detection and deterministic dependency-first ordering. The registry is metadata and graph validation only: it does not instantiate runtimes, containers, host services or hardware access. See [REAPER_ARCHITECTURE_FOUNDATION_66.md](REAPER_ARCHITECTURE_FOUNDATION_66.md).
+
+
+## Unified first-party framework registry
+
+The first-party framework system is discoverable through frameworks/catalog.rpr. It composes the five architectural foundations from frameworks/foundation.rpr with nineteen governance-domain descriptors from frameworks/governance.rpr. The catalog normalizes both groups to a versioned registry shape and validates stable IDs, unique slugs and dependency references.
+
+The sixty frame/workframe kinds in frameworks/workframe_autoscaling.rpr remain a separate taxonomy and are exposed separately by the registry. They are not counted as domain frameworks. The governance descriptors are specified metadata, not completed administrative workflows or legal authorities; see GOVERNANCE_FRAMEWORKS_V1.md and the executable fixture examples/framework_registry.rpr.
