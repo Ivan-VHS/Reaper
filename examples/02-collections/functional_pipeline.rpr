@@ -1,0 +1,22 @@
+# Purpose: list transforms, named callbacks, flow composition and reduction.
+# Run: python -m reaper examples/02-collections/functional_pipeline.rpr
+# Expected marker: REAPER_COLLECTION_PIPELINE:PASS
+
+craft double(value) {
+    yield value * 2
+}
+
+craft at_least_eight(value) {
+    yield value >= 8
+}
+
+craft add(total, value) {
+    yield total + value
+}
+
+make values := [1, 2, 3, 4, 5, 6]
+make total := values :: map(double) :: keep(at_least_eight) :: fold(0, add)
+
+assert(total == 30, "the selected doubled values must sum to thirty")
+emit "pipeline total = " ++ text(total)
+emit "REAPER_COLLECTION_PIPELINE:PASS"
