@@ -26,3 +26,4 @@ assert(phase == "sealed", "the state path must reach its declared terminal state
 
 emit "admitted = " ++ text(size(admitted))
 emit "energy = " ++ text(energy)
+emit "REAPER_COMPUTATION_MODELS_V1:PASS"
