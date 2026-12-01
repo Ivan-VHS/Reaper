@@ -195,7 +195,7 @@ static int valid_profile_id(const char *id)
         if (!((value >= 'A' && value <= 'Z') ||
               (value >= 'a' && value <= 'z') ||
               (value >= '0' && value <= '9') ||
-              value == '_' || value == '-')) return 0;
+              value == '_')) return 0;
     }
     return 1;
 }
