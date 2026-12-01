@@ -141,10 +141,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.syntax_only and not args.check:
         parser.error("--syntax-only requires --check")
     native_requested = args.emit_c is not None or args.native is not None
-    if args.cc is not None and args.native is None:
-        parser.error("--cc requires --native")
-    if args.optimization != "2" and args.native is None:
-        parser.error("--optimization requires --native")
+    if args.cc is not None and args.native is None and args.backend not in {"native", "auto"}:
+        parser.error("--cc requires --native or --backend=native/auto")
+    if args.optimization != "2" and args.native is None and args.backend not in {"native", "auto"}:
+        parser.error("--optimization requires --native or --backend=native/auto")
     if native_requested:
         conflicting_mode = any((
             args.check, args.repl, args.evolve, args.audit_log, args.verify_audit_log,
