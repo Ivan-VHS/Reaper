@@ -21,7 +21,7 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 | 9 | Package system | **Not started**: no `reaper.toml`, lockfile or package-manager module found | Deterministic dependency resolution, lockfile, local cache, registry protocol, signature/provenance and offline mode |
 | 10 | LSP | **Present, partial**: stdio LSP and language service exist | Semantic Core-backed resolution/types, incremental document model, robust completion/rename/definition and UTF-16/byte-span parity |
 | 11 | Pass invariants | **Partial**: the Python stack-IR verifier checks structural constraints | Typed-IR verifier contracts and invariants for every lowering/optimization/backend pass |
-| 12 | Multi-backend compiler | **Not yet generalized**: scalar AOT lowers parsed AST directly to C17 | Shared Typed AST/IR backend API; C/Pytyliki first, then LLVM/WASM only when justified |
+| 12 | Multi-backend compiler | **Not yet generalized**: scalar AOT lowers parsed AST directly to C17; CLI now exposes explicit `py/native/auto` policies and opt-in compile fallback | Shared Typed AST/IR backend API; C/Pytyliki first, then LLVM/WASM only when justified |
 | 13 | Formal specification | **Initial v1 added**: Semantic Core plus exact implemented .rpr grammar/lexer profile | Complete normative type/effect, module, memory and concurrency chapters; standardize Unicode identifiers and integer overflow |
 | 14 | Conformance suite | **Seed added**: current tree-walk, VM and native fixture runners are wired into CI | Large feature-complete suite, source-map/diagnostic/side-effect checks and independent implementation certification |
 | 15 | Mature ecosystem | **Partial infrastructure exists**: VM, LSP, DAP, formatter, Studio, native AOT | Package manager, stable debugger/profiler, incremental builds, docs and Reaper-native tooling |
@@ -41,7 +41,7 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 
 ### P1 — native execution and developer workflow
 
-1. Refactor native AOT to consume Typed AST / canonical IR instead of duplicating AST semantic checks.
+1. Refactor native AOT to consume Typed AST / canonical IR instead of duplicating AST semantic checks. The CLI now exposes `--backend=py|native|auto`; `auto` fallback is explicit and does not hide C compiler or native runtime failures.
 2. Move the first native execution contract to Reaper + Pytyliki behind a versioned DABI64 boundary.
 3. Separate the VM's execution core from Python-owned host services; define allocator, stack/frame, resource, error and scheduler interfaces before implementing a new GC or scheduler.
 4. Integrate Semantic Core resolver/type diagnostics into the existing LSP and DAP; preserve current formatter and editor protocols.
