@@ -64,13 +64,14 @@
     }
   },
   "ir": {
-    "python_stack_ir": "existing-implementation-not-yet-cross-backend-format",
-    "cross_backend_ir": "target-contract-not-yet-shipped",
+    "python_stack_ir": "legacy VM stack instruction model; not equivalent to reaper.ir.v1",
+    "cross_backend_ir": "not-yet-integrated; needs self-contained source identity, typed operands/effects, serializer/adapters and shared verifier",
     "verification_required_before": [
       "execution",
       "optimization",
       "code-generation"
-    ]
+    ],
+    "reaper_basic_block": "reaper.ir.v1 schema and Reaper-native structural/CFG verifier shipped; no Typed AST producer or native backend consumer"
   },
   "diagnostics": {
     "current_parity": "error-class-and-stable-fragment",
