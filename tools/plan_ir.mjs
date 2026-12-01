@@ -59,7 +59,7 @@ export function validatePlan(plan) {
       !["hosted", "freestanding"].includes(target.memory_model) ||
       !["system", "arena", "none"].includes(target.allocator) ||
       (target.abi === "SYSV64" && (target.architecture !== "x86_64" || target.pointer_bits !== 64 || target.byte_order !== "little")) ||
-      (target.abi === "DABI64" && target.pointer_bits !== 64)) {
+      (target.abi === "DABI64" && (target.architecture !== "x86_64" || target.pointer_bits !== 64 || target.byte_order !== "little"))) {
     add(errors, "RPR-PLAN-E006", "$.target", "target architecture, pointer width and ABI are inconsistent");
   }
 
