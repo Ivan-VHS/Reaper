@@ -93,4 +93,4 @@ The currently covered expression subset includes integer and finite decimal lite
 
 PCE advances one verified stage at a time: freeze the registry and contracts; produce complete source spans; resolve names/types/effects; verify canonical typed IR; make VM and native backends consume the same IR; add target-specific lowering; only then add assembly/object/linker backends and prove them with independent golden/conformance vectors.
 
-The companion machine-readable registry is [`language/programming_code_engine.v1.json`](../language/programming_code_engine.v1.json). Its schema is [`schemas/programming-code-engine.v1.schema.json`](../schemas/programming-code-engine.v1.schema.json).
+The companion machine-readable registry is [`language/programming_code_engine.v1.json`](../language/programming_code_engine.v1.json). Its schema is [`schemas/programming-code-engine.v1.schema.json`](../schemas/programming-code-engine.v1.schema.json). Evidence paths are relative to Reaper unless prefixed with an explicit `owner/repository:` source path.
