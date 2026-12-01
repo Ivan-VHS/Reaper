@@ -85,7 +85,7 @@
       "phrase": "Software Engineering Software Code Equipment",
       "capability": "engineering-verification",
       "owner": "Reaper",
-      "maturity": "implemented",
+      "maturity": "partial",
       "evidence": [
         ".github/workflows/ci.yml",
         "conformance/manifest.v1.json"
@@ -181,7 +181,8 @@
       "owner": "Pytyliki",
       "maturity": "partial",
       "evidence": [
-        "docs/HARDWARE_LANGUAGE.md"
+        "Ivan-VHS/Pytyliki:docs/PYTYLIKI_HARDWARE_LANGUAGE_SPEC_0.4.md",
+        "Ivan-VHS/Pytyliki:src/low_level_contract.h"
       ],
       "acceptance": [
         "target-abi-validation",
@@ -197,7 +198,7 @@
       "maturity": "specified",
       "evidence": [
         "docs/HARDWARE_LANGUAGE.md",
-        "docs/NATIVE_IR_EXECUTION.md"
+        "Ivan-VHS/Pytyliki:contracts/native-codegen-request.v1.schema.json"
       ],
       "acceptance": [
         "typed-target-request",
@@ -212,7 +213,7 @@
       "owner": "Pytyliki",
       "maturity": "planned",
       "evidence": [
-        "docs/HARDWARE_LANGUAGE.md"
+        "Ivan-VHS/Pytyliki:docs/NATIVE_CODE_APPARATUS_V1.md"
       ],
       "acceptance": [
         "target-assembler-emitter",
@@ -227,7 +228,7 @@
       "owner": "Pytyliki",
       "maturity": "planned",
       "evidence": [
-        "docs/HARDWARE_LANGUAGE.md"
+        "Ivan-VHS/Pytyliki:docs/NATIVE_CODE_APPARATUS_V1.md"
       ],
       "acceptance": [
         "object-writer-or-verified-toolchain-contract",
@@ -242,7 +243,7 @@
       "owner": "Reaper+Pytyliki",
       "maturity": "planned",
       "evidence": [
-        "docs/NATIVE_COMPILER.md"
+        "Ivan-VHS/Pytyliki:docs/NATIVE_CODE_APPARATUS_V1.md"
       ],
       "acceptance": [
         "verified-IR-to-artifact-path",
@@ -258,7 +259,7 @@
       "maturity": "partial",
       "evidence": [
         "docs/HARDWARE_LANGUAGE.md",
-        "docs/REAPER_SEMANTIC_CORE_V1.md"
+        "Ivan-VHS/Pytyliki:src/low_level_contract.h"
       ],
       "acceptance": [
         "ownership-and-lifetime-checks",
@@ -320,7 +321,7 @@
       "maturity": "partial",
       "evidence": [
         "docs/FEDERATED_INTEGRATION.md",
-        "docs/REAPER_LANGUAGE_INTEGRATION.md"
+        "Ivan-VHS/Pytyliki:docs/REAPER_LANGUAGE_INTEGRATION.md"
       ],
       "acceptance": [
         "versioned-interchange-schema",
