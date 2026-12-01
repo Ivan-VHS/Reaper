@@ -27,6 +27,8 @@ typedef struct {
     char *text;
     size_t line;
     size_t column;
+    size_t start_offset; /* Inclusive UTF-8 byte offset in the original source. */
+    size_t end_offset;   /* Exclusive UTF-8 byte offset in the original source. */
 } ReaperToken;
 
 typedef struct {
