@@ -31,4 +31,5 @@ This hub groups related specifications and implementation references. The linked
 - Update this hub and the central catalog whenever a page is added, moved or retired.
 
 - [Architecture foundation: 66 concepts](../REAPER_ARCHITECTURE_FOUNDATION_66.md)
-- [FOUNDATIONAL FRAMEWORKS V1](../FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for concepts 1–5. — stable native catalog, layer model and dependency validation API.
+- [FOUNDATIONAL FRAMEWORKS V1](../FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for concepts 1–5 and their maturity boundaries.
+- [GOVERNANCE FRAMEWORKS V1](../GOVERNANCE_FRAMEWORKS_V1.md) — nineteen domain frameworks composed into the existing Reaper framework registry.
