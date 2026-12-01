@@ -38,7 +38,13 @@ The Reaper-native validator uses bounded positional records for the v1 bootstrap
 | Architecture Module | `[module_id, dependency_module_ids]` |
 | History Event | `[event_id, lifecycle_state, subject_sha256, verified_evidence_id]` |
 | Artifact | `[schema, id, source_repository_id, source_revision, recipe_sha256, toolchain_sha256, content_sha256, signature_id, verified_evidence_id]` |
+| Package Repository | `[schema, id, packages, channels, snapshot_ids, signature_ids, index_ids, dependencies]` |
+| Package | `[package_id, semver, artifact_id, content_sha256, signature_id, verified_evidence_id]` |
 | Snapshot | `[schema, id, generation, content_sha256, parent_snapshot_id, publication_state, signature_id, verified_evidence_id]` |
+| KnowledgeIR | `[schema, nodes, edges, constraints]` |
+| Knowledge Node / Edge / Constraint | `[id, kind, semver, content_sha256, evidence_id]` / `[id, source_id, target_id, relation, evidence_id]` / `[id, target_id, expression, evidence_id]` |
+| PlanIR | `[schema, id, target_ids, ordered_operations, preconditions, postconditions, evidence_ids, effects]` |
+| Plan Operation | `[id, action, target_id, earlier_operation_dependencies, input_sha256]` |
 | Approval Policy | `[schema, auto_approve, auto_merge, merge_method, require_branch_protection, allow_bypass]` |
 
 Evidence kinds are `source`, `build`, `test`, `review` and `attestation`. Evidence status is `verified`, `pending` or `rejected`. A contract can reference only evidence marked `verified`. Digest-bearing artifacts, snapshots, KnowledgeIR nodes and lifecycle events additionally require the evidence subject digest to equal the entity's exact SHA-256 digest.
@@ -49,7 +55,9 @@ Git commit revisions accept 40- or 64-character hexadecimal identifiers. Content
 
 **KnowledgeIR** is the deterministic, versioned graph projection of repositories, concepts, contracts, architecture modules, dependencies, artifacts and evidence. Nodes have stable entity IDs and schema versions. Edges are typed and retain the contract or evidence that justifies the relation. Conflicting ownership or incompatible versions are surfaced as conflicts; the system never silently resolves them with last-writer-wins.
 
-**PlanIR** is a declarative sequence of operations with target IDs, preconditions, postconditions, required evidence and declared effects. Each operation has a stable ID, one of the bounded action names, a declared target, an input digest and dependencies that must point only to earlier operations. A plan can request inventory, validation, build, snapshot, publish, promote, install, update or recovery work. The responsible peer executes the operation under its own authorization and transaction model. Reaper validates and explains the plan; it does not execute privileged operations.\n\n**PackageRepository** is a separate package-domain record. Reaper validates package metadata, signature IDs, artifact/snapshot references, channels, indexes and an acyclic dependency graph. It does not store packages, own signing keys, verify cryptographic signatures or promote channels.
+**PlanIR** is a declarative sequence of operations with target IDs, preconditions, postconditions, required evidence and declared effects. Each operation has a stable ID, one of the bounded action names, a declared target, an input digest and dependencies that must point only to earlier operations. A plan can request inventory, validation, build, snapshot, publish, promote, install, update or recovery work. The responsible peer executes the operation under its own authorization and transaction model. Reaper validates and explains the plan; it does not execute privileged operations.
+
+**PackageRepository** is a separate package-domain record. Reaper validates package metadata, signature IDs, artifact/snapshot references, channels, indexes and an acyclic dependency graph. It does not store packages, own signing keys, verify cryptographic signatures or promote channels.
 
 The dependency planner uses a deterministic dependency-first order. If multiple modules are ready, their original stable registry order is the tie-break. Cycles, missing modules, duplicate IDs and undocumented dependencies are rejected before a plan is produced.
 
