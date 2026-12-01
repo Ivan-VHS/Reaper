@@ -75,7 +75,7 @@ class NativeCompilerTests(unittest.TestCase):
             compile_source("vary count := 0\ncraft change_count() { change count := 1\n yield count\n}\n", "global-write.rpr")
 
     def test_rejects_operand_valued_short_circuit_until_native_lowering_matches(self) -> None:
-        for source in ("emit 0 or 5\\n", "emit 1 and 7\\n"):
+        for source in ("emit 0 or 5\n", "emit 1 and 7\n"):
             with self.subTest(source=source):
                 with self.assertRaisesRegex(NativeCompileError, "operand-valued short-circuit"):
                     compile_source(source, "short-circuit.rpr")
