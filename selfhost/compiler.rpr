@@ -1,0 +1,703 @@
+# Reaper compiler pipeline v1.
+# Supported executable slice: integer literals, bindings, reassignment,
+# arithmetic (+, -, *, //, %), emit and yield.
+# Source coordinates are bootstrap code-point offsets; UTF-8 byte spans are a
+# separate migration gate and are not claimed by this module.
+
+import "lexer_core.rpr" as lexer
+import "program_parser_core.rpr" as parser
+import "typed_ast_core.rpr" as typed_ast
+import "ir_core.rpr" as ir
+import "optimizer_core.rpr" as optimizer
+
+craft compiler_type(name) {
+    yield ["primitive", name, [], []]
+}
+
+craft compiler_digit(char) {
+    when char == "0" { yield 0 }
+    when char == "1" { yield 1 }
+    when char == "2" { yield 2 }
+    when char == "3" { yield 3 }
+    when char == "4" { yield 4 }
+    when char == "5" { yield 5 }
+    when char == "6" { yield 6 }
+    when char == "7" { yield 7 }
+    when char == "8" { yield 8 }
+    when char == "9" { yield 9 }
+    yield -1
+}
+
+craft compiler_int_text(value) {
+    when value == 0 { yield "0" }
+    vary remaining := value
+    vary result := ""
+    loop while remaining > 0 {
+        make digit := remaining % 10
+        vary character := "0"
+        when digit == 1 { change character := "1" }
+        when digit == 2 { change character := "2" }
+        when digit == 3 { change character := "3" }
+        when digit == 4 { change character := "4" }
+        when digit == 5 { change character := "5" }
+        when digit == 6 { change character := "6" }
+        when digit == 7 { change character := "7" }
+        when digit == 8 { change character := "8" }
+        when digit == 9 { change character := "9" }
+        change result := character ++ result
+        change remaining := remaining // 10
+    }
+    yield result
+}
+
+craft compiler_parse_i64(value) {
+    when size(value) == 0 { yield ["ERR", "empty integer literal"] }
+    vary number := 0
+    vary index := 0
+    loop while index < size(value) {
+        make digit := compiler_digit(value[index])
+        when digit < 0 { yield ["ERR", "integer literal contains a non-digit", index] }
+        when number > 922337203685477580 {
+            yield ["ERR", "integer literal exceeds the signed 64-bit range"]
+        }
+        when number == 922337203685477580 and digit > 7 {
+            yield ["ERR", "integer literal exceeds the signed 64-bit range"]
+        }
+        change number := number * 10 + digit
+        change index := index + 1
+    }
+    yield ["OK", number]
+}
+
+craft compiler_token_start(source, token) {
+    make wanted_line := token[2]
+    make wanted_column := token[3]
+    vary line := 1
+    vary column := 1
+    vary index := 0
+    loop while index < size(source) {
+        when line == wanted_line and column == wanted_column { yield index }
+        when source[index] == "\n" {
+            change line := line + 1
+            change column := 1
+        } otherwise {
+            change column := column + 1
+        }
+        change index := index + 1
+    }
+    when line == wanted_line and column == wanted_column { yield index }
+    yield size(source)
+}
+
+craft compiler_token_end(source, token) {
+    make start := compiler_token_start(source, token)
+    when token[0] == "EOF" { yield start }
+    when token[0] == "STRING" {
+        vary index := start + 1
+        vary escaped := false
+        loop while index < size(source) {
+            when escaped {
+                change escaped := false
+            } otherwise {
+                when source[index] == "\\" {
+                    change escaped := true
+                } otherwise {
+                    when source[index] == "\"" { yield index + 1 }
+                }
+            }
+            change index := index + 1
+        }
+        yield size(source)
+    }
+    yield start + size(token[1])
+}
+
+craft compiler_node_start(source, node) {
+    when node[0] == "program" { yield 0 }
+    yield compiler_token_start(source, node[1])
+}
+
+craft compiler_node_end(source, node) {
+    when node[0] == "program" { yield size(source) }
+    when size(node[3]) > 0 {
+        yield compiler_node_end(source, node[3][size(node[3]) - 1])
+    }
+    yield compiler_token_end(source, node[1])
+}
+
+craft compiler_node_span(source, node) {
+    when node[0] == "program" { yield [0, size(source)] }
+    yield [compiler_node_start(source, node), compiler_node_end(source, node)]
+}
+
+craft compiler_error(code, message, token) {
+    yield ["ERR", code, message, token[2], token[3]]
+}
+
+craft compiler_symbol_find(symbols, name) {
+    vary index := 0
+    loop while index < size(symbols) {
+        when symbols[index][1] == name {
+            yield ["OK", symbols[index], index]
+        }
+        change index := index + 1
+    }
+    yield ["ERR", "unresolved identifier", name]
+}
+
+craft compiler_typed_node(kind, type_name, binding_id, effects, span, value, children, source_length) {
+    yield typed_ast["typed_ast_node_make"](
+        kind,
+        compiler_type(type_name),
+        binding_id,
+        effects,
+        span,
+        value,
+        children,
+        source_length
+    )
+}
+
+craft compiler_analyze_expression(source, node, symbols) {
+    make kind := node[0]
+    make span := compiler_node_span(source, node)
+    make source_length := size(source)
+
+    when kind == "literal" {
+        make token := node[1]
+        when token[0] == "NUMBER" {
+            vary has_decimal := false
+            vary index := 0
+            loop while index < size(token[1]) {
+                when token[1][index] == "." { change has_decimal := true }
+                change index := index + 1
+            }
+            when has_decimal {
+                yield compiler_error("RPR-E3105", "floating-point literals are outside the current native compiler slice", token)
+            }
+            make parsed := compiler_parse_i64(token[1])
+            when parsed[0] != "OK" {
+                yield compiler_error("RPR-E3106", parsed[1], token)
+            }
+            make typed := compiler_typed_node("literal", "i64", nothing, [], span, parsed[1], [], source_length)
+            when typed[0] != "OK" { yield ["ERR", "RPR-E3199", "could not construct typed integer literal", token[2], token[3]] }
+            yield ["OK", typed[1]]
+        }
+        when token[0] == "STRING" {
+            make typed := compiler_typed_node("literal", "text", nothing, [], span, node[2], [], source_length)
+            when typed[0] != "OK" { yield ["ERR", "RPR-E3199", "could not construct typed text literal", token[2], token[3]] }
+            yield ["OK", typed[1]]
+        }
+        when token[0] == "TRUE" or token[0] == "FALSE" {
+            vary boolean_value := false
+            when token[0] == "TRUE" { change boolean_value := true }
+            make typed := compiler_typed_node("literal", "bool", nothing, [], span, boolean_value, [], source_length)
+            when typed[0] != "OK" { yield ["ERR", "RPR-E3199", "could not construct typed boolean literal", token[2], token[3]] }
+            yield ["OK", typed[1]]
+        }
+        when token[0] == "NOTHING" {
+            make typed := compiler_typed_node("literal", "unit", nothing, [], span, nothing, [], source_length)
+            when typed[0] != "OK" { yield ["ERR", "RPR-E3199", "could not construct typed unit literal", token[2], token[3]] }
+            yield ["OK", typed[1]]
+        }
+        yield compiler_error("RPR-E3105", "unsupported literal form", token)
+    }
+
+    when kind == "name" {
+        make found := compiler_symbol_find(symbols, node[2])
+        when found[0] != "OK" {
+            yield compiler_error("RPR-E3101", "unresolved identifier: " ++ node[2], node[1])
+        }
+        make typed := compiler_typed_node("name", found[1][2], found[1][0], [], span, node[2], [], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed name", node[1]) }
+        yield ["OK", typed[1]]
+    }
+
+    when kind == "unary" {
+        when node[2] != "-" {
+            yield compiler_error("RPR-E3105", "only unary integer negation is supported by this backend slice", node[1])
+        }
+        make child := compiler_analyze_expression(source, node[3][0], symbols)
+        when child[0] != "OK" { yield child }
+        when child[1][1][1] != "i64" {
+            yield compiler_error("RPR-E3107", "unary negation requires i64", node[1])
+        }
+        make typed := compiler_typed_node("unary", "i64", nothing, [], span, "-", [child[1]], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed unary expression", node[1]) }
+        yield ["OK", typed[1]]
+    }
+
+    when kind == "binary" {
+        make operator := node[2]
+        when operator != "+" and operator != "-" and operator != "*" and operator != "//" and operator != "%" {
+            yield compiler_error("RPR-E3105", "operator is not supported by the current native compiler slice: " ++ operator, node[1])
+        }
+        make left := compiler_analyze_expression(source, node[3][0], symbols)
+        when left[0] != "OK" { yield left }
+        make right := compiler_analyze_expression(source, node[3][1], symbols)
+        when right[0] != "OK" { yield right }
+        when left[1][1][1] != "i64" or right[1][1][1] != "i64" {
+            yield compiler_error("RPR-E3107", "arithmetic operators require two i64 operands", node[1])
+        }
+        make typed := compiler_typed_node("binary", "i64", nothing, [], span, operator, [left[1], right[1]], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed binary expression", node[1]) }
+        yield ["OK", typed[1]]
+    }
+
+    yield compiler_error("RPR-E3105", "expression form is not supported by the current compiler slice: " ++ kind, node[1])
+}
+
+craft compiler_analyze_statement(source, node, symbols) {
+    make kind := node[0]
+    make span := compiler_node_span(source, node)
+    make source_length := size(source)
+    make token := node[1]
+    make unit_type := "unit"
+
+    when kind == "declare" {
+        make name := node[2][0]
+        make duplicate := compiler_symbol_find(symbols, name)
+        when duplicate[0] == "OK" {
+            yield compiler_error("RPR-E3102", "duplicate declaration: " ++ name, token)
+        }
+        make value := compiler_analyze_expression(source, node[3][0], symbols)
+        when value[0] != "OK" { yield value }
+        make binding_id := "binding:" ++ name ++ ":" ++ compiler_int_text(size(symbols))
+        make symbol := [binding_id, name, value[1][1][1], node[2][1]]
+        make next_symbols := push(symbols, symbol)
+        make typed := compiler_typed_node("declare", unit_type, binding_id, [], span, [name, node[2][1]], [value[1]], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed declaration", token) }
+        yield ["OK", typed[1], next_symbols]
+    }
+
+    when kind == "change" {
+        make name := node[2]
+        make found := compiler_symbol_find(symbols, name)
+        when found[0] != "OK" {
+            yield compiler_error("RPR-E3101", "unresolved identifier: " ++ name, token)
+        }
+        when not found[1][3] {
+            yield compiler_error("RPR-E3103", "cannot assign to immutable binding: " ++ name, token)
+        }
+        make value := compiler_analyze_expression(source, node[3][0], symbols)
+        when value[0] != "OK" { yield value }
+        when value[1][1][1] != found[1][2] {
+            yield compiler_error("RPR-E3104", "assignment type mismatch for " ++ name, token)
+        }
+        make typed := compiler_typed_node("change", unit_type, found[1][0], [], span, name, [value[1]], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed assignment", token) }
+        yield ["OK", typed[1], symbols]
+    }
+
+    when kind == "emit" {
+        make value := compiler_analyze_expression(source, node[3][0], symbols)
+        when value[0] != "OK" { yield value }
+        make typed := compiler_typed_node("emit", unit_type, nothing, ["io"], span, nothing, [value[1]], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed emit", token) }
+        yield ["OK", typed[1], symbols]
+    }
+
+    when kind == "yield" {
+        vary children := []
+        vary return_type := unit_type
+        when size(node[3]) > 0 {
+            make value := compiler_analyze_expression(source, node[3][0], symbols)
+            when value[0] != "OK" { yield value }
+            change children := [value[1]]
+            change return_type := value[1][1][1]
+        }
+        make typed := compiler_typed_node("yield", return_type, nothing, [], span, nothing, children, source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed return", token) }
+        yield ["OK", typed[1], symbols]
+    }
+
+    when kind == "expression" {
+        make value := compiler_analyze_expression(source, node[3][0], symbols)
+        when value[0] != "OK" { yield value }
+        make typed := compiler_typed_node("expression", value[1][1][1], nothing, [], span, nothing, [value[1]], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed expression statement", token) }
+        yield ["OK", typed[1], symbols]
+    }
+
+    yield compiler_error("RPR-E3105", "statement form is not supported by the current compiler slice: " ++ kind, token)
+}
+
+craft compiler_analyze_program(source, tree, source_id) {
+    make source_length := size(source)
+    vary symbols := []
+    vary typed_statements := []
+    vary root_effects := []
+    vary index := 0
+    loop while index < size(tree[3]) {
+        make statement := compiler_analyze_statement(source, tree[3][index], symbols)
+        when statement[0] != "OK" { yield statement }
+        change symbols := statement[2]
+        change typed_statements := push(typed_statements, statement[1])
+        when statement[1][0] == "emit" and size(root_effects) == 0 {
+            change root_effects := ["io"]
+        }
+        change index := index + 1
+    }
+    make root := compiler_typed_node("program", "unit", nothing, root_effects, [0, source_length], nothing, typed_statements, source_length)
+    when root[0] != "OK" { yield ["ERR", "RPR-E3199", "could not construct typed program", 1, 1] }
+    make module := typed_ast["typed_ast_module_make"](source_id, source_length, root[1])
+    when module[0] != "OK" { yield ["ERR", "RPR-E3199", "typed AST module validation failed", 1, 1, module] }
+    yield ["OK", module[1]]
+}
+
+craft compiler_temp_find(bindings, binding_id) {
+    vary index := 0
+    loop while index < size(bindings) {
+        when bindings[index][0] == binding_id {
+            yield ["OK", bindings[index][1]]
+        }
+        change index := index + 1
+    }
+    yield ["ERR", "binding has no lowered value", binding_id]
+}
+
+craft compiler_temp_bind(bindings, binding_id, temporary) {
+    vary next := []
+    vary index := 0
+    loop while index < size(bindings) {
+        when bindings[index][0] != binding_id {
+            change next := push(next, bindings[index])
+        }
+        change index := index + 1
+    }
+    yield push(next, [binding_id, temporary])
+}
+
+craft compiler_constant_find(constants, temporary) {
+    vary index := 0
+    loop while index < size(constants) {
+        when constants[index][0] == temporary {
+            yield ["OK", constants[index][1]]
+        }
+        change index := index + 1
+    }
+    yield ["ERR", "constant value is not known", temporary]
+}
+
+craft compiler_live_has(live, temporary) {
+    vary index := 0
+    loop while index < size(live) {
+        when live[index] == temporary { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+craft compiler_live_add(live, temporary) {
+    when compiler_live_has(live, temporary) { yield live }
+    yield push(live, temporary)
+}
+
+craft compiler_instruction(opcode, destination, operands, result_type, span) {
+    yield [opcode, destination, operands, result_type, span]
+}
+
+craft compiler_lower_module(typed_module) {
+    make module_valid := typed_ast["typed_ast_module_validate"](typed_module)
+    when module_valid[0] != "OK" {
+        yield ["ERR", "RPR-E4101", "lowering requires a valid Typed AST module", 1, 1, module_valid]
+    }
+
+    make source_id := typed_module[1]
+    make source_length := typed_module[2]
+    make root := typed_module[3]
+    vary instructions := []
+    vary bindings := []
+    vary temporary_counter := 0
+    vary terminated := false
+
+    craft fresh_temp() {
+        make name := "v" ++ compiler_int_text(temporary_counter)
+        change temporary_counter := temporary_counter + 1
+        yield name
+    }
+
+    craft lower_expression(node) {
+        make kind := node[0]
+        make span := node[4]
+        make result_type := node[1][1]
+
+        when kind == "literal" {
+            make destination := fresh_temp()
+            change instructions := push(instructions, compiler_instruction("const", destination, [node[5]], result_type, span))
+            yield ["OK", destination]
+        }
+
+        when kind == "name" {
+            make found := compiler_temp_find(bindings, node[2])
+            when found[0] != "OK" {
+                yield ["ERR", "RPR-E4102", "name reached lowering before its binding", 1, 1, node[5]]
+            }
+            yield ["OK", found[1]]
+        }
+
+        when kind == "unary" {
+            make child := lower_expression(node[6][0])
+            when child[0] != "OK" { yield child }
+            make zero := fresh_temp()
+            change instructions := push(instructions, compiler_instruction("const", zero, [0], "i64", span))
+            make destination := fresh_temp()
+            change instructions := push(instructions, compiler_instruction("sub", destination, [zero, child[1]], "i64", span))
+            yield ["OK", destination]
+        }
+
+        when kind == "binary" {
+            make left := lower_expression(node[6][0])
+            when left[0] != "OK" { yield left }
+            make right := lower_expression(node[6][1])
+            when right[0] != "OK" { yield right }
+            vary opcode := ""
+            when node[5] == "+" { change opcode := "add" }
+            when node[5] == "-" { change opcode := "sub" }
+            when node[5] == "*" { change opcode := "mul" }
+            when node[5] == "//" { change opcode := "div" }
+            when node[5] == "%" { change opcode := "mod" }
+            when opcode == "" {
+                yield ["ERR", "RPR-E4103", "typed operator has no MIR lowering", 1, 1, node[5]]
+            }
+            make destination := fresh_temp()
+            change instructions := push(instructions, compiler_instruction(opcode, destination, [left[1], right[1]], result_type, span))
+            yield ["OK", destination]
+        }
+
+        yield ["ERR", "RPR-E4104", "typed expression has no MIR lowering", 1, 1, kind]
+    }
+
+    craft lower_statement(node) {
+        make kind := node[0]
+        make span := node[4]
+        when kind == "declare" or kind == "change" {
+            make value := lower_expression(node[6][0])
+            when value[0] != "OK" { yield value }
+            change bindings := compiler_temp_bind(bindings, node[2], value[1])
+            yield ["OK", true]
+        }
+        when kind == "emit" {
+            make value := lower_expression(node[6][0])
+            when value[0] != "OK" { yield value }
+            make destination := fresh_temp()
+            change instructions := push(instructions, compiler_instruction("emit", destination, [value[1]], "unit", span))
+            yield ["OK", true]
+        }
+        when kind == "yield" {
+            vary operands := []
+            vary return_type := "unit"
+            when size(node[6]) > 0 {
+                make value := lower_expression(node[6][0])
+                when value[0] != "OK" { yield value }
+                change operands := [value[1]]
+                change return_type := node[6][0][1][1]
+            }
+            change instructions := push(instructions, compiler_instruction("return", nothing, operands, return_type, span))
+            change terminated := true
+            yield ["OK", true]
+        }
+        when kind == "expression" {
+            make ignored := lower_expression(node[6][0])
+            when ignored[0] != "OK" { yield ignored }
+            yield ["OK", true]
+        }
+        yield ["ERR", "RPR-E4104", "typed statement has no MIR lowering", 1, 1, kind]
+    }
+
+    vary index := 0
+    loop while index < size(root[6]) and not terminated {
+        make lowered := lower_statement(root[6][index])
+        when lowered[0] != "OK" { yield lowered }
+        change index := index + 1
+    }
+
+    when not terminated {
+        change instructions := push(instructions, compiler_instruction("return", nothing, [], "unit", [source_length, source_length]))
+    }
+
+    make module := ["reaper.ir.v1", "main", 0, [[0, instructions]]]
+    make valid := ir["ir_module_validate"](module, source_length)
+    when valid[0] != "OK" {
+        yield ["ERR", "RPR-E4105", "lowered MIR failed verification", 1, 1, valid]
+    }
+    yield ["OK", module]
+}
+
+craft compiler_optimize_ir(module, source_length) {
+    make valid := ir["ir_module_validate"](module, source_length)
+    when valid[0] != "OK" {
+        yield ["ERR", "RPR-E4201", "optimizer input failed IR verification", 1, 1, valid]
+    }
+
+    make instructions := module[3][0][1]
+    vary constants := []
+    vary folded_instructions := []
+    vary folded_count := 0
+    vary index := 0
+
+    loop while index < size(instructions) {
+        make instruction := instructions[index]
+        make opcode := instruction[0]
+        when opcode == "const" {
+            change constants := push(constants, [instruction[1], instruction[2][0]])
+            change folded_instructions := push(folded_instructions, instruction)
+        } otherwise {
+            when opcode == "add" or opcode == "sub" or opcode == "mul" or opcode == "div" or opcode == "mod" {
+                make left := compiler_constant_find(constants, instruction[2][0])
+                make right := compiler_constant_find(constants, instruction[2][1])
+                when left[0] == "OK" and right[0] == "OK" {
+                    vary operator := "+"
+                    when opcode == "sub" { change operator := "-" }
+                    when opcode == "mul" { change operator := "*" }
+                    when opcode == "div" { change operator := "//" }
+                    when opcode == "mod" { change operator := "%" }
+                    make expression := ["binary", operator, [
+                        ["const", left[1], []],
+                        ["const", right[1], []]
+                    ]]
+                    make folded := optimizer["optimizer_fold"](expression, 16)
+                    when folded[0] == "OK" and folded[1][0] == "const" and folded[1][1] >= -9223372036854775808 and folded[1][1] <= 9223372036854775807 {
+                        make replacement := compiler_instruction("const", instruction[1], [folded[1][1]], instruction[3], instruction[4])
+                        change folded_instructions := push(folded_instructions, replacement)
+                        change constants := push(constants, [instruction[1], folded[1][1]])
+                        change folded_count := folded_count + 1
+                    } otherwise {
+                        change folded_instructions := push(folded_instructions, instruction)
+                    }
+                } otherwise {
+                    change folded_instructions := push(folded_instructions, instruction)
+                }
+            } otherwise {
+                change folded_instructions := push(folded_instructions, instruction)
+            }
+        }
+        change index := index + 1
+    }
+
+    # Mark values reachable from observable emit/return instructions, then walk
+    # producer dependencies to a fixed point. The current IR has one linear block.
+    vary live := []
+    change index := 0
+    loop while index < size(folded_instructions) {
+        make instruction := folded_instructions[index]
+        when instruction[0] == "emit" or instruction[0] == "return" {
+            vary operand_index := 0
+            loop while operand_index < size(instruction[2]) {
+                change live := compiler_live_add(live, instruction[2][operand_index])
+                change operand_index := operand_index + 1
+            }
+        }
+        change index := index + 1
+    }
+
+    vary pass := 0
+    vary changed := true
+    loop while changed and pass <= size(folded_instructions) {
+        change changed := false
+        change index := 0
+        loop while index < size(folded_instructions) {
+            make instruction := folded_instructions[index]
+            when instruction[0] == "add" or instruction[0] == "sub" or instruction[0] == "mul" or instruction[0] == "div" or instruction[0] == "mod" {
+                when compiler_live_has(live, instruction[1]) {
+                    vary operand_index := 0
+                    loop while operand_index < size(instruction[2]) {
+                        when not compiler_live_has(live, instruction[2][operand_index]) {
+                            change live := compiler_live_add(live, instruction[2][operand_index])
+                            change changed := true
+                        }
+                        change operand_index := operand_index + 1
+                    }
+                }
+            }
+            change index := index + 1
+        }
+        change pass := pass + 1
+    }
+
+    vary optimized := []
+    vary removed_count := 0
+    change index := 0
+    loop while index < size(folded_instructions) {
+        make instruction := folded_instructions[index]
+        when instruction[0] == "emit" or instruction[0] == "return" or compiler_live_has(live, instruction[1]) {
+            change optimized := push(optimized, instruction)
+        } otherwise {
+            change removed_count := removed_count + 1
+        }
+        change index := index + 1
+    }
+
+    make result := ["reaper.ir.v1", module[1], module[2], [[module[3][0][0], optimized]]]
+    make result_valid := ir["ir_module_validate"](result, source_length)
+    when result_valid[0] != "OK" {
+        yield ["ERR", "RPR-E4202", "optimized IR failed verification", 1, 1, result_valid]
+    }
+    yield ["OK", result, [size(instructions), size(optimized), folded_count, removed_count]]
+}
+
+craft compiler_cfg(module) {
+    make blocks := module[3]
+    vary nodes := []
+    vary index := 0
+    loop while index < size(blocks) {
+        make successors := ir["ir_successors"](blocks[index])
+        when successors[0] != "OK" {
+            yield ["ERR", "RPR-E4301", "cannot project CFG from malformed IR", 1, 1, successors]
+        }
+        change nodes := push(nodes, [blocks[index][0], successors[1]])
+        change index := index + 1
+    }
+    yield ["OK", ["reaper.cfg.v1", nodes]]
+}
+
+craft compile_source(source, source_id) {
+    when size(source_id) == 0 {
+        yield ["ERR", "RPR-E0001", "source identity must be non-empty", 1, 1]
+    }
+    when size(source) > 1000000 {
+        yield ["ERR", "RPR-E0002", "source exceeds the compiler pipeline input limit", 1, 1]
+    }
+
+    make tokens := lexer["tokenize"](source)
+    vary token_index := 0
+    loop while token_index < size(tokens) {
+        when tokens[token_index][0] == "ERROR" {
+            yield compiler_error("RPR-E1001", tokens[token_index][1], tokens[token_index])
+        }
+        change token_index := token_index + 1
+    }
+
+    make parsed := parser["parse_program"](tokens)
+    when parsed[0] != "OK" {
+        yield ["ERR", "RPR-E2001", parsed[1], parsed[2], parsed[3]]
+    }
+
+    make typed := compiler_analyze_program(source, parsed[1], source_id)
+    when typed[0] != "OK" { yield typed }
+
+    make lowered := compiler_lower_module(typed[1])
+    when lowered[0] != "OK" { yield lowered }
+
+    make optimized := compiler_optimize_ir(lowered[1], size(source))
+    when optimized[0] != "OK" { yield optimized }
+
+    make cfg := compiler_cfg(lowered[1])
+    when cfg[0] != "OK" { yield cfg }
+
+    make hir := ["reaper.hir.v1", source_id, typed[1][2], typed[1][3]]
+    yield ["OK", [
+        "reaper.compiler-pipeline.v1",
+        source_id,
+        tokens,
+        parsed[1],
+        typed[1],
+        hir,
+        lowered[1],
+        cfg[1],
+        optimized[1],
+        optimized[2]
+    ]]
+}
+
+export compile_source
