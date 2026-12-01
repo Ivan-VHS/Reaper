@@ -12,7 +12,7 @@ A genre is a versioned semantic contract, not a string tag. The v1 descriptor co
 - required and optional musical-role bitsets;
 - a stable 64-bit generation seed.
 
-The native API lives in `include/reaper/music_genre.h` and `src/music_genre.c`. It uses the existing bounded UTF-8 Reaper lexer, consumes one complete declaration and validates all fields before publishing the output structure.
+The native API lives in `include/reaper/music_genre.h` and `src/music_genre.c`. The interoperable JSON profile is defined by [`music-genre-profile.v1.schema.json`](../schemas/music-genre-profile.v1.schema.json); VentuSample's report pins this schema by immutable Reaper commit. It uses the existing bounded UTF-8 Reaper lexer, consumes one complete declaration and validates all fields before publishing the output structure.
 
 ## Source grammar
 
