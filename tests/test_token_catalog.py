@@ -29,6 +29,14 @@ class TokenCatalogTests(unittest.TestCase):
         self.assertEqual(token_info(":::")["ordinal"], 1)
         self.assertEqual(token_info("}}}")["ordinal"], 666)
 
+    def test_catalogue_tokens_do_not_swallow_balanced_nested_delimiters(self):
+        source = "[[], [[1]]]"
+        tokens = tokenize(source)
+        self.assertFalse(any(token.kind == "CATALOG_OPERATOR" for token in tokens))
+        output = []
+        Interpreter(output=output.append).run("emit size([[], [[1]]])")
+        self.assertEqual(output, ["2"])
+
     def test_catalog_introspection_inside_reaper(self):
         output = []
         Interpreter(output=output.append).run('emit token_is_reserved(":::")\nemit size(token_catalog())')
