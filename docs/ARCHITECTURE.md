@@ -4,7 +4,8 @@
 |---|---|
 | CLI / Studio | source input, run/check/debug, reports |
 | Lexer | deterministic tokens and source spans |
-| Python parser/runtime | reference semantics, scopes, values, quotas |
+| Semantic Core v1 | normative language behavior, scope/evaluation rules and conformance contract |
+| Python parser/runtime | temporary compatibility implementation and executable differential oracle |
 | Native C17 | token stream, expression AST, checked IR, limited lowering, read-only aggregate snapshot audit |
 | MOST | exact keyword canonicalization before the same parser |
 | QCS | independent hardware-domain syntax validation |
@@ -13,7 +14,9 @@
 | Native architecture registry | 66 stable concepts, nine layers, bounded dependency-graph validation and deterministic ordering |
 | Tests | syntax, semantics, bounds, negative cases and integrations |
 
-Reaper source → tokens → AST → bounded reference runtime → explicit output. The C17 track is separate until full language conformance. Studio is Windows-only.
+Reaper source → tokens → AST → semantic analysis → execution. Semantic Core v1 is normative; the Python tree-walk runtime is a temporary compatibility implementation, not semantic authority. The bytecode VM and native C17 AOT remain separate maturity tracks until their declared feature sets pass conformance. Studio is Windows-only.
+
+The current Python stack IR/verifier, bytecode VM, partial type checker and C17 scalar AOT compiler are existing components, not one shared compiler pipeline yet. The native AOT compiler currently consumes the parsed AST directly; Typed AST v1 and a cross-backend IR envelope remain explicit migration gates. See [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) and the [conformance corpus](../conformance/README.md).
 
 ## Reaper System Features v1
 
