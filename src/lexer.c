@@ -229,6 +229,8 @@ static int append_token(
     size_t text_length,
     size_t line,
     size_t column,
+    size_t start_offset,
+    size_t end_offset,
     int *limit_exceeded
 )
 {
@@ -277,7 +279,9 @@ static int append_token(
         .kind = kind,
         .text = text,
         .line = line,
-        .column = column
+        .column = column,
+        .start_offset = start_offset,
+        .end_offset = end_offset
     };
 
     return 1;
@@ -484,6 +488,8 @@ int reaper_lex(
                     1u,
                     line,
                     column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -505,6 +511,7 @@ int reaper_lex(
         if (byte == '"') {
             const size_t string_line = line;
             const size_t string_column = column;
+            const size_t string_start_offset = (size_t)(cursor - source);
             char *decoded;
             size_t decoded_length = 0u;
             int closed = 0;
@@ -591,6 +598,7 @@ int reaper_lex(
                 );
             }
 
+            const size_t string_end_offset = (size_t)(cursor - source);
             decoded[decoded_length] = '\0';
 
             if (!append_token(
@@ -600,6 +608,8 @@ int reaper_lex(
                     decoded_length,
                     string_line,
                     string_column,
+                    string_start_offset,
+                    string_end_offset,
                     &token_limit_exceeded)) {
                 free(decoded);
                 goto out_of_memory;
@@ -636,6 +646,8 @@ int reaper_lex(
                     (size_t)(cursor - number_start),
                     line,
                     number_column,
+                    (size_t)(number_start - source),
+                    (size_t)(cursor - source),
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -676,6 +688,8 @@ int reaper_lex(
                     identifier_length,
                     line,
                     identifier_column,
+                    (size_t)(identifier_start - source),
+                    (size_t)(cursor - source),
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -703,6 +717,8 @@ int reaper_lex(
                         3u,
                         line,
                         operator_column,
+                        (size_t)(cursor - source),
+                        (size_t)(cursor - source) + 3u,
                         &token_limit_exceeded)) {
                     goto out_of_memory;
                 }
@@ -721,6 +737,8 @@ int reaper_lex(
                     2u,
                     line,
                     operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 2u,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -743,6 +761,8 @@ int reaper_lex(
                     1u,
                     line,
                     operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
@@ -763,6 +783,8 @@ int reaper_lex(
             0u,
             line,
             column,
+            source_bytes,
+            source_bytes,
             &token_limit_exceeded)) {
         goto out_of_memory;
     }
