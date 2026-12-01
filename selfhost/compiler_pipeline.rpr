@@ -65,4 +65,28 @@ make duplicate := compiler["compile_source"](
 )
 assert(duplicate[0] == "ERR" and duplicate[1] == "RPR-E3102", "same-scope duplicate declaration was accepted")
 
+make arithmetic_type_error := compiler["compile_source"](
+    "emit 1 + \"x\"\n",
+    "memory:compiler-arithmetic-type-error"
+)
+assert(arithmetic_type_error[0] == "ERR" and arithmetic_type_error[1] == "RPR-E3107", "mixed-type arithmetic was accepted")
+
+make integer_overflow := compiler["compile_source"](
+    "emit 9223372036854775808\n",
+    "memory:compiler-integer-overflow"
+)
+assert(integer_overflow[0] == "ERR" and integer_overflow[1] == "RPR-E3106", "out-of-range integer literal was accepted")
+
+make lexical_error := compiler["compile_source"](
+    "emit @\n",
+    "memory:compiler-lexical-error"
+)
+assert(lexical_error[0] == "ERR" and lexical_error[1] == "RPR-E1001", "invalid character was not diagnosed")
+
+make unreachable := compiler["compile_source"](
+    "yield 1\nemit 2\n",
+    "memory:compiler-unreachable"
+)
+assert(unreachable[0] == "ERR" and unreachable[1] == "RPR-E3108", "statement after top-level return was ignored")
+
 emit "SELFHOST_COMPILER_PIPELINE_OK"
