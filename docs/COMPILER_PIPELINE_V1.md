@@ -55,7 +55,7 @@ The parser recognizes a wider grammar than this compiler backend. Syntax such as
 | HIR | `reaper.hir.v1`; typed source-level tree, preserving node identity and source spans |
 | MIR | `reaper.ir.v1`; verified basic block with typed instructions and explicit terminator |
 | CFG | `reaper.cfg.v1`; block-to-successor projection from the verified MIR |
-| Optimization | Constant folding through the shared Reaper optimizer core, followed by liveness-based dead-code elimination; optimized IR is verified again |
+| Optimization | Constant folding through the shared Reaper optimizer core, followed by conservative liveness-based dead-code elimination; non-folded arithmetic is retained as potentially trapping (division by zero / not-yet-standardized overflow), and optimized IR is verified again |
 
 The current lowering emits uniquely named temporaries, so value updates form an SSA-like sequence for the supported straight-line subset. There are no branch joins or phi nodes yet. CFG currently contains one block; branch and loop lowering are not implemented.
 
