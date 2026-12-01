@@ -1,0 +1,14 @@
+{
+  "schema": "reaper.plan-ir-conformance/v1",
+  "suite_version": "1.0.0",
+  "cases": [
+    {"id": "minimal-valid", "path": "valid/minimal.plan.json", "expected": "valid"},
+    {"id": "boot-plan-valid", "path": "valid/boot.plan.json", "expected": "valid"},
+    {"id": "duplicate-node", "path": "invalid/duplicate-node.plan.json", "expected": "RPR-PLAN-E002"},
+    {"id": "missing-dependency", "path": "invalid/missing-dependency.plan.json", "expected": "RPR-PLAN-E003"},
+    {"id": "dependency-cycle", "path": "invalid/cycle.plan.json", "expected": "RPR-PLAN-E004"},
+    {"id": "illegal-transition", "path": "invalid/illegal-transition.plan.json", "expected": "RPR-PLAN-E005"},
+    {"id": "abi-mismatch", "path": "invalid/abi-mismatch.plan.json", "expected": "RPR-PLAN-E006"},
+    {"id": "no-alloc-violation", "path": "invalid/no-alloc.plan.json", "expected": "RPR-PLAN-E007"}
+  ]
+}

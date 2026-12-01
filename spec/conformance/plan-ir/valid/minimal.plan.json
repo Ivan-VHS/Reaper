@@ -1,0 +1,31 @@
+{
+  "schema": "reaper.plan-ir/v1",
+  "plan_id": "example.minimal",
+  "plan_version": "1.0.0",
+  "target": {
+    "triple": "x86_64-unknown-none-elf",
+    "architecture": "x86_64",
+    "abi": "SYSV64",
+    "pointer_bits": 64,
+    "byte_order": "little",
+    "memory_model": "freestanding",
+    "allocator": "none"
+  },
+  "compatibility": {
+    "language_spec": "1.0.0",
+    "plan_ir": "1.0.0",
+    "contracts": ["pytyliki.kremniy.layout.v1"]
+  },
+  "nodes": [
+    {
+      "id": "check.profile",
+      "kind": "check",
+      "depends_on": [],
+      "state": "declared",
+      "state_history": ["declared"],
+      "requires": ["target.profile.read"],
+      "effects": ["policy"],
+      "resource_budget": {"max_steps": 32, "max_bytes": 0, "allocations": 0}
+    }
+  ]
+}
