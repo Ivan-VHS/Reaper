@@ -189,13 +189,13 @@ def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
             accepted = node.get("accepted_versions")
             if not isinstance(accepted, list) or not accepted:
                 _fail("RPR-PLAN-0007", f"{path}.accepted_versions", "expected non-empty version array")
-            if len(accepted) != len(set(accepted)):
-                _fail("RPR-PLAN-0007", f"{path}.accepted_versions", "duplicate accepted version")
             if contract_ref not in required_versions:
                 _fail("RPR-PLAN-0007", f"{path}.contract_ref", "contract is not declared in compatibility.requires")
             for version_index, accepted_version in enumerate(accepted):
                 if not isinstance(accepted_version, str) or _SEMVER.fullmatch(accepted_version) is None:
                     _fail("RPR-PLAN-0007", f"{path}.accepted_versions[{version_index}]", "expected SemVer triple")
+            if len(accepted) != len(set(accepted)):
+                _fail("RPR-PLAN-0007", f"{path}.accepted_versions", "duplicate accepted version")
             if required_versions[contract_ref] not in accepted:
                 _fail("RPR-PLAN-0007", f"{path}.accepted_versions", "required version is not accepted")
 
