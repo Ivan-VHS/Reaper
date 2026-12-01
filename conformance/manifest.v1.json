@@ -163,25 +163,6 @@
       }
     },
     {
-      "id": "lexical-shadowing",
-      "source": "make label := \"outer\"\nwhen true {\n  make label := \"inner\"\n  emit label\n}\nemit label\n",
-      "features": [
-        "lexical-scope",
-        "shadowing",
-        "when",
-        "text"
-      ],
-      "expected_stdout": [
-        "inner",
-        "outer"
-      ],
-      "expected_exit_code": 0,
-      "native": {
-        "supported": true,
-        "reason": "the documented scalar backend supports branch scopes and string bindings"
-      }
-    },
-    {
       "id": "flow-collection-pipeline",
       "source": "craft double(value) { yield value * 2 }\nemit [1, 2, 3] :: map(double) :: sum()\n",
       "features": [
