@@ -195,7 +195,8 @@
         "src/music_genre.c",
         "tests/test_music_genre.c",
         "docs/MUSIC_GENRE_LANGUAGE_V1.md",
-        "examples/music/neo_dipset.genre.rpr"
+        "examples/music/neo_dipset.genre.rpr",
+        "schemas/music-genre-profile.v1.schema.json"
       ]
     }
   ],
