@@ -34,6 +34,7 @@ Start with the [project README](../README.md) for installation, first commands a
 - [Mathematical research contracts v1](MATHEMATICAL_RESEARCH_CONTRACTS_V1.md) — 51 typed contracts across 17 open-problem domains, mapped to bounded Pytyliki C11 kernels.
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
 
+- [VHS Ecosystem 2035 — Reaper profile](VHS_ECOSYSTEM_2035_PROFILE.md) — Reaper ownership of language semantics, IR/VM, policy, evidence adapters and cross-repository boundaries.
 - [Reaper + Pytyliki migration target](REAPER_PYTYLIKI_ONLY_TARGET.md) — canonical language ownership, bootstrap status and retirement gates.
 
 ## Browse by topic
