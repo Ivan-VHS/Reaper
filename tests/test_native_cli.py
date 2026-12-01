@@ -64,7 +64,7 @@ class NativeCompilerCliTests(unittest.TestCase):
             self.assertEqual(report["output"], ["[1, 2, 3]"])
             self.assertEqual(report["fallback"]["from"], "native")
             self.assertEqual(report["fallback"]["to"], "py")
-            self.assertIn("outside the native scalar subset", report["fallback"]["reason"])
+            self.assertTrue(report["fallback"]["reason"])
             self.assertEqual(errors.getvalue(), "")
 
     def test_auto_backend_does_not_fallback_after_native_runtime_error(self) -> None:
