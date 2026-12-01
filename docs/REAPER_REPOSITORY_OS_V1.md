@@ -41,7 +41,7 @@ The Reaper-native validator uses bounded positional records for the v1 bootstrap
 | Snapshot | `[schema, id, generation, content_sha256, parent_snapshot_id, publication_state, signature_id, verified_evidence_id]` |
 | Approval Policy | `[schema, auto_approve, auto_merge, merge_method, require_branch_protection, allow_bypass]` |
 
-Evidence kinds are `source`, `build`, `test`, `review` and `attestation`. Evidence status is `verified`, `pending` or `rejected`. A contract, artifact or snapshot can reference only evidence marked `verified`.
+Evidence kinds are `source`, `build`, `test`, `review` and `attestation`. Evidence status is `verified`, `pending` or `rejected`. A contract can reference only evidence marked `verified`. Digest-bearing artifacts, snapshots, KnowledgeIR nodes and lifecycle events additionally require the evidence subject digest to equal the entity's exact SHA-256 digest.
 
 Git commit revisions accept 40- or 64-character hexadecimal identifiers. Content, recipe, toolchain and subject digests use 64-character SHA-256 hex. A digest is not a signature and is not an authenticity claim.
 
@@ -49,7 +49,7 @@ Git commit revisions accept 40- or 64-character hexadecimal identifiers. Content
 
 **KnowledgeIR** is the deterministic, versioned graph projection of repositories, concepts, contracts, architecture modules, dependencies, artifacts and evidence. Nodes have stable entity IDs and schema versions. Edges are typed and retain the contract or evidence that justifies the relation. Conflicting ownership or incompatible versions are surfaced as conflicts; the system never silently resolves them with last-writer-wins.
 
-**PlanIR** is a declarative sequence of operations with target IDs, preconditions, postconditions, required evidence and declared effects. A plan can request inventory, validation, build, snapshot, publish, promote, install, update or recovery work. The responsible peer executes the operation under its own authorization and transaction model. Reaper validates and explains the plan; it does not execute privileged operations.
+**PlanIR** is a declarative sequence of operations with target IDs, preconditions, postconditions, required evidence and declared effects. Each operation has a stable ID, one of the bounded action names, a declared target, an input digest and dependencies that must point only to earlier operations. A plan can request inventory, validation, build, snapshot, publish, promote, install, update or recovery work. The responsible peer executes the operation under its own authorization and transaction model. Reaper validates and explains the plan; it does not execute privileged operations.\n\n**PackageRepository** is a separate package-domain record. Reaper validates package metadata, signature IDs, artifact/snapshot references, channels, indexes and an acyclic dependency graph. It does not store packages, own signing keys, verify cryptographic signatures or promote channels.
 
 The dependency planner uses a deterministic dependency-first order. If multiple modules are ready, their original stable registry order is the tie-break. Cycles, missing modules, duplicate IDs and undocumented dependencies are rejected before a plan is produced.
 
@@ -95,9 +95,9 @@ This document specifies the desired policy. It does not claim that GitHub branch
 Implemented in this increment:
 
 - record-shape, identifier, SemVer, revision and SHA-256 checks;
-- evidence registry uniqueness and verified-reference checks;
+- evidence registry uniqueness, verified-reference checks and exact subject-digest binding;
 - contract ownership/requirement/guarantee/evidence checks;
-- architecture dependency validation and deterministic topological order;
+- architecture and package dependency validation with deterministic topological order;\n- KnowledgeIR node/edge/constraint validation and PlanIR target/order/effect validation;\n- PackageRepository metadata validation without package storage or signature cryptography;
 - repository history checks against lifecycle states and evidence;
 - artifact provenance record checks;
 - snapshot parent/generation/integrity checks;
