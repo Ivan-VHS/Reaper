@@ -8,8 +8,14 @@ Start with the [project README](../README.md) for installation, first commands a
 
 - [Features and maturity](FEATURES.md)
 - [Expressive Precision: Syntax Design Rules v1](EXPRESSIVE_PRECISION_SYNTAX_V1.md) — concise composition, exact aliases, reusable flow, grammar stability and evidence gates for syntax evolution.
-- [Psychoporter Engineering Code function categories](FUNCTION_CATEGORIES_666.md)
+- [XENOLITH Flow Contract v1](XENOLITH_FLOW_CONTRACT_V1.md) — typed flow plans, explicit ownership/effects and the Reaper-to-Pytyliki validation boundary.
+- [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
 - [Architecture](ARCHITECTURE.md)
+- [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative language behavior, implementation authority, Typed AST / IR boundaries and conformance gates.
+- [Reaper .rpr Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — exact EBNF and lexer profile for currently accepted source syntax.
+- [Reaper IR v1](REAPER_IR_V1.md) — existing Reaper-native basic-block record, CFG verifier invariants and migration limits.
+- [Conformance corpus](../conformance/README.md) — versioned golden and differential seed suite.
+- [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — evidence-based status for the fifteen workstreams and staged acceptance gates.
 - [Early Mathematics Semantics v1](EARLY_MATHEMATICS_SEMANTICS_V1.md) — exact quantity, counting, part–whole, rational, measurement, geometry, pattern and time semantics; specified only.
 - [Reaper System Features v1](REAPER_SYSTEM_FEATURES_V1.md) — ten bounded systems-language contracts and their implementation maturity.
 - [System Features ADR](ADR_SYSTEM_FEATURES_V1.md) — native ABI decisions and language integration gates.
@@ -34,12 +40,13 @@ Start with the [project README](../README.md) for installation, first commands a
 - [Mathematical research contracts v1](MATHEMATICAL_RESEARCH_CONTRACTS_V1.md) — 51 typed contracts across 17 open-problem domains, mapped to bounded Pytyliki C11 kernels.
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
 
+- [VHS Ecosystem 2035 — Reaper profile](VHS_ECOSYSTEM_2035_PROFILE.md) — Reaper ownership of language semantics, IR/VM, policy, evidence adapters and cross-repository boundaries.
 - [Reaper + Pytyliki migration target](REAPER_PYTYLIKI_ONLY_TARGET.md) — canonical language ownership, bootstrap status and retirement gates.
 
 ## Browse by topic
 
 - [Language and toolchain](clusters/language-toolchain.md)
-- [Psychoporter Engineering Code function categories](FUNCTION_CATEGORIES_666.md)
+- [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
 - [Architecture and systems](clusters/architecture-systems.md)
 - [Studio and IDE](clusters/studio-ide-ui.md)
 - [Quality and evidence](clusters/quality-evidence.md)
@@ -48,7 +55,7 @@ Start with the [project README](../README.md) for installation, first commands a
 
 ## Shared rules
 
-- [Psychoporter Engineering Code coding and human-layer standard](PSYCHOPORTER_666.md)
+- [Psychoporter Engineering Code coding and human-layer standard](PSYCHOPORTER_ENGINEERING_CODE.md)
 - [Documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md)
 - [Engineering evolution framework](ENGINEERING_EVOLUTION_FRAMEWORK.md)
 - [Repository evolution directives](REPOSITORY_EVOLUTION_DIRECTIVES.md)
@@ -62,3 +69,5 @@ Treat the Python reference runtime, native compiler track, System Runtime host A
 ## Repository structure
 
 - [Repository structure profile](REPOSITORY_STRUCTURE_PROFILE.md) — maps the shared standard to Reaper language sources, runtime/compiler, native interfaces, registries and tests.
+
+- [Five development directions — Reaper adaptation](FIVE_DIRECTIONS_ADAPTED.md) — evidence-based ownership, priorities and acceptance gates for driver contracts, processor targets, the language, OS integration and DSP orchestration.

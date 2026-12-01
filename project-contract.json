@@ -175,6 +175,16 @@
         "stdlib/research_math.rpr",
         "examples/mathematical_research.rpr"
       ]
+    },
+    {
+      "id": "vhs.ecosystem-2035.profile",
+      "status": "partial",
+      "summary": "Defines Reaper's project-specific ownership across the ten VHS ecosystem domains, including language/IR authority, native peer boundaries, safety invariants and evidence-gated delivery; the profile does not implement every ecosystem service.",
+      "evidence": [
+        "docs/VHS_ECOSYSTEM_2035_PROFILE.md",
+        "docs/REAPER_PYTYLIKI_ONLY_TARGET.md",
+        "docs/PLATFORM_EVIDENCE_CONTRACT.md"
+      ]
     }
   ],
   "interfaces": [

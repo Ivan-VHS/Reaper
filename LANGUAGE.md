@@ -1,6 +1,6 @@
 # Reaper systems language — quick reference
 
-Reaper is moving toward a low-level systems and hardware language for firmware, embedded software and platform development. The current product keeps its expression-oriented .rpr language and Python compatibility runtime while the native compiler and hardware contracts are expanded. See [the systems-language architecture](docs/HARDWARE_LANGUAGE.md) for the migration plan and implemented boundaries.
+Reaper is moving toward a low-level systems and hardware language for firmware, embedded software and platform development. The current product keeps its expression-oriented .rpr language while the native compiler and hardware contracts are expanded. [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) defines normative behavior; the Python runtime is a temporary compatibility implementation and differential oracle. See [the systems-language architecture](docs/HARDWARE_LANGUAGE.md) for the migration plan and implemented boundaries.
 
 | Syntax | Meaning |
 |---|---|
@@ -29,6 +29,17 @@ Rules: explicit effects; no implicit file/network/clock access in ordinary expre
 
 Reaper includes eighteen in-process product services, exposed through `reaper --products`, `reaper --product-info Dropaul`, and the Reaper Studio **Внутренние продукты** menu. The workflow product's canonical name is **Dropaul**. Product services use the Python reference runtime; C17 parity is not claimed.
 
+## Backend selection
+
+```sh
+reaper program.rpr --backend=py
+reaper program.rpr --backend=native
+reaper program.rpr --backend=auto
+reaper program.rpr --backend=auto --allow-fallback
+```
+
+`auto` only falls back after an unsupported native compilation or unavailable native toolchain, and only when `--allow-fallback` is explicit. Native runtime failures are never hidden by retrying the program in Python. The `--engine=vm` option remains the direct bytecode-VM selector.
+
 ## Native AOT subset
 
 The experimental AOT compiler accepts scalar bindings, top-level integer functions, `yield`, `emit`, `when`/`otherwise`, `loop while`, checked i64 arithmetic, comparisons, booleans, and simple strings. It emits portable C17 and uses an installed GCC/Clang-compatible toolchain to build a host executable:
@@ -38,7 +49,7 @@ python -m reaper program.rpr --emit-c program.c
 python -m reaper program.rpr --native program
 ```
 
-Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. The Python runtime remains authoritative for those constructs. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
+Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. Those constructs are specified by Semantic Core v1; the Python runtime currently provides their executable compatibility path until another implementation passes the relevant conformance cases. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
 
 
 ## GodRa — operator-geometry notation
