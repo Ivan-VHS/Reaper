@@ -682,7 +682,7 @@ craft compile_source(source, source_id) {
     make optimized := compiler_optimize_ir(lowered[1], size(source))
     when optimized[0] != "OK" { yield optimized }
 
-    make cfg := compiler_cfg(lowered[1])
+    make cfg := compiler_cfg(optimized[1])
     when cfg[0] != "OK" { yield cfg }
 
     make hir := ["reaper.hir.v1", source_id, typed[1][2], typed[1][3]]
