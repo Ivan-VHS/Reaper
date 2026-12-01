@@ -94,6 +94,7 @@ On success, the second result item is a versioned array:
 | 7 | CFG projection |
 | 8 | Verified optimized MIR |
 | 9 | Optimization counts: `[before, after, folded, removed]` |
+| 10 | Semantic symbol table: `[binding_id, name, inferred_type, mutable]` |
 
 The entry point constructs IR; it does not execute the program or write an object file.
 
