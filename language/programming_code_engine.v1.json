@@ -27,7 +27,7 @@
       "maturity": "partial",
       "evidence": [
         "LANGUAGE.md",
-        "docs/REAPER_LANGUAGE_GRAMMAR_V1.md"
+        "reaper/parser.py"
       ],
       "acceptance": [
         "stable-source-identity",
@@ -72,8 +72,8 @@
       "owner": "Reaper",
       "maturity": "partial",
       "evidence": [
-        "docs/COMPILER_PIPELINE_V1.md",
-        "docs/NATIVE_COMPILER.md"
+        "docs/NATIVE_COMPILER.md",
+        "reaper/native_compiler.py"
       ],
       "acceptance": [
         "one-verified-ir-for-vm-and-native",
@@ -88,7 +88,7 @@
       "maturity": "partial",
       "evidence": [
         ".github/workflows/ci.yml",
-        "conformance/manifest.v1.json"
+        "tests/test_native_compiler.py"
       ],
       "acceptance": [
         "positive-negative-boundary-and-determinism-tests",
@@ -149,7 +149,8 @@
       "owner": "Reaper",
       "maturity": "partial",
       "evidence": [
-        "docs/REAPER_SEMANTIC_CORE_V1.md"
+        "docs/SEMANTIC_HYPERGRAPH_AND_SOURCE_MAP.md",
+        "reaper/semantic_graph.py"
       ],
       "acceptance": [
         "typed-expression-rules",
@@ -164,7 +165,7 @@
       "owner": "Reaper",
       "maturity": "partial",
       "evidence": [
-        "docs/REAPER_LANGUAGE_GRAMMAR_V1.md",
+        "LANGUAGE.md",
         "reaper/lexer.py",
         "reaper/parser.py"
       ],
@@ -182,7 +183,7 @@
       "maturity": "partial",
       "evidence": [
         "Ivan-VHS/Pytyliki:docs/PYTYLIKI_HARDWARE_LANGUAGE_SPEC_0.4.md",
-        "Ivan-VHS/Pytyliki:src/low_level_contract.h"
+        "Ivan-VHS/Pytyliki:src/semantic_hardware.h"
       ],
       "acceptance": [
         "target-abi-validation",
@@ -259,7 +260,7 @@
       "maturity": "partial",
       "evidence": [
         "docs/HARDWARE_LANGUAGE.md",
-        "Ivan-VHS/Pytyliki:src/low_level_contract.h"
+        "Ivan-VHS/Pytyliki:src/semantic_hardware.h"
       ],
       "acceptance": [
         "ownership-and-lifetime-checks",
@@ -305,7 +306,8 @@
       "owner": "Reaper",
       "maturity": "specified",
       "evidence": [
-        "docs/RFORGE_PRODUCT_FACTORY.md"
+        "docs/JORA_APPLICATION_FACTORY.md",
+        "reaper/systems_languages.py"
       ],
       "acceptance": [
         "bounded-search-space",
