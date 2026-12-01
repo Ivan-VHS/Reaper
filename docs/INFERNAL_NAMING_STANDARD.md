@@ -139,4 +139,9 @@ A naming change is accepted only when:
 
 **Decision rule:** if the Infernal alternative is less precise than the minimalist or domain alternative, do not select it. If renaming adds no meaningful clarity, retain the existing name.
 
-%%PROJECT_GUARDRAILS%%
+## Reaper-specific boundaries
+
+- Follow canonical Reaper language conventions and existing idioms; names must explain semantic role without altering grammar or inventing reserved tokens.
+- Preserve public module names, standard-library contracts, diagnostics, opcode/bytecode identities, IR semantics, source spans, SourceMap behavior and host ABI names unless versioned migration is explicitly designed.
+- Compiler and runtime names should expose the semantic stage or invariant (for example, parse, resolve, validate, lower, emit, execute) rather than obscure implementation details.
+- Preserve cross-repository Reaper↔Pytyliki contract names and update both sides when a shared contract changes.
