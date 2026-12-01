@@ -1,0 +1,28 @@
+# Computation-model vertical slice using canonical Reaper syntax.
+# Finite collection flow is not a real-time stream scheduler.
+
+craft within_limit(value) {
+    yield value >= -0.92 and value <= 0.92
+}
+
+craft square(value) {
+    yield value * value
+}
+
+make samples := [0.25, -0.50, 0.125, 0.75, 1.10]
+make admitted := samples :: keep(within_limit)
+make energy := admitted :: map(square) :: sum()
+
+vary phase := "dormant"
+when size(admitted) > 0 {
+    change phase := "active"
+}
+when phase == "active" and energy >= 0 {
+    change phase := "sealed"
+}
+
+assert(size(admitted) == 4, "the peak gate must reject the out-of-range sample")
+assert(phase == "sealed", "the state path must reach its declared terminal state")
+
+emit "admitted = " ++ text(size(admitted))
+emit "energy = " ++ text(energy)
