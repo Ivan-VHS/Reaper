@@ -1,0 +1,465 @@
+# Reaper-native Repository OS contract validator.
+# This is a deterministic policy/ontology layer, not a repository scanner,
+# package server, signer, Git client, or privileged executor.
+#
+# Records:
+# Evidence  = [id, claim_id, subject_digest, source_id, kind, status]
+# Contract = [id, owner_id, version, requirements, guarantees, evidence_ids]
+# Module   = [name, dependency_names]
+# Repository = [schema, id, version, owner_id, ontology_version, module_graph, contracts, history]
+# Artifact = [schema, id, source_repository, source_revision, recipe_digest,
+#             toolchain_digest, content_digest, signature_id, evidence_id]
+# Snapshot = [schema, id, generation, content_digest, parent_id,
+#             publication_state, signature_id, evidence_id]
+# Approval policy = [schema, auto_approve, auto_merge, merge_method,
+#                    require_branch_protection, allow_bypass]
+# Approval gates = [identity_current, workflows, checks, statuses, contracts,
+#                   provenance, signatures, review_threads_resolved]
+
+craft ros_hex_valid(value, expected_length) {
+    when size(value) != expected_length { yield false }
+    vary index := 0
+    loop while index < size(value) {
+        make char := value[index]
+        when not ((char >= "0" and char <= "9") or (char >= "a" and char <= "f") or (char >= "A" and char <= "F")) {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft ros_revision_valid(value) {
+    yield ros_hex_valid(value, 40) or ros_hex_valid(value, 64)
+}
+
+craft ros_digest_valid(value) {
+    yield ros_hex_valid(value, 64)
+}
+
+craft ros_identifier_valid(value) {
+    when size(value) == 0 { yield false }
+    vary index := 0
+    loop while index < size(value) {
+        make char := value[index]
+        when not ((char >= "a" and char <= "z") or (char >= "A" and char <= "Z") or (char >= "0" and char <= "9") or char == "_" or char == "-" or char == "." or char == ":") {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft ros_semver_valid(value) {
+    when size(value) == 0 { yield false }
+    vary index := 0
+    vary separators := 0
+    vary segment_length := 0
+    vary segment_first := ""
+    loop while index <= size(value) {
+        when index == size(value) or value[index] == "." {
+            when segment_length == 0 { yield false }
+            when segment_length > 1 and segment_first == "0" { yield false }
+            change separators := separators + 1
+            change segment_length := 0
+            change segment_first := ""
+        } otherwise {
+            make char := value[index]
+            when char < "0" or char > "9" { yield false }
+            when segment_length == 0 { change segment_first := char }
+            change segment_length := segment_length + 1
+        }
+        change index := index + 1
+    }
+    yield separators == 3
+}
+
+craft ros_list_contains(values, requested) {
+    vary index := 0
+    loop while index < size(values) {
+        when values[index] == requested { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+craft ros_evidence_find(evidence, requested_id) {
+    vary index := 0
+    loop while index < size(evidence) {
+        when evidence[index][0] == requested_id { yield ["OK", index] }
+        change index := index + 1
+    }
+    yield ["ERR", "evidence identity not found", requested_id]
+}
+
+craft ros_evidence_ref_verified(evidence, requested_id) {
+    make found := ros_evidence_find(evidence, requested_id)
+    when found[0] != "OK" { yield false }
+    yield evidence[found[1]][5] == "verified"
+}
+
+craft ros_evidence_registry_validate(evidence) {
+    when size(evidence) == 0 { yield ["ERR", "evidence registry cannot be empty"] }
+    vary index := 0
+    loop while index < size(evidence) {
+        make item := evidence[index]
+        when size(item) != 6 { yield ["ERR", "evidence record must have six fields", index] }
+        when not ros_identifier_valid(item[0]) or not ros_identifier_valid(item[1]) or not ros_identifier_valid(item[3]) {
+            yield ["ERR", "evidence identity, claim or source is invalid", index]
+        }
+        when not ros_digest_valid(item[2]) { yield ["ERR", "evidence subject digest is invalid", item[0]] }
+        when item[4] != "source" and item[4] != "build" and item[4] != "test" and item[4] != "review" and item[4] != "attestation" {
+            yield ["ERR", "unknown evidence kind", item[0], item[4]]
+        }
+        when item[5] != "verified" and item[5] != "pending" and item[5] != "rejected" {
+            yield ["ERR", "unknown evidence state", item[0], item[5]]
+        }
+        vary previous := 0
+        loop while previous < index {
+            when evidence[previous][0] == item[0] {
+                yield ["ERR", "duplicate evidence identity", item[0]]
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", size(evidence)]
+}
+
+craft ros_graph_has_module(graph, requested_name) {
+    vary index := 0
+    loop while index < size(graph) {
+        when graph[index][0] == requested_name { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+craft ros_graph_dependencies_ready(dependencies, resolved) {
+    vary index := 0
+    loop while index < size(dependencies) {
+        when not ros_list_contains(resolved, dependencies[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft ros_graph_shape_validate(graph) {
+    when size(graph) == 0 { yield ["ERR", "architecture must declare at least one module"] }
+    vary index := 0
+    loop while index < size(graph) {
+        make module := graph[index]
+        when size(module) != 2 { yield ["ERR", "module record must have two fields", index] }
+        when not ros_identifier_valid(module[0]) { yield ["ERR", "invalid module identity", module[0]] }
+        vary previous := 0
+        loop while previous < index {
+            when graph[previous][0] == module[0] { yield ["ERR", "duplicate module identity", module[0]] }
+            change previous := previous + 1
+        }
+        vary dependency := 0
+        loop while dependency < size(module[1]) {
+            make dependency_name := module[1][dependency]
+            when dependency_name == module[0] { yield ["ERR", "module cannot depend on itself", dependency_name] }
+            when not ros_graph_has_module(graph, dependency_name) {
+                yield ["ERR", "dependency is not a declared module", module[0], dependency_name]
+            }
+            vary prior_dependency := 0
+            loop while prior_dependency < dependency {
+                when module[1][prior_dependency] == dependency_name {
+                    yield ["ERR", "duplicate module dependency", module[0], dependency_name]
+                }
+                change prior_dependency := prior_dependency + 1
+            }
+            change dependency := dependency + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", size(graph)]
+}
+
+craft ros_graph_toposort(graph) {
+    make shape := ros_graph_shape_validate(graph)
+    when shape[0] != "OK" { yield shape }
+    vary ordered := []
+    loop while size(ordered) < size(graph) {
+        vary progress := false
+        vary index := 0
+        loop while index < size(graph) {
+            make name := graph[index][0]
+            when not ros_list_contains(ordered, name) and ros_graph_dependencies_ready(graph[index][1], ordered) {
+                change ordered := push(ordered, name)
+                change progress := true
+            }
+            change index := index + 1
+        }
+        when not progress { yield ["ERR", "architecture dependency cycle detected", ordered] }
+    }
+    yield ["OK", ordered]
+}
+
+craft ros_contract_validate(contract, evidence) {
+    when size(contract) != 6 { yield ["ERR", "contract record must have six fields"] }
+    when not ros_identifier_valid(contract[0]) or not ros_identifier_valid(contract[1]) {
+        yield ["ERR", "contract identity or owner is invalid"]
+    }
+    when not ros_semver_valid(contract[2]) { yield ["ERR", "contract version is invalid", contract[0]] }
+    when size(contract[3]) == 0 or size(contract[4]) == 0 or size(contract[5]) == 0 {
+        yield ["ERR", "contract requirements, guarantees and evidence are mandatory", contract[0]]
+    }
+    vary index := 0
+    loop while index < size(contract[3]) {
+        when size(contract[3][index]) == 0 { yield ["ERR", "empty contract requirement", contract[0], index] }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(contract[4]) {
+        when size(contract[4][index]) == 0 { yield ["ERR", "empty contract guarantee", contract[0], index] }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(contract[5]) {
+        when not ros_evidence_ref_verified(evidence, contract[5][index]) {
+            yield ["ERR", "contract evidence is missing or unverified", contract[0], contract[5][index]]
+        }
+        vary previous := 0
+        loop while previous < index {
+            when contract[5][previous] == contract[5][index] {
+                yield ["ERR", "duplicate contract evidence reference", contract[0], contract[5][index]]
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", contract[0]]
+}
+
+craft ros_contracts_validate(contracts, evidence) {
+    when size(contracts) == 0 { yield ["ERR", "repository must declare contracts"] }
+    vary index := 0
+    loop while index < size(contracts) {
+        make valid := ros_contract_validate(contracts[index], evidence)
+        when valid[0] != "OK" { yield valid }
+        vary previous := 0
+        loop while previous < index {
+            when contracts[previous][0] == contracts[index][0] {
+                yield ["ERR", "duplicate contract identity", contracts[index][0]]
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", size(contracts)]
+}
+
+craft ros_lifecycle_state_known(state) {
+    yield state == "idea" or state == "specification" or state == "contract" or state == "architecture" or state == "implementation" or state == "build" or state == "artifact" or state == "package" or state == "signature" or state == "repository" or state == "snapshot" or state == "distribution" or state == "installation" or state == "validation" or state == "operation" or state == "update" or state == "recovery"
+}
+
+craft ros_history_validate(history, evidence) {
+    when size(history) == 0 { yield ["ERR", "repository history cannot be empty"] }
+    vary index := 0
+    loop while index < size(history) {
+        make event := history[index]
+        when size(event) != 4 { yield ["ERR", "history event must have four fields", index] }
+        when not ros_identifier_valid(event[0]) or not ros_lifecycle_state_known(event[1]) {
+            yield ["ERR", "history identity or lifecycle state is invalid", index]
+        }
+        when not ros_digest_valid(event[2]) { yield ["ERR", "history subject digest is invalid", event[0]] }
+        when not ros_evidence_ref_verified(evidence, event[3]) {
+            yield ["ERR", "history evidence is missing or unverified", event[0], event[3]]
+        }
+        vary previous := 0
+        loop while previous < index {
+            when history[previous][0] == event[0] { yield ["ERR", "duplicate history event identity", event[0]] }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", size(history)]
+}
+
+craft ros_repository_validate(repository, evidence) {
+    when size(repository) != 8 { yield ["ERR", "repository record must have eight fields"] }
+    when repository[0] != "reaper.repository-os.repository.v1" {
+        yield ["ERR", "unsupported repository schema", repository[0]]
+    }
+    when not ros_identifier_valid(repository[1]) or not ros_identifier_valid(repository[3]) {
+        yield ["ERR", "repository identity or owner is invalid"]
+    }
+    when not ros_semver_valid(repository[2]) or not ros_semver_valid(repository[4]) {
+        yield ["ERR", "repository or ontology version is invalid", repository[1]]
+    }
+    make evidence_state := ros_evidence_registry_validate(evidence)
+    when evidence_state[0] != "OK" { yield evidence_state }
+    make architecture_state := ros_graph_toposort(repository[5])
+    when architecture_state[0] != "OK" { yield architecture_state }
+    make contract_state := ros_contracts_validate(repository[6], evidence)
+    when contract_state[0] != "OK" { yield contract_state }
+    make history_state := ros_history_validate(repository[7], evidence)
+    when history_state[0] != "OK" { yield history_state }
+    yield ["OK", [repository[1], architecture_state[1], size(repository[6]), history_state[1]]]
+}
+
+craft ros_artifact_validate(artifact, repository_ids, evidence) {
+    when size(artifact) != 9 { yield ["ERR", "artifact record must have nine fields"] }
+    when artifact[0] != "reaper.repository-os.artifact.v1" { yield ["ERR", "unsupported artifact schema"] }
+    when not ros_identifier_valid(artifact[1]) or not ros_list_contains(repository_ids, artifact[2]) {
+        yield ["ERR", "artifact identity or source repository is invalid", artifact[1]]
+    }
+    when not ros_revision_valid(artifact[3]) { yield ["ERR", "artifact source revision is invalid", artifact[1]] }
+    when not ros_digest_valid(artifact[4]) or not ros_digest_valid(artifact[5]) or not ros_digest_valid(artifact[6]) {
+        yield ["ERR", "artifact build provenance digest is invalid", artifact[1]]
+    }
+    when not ros_identifier_valid(artifact[7]) { yield ["ERR", "artifact signature reference is required", artifact[1]] }
+    when not ros_evidence_ref_verified(evidence, artifact[8]) {
+        yield ["ERR", "artifact provenance evidence is missing or unverified", artifact[1], artifact[8]]
+    }
+    yield ["OK", artifact[1]]
+}
+
+craft ros_snapshot_find(snapshots, requested_id) {
+    vary index := 0
+    loop while index < size(snapshots) {
+        when snapshots[index][1] == requested_id { yield ["OK", index] }
+        change index := index + 1
+    }
+    yield ["ERR", "snapshot parent not found", requested_id]
+}
+
+craft ros_snapshot_validate(snapshot, ancestors, evidence) {
+    when size(snapshot) != 8 { yield ["ERR", "snapshot record must have eight fields"] }
+    when snapshot[0] != "reaper.repository-os.snapshot.v1" { yield ["ERR", "unsupported snapshot schema"] }
+    when not ros_identifier_valid(snapshot[1]) or snapshot[2] < 0 {
+        yield ["ERR", "snapshot identity or generation is invalid"]
+    }
+    when not ros_digest_valid(snapshot[3]) { yield ["ERR", "snapshot content digest is invalid", snapshot[1]] }
+    when snapshot[5] != "sealed" and snapshot[5] != "published" and snapshot[5] != "archived" {
+        yield ["ERR", "snapshot must be sealed before publication", snapshot[1]]
+    }
+    when not ros_identifier_valid(snapshot[6]) { yield ["ERR", "snapshot signature reference is required", snapshot[1]] }
+    when not ros_evidence_ref_verified(evidence, snapshot[7]) {
+        yield ["ERR", "snapshot evidence is missing or unverified", snapshot[1], snapshot[7]]
+    }
+    when ros_list_contains([snapshot[1]], snapshot[4]) { yield ["ERR", "snapshot cannot be its own ancestor", snapshot[1]] }
+    vary index := 0
+    loop while index < size(ancestors) {
+        when ancestors[index][1] == snapshot[1] { yield ["ERR", "snapshot identity already exists", snapshot[1]] }
+        change index := index + 1
+    }
+    when snapshot[2] == 0 {
+        when snapshot[4] != nothing { yield ["ERR", "generation zero snapshot cannot have a parent"] }
+    } otherwise {
+        when snapshot[4] == nothing { yield ["ERR", "non-root snapshot must name its parent"] }
+        make parent := ros_snapshot_find(ancestors, snapshot[4])
+        when parent[0] != "OK" { yield parent }
+        when ancestors[parent[1]][2] + 1 != snapshot[2] {
+            yield ["ERR", "snapshot generation must follow its parent", snapshot[1]]
+        }
+        when ancestors[parent[1]][5] != "sealed" and ancestors[parent[1]][5] != "published" and ancestors[parent[1]][5] != "archived" {
+            yield ["ERR", "snapshot parent is not immutable", snapshot[4]]
+        }
+    }
+    yield ["OK", [snapshot[1], snapshot[2], snapshot[4]]]
+}
+
+craft ros_snapshot_integrity_verify(snapshot, computed_digest) {
+    when size(snapshot) != 8 { yield ["ERR", "malformed snapshot"] }
+    when not ros_digest_valid(computed_digest) { yield ["ERR", "computed snapshot digest is invalid"] }
+    when snapshot[3] != computed_digest { yield ["ERR", "snapshot content digest mismatch", snapshot[1]] }
+    yield ["OK", snapshot[1]]
+}
+
+craft ros_lifecycle_transition_valid(previous_state, next_state) {
+    when not ros_lifecycle_state_known(previous_state) or not ros_lifecycle_state_known(next_state) {
+        yield false
+    }
+    when previous_state == "idea" and next_state == "specification" { yield true }
+    when previous_state == "specification" and next_state == "contract" { yield true }
+    when previous_state == "contract" and next_state == "architecture" { yield true }
+    when previous_state == "architecture" and next_state == "implementation" { yield true }
+    when previous_state == "implementation" and next_state == "build" { yield true }
+    when previous_state == "build" and next_state == "artifact" { yield true }
+    when previous_state == "artifact" and next_state == "package" { yield true }
+    when previous_state == "package" and next_state == "signature" { yield true }
+    when previous_state == "signature" and next_state == "repository" { yield true }
+    when previous_state == "repository" and next_state == "snapshot" { yield true }
+    when previous_state == "snapshot" and next_state == "distribution" { yield true }
+    when previous_state == "distribution" and next_state == "installation" { yield true }
+    when previous_state == "installation" and next_state == "validation" { yield true }
+    when previous_state == "validation" and next_state == "operation" { yield true }
+    when previous_state == "operation" and (next_state == "update" or next_state == "recovery") { yield true }
+    when previous_state == "update" and (next_state == "operation" or next_state == "recovery") { yield true }
+    when previous_state == "recovery" and next_state == "operation" { yield true }
+    yield false
+}
+
+craft ros_auto_approval_decision(policy, gates, branch_protection_active, mergeable) {
+    when size(policy) != 6 or policy[0] != "reaper.repository-os.approval-policy.v1" {
+        yield ["ERR", "unsupported approval policy"]
+    }
+    when policy[1] != true or policy[2] != true { yield ["ERR", "automatic approval and merge are not enabled"] }
+    when policy[3] != "squash" { yield ["ERR", "only squash promotion is allowed by this policy"] }
+    when policy[4] != true or policy[5] != false {
+        yield ["ERR", "branch protection is mandatory and bypass is forbidden"]
+    }
+    when branch_protection_active != true { yield ["ERR", "branch protection is not active"] }
+    when mergeable != true { yield ["ERR", "Git provider has not confirmed a clean merge state"] }
+    when size(gates) != 8 { yield ["ERR", "approval gate vector must contain eight checks"] }
+    vary index := 0
+    loop while index < size(gates) {
+        when gates[index] != true { yield ["ERR", "approval gate has not passed", index] }
+        change index := index + 1
+    }
+    yield ["OK", ["AUTO_APPROVED_BY_POLICY", "AUTO_MERGE_ELIGIBLE", "squash"]]
+}
+
+make evidence_registry := [
+    ["evidence:contract", "claim:contract:core", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "source:docs-contract", "test", "verified"],
+    ["evidence:artifact", "claim:artifact:compiler", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "source:build-attestation", "attestation", "verified"],
+    ["evidence:snapshot", "claim:snapshot:generation-zero", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "source:snapshot-audit", "attestation", "verified"]
+]
+make sample_contract := ["contract:reaper-core", "owner:reaper", "1.0.0", ["canonical ontology", "evidence traceability"], ["deterministic validation", "no authority escalation"], ["evidence:contract"]]
+make sample_graph := [["core", []], ["ontology", ["core"]], ["knowledge", ["core", "ontology"]], ["plan", ["knowledge"]]]
+make sample_history := [["event:initial", "idea", "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "evidence:contract"]]
+make sample_repository := ["reaper.repository-os.repository.v1", "repo:reaper", "1.0.0", "owner:reaper", "1.0.0", sample_graph, [sample_contract], sample_history]
+make sample_artifact := ["reaper.repository-os.artifact.v1", "artifact:compiler", "repo:reaper", "0123456789012345678901234567890123456789", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "signature:compiler", "evidence:artifact"]
+make root_snapshot := ["reaper.repository-os.snapshot.v1", "snapshot:root", 0, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", nothing, "sealed", "signature:root", "evidence:snapshot"]
+make child_snapshot := ["reaper.repository-os.snapshot.v1", "snapshot:child", 1, "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "snapshot:root", "published", "signature:child", "evidence:snapshot"]
+make approval_policy := ["reaper.repository-os.approval-policy.v1", true, true, "squash", true, false]
+make passing_gates := [true, true, true, true, true, true, true, true]
+make failing_gates := [true, true, false, true, true, true, true, true]
+
+assert(ros_semver_valid("1.0.0"), "valid semantic version rejected")
+assert(not ros_semver_valid("01.0.0"), "leading-zero semantic version accepted")
+assert(not ros_semver_valid("1.0"), "incomplete semantic version accepted")
+assert(ros_digest_valid("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), "valid digest rejected")
+assert(not ros_digest_valid("xyz"), "malformed digest accepted")
+assert(ros_evidence_registry_validate(evidence_registry) == ["OK", 3], "valid evidence registry rejected")
+assert(ros_contract_validate(sample_contract, evidence_registry)[0] == "OK", "traceable contract rejected")
+assert(ros_graph_toposort(sample_graph) == ["OK", ["core", "ontology", "knowledge", "plan"]], "dependency order mismatch")
+assert(ros_repository_validate(sample_repository, evidence_registry)[0] == "OK", "valid engineering repository rejected")
+assert(ros_artifact_validate(sample_artifact, ["repo:reaper"], evidence_registry)[0] == "OK", "valid artifact provenance rejected")
+assert(ros_snapshot_validate(root_snapshot, [], evidence_registry)[0] == "OK", "valid root snapshot rejected")
+assert(ros_snapshot_validate(child_snapshot, [root_snapshot], evidence_registry)[0] == "OK", "valid snapshot ancestry rejected")
+assert(ros_snapshot_integrity_verify(child_snapshot, child_snapshot[3])[0] == "OK", "matching snapshot digest rejected")
+assert(ros_snapshot_integrity_verify(child_snapshot, "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")[0] == "ERR", "modified snapshot digest accepted")
+assert(ros_lifecycle_transition_valid("idea", "specification"), "valid lifecycle transition rejected")
+assert(not ros_lifecycle_transition_valid("idea", "build"), "lifecycle state skipping accepted")
+assert(ros_auto_approval_decision(approval_policy, passing_gates, true, true)[0] == "OK", "passing automatic approval policy rejected")
+assert(ros_auto_approval_decision(approval_policy, failing_gates, true, true)[0] == "ERR", "failed quality gate accepted")
+assert(ros_auto_approval_decision(approval_policy, passing_gates, false, true)[0] == "ERR", "branch protection bypass accepted")
+assert(ros_auto_approval_decision(approval_policy, passing_gates, true, false)[0] == "ERR", "non-mergeable pull request accepted")
+
+make cyclic_graph := [["alpha", ["beta"]], ["beta", ["alpha"]]]
+make missing_dependency_graph := [["compiler", ["missing"]]]
+make unverified_contract := ["contract:broken", "owner:reaper", "1.0.0", ["requirement"], ["guarantee"], ["evidence:pending"]]
+make pending_evidence := push(evidence_registry, ["evidence:pending", "claim:pending", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "source:pending", "review", "pending"])
+make missing_parent_snapshot := ["reaper.repository-os.snapshot.v1", "snapshot:orphan", 3, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "snapshot:missing", "sealed", "signature:orphan", "evidence:snapshot"]
+make missing_provenance := ["reaper.repository-os.artifact.v1", "artifact:missing", "repo:reaper", "bad-revision", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "signature:missing", "evidence:artifact"]
+assert(ros_graph_toposort(cyclic_graph)[0] == "ERR", "dependency cycle accepted")
+assert(ros_graph_toposort(missing_dependency_graph)[0] == "ERR", "undocumented dependency accepted")
+assert(ros_contract_validate(unverified_contract, pending_evidence)[0] == "ERR", "unverified contract evidence accepted")
+assert(ros_snapshot_validate(missing_parent_snapshot, [root_snapshot], evidence_registry)[0] == "ERR", "missing snapshot ancestry accepted")
+assert(ros_artifact_validate(missing_provenance, ["repo:reaper"], evidence_registry)[0] == "ERR", "artifact without valid source revision accepted")
+
+emit "SELFHOST_REPOSITORY_OS_OK"
