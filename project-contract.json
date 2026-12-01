@@ -198,6 +198,19 @@
         "examples/music/neo_dipset.genre.rpr",
         "schemas/music-genre-profile.v1.schema.json"
       ]
+    },
+    {
+      "id": "frameworks.governance-domain-catalog.v1",
+      "status": "partial",
+      "summary": "A Reaper-native unified registry composes five existing architectural foundations with nineteen governance-domain descriptors and validates IDs, slugs, layers and dependency references; domain APIs, workflows and transport adapters remain specified only.",
+      "evidence": [
+        "frameworks/foundation.rpr",
+        "frameworks/governance.rpr",
+        "frameworks/catalog.rpr",
+        "docs/GOVERNANCE_FRAMEWORKS_V1.md",
+        "examples/framework_registry.rpr",
+        ".github/workflows/ci.yml"
+      ]
     }
   ],
   "interfaces": [
@@ -250,6 +263,18 @@
       "evidence": [
         "include/reaper/music_genre.h",
         "docs/MUSIC_GENRE_LANGUAGE_V1.md"
+      ]
+    },
+    {
+      "id": "reaper.framework-registry.v1",
+      "format": "Reaper-native .rpr catalog with normalized eight-field framework rows and separate workframe-kind access",
+      "direction": "provides",
+      "status": "partial",
+      "evidence": [
+        "frameworks/catalog.rpr",
+        "frameworks/governance.rpr",
+        "examples/framework_registry.rpr",
+        "docs/GOVERNANCE_FRAMEWORKS_V1.md"
       ]
     }
   ],
@@ -312,7 +337,8 @@
     "The system-functions v1 worker quota is cooperative in the Python reference runtime; it is not OS-enforced process isolation or a hard process-RSS limit.",
     "The arena-slot API limits tracked reference-runtime allocations and rejects escaped region allocations; it is not a zero-allocation host arena.",
     "Ephemeral comparison overwrites only its owned mutable working buffers and cannot erase caller-owned or immutable copies.",
-    "Contract graph, lease, local-only and rollback checks are runtime preflight functions until the native compiler gains compile-time evaluation, type-level leases and effect-checked module headers."
+    "Contract graph, lease, local-only and rollback checks are runtime preflight functions until the native compiler gains compile-time evaluation, type-level leases and effect-checked module headers.",
+    "Governance framework descriptors are metadata-only at v1; they do not confer real-world authority, make legally binding decisions, execute administrative workflows or grant ambient network, filesystem or database access."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -322,6 +348,7 @@
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
-    "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts."
+    "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts.",
+    "Versioned governance-domain framework APIs built on explicit authority, provenance, result, source-span and effect/capability contracts."
   ]
 }
