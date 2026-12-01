@@ -4,18 +4,26 @@ Start with the [project README](../README.md) for installation, first commands a
 
 ## Key pages
 - [NEXUS system-service boundaries](NEXUS_SYSTEM_SERVICE_BOUNDARIES_V1.md) — service ownership and evidence limits.
+- [Platform evidence contract](PLATFORM_EVIDENCE_CONTRACT.md) — versioned WHEA/EDAC event envelopes and trust boundaries.
 
 - [Features and maturity](FEATURES.md)
+- [Expressive Precision: Syntax Design Rules v1](EXPRESSIVE_PRECISION_SYNTAX_V1.md) — concise composition, exact aliases, reusable flow, grammar stability and evidence gates for syntax evolution.
 - [Psychoporter Engineering Code function categories](FUNCTION_CATEGORIES_666.md)
 - [Architecture](ARCHITECTURE.md)
+- [Early Mathematics Semantics v1](EARLY_MATHEMATICS_SEMANTICS_V1.md) — exact quantity, counting, part–whole, rational, measurement, geometry, pattern and time semantics; specified only.
 - [Reaper System Features v1](REAPER_SYSTEM_FEATURES_V1.md) — ten bounded systems-language contracts and their implementation maturity.
 - [System Features ADR](ADR_SYSTEM_FEATURES_V1.md) — native ABI decisions and language integration gates.
 - [Snapshot integrity audit capability](SNAPSHOT_INTEGRITY_CAPABILITY.md) — bounded, read-only aggregate snapshot checks and transient no-persist comparison.
 - [Snapshot integrity ADR](ADR_SNAPSHOT_INTEGRITY.md) — implementation scope and language-integration boundary.
 - [Architecture foundation: 66 concepts](REAPER_ARCHITECTURE_FOUNDATION_66.md) — native C17 registry, nine architectural layers, dependency graph validation and deterministic ordering.
 - [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
+- [Workframe creation and autoscaling v1](WORKFRAME_AUTOSCALING_V1.md) — 60 versioned frame/workframe kinds, deterministic plan generation and bounded scaling.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
+- [GodRa language specification](GODRA_LANGUAGE_SPEC.md) — shared Reaper ↔ Pytyliki mathematical source language.
+- [GodRa interoperability contract](GODRA_INTEROP.md) — portable GDX/1 source-exchange envelope, platform rules and adapter boundary.
+- [GodRa machine contract](GODRA_CONTRACT_V1.json) — synchronized language, exchange, implementation and proof-policy versions.
 - [Typed Registry v1](TYPED_REGISTRY.md) — Reaper-native type, layout, platform, ABI, effect and capability contracts.
+- [Neural Systems Contract v1](NEURAL_SYSTEMS_CONTRACT_V1.md) — bounded dense neural inference/training, deterministic contracts and the twenty-profile architecture catalog.
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
@@ -23,7 +31,10 @@ Start with the [project README](../README.md) for installation, first commands a
 - [Studio and IDE](REAPER_IDE.md)
 - [Mora archive contracts](MORA_ARCHIVE_CONTRACTS.md) — executable `.rpr` validators, record layouts, provenance rules and offline regression fixture.
 - [Early mathematics contracts](EARLY_MATH_CONTRACTS.md) — cardinality, one-to-one pairing, lossless partitions, balanced sharing and number composition.
+- [Mathematical research contracts v1](MATHEMATICAL_RESEARCH_CONTRACTS_V1.md) — 51 typed contracts across 17 open-problem domains, mapped to bounded Pytyliki C11 kernels.
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
+
+- [Reaper + Pytyliki migration target](REAPER_PYTYLIKI_ONLY_TARGET.md) — canonical language ownership, bootstrap status and retirement gates.
 
 ## Browse by topic
 
@@ -47,3 +58,7 @@ Treat the Python reference runtime, native compiler track, System Runtime host A
 - [OPlague GPU telemetry v1 ingestion](OPLAGE_GPU_TELEMETRY.md)
 
 - [System Functions v1](SYSTEM_FUNCTIONS.md) — bounded runtime APIs, guarantees and implementation limits.
+
+## Repository structure
+
+- [Repository structure profile](REPOSITORY_STRUCTURE_PROFILE.md) — maps the shared standard to Reaper language sources, runtime/compiler, native interfaces, registries and tests.

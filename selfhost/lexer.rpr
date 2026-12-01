@@ -1,6 +1,6 @@
 # Stage-0 frontend code: this tokenizer is written in Reaper itself.
-# The first bootstrap slice intentionally covers ASCII identifiers. Unicode
-# identifier parity is tracked in docs/SELF_HOSTING_BOOTSTRAP.md.
+# It supports ASCII plus the explicit Unicode script ranges below. This is a
+# bounded bootstrap subset, not the complete Unicode identifier database.
 
 craft is_ascii_letter(char) {
     yield (char >= "a" and char <= "z") or (char >= "A" and char <= "Z")
@@ -26,9 +26,6 @@ craft is_ascii_digit(char) {
     yield char >= "0" and char <= "9"
 }
 
-craft is_identifier_continue(char) {
-    yield is_ascii_letter(char) or is_ascii_digit(char) or char == "_"
-}
 
 craft keyword_kind(word) {
     when word == "make" or word == "пусть" { yield "MAKE" }
@@ -264,6 +261,12 @@ assert(pipeline == [
 make unicode_tokens := tokenize("emit α 名 \"x\"")
 assert(unicode_tokens[1] == ["IDENT", "α", 1, 6], "Greek identifier recognition mismatch")
 assert(unicode_tokens[2] == ["IDENT", "名", 1, 8], "CJK identifier recognition mismatch")
+
+make cyrillic_tokens := tokenize("emit жук7")
+assert(cyrillic_tokens[1] == ["IDENT", "жук7", 1, 6], "Cyrillic identifiers and numeric continuation mismatch")
+
+make hebrew_tokens := tokenize("emit שלום")
+assert(hebrew_tokens[1] == ["IDENT", "שלום", 1, 6], "Hebrew identifier recognition mismatch")
 
 make combining_tokens := tokenize("emit á")
 assert(combining_tokens[1] == ["IDENT", "á", 1, 6], "combining marks must continue identifiers")

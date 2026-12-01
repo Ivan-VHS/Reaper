@@ -10,6 +10,24 @@ static void legacy_flow_test(void){ReaperAst a;ReaperParseError e;assert(!parse(
 static void literal_test(void){ReaperAst a;ReaperParseError e;assert(parse("true",&a,&e));assert(a.items[a.root].kind==REAPER_AST_BOOLEAN);reaper_ast_free(&a);assert(parse("\"мост\"",&a,&e));assert(a.items[a.root].kind==REAPER_AST_STRING);reaper_ast_free(&a);}
 static void trailing_test(void){ReaperAst a;ReaperParseError e;assert(!parse("1 2",&a,&e));assert(strstr(e.message,"unexpected token"));}
 static void paren_test(void){ReaperAst a;ReaperParseError e;assert(!parse("(1 + 2",&a,&e));assert(strstr(e.message,"expected ')'"));}
+static void nesting_boundary_test(void){
+ enum { MAX_PARSE_DEPTH = 256, ACCEPTED_PARENS = MAX_PARSE_DEPTH - 1 };
+ char accepted[2 * ACCEPTED_PARENS + 2];
+ char rejected[2 * MAX_PARSE_DEPTH + 2];
+ ReaperAst a; ReaperParseError e;
+ memset(accepted,'(',ACCEPTED_PARENS);
+ accepted[ACCEPTED_PARENS]='1';
+ memset(accepted+ACCEPTED_PARENS+1,')',ACCEPTED_PARENS);
+ accepted[2*ACCEPTED_PARENS+1]='\0';
+ assert(parse(accepted,&a,&e));
+ reaper_ast_free(&a);
+ memset(rejected,'(',MAX_PARSE_DEPTH);
+ rejected[MAX_PARSE_DEPTH]='1';
+ memset(rejected+MAX_PARSE_DEPTH+1,')',MAX_PARSE_DEPTH);
+ rejected[2*MAX_PARSE_DEPTH+1]='\0';
+ assert(!parse(rejected,&a,&e));
+ assert(strstr(e.message,"expression nesting limit exceeded"));
+}
 static void json_test(void){
  ReaperAst a;ReaperParseError e;assert(parse("value + \"a\\\"b\"",&a,&e));
  FILE *f=tmpfile();assert(f);assert(reaper_ast_write_json(&a,f));assert(fflush(f)==0);assert(fseek(f,0,SEEK_SET)==0);
@@ -17,4 +35,4 @@ static void json_test(void){
  assert(strstr(b,"\"kind\":\"binary\""));assert(strstr(b,"\"text\":\"a\\\"b\""));
  fclose(f);reaper_ast_free(&a);
 }
-int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();json_test();puts("native parser tests: 8 groups passed");return 0;}
+int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_boundary_test();json_test();puts("native parser tests: 9 groups passed");return 0;}
