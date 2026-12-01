@@ -8,6 +8,7 @@ Start with the [project README](../README.md) for installation, first commands a
 
 - [Features and maturity](FEATURES.md)
 - [Expressive Precision: Syntax Design Rules v1](EXPRESSIVE_PRECISION_SYNTAX_V1.md) — concise composition, exact aliases, reusable flow, grammar stability and evidence gates for syntax evolution.
+- [XENOLITH Flow Contract v1](XENOLITH_FLOW_CONTRACT_V1.md) — typed flow plans, explicit ownership/effects and the Reaper-to-Pytyliki validation boundary.
 - [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
 - [Architecture](ARCHITECTURE.md)
 - [Early Mathematics Semantics v1](EARLY_MATHEMATICS_SEMANTICS_V1.md) — exact quantity, counting, part–whole, rational, measurement, geometry, pattern and time semantics; specified only.
