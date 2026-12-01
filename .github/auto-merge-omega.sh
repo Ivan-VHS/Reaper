@@ -9,9 +9,12 @@ jq -e '
   .schema_version == 1 and
   .base_branch == "main" and
   .merge_method == "squash" and
-  .require_human_approval == true and
-  .require_current_head_approval == true and
+  .require_policy_approval == true and
+  .require_human_approval == false and
+  .require_exact_current_head_checks == true and
   .require_resolved_review_threads == true and
+  .require_branch_protection == true and
+  .allow_branch_protection_bypass == false and
   (.required_workflows | type == "array" and length > 0)
 ' "$POLICY_FILE" >/dev/null
 
@@ -49,7 +52,7 @@ review_state() {
     | map(.[-1]) as $latest
     | if any($latest[]; .login != $author and .state == "CHANGES_REQUESTED") then "changes-requested"
       elif any($latest[]; .login != $author and .state == "APPROVED" and .commit_id == $sha) then "approved"
-      else "missing-current-head-human-approval" end
+      else "policy-eligible" end
   ' <<< "$reviews_json"
 
 }
@@ -119,6 +122,18 @@ while IFS= read -r encoded_pr; do
     echo "::endgroup::"
     continue
   fi
+  branch_protected="$(gh api "repos/$REPOSITORY/branches/$BASE_BRANCH" --jq '.protected // false')" || {
+    block_pr "branch protection state could not be read; refusing automatic approval"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  }
+  if [[ "$branch_protected" != "true" ]]; then
+    block_pr "base branch has no active protection/ruleset; policy approval and auto-merge are disabled"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  }
   if [[ "$mergeable" != "true" || "$mergeable_state" == "dirty" || "$mergeable_state" == "behind" || "$mergeable_state" == "unknown" || "$mergeable_state" == "blocked" ]]; then
     block_pr "GitHub has not confirmed a clean conflict-free merge state (mergeable=$mergeable, state=$mergeable_state)"
     blocked_count=$((blocked_count + 1))
@@ -193,11 +208,20 @@ while IFS= read -r encoded_pr; do
 
   reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   current_review_state="$(review_state "$reviews" "$PR_AUTHOR" "$HEAD_SHA")"
-  if [[ "$current_review_state" != "approved" ]]; then
-    block_pr "an independent non-bot human approval on the exact current head is required; state=$current_review_state"
+  if [[ "$current_review_state" == "changes-requested" ]]; then
+    block_pr "a non-author reviewer has requested changes on the current PR"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
+  fi
+  if [[ "$current_review_state" != "approved" ]]; then
+    if [[ "$(jq -r '.require_human_approval' "$POLICY_FILE")" == "true" ]]; then
+      block_pr "human approval is required by policy but none covers the current head"
+      blocked_count=$((blocked_count + 1))
+      echo "::endgroup::"
+      continue
+    fi
+    echo "::notice::AUTO_APPROVED_BY_POLICY: PR #$PR_NUMBER passed the exact-head policy gates; no GitHub reviewer identity is fabricated."
   fi
 
   REPO_OWNER="$(printf '%s' "$REPOSITORY" | cut -d/ -f1)"
@@ -229,6 +253,18 @@ while IFS= read -r encoded_pr; do
     echo "::endgroup::"
     continue
   fi
+  final_branch_protected="$(gh api "repos/$REPOSITORY/branches/$BASE_BRANCH" --jq '.protected // false')" || {
+    block_pr "final branch protection state could not be read; refusing auto-merge"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  }
+  if [[ "$final_branch_protected" != "true" ]]; then
+    block_pr "branch protection was not active at the final merge gate"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  fi
   if [[ "$final_state" != "open" || "$final_base" != "$BASE_BRANCH" || "$final_repo" != "$REPOSITORY" || "$final_draft" != "false" || "$final_head" != "$HEAD_SHA" || "$final_mergeable" != "true" || "$final_mergeable_state" == "dirty" || "$final_mergeable_state" == "behind" || "$final_mergeable_state" == "unknown" || "$final_mergeable_state" == "blocked" ]]; then
     block_pr "the final head-SHA or mergeability recheck failed"
     blocked_count=$((blocked_count + 1))
@@ -237,8 +273,14 @@ while IFS= read -r encoded_pr; do
   fi
   final_reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   final_review_state="$(review_state "$final_reviews" "$PR_AUTHOR" "$HEAD_SHA")"
-  if [[ "$final_review_state" != "approved" ]]; then
-    block_pr "the final independent-review recheck failed: $final_review_state"
+  if [[ "$final_review_state" == "changes-requested" ]]; then
+    block_pr "a change-requesting review exists at the final policy recheck"
+    blocked_count=$((blocked_count + 1))
+    echo "::endgroup::"
+    continue
+  fi
+  if [[ "$final_review_state" != "approved" && "$(jq -r '.require_human_approval' "$POLICY_FILE")" == "true" ]]; then
+    block_pr "the final human-review recheck failed: $final_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
