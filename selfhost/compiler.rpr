@@ -1,6 +1,6 @@
 # Reaper compiler pipeline v1.
 # Supported executable slice: integer literals, bindings, reassignment,
-# arithmetic (+, -, *, //, %), emit and yield.
+# arithmetic (+, -, *, //, %) and emit.
 # Source coordinates are bootstrap code-point offsets; UTF-8 byte spans are a
 # separate migration gate and are not claimed by this module.
 
