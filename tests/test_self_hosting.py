@@ -40,6 +40,9 @@ class SelfHostingBootstrapTests(unittest.TestCase):
     def test_reaper_written_ast_contract_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/ast.rpr", "SELFHOST_AST_OK")
 
+    def test_reaper_written_typed_ast_contract_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/typed_ast.rpr", "SELFHOST_TYPED_AST_OK")
+
     def test_reaper_written_operator_table_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/operator_table.rpr", "SELFHOST_OPERATOR_TABLE_OK")
 
