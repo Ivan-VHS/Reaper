@@ -28,6 +28,17 @@ implement serialized HIR/MIR ABIs, DSP LIR, synthesis, sample rendering,
 WAV/FLAC output, realtime playback, plugin hosting, genre blending or
 inheritance. Those are roadmap items, not current capabilities.
 
+## Example program
+
+`examples/harlem_after_dark.gen` is the canonical source example used by the VentuSample MIDI interoperability fixture. It fixes the seed and declares the East Coast genre envelope, four sections, meter, tempo and harmonic center.
+
+Build the bootstrap compiler from the source distribution and compile the example:
+
+```sh
+genref check examples/harlem_after_dark.gen
+genref compile examples/harlem_after_dark.gen --emit midi --out harlem-after-dark.mid
+```
+
 ## Verification
 
 From the repository root:
