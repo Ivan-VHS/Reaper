@@ -185,6 +185,18 @@
         "docs/REAPER_PYTYLIKI_ONLY_TARGET.md",
         "docs/PLATFORM_EVIDENCE_CONTRACT.md"
       ]
+    },
+    {
+      "id": "audio.loudness-report-consumer.v1",
+      "status": "partial",
+      "summary": "Reaper reference-runtime module validates Pytyliki's versioned EBU R128 report and creates an analysis-only target-gain estimate; native compiler/VM parity and true-peak safety are not claimed.",
+      "evidence": [
+        "stdlib/audio_loudness.rpr",
+        "examples/audio_loudness_policy.rpr",
+        "schemas/pytyliki.audio-loudness.v1.schema.json",
+        "docs/AUDIO_LOUDNESS_INTEROP_V1.md",
+        ".github/workflows/audio-loudness-policy.yml"
+      ]
     }
   ],
   "interfaces": [
@@ -227,6 +239,18 @@
         "stdlib/system.rpr",
         "docs/SYSTEM_FUNCTIONS.md",
         "tests/test_system_functions.py"
+      ]
+    },
+    {
+      "id": "pytyliki.audio-loudness.v1",
+      "format": "Versioned JSON report with milli-LUFS values, explicit validity flags and integrated gate counts",
+      "direction": "consumes",
+      "status": "partial",
+      "evidence": [
+        "stdlib/audio_loudness.rpr",
+        "examples/audio_loudness_policy.rpr",
+        "schemas/pytyliki.audio-loudness.v1.schema.json",
+        "docs/AUDIO_LOUDNESS_INTEROP_V1.md"
       ]
     }
   ],
@@ -278,6 +302,14 @@
       "status": "partial",
       "opt_in": true,
       "summary": "Validates Pytyliki's versioned 51-symbol kernel manifest against Reaper's canonical typed catalog and prepares bounded call plans; direct C ABI dispatch remains a separate integration step."
+    },
+    {
+      "project": "pytyliki",
+      "interface": "pytyliki.audio-loudness.v1",
+      "mode": "json-file",
+      "status": "optional",
+      "opt_in": true,
+      "summary": "Consumes a caller-selected Pytyliki EBU R128 JSON report. Reaper validates the report and returns a gain estimate without modifying audio."
     }
   ],
   "safety_boundaries": [
