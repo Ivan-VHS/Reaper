@@ -34,7 +34,7 @@ _NODE_KINDS = {
 }
 _IDENTIFIER = re.compile(r"^[a-z][a-z0-9._-]{0,63}$")
 _CONTRACT_ID = re.compile(r"^[a-z][a-z0-9._-]{0,95}$")
-_SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9]*)$".replace("[0-9]*", "[0-9]+"))
+_SEMVER = re.compile(r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$")
 
 
 class PlanIRValidationError(ValueError):
