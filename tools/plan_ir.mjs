@@ -12,8 +12,8 @@ const TRANSITIONS = {
   blocked: new Set(),
   cancelled: new Set()
 };
-const ID = /^[a-z][a-z0-9._-]{1,63}$/;
-const SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+$/;
+const ID = /^[a-z][a-z0-9._-]{0,63}$/;
+const SEMVER = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
