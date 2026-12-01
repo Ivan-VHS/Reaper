@@ -35,3 +35,25 @@ python -m reaper program.rpr --native program
 ```
 
 Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. The Python runtime remains authoritative for those constructs. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
+
+
+## GodRa — operator-geometry notation
+
+Reaper also provides the experimental GodRa front-end for compact mathematical models and explicit proof obligations. GodRa uses the .gdr extension and does not change the existing .rpr grammar.
+
+    § nijenhuis.geometry
+    ¤ N : End(T(M)) := op⟦X ↦ A · X⟧
+    ⊢ torsion(N) ≡ 0
+    ¤ P(λ) := N − λ · I
+
+The ASCII spelling is accepted by the same grammar:
+
+    section nijenhuis.geometry
+    $N : End(T(M)) := op{ X -> A * X }
+    check torsion(N) == 0
+
+Run the native syntax checker with:
+
+    reaper-godra examples/godra_nijenhuis.gdr
+
+The v0.1 checker validates syntax and bounded source structure only. It does not execute programs, lower GodRa into Reaper IR, or prove torsion/Poisson/Lax identities. See docs/GODRA_LANGUAGE_SPEC.md for the grammar, limits, operator precedence and staged mathematical semantics.
