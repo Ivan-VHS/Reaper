@@ -4,6 +4,7 @@ It does not execute programs or replace the current source format.
 """
 from __future__ import annotations
 from collections import deque
+import heapq
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 import hashlib
@@ -188,6 +189,149 @@ class SemanticGraph:
                     ready.append(target_id)
         if visited != len(by_id):
             raise ValueError("semantic dataflow graph contains a cycle")
+
+    def topological_order(self) -> tuple[str, ...]:
+        """Return a deterministic dependency-first order of all graph nodes."""
+        self.validate()
+        node_ids = {node.content_id for node in self.nodes}
+        outgoing = {node_id: [] for node_id in node_ids}
+        indegree = {node_id: 0 for node_id in node_ids}
+        for edge in self.edges:
+            outgoing[edge.source_id].append(edge.target_id)
+            indegree[edge.target_id] += 1
+        for targets in outgoing.values():
+            targets.sort()
+
+        ready = [node_id for node_id, degree in indegree.items() if degree == 0]
+        heapq.heapify(ready)
+        ordered = []
+        while ready:
+            node_id = heapq.heappop(ready)
+            ordered.append(node_id)
+            for target_id in outgoing[node_id]:
+                indegree[target_id] -= 1
+                if indegree[target_id] == 0:
+                    heapq.heappush(ready, target_id)
+
+        if len(ordered) != len(node_ids):
+            raise ValueError("semantic dataflow graph contains a cycle")
+        return tuple(ordered)
+
+    def execution_layers(self) -> tuple[tuple[str, ...], ...]:
+        """Return deterministic readiness layers without executing any node.
+
+        Nodes in one layer have no graph dependency on one another. This is
+        structural information only; effects and resource conflicts must still
+        be checked before an executor runs nodes concurrently.
+        """
+        self.validate()
+        node_ids = {node.content_id for node in self.nodes}
+        outgoing = {node_id: [] for node_id in node_ids}
+        indegree = {node_id: 0 for node_id in node_ids}
+        for edge in self.edges:
+            outgoing[edge.source_id].append(edge.target_id)
+            indegree[edge.target_id] += 1
+        for targets in outgoing.values():
+            targets.sort()
+
+        ready = sorted(node_id for node_id, degree in indegree.items() if degree == 0)
+        layers = []
+        while ready:
+            layer = tuple(ready)
+            layers.append(layer)
+            next_ready = []
+            for node_id in layer:
+                for target_id in outgoing[node_id]:
+                    indegree[target_id] -= 1
+                    if indegree[target_id] == 0:
+                        next_ready.append(target_id)
+            ready = sorted(next_ready)
+
+        if sum(len(layer) for layer in layers) != len(node_ids):
+            raise ValueError("semantic dataflow graph contains a cycle")
+        return tuple(layers)
+
+    def dependents(self, node_id: str) -> tuple[str, ...]:
+        """Return all transitive downstream nodes in dependency-first order."""
+        self.validate()
+        known_ids = {node.content_id for node in self.nodes}
+        if node_id not in known_ids:
+            raise KeyError(f"unknown semantic node: {node_id}")
+
+        outgoing = {known_id: [] for known_id in known_ids}
+        for edge in self.edges:
+            outgoing[edge.source_id].append(edge.target_id)
+
+        affected = set()
+        pending = list(outgoing[node_id])
+        while pending:
+            current = pending.pop()
+            if current in affected:
+                continue
+            affected.add(current)
+            pending.extend(outgoing[current])
+
+        return tuple(
+            item for item in self.topological_order()
+            if item in affected
+        )
+
+    def explain(self, target_id: str) -> dict[str, Any]:
+        """Return the target's bounded-by-input provenance subgraph as JSON data."""
+        self.validate()
+        by_id = {node.content_id: node for node in self.nodes}
+        if target_id not in by_id:
+            raise KeyError(f"unknown semantic node: {target_id}")
+
+        incoming = {node_id: [] for node_id in by_id}
+        for edge in self.edges:
+            incoming[edge.target_id].append(edge)
+
+        required = set()
+        pending = [target_id]
+        while pending:
+            current = pending.pop()
+            if current in required:
+                continue
+            required.add(current)
+            pending.extend(edge.source_id for edge in incoming[current])
+
+        order = self.topological_order()
+        order_index = {node_id: index for index, node_id in enumerate(order)}
+        nodes = []
+        for node_id in order:
+            if node_id not in required:
+                continue
+            node = by_id[node_id]
+            nodes.append({
+                "id": node.content_id,
+                "operation": node.operation,
+                "input_types": list(node.input_types),
+                "output_type": node.output_type,
+                "effects": list(node.effects),
+                "literal": node.literal,
+                "label": node.label,
+            })
+
+        edges = [
+            edge for edge in self.edges
+            if edge.source_id in required and edge.target_id in required
+        ]
+        edges.sort(key=lambda edge: (
+            order_index[edge.target_id],
+            edge.target_port,
+            order_index[edge.source_id],
+        ))
+        return {
+            "schema": "reaper.semantic-explanation/v1",
+            "root": target_id,
+            "nodes": nodes,
+            "edges": [{
+                "source": edge.source_id,
+                "target": edge.target_id,
+                "target_port": edge.target_port,
+            } for edge in edges],
+        }
 
     def to_dict(self) -> dict[str, Any]:
         self.validate()
