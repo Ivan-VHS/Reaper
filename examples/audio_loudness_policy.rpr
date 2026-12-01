@@ -1,0 +1,51 @@
+import "../stdlib/audio_loudness.rpr" as loudness
+
+make valid_report := {
+    "schema": "pytyliki.audio-loudness.v1",
+    "algorithm": "itu-r.bs.1770-5",
+    "mode": "ebu-r128",
+    "sample_rate": 48000,
+    "channels": 2,
+    "frames": 240000,
+    "momentary_valid": true,
+    "momentary_lufs_milli": -17993,
+    "short_term_valid": true,
+    "short_term_lufs_milli": -17993,
+    "integrated_valid": true,
+    "integrated_lufs_milli": -17993,
+    "integrated_blocks_total": 47,
+    "integrated_blocks_used": 47
+}
+
+assert(loudness.audio_loudness_report_valid(valid_report),
+       "valid Pytyliki EBU R128 report rejected")
+
+make plan := loudness.audio_loudness_gain_plan(valid_report, -23000)
+assert(plan[0], "valid integrated loudness should produce a gain estimate")
+assert(plan[1] == "GAIN_ESTIMATE_ONLY", "gain plan must remain advisory")
+assert(plan[2] == -5007, "gain estimate should preserve milli-LU precision")
+assert(plan[3] == "TRUE_PEAK_NOT_MEASURED",
+       "LUFS alone must not imply true-peak safety")
+
+make wrong_algorithm := valid_report
+change wrong_algorithm.algorithm := "unknown"
+assert(not loudness.audio_loudness_report_valid(wrong_algorithm),
+       "unknown measurement algorithm must be rejected")
+
+make bad_block_count := valid_report
+change bad_block_count.integrated_blocks_used := 48
+assert(not loudness.audio_loudness_report_valid(bad_block_count),
+       "used blocks cannot exceed total complete blocks")
+
+make unavailable := valid_report
+change unavailable.integrated_valid := false
+change unavailable.integrated_lufs_milli := 0
+change unavailable.integrated_blocks_used := 0
+make unavailable_plan := loudness.audio_loudness_gain_plan(unavailable, -23000)
+assert(not unavailable_plan[0],
+       "a report without integrated loudness must not produce a gain estimate")
+
+make invalid_target := loudness.audio_loudness_gain_plan(valid_report, -40000)
+assert(not invalid_target[0], "out-of-range target must be rejected")
+
+emit "REAPER_AUDIO_LOUDNESS_POLICY:PASS"
