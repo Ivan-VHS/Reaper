@@ -107,9 +107,9 @@ static void test_program(void)
 
 static void test_token_byte_spans(void)
 {
-    const char *source = "модуль x\\nemit \\"ok\\"";
+    const char *source = "модуль x\nemit \"ok\"";
     const size_t source_length = strlen(source);
-    const size_t emit_offset = strlen("модуль x\\n");
+    const size_t emit_offset = strlen("модуль x\n");
     const size_t string_offset = emit_offset + strlen("emit ");
     ReaperTokenArray tokens = {0};
     ReaperLexError error = {{0}, 0u, 0u};
@@ -137,7 +137,7 @@ static void test_token_byte_spans(void)
         } else if (token->kind == REAPER_TOK_STRING &&
                    strcmp(token->text, "ok") == 0) {
             assert(token->start_offset == string_offset);
-            assert(token->end_offset == string_offset + strlen("\\"ok\\""));
+            assert(token->end_offset == string_offset + strlen("\"ok\""));
             found_string = 1;
         } else if (token->kind == REAPER_TOK_EOF) {
             assert(token->start_offset == source_length);
