@@ -107,12 +107,6 @@ export craft governance_validate_catalog() {
                 when size(unique(row[6])) != size(row[6]) {
                     change valid := false
                 }
-                each dependency in row[6] {
-                    when dependency == row[0] or not contains(ids, dependency) {
-                        # Dependency membership is checked again after all IDs are collected.
-                        change valid := valid
-                    }
-                }
             }
         }
     }
