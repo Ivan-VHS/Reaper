@@ -70,6 +70,18 @@ python -m reaper --engine vm program.rpr
 
 The backend does not infer that an unsupported construct is safe, and it does not silently route an unsupported expression through Python at runtime. Native programs use only the generated scalar runtime and standard C library output. There is no file, network, process, or hardware API in this subset.
 
+## CLI backend selection
+
+The run command exposes three explicit backend policies:
+
+- `reaper program.rpr --backend=py` runs the Python tree-walk compatibility runtime.
+- `reaper program.rpr --backend=native` compiles to a temporary host executable and runs it. Use the legacy `--native PATH` form when the compiled executable must be kept on disk.
+- `reaper program.rpr --backend=auto` tries native compilation first. Unsupported source or a missing C toolchain is an error unless `--allow-fallback` is present.
+
+Fallback is compile-time only. With `--backend=auto --allow-fallback`, the CLI prints an explicit warning (or records the fallback in JSON) and runs the complete program through the Python tree-walk runtime. A native executable that starts and then fails at runtime is **not** retried under Python; doing so could hide a real program failure or observable side effects.
+
+The native run is bounded by a 60-second host timeout and the limits embedded in the generated scalar runtime. Python-specific `--steps`, `--items`, `--text-length`, `--heap-bytes` and `--open-resources` overrides cannot be combined with `--backend=native/auto`. The existing `--engine=treewalk|vm` switch remains available when no `--backend` is selected.
+
 ## Safety and reproducibility
 
 - Compilation validates names, mutability, function arity and the supported scalar types before writing output.
