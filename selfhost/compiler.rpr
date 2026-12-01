@@ -328,13 +328,20 @@ craft compiler_analyze_program(source, tree, source_id) {
     vary typed_statements := []
     vary root_effects := []
     vary index := 0
+    vary terminated := false
     loop while index < size(tree[3]) {
+        when terminated {
+            yield compiler_error("RPR-E3108", "statement follows a top-level yield", tree[3][index][1])
+        }
         make statement := compiler_analyze_statement(source, tree[3][index], symbols)
         when statement[0] != "OK" { yield statement }
         change symbols := statement[2]
         change typed_statements := push(typed_statements, statement[1])
         when statement[1][0] == "emit" and size(root_effects) == 0 {
             change root_effects := ["io"]
+        }
+        when statement[1][0] == "yield" {
+            change terminated := true
         }
         change index := index + 1
     }
