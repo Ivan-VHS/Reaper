@@ -89,7 +89,7 @@ def canonical_plan_bytes(plan: Mapping[str, Any]) -> bytes:
 def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
     """Validate a Plan IR document and return its deterministic topological order."""
     root = _object(plan, "$")
-    if root.get("schema") != "reaper.plan-ir/v1" or root.get("version") != 1:
+    if root.get("schema") != "reaper.plan-ir/v1" or type(root.get("version")) is not int or root.get("version") != 1:
         _fail("RPR-PLAN-0001", "$.schema", "unsupported Plan IR schema or version")
     _string(root.get("plan_id"), "$.plan_id", _IDENTIFIER, "RPR-PLAN-0001")
     if root.get("deterministic") is not True:
@@ -135,7 +135,7 @@ def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
         if node_id in nodes:
             _fail("RPR-PLAN-0002", f"{path}.id", "duplicate node identifier")
         kind = node.get("kind")
-        if kind not in _NODE_KINDS:
+        if not isinstance(kind, str) or kind not in _NODE_KINDS:
             _fail("RPR-PLAN-0002", f"{path}.kind", "unknown node kind")
         deps_value = node.get("depends_on")
         if not isinstance(deps_value, list) or any(not isinstance(dep, str) for dep in deps_value):
