@@ -259,7 +259,7 @@ def memory_budget(profile: McuProfile, sections: dict[str, int]) -> dict[str, An
 
     normalized: dict[str, int] = {}
     for name, size in sections.items():
-        if not isinstance(name, str) or not name or len(name) > 128 or "\\x00" in name:
+        if not isinstance(name, str) or not name or len(name) > 128 or "\x00" in name:
             raise EmbeddedError("memory section names must be non-empty text up to 128 characters")
         if isinstance(size, bool) or not isinstance(size, int) or size < 0:
             raise EmbeddedError(f"memory section {name!r} must have a non-negative integer size")
