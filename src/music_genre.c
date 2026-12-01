@@ -186,6 +186,20 @@ static int set_field(GenreParser *parser, ReaperMusicGenreProfileV1 *profile,
     return 1;
 }
 
+static int valid_profile_id(const char *id)
+{
+    if (id == NULL || !((id[0] >= 'A' && id[0] <= 'Z') ||
+                        (id[0] >= 'a' && id[0] <= 'z') || id[0] == '_')) return 0;
+    for (size_t index = 1u; id[index] != '\0'; ++index) {
+        const char value = id[index];
+        if (!((value >= 'A' && value <= 'Z') ||
+              (value >= 'a' && value <= 'z') ||
+              (value >= '0' && value <= '9') ||
+              value == '_' || value == '-')) return 0;
+    }
+    return 1;
+}
+
 int reaper_music_genre_validate_v1(
     const ReaperMusicGenreProfileV1 *profile,
     ReaperMusicGenreErrorV1 *error)
@@ -195,9 +209,9 @@ int reaper_music_genre_validate_v1(
         set_error(error, 1u, 1u, "genre profile is required");
         return 0;
     }
-    if (profile->id[0] == '\0' ||
-        memchr(profile->id, '\0', sizeof profile->id) == NULL) {
-        set_error(error, 1u, 1u, "genre id must be a non-empty, terminated identifier");
+    if (memchr(profile->id, '\0', sizeof profile->id) == NULL ||
+        !valid_profile_id(profile->id)) {
+        set_error(error, 1u, 1u, "genre id must be a terminated ASCII identifier");
         return 0;
     }
     if (profile->bpm_min < 20u || profile->bpm_max > 400u ||
@@ -206,8 +220,9 @@ int reaper_music_genre_validate_v1(
         return 0;
     }
     if (profile->meter_numerator == 0u || profile->meter_numerator > 64u ||
-        profile->meter_denominator == 0u || profile->meter_denominator > 64u) {
-        set_error(error, 1u, 1u, "time signature components must be inside 1..64");
+        profile->meter_denominator == 0u || profile->meter_denominator > 64u ||
+        (profile->meter_denominator & (profile->meter_denominator - 1u)) != 0u) {
+        set_error(error, 1u, 1u, "meter numerator must be 1..64 and denominator a power of two in 1..64");
         return 0;
     }
 #define RANGE_OK(minimum, maximum) \
@@ -228,6 +243,13 @@ int reaper_music_genre_validate_v1(
         return 0;
     }
 #undef RANGE_OK
+    const uint32_t allowed_roles = REAPER_MUSIC_ROLE_KICK | REAPER_MUSIC_ROLE_SNARE |
+        REAPER_MUSIC_ROLE_HAT | REAPER_MUSIC_ROLE_BASS | REAPER_MUSIC_ROLE_SAMPLE |
+        REAPER_MUSIC_ROLE_PAD | REAPER_MUSIC_ROLE_LEAD | REAPER_MUSIC_ROLE_FX;
+    if (((profile->required_roles | profile->optional_roles) & ~allowed_roles) != 0u) {
+        set_error(error, 1u, 1u, "genre role masks contain unknown role bits");
+        return 0;
+    }
     if ((profile->required_roles & profile->optional_roles) != 0u) {
         set_error(error, 1u, 1u, "a role cannot be both required and optional");
         return 0;
