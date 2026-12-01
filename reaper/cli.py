@@ -6,6 +6,8 @@ import argparse
 import hashlib
 import json
 import sys
+import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -39,6 +41,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--json", action="store_true", help="emit the run result and diagnostics as JSON")
     parser.add_argument("--profile", action="store_true", help="report elapsed time and interpreter step count")
     parser.add_argument("--engine", choices=("treewalk", "vm"), default="treewalk", help="execution engine (default: treewalk)")
+    parser.add_argument("--backend", choices=("py", "native", "auto"), help="select Python tree-walk, native execution, or native-first execution")
+    parser.add_argument("--allow-fallback", action="store_true", help="allow --backend=auto to fall back to Python when native compilation rejects a feature")
     parser.add_argument("--allow-native-ffi", action="store_true", help="allow loading native C ABI libraries")
     native_group = parser.add_mutually_exclusive_group()
     native_group.add_argument("--emit-c", metavar="PATH", help="emit the checked native C17 subset to PATH; use '-' for stdout")
@@ -114,6 +118,21 @@ def main(argv: list[str] | None = None) -> int:
         return polyglot_code_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(arguments)
+    if args.allow_fallback and args.backend != "auto":
+        parser.error("--allow-fallback requires --backend=auto")
+    if args.backend is not None:
+        if args.engine != "treewalk":
+            parser.error("--backend cannot be combined with --engine; use --backend=py for the tree-walk runtime")
+        if args.native is not None or args.emit_c is not None:
+            parser.error("--backend cannot be combined with --native or --emit-c")
+        if args.check or args.repl or args.evolve or args.module_graph:
+            parser.error("--backend cannot be combined with check, REPL, evolution or module-graph modes")
+        if args.backend in {"native", "auto"} and args.allow_native_ffi:
+            parser.error("native AOT backend does not support native FFI")
+        if args.cc is not None and args.backend not in {"native", "auto"}:
+            parser.error("--cc requires --backend=native or --backend=auto")
+        if args.optimization != "2" and args.backend not in {"native", "auto"}:
+            parser.error("--optimization requires --backend=native or --backend=auto")
     if args.syntax_only and not args.check:
         parser.error("--syntax-only requires --check")
     native_requested = args.emit_c is not None or args.native is not None
@@ -379,6 +398,97 @@ def main(argv: list[str] | None = None) -> int:
             output_lines.append(str(line))
             if not args.json:
                 print(line)
+
+        if args.backend in {"native", "auto"}:
+            from .native_compiler import (
+                NativeCompileError,
+                NativeToolchainError,
+                build_executable,
+            )
+
+            native_started = time.perf_counter()
+            try:
+                with tempfile.TemporaryDirectory(prefix="reaper-backend-") as folder:
+                    executable = Path(folder) / ("program.exe" if sys.platform == "win32" else "program")
+                    build_executable(
+                        source,
+                        executable,
+                        filename=str(path),
+                        compiler=args.cc,
+                        optimization=args.optimization,
+                    )
+                    if audit:
+                        audit.record("native_execution_started", backend=args.backend)
+                    try:
+                        native_result = subprocess.run(
+                            [str(executable)],
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            errors="replace",
+                            timeout=60,
+                            check=False,
+                        )
+                    except subprocess.TimeoutExpired:
+                        message = "native program exceeded the 60-second execution limit"
+                        if args.json:
+                            print(json.dumps({
+                                "ok": False, "file": str(path), "backend": "native",
+                                "error": {"type": "TimeoutExpired", "message": message},
+                            }, ensure_ascii=False))
+                        else:
+                            print(f"reaper: {message}", file=sys.stderr)
+                        return 124
+                    output_lines.extend(native_result.stdout.splitlines())
+                    if audit:
+                        audit.record(
+                            "native_execution_completed" if native_result.returncode == 0 else "native_execution_failed",
+                            backend=args.backend,
+                            exit_code=native_result.returncode,
+                            output_lines=len(output_lines),
+                        )
+                    elapsed = round(time.perf_counter() - native_started, 9)
+                    if args.json:
+                        print(json.dumps({
+                            "ok": native_result.returncode == 0,
+                            "file": str(path),
+                            "backend": "native",
+                            "requested_backend": args.backend,
+                            "output": output_lines,
+                            "stderr": native_result.stderr,
+                            "exit_code": native_result.returncode,
+                            "profile": {"elapsed_seconds": elapsed} if args.profile else None,
+                        }, ensure_ascii=False))
+                    else:
+                        sys.stdout.write(native_result.stdout)
+                        if native_result.stderr:
+                            sys.stderr.write(native_result.stderr)
+                        if args.profile:
+                            print(f"Reaper profile: {elapsed:.9f}s; backend=native", file=sys.stderr)
+                    return native_result.returncode
+            except (NativeCompileError, NativeToolchainError) as error:
+                if args.backend != "auto" or not args.allow_fallback:
+                    message = str(error)
+                    if args.backend == "auto":
+                        message += "; pass --allow-fallback to permit Python tree-walk execution"
+                    if args.json:
+                        print(json.dumps({
+                            "ok": False, "file": str(path), "backend": args.backend,
+                            "error": {"type": type(error).__name__, "message": message},
+                        }, ensure_ascii=False))
+                    else:
+                        print(f"reaper: native backend unavailable: {message}", file=sys.stderr)
+                    return 1
+                fallback_reason = str(error)
+                if audit:
+                    audit.record("backend_fallback", requested_backend="auto", selected_backend="py",
+                                 reason=fallback_reason)
+                if not args.json:
+                    print(
+                        "Reaper: --backend=auto is falling back to Python tree-walk "
+                        f"because native compilation rejected this program: {fallback_reason}",
+                        file=sys.stderr,
+                    )
 
         if audit:
             audit.record("execution_started", steps_limit=args.steps,
