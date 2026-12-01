@@ -60,3 +60,16 @@ test("SYSV64 is restricted to the x86_64 little-endian LP64 target", () => {
   assert.ok(validatePlan(plan).errors.some((error) => error.code === "RPR-PLAN-E006"));
 });
 
+test("missing edges are not mislabeled as dependency cycles", () => {
+  const plan = JSON.parse(readFileSync(path.join(base, "invalid/missing-dependency.plan.json"), "utf8"));
+  const errors = validatePlan(plan).errors;
+  assert.ok(errors.some((error) => error.code === "RPR-PLAN-E003"));
+  assert.equal(errors.some((error) => error.code === "RPR-PLAN-E004"), false);
+});
+
+test("an illegal lifecycle step produces one stable transition diagnostic", () => {
+  const plan = JSON.parse(readFileSync(path.join(base, "invalid/illegal-transition.plan.json"), "utf8"));
+  const errors = validatePlan(plan).errors;
+  assert.equal(errors.filter((error) => error.code === "RPR-PLAN-E005").length, 1);
+});
+
