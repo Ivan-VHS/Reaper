@@ -14,7 +14,7 @@
   "compatibility": {
     "language_spec": "1.0.0",
     "plan_ir": "1.0.0",
-    "contracts": ["pytyliki.kremniy.layout.v1"]
+    "contracts": ["pytyliki.abi-layout/v1"]
   },
   "nodes": [
     {
