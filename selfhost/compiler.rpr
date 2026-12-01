@@ -114,6 +114,11 @@ craft compiler_token_end(source, token) {
 
 craft compiler_node_start(source, node) {
     when node[0] == "program" { yield 0 }
+    when node[0] == "binary" or node[0] == "expression" {
+        when size(node[3]) > 0 {
+            yield compiler_node_start(source, node[3][0])
+        }
+    }
     yield compiler_token_start(source, node[1])
 }
 
