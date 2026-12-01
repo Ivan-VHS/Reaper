@@ -6,8 +6,12 @@ uses an installed C compiler for the final host executable.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import platform
 import shutil
+import stat
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
@@ -599,6 +603,120 @@ def find_c_compiler(explicit: str | None = None) -> str:
     )
 
 
+_NATIVE_CACHE_SCHEMA = "reaper.native-build-cache.v1"
+_MAX_CACHE_FILE_BYTES = 512 * 1024 * 1024
+
+
+def _stable_file_hash(path: Path) -> str:
+    try:
+        before = path.stat(follow_symlinks=False)
+        if path.is_symlink() or not stat.S_ISREG(before.st_mode):
+            raise NativeToolchainError(f"{path.name} must be a regular, non-symlink file")
+        if before.st_size <= 0 or before.st_size > _MAX_CACHE_FILE_BYTES:
+            raise NativeToolchainError(f"{path.name} exceeds the native build cache file limit")
+        digest = hashlib.sha256()
+        total = 0
+        with path.open("rb") as stream:
+            while chunk := stream.read(1024 * 1024):
+                total += len(chunk)
+                if total > _MAX_CACHE_FILE_BYTES:
+                    raise NativeToolchainError(f"{path.name} exceeds the native build cache file limit")
+                digest.update(chunk)
+        after = path.stat(follow_symlinks=False)
+        before_state = (
+            before.st_dev, before.st_ino, before.st_size,
+            before.st_mtime_ns, before.st_ctime_ns,
+        )
+        after_state = (
+            after.st_dev, after.st_ino, after.st_size,
+            after.st_mtime_ns, after.st_ctime_ns,
+        )
+        if before_state != after_state or total != before.st_size:
+            raise NativeToolchainError(f"{path.name} changed while it was being hashed")
+        return digest.hexdigest()
+    except OSError as error:
+        raise NativeToolchainError(f"cannot hash native build input {path}: {error}") from error
+
+
+def _cache_manifest(entry: Path, executable_name: str, cache_key: str) -> dict[str, object] | None:
+    if entry.is_symlink() or not entry.is_dir():
+        return None
+    manifest_path = entry / "manifest.json"
+    executable = entry / executable_name
+    if manifest_path.is_symlink() or executable.is_symlink():
+        return None
+    try:
+        if manifest_path.stat().st_size > 64 * 1024:
+            return None
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if (
+            not isinstance(manifest, dict)
+            or manifest.get("schema") != _NATIVE_CACHE_SCHEMA
+            or manifest.get("cache_key") != cache_key
+            or not isinstance(manifest.get("executable_sha256"), str)
+            or not executable.is_file()
+        ):
+            return None
+        if _stable_file_hash(executable) != manifest["executable_sha256"]:
+            return None
+        return manifest
+    except (OSError, UnicodeError, json.JSONDecodeError, NativeToolchainError):
+        return None
+
+
+def _remove_invalid_cache_entry(entry: Path) -> bool:
+    if entry.is_symlink() or not entry.is_dir():
+        return False
+    quarantine = Path(tempfile.mkdtemp(prefix=".reaper-cache-invalid-", dir=entry.parent))
+    quarantine.rmdir()
+    try:
+        entry.replace(quarantine)
+    except OSError:
+        return False
+    shutil.rmtree(quarantine, ignore_errors=True)
+    return True
+
+
+def _publish_cache_entry(
+    cache_root: Path,
+    cache_entry: Path,
+    executable: Path,
+    executable_name: str,
+    manifest: dict[str, object],
+) -> None:
+    if cache_entry.exists() or cache_entry.is_symlink():
+        if _cache_manifest(cache_entry, executable_name, str(manifest["cache_key"])) is not None:
+            return
+        if not _remove_invalid_cache_entry(cache_entry):
+            return
+
+    try:
+        with tempfile.TemporaryDirectory(prefix=".reaper-cache-", dir=cache_root) as temporary:
+            temporary_root = Path(temporary)
+            cached_executable = temporary_root / executable_name
+            shutil.copy2(executable, cached_executable)
+            (temporary_root / "manifest.json").write_text(
+                json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            try:
+                temporary_root.replace(cache_entry)
+            except OSError:
+                # Another process may have published the same content key first.
+                pass
+    except OSError:
+        # The cache is disposable. A cache write failure must not fail a valid build.
+        return
+
+
+def _restore_cached_executable(cached: Path, destination: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix=".reaper-aot-cache-", dir=destination.parent) as temporary:
+        staged = Path(temporary) / destination.name
+        shutil.copy2(cached, staged)
+        staged.replace(destination)
+
+
 def build_executable(
     source: str,
     output: str | Path,
@@ -607,16 +725,23 @@ def build_executable(
     compiler: str | None = None,
     optimization: str = "2",
     timeout: float = 120.0,
+    cache_dir: str | Path | None = None,
 ) -> Path:
-    """Build a native host executable through a local C17 compiler.
+    """Build a native host executable, optionally reusing a verified local cache.
 
-    The compiler is invoked as an argument vector (never through a shell).
-    The generated C file lives in a private temporary directory and is removed
-    after the build. The caller chooses the executable destination explicitly.
+    The compiler is invoked as an argument vector (never through a shell). Cache
+    entries are content-addressed, integrity-checked and safe to delete. A cache
+    miss compiles normally; a malformed or stale entry never becomes executable.
     """
     if optimization not in {"0", "1", "2", "3", "s"}:
         raise ValueError("optimization must be one of 0, 1, 2, 3, or s")
+    if not isinstance(timeout, (int, float)) or timeout <= 0:
+        raise ValueError("timeout must be a positive number of seconds")
     cc = find_c_compiler(compiler)
+    compiler_location = shutil.which(cc)
+    if not compiler_location:
+        raise NativeToolchainError("resolved C compiler disappeared from PATH")
+    compiler_path = Path(compiler_location).resolve()
     destination = Path(output).expanduser().resolve()
     if filename != "<memory>" and destination == Path(filename).expanduser().resolve():
         raise ValueError("native output must not overwrite its Reaper source file")
@@ -624,14 +749,61 @@ def build_executable(
         raise ValueError("native output must be an executable path, not a source-file path")
     destination.parent.mkdir(parents=True, exist_ok=True)
     generated = compile_source(source, filename)
-    # Build beside the requested output so the final replacement is atomic and
-    # a failed compiler invocation never destroys a previously working binary.
+
+    executable_name = "program.exe" if os.name == "nt" else "program"
+    cache_root: Path | None = None
+    cache_entry: Path | None = None
+    if cache_dir is not None:
+        raw_cache_root = Path(cache_dir).expanduser()
+        if raw_cache_root.is_symlink():
+            raise ValueError("native build cache directory must not be a symbolic link")
+        raw_cache_root.mkdir(parents=True, exist_ok=True)
+        cache_root = raw_cache_root.resolve()
+        if not cache_root.is_dir():
+            raise ValueError("native build cache path must be a directory")
+
+        generated_sha256 = hashlib.sha256(generated.encode("utf-8")).hexdigest()
+        source_sha256 = hashlib.sha256(source.encode("utf-8")).hexdigest()
+        compiler_sha256 = _stable_file_hash(compiler_path)
+        command_flags = [
+            "-std=c17", f"-O{optimization}", "-Wall", "-Wextra", "-Wpedantic",
+        ]
+        environment = {
+            key: os.environ.get(key)
+            for key in ("CPATH", "C_INCLUDE_PATH", "LIBRARY_PATH", "SDKROOT")
+        }
+        identity = {
+            "schema": _NATIVE_CACHE_SCHEMA,
+            "source_sha256": source_sha256,
+            "generated_c_sha256": generated_sha256,
+            "compiler_path": str(compiler_path),
+            "compiler_sha256": compiler_sha256,
+            "flags": command_flags,
+            "environment": environment,
+            "system": platform.system(),
+            "machine": platform.machine(),
+        }
+        cache_key = hashlib.sha256(json.dumps(
+            identity, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")).hexdigest()
+        cache_entry = cache_root / cache_key
+        executable_suffix = ".exe" if os.name == "nt" else ""
+        cached_executable = cache_entry / f"program{executable_suffix}"
+        if _cache_manifest(cache_entry, f"program{executable_suffix}", cache_key) is not None:
+            _restore_cached_executable(cached_executable, destination)
+            return destination
+
+    # Build beside the requested output so a failed compiler invocation never
+    # destroys a previously working binary.
     with tempfile.TemporaryDirectory(prefix=".reaper-aot-", dir=destination.parent) as temporary:
         temporary_root = Path(temporary)
         c_file = temporary_root / "program.c"
-        temporary_executable = temporary_root / ("program.exe" if os.name == "nt" else "program")
+        temporary_executable = temporary_root / executable_name
         c_file.write_text(generated, encoding="utf-8", newline="\n")
-        command = [cc, "-std=c17", f"-O{optimization}", "-Wall", "-Wextra", "-Wpedantic", str(c_file), "-o", str(temporary_executable)]
+        command = [
+            cc, "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
+            "-Wpedantic", str(c_file), "-o", str(temporary_executable),
+        ]
         try:
             result = subprocess.run(
                 command,
@@ -641,11 +813,29 @@ def build_executable(
                 timeout=timeout,
             )
         except subprocess.TimeoutExpired as error:
-            raise NativeToolchainError(f"C compiler exceeded the {timeout:g}-second build limit") from error
+            raise NativeToolchainError(
+                f"C compiler exceeded the {timeout:g}-second build limit"
+            ) from error
         if result.returncode != 0:
             details = result.stderr.strip() or result.stdout.strip() or "compiler returned a non-zero status"
             raise NativeToolchainError(f"C compiler failed:\n{details}")
         if not temporary_executable.is_file():
             raise NativeToolchainError("C compiler reported success but did not create an executable")
+
+        if cache_root is not None and cache_entry is not None:
+            try:
+                executable_sha256 = _stable_file_hash(temporary_executable)
+                manifest = {
+                    **identity,
+                    "cache_key": cache_entry.name,
+                    "executable_sha256": executable_sha256,
+                }
+                _publish_cache_entry(
+                    cache_root, cache_entry, temporary_executable,
+                    executable_name, manifest,
+                )
+            except NativeToolchainError:
+                # Oversized or unhashable executables can still be used for this build.
+                pass
         temporary_executable.replace(destination)
     return destination
