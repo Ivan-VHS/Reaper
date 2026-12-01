@@ -480,7 +480,11 @@ def main(argv: list[str] | None = None) -> int:
                             print(f"Reaper profile: {elapsed:.9f}s; backend=native", file=sys.stderr)
                     return native_result.returncode
             except (NativeCompileError, NativeToolchainError) as error:
-                if args.backend != "auto" or not args.allow_fallback:
+                fallback_safe = isinstance(error, NativeCompileError) or (
+                    isinstance(error, NativeToolchainError)
+                    and str(error).startswith("no GCC/Clang-compatible C compiler found")
+                )
+                if args.backend != "auto" or not args.allow_fallback or not fallback_safe:
                     message = str(error)
                     if args.backend == "auto":
                         message += "; pass --allow-fallback to permit Python tree-walk execution"
