@@ -34,7 +34,6 @@ The current end-to-end compiler accepts:
 - `vary name := expression` mutable bindings;
 - `change name := expression` assignments to existing mutable bindings;
 - `emit expression` observable output operations;
-- `yield expression` and bare `yield` return operations;
 - signed-64-bit integer literals in the positive literal range;
 - text, boolean and unit literals as values;
 - integer `+`, `-`, `*`, `//` and `%` expressions;
@@ -42,7 +41,7 @@ The current end-to-end compiler accepts:
 
 Names resolve in declaration order at the current top-level scope. Binding types are inferred from their initializer. Assignment requires a mutable binding and an exact type match; there are no implicit numeric conversions in this slice.
 
-The parser recognizes a wider grammar than this compiler backend. Syntax such as functions, calls, lists, conditionals, loops, imports and exports is rejected by semantic lowering with an explicit unsupported-feature diagnostic. Decimal literals are also rejected for this backend. A recognized token or parsed AST node does not imply executable compiler support.
+The parser recognizes a wider grammar than this compiler backend. Syntax such as functions, calls, lists, conditionals, loops, imports and exports is rejected by semantic lowering with an explicit unsupported-feature diagnostic. `yield` is rejected at module scope because the language only permits it inside `craft` functions, and function lowering is not part of this pipeline slice. Decimal literals are also rejected for this backend. A recognized token or parsed AST node does not imply executable compiler support.
 
 ## Stage contracts
 
@@ -70,7 +69,8 @@ The entry point returns `["OK", pipeline]` or a structured error beginning with 
 | `RPR-E0001` / `RPR-E0002` | Invalid source identity / source-size limit |
 | `RPR-E1001` | Lexical error |
 | `RPR-E2001` | Parser error |
-| `RPR-E3101`–`RPR-E3108` | Name, declaration, mutability, type, feature or integer-literal error |
+| `RPR-E3101`–`RPR-E3107` | Name, declaration, mutability, type, feature or integer-literal error |
+| `RPR-E3108` | `yield` used at module scope; function lowering is not supported yet |
 | `RPR-E3199` | Internal Typed AST construction/validation failure |
 | `RPR-E4101`–`RPR-E4105` | Typed AST to MIR lowering or MIR verification failure |
 | `RPR-E4201` / `RPR-E4202` | Optimizer input/output verification failure |
