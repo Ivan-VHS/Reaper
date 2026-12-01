@@ -1,3 +1,5 @@
+import "system.rpr" as system
+
 # Reaper Engine Foundry v1.
 # Twenty public engine profiles share one bounded descriptor, registry and lifecycle.
 # No engine profile grants effects or creates a native/privileged runtime by itself.
