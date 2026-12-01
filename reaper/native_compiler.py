@@ -638,7 +638,10 @@ def _stable_file_hash(path: Path) -> str:
         raise NativeToolchainError(f"cannot hash native build input {path}: {error}") from error
 
 
-def _cache_manifest(entry: Path, executable_name: str, cache_key: str) -> dict[str, object] | None:
+def _cache_manifest(
+    entry: Path, executable_name: str, cache_key: str,
+    expected_identity: dict[str, object],
+) -> dict[str, object] | None:
     if entry.is_symlink() or not entry.is_dir():
         return None
     manifest_path = entry / "manifest.json"
@@ -653,6 +656,7 @@ def _cache_manifest(entry: Path, executable_name: str, cache_key: str) -> dict[s
             not isinstance(manifest, dict)
             or manifest.get("schema") != _NATIVE_CACHE_SCHEMA
             or manifest.get("cache_key") != cache_key
+            or any(manifest.get(key) != value for key, value in expected_identity.items())
             or not isinstance(manifest.get("executable_sha256"), str)
             or not executable.is_file()
         ):
@@ -683,9 +687,10 @@ def _publish_cache_entry(
     executable: Path,
     executable_name: str,
     manifest: dict[str, object],
+    expected_identity: dict[str, object],
 ) -> None:
     if cache_entry.exists() or cache_entry.is_symlink():
-        if _cache_manifest(cache_entry, executable_name, str(manifest["cache_key"])) is not None:
+        if _cache_manifest(cache_entry, executable_name, str(manifest["cache_key"]), expected_identity) is not None:
             return
         if not _remove_invalid_cache_entry(cache_entry):
             return
@@ -789,7 +794,7 @@ def build_executable(
         cache_entry = cache_root / cache_key
         executable_suffix = ".exe" if os.name == "nt" else ""
         cached_executable = cache_entry / f"program{executable_suffix}"
-        if _cache_manifest(cache_entry, f"program{executable_suffix}", cache_key) is not None:
+        if _cache_manifest(cache_entry, f"program{executable_suffix}", cache_key, identity) is not None:
             _restore_cached_executable(cached_executable, destination)
             return destination
 
@@ -821,6 +826,8 @@ def build_executable(
             raise NativeToolchainError(f"C compiler failed:\n{details}")
         if not temporary_executable.is_file():
             raise NativeToolchainError("C compiler reported success but did not create an executable")
+        if cache_root is not None and _stable_file_hash(compiler_path) != compiler_sha256:
+            raise NativeToolchainError("C compiler changed while the native build was running")
 
         if cache_root is not None and cache_entry is not None:
             try:
@@ -832,7 +839,7 @@ def build_executable(
                 }
                 _publish_cache_entry(
                     cache_root, cache_entry, temporary_executable,
-                    executable_name, manifest,
+                    executable_name, manifest, identity,
                 )
             except NativeToolchainError:
                 # Oversized or unhashable executables can still be used for this build.
