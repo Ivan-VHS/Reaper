@@ -599,6 +599,13 @@ craft compiler_optimize_ir(module, source_length) {
                 change live := compiler_live_add(live, instruction[2][operand_index])
                 change operand_index := operand_index + 1
             }
+        } otherwise {
+            # Any arithmetic instruction left after folding may still trap:
+            # division by zero, or overflow under the eventual fixed-width rule.
+            # Keep it and its producer chain even when its value is otherwise dead.
+            when instruction[0] == "add" or instruction[0] == "sub" or instruction[0] == "mul" or instruction[0] == "div" or instruction[0] == "mod" {
+                change live := compiler_live_add(live, instruction[1])
+            }
         }
         change index := index + 1
     }
