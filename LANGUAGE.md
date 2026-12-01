@@ -29,6 +29,17 @@ Rules: explicit effects; no implicit file/network/clock access in ordinary expre
 
 Reaper includes eighteen in-process product services, exposed through `reaper --products`, `reaper --product-info Dropaul`, and the Reaper Studio **Внутренние продукты** menu. The workflow product's canonical name is **Dropaul**. Product services use the Python reference runtime; C17 parity is not claimed.
 
+## Backend selection
+
+```sh
+reaper program.rpr --backend=py
+reaper program.rpr --backend=native
+reaper program.rpr --backend=auto
+reaper program.rpr --backend=auto --allow-fallback
+```
+
+`auto` only falls back after an unsupported native compilation or unavailable native toolchain, and only when `--allow-fallback` is explicit. Native runtime failures are never hidden by retrying the program in Python. The `--engine=vm` option remains the direct bytecode-VM selector.
+
 ## Native AOT subset
 
 The experimental AOT compiler accepts scalar bindings, top-level integer functions, `yield`, `emit`, `when`/`otherwise`, `loop while`, checked i64 arithmetic, comparisons, booleans, and simple strings. It emits portable C17 and uses an installed GCC/Clang-compatible toolchain to build a host executable:
