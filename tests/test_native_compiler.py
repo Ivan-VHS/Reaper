@@ -108,7 +108,7 @@ class NativeCompilerTests(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
             result = subprocess.run([str(output)], capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout, "12\\n10\\nnative ✓\\n")
+            self.assertEqual(result.stdout, "12\n10\nnative ✓\n")
 
     def test_rejects_unknown_names_and_immutable_assignment(self) -> None:
         with self.assertRaisesRegex(NativeCompileError, "unknown name 'missing'"):
