@@ -1,0 +1,153 @@
+# Canonical Theory IR v1 envelope validation.
+# Semantic records stay in Reaper; finite checks do not promote proof status.
+
+export craft text_valid(value, limit) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > limit {
+        yield false
+    }
+    yield true
+}
+
+export craft sha256_valid(value) {
+    when kind(value) != "text" or size(value) != 64 {
+        yield false
+    }
+    yield true
+}
+
+export craft node_kind_valid(value) {
+    yield value == "source_node" or value == "symbol" or
+          value == "definition" or value == "axiom" or
+          value == "assumption" or value == "claim" or
+          value == "quantifier" or value == "domain" or
+          value == "codomain" or value == "proof_step" or
+          value == "proof_obligation" or value == "dependency" or
+          value == "counterexample" or value == "evidence_record" or
+          value == "status_transition" or value == "patch_proposal" or
+          value == "audit_event"
+}
+
+export craft epistemic_status_valid(value) {
+    yield value == "proposed" or value == "assumption" or
+          value == "axiom" or value == "definition" or
+          value == "claim" or value == "finite_evidence" or
+          value == "proof_record" or value == "reviewed" or
+          value == "disputed" or value == "rejected"
+}
+
+export craft source_span_valid(span) {
+    when kind(span) != "map" { yield false }
+    when not ("file" in span) or not text_valid(span.file, 768) {
+        yield false
+    }
+    when not ("start" in span) or not ("end" in span) {
+        yield false
+    }
+    when kind(span.start) != "number" or kind(span.end) != "number" {
+        yield false
+    }
+    when span.start < 0 or span.end < span.start {
+        yield false
+    }
+    when span.start % 1 != 0 or span.end % 1 != 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft theory_node_valid(node) {
+    when kind(node) != "map" { yield false }
+    when not ("schema" in node) or node.schema != "reaper.theory-ir-node.v1" {
+        yield false
+    }
+    when not ("version" in node) or node.version != 1 {
+        yield false
+    }
+    when not ("id" in node) or not text_valid(node.id, 128) {
+        yield false
+    }
+    when not ("theory_id" in node) or not text_valid(node.theory_id, 128) {
+        yield false
+    }
+    when not ("node_kind" in node) or not node_kind_valid(node.node_kind) {
+        yield false
+    }
+    when not ("signature" in node) or not text_valid(node.signature, 512) {
+        yield false
+    }
+    when not ("source_span" in node) or not source_span_valid(node.source_span) {
+        yield false
+    }
+    when not ("source_sha256" in node) or not sha256_valid(node.source_sha256) {
+        yield false
+    }
+    when not ("epistemic_status" in node) or
+         not epistemic_status_valid(node.epistemic_status) {
+        yield false
+    }
+    when not ("data" in node) or kind(node.data) != "map" {
+        yield false
+    }
+    yield true
+}
+
+export craft theory_snapshot_valid(snapshot) {
+    when kind(snapshot) != "map" { yield false }
+    when not ("schema" in snapshot) or snapshot.schema != "reaper.theory-snapshot.v1" {
+        yield false
+    }
+    when not ("version" in snapshot) or snapshot.version != 1 {
+        yield false
+    }
+    when not ("theory_id" in snapshot) or not text_valid(snapshot.theory_id, 128) {
+        yield false
+    }
+    when not ("source_sha256" in snapshot) or not sha256_valid(snapshot.source_sha256) {
+        yield false
+    }
+    when not ("nodes" in snapshot) or kind(snapshot.nodes) != "list" or
+         size(snapshot.nodes) > 4096 {
+        yield false
+    }
+    make seen := {}
+    each node in snapshot.nodes {
+        when not theory_node_valid(node) or node.theory_id != snapshot.theory_id {
+            yield false
+        }
+        when node.id in seen {
+            yield false
+        }
+        change seen[node.id] := true
+    }
+    yield true
+}
+
+export craft status_transition_valid(from_status, to_status) {
+    when not epistemic_status_valid(from_status) or
+         not epistemic_status_valid(to_status) {
+        yield false
+    }
+    when from_status == to_status { yield true }
+    when from_status == "proposed" and
+         (to_status == "finite_evidence" or to_status == "disputed" or to_status == "rejected") {
+        yield true
+    }
+    when from_status == "assumption" and
+         (to_status == "reviewed" or to_status == "disputed" or to_status == "rejected") {
+        yield true
+    }
+    when from_status == "claim" and
+         (to_status == "finite_evidence" or to_status == "proof_record" or
+          to_status == "disputed" or to_status == "rejected") {
+        yield true
+    }
+    when from_status == "finite_evidence" and
+         (to_status == "reviewed" or to_status == "disputed" or to_status == "rejected") {
+        yield true
+    }
+    when from_status == "proof_record" and
+         (to_status == "reviewed" or to_status == "disputed" or to_status == "rejected") {
+        yield true
+    }
+    yield false
+}
