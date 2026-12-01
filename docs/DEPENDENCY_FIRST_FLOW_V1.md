@@ -209,12 +209,6 @@ Do not transplant PFL's proposed `:=`, `<-`, `=>`, `watch` or `explain` surface 
 
 Reaper owns source-language semantics, typed IR, effects, package contracts and orchestration. Pytyliki owns bounded native measurements and hardware-facing primitives. Any shared graph exchange format requires an explicit schema, version negotiation, source provenance, numeric/unit rules and conformance fixtures across both repositories.
 
-PFL is a separate Pytyliki measurement-domain language proposal. Its focus is engineering measurements, sensor-derived values, benchmark provenance, hardware snapshots and explainable diagnostic models.
-
-Do not transplant PFL's proposed `:=`, `<-`, `=>`, `watch` or `explain` surface into Reaper without a separate language-design decision. Reaper may consume a future versioned, typed measurement envelope from Pytyliki, but it must not fork PFL semantics or make Reaper responsible for Pytyliki's hardware measurement policy.
-
-Reaper owns source-language semantics, typed IR, effects, package contracts and orchestration. Pytyliki owns bounded native measurements and hardware-facing primitives. Any shared graph exchange format requires an explicit schema, version negotiation, source provenance, numeric/unit rules and conformance fixtures across both repositories.
-
 ## 11. Delivery gates
 
 ### Gate A — graph analysis foundation (implemented in this change)
