@@ -1,0 +1,114 @@
+# Deterministic dependency DAG and invalidation policy for Reaper theory claims.
+# Nodes are supplied in canonical topological order; this makes cycle checks
+# bounded and deterministic without host-language graph helpers.
+
+export craft node_ids_valid(nodes) {
+    when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) > 4096 {
+        yield false
+    }
+    make seen := {}
+    each node_id in nodes {
+        when not text_valid(node_id, 128) {
+            yield false
+        }
+        when node_id in seen {
+            yield false
+        }
+        change seen[node_id] := true
+    }
+    yield true
+}
+
+export craft text_valid(value, limit) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > limit {
+        yield false
+    }
+    yield true
+}
+
+export craft graph_valid(graph) {
+    when kind(graph) != "map" { yield false }
+    when not ("schema" in graph) or graph.schema != "reaper.theory-claim-dag.v1" {
+        yield false
+    }
+    when not ("version" in graph) or graph.version != 1 {
+        yield false
+    }
+    when not ("nodes" in graph) or not node_ids_valid(graph.nodes) {
+        yield false
+    }
+    when not ("edges" in graph) or kind(graph.edges) != "list" or
+         size(graph.edges) > 16384 {
+        yield false
+    }
+    make rank_by_id := {}
+    vary index := 0
+    loop while index < size(graph.nodes) {
+        change rank_by_id[graph.nodes[index]] := index
+        change index := index + 1
+    }
+    make seen_edges := {}
+    each edge in graph.edges {
+        when kind(edge) != "list" or size(edge) != 2 {
+            yield false
+        }
+        when not text_valid(edge[0], 128) or not text_valid(edge[1], 128) {
+            yield false
+        }
+        when not (edge[0] in rank_by_id) or not (edge[1] in rank_by_id) {
+            yield false
+        }
+        when edge[0] == edge[1] or rank_by_id[edge[0]] >= rank_by_id[edge[1]] {
+            yield false
+        }
+        make edge_key := edge[0] + "->" + edge[1]
+        when edge_key in seen_edges {
+            yield false
+        }
+        change seen_edges[edge_key] := true
+    }
+    yield true
+}
+
+export craft invalidation_set(graph, changed_node) {
+    when not graph_valid(graph) or not (changed_node in graph.nodes) {
+        yield ["invalid", {}]
+    }
+    make affected := {changed_node: true}
+    vary round := 0
+    loop while round < size(graph.nodes) {
+        each edge in graph.edges {
+            when edge[0] in affected {
+                change affected[edge[1]] := true
+            }
+        }
+        change round := round + 1
+    }
+    yield ["ready", affected]
+}
+
+export craft cache_identity_valid(source_sha256, ir_version, rule_version, toolchain_id) {
+    when kind(source_sha256) != "text" or size(source_sha256) != 64 {
+        yield false
+    }
+    when kind(ir_version) != "number" or ir_version < 1 or ir_version % 1 != 0 {
+        yield false
+    }
+    when kind(rule_version) != "number" or rule_version < 1 or rule_version % 1 != 0 {
+        yield false
+    }
+    yield text_valid(toolchain_id, 128)
+}
+
+export craft cache_reusable(old_identity, current_identity) {
+    when kind(old_identity) != "list" or kind(current_identity) != "list" {
+        yield false
+    }
+    when size(old_identity) != 4 or size(current_identity) != 4 {
+        yield false
+    }
+    yield old_identity[0] == current_identity[0] and
+          old_identity[1] == current_identity[1] and
+          old_identity[2] == current_identity[2] and
+          old_identity[3] == current_identity[3]
+}
