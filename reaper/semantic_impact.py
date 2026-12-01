@@ -48,7 +48,6 @@ def plan_invalidation(
     for targets in outgoing.values():
         targets.sort()
 
-    depths: dict[str, int] = {}
     queue: deque[str] = deque(sorted(changed))
     distance: dict[str, int] = {node_id: 0 for node_id in changed}
     changed_set = set(changed)
