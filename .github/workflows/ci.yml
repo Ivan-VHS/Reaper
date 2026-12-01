@@ -14,6 +14,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  genreflow:
+    name: GENREFLOW contract, C17 bootstrap and editor support
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate GENREFLOW domain contract
+        run: python -m reaper --check domains/genreflow/conformance.rpr
+      - name: Execute GENREFLOW contract on reference engine
+        run: |
+          python -m reaper domains/genreflow/conformance.rpr | tee genreflow-reference.txt
+          grep -qx "GENREFLOW_REAPER_CONTRACT:PASS" genreflow-reference.txt
+      - name: Execute GENREFLOW contract on VM
+        run: |
+          python -m reaper --engine vm domains/genreflow/conformance.rpr | tee genreflow-vm.txt
+          grep -qx "GENREFLOW_REAPER_CONTRACT:PASS" genreflow-vm.txt
+      - name: Verify C17 bootstrap source archive
+        run: |
+          echo "55f09e9619928490c8a9fc6587360e9fa20139ec0eacf85e655f5f1958bc5207  domains/genreflow/bootstrap-c17/source.tar.gz" | sha256sum --check
+          tar -xzf domains/genreflow/bootstrap-c17/source.tar.gz -C "$RUNNER_TEMP"
+      - name: Configure and build C17 compiler
+        run: |
+          cmake -S "$RUNNER_TEMP/genref-bootstrap" -B "$RUNNER_TEMP/genref-build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build "$RUNNER_TEMP/genref-build" --parallel 2
+      - name: Run C17 compiler conformance
+        run: ctest --test-dir "$RUNNER_TEMP/genref-build" --output-on-failure
+      - name: Validate GENREFLOW VS Code language contribution
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const manifest = JSON.parse(fs.readFileSync("editors/vscode/package.json", "utf8"));
+          const grammar = JSON.parse(fs.readFileSync("editors/vscode/syntaxes/genreflow.tmLanguage.json", "utf8"));
+          const language = manifest.contributes.languages.find((item) => item.id === "genreflow");
+          const contribution = manifest.contributes.grammars.find((item) => item.language === "genreflow");
+          const reaper = manifest.contributes.languages.find((item) => item.id === "most");
+          if (!language || !language.extensions.includes(".gen")) throw new Error("GENREFLOW .gen registration missing");
+          if (!contribution || contribution.scopeName !== "source.genreflow" || grammar.scopeName !== "source.genreflow") throw new Error("GENREFLOW TextMate grammar mismatch");
+          if (!reaper || !reaper.extensions.includes(".rpr")) throw new Error("Reaper .rpr language ownership changed");
+          console.log("GENREFLOW_VSCODE_REGISTRATION:PASS");
+          NODE
+
   test:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
