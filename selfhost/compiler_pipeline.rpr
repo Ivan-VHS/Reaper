@@ -19,6 +19,11 @@ assert(arithmetic_code[0][2][0] == 14, "constant folding produced the wrong valu
 assert(arithmetic_code[1][0] == "emit", "observable emit instruction was removed")
 assert(arithmetic_code[2][0] == "return", "IR block terminator is missing")
 assert(arithmetic[1][9][2] == 2, "arithmetic constant folding count mismatch")
+assert(size(arithmetic[1][10]) == 1, "semantic symbol table was not returned")
+assert(arithmetic[1][10][0][1] == "answer", "semantic symbol name mismatch")
+assert(arithmetic[1][10][0][2] == "i64", "semantic symbol inferred type mismatch")
+assert(not arithmetic[1][10][0][3], "make binding was not marked immutable")
+
 
 make reassignment := compiler["compile_source"](
     "vary count := 1\nchange count := count + 2\nemit count\n",
