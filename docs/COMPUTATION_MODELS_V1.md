@@ -59,6 +59,28 @@ The existing `reaper/semantic_graph.py` is an immutable typed graph sidecar: it 
 
 Maturity labels describe the checked-in implementation, not the expressive power of the supplied pseudocode.
 
+### IR, type, effect and verifier map
+
+The following is the normative lowering target for future model-specific semantic records. It is **not** a list of currently implemented opcodes. Today, the existing stack IR and the typed SemanticGraph sidecar remain separate; the compiler does not automatically lower every model below into native execution.
+
+| Family | Semantic IR shape | Type and effect contract | Required verifier obligation |
+|---|---|---|---|
+| KINETIC | Typed flow nodes, fork edges and explicit confluence nodes | `Stream<T, Cadence>`; source/sink and buffering effects are declared | Match element types at every join; reconcile cadence or require an explicit resampler; prove each branch reaches a terminal or bounded cancellation path. |
+| LEXICON | Predicate, witness, obligation and verdict records | Witnesses produce `Bool`; audit reveal is an explicit effect | Check verdict coverage and predicate consistency; report unresolved or contradictory obligations instead of guessing. |
+| TOPOS | Stable NodeId/EdgeId graph with typed ports | Edge output type must equal destination port type | Reject duplicate IDs, dangling ports and cycles in DAG regions; require explicit state/delay nodes for feedback. |
+| VESSEL | State table plus guarded transition records | State is a closed enum; guards are pure Boolean predicates unless effects are separately declared | Check transition endpoints, reachability, terminal-state policy and overlapping guards; exhaustive reachability analysis remains future work. |
+| COVENANT | Resource region, capability token and borrow/lease records | Affine or linear capability tokens; memory/device effects are explicit | Reject use-after-release, duplicate exclusive ownership and access outside lease lifetime; full affine checking is not implemented. |
+| CONSTELLATION | Hierarchical domain nodes with parent IDs and typed boundary ports | Dimensioned values such as `Hz`, `dB` and `sec`; crossings require an adapter effect | Validate parent/child ownership, unit compatibility and legal layer crossings. |
+| PULSE | Event nodes, clock-domain edges and bounded queue descriptors | Event payload types and clock units are explicit; clock/scheduling effects are declared | Check clock-domain compatibility, bounded queue policy and terminal paths; WCET needs target-specific evidence outside static graph validation. |
+| AEGIS | Typed operations annotated with an EffectSet | Pure operations cannot acquire IO/device/write effects through a call edge | Check declared effects against caller grants and reject effect escalation; full effect inference and polymorphism remain future work. |
+| INVARIANT | Constraint and proof-obligation nodes attached to values/blocks | Numeric types carry units and ranges; solver resources are bounded | Check obligation well-formedness and known interval contradictions; general SMT solving is not implemented. |
+| CHRONICLE | Provenance DAG with source spans and transform records | Content identity, source location and transformation origin are distinct metadata | Verify parent references, transform order and digest consistency; a digest alone is not authenticity proof. |
+| QUORUM | Membership, vote, threshold and commit-state records | Vote identity is distinct from payload type; network/clock effects are explicit | Check threshold against membership and define crash/partition/adversary semantics before claiming safety; no consensus runtime exists. |
+| TESSERA | Shape/stride/element-type field descriptors and bounded kernel nodes | Element type, rank, dimensions, strides and alignment are explicit | Check shape products for overflow, bounds, aliasing and alignment; SIMD lowering requires backend-specific evidence. |
+| NEXUS | Main-flow node plus read-only observation/tap nodes | Tap receives a read-only view and carries no mutation effect | Prove observer edges cannot write or reorder the main-flow dependency; hard real-time non-interference needs measurements. |
+| VOW | Capability, memory-region and lifetime records | A capability names an operation, resource region and validity interval | Check capability grant, region bounds and lifetime containment; page pinning/DMA completion require native platform evidence. |
+| CODEX | Rewrite pattern, side condition, replacement and proof-obligation record | Rewrite effects must preserve the source EffectSet and evaluation order | Check type/effect preservation and a well-founded decreasing metric or bounded fuel; general termination proof is not available. |
+
 ## 4. Cross-model invariants
 
 1. **Typed edges:** every graph edge connects an output to an input of the exact declared type. Graph composition introduces no implicit coercion.
