@@ -69,6 +69,12 @@ jobs:
         run: python -m reaper --check examples/typed_registry.rpr
       - name: Run Reaper Typed Registry conformance fixtures
         run: python -m reaper examples/typed_registry.rpr
+      - name: Validate Reaper framework registry example
+        run: python -m reaper --check examples/framework_registry.rpr
+      - name: Run Reaper framework registry conformance fixture
+        run: |
+          python -m reaper examples/framework_registry.rpr | tee framework-registry.txt
+          grep -qx "REAPER_FRAMEWORK_REGISTRY_V1:PASS" framework-registry.txt
       - name: Validate Neural Systems v1 example
         run: python -m reaper --check examples/neural_systems.rpr
       - name: Run Neural Systems v1 conformance fixtures

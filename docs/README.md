@@ -26,6 +26,7 @@ Start with the [project README](../README.md) for installation, first commands a
 - [Snapshot integrity ADR](ADR_SNAPSHOT_INTEGRITY.md) — implementation scope and language-integration boundary.
 - [Architecture foundation: 66 concepts](REAPER_ARCHITECTURE_FOUNDATION_66.md) — native C17 registry, nine architectural layers, dependency graph validation and deterministic ordering.
 - [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
+- [Governance domain frameworks v1](GOVERNANCE_FRAMEWORKS_V1.md) — nineteen Reaper domain-framework contracts integrated into the unified catalog.
 - [Workframe creation and autoscaling v1](WORKFRAME_AUTOSCALING_V1.md) — 60 versioned frame/workframe kinds, deterministic plan generation and bounded scaling.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [GodRa language specification](GODRA_LANGUAGE_SPEC.md) — shared Reaper ↔ Pytyliki mathematical source language.
