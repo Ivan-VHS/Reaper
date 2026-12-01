@@ -34,3 +34,16 @@ Reaper exposes eighteen in-process product services through `reaper.products` an
 ## Architecture foundation registry
 
 The native C17 core exposes a stable 66-concept architecture catalog and nine semantic layers through include/reaper/architecture.h. It provides exact key/Russian-name lookup, bounded dependency graph validation, cycle detection and deterministic dependency-first ordering. The registry is metadata and graph validation only: it does not instantiate runtimes, containers, host services or hardware access. See [REAPER_ARCHITECTURE_FOUNDATION_66.md](REAPER_ARCHITECTURE_FOUNDATION_66.md).
+
+
+## Repository OS semantic and policy layer
+
+The Repository OS integration is a Reaper-owned semantic layer over versioned repository, contract, architecture, artifact, snapshot and evidence records. It extends the existing Semantic Core, Typed AST, Reaper IR and dependency graph work; it does not create a second language runtime or a privileged repository service.
+
+- **Ontology and identity:** stable entity IDs, schema versions, ownership and lifecycle states.
+- **KnowledgeIR:** typed nodes/relations with evidence-backed constraints and deterministic projections.
+- **PlanIR:** ordered declarative operations with explicit targets, dependencies, preconditions, postconditions, evidence and effects.
+- **Verification:** deterministic architecture ordering, contract/evidence validation, artifact provenance references, snapshot ancestry, lifecycle transitions and automatic approval policy gates.
+- **Ownership:** Pytyliki supplies bounded local repository inventory and evidence collection; DAK owns package storage, channels, publication, installation, updates and recovery execution.
+
+The Reaper-native validator is at `selfhost/repository_os.rpr`; its machine contract is `language/repository_os.v1.json`. This increment is **partial**: it validates supplied records and plans. It does not crawl Git or filesystems, cryptographically verify signatures, persist immutable snapshots, publish packages, mutate repositories or execute recovery. See [Repository OS Integration v1](REAPER_REPOSITORY_OS_V1.md).
