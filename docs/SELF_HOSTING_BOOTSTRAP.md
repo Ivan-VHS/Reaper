@@ -18,7 +18,7 @@ The Python test suite executes the Reaper source and checks its internal asserti
 
 The bootstrap assertions cover arithmetic precedence, exponentiation associativity, source-located unary nodes, flow composition, nested call/list/index expressions, missing delimiters and trailing-token errors. The Python test suite executes both `selfhost/lexer.rpr` and `selfhost/parser.rpr`; the same tests are registered with CTest when Python is available.
 
-This is deliberately **not** a complete parser replacement: declarations, function definitions, control-flow statements, block grammar and parity with the Python `Node` AST are not yet implemented. The parser output is a stage-local representation, not the canonical AST contract. The Python parser remains the reference frontend.
+This is deliberately **not** a complete parser replacement: declarations, function definitions, control-flow statements, block grammar and parity with the Python `Node` AST are not yet implemented. The parser output is a stage-local representation, not the canonical AST contract. The Python parser remains the current compatibility frontend, but it is not the normative definition: Semantic Core v1 and its conformance corpus define the language. Parser parity against that contract is an acceptance gate.
 
 ## Reaper-native source foundations added in the expansion branch
 
@@ -36,6 +36,10 @@ The expansion branch now contains independently executable Reaper source modules
 
 Each module contains Reaper-level assertions and is invoked by the existing bootstrap test orchestration. Passing those checks establishes behavior on the reference runtime, not native self-hosting or native compiler parity.
 
+## Relationship to Semantic Core v1
+
+The normative behavior is defined in [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) and [the conformance corpus](../conformance/README.md). Self-hosted `.rpr` components are implementation candidates for that contract. A Reaper-written lexer or parser passing assertions under the Python host proves that its logic executes as Reaper source; it does not prove independent execution, full parser parity, a native compiler, or bootstrap closure.
+
 ## Bootstrap stages
 
 | Stage | Reaper-written component | Acceptance gate |
@@ -51,7 +55,7 @@ Each module contains Reaper-level assertions and is invoked by the existing boot
 ## Non-negotiable rules
 
 1. Reaper implementation logic belongs in `.rpr` sources; host code is limited to bootstrap, platform primitives and test orchestration.
-2. Keep the Python implementation as a compatibility oracle until full differential parity is demonstrated.
+2. Keep the Python implementation as a temporary executable differential oracle, never as semantic authority. Replace it only after Reaper-authored stages pass the same conformance gates.
 3. Keep the C17 runtime/compiler track as the native execution substrate during bootstrap; do not claim it is a complete runtime until the full suite passes.
 4. Every stage has positive, negative, regression, resource-limit and source-location tests.
 5. A stage is not complete because its source file exists. It must pass the stated acceptance gate on a clean checkout.

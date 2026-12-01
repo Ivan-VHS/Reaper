@@ -1,0 +1,266 @@
+{
+  "schema": "reaper.conformance/v1",
+  "semantic_core": "reaper.semantic-core/v1",
+  "suite_version": "1.0.0",
+  "description": "Initial seed corpus. This is not a complete language coverage claim.",
+  "cases": [
+    {
+      "id": "ast-ir-basic-output",
+      "source": "emit 5\n",
+      "features": [
+        "literal",
+        "emit",
+        "ast-projection",
+        "ir-projection"
+      ],
+      "expected_stdout": [
+        "5"
+      ],
+      "expected_exit_code": 0,
+      "expected_ast": {
+        "kind": "program",
+        "value": null,
+        "children": [
+          {
+            "kind": "emit",
+            "value": null,
+            "children": [
+              {
+                "kind": "literal",
+                "value": 5,
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected_ir": [
+        {
+          "op": "CONST",
+          "argument": 5
+        },
+        {
+          "op": "EMIT",
+          "argument": null
+        }
+      ],
+      "native": {
+        "supported": true,
+        "reason": "scalar integer output is in the documented AOT subset"
+      }
+    },
+    {
+      "id": "integer-arithmetic",
+      "source": "make x := 5\nmake y := 7\nemit x + y\n",
+      "features": [
+        "immutable-binding",
+        "integer-arithmetic",
+        "emit"
+      ],
+      "expected_stdout": [
+        "12"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": true,
+        "reason": "scalar bindings and checked integer addition are supported"
+      }
+    },
+    {
+      "id": "integer-function-call",
+      "source": "craft double(value) { yield value * 2 }\nemit double(6)\n",
+      "features": [
+        "function",
+        "yield",
+        "integer-arithmetic",
+        "call"
+      ],
+      "expected_stdout": [
+        "12"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": true,
+        "reason": "top-level integer functions and direct calls are supported"
+      }
+    },
+    {
+      "id": "lexical-shadowing",
+      "source": "make label := \"outer\"\nwhen true {\n  make label := \"inner\"\n  emit label\n}\nemit label\n",
+      "features": [
+        "lexical-scope",
+        "shadowing",
+        "when",
+        "text"
+      ],
+      "expected_stdout": [
+        "inner",
+        "outer"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": true,
+        "reason": "the documented scalar backend supports branch scopes and string bindings"
+      }
+    },
+    {
+      "id": "floor-division-modulo",
+      "source": "emit -7 // 3\nemit -7 % 3\nemit 7 // -3\nemit 7 % -3\n",
+      "features": [
+        "integer-floor-division",
+        "integer-modulo",
+        "negative-operands"
+      ],
+      "expected_stdout": [
+        "-3",
+        "2",
+        "-3",
+        "-2"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": true,
+        "reason": "the checked native floor-division and modulo helpers are covered by the AOT test suite"
+      }
+    },
+    {
+      "id": "argument-evaluation-order",
+      "source": "craft marker(value) {\n  emit value\n  yield value\n}\ncraft combine(left, right) { yield left * 10 + right }\nemit combine(marker(1), marker(2))\n",
+      "features": [
+        "call",
+        "argument-order",
+        "observable-side-effects"
+      ],
+      "expected_stdout": [
+        "1",
+        "2",
+        "12"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "native functions are intentionally side-effect-free in the current AOT subset"
+      }
+    },
+    {
+      "id": "short-circuit-operands",
+      "source": "emit 0 or 5\nemit 1 and 7\nemit false and (1 // 0 == 0)\nemit 0 and 99\n",
+      "features": [
+        "short-circuit",
+        "operand-valued-boolean-operators",
+        "division-by-zero-avoidance"
+      ],
+      "expected_stdout": [
+        "5",
+        "7",
+        "false",
+        "0"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "native lowering does not yet preserve operand-valued and/or semantics and must reject these expressions"
+      }
+    },
+    {
+      "id": "flow-collection-pipeline",
+      "source": "craft double(value) { yield value * 2 }\nemit [1, 2, 3] :: map(double) :: sum()\n",
+      "features": [
+        "list",
+        "pipeline",
+        "builtin-map",
+        "builtin-sum"
+      ],
+      "expected_stdout": [
+        "12"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "lists and collection pipelines are explicitly outside the current native AOT subset"
+      }
+    },
+    {
+      "id": "immutable-reassignment-error",
+      "source": "make fixed := 1\nchange fixed := 2\n",
+      "features": [
+        "immutable-binding",
+        "negative-runtime-case"
+      ],
+      "expected_error": {
+        "class": "ReaperRuntimeError",
+        "message_contains": "cannot be changed"
+      },
+      "native": {
+        "supported": false,
+        "reason": "native AOT rejects immutable reassignment during compilation rather than running the dynamic runtime failure"
+      }
+    },
+    {
+      "id": "invalid-index-error",
+      "source": "emit [1][2]\n",
+      "features": [
+        "list-indexing",
+        "negative-runtime-case"
+      ],
+      "expected_error": {
+        "class": "ReaperRuntimeError",
+        "message_contains": "cannot read this index"
+      },
+      "native": {
+        "supported": false,
+        "reason": "indexing is outside the current native AOT subset"
+      }
+    },
+    {
+      "id": "parse-error-missing-expression",
+      "source": "emit (1 +\n",
+      "features": [
+        "parser-error",
+        "diagnostic"
+      ],
+      "expected_error": {
+        "class": "ParseError",
+        "message_contains": "expected an expression"
+      },
+      "native": {
+        "supported": false,
+        "reason": "native compilation is not invoked for invalid source"
+      }
+    },
+    {
+      "id": "integer-literal-beyond-native-i64",
+      "source": "emit 9223372036854775808\n",
+      "features": [
+        "integer",
+        "integer-width",
+        "native-i64-boundary"
+      ],
+      "expected_stdout": [
+        "9223372036854775808"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "tree-walk and VM currently use arbitrary-precision integers; native AOT is checked signed i64 and rejects this literal"
+      }
+    },
+    {
+      "id": "integer-arithmetic-beyond-native-i64",
+      "source": "emit 9223372036854775807 + 1\n",
+      "features": [
+        "integer",
+        "integer-overflow",
+        "native-i64-boundary"
+      ],
+      "expected_stdout": [
+        "9223372036854775808"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "the current reference model grows arbitrary-precision results while native AOT reports checked i64 overflow; integer overflow semantics are not yet standardized"
+      }
+    }
+  ]
+}

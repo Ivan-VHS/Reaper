@@ -1,0 +1,88 @@
+# Reaper Semantic Core migration roadmap
+
+**Baseline:** `reaper.semantic-core/v1`  
+**Policy:** Reaper owns language semantics and compiler source; Python/C17 compatibility code is transitional. Pytyliki owns the long-term native execution counterpart and versioned host ABI.  
+**Status rule:** a component is complete only when its acceptance evidence passes on a clean checkout.
+
+This ledger maps the fifteen architecture steps to the actual repository state found during the Semantic Core v1 work. It is intentionally conservative: source files and design documents are not completion evidence by themselves.
+
+## 1. Status of the fifteen steps
+
+| # | Workstream | Repository state | Remaining acceptance gate |
+|---:|---|---|---|
+| 1 | Semantic Core | **Baseline added** in `docs/REAPER_SEMANTIC_CORE_V1.md` and `language/semantic_core.v1.json` | Expand formal rules for all syntax, memory, effects, modules and concurrency; version changes |
+| 2 | Python demotion | **Policy corrected**: Python is an executable compatibility oracle, not normative authority | Remove Python from production/build path after Reaper/Pytyliki parity |
+| 3 | Reaper IR | **Partial, better specified**: Python stack IR and Reaper-native `reaper.ir.v1` block/CFG verifier now have separate documented schemas; Typed AST schema/validator also added | Build an AST→Typed AST→IR producer; version source identity, typed operands/effects and adapters; make VM/native consume one verified contract |
+| 4 | Golden tests | **Seed expanded**: AST/IR goldens, tree-walk↔VM outputs/errors, call order, short-circuit and native-subset runs | Expand token/span/typed-AST/IR/diagnostic/resource/side-effect vectors across the grammar |
+| 5 | Self-hosting | **Partial**: Reaper-authored lexer/parser and semantic support modules; Typed AST structural validator added | Full statement parser, resolver, typechecker, IR generator and compiler authored in Reaper |
+| 6 | Bootstrap compiler | **Preflight only**: `scripts/bootstrap_check.py` exists; not a self-hosting bootstrap chain | Reaper 0 → Reaper 1 → Reaper 2 clean, deterministic rebuild and stage agreement |
+| 7 | Reaper VM | **Partial**: bytecode assembler and stack VM exist | Remove Python runtime-host dependency; own execution, memory, error, resource and scheduling contracts |
+| 8 | Type system | **Partial**: conservative typechecker plus Reaper-native Typed AST v1 schema/structural validator | Typechecker must produce Typed AST with binding IDs, inferred types, effects and spans before IR; add soundness tests |
+| 9 | Package system | **Not started**: no `reaper.toml`, lockfile or package-manager module found | Deterministic dependency resolution, lockfile, local cache, registry protocol, signature/provenance and offline mode |
+| 10 | LSP | **Present, partial**: stdio LSP and language service exist | Semantic Core-backed resolution/types, incremental document model, robust completion/rename/definition and UTF-16/byte-span parity |
+| 11 | Pass invariants | **Partial**: the Python stack-IR verifier checks structural constraints | Typed-IR verifier contracts and invariants for every lowering/optimization/backend pass |
+| 12 | Multi-backend compiler | **Not yet generalized**: scalar AOT lowers parsed AST directly to C17; CLI now exposes explicit `py/native/auto` policies and opt-in compile fallback | Shared Typed AST/IR backend API; C/Pytyliki first, then LLVM/WASM only when justified |
+| 13 | Formal specification | **Initial v1 added**: Semantic Core plus exact implemented .rpr grammar/lexer profile | Complete normative type/effect, module, memory and concurrency chapters; standardize Unicode identifiers and integer overflow |
+| 14 | Conformance suite | **Seed added**: current tree-walk, VM and native fixture runners are wired into CI | Large feature-complete suite, source-map/diagnostic/side-effect checks and independent implementation certification |
+| 15 | Mature ecosystem | **Partial infrastructure exists**: VM, LSP, DAP, formatter, Studio, native AOT | Package manager, stable debugger/profiler, incremental builds, docs and Reaper-native tooling |
+
+## 2. Execution order
+
+### P0 — semantic stability
+
+1. Freeze lexical, name-resolution, evaluation-order, mutability and error-class rules; the implemented grammar and lexer boundary are now recorded in [Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md).
+2. Complete source identity and `Span`: UTF-8 byte offsets as canonical coordinates, explicit UTF-16 editor projection, line-index/source-map fixtures.
+3. Extend the Reaper-native Typed AST v1 validator into a producer. Each expression carries a type; each name carries binding identity; effects and source spans are explicit. The current validator is structural and does not infer or resolve.
+4. Specify a versioned IR envelope with typed operands, blocks/functions, source provenance and target-independent operations.
+5. Make one verifier reject malformed IR before VM execution, optimization or native code generation.
+6. Grow the conformance corpus by semantic feature and edge case. Differential tests compare return/result, stdout, structured diagnostics, deterministic event order and declared side effects.
+
+**Exit gate:** the tree-walk implementation and VM agree on every fixture they claim to support; all IR producers pass the same verifier; native support is explicit per fixture.
+
+### P1 — native execution and developer workflow
+
+1. Refactor native AOT to consume Typed AST / canonical IR instead of duplicating AST semantic checks. The CLI now exposes `--backend=py|native|auto`; `auto` fallback is explicit and does not hide C compiler or native runtime failures.
+2. Move the first native execution contract to Reaper + Pytyliki behind a versioned DABI64 boundary.
+3. Separate the VM's execution core from Python-owned host services; define allocator, stack/frame, resource, error and scheduler interfaces before implementing a new GC or scheduler.
+4. Integrate Semantic Core resolver/type diagnostics into the existing LSP and DAP; preserve current formatter and editor protocols.
+5. Add the package manager: `reaper.toml`, deterministic lockfile, content-addressed cache, offline-first resolver, explicit registry trust and package integrity checks.
+
+**Exit gate:** clean checkout can resolve locked packages offline, typecheck and run through the declared backend; LSP and CLI agree on spans and diagnostics; Python is not required for the target path.
+
+### P2 — self-hosting and additional backends
+
+1. Port lexer → parser → resolver → Typed AST → IR → verifier into Reaper modules.
+2. Build an independently executable bootstrap compiler and compare consecutive deterministic stages.
+3. Establish the backend contract and qualify the Reaper/Pytyliki native backend first.
+4. Add LLVM or WASM only as separate conforming backends, each with target ABI, feature and runtime contracts.
+5. Consider JIT only after deterministic AOT/VM semantics and debug/source mapping are stable.
+
+**Exit gate:** the compiler rebuilds itself from clean sources in two consecutive stages; outputs are reproducible; every supported backend passes the same conformance corpus.
+
+### P3 — ecosystem maturity
+
+- Macro system with hygienic name resolution and expansion spans.
+- Incremental compilation and content-addressed build graph.
+- Integrated debugger, profiler, symbol/source map and reproducible diagnostics.
+- Official standard library, package registry policy, compatibility policy and release process.
+- Reaper-native conformance and migration tooling; retire Python/C17 bootstrap parts only after their specific owners and tests have been replaced.
+
+## 3. Architecture decisions
+
+- **No parallel semantics:** Python, VM, native and future backends do not own separate language definitions.
+- **No direct AST-to-backend forks:** backend lowering consumes verified Typed AST/IR contracts.
+- **No silent fallback:** unsupported native syntax remains a visible error unless an explicitly selected hybrid mode defines and reports the fallback boundary.
+- **No optimization before invariants:** every pass has preconditions, postconditions and semantic preservation fixtures.
+- **No bootstrap-by-hash shortcut:** hash equality is useful evidence, but bootstrap completion also requires fixed inputs, pinned toolchain/target metadata, clean rebuilds and successful conformance at each stage.
+- **No false coverage metric:** fixture count or native-supported fixture ratio is not a language feature-coverage percentage. Report coverage by feature inventory and tested semantic partitions.
+- **Reaper is the implementation language:** Python test/compatibility code is temporary migration scaffolding. New compiler semantics and durable toolchain features move into Reaper-authored sources; native primitives remain behind the Pytyliki ABI.
+
+## 4. Immediate next PRs
+
+1. Typed AST contract and producer: add binding IDs, inferred/declared type, effect set and source span to every supported node; do not lower until the typed tree verifies.
+2. Canonical IR v1: schema, serializer, verifier, stable diagnostics and golden vectors; keep current Python IR as a legacy adapter during migration.
+3. Native AOT integration: consume canonical Typed AST/IR; add negative conformance for every unsupported/different semantic path.
+4. Reaper bootstrap: complete statement grammar and canonical AST parity, then resolver and typechecker in Reaper source.
+5. Package system design/implementation after module identity and source-map contracts are stable.
+
+This roadmap is a work ledger, not a completion claim. Update its status table with test/CI evidence as each gate passes.
