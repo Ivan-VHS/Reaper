@@ -8,7 +8,7 @@ Start with the [project README](../README.md) for installation, first commands a
 
 - [Features and maturity](FEATURES.md)
 - [Expressive Precision: Syntax Design Rules v1](EXPRESSIVE_PRECISION_SYNTAX_V1.md) — concise composition, exact aliases, reusable flow, grammar stability and evidence gates for syntax evolution.
-- [Psychoporter Engineering Code function categories](FUNCTION_CATEGORIES_666.md)
+- [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
 - [Architecture](ARCHITECTURE.md)
 - [Early Mathematics Semantics v1](EARLY_MATHEMATICS_SEMANTICS_V1.md) — exact quantity, counting, part–whole, rational, measurement, geometry, pattern and time semantics; specified only.
 - [Reaper System Features v1](REAPER_SYSTEM_FEATURES_V1.md) — ten bounded systems-language contracts and their implementation maturity.
@@ -39,7 +39,7 @@ Start with the [project README](../README.md) for installation, first commands a
 ## Browse by topic
 
 - [Language and toolchain](clusters/language-toolchain.md)
-- [Psychoporter Engineering Code function categories](FUNCTION_CATEGORIES_666.md)
+- [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
 - [Architecture and systems](clusters/architecture-systems.md)
 - [Studio and IDE](clusters/studio-ide-ui.md)
 - [Quality and evidence](clusters/quality-evidence.md)
@@ -48,7 +48,7 @@ Start with the [project README](../README.md) for installation, first commands a
 
 ## Shared rules
 
-- [Psychoporter Engineering Code coding and human-layer standard](PSYCHOPORTER_666.md)
+- [Psychoporter Engineering Code coding and human-layer standard](PSYCHOPORTER_ENGINEERING_CODE.md)
 - [Documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md)
 - [Engineering evolution framework](ENGINEERING_EVOLUTION_FRAMEWORK.md)
 - [Repository evolution directives](REPOSITORY_EVOLUTION_DIRECTIVES.md)
