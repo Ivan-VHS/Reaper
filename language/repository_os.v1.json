@@ -123,7 +123,10 @@
     "Published snapshots are immutable; changes create a new generation rather than mutating a prior snapshot.",
     "Knowledge synchronization is versioned and conflict-aware; no implicit overwrite or last-writer-wins merge is allowed.",
     "A lifecycle transition must be explicitly allowed by the versioned transition table.",
-    "Plans are declarative and deterministic; Reaper does not perform repository writes, package publication, installation or recovery execution."
+    "Plans are declarative and deterministic; Reaper does not perform repository writes, package publication, installation or recovery execution.",
+    "Every verified evidence reference for a digest-bearing entity must bind the exact SHA-256 subject digest, not merely an existing evidence ID.",
+    "KnowledgeIR relations and constraints resolve to declared nodes and verified evidence; PlanIR operations resolve to declared targets and only depend on earlier operations.",
+    "Package repository metadata resolves packages to registered artifacts/signatures/snapshots and rejects package dependency cycles."
   ],
   "lifecycle": [
     "idea",
@@ -199,6 +202,129 @@
     "validator": "selfhost/repository_os.rpr",
     "semantic_authority": "docs/REAPER_REPOSITORY_OS_V1.md",
     "contract": "language/repository_os.v1.json",
-    "integration": "docs/VHS_ECOSYSTEM_2035_PROFILE.md"
+    "integration": "docs/VHS_ECOSYSTEM_2035_PROFILE.md",
+    "package_repository_validator": "selfhost/repository_os.rpr"
+  },
+  "record_layouts": {
+    "evidence": [
+      "id",
+      "claim_id",
+      "subject_digest_sha256",
+      "source_id",
+      "kind",
+      "status"
+    ],
+    "contract": [
+      "id",
+      "owner_id",
+      "semver",
+      "requirements",
+      "guarantees",
+      "verified_evidence_ids"
+    ],
+    "engineering_repository": [
+      "schema",
+      "id",
+      "semver",
+      "owner_id",
+      "ontology_semver",
+      "architecture_module_graph",
+      "contracts",
+      "append_only_history"
+    ],
+    "artifact": [
+      "schema",
+      "id",
+      "source_repository_id",
+      "source_revision",
+      "recipe_sha256",
+      "toolchain_sha256",
+      "content_sha256",
+      "signature_id",
+      "verified_evidence_id"
+    ],
+    "package_repository": [
+      "schema",
+      "id",
+      "packages",
+      "channels",
+      "snapshot_ids",
+      "signature_ids",
+      "index_ids",
+      "dependencies"
+    ],
+    "package": [
+      "package_id",
+      "semver",
+      "artifact_id",
+      "content_sha256",
+      "signature_id",
+      "verified_evidence_id"
+    ],
+    "package_channel": [
+      "channel_id",
+      "package_id"
+    ],
+    "snapshot": [
+      "schema",
+      "id",
+      "generation",
+      "content_sha256",
+      "parent_snapshot_id",
+      "publication_state",
+      "signature_id",
+      "verified_evidence_id"
+    ],
+    "knowledge_ir": [
+      "schema",
+      "nodes",
+      "edges",
+      "constraints"
+    ],
+    "knowledge_node": [
+      "entity_id",
+      "kind",
+      "semver",
+      "content_sha256",
+      "verified_evidence_id"
+    ],
+    "knowledge_edge": [
+      "edge_id",
+      "source_entity_id",
+      "target_entity_id",
+      "relation",
+      "verified_evidence_id"
+    ],
+    "knowledge_constraint": [
+      "constraint_id",
+      "target_entity_id",
+      "expression",
+      "verified_evidence_id"
+    ],
+    "plan_ir": [
+      "schema",
+      "id",
+      "target_entity_ids",
+      "ordered_operations",
+      "preconditions",
+      "postconditions",
+      "verified_evidence_ids",
+      "declared_effects"
+    ],
+    "plan_operation": [
+      "operation_id",
+      "action",
+      "target_entity_id",
+      "earlier_operation_dependencies",
+      "input_sha256"
+    ],
+    "approval_policy": [
+      "schema",
+      "auto_approve",
+      "auto_merge",
+      "merge_method",
+      "require_branch_protection",
+      "allow_branch_protection_bypass"
+    ]
   }
 }
