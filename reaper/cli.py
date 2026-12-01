@@ -45,6 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     native_group.add_argument("--native", metavar="PATH", help="compile the checked native C17 subset to a host executable")
     parser.add_argument("--cc", metavar="COMPILER", help="GCC/Clang-compatible compiler for --native; otherwise CC or PATH is used")
     parser.add_argument("--optimization", choices=("0", "1", "2", "3", "s"), default="2", help="native build optimization level (default: 2)")
+    parser.add_argument("--cache-dir", type=Path, metavar="PATH", help="opt in to a verified content-addressed native build cache")
 
     parser.add_argument("--module-graph", action="store_true", help="print the transitive .rpr dependency graph as JSON without executing code")
     parser.add_argument("--heap-bytes", type=int, default=64 * 1024 * 1024, help="managed heap ceiling in bytes")
@@ -121,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--cc requires --native")
     if args.optimization != "2" and args.native is None:
         parser.error("--optimization requires --native")
+    if args.cache_dir is not None and args.native is None:
+        parser.error("--cache-dir requires --native")
     if native_requested:
         conflicting_mode = any((
             args.check, args.repl, args.evolve, args.audit_log, args.verify_audit_log,
@@ -168,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
                     filename=str(source_path),
                     compiler=args.cc,
                     optimization=args.optimization,
+                    cache_dir=args.cache_dir,
                 )
                 if args.json:
                     print(json.dumps({
