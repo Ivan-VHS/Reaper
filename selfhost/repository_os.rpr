@@ -257,6 +257,113 @@ craft ros_contracts_validate(contracts, evidence) {
     yield ["OK", size(contracts)]
 }
 
+
+craft ros_package_repository_validate(package_repository, artifact_ids, snapshot_ids, evidence) {
+    when size(package_repository) != 8 { yield ["ERR", "package repository record must have eight fields"] }
+    when package_repository[0] != "reaper.repository-os.package-repository.v1" {
+        yield ["ERR", "unsupported package repository schema", package_repository[0]]
+    }
+    when not ros_identifier_valid(package_repository[1]) or size(package_repository[2]) == 0 {
+        yield ["ERR", "package repository identity and package catalogue are mandatory"]
+    }
+    when size(package_repository[3]) == 0 or size(package_repository[4]) == 0 or size(package_repository[5]) == 0 or size(package_repository[6]) == 0 {
+        yield ["ERR", "package repository requires channels, snapshots, signatures and indexes"]
+    }
+
+    vary package_ids := []
+    vary package_graph := []
+    vary index := 0
+    loop while index < size(package_repository[2]) {
+        make package_record := package_repository[2][index]
+        when size(package_record) != 6 { yield ["ERR", "package record must have six fields", index] }
+        when not ros_identifier_valid(package_record[0]) or not ros_semver_valid(package_record[1]) {
+            yield ["ERR", "package identity or version is invalid", index]
+        }
+        when not ros_list_contains(artifact_ids, package_record[2]) {
+            yield ["ERR", "package artifact is not registered", package_record[0], package_record[2]]
+        }
+        when not ros_digest_valid(package_record[3]) { yield ["ERR", "package content digest is invalid", package_record[0]] }
+        when not ros_list_contains(package_repository[5], package_record[4]) {
+            yield ["ERR", "package signature identity is not declared", package_record[0], package_record[4]]
+        }
+        when not ros_evidence_ref_matches_digest(evidence, package_record[5], package_record[3]) {
+            yield ["ERR", "package evidence does not verify its exact content digest", package_record[0], package_record[5]]
+        }
+        when ros_list_contains(package_ids, package_record[0]) { yield ["ERR", "duplicate package identity", package_record[0]] }
+        change package_ids := push(package_ids, package_record[0])
+        change index := index + 1
+    }
+
+    change index := 0
+    loop while index < size(package_repository[3]) {
+        make channel := package_repository[3][index]
+        when size(channel) != 2 or not ros_identifier_valid(channel[0]) {
+            yield ["ERR", "channel record must have a valid identity and package reference", index]
+        }
+        when not ros_list_contains(package_ids, channel[1]) { yield ["ERR", "channel references an unknown package", channel[0], channel[1]] }
+        change index := index + 1
+    }
+
+    change index := 0
+    loop while index < size(package_repository[4]) {
+        when not ros_list_contains(snapshot_ids, package_repository[4][index]) {
+            yield ["ERR", "package repository snapshot is not registered", package_repository[4][index]]
+        }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(package_repository[5]) {
+        when not ros_identifier_valid(package_repository[5][index]) { yield ["ERR", "invalid signature identity", index] }
+        vary previous := 0
+        loop while previous < index {
+            when package_repository[5][previous] == package_repository[5][index] {
+                yield ["ERR", "duplicate signature identity", package_repository[5][index]]
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(package_repository[6]) {
+        when not ros_identifier_valid(package_repository[6][index]) { yield ["ERR", "invalid package index identity", index] }
+        vary previous := 0
+        loop while previous < index {
+            when package_repository[6][previous] == package_repository[6][index] {
+                yield ["ERR", "duplicate package index identity", package_repository[6][index]]
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+
+    change index := 0
+    loop while index < size(package_ids) {
+        vary dependency_ids := []
+        vary dependency_index := 0
+        loop while dependency_index < size(package_repository[7]) {
+            make dependency := package_repository[7][dependency_index]
+            when size(dependency) != 3 { yield ["ERR", "package dependency must have three fields", dependency_index] }
+            when not ros_list_contains(package_ids, dependency[0]) or not ros_list_contains(package_ids, dependency[1]) {
+                yield ["ERR", "package dependency references an unknown package", dependency_index]
+            }
+            when dependency[0] == dependency[1] { yield ["ERR", "package cannot depend on itself", dependency[0]] }
+            when size(dependency[2]) == 0 { yield ["ERR", "package dependency constraint is empty", dependency_index] }
+            when dependency[0] == package_ids[index] {
+                when ros_list_contains(dependency_ids, dependency[1]) {
+                    yield ["ERR", "duplicate package dependency", dependency[0], dependency[1]]
+                }
+                change dependency_ids := push(dependency_ids, dependency[1])
+            }
+            change dependency_index := dependency_index + 1
+        }
+        change package_graph := push(package_graph, [package_ids[index], dependency_ids])
+        change index := index + 1
+    }
+    make dependency_order := ros_graph_toposort(package_graph)
+    when dependency_order[0] != "OK" { yield ["ERR", "package dependency graph is invalid", dependency_order] }
+    yield ["OK", [package_repository[1], size(package_ids), size(package_repository[3]), dependency_order[1]]]
+}
+
 craft ros_lifecycle_state_known(state) {
     yield state == "idea" or state == "specification" or state == "contract" or state == "architecture" or state == "implementation" or state == "build" or state == "artifact" or state == "package" or state == "signature" or state == "repository" or state == "snapshot" or state == "distribution" or state == "installation" or state == "validation" or state == "operation" or state == "update" or state == "recovery"
 }
@@ -422,7 +529,8 @@ craft ros_auto_approval_decision(policy, gates, branch_protection_active, mergea
 make evidence_registry := [
     ["evidence:contract", "claim:contract:core", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "source:docs-contract", "test", "verified"],
     ["evidence:artifact", "claim:artifact:compiler", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "source:build-attestation", "attestation", "verified"],
-    ["evidence:snapshot", "claim:snapshot:generation-zero", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "source:snapshot-audit", "attestation", "verified"]
+    ["evidence:snapshot", "claim:snapshot:generation-zero", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "source:snapshot-audit", "attestation", "verified"],
+    ["evidence:snapshot-child", "claim:snapshot:generation-one", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "source:snapshot-audit-child", "attestation", "verified"]
 ]
 make sample_contract := ["contract:reaper-core", "owner:reaper", "1.0.0", ["canonical ontology", "evidence traceability"], ["deterministic validation", "no authority escalation"], ["evidence:contract"]]
 make sample_graph := [["core", []], ["ontology", ["core"]], ["knowledge", ["core", "ontology"]], ["plan", ["knowledge"]]]
@@ -430,7 +538,17 @@ make sample_history := [["event:initial", "idea", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 make sample_repository := ["reaper.repository-os.repository.v1", "repo:reaper", "1.0.0", "owner:reaper", "1.0.0", sample_graph, [sample_contract], sample_history]
 make sample_artifact := ["reaper.repository-os.artifact.v1", "artifact:compiler", "repo:reaper", "0123456789012345678901234567890123456789", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "signature:compiler", "evidence:artifact"]
 make root_snapshot := ["reaper.repository-os.snapshot.v1", "snapshot:root", 0, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", nothing, "sealed", "signature:root", "evidence:snapshot"]
-make child_snapshot := ["reaper.repository-os.snapshot.v1", "snapshot:child", 1, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "snapshot:root", "published", "signature:child", "evidence:snapshot"]
+make child_snapshot := ["reaper.repository-os.snapshot.v1", "snapshot:child", 1, "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "snapshot:root", "published", "signature:child", "evidence:snapshot-child"]
+make sample_package_repository := [
+    "reaper.repository-os.package-repository.v1",
+    "repo:packages",
+    [["package:compiler", "1.0.0", "artifact:compiler", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "signature:compiler", "evidence:artifact"]],
+    [["stable", "package:compiler"]],
+    ["snapshot:root"],
+    ["signature:compiler"],
+    ["index:default"],
+    []
+]
 make approval_policy := ["reaper.repository-os.approval-policy.v1", true, true, "squash", true, false]
 make passing_gates := [true, true, true, true, true, true, true, true]
 make failing_gates := [true, true, false, true, true, true, true, true]
@@ -445,6 +563,9 @@ assert(ros_contract_validate(sample_contract, evidence_registry)[0] == "OK", "tr
 assert(ros_graph_toposort(sample_graph) == ["OK", ["core", "ontology", "knowledge", "plan"]], "dependency order mismatch")
 assert(ros_repository_validate(sample_repository, evidence_registry)[0] == "OK", "valid engineering repository rejected")
 assert(ros_artifact_validate(sample_artifact, ["repo:reaper"], evidence_registry)[0] == "OK", "valid artifact provenance rejected")
+assert(ros_package_repository_validate(sample_package_repository, ["artifact:compiler"], ["snapshot:root"], evidence_registry)[0] == "OK", "valid package repository metadata rejected")
+make broken_package_repository := ["reaper.repository-os.package-repository.v1", "repo:packages", sample_package_repository[2], sample_package_repository[3], ["snapshot:missing"], sample_package_repository[5], sample_package_repository[6], []]
+assert(ros_package_repository_validate(broken_package_repository, ["artifact:compiler"], ["snapshot:root"], evidence_registry)[0] == "ERR", "unknown package repository snapshot accepted")
 make artifact_wrong_evidence := ["reaper.repository-os.artifact.v1", "artifact:wrong-evidence", "repo:reaper", "0123456789012345678901234567890123456789", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "signature:wrong", "evidence:contract"]
 assert(ros_artifact_validate(artifact_wrong_evidence, ["repo:reaper"], evidence_registry)[0] == "ERR", "artifact evidence for another digest accepted")
 assert(ros_snapshot_validate(root_snapshot, [], evidence_registry)[0] == "OK", "valid root snapshot rejected")
@@ -653,7 +774,7 @@ craft ros_plan_validate(plan, graph, evidence) {
 
 make knowledge_nodes := [
     ["repo:reaper", "repository", "1.0.0", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "evidence:contract"],
-    ["contract:reaper-core", "contract", "1.0.0", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "evidence:contract"],
+    ["contract:reaper-core", "contract", "1.0.0", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "evidence:contract"],
     ["artifact:compiler", "artifact", "1.0.0", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "evidence:artifact"]
 ]
 make knowledge_graph := [
