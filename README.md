@@ -1,60 +1,59 @@
 # Reaper
 
-Reaper is a systems-programming language and local development workbench for compiler tooling, embedded software and hardware-adjacent programs.
+**Systems programming with a language of its own.**
+
+Reaper brings a programming language and a local developer workbench into one evolving environment for compiler engineering, embedded software and hardware-adjacent development. Its goal is simple: make low-level intent easier to express, inspect and evolve—without hiding what the machine is actually being asked to do.
+
+The project combines a source language, diagnostics, a reference runtime and familiar developer surfaces. A single workspace can move from writing a program to checking its syntax, exploring its behavior and connecting language tooling.
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg"><img src="assets/readme/dashboard-light.svg" alt="Reaper language and developer tools" width="100%"></picture>
+## A language, not just another tool
 
-[![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper?style=flat-square)](LICENSE)
+- **A distinct source language.** Reaper includes its own lexer, parser, source diagnostics and reference runtime for .rpr programs.
+- **A practical developer loop.** Use the CLI, REPL and Windows Studio foundation to write, inspect and iterate locally.
+- **Editor integration.** Standard-input/output LSP and DAP services connect language intelligence and debugging workflows to compatible editors.
+- **Native systems direction.** An experimental C17 implementation explores a native compiler path alongside the reference runtime; feature parity is not yet complete.
+- **External runtime boundaries.** NOO TAH delegates JavaScript execution to the official Node.js runtime rather than silently embedding a substitute.
+- **Composable application tooling.** Jora scaffolding explores how capabilities can be assembled into focused applications.
+- **Research extensions.** HARVEST defines versioned domain modules for creative research, evidence tracking, audio annotations and collaboration analysis.
 
-**Status:** the Python reference runtime, CLI/REPL, Windows Studio foundation, stdio LSP/DAP services and a partial native C17 track are present. Native compiler parity and privileged hardware services are not complete.
+## Designed for visible semantics
 
-## HARVEST creative-research framework pack
+Reaper is being shaped for systems work where types, diagnostics, runtime behavior and hardware boundaries matter. The reference implementation and native track are separate, explicit paths; an experimental native component is not presented as full parity. Hardware-facing services and privileged operations require their own contracts and implementation.
 
-HARVEST adds sixteen versioned Reaper capability modules for voice-feature profiles, creative cycles, chronology, language metrics, conflict ledgers, cultural context, evidence tracking, audio annotations, rhyme/flow metrics, album structure, collaboration/influence graphs and composite research output. Each module publishes a diagnostic surface and a typed domain IR contract. Shared core modules provide contract validation, diagnostics, snapshot storage, transaction transitions and a synchronous dependency DAG. See [HARVEST Reaper integration](docs/HARVEST_REAPER_INTEGRATION.md) for the pack contract, storage limits, Jora integration and verification status. The source pack is bundled by Jora, but remains `authored_unverified` until Reaper runtime and CI evidence establish conformance.
+## Try Reaper
 
-## What is included
+**Reference runtime:** Python 3.10–3.12. **Optional compatibility tooling:** Node.js 22/24. **Native track:** CMake 3.16+ and a C17 compiler. Windows Studio requires Tkinter.
 
-- Reaper source language, lexer/parser, reference runtime and diagnostics.
-- CLI, REPL, Windows Studio foundation, LSP and DAP services.
-- Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
-- NOO TAH delegates JavaScript execution to the official Node.js runtime.
-- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
-
-See [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
-
-## Quick start
-
-Requirements: Python 3.10–3.12 for the reference runtime; Node.js 22/24 for optional compatibility tests; Tkinter for Windows Studio; CMake 3.16+ and a C17 compiler for the native track.
-
-```sh
+~~~sh
 python -m venv .venv
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
 python -m reaper examples/flow.rpr
-```
+~~~
 
-Open Studio or the REPL:
+Open the Studio foundation or interactive REPL:
 
-```sh
+~~~sh
 python reaper_desktop.py
 python -m reaper --repl
-```
+~~~
 
-Run reference-runtime tests:
+Run the reference-runtime tests:
 
-```sh
+~~~sh
 python -m unittest discover -s tests -v
-```
+~~~
 
-## Architecture and status
+## Explore the language
 
-The .rpr reference runtime, partial native C17 work, developer tools and external runtime adapters are separate tracks. A catalogue entry or planned capability is not proof of implementation.
+[Features](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Hardware language](docs/HARDWARE_LANGUAGE.md) · [Studio and IDE](docs/REAPER_IDE.md) · [Kora standard library](docs/KORA.md) · [NOO TAH runtime bridge](docs/NOO_TAH.md) · [Documentation index](docs/README.md)
 
-- [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
-- [Kora standard-library helpers](docs/KORA.md)
-- [Documentation index](docs/README.md)
-- [Shared ecosystem standards](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
+For Jora and the research extensions, see [Jora application factory](docs/JORA_APPLICATION_FACTORY.md) and [HARVEST integration](docs/HARVEST_REAPER_INTEGRATION.md).
 
-[Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Apache-2.0](LICENSE)
+## The engineering promise
+
+Make behavior inspectable. Make boundaries explicit. Keep reference and native execution honest. Prefer composable contracts over hidden magic.
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Security reports belong in [SECURITY.md](SECURITY.md). Reaper is distributed under the [Apache-2.0 License](LICENSE).
