@@ -13,6 +13,12 @@ from reaper.native_compiler import NativeToolchainError, find_c_compiler
 
 
 class NativeCompilerCliTests(unittest.TestCase):
+    def test_cache_directory_requires_native_build(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-native-cli-cache-") as folder:
+            with self.assertRaises(SystemExit) as error:
+                main(["--cache-dir", str(Path(folder) / "cache")])
+        self.assertEqual(error.exception.code, 2)
+
     def test_emit_c_writes_source_file(self) -> None:
         with tempfile.TemporaryDirectory(prefix="reaper-native-cli-") as folder:
             source = Path(folder) / "program.rpr"
