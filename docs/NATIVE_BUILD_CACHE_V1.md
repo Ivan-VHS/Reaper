@@ -40,6 +40,7 @@ A cache entry contains the executable and a versioned JSON manifest. The manifes
 - Temporary build and cache directories are isolated per build, so concurrent builds for different destinations do not share mutable compiler inputs.
 
 Individual cache files are bounded to 512 MiB during hashing. The cache does not execute binaries during validation.
+The SHA-256 check detects accidental corruption and binds an artifact to its recorded build identity; it is not a digital signature. Treat the local cache directory as user-owned build output, not as a trusted software distribution channel.
 
 ## Scope and limits
 
