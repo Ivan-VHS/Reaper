@@ -56,6 +56,12 @@ def _object(value: Any, path: str, code: str = "RPR-PLAN-0001") -> Mapping[str, 
     return value
 
 
+def _only_keys(value: Mapping[str, Any], path: str, allowed: set[str], code: str) -> None:
+    """Reject fields outside the exact v1 object shape."""
+    unknown = next((key for key in value if key not in allowed), None)
+    if unknown is not None:
+        _fail(code, f"{path}.{unknown}", "unknown field")
+
 def _string(value: Any, path: str, pattern: re.Pattern[str], code: str) -> str:
     if not isinstance(value, str) or pattern.fullmatch(value) is None:
         _fail(code, path, "invalid identifier")
@@ -89,6 +95,7 @@ def canonical_plan_bytes(plan: Mapping[str, Any]) -> bytes:
 def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
     """Validate a Plan IR document and return its deterministic topological order."""
     root = _object(plan, "$")
+    _only_keys(root, "$", {"schema", "plan_id", "version", "deterministic", "budgets", "declared_effects", "granted_effects", "compatibility", "nodes"}, "RPR-PLAN-0001")
     if root.get("schema") != "reaper.plan-ir/v1" or type(root.get("version")) is not int or root.get("version") != 1:
         _fail("RPR-PLAN-0001", "$.schema", "unsupported Plan IR schema or version")
     _string(root.get("plan_id"), "$.plan_id", _IDENTIFIER, "RPR-PLAN-0001")
@@ -96,6 +103,7 @@ def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
         _fail("RPR-PLAN-0008", "$.deterministic", "v1 requires deterministic=true")
 
     budgets = _object(root.get("budgets"), "$.budgets", "RPR-PLAN-0005")
+    _only_keys(budgets, "$.budgets", {"max_steps", "max_memory_bytes"}, "RPR-PLAN-0005")
     max_steps = _uint(budgets.get("max_steps"), "$.budgets.max_steps", 1, "RPR-PLAN-0005")
     max_memory = _uint(budgets.get("max_memory_bytes"), "$.budgets.max_memory_bytes", 0, "RPR-PLAN-0005")
 
@@ -105,12 +113,14 @@ def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
         _fail("RPR-PLAN-0004", "$.declared_effects", "declared effect is not granted")
 
     compatibility = _object(root.get("compatibility"), "$.compatibility", "RPR-PLAN-0007")
+    _only_keys(compatibility, "$.compatibility", {"requires"}, "RPR-PLAN-0007")
     requirements = compatibility.get("requires")
     if not isinstance(requirements, list):
         _fail("RPR-PLAN-0007", "$.compatibility.requires", "expected array")
     required_versions: dict[str, str] = {}
     for index, requirement_value in enumerate(requirements):
         requirement = _object(requirement_value, f"$.compatibility.requires[{index}]", "RPR-PLAN-0007")
+        _only_keys(requirement, f"$.compatibility.requires[{index}]", {"id", "version"}, "RPR-PLAN-0007")
         contract_id = _string(requirement.get("id"), f"$.compatibility.requires[{index}].id", _CONTRACT_ID, "RPR-PLAN-0007")
         version = requirement.get("version")
         if not isinstance(version, str) or _SEMVER.fullmatch(version) is None:
@@ -131,6 +141,7 @@ def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
     for index, node_value in enumerate(nodes_value):
         path = f"$.nodes[{index}]"
         node = _object(node_value, path, "RPR-PLAN-0002")
+        _only_keys(node, path, {"id", "kind", "depends_on", "effects", "cost", "contract_ref", "accepted_versions", "transition"}, "RPR-PLAN-0002")
         node_id = _string(node.get("id"), f"{path}.id", _IDENTIFIER, "RPR-PLAN-0002")
         if node_id in nodes:
             _fail("RPR-PLAN-0002", f"{path}.id", "duplicate node identifier")
@@ -151,6 +162,7 @@ def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
             _fail("RPR-PLAN-0008", f"{path}.effects", "effect is not allowed in deterministic v1")
 
         cost = _object(node.get("cost"), f"{path}.cost", "RPR-PLAN-0005")
+        _only_keys(cost, f"{path}.cost", {"steps", "memory_bytes"}, "RPR-PLAN-0005")
         steps = _uint(cost.get("steps"), f"{path}.cost.steps", 0, "RPR-PLAN-0005")
         memory = _uint(cost.get("memory_bytes"), f"{path}.cost.memory_bytes", 0, "RPR-PLAN-0005")
         total_steps += steps
@@ -160,6 +172,7 @@ def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
 
         if kind == "state_transition":
             transition = _object(node.get("transition"), f"{path}.transition", "RPR-PLAN-0006")
+            _only_keys(transition, f"{path}.transition", {"from", "to", "guard"}, "RPR-PLAN-0006")
             old_state = transition.get("from")
             new_state = transition.get("to")
             guard = transition.get("guard")
@@ -176,6 +189,8 @@ def validate_plan(plan: Mapping[str, Any]) -> tuple[str, ...]:
             accepted = node.get("accepted_versions")
             if not isinstance(accepted, list) or not accepted:
                 _fail("RPR-PLAN-0007", f"{path}.accepted_versions", "expected non-empty version array")
+            if len(accepted) != len(set(accepted)):
+                _fail("RPR-PLAN-0007", f"{path}.accepted_versions", "duplicate accepted version")
             if contract_ref not in required_versions:
                 _fail("RPR-PLAN-0007", f"{path}.contract_ref", "contract is not declared in compatibility.requires")
             for version_index, accepted_version in enumerate(accepted):
