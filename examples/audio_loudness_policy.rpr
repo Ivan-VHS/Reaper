@@ -20,6 +20,12 @@ make valid_report := {
 assert(loudness.audio_loudness_report_valid(valid_report),
        "valid Pytyliki EBU R128 report rejected")
 
+make incomplete_report := {
+    "schema": "pytyliki.audio-loudness.v1"
+}
+assert(not loudness.audio_loudness_report_valid(incomplete_report),
+       "incomplete maps must be rejected before field access")
+
 make plan := loudness.audio_loudness_gain_plan(valid_report, -23000)
 assert(plan[0], "valid integrated loudness should produce a gain estimate")
 assert(plan[1] == "GAIN_ESTIMATE_ONLY", "gain plan must remain advisory")
