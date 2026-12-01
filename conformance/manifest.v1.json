@@ -1,0 +1,75 @@
+{
+  "schema": "reaper.conformance/v1",
+  "semantic_core": "reaper.semantic-core/v1",
+  "suite_version": "1.0.0",
+  "description": "Initial seed corpus. This is not a complete language coverage claim.",
+  "cases": [
+    {
+      "id": "ast-ir-basic-output",
+      "source": "emit 5\n",
+      "features": ["literal", "emit", "ast-projection", "ir-projection"],
+      "expected_stdout": ["5"],
+      "expected_exit_code": 0,
+      "expected_ast": {
+        "kind": "program",
+        "value": null,
+        "children": [
+          {
+            "kind": "emit",
+            "value": null,
+            "children": [
+              {"kind": "literal", "value": 5, "children": []}
+            ]
+          }
+        ]
+      },
+      "expected_ir": [
+        {"op": "CONST", "argument": 5},
+        {"op": "EMIT", "argument": null}
+      ],
+      "native": {"supported": true, "reason": "scalar integer output is in the documented AOT subset"}
+    },
+    {
+      "id": "integer-arithmetic",
+      "source": "make x := 5\nmake y := 7\nemit x + y\n",
+      "features": ["immutable-binding", "integer-arithmetic", "emit"],
+      "expected_stdout": ["12"],
+      "expected_exit_code": 0,
+      "native": {"supported": true, "reason": "scalar bindings and checked integer addition are supported"}
+    },
+    {
+      "id": "integer-function-call",
+      "source": "craft double(value) { yield value * 2 }\nemit double(6)\n",
+      "features": ["function", "yield", "integer-arithmetic", "call"],
+      "expected_stdout": ["12"],
+      "expected_exit_code": 0,
+      "native": {"supported": true, "reason": "top-level integer functions and direct calls are supported"}
+    },
+    {
+      "id": "lexical-shadowing",
+      "source": "make label := \"outer\"\nwhen true {\n  make label := \"inner\"\n  emit label\n}\nemit label\n",
+      "features": ["lexical-scope", "shadowing", "when", "text"],
+      "expected_stdout": ["inner", "outer"],
+      "expected_exit_code": 0,
+      "native": {"supported": false, "reason": "the initial native parity seed deliberately covers scalar arithmetic/functions only; string branch-scope conformance is not yet qualified"}
+    },
+    {
+      "id": "flow-collection-pipeline",
+      "source": "craft double(value) { yield value * 2 }\nemit [1, 2, 3] :: map(double) :: sum()\n",
+      "features": ["list", "each", "pipeline", "builtin-map", "builtin-sum"],
+      "expected_stdout": ["12"],
+      "expected_exit_code": 0,
+      "native": {"supported": false, "reason": "lists and collection pipelines are explicitly outside the current native AOT subset"}
+    },
+    {
+      "id": "parse-error-missing-expression",
+      "source": "emit (1 +\n",
+      "features": ["parser-error", "diagnostic"],
+      "expected_error": {
+        "class": "ParseError",
+        "message_contains": "expected an expression"
+      },
+      "native": {"supported": false, "reason": "native compilation is not invoked for invalid source"}
+    }
+  ]
+}
