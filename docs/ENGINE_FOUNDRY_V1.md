@@ -70,7 +70,7 @@ Stopped and failed instances are terminal. The lifecycle API validates the decla
 
 ## Execution and boundaries
 
-`engine_foundry_execute` and `engine_foundry_dispatch` are connected to the existing `stdlib/system.rpr` worker-budget service. On the current `reaper_reference` target they invoke a caller-supplied Reaper function under the existing cooperative time and tracked-region accounting, and return the worker result, elapsed time, step count and isolation label.
+`engine_foundry_execute` and `engine_foundry_dispatch` are connected to the existing `stdlib/system.rpr` worker-budget service. On the current `reaper_reference` target they invoke a caller-supplied Reaper function under the existing cooperative time and tracked-region accounting, and return the worker result, elapsed time, step count and isolation label. A worker that reports a halted status is surfaced as a structured dispatch error.
 
 This is **not** a security sandbox or OS-enforced memory/process isolation. Blocking host calls and untracked host allocations cannot be forcibly pre-empted/accounted by the cooperative reference runtime. Dispatch is synchronous and does not start threads.
 
@@ -104,13 +104,13 @@ make ready := engines.engine_foundry_transition(provisioned[1], "ready", "runtim
 make active := engines.engine_foundry_transition(ready[1], "active", "activation-authorized")
 ```
 
-The generic operations are `engine_foundry_create`, `engine_foundry_request_check`, `engine_foundry_descriptor_valid`, `engine_foundry_transition`, `engine_foundry_register`, `engine_foundry_find`, `engine_foundry_execute` and `engine_foundry_dispatch`.
+The generic operations are `engine_foundry_create`, `engine_foundry_request_check`, `engine_foundry_descriptor_valid`, `engine_foundry_transition`, `engine_foundry_register`, `engine_foundry_registry_valid`, `engine_foundry_find`, `engine_foundry_execute` and `engine_foundry_dispatch`.
 
 All functions return structured `["OK", ...]` or `["ERR", code, message]` results where the operation can fail. The registry is caller-owned and bounded to 256 descriptors; no global mutable singleton is created.
 
 ## Verification
 
-The Reaper-authored fixture invokes every one of the twenty public operations, validates profile ordering, checks malformed targets/effects/budgets, duplicate IDs, registry lookup, lifecycle gates, terminal-state behavior, cooperative worker output, native-backend refusal and non-pure effect refusal.
+The Reaper-authored fixture invokes every one of the twenty public operations, validates profile ordering, checks malformed targets/effects/budgets, duplicate IDs, forged duplicate registries, registry capacity, registry lookup, lifecycle gates, terminal-state behavior, cooperative worker output, native-backend refusal and non-pure effect refusal.
 
 Run the conformance fixture with the repository's standard self-hosting test:
 

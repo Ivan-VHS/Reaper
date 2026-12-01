@@ -170,6 +170,20 @@ export craft engine_foundry_descriptor_valid(engine) {
     yield true
 }
 
+export craft engine_foundry_registry_valid(registry) {
+    when kind(registry) != "list" or size(registry) > ENGINE_FOUNDRY_MAX_REGISTRY {
+        yield false
+    }
+    vary identifiers := []
+    each engine in registry {
+        when not engine_foundry_descriptor_valid(engine) {
+            yield false
+        }
+        change identifiers := push(identifiers, engine[1])
+    }
+    yield size(unique(identifiers)) == size(identifiers)
+}
+
 export craft engine_foundry_create(profile_id, request) {
     when not engine_foundry_catalog_valid() {
         yield ["ERR", "RPR-EF-0001", "engine profile catalogue failed integrity validation"]
@@ -246,22 +260,20 @@ export craft engine_foundry_register(registry, engine) {
     when kind(registry) != "list" or size(registry) >= ENGINE_FOUNDRY_MAX_REGISTRY {
         yield ["ERR", "RPR-EF-0012", "registry must be a list with fewer than 256 entries"]
     }
+    when not engine_foundry_registry_valid(registry) {
+        yield ["ERR", "RPR-EF-0012", "registry contains an invalid descriptor or duplicate id"]
+    }
     when not engine_foundry_descriptor_valid(engine) {
         yield ["ERR", "RPR-EF-0011", "engine descriptor is invalid"]
     }
-    each existing in registry {
-        when not engine_foundry_descriptor_valid(existing) {
-            yield ["ERR", "RPR-EF-0011", "registry contains an invalid descriptor"]
-        }
-        when existing[1] == engine[1] {
-            yield ["ERR", "RPR-EF-0012", "engine id is already registered"]
-        }
+    when engine_foundry_find(registry, engine[1]) != nothing {
+        yield ["ERR", "RPR-EF-0012", "engine id is already registered"]
     }
     yield ["OK", push(registry, engine)]
 }
 
 export craft engine_foundry_find(registry, engine_id) {
-    when kind(registry) != "list" or kind(engine_id) != "text" {
+    when kind(engine_id) != "text" or not engine_foundry_registry_valid(registry) {
         yield nothing
     }
     each engine in registry {
@@ -289,7 +301,11 @@ export craft engine_foundry_execute(engine, worker, arguments, state) {
     when kind(arguments) != "list" or size(arguments) > 256 {
         yield ["ERR", "RPR-EF-0017", "worker arguments must be a list of at most 256 values"]
     }
-    yield ["OK", system.worker_budget(engine[7], engine[8], worker, arguments, state)]
+    make result := system.worker_budget(engine[7], engine[8], worker, arguments, state)
+    when result["status"] != "completed" {
+        yield ["ERR", "RPR-EF-0018", result["reason"]]
+    }
+    yield ["OK", result]
 }
 
 export craft engine_foundry_dispatch(registry, engine_id, worker, arguments, state) {

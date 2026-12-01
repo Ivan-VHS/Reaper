@@ -5,6 +5,10 @@ craft foundry_test_worker(left, right) {
     yield left * right + 1
 }
 
+craft foundry_failure_worker() {
+    yield 1 // 0
+}
+
 make request := [
     "engine.demo",
     "reaper_reference",
@@ -56,6 +60,12 @@ assert(registered[0] == "OK", "valid engine was not registered")
 assert(size(registered[1]) == 1, "registry did not retain the engine")
 assert(foundry.engine_foundry_find(registered[1], "engine.demo")[2] == "harvester.motor", "registry lookup failed")
 assert(foundry.engine_foundry_register(registered[1], engine)[0] == "ERR", "duplicate engine id was accepted")
+assert(not foundry.engine_foundry_registry_valid([engine, engine]), "forged duplicate registry was accepted")
+vary full_registry := []
+loop while size(full_registry) < 256 {
+    change full_registry := push(full_registry, engine)
+}
+assert(foundry.engine_foundry_register(full_registry, engine)[0] == "ERR", "registry capacity was exceeded")
 
 make invalid_request := ["bad", "unknown-target", 1000, 65536, ["pure"], [], "fixture"]
 assert(foundry.engine_foundry_request_check(invalid_request)[0] == "ERR", "unknown target was accepted")
@@ -82,6 +92,7 @@ assert(completed[0] == "OK", "active reference engine failed to dispatch")
 assert(completed[1]["status"] == "completed", "cooperative worker did not complete")
 assert(completed[1]["value"] == 43, "worker result was not preserved")
 assert(completed[1]["isolation"] == "cooperative_reference_runtime", "execution boundary was not reported")
+assert(foundry.engine_foundry_execute(active[1], foundry_failure_worker, [], nothing)[0] == "ERR", "halted worker was reported as successful")
 
 make stopping := foundry.engine_foundry_transition(active[1], "stopping", "stop-requested")
 assert(stopping[0] == "OK", "stop request transition failed")
