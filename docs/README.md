@@ -62,3 +62,5 @@ Treat the Python reference runtime, native compiler track, System Runtime host A
 ## Repository structure
 
 - [Repository structure profile](REPOSITORY_STRUCTURE_PROFILE.md) — maps the shared standard to Reaper language sources, runtime/compiler, native interfaces, registries and tests.
+
+- [Five development directions — Reaper adaptation](FIVE_DIRECTIONS_ADAPTED.md) — evidence-based ownership, priorities and acceptance gates for driver contracts, processor targets, the language, OS integration and DSP orchestration.
