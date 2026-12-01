@@ -227,6 +227,40 @@
         "supported": false,
         "reason": "native compilation is not invoked for invalid source"
       }
+    },
+    {
+      "id": "integer-literal-beyond-native-i64",
+      "source": "emit 9223372036854775808\n",
+      "features": [
+        "integer",
+        "integer-width",
+        "native-i64-boundary"
+      ],
+      "expected_stdout": [
+        "9223372036854775808"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "tree-walk and VM currently use arbitrary-precision integers; native AOT is checked signed i64 and rejects this literal"
+      }
+    },
+    {
+      "id": "integer-arithmetic-beyond-native-i64",
+      "source": "emit 9223372036854775807 + 1\n",
+      "features": [
+        "integer",
+        "integer-overflow",
+        "native-i64-boundary"
+      ],
+      "expected_stdout": [
+        "9223372036854775808"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "the current reference model grows arbitrary-precision results while native AOT reports checked i64 overflow; integer overflow semantics are not yet standardized"
+      }
     }
   ]
 }
