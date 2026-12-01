@@ -1,0 +1,68 @@
+# End-to-end conformance checks for the Reaper-authored compiler pipeline.
+import "compiler.rpr" as compiler
+
+make arithmetic := compiler["compile_source"](
+    "make answer := 2 + 3 * 4\nemit answer\n",
+    "memory:compiler-arithmetic"
+)
+assert(arithmetic[0] == "OK", "arithmetic program did not compile")
+assert(arithmetic[1][0] == "reaper.compiler-pipeline.v1", "pipeline schema mismatch")
+assert(arithmetic[1][4][0] == "reaper.typed-ast.v1", "Typed AST stage missing")
+assert(arithmetic[1][5][0] == "reaper.hir.v1", "HIR stage missing")
+assert(arithmetic[1][6][0] == "reaper.ir.v1", "MIR stage missing")
+assert(arithmetic[1][7][0] == "reaper.cfg.v1", "CFG projection missing")
+assert(arithmetic[1][8][0] == "reaper.ir.v1", "optimized IR schema mismatch")
+make arithmetic_code := arithmetic[1][8][3][0][1]
+assert(size(arithmetic_code) == 3, "DCE did not remove unused arithmetic values")
+assert(arithmetic_code[0][0] == "const", "folded result is not a constant")
+assert(arithmetic_code[0][2][0] == 14, "constant folding produced the wrong value")
+assert(arithmetic_code[1][0] == "emit", "observable emit instruction was removed")
+assert(arithmetic_code[2][0] == "return", "IR block terminator is missing")
+assert(arithmetic[1][9][2] == 2, "arithmetic constant folding count mismatch")
+
+make reassignment := compiler["compile_source"](
+    "vary count := 1\nchange count := count + 2\nemit count\n",
+    "memory:compiler-reassignment"
+)
+assert(reassignment[0] == "OK", "mutable reassignment did not compile")
+make reassignment_code := reassignment[1][8][3][0][1]
+assert(reassignment_code[0][0] == "const", "reassigned value was not propagated")
+assert(reassignment_code[0][2][0] == 3, "reassignment constant propagation mismatch")
+
+make unresolved := compiler["compile_source"](
+    "emit missing\n",
+    "memory:compiler-unresolved"
+)
+assert(unresolved[0] == "ERR" and unresolved[1] == "RPR-E3101", "unresolved identifier was accepted")
+
+make immutable := compiler["compile_source"](
+    "make fixed := 1\nchange fixed := 2\n",
+    "memory:compiler-immutable"
+)
+assert(immutable[0] == "ERR" and immutable[1] == "RPR-E3103", "immutable binding was reassigned")
+
+make mismatch := compiler["compile_source"](
+    "vary fixed := 1\nchange fixed := \"x\"\n",
+    "memory:compiler-type-mismatch"
+)
+assert(mismatch[0] == "ERR" and mismatch[1] == "RPR-E3104", "assignment type mismatch was accepted")
+
+make unsupported := compiler["compile_source"](
+    "when true { emit 1\n}\n",
+    "memory:compiler-unsupported"
+)
+assert(unsupported[0] == "ERR" and unsupported[1] == "RPR-E3105", "unsupported control flow was silently accepted")
+
+make malformed := compiler["compile_source"](
+    "make value 1\n",
+    "memory:compiler-malformed"
+)
+assert(malformed[0] == "ERR" and malformed[1] == "RPR-E2001", "malformed declaration was accepted")
+
+make duplicate := compiler["compile_source"](
+    "make item := 1\nmake item := 2\n",
+    "memory:compiler-duplicate"
+)
+assert(duplicate[0] == "ERR" and duplicate[1] == "RPR-E3102", "same-scope duplicate declaration was accepted")
+
+emit "SELFHOST_COMPILER_PIPELINE_OK"
