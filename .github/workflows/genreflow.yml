@@ -47,6 +47,32 @@ jobs:
           python -m reaper --engine vm domains/genreflow/conformance.rpr | tee genreflow-vm.txt
           grep -qx 'GENREFLOW_REAPER_CONTRACT:PASS' genreflow-vm.txt
 
+
+  vscode-genreflow:
+    name: VS Code GENREFLOW registration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate extension manifest and TextMate grammar
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const manifest = JSON.parse(fs.readFileSync("editors/vscode/package.json", "utf8"));
+          const grammarPath = "editors/vscode/syntaxes/genreflow.tmLanguage.json";
+          const grammar = JSON.parse(fs.readFileSync(grammarPath, "utf8"));
+          const language = manifest.contributes.languages.find((item) => item.id === "genreflow");
+          const grammarContribution = manifest.contributes.grammars.find((item) => item.language === "genreflow");
+          const reaperLanguage = manifest.contributes.languages.find((item) => item.id === "most");
+          if (!language || !language.extensions.includes(".gen")) throw new Error("GENREFLOW .gen language registration is missing");
+          if (!grammarContribution || grammarContribution.scopeName !== "source.genreflow") throw new Error("GENREFLOW TextMate grammar registration is missing");
+          if (!fs.existsSync(grammarPath) || grammar.scopeName !== "source.genreflow") throw new Error("GENREFLOW grammar file/scope mismatch");
+          if (!reaperLanguage || !reaperLanguage.extensions.includes(".rpr")) throw new Error("Existing Reaper .rpr language ownership changed");
+          console.log("GENREFLOW_VSCODE_REGISTRATION:PASS");
+          NODE
+
   bootstrap-c17:
     name: C17 bootstrap compiler
     runs-on: ubuntu-latest
