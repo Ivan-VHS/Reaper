@@ -12,7 +12,7 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 |---:|---|---|---|
 | 1 | Semantic Core | **Baseline added** in `docs/REAPER_SEMANTIC_CORE_V1.md` and `language/semantic_core.v1.json` | Expand formal rules for all syntax, memory, effects, modules and concurrency; version changes |
 | 2 | Python demotion | **Policy corrected**: Python is an executable compatibility oracle, not normative authority | Remove Python from production/build path after Reaper/Pytyliki parity |
-| 3 | Reaper IR | **Partial**: Python stack IR/verifier and Reaper-native block IR verifier exist; Typed AST schema/validator added | Stable versioned typed IR envelope shared by every backend; native compiler consumes it |
+| 3 | Reaper IR | **Partial, better specified**: Python stack IR and Reaper-native `reaper.ir.v1` block/CFG verifier now have separate documented schemas; Typed AST schema/validator also added | Build an AST→Typed AST→IR producer; version source identity, typed operands/effects and adapters; make VM/native consume one verified contract |
 | 4 | Golden tests | **Seed expanded**: AST/IR goldens, tree-walk↔VM outputs/errors, call order, short-circuit and native-subset runs | Expand token/span/typed-AST/IR/diagnostic/resource/side-effect vectors across the grammar |
 | 5 | Self-hosting | **Partial**: Reaper-authored lexer/parser and semantic support modules; Typed AST structural validator added | Full statement parser, resolver, typechecker, IR generator and compiler authored in Reaper |
 | 6 | Bootstrap compiler | **Preflight only**: `scripts/bootstrap_check.py` exists; not a self-hosting bootstrap chain | Reaper 0 → Reaper 1 → Reaper 2 clean, deterministic rebuild and stage agreement |
