@@ -1,98 +1,72 @@
 name: Verified Mainline Auto-Merge
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches: [main]
+  schedule:
+    - cron: "*/5 * * * *"
   workflow_dispatch:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/auto-merge-omega.sh"
+      - ".github/auto-merge-omega-policy.v1.json"
+      - ".github/AUTO_MERGE_OMEGA.md"
+      - ".github/workflows/verified-auto-merge.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: verified-mainline-auto-merge-${{ github.event.pull_request.number || github.run_id }}
+  group: verified-mainline-auto-merge-omega
   cancel-in-progress: false
 
 jobs:
-  python-tests:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
-    name: Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-    permissions:
-      contents: read
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python-version }}
-      - name: Compile package and tests
-        run: python -m compileall -q reaper tests
-      - name: Validate localized README links
-        run: python .github/scripts/check_readme_links.py
-      - name: Validate MOST function contract registry
-        run: python tools/validate_most_functions.py
-      - name: Run unit tests
-        run: python -m unittest discover -s tests -v
-      - name: Validate example
-        run: python -m reaper --check examples/flow.rpr
-      - name: Run example
-        run: python -m reaper examples/flow.rpr
-
-  native-c:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
-    name: Native C build and tests
+  validate-policy:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install C and Python toolchains
-        run: sudo apt-get update && sudo apt-get install -y build-essential cmake python3
-      - name: Configure native build
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-      - name: Build native core
-        run: cmake --build build --parallel
-      - name: Run native and toolchain tests
-        run: ctest --test-dir build --output-on-failure
-      - name: Smoke-test native CLI
-        run: |
-          ./build/reaper-c --version
-          ./build/reaper-c --evolution-status
-          ./build/reaper-c --tokens examples/hello.rpr
-
-  auto-merge:
-    name: Enable native GitHub auto-merge
-    needs: [python-tests, native-c]
-    if: github.event_name != 'workflow_dispatch' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - name: Confirm validated PR head is unchanged
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      - name: Validate shell syntax and policy schema
         run: |
           set -euo pipefail
-          current_head="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.head.sha')"
-          if [ "${current_head}" != "${PR_HEAD_SHA}" ]; then
-            echo "Auto-merge blocked: PR head changed while validation was running."
-            exit 1
-          fi
-      - name: Enable squash auto-merge
+          bash -n .github/auto-merge-omega.sh
+          jq -e '
+            .schema_version == 1 and
+            .base_branch == "main" and
+            .merge_method == "squash" and
+            .require_human_approval == true and
+            .require_current_head_approval == true and
+            .require_resolved_review_threads == true and
+            (.required_workflows | type == "array" and length > 0)
+          ' .github/auto-merge-omega-policy.v1.json >/dev/null
+
+  evaluate-and-enable:
+    if: github.event_name == 'pull_request_review' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+      pull-requests: write
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Validate automation policy
+        run: |
+          set -euo pipefail
+          bash -n .github/auto-merge-omega.sh
+          jq -e '.schema_version == 1 and (.required_workflows | length > 0)' .github/auto-merge-omega-policy.v1.json >/dev/null
+      - name: Evaluate all open mainline pull requests
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge "${PR_URL}" --auto --squash --delete-branch
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bash .github/auto-merge-omega.sh
