@@ -462,4 +462,228 @@ assert(ros_contract_validate(unverified_contract, pending_evidence)[0] == "ERR",
 assert(ros_snapshot_validate(missing_parent_snapshot, [root_snapshot], evidence_registry)[0] == "ERR", "missing snapshot ancestry accepted")
 assert(ros_artifact_validate(missing_provenance, ["repo:reaper"], evidence_registry)[0] == "ERR", "artifact without valid source revision accepted")
 
+
+craft ros_knowledge_node_find(nodes, requested_id) {
+    vary index := 0
+    loop while index < size(nodes) {
+        when nodes[index][0] == requested_id { yield ["OK", index] }
+        change index := index + 1
+    }
+    yield ["ERR", "knowledge node not found", requested_id]
+}
+
+craft ros_knowledge_graph_validate(graph, evidence) {
+    when size(graph) != 4 { yield ["ERR", "KnowledgeIR record must have four fields"] }
+    when graph[0] != "reaper.repository-os.knowledge.v1" { yield ["ERR", "unsupported KnowledgeIR schema", graph[0]] }
+    when size(graph[1]) == 0 { yield ["ERR", "KnowledgeIR requires nodes"] }
+    make evidence_state := ros_evidence_registry_validate(evidence)
+    when evidence_state[0] != "OK" { yield evidence_state }
+
+    vary index := 0
+    loop while index < size(graph[1]) {
+        make node := graph[1][index]
+        when size(node) != 5 { yield ["ERR", "knowledge node must have five fields", index] }
+        when not ros_identifier_valid(node[0]) { yield ["ERR", "knowledge node identity is invalid", index] }
+        when node[1] != "repository" and node[1] != "package_repository" and node[1] != "concept" and node[1] != "architecture" and node[1] != "contract" and node[1] != "artifact" and node[1] != "package" and node[1] != "snapshot" and node[1] != "policy" {
+            yield ["ERR", "unknown knowledge node kind", node[0], node[1]]
+        }
+        when not ros_semver_valid(node[2]) or not ros_digest_valid(node[3]) {
+            yield ["ERR", "knowledge node version or content digest is invalid", node[0]]
+        }
+        when not ros_evidence_ref_verified(evidence, node[4]) {
+            yield ["ERR", "knowledge node evidence is missing or unverified", node[0], node[4]]
+        }
+        vary previous := 0
+        loop while previous < index {
+            when graph[1][previous][0] == node[0] { yield ["ERR", "duplicate knowledge node identity", node[0]] }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+
+    change index := 0
+    loop while index < size(graph[2]) {
+        make edge := graph[2][index]
+        when size(edge) != 5 { yield ["ERR", "knowledge edge must have five fields", index] }
+        when not ros_identifier_valid(edge[0]) { yield ["ERR", "knowledge edge identity is invalid", index] }
+        make source := ros_knowledge_node_find(graph[1], edge[1])
+        make target := ros_knowledge_node_find(graph[1], edge[2])
+        when source[0] != "OK" or target[0] != "OK" { yield ["ERR", "knowledge edge endpoint is missing", edge[0]] }
+        when edge[1] == edge[2] { yield ["ERR", "self-referential knowledge edge is not allowed", edge[0]] }
+        when edge[3] != "owns" and edge[3] != "implements" and edge[3] != "depends_on" and edge[3] != "satisfies" and edge[3] != "produced_by" and edge[3] != "derived_from" and edge[3] != "publishes" and edge[3] != "snapshots" and edge[3] != "evidenced_by" and edge[3] != "supersedes" {
+            yield ["ERR", "unknown knowledge relation", edge[0], edge[3]]
+        }
+        when not ros_evidence_ref_verified(evidence, edge[4]) { yield ["ERR", "knowledge edge evidence is missing or unverified", edge[0], edge[4]] }
+        vary previous := 0
+        loop while previous < index {
+            when graph[2][previous][0] == edge[0] { yield ["ERR", "duplicate knowledge edge identity", edge[0]] }
+            when graph[2][previous][1] == edge[1] and graph[2][previous][2] == edge[2] and graph[2][previous][3] == edge[3] {
+                yield ["ERR", "duplicate knowledge relation", edge[0]]
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+
+    change index := 0
+    loop while index < size(graph[3]) {
+        make constraint := graph[3][index]
+        when size(constraint) != 4 { yield ["ERR", "knowledge constraint must have four fields", index] }
+        when not ros_identifier_valid(constraint[0]) or size(constraint[2]) == 0 {
+            yield ["ERR", "knowledge constraint identity or expression is invalid", index]
+        }
+        make target := ros_knowledge_node_find(graph[1], constraint[1])
+        when target[0] != "OK" { yield ["ERR", "knowledge constraint target is missing", constraint[0]] }
+        when not ros_evidence_ref_verified(evidence, constraint[3]) {
+            yield ["ERR", "knowledge constraint evidence is missing or unverified", constraint[0], constraint[3]]
+        }
+        change index := index + 1
+    }
+    yield ["OK", [size(graph[1]), size(graph[2]), size(graph[3])]]
+}
+
+craft ros_plan_action_known(action) {
+    yield action == "inventory" or action == "validate" or action == "build" or action == "snapshot" or action == "publish" or action == "promote" or action == "install" or action == "update" or action == "recover"
+}
+
+craft ros_plan_effect_known(effect) {
+    yield effect == "read_repository" or effect == "analyze" or effect == "build" or effect == "write_package" or effect == "publish" or effect == "install" or effect == "update" or effect == "recover"
+}
+
+craft ros_plan_operation_find(operations, requested_id) {
+    vary index := 0
+    loop while index < size(operations) {
+        when operations[index][0] == requested_id { yield ["OK", index] }
+        change index := index + 1
+    }
+    yield ["ERR", "plan operation not found", requested_id]
+}
+
+craft ros_plan_validate(plan, graph, evidence) {
+    when size(plan) != 8 { yield ["ERR", "PlanIR record must have eight fields"] }
+    when plan[0] != "reaper.repository-os.plan.v1" { yield ["ERR", "unsupported PlanIR schema", plan[0]] }
+    when not ros_identifier_valid(plan[1]) or size(plan[2]) == 0 or size(plan[3]) == 0 {
+        yield ["ERR", "plan identity, targets and operations are mandatory"]
+    }
+    make graph_state := ros_knowledge_graph_validate(graph, evidence)
+    when graph_state[0] != "OK" { yield graph_state }
+
+    vary index := 0
+    loop while index < size(plan[2]) {
+        make target := ros_knowledge_node_find(graph[1], plan[2][index])
+        when target[0] != "OK" { yield ["ERR", "plan target is absent from KnowledgeIR", plan[2][index]] }
+        vary previous := 0
+        loop while previous < index {
+            when plan[2][previous] == plan[2][index] { yield ["ERR", "duplicate plan target", plan[2][index]] }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+
+    change index := 0
+    loop while index < size(plan[3]) {
+        make operation := plan[3][index]
+        when size(operation) != 5 { yield ["ERR", "plan operation must have five fields", index] }
+        when not ros_identifier_valid(operation[0]) or not ros_plan_action_known(operation[1]) {
+            yield ["ERR", "plan operation identity or action is invalid", index]
+        }
+        when not ros_list_contains(plan[2], operation[2]) { yield ["ERR", "plan operation target is not declared", operation[0]] }
+        when not ros_digest_valid(operation[4]) { yield ["ERR", "plan operation input digest is invalid", operation[0]] }
+        vary previous := 0
+        loop while previous < index {
+            when plan[3][previous][0] == operation[0] { yield ["ERR", "duplicate plan operation identity", operation[0]] }
+            change previous := previous + 1
+        }
+        vary dependency := 0
+        loop while dependency < size(operation[3]) {
+            make dependency_index := ros_plan_operation_find(plan[3], operation[3][dependency])
+            when dependency_index[0] != "OK" or dependency_index[1] >= index {
+                yield ["ERR", "plan dependencies must reference earlier operations", operation[0], operation[3][dependency]]
+            }
+            change dependency := dependency + 1
+        }
+        change index := index + 1
+    }
+
+    when size(plan[4]) == 0 or size(plan[5]) == 0 or size(plan[6]) == 0 or size(plan[7]) == 0 {
+        yield ["ERR", "PlanIR requires preconditions, postconditions, evidence and declared effects"]
+    }
+    change index := 0
+    loop while index < size(plan[4]) {
+        when size(plan[4][index]) == 0 { yield ["ERR", "empty plan precondition", index] }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(plan[5]) {
+        when size(plan[5][index]) == 0 { yield ["ERR", "empty plan postcondition", index] }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(plan[6]) {
+        when not ros_evidence_ref_verified(evidence, plan[6][index]) {
+            yield ["ERR", "plan evidence is missing or unverified", plan[6][index]]
+        }
+        vary previous := 0
+        loop while previous < index {
+            when plan[6][previous] == plan[6][index] { yield ["ERR", "duplicate plan evidence reference", plan[6][index]] }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(plan[7]) {
+        when not ros_plan_effect_known(plan[7][index]) { yield ["ERR", "unknown declared plan effect", plan[7][index]] }
+        vary previous := 0
+        loop while previous < index {
+            when plan[7][previous] == plan[7][index] { yield ["ERR", "duplicate declared plan effect", plan[7][index]] }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", [plan[1], size(plan[2]), size(plan[3]), plan[7]]]
+}
+
+make knowledge_nodes := [
+    ["repo:reaper", "repository", "1.0.0", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "evidence:contract"],
+    ["contract:reaper-core", "contract", "1.0.0", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "evidence:contract"],
+    ["artifact:compiler", "artifact", "1.0.0", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "evidence:artifact"]
+]
+make knowledge_graph := [
+    "reaper.repository-os.knowledge.v1",
+    knowledge_nodes,
+    [
+        ["edge:owns", "repo:reaper", "contract:reaper-core", "owns", "evidence:contract"],
+        ["edge:produced", "artifact:compiler", "repo:reaper", "derived_from", "evidence:artifact"]
+    ],
+    [["constraint:ownership", "repo:reaper", "repository contract ownership is explicit", "evidence:contract"]]
+]
+make plan_operations := [
+    ["operation:inventory", "inventory", "repo:reaper", [], "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+    ["operation:validate", "validate", "contract:reaper-core", ["operation:inventory"], "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+]
+make repository_plan := [
+    "reaper.repository-os.plan.v1",
+    "plan:verify-reaper",
+    ["repo:reaper", "contract:reaper-core"],
+    plan_operations,
+    ["source revision is immutable", "all required evidence is available"],
+    ["repository contract is verified", "dependency order is deterministic"],
+    ["evidence:contract", "evidence:artifact"],
+    ["read_repository", "analyze"]
+]
+
+assert(ros_knowledge_graph_validate(knowledge_graph, evidence_registry)[0] == "OK", "valid KnowledgeIR rejected")
+assert(ros_plan_validate(repository_plan, knowledge_graph, evidence_registry)[0] == "OK", "valid PlanIR rejected")
+make broken_knowledge := ["reaper.repository-os.knowledge.v1", knowledge_nodes, [["edge:broken", "repo:reaper", "missing:node", "owns", "evidence:contract"]], []]
+assert(ros_knowledge_graph_validate(broken_knowledge, evidence_registry)[0] == "ERR", "dangling KnowledgeIR edge accepted")
+make broken_plan_operations := [
+    ["operation:validate-first", "validate", "repo:reaper", ["operation:later"], "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+    ["operation:later", "inventory", "repo:reaper", [], "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+]
+make broken_plan := [
+    "reaper.repository-os.plan.v1", "plan:bad-order", ["repo:reaper"], broken_plan_operations,
+    ["precondition"], ["postcondition"], ["evidence:contract"], ["analyze"]
+]
+assert(ros_plan_validate(broken_plan, knowledge_graph, evidence_registry)[0] == "ERR", "forward plan dependency accepted")
+
 emit "SELFHOST_REPOSITORY_OS_OK"
