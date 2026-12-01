@@ -123,7 +123,22 @@ The following remain explicit compiler integration gates:
 
 Until those gates pass, this contract must be labeled `contract-and-bootstrap-validator`, not `compiler-complete` or `Spec-Compliant v1.0`.
 
-## 10. Golden path
+## 10. Versioning and RFC governance
+
+The language/toolchain, Plan IR schema, native ABI and serialized artifact are independent compatibility surfaces.
+
+| Surface | Version identity | Change policy |
+|---|---|---|
+| Reaper toolchain | SemVer | Patch fixes implementation defects without changing accepted semantics; minor adds opt-in capabilities; major may change source or semantic behavior |
+| Plan IR contract | `reaper.plan-ir/v1` | This v1 shape and its diagnostic meanings are frozen; incompatible changes require a new schema major identity |
+| Reaper Semantic Core | `reaper.semantic-core/v1` | Versioned independently from Plan IR and toolchain releases |
+| Native ABI / DABI64 | ABI-specific version | Layout or calling-convention changes require a new ABI major version |
+
+The normative v1.0 Plan IR corpus is immutable after acceptance. A correction to an implementation must add regression evidence without silently changing the expected meaning of an existing fixture. A semantic correction requires a reviewed RFC, a new schema/contract version where compatibility is affected, and positive plus negative fixtures in the same change.
+
+Every RFC must use [RFC_TEMPLATE.md](RFC_TEMPLATE.md), name affected repositories, explain compatibility and privilege boundaries, and include executable acceptance evidence. A cross-repository change is not complete until Reaper, Pytyliki, DAK and Repository OS contract impacts have been reviewed.
+
+## 11. Golden path
 
 The golden fixture `conformance/plan-ir/valid-release-plan.json` demonstrates the intended boundary:
 
