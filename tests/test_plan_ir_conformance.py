@@ -54,6 +54,20 @@ class PlanIRConformanceTests(unittest.TestCase):
             validate_plan(payload)
         self.assertEqual(raised.exception.code, "RPR-PLAN-0005")
 
+    def test_unknown_fields_are_rejected_at_each_contract_boundary(self) -> None:
+        payload = json.loads((CORPUS / "valid-release-plan.json").read_text(encoding="utf-8"))
+        payload["surprise"] = "ignored fields are not v1"
+        with self.assertRaises(PlanIRValidationError) as raised:
+            validate_plan(payload)
+        self.assertEqual(raised.exception.code, "RPR-PLAN-0001")
+
+        payload = json.loads((CORPUS / "valid-release-plan.json").read_text(encoding="utf-8"))
+        payload["nodes"][0]["cost"]["hidden"] = 1
+        with self.assertRaises(PlanIRValidationError) as raised:
+            validate_plan(payload)
+        self.assertEqual(raised.exception.code, "RPR-PLAN-0005")
+
+
 
 if __name__ == "__main__":
     unittest.main()
