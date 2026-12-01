@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reaper-lang.dev/schemas/typed-ast.v1.schema.json",
+  "title": "Reaper Typed AST v1",
+  "description": "Structural interchange contract for the Reaper bootstrap Typed AST. The current source offsets are codepoint indices, not UTF-8 bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "source_id", "source_length", "root"],
+  "properties": {
+    "schema": {"const": "reaper.typed-ast.v1"},
+    "source_id": {"type": "string", "minLength": 1},
+    "source_length": {"type": "integer", "minimum": 0},
+    "root": {"$ref": "#/$defs/node"}
+  },
+  "$defs": {
+    "span": {
+      "type": "array",
+      "prefixItems": [
+        {"type": "integer", "minimum": 0},
+        {"type": "integer", "minimum": 0}
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "type_record": {
+      "type": "array",
+      "prefixItems": [
+        {"enum": ["primitive", "compound", "generic"]},
+        {"type": "string", "minLength": 1},
+        {"type": "array", "items": {"$ref": "#/$defs/type_record"}},
+        {"type": "array", "items": {"type": "string", "minLength": 1}}
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "node": {
+      "type": "array",
+      "prefixItems": [
+        {"enum": ["program", "block", "declare", "change", "emit", "yield", "function", "when", "each", "while", "import", "export", "expression", "literal", "name", "unary", "binary", "call", "index", "list"]},
+        {"$ref": "#/$defs/type_record"},
+        {"type": ["string", "null"]},
+        {"type": "array", "uniqueItems": true, "items": {"enum": ["io", "mmio", "irq", "dma", "clock", "process", "network", "unsafe", "alloc", "panic"]}},
+        {"$ref": "#/$defs/span"},
+        {},
+        {"type": "array", "items": {"$ref": "#/$defs/node"}}
+      ],
+      "minItems": 7,
+      "maxItems": 7
+    }
+  }
+}
