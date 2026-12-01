@@ -6,6 +6,7 @@ Start with the [project README](../README.md) for installation, first commands a
 - [NEXUS system-service boundaries](NEXUS_SYSTEM_SERVICE_BOUNDARIES_V1.md) — service ownership and evidence limits.
 - [Platform evidence contract](PLATFORM_EVIDENCE_CONTRACT.md) — versioned WHEA/EDAC event envelopes and trust boundaries.
 
+- [Music Genre Language v1](MUSIC_GENRE_LANGUAGE_V1.md) — native genre descriptor grammar, deterministic blend, semantic distance and implementation boundaries.
 - [Features and maturity](FEATURES.md)
 - [Expressive Precision: Syntax Design Rules v1](EXPRESSIVE_PRECISION_SYNTAX_V1.md) — concise composition, exact aliases, reusable flow, grammar stability and evidence gates for syntax evolution.
 - [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
