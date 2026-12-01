@@ -131,6 +131,8 @@ Add cases for evaluation order, short-circuiting, numeric boundaries, errors, sc
 
 ## 10. Required next gates
 
+The end-to-end status ledger for all fifteen architecture workstreams is maintained in [the Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md).
+
 1. Expand golden token, AST, span, typed-AST and IR fixtures from the implemented grammar.
 2. Introduce a stable source-map/span contract with UTF-8 byte offsets and explicit UTF-16 projections.
 3. Make type analysis produce a verified Typed AST before lowering.
