@@ -16,7 +16,7 @@
 
 Reaper source → tokens → AST → semantic analysis → execution. Semantic Core v1 is normative; the Python tree-walk runtime is a temporary compatibility implementation, not semantic authority. The bytecode VM and native C17 AOT remain separate maturity tracks until their declared feature sets pass conformance. Studio is Windows-only.
 
-The current Python stack IR/verifier, bytecode VM, partial type checker and C17 scalar AOT compiler are existing components, not one shared compiler pipeline yet. The native AOT compiler currently consumes the parsed AST directly; Typed AST v1 and a cross-backend IR envelope remain explicit migration gates. See [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) and the [conformance corpus](../conformance/README.md).
+A bounded Reaper-authored pipeline now connects the existing lexer and statement parser to top-level name/type checks, Typed AST v1, HIR v1, verified basic-block MIR, CFG projection, constant folding and dead-code elimination for a straight-line integer-oriented source subset. The pipeline preserves the current bootstrap code-point spans and does not yet lower branches, loops or functions. The experimental C17 scalar AOT compiler remains separate and still consumes the parsed AST directly; this change does not add a machine-code or object-file backend. See [Compiler pipeline v1](COMPILER_PIPELINE_V1.md), [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) and the [conformance corpus](../conformance/README.md).
 
 ## Reaper System Features v1
 
