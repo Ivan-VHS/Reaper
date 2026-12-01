@@ -303,17 +303,7 @@ craft compiler_analyze_statement(source, node, symbols) {
     }
 
     when kind == "yield" {
-        vary children := []
-        vary return_type := unit_type
-        when size(node[3]) > 0 {
-            make value := compiler_analyze_expression(source, node[3][0], symbols)
-            when value[0] != "OK" { yield value }
-            change children := [value[1]]
-            change return_type := value[1][1][1]
-        }
-        make typed := compiler_typed_node("yield", return_type, nothing, [], span, nothing, children, source_length)
-        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed return", token) }
-        yield ["OK", typed[1], symbols]
+        yield compiler_error("RPR-E3108", "yield is only valid inside a craft function; function lowering is not in this compiler slice", token)
     }
 
     when kind == "expression" {
@@ -333,20 +323,13 @@ craft compiler_analyze_program(source, tree, source_id) {
     vary typed_statements := []
     vary root_effects := []
     vary index := 0
-    vary terminated := false
     loop while index < size(tree[3]) {
-        when terminated {
-            yield compiler_error("RPR-E3108", "statement follows a top-level yield", tree[3][index][1])
-        }
         make statement := compiler_analyze_statement(source, tree[3][index], symbols)
         when statement[0] != "OK" { yield statement }
         change symbols := statement[2]
         change typed_statements := push(typed_statements, statement[1])
         when statement[1][0] == "emit" and size(root_effects) == 0 {
             change root_effects := ["io"]
-        }
-        when statement[1][0] == "yield" {
-            change terminated := true
         }
         change index := index + 1
     }
@@ -494,19 +477,6 @@ craft compiler_lower_module(typed_module) {
             when value[0] != "OK" { yield value }
             make destination := fresh_temp()
             change instructions := push(instructions, compiler_instruction("emit", destination, [value[1]], "unit", span))
-            yield ["OK", true]
-        }
-        when kind == "yield" {
-            vary operands := []
-            vary return_type := "unit"
-            when size(node[6]) > 0 {
-                make value := lower_expression(node[6][0])
-                when value[0] != "OK" { yield value }
-                change operands := [value[1]]
-                change return_type := node[6][0][1][1]
-            }
-            change instructions := push(instructions, compiler_instruction("return", nothing, operands, return_type, span))
-            change terminated := true
             yield ["OK", true]
         }
         when kind == "expression" {
