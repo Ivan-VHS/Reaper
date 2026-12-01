@@ -71,6 +71,9 @@ class DependencyPlanningTests(unittest.TestCase):
             },
         )
         self.assertEqual(len(explanation["edges"]), 3)
+        edge_ids = [edge["id"] for edge in explanation["edges"]]
+        self.assertEqual(len(edge_ids), len(set(edge_ids)))
+        self.assertTrue(all(len(edge_id) == 64 for edge_id in edge_ids))
         self.assertNotIn(
             self.unrelated.content_id,
             {node["id"] for node in explanation["nodes"]},
