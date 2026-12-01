@@ -37,7 +37,8 @@
       "boolean_is_numeric": false,
       "integer_division": "floor",
       "modulo": "floor-based-sign-convention",
-      "floating_result": "must-be-finite"
+      "floating_result": "must-be-finite",
+      "integer_overflow": "not-yet-standardized; treewalk uses arbitrary-precision host integers and native AOT uses checked signed i64"
     }
   },
   "typing": {
