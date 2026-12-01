@@ -14,7 +14,7 @@
   "compatibility": {
     "language_spec": "1.0.0",
     "plan_ir": "1.0.0",
-    "contracts": ["dak.boot-info.v1", "pytyliki.kremniy.layout.v1"]
+    "contracts": ["dak.boot-info.v1", "pytyliki.abi-layout/v1"]
   },
   "nodes": [
     {
