@@ -191,7 +191,7 @@ export function canonicalPlan(plan) {
       requires: sortSet(node.requires),
       effects: sortSet(node.effects),
       resource_budget: Object.fromEntries(Object.entries(node.resource_budget).sort(([a], [b]) => compareText(a, b)))
-    })).sort((a, b) => a.id.localeCompare(b.id, "en"))
+    })).sort((a, b) => compareText(a.id, b.id))
   };
   return JSON.stringify(canonical, null, 2) + "\n";
 }
