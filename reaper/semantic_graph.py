@@ -90,6 +90,16 @@ class SemanticEdge:
     target_id: str
     target_port: int
 
+    @property
+    def dependency_id(self) -> str:
+        """Return a stable identity for this typed input relationship."""
+        return semantic_digest({
+            "schema": "reaper.semantic-edge/v1",
+            "source": self.source_id,
+            "target": self.target_id,
+            "target_port": self.target_port,
+        })
+
 @dataclass(frozen=True, slots=True)
 class SemanticGraph:
     nodes: tuple[SemanticNode, ...] = ()
@@ -327,6 +337,7 @@ class SemanticGraph:
             "root": target_id,
             "nodes": nodes,
             "edges": [{
+                "id": edge.dependency_id,
                 "source": edge.source_id,
                 "target": edge.target_id,
                 "target_port": edge.target_port,
