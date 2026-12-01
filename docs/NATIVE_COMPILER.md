@@ -76,7 +76,7 @@ The run command exposes three explicit backend policies:
 
 - `reaper program.rpr --backend=py` runs the Python tree-walk compatibility runtime.
 - `reaper program.rpr --backend=native` compiles to a temporary host executable and runs it. Use the legacy `--native PATH` form when the compiled executable must be kept on disk.
-- `reaper program.rpr --backend=auto` tries native compilation first. Unsupported source or a missing C toolchain is an error unless `--allow-fallback` is present.
+- `reaper program.rpr --backend=auto` tries native compilation first. Unsupported source or a missing C toolchain is an error unless `--allow-fallback` is present. A found C compiler that fails to compile generated C is treated as a toolchain/backend defect and is never hidden by fallback.
 
 Fallback is compile-time only. With `--backend=auto --allow-fallback`, the CLI prints an explicit warning (or records the fallback in JSON) and runs the complete program through the Python tree-walk runtime. A native executable that starts and then fails at runtime is **not** retried under Python; doing so could hide a real program failure or observable side effects.
 
