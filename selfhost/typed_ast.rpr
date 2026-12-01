@@ -88,8 +88,7 @@ craft typed_ast_node_valid(node, source_length) {
     when node[2] != nothing and size(node[2]) == 0 { yield false }
     when not typed_ast_effects_valid(node[3]) { yield false }
     when size(node[4]) != 2 or node[4][0] < 0 or node[4][1] < node[4][0] or node[4][1] > source_length { yield false }
-    when size(node[6]) < 0 { yield false }
-    yield true
+        yield true
 }
 
 craft typed_ast_validate_tree(node, source_length) {
@@ -141,7 +140,8 @@ assert(root[0] == "OK", "typed program node construction failed")
 assert(module[0] == "OK", "typed AST module construction failed")
 assert(typed_ast_module_validate(module[1])[0] == "OK", "valid typed AST module rejected")
 assert(not typed_ast_node_valid(["name", t_i64, nothing, [], [1, 2], "missing", []], 20), "unresolved name accepted")
-assert(typed_ast_node_make("name", t_i64, " ", [], [1, 2], "x", [], 20)[0] == "OK", "non-empty binding id rejected")
+assert(typed_ast_node_make("name", t_i64, "binding:test", [], [1, 2], "x", [], 20)[0] == "OK", "non-empty binding id rejected")
+assert(typed_ast_node_make("name", t_i64, "", [], [1, 2], "x", [], 20)[0] == "ERR", "empty binding id accepted")
 assert(typed_ast_node_make("name", t_i64, nothing, [], [1, 2], "x", [], 20)[0] == "ERR", "missing binding identity accepted")
 assert(typed_ast_node_make("name", ["primitive", "bad", [], []], "b1", [], [1, 2], "x", [], 20)[0] == "ERR", "unknown type accepted")
 assert(typed_ast_node_make("name", t_i64, "b1", ["unknown-effect"], [1, 2], "x", [], 20)[0] == "ERR", "unknown effect accepted")
