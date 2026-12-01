@@ -82,6 +82,15 @@ static void rejects_invalid_constraints(void)
     profile.swing_max = 0.63;
     profile.optional_roles |= profile.required_roles;
     assert(!reaper_music_genre_validate_v1(&profile, &error));
+    profile.optional_roles = 0u;
+    profile.required_roles = UINT32_C(1) << 12;
+    assert(!reaper_music_genre_validate_v1(&profile, &error));
+    profile.required_roles = 27u;
+    profile.meter_denominator = 3u;
+    assert(!reaper_music_genre_validate_v1(&profile, &error));
+    profile.meter_denominator = 4u;
+    (void)snprintf(profile.id, sizeof profile.id, "%s", "bad id");
+    assert(!reaper_music_genre_validate_v1(&profile, &error));
 }
 
 int main(void)
