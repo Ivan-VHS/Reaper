@@ -10,8 +10,11 @@ endif()
 if(MSVC)
  add_compile_options(/utf-8)
 endif()
-add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/evolution.c src/token_catalog.c src/division.c src/capability_suite.c src/hardware.c src/command_palette.c src/lineage.c src/architecture.c src/snapshot_audit.c src/system_features.c src/godra.c)
+add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/evolution.c src/token_catalog.c src/division.c src/capability_suite.c src/hardware.c src/command_palette.c src/lineage.c src/architecture.c src/snapshot_audit.c src/system_features.c src/godra.c src/music_genre.c)
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+ target_link_libraries(reaper_core PUBLIC m)
+endif()
 
 # The static core is also linked into the optional shared ABI bridge.
 set_target_properties(reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -115,6 +118,10 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-lineage-tests tests/test_lineage.c)
  target_link_libraries(reaper-lineage-tests PRIVATE reaper_core)
  add_test(NAME native-data-lineage COMMAND reaper-lineage-tests)
+
+ add_executable(reaper-music-genre-tests tests/test_music_genre.c)
+ target_link_libraries(reaper-music-genre-tests PRIVATE reaper_core)
+ add_test(NAME native-music-genre COMMAND reaper-music-genre-tests)
 
  add_executable(reaper-architecture-tests tests/test_architecture.c)
  target_link_libraries(reaper-architecture-tests PRIVATE reaper_core)
