@@ -12,6 +12,8 @@ Start with the [project README](../README.md) for installation, first commands a
 - [XENOLITH Flow Contract v1](XENOLITH_FLOW_CONTRACT_V1.md) — typed flow plans, explicit ownership/effects and the Reaper-to-Pytyliki validation boundary.
 - [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
 - [Architecture](ARCHITECTURE.md)
+- [Reaper Spec v1 / Plan IR](SPEC_REAPER_V1.md) — deterministic policy plans, compatibility gates, diagnostics and versioning.
+- [RFC template](RFC_TEMPLATE.md) — normative language and cross-repository contract change process.
 - [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative language behavior, implementation authority, Typed AST / IR boundaries and conformance gates.
 - [Reaper .rpr Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — exact EBNF and lexer profile for currently accepted source syntax.
 - [Reaper IR v1](REAPER_IR_V1.md) — existing Reaper-native basic-block record, CFG verifier invariants and migration limits.
