@@ -13,7 +13,7 @@ The project combines a source language, diagnostics, a reference runtime and fam
 - **A distinct source language.** Reaper includes its own lexer, parser, source diagnostics and reference runtime for .rpr programs.
 - **A practical developer loop.** Use the CLI, REPL and Windows Studio foundation to write, inspect and iterate locally.
 - **Editor integration.** Standard-input/output LSP and DAP services connect language intelligence and debugging workflows to compatible editors.
-- **Native systems direction.** An experimental C17 implementation explores a native compiler path alongside the reference runtime; feature parity is not yet complete.
+- **Native systems direction.** The experimental C17 backend can reuse integrity-checked builds through the opt-in `--cache-dir`; this accelerates the existing single-file path and does not imply complete feature parity.
 - **External runtime boundaries.** NOO TAH delegates JavaScript execution to the official Node.js runtime rather than silently embedding a substitute.
 - **Composable application tooling.** Jora scaffolding explores how capabilities can be assembled into focused applications.
 - **Research extensions.** HARVEST defines versioned domain modules for creative research, evidence tracking, audio annotations and collaboration analysis.
