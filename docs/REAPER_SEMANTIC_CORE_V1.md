@@ -92,11 +92,11 @@ source
 
 The repository already has a Python AST, a conservative type checker, a Python stack IR with a verifier, a bytecode assembler/VM, and a separate native C17 AOT compiler. They are not yet one shared pipeline:
 - the type checker currently returns diagnostics rather than a canonical Typed AST; a Reaper-native Typed AST v1 schema and structural validator now exist, but no semantic producer constructs typed nodes from the current parser/typechecker yet;
-- the Python IR is a stack instruction model and is not yet a versioned cross-language interchange format;
+- the Python IR is a stack instruction model; a separate Reaper-authored `reaper.ir.v1` basic-block verifier and schema now exist, but neither is yet a versioned cross-backend producer/consumer pipeline;
 - the native AOT compiler currently analyzes the parsed AST directly instead of consuming the same typed IR;
 - the native C17 IR and Python IR are not claimed to be equivalent.
 
-Therefore, this v1 establishes semantic authority and an initial executable conformance baseline; it does **not** claim Typed AST v1 or cross-backend IR v1 has shipped. The Typed AST structure is now specified in [language/typed_ast.v1.schema.json](../language/typed_ast.v1.schema.json) and validated by [selfhost/typed_ast.rpr](../selfhost/typed_ast.rpr). That validator is a Reaper-authored structural contract, not a type inference/name-resolution engine. Cross-backend IR still requires its own schema, serializer, verifier, fixtures and compatibility review.
+Therefore, this v1 establishes semantic authority and an initial executable conformance baseline; it does **not** claim Typed AST v1 or cross-backend IR v1 has shipped. The Typed AST structure is now specified in [language/typed_ast.v1.schema.json](../language/typed_ast.v1.schema.json) and validated by [selfhost/typed_ast.rpr](../selfhost/typed_ast.rpr). That validator is a Reaper-authored structural contract, not a type inference/name-resolution engine. The existing Reaper basic-block IR is documented in [Reaper IR v1](REAPER_IR_V1.md) and [its schema](../language/reaper_ir.v1.schema.json); it is still separate from the Python stack IR and native AST lowering. A typed, self-contained cross-backend IR successor, producer, serializers and adapters remain outstanding.
 
 Every future IR pass must state and verify its preconditions and postconditions. Invalid IR must be rejected before execution or code generation. Optimization is valid only when optimized and unoptimized programs retain the same observable semantics.
 
