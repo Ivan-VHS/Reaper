@@ -16,7 +16,9 @@ static void usage(FILE *output)
         "  reaper-harw value-check <value.harw>\n"
         "  reaper-harw value-json <value.harw>\n"
         "  reaper-harw import-jsonl <input.jsonl> <output.harw>\n"
-        "  reaper-harw export-jsonl <input.harw> <output.jsonl>\n",
+        "  reaper-harw export-jsonl <input.harw> <output.jsonl>\n"
+        "  reaper-harw import-json <input.json> <output.harw>\n"
+        "  reaper-harw export-json <input.harw> <output.json>\n",
         output);
 }
 
@@ -375,6 +377,182 @@ static int import_jsonl(const char *input_path, const char *output_path)
     return result;
 }
 
+static int import_json_document(const char *input_path,
+                                const char *output_path)
+{
+    unsigned char *source = NULL;
+    size_t source_length = 0u;
+    if (!read_value_file(input_path, &source, &source_length)) {
+        (void)fprintf(stderr, "reaper-harw: cannot read bounded JSON input %s\n",
+                      input_path);
+        return 2;
+    }
+
+    ReaperHarwValue value;
+    ReaperHarwValueError value_error;
+    if (!reaper_harw_value_parse_json(source, source_length,
+                                      &value, &value_error)) {
+        (void)fprintf(stderr, "reaper-harw: invalid JSON at %zu:%zu: %s\n",
+                      value_error.line, value_error.column,
+                      value_error.message);
+        free(source);
+        return 1;
+    }
+    reaper_harw_value_free(&value);
+
+    FILE *staging = tmpfile();
+    if (staging == NULL) {
+        (void)fputs("reaper-harw: cannot create transactional staging file\n",
+                    stderr);
+        free(source);
+        return 2;
+    }
+
+    ReaperHarwWriter writer;
+    ReaperHarwError frame_error;
+    int result = 0;
+    if (!reaper_harw_writer_open(&writer, staging, 0u, 0u, 1,
+                                 &frame_error)) {
+        (void)fprintf(stderr, "reaper-harw: %s\n", frame_error.message);
+        result = 2;
+    } else {
+        ReaperHarwRecord record;
+        memset(&record, 0, sizeof record);
+        record.sequence = 1u;
+        (void)snprintf(record.kind, sizeof record.kind, "%s", "doc");
+        (void)snprintf(record.channel, sizeof record.channel, "%s", "json");
+        (void)snprintf(record.id, sizeof record.id, "%s", "json-doc-1");
+        (void)snprintf(record.schema, sizeof record.schema, "%s",
+                       "json.value.v1");
+        record.payload_length = source_length;
+        if (!reaper_harw_writer_append(&writer, &record, source,
+                                       &frame_error) ||
+            !reaper_harw_writer_flush(&writer, &frame_error)) {
+            (void)fprintf(stderr, "reaper-harw: %s\n", frame_error.message);
+            result = 2;
+        }
+    }
+    free(source);
+
+    if (result == 0) {
+        if (fseek(staging, 0, SEEK_SET) != 0) {
+            result = 2;
+        } else {
+            FILE *output = fopen(output_path, "wb");
+            if (output == NULL) {
+                (void)fprintf(stderr,
+                    "reaper-harw: cannot open HARW output %s\n", output_path);
+                result = 2;
+            } else {
+                if (!copy_stream(staging, output)) result = 2;
+                if (fclose(output) != 0) result = 2;
+            }
+        }
+    }
+    (void)fclose(staging);
+    if (result == 0)
+        (void)printf("HARW/1: imported one JSON document from %s\n",
+                     input_path);
+    return result;
+}
+
+static int export_json_document(const char *input_path,
+                                const char *output_path)
+{
+    FILE *input = fopen(input_path, "rb");
+    if (input == NULL) {
+        (void)fprintf(stderr, "reaper-harw: cannot open HARW input %s\n",
+                      input_path);
+        return 2;
+    }
+    FILE *staging = tmpfile();
+    unsigned char *payload = (unsigned char *)malloc(
+        REAPER_HARW_DEFAULT_MAX_RECORD_BYTES);
+    if (staging == NULL || payload == NULL) {
+        (void)fputs("reaper-harw: cannot allocate transactional export resources\n",
+                    stderr);
+        if (staging != NULL) (void)fclose(staging);
+        free(payload);
+        (void)fclose(input);
+        return 2;
+    }
+
+    ReaperHarwReader reader;
+    ReaperHarwError frame_error;
+    if (!reaper_harw_reader_open(&reader, input, 0u, &frame_error)) {
+        (void)fprintf(stderr, "reaper-harw: %s\n", frame_error.message);
+        free(payload);
+        (void)fclose(staging);
+        (void)fclose(input);
+        return 1;
+    }
+
+    ReaperHarwRecord record;
+    ReaperHarwReadStatus status = reaper_harw_reader_next(
+        &reader, &record, payload,
+        REAPER_HARW_DEFAULT_MAX_RECORD_BYTES, &frame_error);
+    int result = 0;
+    if (status != REAPER_HARW_READ_RECORD ||
+        strcmp(record.kind, "doc") != 0) {
+        (void)fputs("reaper-harw: JSON export requires exactly one doc record\n",
+                    stderr);
+        result = 1;
+    } else {
+        ReaperHarwValue value;
+        ReaperHarwValueError value_error;
+        if (!reaper_harw_value_parse(payload, record.payload_length,
+                                     &value, &value_error)) {
+            (void)fprintf(stderr,
+                "reaper-harw: invalid document value at %zu:%zu: %s\n",
+                value_error.line, value_error.column, value_error.message);
+            result = 1;
+        } else {
+            if (!reaper_harw_value_write_json(&value, staging)) {
+                (void)fputs(
+                    "reaper-harw: document contains HARW-only values and "
+                    "cannot be exported to JSON losslessly\n", stderr);
+                result = 1;
+            }
+            reaper_harw_value_free(&value);
+        }
+    }
+
+    if (result == 0) {
+        status = reaper_harw_reader_next(
+            &reader, &record, payload,
+            REAPER_HARW_DEFAULT_MAX_RECORD_BYTES, &frame_error);
+        if (status != REAPER_HARW_READ_EOF) {
+            (void)fputs("reaper-harw: JSON export requires exactly one record\n",
+                        stderr);
+            result = 1;
+        }
+    }
+
+    free(payload);
+    if (fclose(input) != 0 && result == 0) result = 2;
+    if (result == 0) {
+        if (fseek(staging, 0, SEEK_SET) != 0) {
+            result = 2;
+        } else {
+            FILE *output = fopen(output_path, "wb");
+            if (output == NULL) {
+                (void)fprintf(stderr,
+                    "reaper-harw: cannot open JSON output %s\n", output_path);
+                result = 2;
+            } else {
+                if (!copy_stream(staging, output)) result = 2;
+                if (fclose(output) != 0) result = 2;
+            }
+        }
+    }
+
+    (void)fclose(staging);
+    if (result == 0)
+        (void)printf("HARW/1: exported one JSON document to %s\n",
+                     output_path);
+    return result;
+}
+
 static int export_jsonl(const char *input_path, const char *output_path)
 {
     FILE *input = fopen(input_path, "rb");
@@ -498,6 +676,10 @@ int main(int argc, char **argv)
         return run_value_command(argv[1], argv[2]);
     if (argc == 3 && strcmp(argv[1], "value-json") == 0)
         return run_value_command(argv[1], argv[2]);
+    if (argc == 4 && strcmp(argv[1], "import-json") == 0)
+        return import_json_document(argv[2], argv[3]);
+    if (argc == 4 && strcmp(argv[1], "export-json") == 0)
+        return export_json_document(argv[2], argv[3]);
     if (argc == 4 && strcmp(argv[1], "import-jsonl") == 0)
         return import_jsonl(argv[2], argv[3]);
     if (argc == 4 && strcmp(argv[1], "export-jsonl") == 0)
