@@ -8,6 +8,7 @@ from pathlib import Path
 
 from reaper.backend import BackendConfig, BackendServer
 from reaper.backend_store import BackendStore, BackendStoreError
+from reaper.backend_service import BackendService
 
 
 async def send_request(
@@ -54,6 +55,18 @@ async def send_request(
     writer.close()
     await writer.wait_closed()
     return status, response_headers, json.loads(response_body.decode("utf-8"))
+
+
+class BackendServiceTests(unittest.TestCase):
+    def test_json_result_serializer_handles_nested_values_and_non_finite_numbers(self) -> None:
+        result = BackendService._json_safe({"items": [1, 2], "invalid": float("nan")})
+        self.assertEqual(result["items"], [1, 2])
+        self.assertIsNone(result["invalid"])
+
+    def test_json_result_serializer_enforces_a_total_item_budget(self) -> None:
+        result = BackendService._json_safe([[0] * 10_000 for _ in range(3)])
+        self.assertIsInstance(result, list)
+        self.assertEqual(result[2], {"type": "item_limit"})
 
 
 class BackendStoreTests(unittest.TestCase):
@@ -218,6 +231,25 @@ class BackendServerTests(unittest.TestCase):
                 self.assertEqual(import_status, 422)
                 self.assertEqual(import_result["error"]["code"], "restricted_effect")
 
+                blocked_json_path = root / "backend-must-not-create.json"
+                for index, restricted_source in enumerate((
+                    f'write_json("{blocked_json_path.as_posix()}", [1, 2, 3])\n',
+                    f'read_json("{blocked_json_path.as_posix()}")\n',
+                    'oplage_compare(1, 2, "untrusted-native-library.so")\n',
+                    'pytyliki_embedded_profiles("untrusted-native-library.so")\n',
+                )):
+                    restricted_status, _headers, _restricted_result = await send_request(
+                        server,
+                        "POST",
+                        "/v1/run",
+                        payload={"source": restricted_source},
+                        token=token,
+                        idempotency_key=f"restricted-{index}",
+                    )
+                    self.assertEqual(restricted_status, 422)
+
+                self.assertFalse(blocked_json_path.exists())
+
                 metrics_status, _headers, metrics = await send_request(
                     server,
                     "GET",
@@ -227,6 +259,11 @@ class BackendServerTests(unittest.TestCase):
                 self.assertEqual(metrics_status, 200)
                 self.assertGreaterEqual(metrics["requests"]["total"], 7)
                 self.assertIn("p95", metrics["latency_ms"])
+                self.assertIn("active", metrics["workers"])
+                self.assertIn("cpu_seconds", metrics["process"])
+                self.assertIn("max_rss_bytes", metrics["process"])
+                self.assertIn("sqlite_bytes", metrics["storage"])
+                self.assertIn("received", metrics["network_bytes"])
 
                 ready_status, _headers, ready = await send_request(server, "GET", "/readyz")
                 self.assertEqual(ready_status, 200)

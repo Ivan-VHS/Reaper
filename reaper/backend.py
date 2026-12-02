@@ -22,6 +22,11 @@ import signal
 import sys
 import time
 import uuid
+
+try:
+    import resource as _resource
+except ImportError:  # Windows does not expose the resource module.
+    _resource = None
 from collections import Counter, deque
 from dataclasses import dataclass
 from functools import partial
@@ -30,15 +35,11 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from . import __version__ as REAPER_VERSION
+from .backend_service import API_VERSION, BackendService
 from .backend_store import BackendStore, BackendStoreError
-from .errors import ReaperError
-from .parser import Node, parse
-from .typecheck import TypeChecker
 
-
-API_VERSION = 1
 _LOG = logging.getLogger("reaper.backend")
-_HEADER_NAME = re.compile(r"^[!#$%&'*+\-.^_|~0-9A-Za-z]+$")
+_HEADER_NAME = re.compile(r"^[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+$")
 _METHOD = re.compile(r"^[A-Z]{1,16}$")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,96}$")
 _IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -92,6 +93,10 @@ class BackendConfig:
     max_idempotency_rows: int = 50_000
 
     def __post_init__(self) -> None:
+        if not isinstance(self.host, str) or not self.host:
+            raise ValueError("backend host must be a numeric loopback IP address")
+        if not isinstance(self.token, str):
+            raise ValueError("backend token must be a string")
         try:
             address = ipaddress.ip_address(self.host)
         except ValueError as error:
@@ -100,9 +105,19 @@ class BackendConfig:
             raise ValueError("backend may bind only to a loopback IP address")
         if isinstance(self.port, bool) or not isinstance(self.port, int) or not 0 <= self.port <= 65535:
             raise ValueError("port must be an integer from 0 through 65535")
-        if not math.isfinite(self.request_timeout) or self.request_timeout <= 0:
+        if (
+            isinstance(self.request_timeout, bool)
+            or not isinstance(self.request_timeout, (int, float))
+            or not math.isfinite(self.request_timeout)
+            or self.request_timeout <= 0
+        ):
             raise ValueError("request_timeout must be finite and positive")
-        if not math.isfinite(self.shutdown_grace) or self.shutdown_grace <= 0:
+        if (
+            isinstance(self.shutdown_grace, bool)
+            or not isinstance(self.shutdown_grace, (int, float))
+            or not math.isfinite(self.shutdown_grace)
+            or self.shutdown_grace <= 0
+        ):
             raise ValueError("shutdown_grace must be finite and positive")
         positive = (
             self.max_connections,
@@ -134,7 +149,19 @@ class BackendConfig:
             raise ValueError("max_header_count cannot exceed 256")
         if self.max_body_bytes > 16 * 1024 * 1024:
             raise ValueError("max_body_bytes cannot exceed 16 MiB")
+        if self.max_connections > 10_000:
+            raise ValueError("max_connections cannot exceed 10000")
+        if self.max_workers > 256:
+            raise ValueError("max_workers cannot exceed 256")
+        if self.queue_depth > 10_000:
+            raise ValueError("queue_depth cannot exceed 10000")
+        if self.max_requests_per_minute > 1_000_000:
+            raise ValueError("max_requests_per_minute cannot exceed 1000000")
         token = self.token.strip() if self.token else secrets.token_urlsafe(32)
+        try:
+            token.encode("ascii")
+        except UnicodeEncodeError as error:
+            raise ValueError("backend bearer token must contain only ASCII characters") from error
         if len(token) < 32:
             raise ValueError("backend bearer token must contain at least 32 characters")
         object.__setattr__(self, "token", token)
@@ -148,6 +175,7 @@ class HttpRequest:
     headers: dict[str, str]
     body: bytes
     request_id: str
+    wire_bytes_received: int
 
 
 class RequestFailure(Exception):
@@ -163,10 +191,6 @@ class RequestFailure(Exception):
         self.code = code
         self.message = message
         self.headers = headers or {}
-
-
-class OutputLimitExceeded(RuntimeError):
-    pass
 
 
 class BackendMetrics:
@@ -187,8 +211,24 @@ class BackendMetrics:
         self._bytes_in += max(0, bytes_in)
         self._bytes_out += max(0, bytes_out)
 
-    def snapshot(self, active_connections: int, queued_capacity: int) -> dict[str, Any]:
+    def snapshot(
+        self,
+        *,
+        active_connections: int,
+        active_workers: int,
+        waiting_workers: int,
+        worker_capacity: int,
+        storage_bytes: int | None,
+    ) -> dict[str, Any]:
         values = sorted(self._latencies)
+        usage = _resource.getrusage(_resource.RUSAGE_SELF) if _resource is not None else None
+        max_rss = None
+        block_reads = None
+        block_writes = None
+        if usage is not None:
+            max_rss = int(usage.ru_maxrss if sys.platform == "darwin" else usage.ru_maxrss * 1024)
+            block_reads = int(usage.ru_inblock)
+            block_writes = int(usage.ru_oublock)
 
         def percentile(fraction: float) -> float:
             if not values:
@@ -199,14 +239,25 @@ class BackendMetrics:
         return {
             "requests": dict(self._counts),
             "active_connections": active_connections,
-            "worker_capacity": queued_capacity,
+            "workers": {
+                "active": active_workers,
+                "waiting": waiting_workers,
+                "capacity": worker_capacity,
+            },
             "latency_ms": {
                 "sample_count": len(values),
                 "p50": percentile(0.50),
                 "p95": percentile(0.95),
                 "p99": percentile(0.99),
             },
-            "bytes": {"received": self._bytes_in, "sent": self._bytes_out},
+            "process": {
+                "cpu_seconds": round(time.process_time(), 3),
+                "max_rss_bytes": max_rss,
+                "block_reads": block_reads,
+                "block_writes": block_writes,
+            },
+            "storage": {"sqlite_bytes": storage_bytes},
+            "network_bytes": {"received": self._bytes_in, "sent": self._bytes_out},
         }
 
 
@@ -215,6 +266,14 @@ class BackendServer:
 
     def __init__(self, config: BackendConfig) -> None:
         self.config = config
+        self.service = BackendService(
+            max_steps=config.max_steps,
+            max_call_depth=config.max_call_depth,
+            max_collection_items=config.max_collection_items,
+            max_text_length=config.max_text_length,
+            max_heap_bytes=config.max_heap_bytes,
+            max_output_chars=config.max_output_chars,
+        )
         self.store = BackendStore(
             config.database,
             lease_seconds=config.idempotency_lease,
@@ -230,6 +289,8 @@ class BackendServer:
         self._work_slots: asyncio.Semaphore | None = None
         self._tasks: set[asyncio.Task[Any]] = set()
         self._active_connections = 0
+        self._active_worker_jobs = 0
+        self._waiting_worker_jobs = 0
         self._recent_requests: deque[float] = deque()
         self._closing = False
         self._closed = False
@@ -305,7 +366,7 @@ class BackendServer:
         try:
             request = await self._read_request(reader)
             request_id = request.request_id
-            request_size = len(request.body)
+            request_size = request.wire_bytes_received
             status, payload, response_headers = await self._dispatch(request)
         except RequestFailure as error:
             status = error.status
@@ -335,6 +396,10 @@ class BackendServer:
                     request_id,
                     response_headers,
                 )
+            except asyncio.CancelledError:
+                writer.close()
+                writer.transport.abort()
+                raise
             except (ConnectionError, asyncio.TimeoutError):
                 pass
             self.metrics.record(status, duration_ms, request_size, response_size)
@@ -357,6 +422,9 @@ class BackendServer:
             writer.close()
             try:
                 await asyncio.wait_for(writer.wait_closed(), timeout=self.config.request_timeout)
+            except asyncio.CancelledError:
+                writer.transport.abort()
+                raise
             except (asyncio.TimeoutError, ConnectionError):
                 writer.transport.abort()
 
@@ -452,7 +520,14 @@ class BackendServer:
 
         incoming_id = headers.get("x-request-id", "")
         request_id = incoming_id if _REQUEST_ID.fullmatch(incoming_id) else uuid.uuid4().hex
-        return HttpRequest(method, parsed_target.path, headers, body, request_id)
+        return HttpRequest(
+            method,
+            parsed_target.path,
+            headers,
+            body,
+            request_id,
+            wire_bytes_received=len(raw) + len(body),
+        )
 
     async def _dispatch(
         self,
@@ -512,9 +587,16 @@ class BackendServer:
                 },
             }, {}
         if request.path == "/v1/metrics" and request.method == "GET":
+            try:
+                storage_bytes = await self._run_blocking(self.store.storage_bytes)
+            except Exception:
+                storage_bytes = None
             return 200, self.metrics.snapshot(
-                self._active_connections,
-                self.config.max_workers + self.config.queue_depth,
+                active_connections=self._active_connections,
+                active_workers=self._active_worker_jobs,
+                waiting_workers=self._waiting_worker_jobs,
+                worker_capacity=self.config.max_workers + self.config.queue_depth,
+                storage_bytes=storage_bytes,
             ), {}
         if request.path == "/v1/check" and request.method == "POST":
             payload = self._decode_json(request.body)
@@ -525,7 +607,7 @@ class BackendServer:
                 "check",
                 key,
                 fingerprint,
-                partial(self._check_source, source),
+                partial(self.service.check_source, source),
             )
         if request.path == "/v1/run" and request.method == "POST":
             if not self.config.allow_execution:
@@ -545,7 +627,7 @@ class BackendServer:
                 "run",
                 key,
                 fingerprint,
-                partial(self._run_source, source, engine),
+                partial(self.service.run_source, source, engine),
             )
         if request.path in {"/v1/info", "/v1/metrics", "/v1/check", "/v1/run"}:
             raise RequestFailure(405, "method_not_allowed", "method is not allowed for this endpoint")
@@ -553,12 +635,12 @@ class BackendServer:
 
     def _authorized(self, request: HttpRequest) -> bool:
         scheme, separator, supplied = request.headers.get("authorization", "").partition(" ")
-        return (
-            separator == " "
-            and scheme.lower() == "bearer"
-            and bool(supplied)
-            and hmac.compare_digest(supplied, self.config.token)
-        )
+        if separator != " " or scheme.lower() != "bearer" or not supplied:
+            return False
+        try:
+            return hmac.compare_digest(supplied, self.config.token)
+        except TypeError:
+            return False
 
     def _allow_request_rate(self) -> bool:
         now = time.monotonic()
@@ -699,6 +781,13 @@ class BackendServer:
         except RequestFailure:
             await self._best_effort_abandon(scope, key, claim.owner)
             raise
+        except BackendStoreError as error:
+            await self._best_effort_abandon(scope, key, claim.owner)
+            raise RequestFailure(
+                503,
+                "storage_unavailable",
+                "idempotency storage could not persist the result",
+            ) from error
         except Exception:
             await self._best_effort_abandon(scope, key, claim.owner)
             raise
@@ -710,156 +799,11 @@ class BackendServer:
         except Exception:
             _LOG.warning("could not release an idempotency claim")
 
-    def _check_source(self, source: str) -> tuple[int, dict[str, Any]]:
-        try:
-            tree = parse(source, "<backend-request>")
-            result = TypeChecker("<backend-request>").check(tree)
-            return 200, {"api_version": API_VERSION, **result.as_dict()}
-        except ReaperError as error:
-            return 422, {
-                "api_version": API_VERSION,
-                "ok": False,
-                "error": {"code": "source_error", "message": str(error)},
-            }
-        except (RecursionError, ValueError) as error:
-            return 422, {
-                "api_version": API_VERSION,
-                "ok": False,
-                "error": {"code": "source_limit", "message": str(error)},
-            }
-
-    def _run_source(self, source: str, engine: str) -> tuple[int, dict[str, Any]]:
-        try:
-            tree = parse(source, "<backend-request>")
-            type_result = TypeChecker("<backend-request>").check(tree)
-            if not type_result.ok:
-                return 422, {
-                    "api_version": API_VERSION,
-                    "ok": False,
-                    "error": {"code": "type_error", "message": "source did not pass static type analysis"},
-                    "diagnostics": [item.as_dict() for item in type_result.diagnostics],
-                }
-            if self._contains_import(tree):
-                return 422, {
-                    "api_version": API_VERSION,
-                    "ok": False,
-                    "error": {
-                        "code": "restricted_effect",
-                        "message": "module imports are disabled in backend execution",
-                    },
-                }
-
-            from .runtime import Interpreter
-
-            output: list[str] = []
-            output_size = 0
-
-            def capture(line: str) -> None:
-                nonlocal output_size
-                next_size = output_size + len(line)
-                if next_size > self.config.max_output_chars:
-                    raise OutputLimitExceeded("program output limit exceeded")
-                output.append(line)
-                output_size = next_size
-
-            interpreter = Interpreter(
-                output=capture,
-                max_steps=self.config.max_steps,
-                max_call_depth=self.config.max_call_depth,
-                max_collection_items=self.config.max_collection_items,
-                max_text_length=self.config.max_text_length,
-                allow_native_ffi=False,
-                max_heap_bytes=self.config.max_heap_bytes,
-                max_open_resources=1,
-            )
-            forbidden_builtins = {
-                "ask",
-                "file_open",
-                "file_read",
-                "file_write",
-                "file_close",
-                "with_file",
-                "ffi_open",
-                "ffi_bind",
-                "ffi_close",
-                "pytyliki_open",
-                "consent_check",
-                "consent_revoke",
-            }
-            for name in forbidden_builtins:
-                interpreter.globals.values.pop(name, None)
-
-            result = interpreter.run(source, filename="<backend-request>", engine=engine)
-            return 200, {
-                "api_version": API_VERSION,
-                "ok": True,
-                "engine": engine,
-                "output": output,
-                "result": self._json_safe(result),
-                "steps": interpreter.steps,
-            }
-        except OutputLimitExceeded as error:
-            return 422, {
-                "api_version": API_VERSION,
-                "ok": False,
-                "error": {"code": "output_limit", "message": str(error)},
-            }
-        except ReaperError as error:
-            return 422, {
-                "api_version": API_VERSION,
-                "ok": False,
-                "error": {"code": "runtime_error", "message": str(error)},
-            }
-        except (ArithmeticError, RecursionError, TypeError, ValueError) as error:
-            return 422, {
-                "api_version": API_VERSION,
-                "ok": False,
-                "error": {"code": "runtime_error", "message": str(error)},
-            }
-
-    @staticmethod
-    def _contains_import(tree: Node) -> bool:
-        pending = [tree]
-        while pending:
-            node = pending.pop()
-            if node.kind == "import":
-                return True
-            pending.extend(node.children or [])
-        return False
-
-    @staticmethod
-    def _json_safe(value: Any, *, depth: int = 0, seen: set[int] | None = None) -> Any:
-        if depth > 24:
-            return {"type": "depth_limit"}
-        if value is None or isinstance(value, (str, bool, int)):
-            return value
-        if isinstance(value, float):
-            return value if math.isfinite(value) else None
-        if seen is None:
-            seen = set()
-        if isinstance(value, (list, tuple, dict)):
-            identity = id(value)
-            if identity in seen:
-                return {"type": "cycle"}
-            seen.add(identity)
-            try:
-                if isinstance(value, dict):
-                    result: dict[str, Any] = {}
-                    for key, item in list(value.items())[:10_000]:
-                        if isinstance(key, str):
-                            result[key] = BackendServer._json_safe(item, depth=depth + 1, seen=seen)
-                    return result
-                return [
-                    BackendServer._json_safe(item, depth=depth + 1, seen=seen)
-                    for item in value[:10_000]
-                ]
-            finally:
-                seen.discard(identity)
-        return {"type": type(value).__name__}
-
     async def _run_blocking(self, function: Callable[..., Any], *args: Any) -> Any:
         if self._work_slots is None or self._closed:
             raise RequestFailure(503, "shutting_down", "backend is shutting down")
+
+        self._waiting_worker_jobs += 1
         try:
             await asyncio.wait_for(
                 self._work_slots.acquire(),
@@ -872,19 +816,32 @@ class BackendServer:
                 "backend worker capacity is exhausted",
                 {"Retry-After": "1"},
             ) from error
+        finally:
+            self._waiting_worker_jobs = max(0, self._waiting_worker_jobs - 1)
 
+        self._active_worker_jobs += 1
         loop = asyncio.get_running_loop()
-        future = loop.run_in_executor(self.executor, partial(function, *args))
+        try:
+            future = loop.run_in_executor(self.executor, partial(function, *args))
+        except Exception:
+            self._finish_worker_slot()
+            raise
+
         cancelled = False
         try:
             return await asyncio.shield(future)
         except asyncio.CancelledError:
             cancelled = True
-            future.add_done_callback(lambda _done: loop.call_soon_threadsafe(self._work_slots.release))
+            future.add_done_callback(lambda _done: loop.call_soon_threadsafe(self._finish_worker_slot))
             raise
         finally:
             if not cancelled:
-                self._work_slots.release()
+                self._finish_worker_slot()
+
+    def _finish_worker_slot(self) -> None:
+        self._active_worker_jobs = max(0, self._active_worker_jobs - 1)
+        if self._work_slots is not None:
+            self._work_slots.release()
 
     async def _write_response(
         self,
@@ -961,37 +918,40 @@ def _configure_logging() -> None:
 
 async def _serve(config: BackendConfig) -> None:
     server = BackendServer(config)
-    await server.start()
-    _configure_logging()
-    host, port = server.address
-    print(f"Reaper local backend: {server.url}", file=sys.stderr)
-    print(f"Bearer token (shown once; do not share): {config.token}", file=sys.stderr)
-    print("Health: /healthz   Readiness: /readyz   API: /v1/info", file=sys.stderr)
-    _LOG.info(
-        json.dumps(
-            {
-                "event": "backend_started",
-                "host": host,
-                "port": port,
-                "api_version": API_VERSION,
-                "execution_enabled": config.allow_execution,
-            },
-            separators=(",", ":"),
-            sort_keys=True,
-        )
-    )
-
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for signum in (signal.SIGINT, signal.SIGTERM):
-        try:
-            loop.add_signal_handler(signum, stop.set)
-        except (NotImplementedError, RuntimeError):
-            try:
-                signal.signal(signum, lambda _signum, _frame: loop.call_soon_threadsafe(stop.set))
-            except (ValueError, OSError):
-                pass
     try:
+        await server.start()
+        _configure_logging()
+        host, port = server.address
+        print(f"Reaper local backend: {server.url}", file=sys.stderr)
+        print(f"Bearer token (shown once; do not share): {config.token}", file=sys.stderr)
+        print("Health: /healthz   Readiness: /readyz   API: /v1/info", file=sys.stderr)
+        _LOG.info(
+            json.dumps(
+                {
+                    "event": "backend_started",
+                    "host": host,
+                    "port": port,
+                    "api_version": API_VERSION,
+                    "execution_enabled": config.allow_execution,
+                },
+                separators=(",", ":"),
+                sort_keys=True,
+            )
+        )
+
+        stop = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(signum, stop.set)
+            except (NotImplementedError, RuntimeError):
+                try:
+                    signal.signal(
+                        signum,
+                        lambda _signum, _frame: loop.call_soon_threadsafe(stop.set),
+                    )
+                except (ValueError, OSError):
+                    pass
         await stop.wait()
     finally:
         await server.close()
@@ -1023,10 +983,19 @@ def _build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--workers", type=int, default=4)
     serve.add_argument("--queue-depth", type=int, default=16)
     serve.add_argument("--max-requests-per-minute", type=int, default=600)
+    serve.add_argument("--max-header-bytes", type=int, default=16 * 1024)
+    serve.add_argument("--max-header-count", type=int, default=64)
+    serve.add_argument("--max-body-bytes", type=int, default=2 * 1024 * 1024 + 8192)
     serve.add_argument("--max-source-bytes", type=int, default=2 * 1024 * 1024)
     serve.add_argument("--max-steps", type=int, default=250_000)
+    serve.add_argument("--max-call-depth", type=int, default=128)
+    serve.add_argument("--max-collection-items", type=int, default=50_000)
+    serve.add_argument("--max-text-length", type=int, default=250_000)
     serve.add_argument("--max-heap-bytes", type=int, default=32 * 1024 * 1024)
     serve.add_argument("--max-output-chars", type=int, default=128_000)
+    serve.add_argument("--idempotency-ttl", type=int, default=86_400)
+    serve.add_argument("--idempotency-lease", type=int, default=60)
+    serve.add_argument("--max-idempotency-rows", type=int, default=50_000)
 
     verify = commands.add_parser("verify", help="run SQLite integrity and schema checks")
     verify.add_argument("--database", default=_database_from_env())
@@ -1053,11 +1022,19 @@ def main(argv: list[str] | None = None) -> int:
                 max_workers=args.workers,
                 queue_depth=args.queue_depth,
                 max_requests_per_minute=args.max_requests_per_minute,
+                max_header_bytes=args.max_header_bytes,
+                max_header_count=args.max_header_count,
+                max_body_bytes=args.max_body_bytes,
                 max_source_bytes=args.max_source_bytes,
-                max_body_bytes=max(2 * 1024 * 1024 + 8192, args.max_source_bytes + 8192),
                 max_steps=args.max_steps,
+                max_call_depth=args.max_call_depth,
+                max_collection_items=args.max_collection_items,
+                max_text_length=args.max_text_length,
                 max_heap_bytes=args.max_heap_bytes,
                 max_output_chars=args.max_output_chars,
+                idempotency_ttl=args.idempotency_ttl,
+                idempotency_lease=args.idempotency_lease,
+                max_idempotency_rows=args.max_idempotency_rows,
             )
             asyncio.run(_serve(config))
             return 0

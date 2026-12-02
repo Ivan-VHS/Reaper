@@ -19,12 +19,13 @@ program or using LSP/DAP. Start the backend explicitly:
     reaper-backend serve
 
 The service binds only to a numeric loopback address (127.0.0.1 or ::1).
-A non-loopback bind is rejected during configuration validation. At startup,
-the service generates a cryptographically random bearer token and prints it
-once to the controlling terminal. The token is held in memory only; it is not
+A non-loopback bind is rejected during configuration validation. At startup, the service displays the active bearer token once to
+the controlling terminal. When no token is configured, it generates a
+cryptographically random value. The token is held in memory only; it is not
 written to SQLite or request logs. An operator may supply a token through
 REAPER_BACKEND_TOKEN or --token; configured tokens must contain at least
-32 characters.
+32 ASCII characters. Prefer the environment variable over --token on systems
+where command-line arguments are visible to other local processes.
 
 The service is intentionally not a hosted or LAN-facing API. It does not
 enable CORS, accept proxy-forwarded identity headers, or expose a remote bind
@@ -32,6 +33,8 @@ option. TLS is not configured because the listener is loopback-only. Do not
 publish the port through a tunnel, reverse proxy or port forward.
 
 ## HTTP contract
+
+The machine-readable OpenAPI 3.1 contract is maintained in [BACKEND_API_V1.yaml](BACKEND_API_V1.yaml). Keep its schemas and response codes aligned with the implementation when changing API v1.
 
 Requests use HTTP/1.0 or HTTP/1.1 with one request per connection. The parser
 requires an unambiguous Content-Length, rejects duplicate headers,
@@ -50,7 +53,7 @@ Cache-Control: no-store and X-Content-Type-Options: nosniff.
 | /healthz | GET | none | Process liveness; deliberately contains no dependency details |
 | /readyz | GET | none | SQLite readiness check |
 | /v1/info | GET | bearer | API/runtime versions, supported operations and effective limits |
-| /v1/metrics | GET | bearer | In-memory request counts, active connections, byte totals and rolling p50/p95/p99 latency |
+| /v1/metrics | GET | bearer | Request counts, worker queue, CPU time, available RSS/I/O counters, SQLite footprint, network bytes and rolling p50/p95/p99 latency |
 | /v1/check | POST | bearer + idempotency key | Parse and statically analyze a source string without executing it |
 | /v1/run | POST | bearer + idempotency key | Optional restricted execution; disabled unless explicitly enabled |
 
@@ -82,10 +85,11 @@ The engine field may be treewalk or vm. This endpoint uses a fresh
 interpreter for every request, applies the configured Reaper step, call-depth,
 collection, text and managed-heap budgets, and captures bounded output.
 
-The backend removes interactive input, file access, native FFI and consent
-built-ins before execution, and rejects module imports. The request cannot
-select a filename or filesystem path. Output is captured in the response; it
-is not written to server stdout. This is a restricted local execution profile,
+The backend removes interactive input, file/resource access, JSON file
+read/write, native FFI, Pytyliki bridge and embedded-library calls, optional
+native OPlage comparison, and consent built-ins before execution; it also
+rejects module imports. The request cannot select a filename or filesystem
+path. Output is captured in the response; it is not written to server stdout. This is a restricted local execution profile,
 not an operating-system sandbox or process-isolation boundary. The Python
 reference runtime and its interpreter implementation still execute inside the
 backend process. Keep the listener on loopback and use it only from trusted
@@ -151,14 +155,41 @@ to the idempotency cache.
 Logs are newline-delimited JSON records with request ID, method, route, status,
 duration and byte counts. They deliberately exclude bearer tokens, source text,
 program output and request bodies. Latency percentiles are calculated from a
-bounded in-memory rolling sample, not from an unbounded history. Metrics reset
-when the process restarts.
+bounded in-memory rolling sample, not from an unbounded history. Metrics expose
+worker activity and waiters, cumulative process CPU seconds, peak RSS and block
+I/O counters when the host platform provides them, the current SQLite/WAL/SHM
+footprint and network bytes. Unsupported OS counters are returned as null.
+Metrics reset when the process restarts.
 
 SIGINT/SIGTERM stops the listener, allows active requests to finish for the
 configured grace period, cancels remaining connection tasks, then shuts down
 the worker pool and closes SQLite. A worker task that is already executing is
 not forcibly terminated by asyncio; interpreter step and data limits bound the
 supported program path.
+
+## Runtime limits
+
+The main limits can be set at startup. The defaults match the table above.
+
+| CLI option | Default |
+|---|---:|
+| --max-connections | 64 |
+| --workers | 4 |
+| --queue-depth | 16 |
+| --request-timeout | 10 seconds |
+| --shutdown-grace | 10 seconds |
+| --max-requests-per-minute | 600 |
+| --max-header-bytes / --max-header-count | 16 KiB / 64 |
+| --max-body-bytes | 2 MiB + 8 KiB |
+| --max-source-bytes | 2 MiB |
+| --max-steps / --max-call-depth | 250,000 / 128 |
+| --max-collection-items | 50,000 |
+| --max-text-length | 250,000 |
+| --max-heap-bytes | 32 MiB |
+| --max-output-chars | 128,000 |
+| --idempotency-ttl | 86,400 seconds |
+| --idempotency-lease | 60 seconds |
+| --max-idempotency-rows | 50,000 |
 
 ## Configuration
 

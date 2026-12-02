@@ -43,8 +43,9 @@ class BackendStore:
         retention_seconds: int = 86_400,
         max_rows: int = 50_000,
     ) -> None:
-        if lease_seconds < 1 or retention_seconds < 1 or max_rows < 1:
-            raise ValueError("store limits must be positive")
+        limits = (lease_seconds, retention_seconds, max_rows)
+        if any(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in limits):
+            raise ValueError("store limits must be positive integers")
         self.path = Path(path).expanduser()
         self.lease_seconds = lease_seconds
         self.retention_seconds = retention_seconds
@@ -66,20 +67,29 @@ class BackendStore:
             self._connection.execute("PRAGMA journal_mode = WAL")
             self._connection.execute("PRAGMA synchronous = FULL")
             self._migrate()
-        except (OSError, sqlite3.Error) as error:
-            raise BackendStoreError(f"cannot open backend database: {error}") from error
+        except Exception as error:
+            connection = getattr(self, "_connection", None)
+            if connection is not None:
+                try:
+                    connection.close()
+                except sqlite3.Error:
+                    pass
+            if isinstance(error, BackendStoreError):
+                raise
+            if isinstance(error, (OSError, sqlite3.Error)):
+                raise BackendStoreError(f"cannot open backend database: {error}") from error
+            raise
 
     def _migrate(self) -> None:
-        version = int(self._connection.execute("PRAGMA user_version").fetchone()[0])
-        if version > self.SCHEMA_VERSION:
-            raise BackendStoreError(
-                f"database schema {version} is newer than supported schema {self.SCHEMA_VERSION}"
-            )
-        if version == self.SCHEMA_VERSION:
-            return
-
         self._connection.execute("BEGIN EXCLUSIVE")
         try:
+            # Re-read after acquiring the write lock: another process may have
+            # completed the first migration while this connection was waiting.
+            version = int(self._connection.execute("PRAGMA user_version").fetchone()[0])
+            if version > self.SCHEMA_VERSION:
+                raise BackendStoreError(
+                    f"database schema {version} is newer than supported schema {self.SCHEMA_VERSION}"
+                )
             if version < 1:
                 self._connection.execute(
                     """
@@ -107,7 +117,7 @@ class BackendStore:
                 )
             self._connection.execute(f"PRAGMA user_version = {self.SCHEMA_VERSION}")
             self._connection.execute("COMMIT")
-        except sqlite3.Error:
+        except Exception:
             self._connection.execute("ROLLBACK")
             raise
 
@@ -122,8 +132,12 @@ class BackendStore:
             raise ValueError("idempotency scope must contain 1..64 characters")
         if not key or len(key) > 128:
             raise ValueError("idempotency key must contain 1..128 characters")
-        if len(request_hash) != 64:
-            raise ValueError("request hash must be a SHA-256 hex digest")
+        if (
+            not isinstance(request_hash, str)
+            or len(request_hash) != 64
+            or any(char not in "0123456789abcdef" for char in request_hash)
+        ):
+            raise ValueError("request hash must be a lowercase SHA-256 hex digest")
 
         now = time.time()
         owner = os.urandom(16).hex()
@@ -235,8 +249,10 @@ class BackendStore:
         status_code: int,
         response: dict[str, Any],
     ) -> None:
-        if not 100 <= status_code <= 599:
+        if isinstance(status_code, bool) or not isinstance(status_code, int) or not 100 <= status_code <= 599:
             raise ValueError("invalid HTTP status code")
+        if not isinstance(response, dict):
+            raise ValueError("idempotency response must be a JSON object")
         try:
             rendered = json.dumps(
                 response,
@@ -247,6 +263,8 @@ class BackendStore:
             )
         except (TypeError, ValueError, RecursionError) as error:
             raise BackendStoreError(f"response is not bounded JSON data: {error}") from error
+        if len(rendered.encode("utf-8")) > 4 * 1024 * 1024:
+            raise BackendStoreError("idempotency response exceeds the 4 MiB storage limit")
 
         now = time.time()
         with self._lock:
@@ -288,6 +306,21 @@ class BackendStore:
         with self._lock:
             self._ensure_open()
             return self._connection.execute("SELECT 1").fetchone()[0] == 1
+
+    def storage_bytes(self) -> int:
+        """Return the current size of the database and its SQLite sidecar files."""
+        total = 0
+        for candidate in (
+            self.path,
+            Path(str(self.path) + "-wal"),
+            Path(str(self.path) + "-shm"),
+            Path(str(self.path) + "-journal"),
+        ):
+            try:
+                total += candidate.stat().st_size
+            except FileNotFoundError:
+                continue
+        return total
 
     def integrity_check(self) -> str:
         with self._lock:
