@@ -37,8 +37,7 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Foundational frameworks 46–50](FOUNDATIONAL_FRAMEWORKS_46_50.md) — components, blocks, graph nodes, interfaces and transport protocols.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
-- [Framework Federation v1](REAPER_FRAMEWORK_FEDERATION_V1.md) — twenty Reaper namespaces, stable function keys and native registry API.
-- [Framework Federation Reaper handlers v1.1](FRAMEWORK_FEDERATION_HANDLERS_V1.md) — 120 Reaper reference-runtime handlers, conformance test and one-million qualified-LOC expansion gates.
+- [Typed Registry v1](TYPED_REGISTRY_V1.md) — allocation-free typed contracts, capability-gated dispatch, schema validation and registry lifecycle.
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
 - [Framework Core v1](FRAMEWORK_CORE_V1.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
