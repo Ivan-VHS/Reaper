@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/programming-mechanisms.v1.schema.json",
+  "title": "Programming mechanisms vocabulary v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "canonical_concept_id",
+    "canonical_owner",
+    "consumers",
+    "resolution",
+    "execution",
+    "terms"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.programming-mechanisms.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "canonical_concept_id": {
+      "const": "software_code_authoring_system"
+    },
+    "canonical_owner": {
+      "const": "Ivan-VHS/Reaper"
+    },
+    "consumers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "normalization",
+        "fuzzy_matching",
+        "synonym_to_keyword_conversion"
+      ],
+      "properties": {
+        "mode": {
+          "const": "exact-label-metadata"
+        },
+        "normalization": {
+          "const": "none"
+        },
+        "fuzzy_matching": {
+          "const": false
+        },
+        "synonym_to_keyword_conversion": {
+          "const": false
+        }
+      }
+    },
+    "execution": {
+      "const": "metadata-only"
+    },
+    "terms": {
+      "type": "array",
+      "minItems": 20,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^pm-[0-9]{3}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "source_authoring",
+              "software_development",
+              "code_authoring",
+              "programming_engineering",
+              "software_engineering",
+              "program_authoring",
+              "code_generation",
+              "code_implementation",
+              "algorithm_design",
+              "syntax_processing",
+              "source_coding",
+              "application_development",
+              "program_development",
+              "software_construction",
+              "code_crafting",
+              "system_programming",
+              "algorithmic_programming",
+              "code_creation",
+              "program_synthesis",
+              "software_implementation"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
