@@ -37,7 +37,7 @@ Reaper 将程序视为一个类型化流程，其操作、状态转换和 effect
 使用仓库提供的统一验证入口：
 
 ```sh
-make verify
+make verify-all
 ```
 
 该命令运行配置的 reference/compatibility 检查和原生 CTest 测试。验证语言契约时，请从 [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) 和相关 [conformance 测试语料](conformance/README.md) 开始。测试通过只证明被测试的行为，不代表未测试的 backend 或特权 effect 已获得认证。
