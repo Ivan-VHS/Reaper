@@ -20,6 +20,7 @@ jobs:
   validate-profile:
     name: Validate advisory repository profile
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Validate profile invariants

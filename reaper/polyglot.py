@@ -261,24 +261,30 @@ class PolyglotStore:
             """
         )
         # Additive migrations keep existing local workspaces usable.
-        migrations = {
-            "profiles": {
-                "language_code": "TEXT NOT NULL DEFAULT ''",
-                "script_family": "TEXT NOT NULL DEFAULT 'auto'",
-                "tonal_language": "INTEGER NOT NULL DEFAULT 0",
-                "romanization_bridge": "INTEGER NOT NULL DEFAULT 0",
-                "phonetic_focus": "TEXT NOT NULL DEFAULT ''",
-            },
-            "phrases": {
-                "personal_example": "TEXT NOT NULL DEFAULT ''",
-                "frequency_rank": "INTEGER",
-            },
-        }
-        for table, additions in migrations.items():
-            present = {row["name"] for row in self.connection.execute(f"PRAGMA table_info({table})")}
-            for column, declaration in additions.items():
+        migrations = (
+            (
+                "PRAGMA table_info(profiles)",
+                (
+                    ("language_code", "ALTER TABLE profiles ADD COLUMN language_code TEXT NOT NULL DEFAULT ''"),
+                    ("script_family", "ALTER TABLE profiles ADD COLUMN script_family TEXT NOT NULL DEFAULT 'auto'"),
+                    ("tonal_language", "ALTER TABLE profiles ADD COLUMN tonal_language INTEGER NOT NULL DEFAULT 0"),
+                    ("romanization_bridge", "ALTER TABLE profiles ADD COLUMN romanization_bridge INTEGER NOT NULL DEFAULT 0"),
+                    ("phonetic_focus", "ALTER TABLE profiles ADD COLUMN phonetic_focus TEXT NOT NULL DEFAULT ''"),
+                ),
+            ),
+            (
+                "PRAGMA table_info(phrases)",
+                (
+                    ("personal_example", "ALTER TABLE phrases ADD COLUMN personal_example TEXT NOT NULL DEFAULT ''"),
+                    ("frequency_rank", "ALTER TABLE phrases ADD COLUMN frequency_rank INTEGER"),
+                ),
+            ),
+        )
+        for pragma, additions in migrations:
+            present = {row["name"] for row in self.connection.execute(pragma)}
+            for column, statement in additions:
                 if column not in present:
-                    self.connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
+                    self.connection.execute(statement)
 
         row = self.connection.execute(
             "SELECT value FROM metadata WHERE key='schema_version'"
@@ -664,14 +670,28 @@ class PolyglotStore:
         }
 
     def export_profile(self, profile: dict[str, Any]) -> dict[str, Any]:
+        queries = {
+            "content": "SELECT * FROM content WHERE profile_id=? ORDER BY id",
+            "phrases": "SELECT * FROM phrases WHERE profile_id=? ORDER BY id",
+            "sessions": "SELECT * FROM sessions WHERE profile_id=? ORDER BY id",
+        }
+
         def rows(table: str) -> list[dict[str, Any]]:
-            return [dict(row) for row in self.connection.execute(
-                f"SELECT * FROM {table} WHERE profile_id=? ORDER BY id", (profile["id"],)
-            )]
+            query = queries.get(table)
+            if query is None:
+                raise ValueError(f"unsupported export table: {table}")
+            return [
+                dict(row)
+                for row in self.connection.execute(query, (profile["id"],))
+            ]
+
         return {
-            "schema_version": SCHEMA_VERSION, "exported_at": utc_now(),
-            "profile": profile, "content": rows("content"),
-            "phrases": rows("phrases"), "sessions": rows("sessions"),
+            "schema_version": SCHEMA_VERSION,
+            "exported_at": utc_now(),
+            "profile": profile,
+            "content": rows("content"),
+            "phrases": rows("phrases"),
+            "sessions": rows("sessions"),
         }
 
 

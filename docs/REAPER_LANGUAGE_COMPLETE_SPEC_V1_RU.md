@@ -88,7 +88,17 @@ Pytyliki не должен самостоятельно принимать ал�
 Целевой конвейер:
 
 [
-S ightarrow T ightarrow AST ightarrow R ightarrow TA ightarrow HIR ightarrow MIR ightarrow V ightarrow O ightarrow LIR ightarrow B.
+S 
+ightarrow T 
+ightarrow AST 
+ightarrow R 
+ightarrow TA 
+ightarrow HIR 
+ightarrow MIR 
+ightarrow V 
+ightarrow O 
+ightarrow LIR 
+ightarrow B.
 ]
 
 Читается: «Исходный текст переходит в токены, затем в AST, разрешённую модель, типизированный AST, высокоуровневый IR, средний IR, проверку, оптимизацию, низкоуровневый IR и backend». Буквы обозначают стадии, а не новые конструкции языка.
