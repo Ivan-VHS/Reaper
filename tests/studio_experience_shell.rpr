@@ -1,0 +1,33 @@
+import "../studio/experience_shell.rpr" as shell
+
+assert(shell["page_valid"]("editor"), "editor page is part of Studio shell")
+assert(shell["page_valid"]("conformance"), "conformance page is part of Studio shell")
+assert(not shell["page_valid"]("device-control"), "Studio shell rejects unrelated system control")
+assert(shell["command_decision"]("editor", "check", "studio_session", true, false) == "dispatch-studio-service", "check command routes to language service")
+assert(shell["command_decision"]("compiler", "compile", "studio_session", true, false) == "deny-confirmation", "compile job requires explicit start")
+assert(shell["command_decision"]("debugger", "start", "studio_session", true, true) == "dispatch-studio-service", "debugger start is a distinct command")
+assert(shell["command_decision"]("editor", "run-shell", "studio_session", true, true) == "deny-unknown-action", "arbitrary shell action is not exposed")
+make writable := ["buffer-1", 4, 2048, 80, true, false]
+make readonly := ["generated", 1, 1024, 12, false, true]
+assert(shell["editor_snapshot_valid"](writable), "valid source buffer state")
+assert(shell["editor_edit_decision"](writable) == "allow-editor-mutation", "writable buffer may be edited")
+assert(shell["editor_edit_decision"](readonly) == "deny-read-only-buffer", "generated buffer remains read-only")
+assert(shell["editor_zoom"](11, 1) == 12, "editor zoom increments")
+assert(shell["editor_zoom"](24, 99) == 24, "editor zoom is capped")
+assert(shell["layout_profile_valid"](["editor-first", true, true, true, true]), "valid Studio layout profile")
+assert(shell["diagnostics_batch_valid"]([4, 4, 12, 0]), "diagnostic batch is bounded")
+assert(shell["worker_result_decision"](5, 4, true) == "deny-stale-result", "stale worker result cannot overwrite newer source")
+assert(shell["worker_result_decision"](5, 5, true) == "accept-current-result", "current worker result is accepted")
+assert(shell["execution_transition_valid"]("idle", "checking"), "check starts from idle")
+assert(not shell["execution_transition_valid"]("checking", "debugging"), "check cannot silently become debugger")
+assert(shell["debugger_transition_valid"]("paused", "running"), "debugger continue transition")
+assert(not shell["debugger_transition_valid"]("stopped", "running"), "debugger must enter starting first")
+assert(shell["plugin_admission"]("verified", true, ["editor.read"], ["editor.read"]) == "admit-approved-plugin", "verified local plugin with least privilege is admitted")
+assert(shell["plugin_admission"]("unknown", true, [], []) == "deny-unverified-plugin", "unverified plugin is rejected")
+assert(shell["plugin_admission"]("verified", false, [], []) == "deny-remote-plugin", "remote plugin is rejected")
+assert(shell["project_profile_valid"]([12, 8, 4096, true, false]), "local bounded project profile")
+assert(not shell["project_profile_valid"]([12, 8, 4096, true, true]), "remote dependency is not silently enabled")
+assert(shell["search_query_valid"]("typed IR verifier"), "bounded local search query")
+assert(shell["motion_duration"](220, false, true) == 80, "eco mode caps transition duration")
+assert(shell["motion_duration"](220, true, false) == 0, "reduced motion disables transition")
+emit "REAPER_STUDIO_EXPERIENCE_SHELL:PASS"
