@@ -6,16 +6,15 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
-  contents: read
   pull-requests: write
 
 concurrency:
   group: copilot-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   request-copilot-review:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -31,10 +30,9 @@ jobs:
           set -euo pipefail
           current_head="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha')"
           if [[ "$current_head" != "$PR_HEAD_SHA" ]]; then
-            echo "::notice::The PR head changed before review dispatch; the next synchronize event will request a review."
+            echo "::notice::The PR head changed before review dispatch; the latest synchronize event will request the current review."
             exit 0
           fi
-
           if response="$(gh api --method POST -H "X-GitHub-Api-Version: 2026-03-10" "repos/$REPOSITORY/pulls/$PR_NUMBER/copilot-code-review" 2>&1)"; then
             printf '%s\n' "$response"
           elif grep -Eiq 'HTTP(/[^[:space:]]+)?[[:space:]]+409|409[[:space:]]+Conflict|status[^0-9]*409' <<< "$response"; then
