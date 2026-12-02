@@ -127,14 +127,14 @@
       ]
     },
     {
-      "id": "framework.native-host-core",
+      "id": "architecture.foundation-registry.v1",
       "status": "implemented",
-      "summary": "Bounded C17 extension registry with versioned typed manifests, deterministic dependency resolution, System Runtime capability checks, trusted lifecycle callbacks, rollback and state statistics. Built-in product profiles remain declarative contracts.",
+      "summary": "Native C17 catalog of 66 stable architecture concepts across nine layers, with exact lookup, bounded graph validation and deterministic dependency-first ordering.",
       "evidence": [
-        "include/reaper/framework.h",
-        "src/framework.c",
-        "tests/test_framework.c",
-        "docs/FRAMEWORK_CORE_V1.md"
+        "include/reaper/architecture.h",
+        "src/architecture.c",
+        "tests/test_architecture.c",
+        "docs/REAPER_ARCHITECTURE_FOUNDATION_66.md"
       ]
     }
   ],
@@ -245,7 +245,7 @@
     "Filesystem, process, network, clock, shell and native-library effects remain explicit or opt-in rather than ambient expression behavior.",
     "Native FFI executes in-process native code and must only load trusted ABI-compatible libraries.",
     "The native C17 implementation and self-hosting frontend remain partial; Python is the compatibility reference.",
-    "Native Framework Core accepts trusted in-process host callbacks only; it does not dynamically load libraries, execute untrusted packages, verify package signatures, or grant implicit operating-system privileges."
+    "The architecture foundation registry validates metadata and declared dependency graphs only; it does not load code, start runtimes, isolate containers or grant hardware privileges."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -253,6 +253,6 @@
     "Opt-in C ABI adapters and validated versioned JSON interchange.",
     "Native C17 frontend stages with Python reference behavior as the compatibility oracle.",
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
-    "Native C17 Framework Core with bounded manifests, capability-gated trusted callbacks, deterministic dependency order and lifecycle rollback."
+    "Stable architecture concept IDs, layer metadata and bounded dependency graph validation."
   ]
 }
