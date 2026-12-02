@@ -10,7 +10,7 @@ assert(agents["agent_registry_validate"](catalog)[0] == "OK", "canonical registr
 assert(agents["agent_get"](catalog, 1)[1][1] == "reaper-language", "Reaper profile identity mismatch")
 assert(agents["agent_get_by_slug"](catalog, "oplague-configuration")[1][4] == "oplague", "OPlague profile identity mismatch")
 assert(agents["agent_get"](catalog, 31)[0] == "ERR", "unknown profile ID was accepted")
-assert(not agents["agent_record_valid"]([1, "broken"],), "malformed profile record was accepted")
+assert(not agents["agent_record_valid"]([1, "broken"]), "malformed profile record was accepted")
 
 # 2. Deterministic profile routing, unique role IDs and governance closure.
 make request := ["ivhs.task-request.v1", "task-demo-001", "reaper", ["performance", "edge_cases", "cross_repo", "context"]]
