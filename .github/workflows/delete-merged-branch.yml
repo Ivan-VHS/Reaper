@@ -1,0 +1,50 @@
+name: Delete Merged Temporary Branch
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: delete-merged-branch-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  delete-merged-head:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete only merged temporary heads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${BASE_BRANCH}" != "main" || "${HEAD_REPOSITORY}" != "${GITHUB_REPOSITORY}" ]]; then
+            echo "Not a same-repository PR merged into main; nothing to delete."
+            exit 0
+          fi
+
+          case "${HEAD_BRANCH}" in
+            main|master|develop|development|staging|production|gh-pages)
+              echo "Permanent branch name is protected: ${HEAD_BRANCH}"
+              exit 0
+              ;;
+            backup/*|archive/*|release/*|maintenance/*|support/*|hotfix/*)
+              echo "Historical or operational branch is protected: ${HEAD_BRANCH}"
+              exit 0
+              ;;
+          esac
+
+          echo "Deleting merged temporary branch: ${HEAD_BRANCH}"
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${HEAD_BRANCH}"
