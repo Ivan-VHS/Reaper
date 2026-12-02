@@ -12,7 +12,7 @@ from .source_profile import (
     span_from_offsets,
 )
 from .token_catalog import token_is_reserved
-from .source import SourceBuffer, Span
+from .syntax_profiles import REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES, resolve_syntax_profile
 
 
 MAX_SOURCE_CHARS = 4_000_000
@@ -25,124 +25,9 @@ KEYWORDS = {
     "nothing", "and", "or", "not", "import", "export", "as",
 }
 
-# Ukrainian-only words are activated by the explicit Ukrainian source
-# profile. This avoids newly reserving short words such as "у" and "і" in
-# existing English/Russian source files.
-_UKRAINIAN_ONLY_ALIASES = frozenset({
-    "нехай", "змінна", "змінити", "функція", "повернути", "вивести",
-    "якщо", "інакше", "кожен", "у", "поки", "істина", "хиба",
-    "нічого", "і", "або", "імпорт", "експорт",
-})
-
-
-# Exact aliases map to canonical REAPER keyword spellings. These mappings are
-# deliberately table-driven: no stemming, transliteration, or fuzzy guessing.
-KEYWORD_ALIASES = {
-    # Russian / MOST profile
-    "пусть": "make",
-    "переменная": "vary",
-    "изменить": "change",
-    "функция": "craft",
-    "вернуть": "yield",
-    "вывести": "emit",
-    "если": "when",
-    "иначе": "otherwise",
-    "для": "each",
-    "в": "in",
-    "цикл": "loop",
-    "пока": "while",
-    "истина": "true",
-    "ложь": "false",
-    "ничего": "nothing",
-    "и": "and",
-    "или": "or",
-    "не": "not",
-    "импорт": "import",
-    "экспорт": "export",
-    "как": "as",
-    "маза": "maza",
-    "модуль": "module",
-    "публичный": "pub",
-    "процедура": "fn",
-    "структура": "struct",
-    "перечисление": "enum",
-    "типаж": "trait",
-    "реализация": "impl",
-    "тип": "type",
-    "константа": "const",
-    "связать": "let",
-    "изменяемый": "mut",
-    "возврат": "return",
-    "условие": "if",
-    "альтернатива": "else",
-    "выбор": "match",
-    "область": "region",
-    "сырой": "raw",
-    "арена": "arena",
-    "сигнал": "signal",
-    "асинхронно": "async",
-    "ожидать": "await",
-    "тест": "test",
-    "вычислить_при_сборке": "comptime",
-    "требует": "requires",
-    "гарантирует": "ensures",
-    "небезопасно": "unsafe",
-    "внешний": "extern",
-    "где": "where",
-    "уничтожить": "drop",
-    "для_каждого": "for",
-    "прервать": "break",
-    "продолжить": "continue",
-    "отложить": "defer",
-    "объявить": "make",
-    "создать": "make",
-    "присвоить": "change",
-    "перезаписать": "change",
-    "напечатать": "emit",
-    "показать": "emit",
-    "когда": "when",
-    "каждый": "each",
-    "среди": "in",
-    "повторять": "loop",
-    "верно": "true",
-    "неверно": "false",
-    "пусто": "nothing",
-    "либо": "or",
-    "подключить": "import",
-    "опубликовать": "export",
-    "под_именем": "as",
-    "пакет": "module",
-    "открытый": "pub",
-    "ритуал": "fn",
-    "каркас": "struct",
-    "вариант": "enum",
-    "контракт": "trait",
-    "воплощение": "impl",
-    "объявление_типа": "type",
-    "неизменная": "const",
-    "связка": "let",
-    "изменяемая": "mut",
-    "вернуть_из": "return",
-    "сопоставление": "match",
-    "контур": "region",
-    "необработанный": "raw",
-    "память_арены": "arena",
-    "сигнальный_поток": "signal",
-    "асинхронный": "async",
-    "дождаться": "await",
-    "испытание": "test",
-    "сборочно": "comptime",
-    "предусловие": "requires",
-    "постусловие": "ensures",
-    "опасный": "unsafe",
-    "внешний_модуль": "extern",
-    "ограничение": "where",
-    "освободить": "drop",
-    "для_каждого_элемента": "for",
-    "выйти_из_цикла": "break",
-    "следующий_элемент": "continue",
-    "отложенное_действие": "defer",
-}
+# Exact Russian spellings map to canonical REAPER keyword spellings.
+# "runtime" aliases are accepted by the 0.1 reference grammar; additional words
+# are reserved lexically for the evolving native grammar and do not imply parsing.
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,11 +72,10 @@ class Lexer:
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
     _ONE_CHAR = set("+-*/%<>(){}[],;")
 
-    def __init__(self, source: str, filename: str = "<memory>") -> None:
-        self.original_source = source
-        self.prepared: PreparedSource | None = None
+    def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
         self.source = source
         self.filename = filename
+        self.profile = resolve_syntax_profile(syntax, filename)
         self.index = 0
         self.byte_index = 0
         self.line = 1
@@ -371,10 +255,7 @@ class Lexer:
         while self._peek().isalnum() or self._peek() == "_":
             self._advance()
         value = self.source[start:self.index]
-        _mode, locale = self._profile_at(start)
-        canonical = KEYWORD_ALIASES.get(value)
-        if value in _UKRAINIAN_ONLY_ALIASES and locale != "uk":
-            canonical = None
+        canonical = self.profile.keyword_aliases.get(value)
         kind = canonical.upper() if canonical is not None else (
             value.upper() if value in KEYWORDS else "IDENT"
         )
@@ -431,10 +312,5 @@ class Lexer:
         )
 
 
-def tokenize(
-    source: str | SourceBuffer,
-    filename: str = "<memory>",
-    *,
-    keyword_aliases: dict[str, str] | None = None,
-) -> list[Token]:
-    return Lexer(source, filename, keyword_aliases=keyword_aliases).tokenize()
+def tokenize(source: str, filename: str = "<memory>", syntax: str | None = None) -> list[Token]:
+    return Lexer(source, filename, syntax).tokenize()

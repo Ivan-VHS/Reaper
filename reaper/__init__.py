@@ -75,8 +75,10 @@ from .token_catalog import (
 )
 from .thesis import ThesisLedger, ThesisLedgerError
 from .embedded import EmbeddedError, McuProfile, RegisterBank, build_project as build_embedded_project, init_project as init_embedded_project
-from .ventusample import ventusample_metrics, compare_ventusample_packs
-from .gpu_telemetry import normalize_oplage_gpu_snapshot, load_oplage_gpu_snapshot
+from .syntax_profiles import (
+    SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
+    get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
+)
 
 __version__ = "0.1.0"
 
@@ -110,7 +112,9 @@ __all__ = [
     "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
     "PytylikiBridge", "FfiError", "RuntimeDebugger", "DebugSnapshot",
     "DebuggerStopped", "EmbeddedError", "McuProfile", "RegisterBank",
-    "build_embedded_project", "init_embedded_project", "ventusample_metrics", "compare_ventusample_packs", "normalize_oplage_gpu_snapshot", "load_oplage_gpu_snapshot", "__version__",
+    "build_embedded_project", "init_embedded_project", "SyntaxProfile",
+    "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
+    "register_syntax_profile", "resolve_syntax_profile", "__version__",
 ]
 
 

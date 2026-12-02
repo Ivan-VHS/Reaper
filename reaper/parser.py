@@ -101,10 +101,7 @@ class Parser:
             return Node("maza", token, value=(specifier.value, alias.value))
         if self._match("IMPORT"):
             token = self._previous()
-            specifier = self._consume(
-                "STRING",
-                "expected a quoted .rpr path after 'import'",
-            )
+            specifier = self._consume("STRING", "expected a quoted Reaper module path after 'import'")
             alias = None
 
             if self._match("AS"):
@@ -661,22 +658,6 @@ class Parser:
         )
 
 
-def parse(
-    source: str | SourceBuffer,
-    filename: str = "<memory>",
-    *,
-    syntax_mode: str | None = None,
-) -> Node:
-    buffer = source if isinstance(source, SourceBuffer) else SourceBuffer.from_text(
-        source, filename
-    )
-    selection = route_source(buffer, filename, syntax_mode)
-    profile = selection.profile
-    aliases = KEYWORD_ALIASES if profile.localized_aliases else {}
-    tokens = tokenize(selection.source, filename, keyword_aliases=aliases)
-    return Parser(
-        tokens,
-        filename,
-        flow_arrows=profile.flow_arrows,
-        source_buffer=selection.source,
-    ).parse()
+def parse(source: str, filename: str = "<memory>", syntax: str | None = None) -> Node:
+    """Parse one source file through its selected surface syntax and shared AST."""
+    return Parser(tokenize(source, filename, syntax=syntax), filename).parse()
