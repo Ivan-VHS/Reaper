@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/toolchains.schema.json",
+  "title": "VHS toolchain catalog v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "policy",
+    "toolchains"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.toolchain-catalog.v1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "status",
+        "discovery",
+        "automatic_install",
+        "automatic_execution",
+        "version_probe",
+        "executable_trust",
+        "adapter_requirement",
+        "user_scope"
+      ],
+      "properties": {
+        "status": {
+          "const": "catalogue_only"
+        },
+        "discovery": {
+          "const": "read_only"
+        },
+        "automatic_install": {
+          "const": false
+        },
+        "automatic_execution": {
+          "const": false
+        },
+        "version_probe": {
+          "type": "string"
+        },
+        "executable_trust": {
+          "type": "string"
+        },
+        "adapter_requirement": {
+          "type": "string"
+        },
+        "user_scope": {
+          "const": "local_machine_only"
+        }
+      }
+    },
+    "toolchains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "language_id",
+          "kind",
+          "candidates",
+          "version_args",
+          "source_extensions",
+          "output_kinds",
+          "adapter_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "language_id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "compiler",
+              "interpreter",
+              "runtime",
+              "compiler_toolchain",
+              "database_engine"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "version_args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output_kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "adapter_id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
