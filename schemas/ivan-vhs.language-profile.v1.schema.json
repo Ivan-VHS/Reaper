@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/ivan-vhs.language-profile.v1.schema.json",
+  "title": "Ivan-VHS Language Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "contract_version", "project_id", "languages", "interfaces", "safety"],
+  "properties": {
+    "schema": { "const": "ivan-vhs.language-profile.v1" },
+    "contract_version": { "const": "1.0.0" },
+    "project_id": { "enum": ["reaper", "ventusample", "pytyliki", "oplague"] },
+    "languages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "display_name", "source_extensions", "domain", "maturity", "frontend", "semantic", "ir", "backends", "tooling", "execution", "ownership"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9.-]{0,63}$" },
+          "display_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "source_extensions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^\\.[a-z0-9]{1,12}$" }
+          },
+          "domain": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "maturity": { "enum": ["implemented", "partial", "specified_only", "bootstrap", "proposed"] },
+          "frontend": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lexer", "parser", "diagnostics"],
+            "properties": {
+              "lexer": { "$ref": "#/$defs/status" },
+              "parser": { "$ref": "#/$defs/status" },
+              "diagnostics": { "$ref": "#/$defs/status" }
+            }
+          },
+          "semantic": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["types", "effects", "modules"],
+            "properties": {
+              "types": { "$ref": "#/$defs/status" },
+              "effects": { "$ref": "#/$defs/status" },
+              "modules": { "$ref": "#/$defs/status" }
+            }
+          },
+          "ir": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "status", "source_spans"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "status": { "$ref": "#/$defs/status" },
+              "source_spans": { "enum": ["utf8-byte-half-open", "legacy-codepoint", "mixed", "not_applicable"] }
+            }
+          },
+          "backends": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "kind", "status"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$" },
+                "kind": { "enum": ["vm", "native", "offline-renderer", "static-manifest", "metadata", "none"] },
+                "status": { "$ref": "#/$defs/status" }
+              }
+            }
+          },
+          "tooling": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["cli", "ide", "debugger"],
+            "properties": {
+              "cli": { "$ref": "#/$defs/status" },
+              "ide": { "$ref": "#/$defs/status" },
+              "debugger": { "$ref": "#/$defs/status" }
+            }
+          },
+          "execution": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mode", "deterministic", "default_network", "default_file_access", "default_native_loading", "default_hardware_access"],
+            "properties": {
+              "mode": { "enum": ["general_purpose", "offline_audio", "native_system", "static_inspection", "declarative_build"] },
+              "deterministic": { "type": "boolean" },
+              "default_network": { "enum": ["denied", "explicit"] },
+              "default_file_access": { "enum": ["none", "declared_only", "explicit"] },
+              "default_native_loading": { "enum": ["denied", "explicit"] },
+              "default_hardware_access": { "enum": ["denied", "explicit"] }
+            }
+          },
+          "ownership": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 3, "maxLength": 160 }
+          }
+        }
+      }
+    },
+    "interfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "peer_project", "direction", "transport", "status", "contract"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{0,79}$" },
+          "peer_project": { "enum": ["reaper", "ventusample", "pytyliki", "oplague"] },
+          "direction": { "enum": ["import", "export", "bidirectional"] },
+          "transport": { "enum": ["json", "c-abi", "file", "source-metadata", "none"] },
+          "status": { "enum": ["implemented", "partial", "specified_only", "planned", "not_applicable", "bootstrap"] },
+          "contract": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "evidence": { "type": "string", "maxLength": 512 }
+        }
+      }
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dynamic_loading_denied_by_default", "driver_mutation_denied_by_default", "hardware_writes_denied_by_default", "network_denied_by_default", "untrusted_input_bounded"],
+      "properties": {
+        "dynamic_loading_denied_by_default": { "const": true },
+        "driver_mutation_denied_by_default": { "const": true },
+        "hardware_writes_denied_by_default": { "const": true },
+        "network_denied_by_default": { "const": true },
+        "untrusted_input_bounded": { "const": true }
+      }
+    }
+  },
+  "$defs": {
+    "status": { "enum": ["implemented", "partial", "specified_only", "missing", "not_applicable", "bootstrap", "proposed"] }
+  }
+}

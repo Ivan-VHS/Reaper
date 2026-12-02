@@ -1,0 +1,106 @@
+{
+  "schema": "ivan-vhs.language-profile.v1",
+  "contract_version": "1.0.0",
+  "project_id": "reaper",
+  "languages": [
+    {
+      "id": "reaper",
+      "display_name": "REAPER",
+      "source_extensions": [
+        ".rpr"
+      ],
+      "domain": "general-purpose systems language and bounded orchestration",
+      "maturity": "implemented",
+      "frontend": {
+        "lexer": "implemented",
+        "parser": "implemented",
+        "diagnostics": "implemented"
+      },
+      "semantic": {
+        "types": "partial",
+        "effects": "partial",
+        "modules": "partial"
+      },
+      "ir": {
+        "name": "reaper.ir.v1 plus separate VM/native lowering paths",
+        "status": "partial",
+        "source_spans": "legacy-codepoint"
+      },
+      "backends": [
+        {
+          "id": "reaper-bytecode-vm",
+          "kind": "vm",
+          "status": "implemented"
+        },
+        {
+          "id": "reaper-native-c17",
+          "kind": "native",
+          "status": "partial"
+        }
+      ],
+      "tooling": {
+        "cli": "implemented",
+        "ide": "partial",
+        "debugger": "partial"
+      },
+      "execution": {
+        "mode": "general_purpose",
+        "deterministic": false,
+        "default_network": "denied",
+        "default_file_access": "explicit",
+        "default_native_loading": "explicit",
+        "default_hardware_access": "explicit"
+      },
+      "ownership": [
+        ".rpr grammar and normative Semantic Core",
+        "source-level orchestration, application policy and compiler analysis",
+        "Reaper VM and native compiler contracts"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "reaper-import-pytyliki-cabi",
+      "peer_project": "pytyliki",
+      "direction": "import",
+      "transport": "c-abi",
+      "status": "implemented",
+      "contract": "pytyliki.c-abi.v1",
+      "evidence": "docs/REAPER_PYTYLIKI_MIGRATION_2026-11.md"
+    },
+    {
+      "id": "reaper-import-oplage-snapshot",
+      "peer_project": "oplague",
+      "direction": "import",
+      "transport": "json",
+      "status": "implemented",
+      "contract": "oplage.device-snapshot.v1",
+      "evidence": "tests/test_federation.py"
+    },
+    {
+      "id": "reaper-ventu-audio-graph",
+      "peer_project": "ventusample",
+      "direction": "import",
+      "transport": "json",
+      "status": "specified_only",
+      "contract": "ventu.quantum-audio-chain.v1",
+      "evidence": "docs/POLYGLOT_ADAPTER_FEDERATION_V1.md"
+    },
+    {
+      "id": "reaper-export-native-expression-oplage",
+      "peer_project": "oplague",
+      "direction": "export",
+      "transport": "c-abi",
+      "status": "implemented",
+      "contract": "reaper.native-expression.abi.v1",
+      "evidence": "docs/OPLAGE_GPU_TELEMETRY.md"
+    }
+  ],
+  "safety": {
+    "dynamic_loading_denied_by_default": true,
+    "driver_mutation_denied_by_default": true,
+    "hardware_writes_denied_by_default": true,
+    "network_denied_by_default": true,
+    "untrusted_input_bounded": true
+  }
+}
