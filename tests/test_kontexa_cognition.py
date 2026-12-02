@@ -57,6 +57,8 @@ class CognitionAnalysisTests(unittest.TestCase):
         self.assertEqual(len(normalize_editorial_decisions([row, row])), 1)
         with self.assertRaises(ValueError):
             normalize_editorial_decisions([{**row, "approved": False}])
+        with self.assertRaises(ValueError):
+            normalize_editorial_decisions([{key: value for key, value in row.items() if key != "approved"}])
 
     def test_counterfactual_schema_requires_exactly_four_distinct_strategies(self):
         rows = [

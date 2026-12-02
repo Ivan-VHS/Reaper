@@ -150,7 +150,7 @@ def analyze_cognition(text: str) -> dict[str, Any]:
     sections=_sections(text)
     outline=[{k:s[k] for k in ("id","label","start","end")} for s in sections]
     anchor=json.dumps(outline,ensure_ascii=False,sort_keys=True,separators=(",",":"))
-    sync=hashlib.sha256((anchor+"\0"+str(len(text))).encode()).hexdigest()
+    sync=hashlib.sha256((anchor+"\0"+text).encode("utf-8")).hexdigest()
     timeline=_timeline(sections); score=_prosody(text); tensions=_tensions(text)
     return {"schema":"kontexa.cognition.v1","sync_anchor":sync,"sections":outline,
         "meaning_timeline":timeline,"score_layer":score,"tension_map":tensions,
