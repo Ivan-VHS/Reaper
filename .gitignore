@@ -7,3 +7,18 @@ dist/
 build/
 .pytest_cache/
 .coverage
+
+# Local tooling and editor state
+# Local tooling and editor state
+node_modules/
+.cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+*.log
+*.tmp
+*.swp
+*.swo
+.DS_Store
+.vscode/
+.idea/
