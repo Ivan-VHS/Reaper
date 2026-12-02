@@ -1,6 +1,7 @@
 # Reaper Studio Experience application domain.
 import "../../frameworks/studio_experience.rpr" as design
 import "../../frameworks/studio_evolution.rpr" as evolution
+import "../../frameworks/studio_view_model.rpr" as view
 
 export craft product_count() {
     yield size(design["studio_product_profiles"]())
@@ -15,7 +16,15 @@ export craft evolution_stage_count() {
 }
 
 export craft contract_valid() {
-    yield design["studio_contract_valid"]()
+    yield design["studio_contract_valid"]() and view["studio_view_model_contract_valid"]()
+}
+
+export craft view_model_valid(product_id) {
+    yield view["studio_view_model_valid"](product_id)
+}
+
+export craft view_node_count(product_id) {
+    yield view["studio_view_model_node_count"](product_id)
 }
 
 export craft experience_report() {
@@ -26,6 +35,7 @@ export craft experience_report() {
         ["evolution_stages", evolution_stage_count()],
         ["spacing_scale", design["studio_spacing_scale"]()],
         ["host_boundaries", size(design["studio_host_boundaries"]())],
+        ["semantic_view_nodes", view["studio_view_model_node_count"]("reaper")],
         ["contract", "valid"],
         ["native_rendering", "host_adapter_required"],
         ["source_evolution", "review_gated"]

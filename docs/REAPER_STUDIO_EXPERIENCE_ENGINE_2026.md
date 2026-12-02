@@ -68,6 +68,12 @@ Motion is presentation-only. It must never enter parsing, language services, bui
 
 The profile preserves product ownership. Pytyliki keeps its Win32/C11 boundary; OPlague remains a read-only inspection workbench; VentuSample remains Qt Widgets with audio work off the UI thread; Kaskad remains a mathematical profile inside Reaper; DAK remains a host-native shell, not a claim that the kernel compositor exists.
 
+## Declarative component tree
+
+The Studio shell is represented by an executable Reaper view-model module. Each node records its stable ID, parent, component role, shell region, accessible name, action identifier, initial state and focus order. The model validator rejects duplicate IDs, unknown regions, missing parents, invalid focus order and unknown product profiles. It generates eleven semantic nodes for each of the six product profiles.
+
+This is the programmatic view contract the native renderer will consume. It is not a pixel renderer; input delivery, window creation, native painting and accessibility-tree export remain host responsibilities.
+
 ## Evidence and graph truth
 
 Graph edge records use the positional shape:
@@ -92,14 +98,16 @@ The learning record is accepted only with an evidence reference, a regression-te
 
 ## Reaper source API
 
-The main API is exposed by the two Reaper framework modules:
+The main API is exposed by three Reaper framework modules:
 
 - studio_product_profiles(), studio_product_profile(id)
+- studio_shell_nodes(product_id), studio_view_model_valid(product_id), studio_view_model_contract_valid()
 - studio_layout_regions(), studio_theme_tokens(), studio_spacing_scale()
 - studio_keyboard_contract(), studio_responsive_profiles(), studio_motion_contract()
 - studio_contract_valid(), studio_graph_edge_valid(edge)
 - studio_local_effects_check(effects, imports), studio_rollback_check(migration, rollback, fixtures)
-- studio_proposal_valid(proposal), studio_evolution_transition(...)
+- studio_proposal_create(...), studio_proposal_valid(proposal), studio_proposal_advance(...)
+- studio_evolution_transition(...)
 - studio_promotion_gate(...), studio_learning_record_valid(record)
 
 Run the application and its deterministic checks from the repository root:

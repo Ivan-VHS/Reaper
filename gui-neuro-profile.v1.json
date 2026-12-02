@@ -59,7 +59,8 @@
     "docs/",
     "applications/studio_experience/",
     "frameworks/studio_experience.rpr",
-    "frameworks/studio_evolution.rpr"
+    "frameworks/studio_evolution.rpr",
+    "frameworks/studio_view_model.rpr"
   ],
   "protected_write_paths": [
     "src/lexer.c",
@@ -75,7 +76,8 @@
     "Reaper source and examples validation",
     "Visual canon and contrast validation",
     "DABI64 layout and frame validation for ABI changes",
-    "Reaper-native Studio contract and evolution smoke suite"
+    "Reaper-native Studio contract and evolution smoke suite",
+    "Reaper semantic shell view-model validation"
   ],
   "success_metrics": [
     "finite and bounded animation state",

@@ -17,7 +17,8 @@
     "keyboard, responsive, accessibility and motion contracts",
     "graph provenance and truthful evidence-state validation",
     "local-only effect checks through the existing Reaper system module",
-    "proposal, regression, rollback and human-review gates"
+    "proposal, regression, rollback and human-review gates",
+    "validated Reaper declarative component tree for the nine-region shell"
   ],
   "pending": [
     "Reaper source-level DABI64 desktop service bindings",

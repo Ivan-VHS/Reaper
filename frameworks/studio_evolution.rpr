@@ -80,8 +80,9 @@ export craft studio_test_list_valid(test_ids) {
 }
 
 # Proposal row:
-# [id, scope, problem, evidence_ref, changed_paths, acceptance_tests,
+# [id, scope, problem, evidence_refs, changed_paths, acceptance_tests,
 #  rollback_ref, base_revision, stage, reviewer_ref, external_data_approved].
+# Evidence references accumulate at each state transition.
 export craft studio_proposal_valid(proposal) {
     when kind(proposal) != "list" or size(proposal) != 11 {
         yield false
@@ -90,7 +91,7 @@ export craft studio_proposal_valid(proposal) {
     when not experience["studio_text_present"](proposal[0]) or not experience["studio_text_present"](proposal[1]) or not experience["studio_text_present"](proposal[2]) {
         yield false
     }
-    when not experience["studio_text_present"](proposal[3]) or not experience["studio_text_present"](proposal[6]) or not experience["studio_text_present"](proposal[7]) {
+    when not studio_test_list_valid(proposal[3]) or not experience["studio_text_present"](proposal[6]) or not experience["studio_text_present"](proposal[7]) {
         yield false
     }
     when not studio_path_list_valid(proposal[4]) or not studio_test_list_valid(proposal[5]) {
@@ -110,6 +111,71 @@ export craft studio_proposal_valid(proposal) {
         }
     }
     yield true
+}
+
+export craft studio_proposal_create(proposal_id, scope, problem, evidence_ref, changed_paths, acceptance_tests, rollback_ref, base_revision) {
+    when not experience["studio_text_present"](evidence_ref) {
+        yield nothing
+    }
+    make proposal := [
+        proposal_id,
+        scope,
+        problem,
+        [evidence_ref],
+        changed_paths,
+        acceptance_tests,
+        rollback_ref,
+        base_revision,
+        "observed",
+        "",
+        false
+    ]
+    when studio_proposal_valid(proposal) {
+        yield proposal
+    }
+    yield nothing
+}
+
+export craft studio_proposal_advance(proposal, event, evidence_ref, reviewer_ref) {
+    when not studio_proposal_valid(proposal) {
+        yield nothing
+    }
+    when not experience["studio_text_present"](evidence_ref) {
+        yield nothing
+    }
+
+    make next_stage := studio_evolution_transition(
+        proposal[8],
+        event,
+        evidence_ref,
+        reviewer_ref
+    )
+    when next_stage == "rejected" {
+        yield nothing
+    }
+
+    vary next_reviewer := proposal[9]
+    when experience["studio_text_present"](reviewer_ref) {
+        change next_reviewer := reviewer_ref
+    }
+
+    make candidate := [
+        proposal[0],
+        proposal[1],
+        proposal[2],
+        push(proposal[3], evidence_ref),
+        proposal[4],
+        proposal[5],
+        proposal[6],
+        proposal[7],
+        next_stage,
+        next_reviewer,
+        proposal[10]
+    ]
+    when studio_proposal_valid(candidate) {
+        yield candidate
+    }
+    yield nothing
 }
 
 # Every transition requires evidence. Review and promotion preparation also

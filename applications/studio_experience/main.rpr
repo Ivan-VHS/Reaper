@@ -7,6 +7,7 @@ emit "REAPER STUDIO EXPERIENCE 2026"
 emit "Executable design contract: " ++ text(studio["contract_valid"]())
 emit "Product experience profiles: " ++ text(studio["product_count"]())
 emit "Shared shell regions: " ++ text(studio["region_count"]())
+emit "Semantic shell nodes: " ++ text(studio["view_node_count"]("reaper"))
 emit "Governed evolution stages: " ++ text(studio["evolution_stage_count"]())
 emit "Native rendering: host adapter required; no false UI success state"
 emit "Source evolution: evidence, regression tests, rollback and human review"

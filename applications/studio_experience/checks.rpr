@@ -29,7 +29,7 @@ make valid_proposal := [
     "ui.motion.budget",
     "Reaper Studio",
     "Pane transition must stay within the documented motion budget",
-    "evidence:measurement-01",
+    ["evidence:measurement-01"],
     ["frameworks/studio_experience.rpr", "frameworks/studio_evolution.rpr"],
     ["studio.experience.contract", "studio.motion.budget", "studio.evolution.gates"],
     "rollback:base-revision",
@@ -44,7 +44,7 @@ make protected_proposal := [
     "compiler-rewrite",
     "Reaper compiler",
     "Candidate compiler change",
-    "evidence:proposal-02",
+    ["evidence:proposal-02"],
     ["selfhost/parser.rpr"],
     ["compiler.regression"],
     "rollback:base-revision",
@@ -59,7 +59,7 @@ make external_proposal := [
     "external-ai",
     "Reaper Studio",
     "Unreviewed external transfer",
-    "evidence:proposal-03",
+    ["evidence:proposal-03"],
     ["docs/REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md"],
     ["studio.privacy"],
     "rollback:base-revision",
@@ -90,5 +90,40 @@ assert(local_effects["ok"], "explicit local read effects may pass local-only val
 
 make network_effects := studio["local_effects_check"](["network.outbound"], [])
 assert(not network_effects["ok"], "local-only validation must reject outbound network effects")
+
+
+
+# The view model is a validated semantic component tree, ready for a native host.
+assert(studio["view_model_valid"]("reaper"), "Reaper Studio view model must be valid")
+assert(studio["view_model_valid"]("pytyliki"), "Pytyliki view model must be valid")
+assert(studio["view_model_valid"]("oplague"), "OPlague view model must be valid")
+assert(studio["view_model_valid"]("ventusample"), "VentuSample view model must be valid")
+assert(studio["view_model_valid"]("kaskad"), "Kaskad view model must be valid")
+assert(studio["view_model_valid"]("dak"), "DAK view model must be valid")
+assert(not studio["view_model_valid"]("unknown"), "unknown product must not get a fabricated view model")
+assert(studio["view_node_count"]("reaper") == 11, "shell tree must expose all eleven semantic nodes")
+
+# Proposals retain every stage's evidence rather than replacing the previous reference.
+make created_proposal := evolution["studio_proposal_create"](
+    "studio.shell.focus",
+    "Reaper Studio",
+    "Validate focus order across the semantic shell tree",
+    "evidence:observation-01",
+    ["frameworks/studio_view_model.rpr"],
+    ["studio.view-model", "studio.focus-order"],
+    "rollback:base-revision",
+    "revision:main-head"
+)
+assert(evolution["studio_proposal_valid"](created_proposal), "Reaper must create a bounded proposal from observed evidence")
+
+make measured_proposal := evolution["studio_proposal_advance"](created_proposal, "measure", "evidence:measurement-01", "")
+make diagnosed_proposal := evolution["studio_proposal_advance"](measured_proposal, "diagnose", "evidence:diagnosis-01", "")
+make planned_proposal := evolution["studio_proposal_advance"](diagnosed_proposal, "plan", "evidence:acceptance-01", "")
+make implemented_proposal := evolution["studio_proposal_advance"](planned_proposal, "implement", "evidence:branch-01", "")
+make verified_proposal := evolution["studio_proposal_advance"](implemented_proposal, "verify", "evidence:ci-01", "")
+make reviewed_proposal := evolution["studio_proposal_advance"](verified_proposal, "review", "evidence:review-01", "review:maintainer-01")
+make promotion_proposal := evolution["studio_proposal_advance"](reviewed_proposal, "prepare_promotion", "evidence:promotion-check-01", "review:maintainer-01")
+assert(promotion_proposal[8] == "promotion_ready", "proposal must progress only through the full evidence-gated lifecycle")
+assert(size(promotion_proposal[3]) == 8, "proposal must retain evidence from all eight lifecycle records")
 
 emit "REAPER_STUDIO_EXPERIENCE_OK"

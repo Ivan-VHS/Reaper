@@ -7,6 +7,7 @@ on:
       - "reaper/**"
       - "frameworks/studio_experience.rpr"
       - "frameworks/studio_evolution.rpr"
+      - "frameworks/studio_view_model.rpr"
       - "applications/studio_experience/**"
       - "src/dabi64_desktop.c"
       - "include/reaper/dabi64_desktop.h"

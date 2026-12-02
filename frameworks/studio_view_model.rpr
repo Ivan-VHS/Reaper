@@ -1,0 +1,97 @@
+# Reaper declarative Studio shell view model v1.
+# This module creates and validates a semantic component tree; it does not draw pixels.
+import "studio_experience.rpr" as experience
+
+export make STUDIO_VIEW_MODEL_SCHEMA := "reaper.studio-view-model.v1"
+export make STUDIO_VIEW_MODEL_VERSION := 1
+
+# Node row:
+# [id, parent_id, component, region, accessible_name, action, state, focus_order].
+export craft studio_shell_nodes(product_id) {
+    make profile := experience["studio_product_profile"](product_id)
+    when profile == nothing {
+        yield nothing
+    }
+
+    yield [
+        ["studio.root", "", "studio_shell", "shell", profile[1], "", "visible", 0],
+        ["studio.rail", "studio.root", "navigation_rail", "global_rail", "Global navigation", "", "visible", 1],
+        ["studio.sidebar", "studio.root", "workspace_sidebar", "workspace_sidebar", "Workspace navigation", "Ctrl+B", "visible", 2],
+        ["studio.header", "studio.root", "command_header", "command_header", "Command and scope", "Ctrl+K", "visible", 3],
+        ["studio.command_palette", "studio.header", "command_palette", "command_header", "Command palette", "Ctrl+K", "closed", 4],
+        ["studio.toolbar", "studio.root", "context_toolbar", "context_toolbar", "Context actions", "", "visible", 5],
+        ["studio.primary", "studio.root", "primary_surface", "section_primary", profile[5], "", "visible", 6],
+        ["studio.inspector", "studio.root", "context_inspector", "section_inspector", profile[6], "", "visible", 7],
+        ["studio.graph", "studio.root", "relation_graph", "graph_mode", profile[7], "Ctrl+Shift+G", "available", 8],
+        ["studio.drawer", "studio.root", "output_drawer", "bottom_drawer", "Output and diagnostics", "Ctrl+J", "collapsed", 9],
+        ["studio.status", "studio.root", "status_bar", "status_bar", "Status and measurements", "", "visible", 0]
+    ]
+}
+
+export craft studio_view_model_valid(product_id) {
+    make profile := experience["studio_product_profile"](product_id)
+    when profile == nothing {
+        yield false
+    }
+
+    make nodes := studio_shell_nodes(product_id)
+    when kind(nodes) != "list" or size(nodes) != 11 {
+        yield false
+    }
+    when nodes[0][0] != "studio.root" or nodes[0][1] != "" or nodes[0][3] != "shell" {
+        yield false
+    }
+
+    vary permitted_regions := ["shell"]
+    each region in experience["studio_layout_regions"]() {
+        change permitted_regions := push(permitted_regions, region[0])
+    }
+
+    vary seen_ids := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 8 {
+            yield false
+        }
+        when not experience["studio_text_present"](node[0]) or not experience["studio_text_present"](node[2]) or not experience["studio_text_present"](node[3]) or not experience["studio_text_present"](node[4]) or not experience["studio_text_present"](node[6]) {
+            yield false
+        }
+        when contains(seen_ids, node[0]) {
+            yield false
+        }
+        when node[1] != "" and not contains(seen_ids, node[1]) {
+            yield false
+        }
+        when not contains(permitted_regions, node[3]) {
+            yield false
+        }
+        when kind(node[7]) != "number" or node[7] < 0 or node[7] % 1 != 0 {
+            yield false
+        }
+        change seen_ids := push(seen_ids, node[0])
+    }
+    yield true
+}
+
+export craft studio_view_model_node_count(product_id) {
+    make nodes := studio_shell_nodes(product_id)
+    when kind(nodes) != "list" {
+        yield 0
+    }
+    yield size(nodes)
+}
+
+export craft studio_view_model_contract_valid() {
+    when STUDIO_VIEW_MODEL_VERSION != 1 {
+        yield false
+    }
+    make profiles := experience["studio_product_profiles"]()
+    when size(profiles) != 6 {
+        yield false
+    }
+    each profile in profiles {
+        when not studio_view_model_valid(profile[0]) {
+            yield false
+        }
+    }
+    yield true
+}
