@@ -43,4 +43,8 @@ When principles conflict, use this order: correctness and safety → public cont
 
 ## Shared report format
 
-Do not commit secrets or untrusted native libraries. Treat DAP launches and explicitly enabled FFI as execution of trusted local code. See [SECURITY.md](SECURITY.md).
+To wrap an existing JSON result in the common report metadata contract, run python tools/report_envelope.py --tool reaper --version VERSION < result.json. Keep the tool-specific result unchanged. Tests live in tests/test_report_envelope.py.
+
+## Independent approval
+
+All non-trivial changes follow the [PNO independent approval protocol](docs/INDEPENDENT_APPROVAL_PROTOCOL.md). Automated CI success is not independent approval. Reviews count only when they attest the exact current head SHA, declare conflicts and identify concrete evidence. Reaper changes affecting language semantics, parser/lowering, canonical IR/Span, VM/bytecode, native backend, ABI/DABI, borrow/regions or MMIO/DMA/IRQ contracts use the high-assurance path in the PNO policy.
