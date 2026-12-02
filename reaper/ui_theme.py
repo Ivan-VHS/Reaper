@@ -218,6 +218,9 @@ def palette_for(mode: str = "system", *, system_dark: bool | None = None) -> dic
     if requested not in PALETTES:
         raise ValueError("Theme must be 'system', 'light', 'dark', 'dawn', 'sunset' or 'night'")
     result = dict(PALETTES[requested])
+    issues = palette_contrast_issues(result)
+    if issues:
+        raise ValueError("Theme palette fails Stage 0.1 UI/UX contrast contract: " + "; ".join(issues))
     result.update({
         "mode": requested, "page": result["bg"], "surface_alt": result["elevated"],
         "text": result["fg"], "accent": result["brand"], "accent_hover": result["brand_hover"],
