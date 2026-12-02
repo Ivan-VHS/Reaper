@@ -62,7 +62,18 @@ axiom_scale(value, factor, output_unit, value_id, provenance) applies:
 
 The output unit is explicit. A zero scale produces a degenerate family. Parent identity is retained in the result.
 
-### 2.4. Interval evidence
+### 2.4. Independent product moments
+
+axiom_multiply requires explicit independence and finite means/variances. It computes the first two moments only:
+
+\[
+\mathbb E[XY]=\mu_X\mu_Y,\qquad
+\operatorname{Var}(XY)=\sigma_X^2\sigma_Y^2+\sigma_X^2\mu_Y^2+\sigma_Y^2\mu_X^2.
+\]
+
+It returns moment_only because the product law is not determined by these moments and need not be normal. A dependent product is rejected until a joint-distribution contract exists.
+
+### 2.5. Interval evidence
 
 An interval is a nine-slot list:
 
@@ -106,6 +117,7 @@ axiom_precision_decision accepts dimensionless/normalized error values and retur
 | axiom_value | Construct a value or return nothing |
 | axiom_add | Covariance-aware sum moments and parent lineage |
 | axiom_scale | Affine scaling of moments with new provenance |
+| axiom_multiply | Independent product moments; result shape remains moment_only |
 | axiom_interval_valid | Validate typed, unit-bearing interval evidence |
 | axiom_interval | Construct interval evidence or return nothing |
 | axiom_interval_contains | Check scalar membership with unit equality |

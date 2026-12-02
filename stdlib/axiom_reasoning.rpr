@@ -84,6 +84,22 @@ export craft axiom_scale(value, factor, output_unit, value_id, provenance) {
     yield axiom_value(value_id, family, value[3] * factor, value[4] * factor * factor, output_unit, provenance, "derived", parents, parameters)
 }
 
+# Product moments are supported only for explicitly independent inputs.
+# The output family is moment_only: moments do not determine the product law.
+export craft axiom_multiply(left, right, dependence, output_unit, value_id, provenance) {
+    when not axiom_value_valid(left) or not axiom_value_valid(right) { yield nothing }
+    when kind(left[3]) != "number" or kind(right[3]) != "number" { yield nothing }
+    when kind(left[4]) != "number" or kind(right[4]) != "number" { yield nothing }
+    when dependence != "independent" { yield nothing }
+    when kind(output_unit) != "text" or size(output_unit) == 0 { yield nothing }
+    make mean := left[3] * right[3]
+    make variance := left[4] * right[4] + left[4] * right[3] * right[3] + right[4] * left[3] * left[3]
+    when variance < 0 { yield nothing }
+    make parents := [left[1], right[1]]
+    make parameters := ["independence-assumed", left[2], right[2]]
+    yield axiom_value(value_id, "moment_only", mean, variance, output_unit, provenance, "derived", parents, parameters)
+}
+
 # Interval = [schema, lower, upper, level, kind, method, unit, source_id, source_revision].
 # Statistical kinds require 0 < level < 1; deterministic bounds require level = 0.
 export craft axiom_interval_valid(interval) {
