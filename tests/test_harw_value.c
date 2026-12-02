@@ -352,6 +352,77 @@ static void dictionary_resolution_test(void)
     reaper_harw_dictionary_free(&dictionary);
 }
 
+static void schema_validation_and_evolution_test(void)
+{
+    ReaperHarwSchema v1;
+    ReaperHarwSchema v2;
+    ReaperHarwSchema breaking;
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+
+    assert(reaper_harw_schema_init(
+        &v1, "cpu.sample", 10u, 1u, 1u, 0, &error));
+    assert(reaper_harw_schema_add_field(
+        &v1, "cpu", 3u, REAPER_HARW_VALUE_TYPED,
+        "f64", 3u, 1, &error));
+    assert(reaper_harw_schema_add_field(
+        &v1, "state", 5u, REAPER_HARW_VALUE_STRING,
+        NULL, 0u, 0, &error));
+    assert(!reaper_harw_schema_add_field(
+        &v1, "cpu", 3u, REAPER_HARW_VALUE_NUMBER,
+        NULL, 0u, 0, &error));
+
+    static const char valid[] = "{cpu:f64(0.75),state:\"ready\"}";
+    assert(parse_value(valid, &value, &error));
+    assert(reaper_harw_schema_validate(&value, &v1, &error));
+    reaper_harw_value_free(&value);
+
+    static const char missing[] = "{state:\"ready\"}";
+    assert(parse_value(missing, &value, &error));
+    assert(!reaper_harw_schema_validate(&value, &v1, &error));
+    reaper_harw_value_free(&value);
+
+    static const char wrong_type[] = "{cpu:0.75}";
+    assert(parse_value(wrong_type, &value, &error));
+    assert(!reaper_harw_schema_validate(&value, &v1, &error));
+    reaper_harw_value_free(&value);
+
+    static const char unknown[] = "{cpu:f64(0.75),state:\"ready\",extra:true}";
+    assert(parse_value(unknown, &value, &error));
+    assert(!reaper_harw_schema_validate(&value, &v1, &error));
+    reaper_harw_value_free(&value);
+
+    assert(reaper_harw_schema_init(
+        &v2, "cpu.sample", 10u, 2u, 2u, 0, &error));
+    assert(reaper_harw_schema_add_field(
+        &v2, "cpu", 3u, REAPER_HARW_VALUE_TYPED,
+        "f64", 3u, 1, &error));
+    assert(reaper_harw_schema_add_field(
+        &v2, "state", 5u, REAPER_HARW_VALUE_STRING,
+        NULL, 0u, 0, &error));
+    assert(reaper_harw_schema_add_field(
+        &v2, "firmware", 8u, REAPER_HARW_VALUE_STRING,
+        NULL, 0u, 0, &error));
+    assert(reaper_harw_schema_can_evolve(&v1, &v2, &error));
+
+    assert(reaper_harw_schema_init(
+        &breaking, "cpu.sample", 10u, 3u, 3u, 0, &error));
+    assert(reaper_harw_schema_add_field(
+        &breaking, "cpu", 3u, REAPER_HARW_VALUE_TYPED,
+        "f64", 3u, 1, &error));
+    assert(reaper_harw_schema_add_field(
+        &breaking, "state", 5u, REAPER_HARW_VALUE_STRING,
+        NULL, 0u, 0, &error));
+    assert(reaper_harw_schema_add_field(
+        &breaking, "serial", 6u, REAPER_HARW_VALUE_STRING,
+        NULL, 0u, 1, &error));
+    assert(!reaper_harw_schema_can_evolve(&v2, &breaking, &error));
+
+    reaper_harw_schema_free(&breaking);
+    reaper_harw_schema_free(&v2);
+    reaper_harw_schema_free(&v1);
+}
+
 int main(void)
 {
     json_base_value_test();
@@ -364,6 +435,7 @@ int main(void)
     resource_and_utf8_limits_test();
     strict_json_grammar_test();
     dictionary_resolution_test();
-    puts("native HARW value tests: 10 groups passed");
+    schema_validation_and_evolution_test();
+    puts("native HARW value tests: 11 groups passed");
     return 0;
 }
