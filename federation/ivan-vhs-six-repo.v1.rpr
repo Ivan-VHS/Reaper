@@ -117,6 +117,76 @@ craft status_distribution_is_valid() {
         and count_status("not_applicable") == 15
 }
 
+# Maturity describes evidence strength, not just an interface label.
+# A source pin is not an integration; an absent edge must be explicitly n/a.
+craft link_maturity_is_valid(transport, interface_id, maturity) {
+    when kind(transport) != "text" or kind(interface_id) != "text" or kind(maturity) != "text" {
+        yield false
+    }
+    when maturity == "not_applicable" {
+        yield transport == "none" and interface_id == "not-applicable.v1"
+    }
+    when maturity == "source_pinned_only" {
+        yield transport == "git-submodule-pin" and interface_id != "not-applicable.v1"
+    }
+    when maturity == "implemented" or maturity == "partial" or maturity == "specified_only" or maturity == "planned" {
+        yield transport != "none"
+            and transport != "git-submodule-pin"
+            and interface_id != "not-applicable.v1"
+    }
+    yield false
+}
+
+# Kaskad participates through mathematical artifacts only.
+# No runtime, native ABI, device or build dependency may be introduced.
+craft kaskad_link_is_valid(source_id, target_id, transport, interface_id, maturity) {
+    when source_id != "kaskad" and target_id != "kaskad" {
+        yield true
+    }
+    when transport == "none" {
+        yield interface_id == "not-applicable.v1" and maturity == "not_applicable"
+    }
+    when transport != "mathematical-artifact" {
+        yield false
+    }
+    when source_id != "kaskad" and source_id != "reaper" {
+        yield false
+    }
+    when target_id != "kaskad" and target_id != "reaper" {
+        yield false
+    }
+    when interface_id != "kaskad.reaper.math-evidence.v1" and interface_id != "reaper.kaskad.math-input.v1" {
+        yield false
+    }
+    yield maturity == "planned" or maturity == "specified_only" or maturity == "partial" or maturity == "implemented"
+}
+
+craft peer_links_are_valid() {
+    vary valid := true
+    each link in peer_links {
+        when link_maturity_is_valid(link[2], link[3], link[4]) == false {
+            change valid := false
+        }
+        when kaskad_link_is_valid(link[0], link[1], link[2], link[3], link[4]) == false {
+            change valid := false
+        }
+    }
+    yield valid
+}
+
+make positive_contract_cases_are_valid :=
+    link_maturity_is_valid("native-ffi", "pytyliki.c-abi.v1", "implemented")
+    and link_maturity_is_valid("git-submodule-pin", "pytyliki.source-pin.v1", "source_pinned_only")
+    and link_maturity_is_valid("none", "not-applicable.v1", "not_applicable")
+    and kaskad_link_is_valid("kaskad", "reaper", "mathematical-artifact", "kaskad.reaper.math-evidence.v1", "planned")
+    and kaskad_link_is_valid("reaper", "kaskad", "mathematical-artifact", "reaper.kaskad.math-input.v1", "planned")
+
+make negative_contract_cases_are_rejected :=
+    not link_maturity_is_valid("native-ffi", "pytyliki.c-abi.v1", "source_pinned_only")
+    and not link_maturity_is_valid("none", "not-applicable.v1", "implemented")
+    and not kaskad_link_is_valid("kaskad", "pytyliki", "native-ffi", "pytyliki.c-abi.v1", "planned")
+    and not kaskad_link_is_valid("kaskad", "dak", "bounded-json", "kaskad.dak.runtime.v1", "planned")
+
 # A release is ready only when every independent gate is true.
 craft release_is_ready(ci_passed, contracts_passed, build_passed, cross_repo_passed, security_passed, provenance_passed, review_approved, branch_protected) {
     yield ci_passed
@@ -131,6 +201,9 @@ craft release_is_ready(ci_passed, contracts_passed, build_passed, cross_repo_pas
 
 make federation_is_valid := matrix_is_complete()
     and status_distribution_is_valid()
+    and peer_links_are_valid()
+    and positive_contract_cases_are_valid
+    and negative_contract_cases_are_rejected
     and count_items(release_gates) == 10
 
 when federation_is_valid {
