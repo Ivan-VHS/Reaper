@@ -43,4 +43,25 @@ The Repository OS integration is a Reaper-owned semantic layer over versioned re
 - **Verification:** deterministic architecture ordering, contract/evidence validation, artifact provenance references, snapshot ancestry, lifecycle transitions and automatic approval policy gates.
 - **Ownership:** Pytyliki supplies bounded local repository inventory and evidence collection; DAK owns package storage, channels, publication, installation, updates and recovery execution.
 
-The Reaper-native validator is at `selfhost/repository_os.rpr`; its machine contract is `language/repository_os.v1.json`. This increment is **partial**: it validates supplied records and plans. It does not crawl Git or filesystems, cryptographically verify signatures, persist immutable snapshots, publish packages, mutate repositories or execute recovery. See [Repository OS Integration v1](REAPER_REPOSITORY_OS_V1.md).
+## Backend foundations v1
+
+The executable Reaper module `backend/foundations.rpr` owns the canonical registry for twelve backend foundations: `memory.arena`, `memory.lifetime`, `target.simd`, `hardware.interrupt`, `hardware.dma`, `hardware.mmio`, `abi.dabi64`, `execution.replay`, `format.write_into`, `target.dispatch`, `runtime.panic` and `security.capability`. It validates stable IDs, contract/mechanism ownership, maturity states, effects, dependency references and deterministic dependency order.
+
+Reaper owns the language-facing contracts and validation. Pytyliki owns target-specific native mechanisms for SIMD, interrupts and DMA; privileged device access and authority issuance remain with trusted platform adapters. Existing arena, MMIO, DABI64 and host-capability implementations are reused rather than duplicated. Registry entries do not imply completed compiler bindings, physical hardware access or backend parity. See [Backend Foundations v1](REAPER_BACKEND_FOUNDATIONS_V1.md).
+
+
+
+## Native division bootstrap module
+
+The checked Euclidean-division and balanced-partition helpers are isolated in
+`modules/division/` and built as `reaper_division` (C17). The module has no
+compiler, runtime, parser or host-adapter dependency. The native bootstrap
+aggregate `reaper_core` retains a public transitive link for compatibility,
+while `tests/test_division.c` links directly to the module. This extraction
+changes build ownership only; it does not define language semantics or claim
+feature parity for the canonical `.rpr` implementation.
+
+
+## AXIOM computational reasoning v1
+
+The Reaper-native bounded record and decision functions live in `stdlib/axiom_reasoning.rpr`. They provide covariance-aware moment propagation, typed interval evidence, finite constraint evaluation, Pareto filtering, drift-candidate screening and precision-tier decisions. They do not claim Monte-Carlo, a general nonlinear solver, live telemetry or GUI parity; see [AXIOM Computational Runtime v1](AXIOM_COMPUTATIONAL_RUNTIME_V1.md).
