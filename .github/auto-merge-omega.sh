@@ -4,13 +4,13 @@ set -euo pipefail
 REPOSITORY="$GITHUB_REPOSITORY"
 POLICY_FILE=".github/auto-merge-omega-policy.v1.json"
 BASE_BRANCH="main"
+PR_NUMBER_FILTER="${PR_NUMBER_FILTER:-}"
 
 jq -e '
   .schema_version == 1 and
   .base_branch == "main" and
   .merge_method == "squash" and
-  .require_copilot_approval == true and
-  .require_human_approval == false and
+  (.require_human_approval == true or .require_copilot_approval == true) and
   .require_current_head_approval == true and
   .require_resolved_review_threads == true and
   (.required_workflows | type == "array" and length > 0)
@@ -88,7 +88,13 @@ while IFS= read -r encoded_pr; do
   IS_DRAFT="$(jq -r '.draft // true' <<< "$pr")"
   AUTO_MERGE_ENABLED="$(jq -r 'if .auto_merge == null then "false" else "true" end' <<< "$pr")"
 
-  if [[ "$BASE_REF" != "$BASE_BRANCH" || "$IS_DRAFT" != "false" ]]; then continue; fi
+  if [[ -n "$PR_NUMBER_FILTER" && "$PR_NUMBER" != "$PR_NUMBER_FILTER" ]]; then continue; fi
+  if [[ "$BASE_REF" != "$BASE_BRANCH" ]]; then continue; fi
+  if [[ "$IS_DRAFT" != "false" ]]; then
+    block_pr "draft PRs are never eligible for auto-merge"
+    blocked_count=$((blocked_count + 1))
+    continue
+  fi
   if [[ "$HEAD_REPO" != "$REPOSITORY" || -z "$HEAD_SHA" ]]; then
     block_pr "fork-origin PRs are excluded from privileged automation"
     blocked_count=$((blocked_count + 1))
@@ -193,7 +199,7 @@ while IFS= read -r encoded_pr; do
   reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   current_review_state="$(review_state "$reviews" "$PR_AUTHOR" "$HEAD_SHA")"
   if [[ "$current_review_state" != "approved" ]]; then
-    block_pr "a Copilot APPROVED review on the exact current head is required; state=$current_review_state"
+    block_pr "an independent non-author APPROVED review on the exact current head is required; state=$current_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
@@ -237,7 +243,7 @@ while IFS= read -r encoded_pr; do
   final_reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   final_review_state="$(review_state "$final_reviews" "$PR_AUTHOR" "$HEAD_SHA")"
   if [[ "$final_review_state" != "approved" ]]; then
-    block_pr "the final Copilot-approval recheck failed: $final_review_state"
+    block_pr "the final independent-review recheck failed: $final_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
