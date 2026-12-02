@@ -118,6 +118,18 @@ class ResonanceContractTests(unittest.TestCase):
         self.assertEqual(report.status, "complete")
         self.assertTrue(translated)
 
+    def test_local_edit_keeps_unaffected_early_segment_cache_entries(self):
+        provider = _CaptureProvider()
+        cache = _Cache()
+        block = "The cold water holds a quiet memory. " * 70
+        source = "# Opening\n\n" + block + "\n\n# Middle\n\n" + block + "\n\n# Ending\n\n" + block + "."
+        translate_document(source, provider=provider, source_lang="English", target_lang="Ukrainian", cache=cache, chunk_chars=800)
+        calls_before = len(provider.calls)
+        revised = source[:-1] + "!"
+        _, report = translate_document(revised, provider=provider, source_lang="English", target_lang="Ukrainian", cache=cache, chunk_chars=800)
+        self.assertGreater(report.cache_hits, 0)
+        self.assertLess(len(provider.calls) - calls_before, report.chunk_count)
+
     def test_editorial_change_invalidates_cached_translation(self):
         provider = _CaptureProvider()
         cache = _Cache()

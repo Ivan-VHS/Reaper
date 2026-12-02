@@ -127,6 +127,15 @@ def _prosody(text: str) -> dict[str, Any]:
         "confidence":"approximate_reading_rhythm_not_phonetic_scansion"}
 
 
+def analyze_score_layer(text: str) -> dict[str, Any]:
+    """Return segment-local rhythm signals, excluding protected structural sentinels."""
+    if not isinstance(text, str) or len(text) > 60_000 or "\x00" in text:
+        raise ValueError("Score analysis expects valid text of at most 60,000 characters.")
+    text.encode("utf-8", errors="strict")
+    visible = re.sub(r"⟦KX\d{6}⟧", " ", text)
+    return _prosody(visible)
+
+
 def _tensions(text: str) -> list[dict[str, Any]]:
     patterns=[(r"[«“\"]([^»”\"\n]{2,72})[»”\"]","quoted_concept","Quoted expression may carry a marked authorial stance."),
       (r"\b(?:but|yet|however|although|но|однако|хотя|проте|однак)\b","contrast","Contrast can relocate emphasis across adjacent clauses."),
