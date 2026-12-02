@@ -17,7 +17,7 @@ The IVHS orchestration kernel turns the 30 specialist profiles into a single Rea
 3. An evidence-backed evolution core tracks facts, measurements, hypotheses and improvement states without silently mutating caller-owned values.
 4. A facade joins registry, routing, task lifecycle, evidence and improvement operations into one Reaper API.
 
-The source files are the implementation. This document explains the contracts; it does not claim that an external multi-agent runtime is already connected.
+The source files are the implementation. Start with `examples/ivhs_self_evolving.rpr`, then inspect the conformance fixtures. This document explains the contracts; it does not claim that an external multi-agent runtime is already connected.
 
 ## 2. Reaper authority and syntax compatibility
 
@@ -43,6 +43,7 @@ Normative source-language behavior remains governed by:
 | selfhost/ivhs_orchestrator.rpr | Unified plan API, validation, profile handoff envelopes and task snapshots |
 | federation/ivhs_repository_ownership.v1.rpr | Reaper-owned six-repository catalog, ownership boundaries and deterministic repository-scope plans |
 | selfhost/ivhs_evolution_tests.rpr | Reaper-authored positive, negative, lifecycle and facade conformance cases |
+| examples/ivhs_self_evolving.rpr | Minimal public API example: preflight, Pytyliki routing, repository plan, detailed specialist handoff and snapshot |
 
 ### Profile registry record
 
@@ -265,7 +266,8 @@ The added Reaper test module exercises:
 - improvement evidence references, full status histories and legal/illegal transitions;
 - task phase gates, blockers and completion rules;
 - the integrated plan facade and specialist handoff validation;
-- six-repository route resolution and repository ownership restrictions.
+- six-repository route resolution and repository ownership restrictions;
+- the public Reaper orchestration example and its detailed handoff contract.
 
 Run against the current compatibility/reference runner:
 
