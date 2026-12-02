@@ -105,8 +105,29 @@ craft improvement_status_valid(status) {
     yield status == "IDENTIFIED" or status == "SPECIFIED" or status == "IMPLEMENTED" or status == "TESTED" or status == "VERIFIED" or status == "REJECTED" or status == "ROLLED_BACK"
 }
 
+craft improvement_transition_allowed(current, next) {
+    when current == "IDENTIFIED" { yield next == "SPECIFIED" or next == "REJECTED" }
+    when current == "SPECIFIED" { yield next == "IMPLEMENTED" or next == "REJECTED" }
+    when current == "IMPLEMENTED" { yield next == "TESTED" or next == "ROLLED_BACK" }
+    when current == "TESTED" { yield next == "VERIFIED" or next == "REJECTED" or next == "ROLLED_BACK" }
+    when current == "VERIFIED" { yield next == "ROLLED_BACK" }
+    yield false
+}
+
+craft improvement_history_valid(history) {
+    when kind(history) != "list" or size(history) == 0 { yield false }
+    when history[0] != "IDENTIFIED" { yield false }
+    vary index := 1
+    loop while index < size(history) {
+        when not improvement_status_valid(history[index]) { yield false }
+        when not improvement_transition_allowed(history[index - 1], history[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
 craft improvement_record_valid(record, evidence_ledger) {
-    when kind(record) != "list" or size(record) != 8 { yield false }
+    when kind(record) != "list" or size(record) != 9 { yield false }
     when not task_record_text(record[0]) { yield false }
     when not evidence_ids_valid(record[1], evidence_ledger) { yield false }
     when kind(record[2]) != "list" or size(record[2]) == 0 { yield false }
@@ -116,6 +137,8 @@ craft improvement_record_valid(record, evidence_ledger) {
     when not task_record_text(record[3]) or not task_record_text(record[4]) or not task_record_text(record[5]) { yield false }
     when not improvement_status_valid(record[6]) { yield false }
     when kind(record[7]) != "list" { yield false }
+    when not improvement_history_valid(record[8]) { yield false }
+    when record[8][size(record[8]) - 1] != record[6] { yield false }
     yield true
 }
 
@@ -168,6 +191,7 @@ craft improvement_append(ledger, evidence_ledger, record) {
     when not improvement_ledger_valid(ledger, evidence_ledger) { yield ["ERR", "invalid improvement ledger"] }
     when not improvement_record_valid(record, evidence_ledger) { yield ["ERR", "invalid improvement record"] }
     when record[6] != "IDENTIFIED" { yield ["ERR", "new improvement must begin at IDENTIFIED"] }
+    when size(record[8]) != 1 or record[8][0] != "IDENTIFIED" { yield ["ERR", "new improvement history must begin with IDENTIFIED"] }
 
     make duplicate := improvement_get(ledger, evidence_ledger, record[0])
     when duplicate[0] == "OK" { yield ["ERR", "duplicate improvement identifier", record[0]] }
@@ -180,17 +204,8 @@ craft improvement_append(ledger, evidence_ledger, record) {
     yield ["OK", ["ivhs.improvement-ledger.v1", push(ledger[1], record)]]
 }
 
-craft improvement_transition_allowed(current, next) {
-    when current == "IDENTIFIED" { yield next == "SPECIFIED" or next == "REJECTED" }
-    when current == "SPECIFIED" { yield next == "IMPLEMENTED" or next == "REJECTED" }
-    when current == "IMPLEMENTED" { yield next == "TESTED" or next == "ROLLED_BACK" }
-    when current == "TESTED" { yield next == "VERIFIED" or next == "REJECTED" or next == "ROLLED_BACK" }
-    when current == "VERIFIED" { yield next == "ROLLED_BACK" }
-    yield false
-}
-
 craft improvement_replace_status(record, next_status) {
-    yield [record[0], record[1], record[2], record[3], record[4], record[5], next_status, record[7]]
+    yield [record[0], record[1], record[2], record[3], record[4], record[5], next_status, record[7], push(record[8], next_status)]
 }
 
 craft improvement_transition(ledger, evidence_ledger, improvement_id, next_status) {
