@@ -1,0 +1,157 @@
+# Canonical semantic lexicons for business identity and creative music metadata.
+# These lists are ordered metadata, not executable behavior or NLP synonym inference.
+
+export craft mogul_scale() {
+    yield [
+        "Tycoon",
+        "Magnate",
+        "Business Baron",
+        "Industrialist",
+        "Business Titan",
+        "Mogul King",
+        "Corporate Magnate",
+        "Empire Builder",
+        "Power Broker",
+        "Entrepreneur",
+        "Financier",
+        "Capitalist",
+        "Media Tycoon",
+        "Wealthy Investor",
+        "Business Leader",
+        "Industry Baron",
+        "Corporate Titan",
+        "Real Estate Magnate",
+        "Market Leader",
+        "Business Powerhouse"
+    ]
+}
+
+export craft opulence_tier() {
+    yield [
+        "Luxury Tycoon",
+        "Luxury Magnate",
+        "Opulent Mogul",
+        "Elite Mogul",
+        "Platinum Mogul",
+        "Billionaire Mogul",
+        "Prestige Tycoon",
+        "Wealthy Magnate",
+        "High-End Mogul",
+        "Luxury Kingpin",
+        "Millionaire Tycoon",
+        "Royal Mogul",
+        "Opulence Baron",
+        "Elite Business Titan",
+        "Luxury Empire Builder",
+        "Platinum Tycoon",
+        "Affluent Business Baron",
+        "Prestige Mogul",
+        "Ultra-Wealthy Tycoon",
+        "Supreme Luxury Magnate"
+    ]
+}
+
+export craft persona_forge() {
+    yield [
+        "Luxury Mogul Persona",
+        "Elite Tycoon Identity",
+        "Opulent Business Identity",
+        "Platinum Mogul Persona",
+        "Luxury Magnate Image",
+        "Billionaire Mogul Identity",
+        "Prestige Tycoon Persona",
+        "Royal Mogul Presence",
+        "Elite Empire Identity",
+        "Affluent Mogul Aesthetic",
+        "Luxury Kingpin Persona",
+        "Supreme Tycoon Identity",
+        "Millionaire Boss Persona",
+        "Opulent Magnate Presence",
+        "Platinum Executive Identity",
+        "High-End Mogul Image",
+        "Luxury Dynasty Persona",
+        "Prestigious Mogul Identity",
+        "Ultra-Elite Tycoon Presence",
+        "Iconic Luxury Boss Identity"
+    ]
+}
+
+export craft dipset_ascent() {
+    yield [
+        "God-Tier Modern Dipset Anthem",
+        "Legendary Neo-Dipset Masterpiece",
+        "Supreme Diplomat-Era Revival",
+        "Ultimate Modern Dipset Banger",
+        "Elite East Coast Hip-Hop Anthem",
+        "Iconic Diplomat Dynasty Sound",
+        "Platinum Neo-Dipset Classic",
+        "Unrivaled Harlem Hip-Hop Anthem",
+        "Divine Modern Dipset Energy",
+        "Royal Diplomat Street Anthem",
+        "Next-Level Dipset Masterpiece",
+        "Mythic East Coast Rap Anthem",
+        "Monumental Neo-Dipset Revival",
+        "Apex-Level Diplomat Sound",
+        "Transcendent Modern Dipset Vibe",
+        "Godlike Harlem Rap Anthem",
+        "Supreme Street Royalty Sound",
+        "Legendary Dipset Renaissance",
+        "Unstoppable Diplomat Hip-Hop Banger",
+        "Ultimate Neo-Dipset Dynasty Anthem"
+    ]
+}
+
+export craft metro_grit_luxe() {
+    yield [
+        "Luxe Raw New York Anthem",
+        "Luxury NYC Street Anthem",
+        "Platinum Raw NYC Sound",
+        "Elite New York Street Anthem",
+        "Opulent NYC Hip-Hop Anthem",
+        "Gritty Luxury Rap Anthem",
+        "Royal NYC Street Sound",
+        "Premium East Coast Anthem",
+        "High-End New York Rap",
+        "Raw Platinum Hip-Hop",
+        "Luxury Street Rap Anthem",
+        "Supreme NYC Hustler Anthem",
+        "Golden Era Luxury Rap",
+        "Iconic New York Street Sound",
+        "Grimy Platinum Rap Anthem",
+        "Prestige NYC Hip-Hop",
+        "Opulent East Coast Banger",
+        "Cinematic Luxury Street Rap",
+        "Millionaire NYC Anthem",
+        "God-Tier Raw New York Sound"
+    ]
+}
+
+# Every column has exactly twenty distinct, non-empty text labels.
+export craft column_valid(terms) {
+    when kind(terms) != "list" {
+        yield false
+    }
+    when size(terms) != 20 {
+        yield false
+    }
+
+    vary seen := []
+    each term in terms {
+        when kind(term) != "text" or term == "" {
+            yield false
+        }
+        when contains(seen, term) {
+            yield false
+        }
+        change seen := push(seen, term)
+    }
+    yield true
+}
+
+export craft catalog_valid() {
+    yield column_valid(mogul_scale()) and
+          column_valid(opulence_tier()) and
+          column_valid(persona_forge()) and
+          column_valid(dipset_ascent()) and
+          column_valid(metro_grit_luxe())
+}
