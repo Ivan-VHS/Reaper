@@ -94,6 +94,7 @@ record_skip() {
 }
 
 verify_preflight() {
+  set -euo pipefail
   local missing=0
   for command_name in "$PYTHON" "$NODE" "$CMAKE" "$CTEST" bash; do
     if ! command -v "$command_name" >/dev/null 2>&1; then
@@ -101,6 +102,9 @@ verify_preflight() {
       missing=1
     fi
   done
+  if [[ "$missing" -ne 0 ]]; then
+    return 1
+  fi
   "$PYTHON" -c 'import sys; assert sys.version_info >= (3, 10), sys.version'
   "$NODE" --version
   "$CMAKE" --version
@@ -112,6 +116,12 @@ verify_examples() {
   set -euo pipefail
   cd "$EXAMPLES_DIR"
   export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+  mkdir -p examples/data language frameworks schemas federation
+  if [[ -d "$ROOT/examples/data" ]]; then cp -a "$ROOT/examples/data/." examples/data/; fi
+  if [[ -d "$ROOT/language" ]]; then cp -a "$ROOT/language/." language/; fi
+  if [[ -d "$ROOT/frameworks" ]]; then cp -a "$ROOT/frameworks/." frameworks/; fi
+  if [[ -d "$ROOT/schemas" ]]; then cp -a "$ROOT/schemas/." schemas/; fi
+  if [[ -d "$ROOT/federation" ]]; then cp -a "$ROOT/federation/." federation/; fi
 
   # Parse/check every maintained end-to-end example used by the current CI flow.
   for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1; do
