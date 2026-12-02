@@ -4,7 +4,7 @@
     "id": "reaper",
     "name": "Reaper",
     "repository": "Ivan-VHS/Reaper",
-    "summary": "Flow-first programming language with a Python reference runtime, developing native C17 core, four-project OCTA-8 peer federation and an explicit DuckOS user-space integration.",
+    "summary": "Flow-first programming language with a Python reference runtime, developing native C17 compiler core and capability-gated framework host, plus explicit tooling integrations in a four-project desktop federation.",
     "documentation": "docs/UNIFIED_PROJECT_CONTRACT.md"
   },
   "implementation": {
@@ -127,17 +127,14 @@
       ]
     },
     {
-      "id": "composition.rforge-framework-collection",
-      "status": "partial",
-      "summary": "Twenty independently importable Reaper framework source modules with an 84-assertion Reaper smoke program; reference-runtime verification is pending and the current native AOT backend does not support module imports/exports or collection values.",
+      "id": "framework.native-host-core",
+      "status": "implemented",
+      "summary": "Bounded C17 extension registry with versioned typed manifests, deterministic dependency resolution, System Runtime capability checks, trusted lifecycle callbacks, rollback and state statistics. Built-in product profiles remain declarative contracts.",
       "evidence": [
-        "frameworks/rforge/",
-        "frameworks/rforge/all.rpr",
-        "frameworks/rforge/README.md",
-        "examples/rforge/frameworks.v1.json",
-        "schemas/rforge.framework-catalog.v1.schema.json",
-        "tests/rforge/frameworks_smoke.rpr",
-        ".github/workflows/ci.yml"
+        "include/reaper/framework.h",
+        "src/framework.c",
+        "tests/test_framework.c",
+        "docs/FRAMEWORK_CORE_V1.md"
       ]
     }
   ],
@@ -173,36 +170,15 @@
       ]
     },
     {
-      "id": "reaper.framework-registry.v1",
-      "format": "Versioned JSON registry manifest with framework IDs, feature keys, function keys, arity bounds, adapters and public maturity statistics",
+      "id": "reaper.framework-manifest.v1",
+      "format": "Typed C17 manifest ABI plus JSON Schema v1 contract and built-in declarative catalogue",
       "direction": "provides",
       "status": "implemented",
       "evidence": [
-        "language/frameworks.v1.json",
-        "schemas/reaper-framework-registry.v1.schema.json"
-      ]
-    },
-    {
-      "id": "reaper.framework-cabi.v1",
-      "format": "Platform C ABI for framework and function descriptor lookup, arity validation, registry statistics and host dispatch",
-      "direction": "both",
-      "status": "implemented",
-      "evidence": [
-        "include/reaper/framework_suite.h",
-        "src/framework_suite.c",
-        "tests/test_framework_suite.c"
-      ]
-    },
-    {
-      "id": "reaper.framework-host-dispatch.v1",
-      "format": "Bounded caller-defined payload request/response through an explicit host-owned C ABI callback",
-      "direction": "provides",
-      "status": "implemented",
-      "evidence": [
-        "include/reaper/framework_suite.h",
-        "src/framework_suite.c",
-        "tests/test_framework_suite.c",
-        "docs/REAPER_FRAMEWORK_FEDERATION_V1.md"
+        "include/reaper/framework.h",
+        "schemas/framework-manifest.v1.schema.json",
+        "frameworks/catalog.v1.json",
+        "docs/FRAMEWORK_CORE_V1.md"
       ]
     }
   ],
@@ -269,9 +245,7 @@
     "Filesystem, process, network, clock, shell and native-library effects remain explicit or opt-in rather than ambient expression behavior.",
     "Native FFI executes in-process native code and must only load trusted ABI-compatible libraries.",
     "The native C17 implementation and self-hosting frontend remain partial; Python is the compatibility reference.",
-    "Framework registration and stable function signatures are contracts, not proof of built-in domain handlers; public counters distinguish registered contracts from executable handlers.",
-    "The cross-language dispatcher invokes only an explicit callback supplied by the caller; it does not load libraries, grant capabilities or authenticate requests. The trusted host callback owns authorization, typed marshalling, resource lifetime and operation behavior.",
-    "Cross-language request and response payloads are caller-defined and capped at 1 MiB each; the bridge is not a network protocol."
+    "Native Framework Core accepts trusted in-process host callbacks only; it does not dynamically load libraries, execute untrusted packages, verify package signatures, or grant implicit operating-system privileges."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -279,8 +253,6 @@
     "Opt-in C ABI adapters and validated versioned JSON interchange.",
     "Native C17 frontend stages with Python reference behavior as the compatibility oracle.",
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
-    "Versioned framework namespace, feature and function keys under reaper.framework-registry/v1.",
-    "Caller-owned host callback adapters through reaper.framework-cabi.v1 with bounded payload buffers.",
-    "Reaper framework metadata helper modules, with source-level native dispatch reserved for a future compiler/FFI stage."
+    "Native C17 Framework Core with bounded manifests, capability-gated trusted callbacks, deterministic dependency order and lifecycle rollback."
   ]
 }
