@@ -170,11 +170,12 @@ An improvement record is:
   verification_plan,
   rollback_condition,
   status,
-  depends_on_ids
+  depends_on_ids,
+  status_history
 ]
 ~~~
 
-Every improvement must cite existing evidence and identify affected components, a verification plan and a rollback condition. Dependencies must already exist in the append-only ledger, which prevents forward references and dependency cycles in v1.
+Every improvement must cite existing evidence and identify affected components, a verification plan and a rollback condition. A new record begins with status_history = [IDENTIFIED]. Each accepted transition appends the new status; the validator checks every adjacent transition and requires the final history entry to equal the current status. Dependencies must already exist in the append-only ledger, which prevents forward references and dependency cycles in v1.
 
 Allowed status transitions:
 
@@ -187,7 +188,7 @@ IDENTIFIED -> SPECIFIED -> IMPLEMENTED -> TESTED -> VERIFIED
 
 Additional allowed transitions: TESTED -> ROLLED_BACK and VERIFIED -> ROLLED_BACK. Terminal statuses are VERIFIED, REJECTED and ROLLED_BACK. Skipping stages and reopening terminal decisions are rejected.
 
-The lifecycle records claims about implementation and testing; it cannot prove that the underlying activity occurred. A producer must attach actual test evidence before recording VERIFIED.
+The lifecycle preserves the status transition history, but records claims about implementation and testing; it cannot prove that the underlying activity occurred. A producer must attach actual test evidence before recording VERIFIED.
 
 ## 8. Task lifecycle
 
@@ -261,7 +262,7 @@ The added Reaper test module exercises:
 - deterministic routing and stable universal-role order;
 - rejection of unknown IDs, domains, flags and duplicate route entries;
 - evidence classes, duplicate IDs and measurement-method requirements;
-- improvement evidence references and legal/illegal transitions;
+- improvement evidence references, full status histories and legal/illegal transitions;
 - task phase gates, blockers and completion rules;
 - the integrated plan facade and specialist handoff validation;
 - six-repository route resolution and repository ownership restrictions.
