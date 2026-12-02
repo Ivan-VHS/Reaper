@@ -12,6 +12,7 @@
 | QCS | independent hardware-domain syntax validation |
 | MAZA live foundations | explicit local .rpr namespaces, bounded fingerprint refresh, last-known-good retention and foreground supervision | Python reference runtime and VM; native C17 AOT unsupported |
 | Adapters | versioned JSON and explicitly selected native ABI |
+| Workframe planner | frameworks/workframe_autoscaling.rpr | 60 versioned kinds, deterministic in-memory creation and bounded autoscale plans in the reference runtime |
 | Native architecture registry | 66 stable concepts, nine layers, bounded dependency-graph validation and deterministic ordering |
 | Tests | syntax, semantics, bounds, negative cases and integrations |
 
