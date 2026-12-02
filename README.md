@@ -127,6 +127,7 @@ Run the standard-library test suite with 'python -m unittest discover -s tests -
 - [AETHER-ANAS roadmap](docs/AETHER_ANAS_ROADMAP.md) — staged integration plan and acceptance gates.
 - [20-system engineering programme](docs/20_SYSTEM_ENHANCEMENTS.md) — engineering contracts and acceptance focus.
 - [Constitution profile](docs/CONSTITUTION_666_PROFILE.md) — project-specific rules and conformance states.
+- [HMGA v3.0 bounded operator matrix](docs/HMGA_V3.md) — finite 20×20 operator catalogue and governed evolution contract.
 - [Runnable examples](examples/) and [tests](tests/).
 
 The 20 engineering tracks are **contracts and planned work**, not twenty completed runtime subsystems. The static checker and portable IR frontend are implemented; native compilation/JIT, language-level effect types, GPU execution, distributed scheduling, package management, formal verification and self-hosting remain future milestones. The nine host systems and their boundaries are documented in `docs/REAPER_SYSTEMS.md`.
