@@ -331,8 +331,6 @@ static int import_jsonl(const char *input_path, const char *output_path)
         (void)snprintf(record.channel, sizeof record.channel, "%s", "jsonl");
         (void)snprintf(record.id, sizeof record.id,
                        "jsonl-%" PRIu64, sequence);
-        (void)snprintf(record.schema, sizeof record.schema, "%s",
-                       "json.value.v1");
         record.context_epoch = 0u;
         record.payload_length = length;
 
@@ -422,8 +420,6 @@ static int import_json_document(const char *input_path,
         (void)snprintf(record.kind, sizeof record.kind, "%s", "doc");
         (void)snprintf(record.channel, sizeof record.channel, "%s", "json");
         (void)snprintf(record.id, sizeof record.id, "%s", "json-doc-1");
-        (void)snprintf(record.schema, sizeof record.schema, "%s",
-                       "json.value.v1");
         record.payload_length = source_length;
         if (!reaper_harw_writer_append(&writer, &record, source,
                                        &frame_error) ||
