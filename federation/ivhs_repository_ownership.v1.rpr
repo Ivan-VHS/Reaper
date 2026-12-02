@@ -16,13 +16,18 @@ craft ivhs_repository_catalog() {
 }
 
 craft ivhs_repository_catalog_validate(catalog) {
+    when kind(catalog) != "list" { yield ["ERR", "repository catalog must be a list"] }
     when size(catalog) != 6 { yield ["ERR", "six canonical repositories are required", size(catalog)] }
     vary index := 0
     loop while index < size(catalog) {
         make record := catalog[index]
-        when size(record) != 6 { yield ["ERR", "invalid repository record", index] }
-        when size(record[0]) == 0 or size(record[1]) == 0 or size(record[2]) == 0 { yield ["ERR", "repository identity is empty", index] }
-        when size(record[3]) == 0 or size(record[4]) == 0 or size(record[5]) == 0 { yield ["ERR", "repository ownership contract is incomplete", index] }
+        when kind(record) != "list" or size(record) != 6 { yield ["ERR", "invalid repository record", index] }
+        when kind(record[0]) != "text" or size(record[0]) == 0 { yield ["ERR", "repository identity is empty", index] }
+        when kind(record[1]) != "text" or size(record[1]) == 0 { yield ["ERR", "repository full name is empty", index] }
+        when kind(record[2]) != "text" or size(record[2]) == 0 { yield ["ERR", "repository name is empty", index] }
+        when kind(record[3]) != "text" or size(record[3]) == 0 { yield ["ERR", "native implementation domain is empty", index] }
+        when kind(record[4]) != "text" or size(record[4]) == 0 { yield ["ERR", "repository mandate is empty", index] }
+        when kind(record[5]) != "text" or size(record[5]) == 0 { yield ["ERR", "repository boundary is empty", index] }
         vary prior := 0
         loop while prior < index {
             when catalog[prior][0] == record[0] { yield ["ERR", "duplicate repository identity", record[0]] }
@@ -112,8 +117,12 @@ craft ivhs_repository_plan_resolve(request) {
 }
 
 craft ivhs_repository_plan_validate(plan) {
-    when size(plan) != 7 or plan[0] != "ivhs.repository-plan.v1" { yield ["ERR", "invalid repository plan envelope"] }
-    when size(plan[1]) == 0 or plan[5] != "reaper" or plan[6] != "reaper.ownership-contract.v1" {
+    when kind(plan) != "list" or size(plan) != 7 { yield ["ERR", "invalid repository plan envelope"] }
+    when kind(plan[0]) != "text" or plan[0] != "ivhs.repository-plan.v1" { yield ["ERR", "invalid repository plan schema"] }
+    when kind(plan[1]) != "text" or size(plan[1]) == 0 { yield ["ERR", "repository plan task identity is empty"] }
+    when kind(plan[2]) != "text" or not router["route_domain_valid"](plan[2]) { yield ["ERR", "repository plan domain is invalid"] }
+    when kind(plan[3]) != "list" or kind(plan[4]) != "list" { yield ["ERR", "repository plan flags and repository IDs must be lists"] }
+    when plan[5] != "reaper" or plan[6] != "reaper.ownership-contract.v1" {
         yield ["ERR", "repository plan identity or contract owner is invalid"]
     }
 
@@ -134,6 +143,7 @@ craft ivhs_repository_plan_validate(plan) {
 }
 
 craft ivhs_repository_action_allowed(repository_id, action) {
+    when kind(repository_id) != "text" or kind(action) != "text" { yield false }
     when action == "reaper_language_semantics" { yield repository_id == "reaper" }
     when action == "agent_orchestration" { yield repository_id == "reaper" }
     when action == "native_hardware_measurement" { yield repository_id == "pytyliki" }
