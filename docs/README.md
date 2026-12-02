@@ -1,5 +1,7 @@
 # Reaper documentation
 
+- [DAK System Language Profile v1](DAK_SYSTEM_LANGUAGE_PROFILE_V1.md) — System types, effects, capabilities, ownership, deterministic policy and verified native lowering requirements.
+
 Start with the [project README](../README.md) for installation, first commands and current implementation status. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
 
 - [Architectural restructuring program v1](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — repository-specific module boundaries, dependency direction, migration gates and acceptance criteria.
