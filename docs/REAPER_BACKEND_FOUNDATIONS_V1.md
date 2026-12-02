@@ -8,11 +8,11 @@
 
 ## 1. Purpose
 
-This contract gives the Reaper backend one canonical, validated inventory for twelve cross-cutting foundations: memory arenas, ownership/lifetimes, SIMD, interrupts, DMA, MMIO, DABI64, deterministic replay, caller-buffer formatting, target dispatch, panic policy and capabilities.
+This contract gives the Reaper backend one canonical, validated inventory for thirteen cross-cutting foundations: memory arenas, ownership/lifetimes, SIMD, interrupts, DMA, MMIO, DABI64, deterministic replay, caller-buffer formatting, target dispatch, panic policy, capabilities and polyglot toolchain adapters.
 
 The registry is executable Reaper source. It validates stable IDs, unique module names, ownership, maturity states, dependency references and dependency cycles. Its deterministic ordering is suitable for backend planning and documentation tooling.
 
-The registry is **not** a claim that all twelve mechanisms are implemented. It does not add parser syntax, IR opcodes, host permissions, hardware access or source-level built-ins. Existing implementation evidence and missing integration gates are recorded separately.
+The registry is **not** a claim that all thirteen mechanisms are implemented. It does not add parser syntax, IR opcodes, host permissions, hardware access or source-level built-ins. Existing implementation evidence and missing integration gates are recorded separately.
 
 ## 2. Naming decision
 
@@ -48,7 +48,7 @@ The naming review follows [Infernal Style](INFERNAL_NAMING_STANDARD.md): domain 
 - `runtime.panic` identifies runtime failure policy; it does not promise that every backend currently supports unwinding.
 - `security.capability` distinguishes authority checks from ordinary feature detection.
 
-The old labels `EXT-01`–`EXT-12` are retained in this document for proposal traceability only. The canonical repository IDs are `RPR-BE-001`–`RPR-BE-012`.
+The old labels `EXT-01`–`EXT-12` are retained in this document for proposal traceability only. The canonical repository IDs are `RPR-BE-001`–`RPR-BE-013`.
 
 ## 3. Backend ownership model
 
@@ -71,7 +71,7 @@ Reaper source and typed declarations
     -> selected execution backend
 ```
 
-The registry is an inventory and validation boundary. It is not yet a source-to-native lowering pipeline for all twelve modules.
+The registry is an inventory and validation boundary. It is not yet a source-to-native lowering pipeline for all thirteen modules.
 
 ## 4. Canonical subsystem records
 
@@ -93,7 +93,7 @@ Each record has eleven positional fields:
 
 The registry exposes:
 
-- `backend_foundation_catalog()` — all twelve records;
+- `backend_foundation_catalog()` — all thirteen records;
 - `backend_foundation_ids()` — stable IDs;
 - `backend_foundation_modules()` — canonical names;
 - `backend_foundation_find(key)` — lookup by ID or module;
@@ -125,6 +125,7 @@ The canonical registry currently records this state:
 | `target.dispatch` | `specified` | Dispatch policy is recorded; a verified runtime ISA selector and measured kernel-cost feedback are not claimed. |
 | `runtime.panic` | `partial` | Runtime errors and native status returns exist; one cross-backend abort/unwind and cleanup policy is not complete. |
 | `security.capability` | `native_contract` | Host dispatch checks explicit capability masks; source-level typed capability bindings and host grant issuance remain external. |
+| `interop.toolchain_adapter` | `specified` | The 55-entry technology catalog and artifact manifest contract are recorded separately; discovery, adapter admission, semantic import and execution are not implemented. |
 
 ## 6. Dependency contract
 
@@ -138,6 +139,7 @@ The current graph establishes these constraints:
 - `format.write_into` depends on lifetime-safe access to the caller-owned sink;
 - `execution.replay` depends on lifetime, bounded formatting and capability checks;
 - `target.dispatch` depends on SIMD, DABI64 and capability validation;
+- `interop.toolchain_adapter` depends on lifetime safety, DABI64 compatibility, target dispatch and explicit host capability checks;
 - `runtime.panic` depends on lifetime cleanup and bounded failure formatting.
 
 The dependency order is deterministic in registry order. A cycle or unresolved dependency fails validation; it is never silently dropped.
@@ -154,12 +156,13 @@ The dependency order is deterministic in registry order. A cycle or unresolved d
 8. Caller-buffer formatting must report insufficient capacity and must not silently allocate.
 9. Panic handling must specify whether the target unwinds or aborts; cleanup guarantees follow that policy.
 10. Capability grants are issued by the host, scoped and revocable where supported; source declarations only request/check authority.
+11. External toolchains remain catalogued and disabled by default; catalog presence does not grant process, filesystem, network, device or execution authority.
 
 ## 8. Integration and acceptance
 
 The Reaper-side increment consists of the executable registry in `backend/foundations.rpr`, a Reaper-source conformance fixture in `conformance/manifest.v1.json`, and this contract. The conformance fixture is expected to run through the existing tree-walk and bytecode-VM compatibility paths. It is explicitly outside the current native scalar AOT subset.
 
-This increment does **not** add twelve runtime implementations, new language keywords, IR opcodes, C ABI symbols or hardware access. Those require separate changes with matching Reaper/Pytyliki contracts and independent evidence.
+This registry increment adds one contract record, not an executable toolchain adapter. It does not add new language keywords, IR opcodes, C ABI symbols, external compiler execution or hardware access. Those require separate changes with matching Reaper/Pytyliki contracts and independent evidence.
 
 Acceptance for a future subsystem binding requires, at minimum:
 

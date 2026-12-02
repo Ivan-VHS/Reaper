@@ -223,6 +223,20 @@
         "docs/SYSTEM_INTRINSICS_BACKEND_V1.md",
         "CMakeLists.txt"
       ]
+    },
+    {
+      "id": "backend.polyglot-toolchain-adapter.v1",
+      "status": "partial",
+      "summary": "Reaper-native backend foundation records the 55-technology adapter federation and binds it to lifetime, DABI64, target dispatch and host capability dependencies. Catalog and artifact manifest schemas are specified; external toolchain discovery, artifact admission, semantic import and execution remain disabled.",
+      "evidence": [
+        "backend/foundations.rpr",
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
+        "language/polyglot-toolchain-catalog.v1.json",
+        "schemas/polyglot-toolchain-catalog.v1.schema.json",
+        "schemas/polyglot-artifact-manifest.v1.schema.json",
+        "docs/POLYGLOT_ADAPTER_FEDERATION_V1.md",
+        "conformance/manifest.v1.json"
+      ]
     }
   ],
   "interfaces": [

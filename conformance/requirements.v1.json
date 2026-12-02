@@ -266,6 +266,35 @@
       ],
       "status": "partial",
       "limitation": "The Reaper-authored registry and dependency validator are implemented; source-level subsystem bindings, native backend parity and Pytyliki/platform mechanisms remain separate workstreams."
+    },
+    {
+      "id": "RPR-BACKEND-002",
+      "title": "Polyglot toolchain adapter ownership, target and admission boundary",
+      "spec": {
+        "file": "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
+        "section": "## 4. Canonical subsystem records"
+      },
+      "implementation": [
+        "backend/foundations.rpr",
+        "language/polyglot-toolchain-catalog.v1.json",
+        "schemas/polyglot-toolchain-catalog.v1.schema.json",
+        "schemas/polyglot-artifact-manifest.v1.schema.json",
+        "docs/POLYGLOT_ADAPTER_FEDERATION_V1.md",
+        "conformance/manifest.v1.json"
+      ],
+      "positive_cases": [
+        "backend-foundations-registry"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper-native registry validates the adapter foundation and its dependency order. The catalog and manifest remain metadata-only; read-only toolchain discovery, artifact validation, typed semantic import and controlled execution require separate implementations and evidence."
     }
   ]
 }
