@@ -1,0 +1,193 @@
+{
+  "schema": "vhs.language-host.v1",
+  "version": "1.0.0",
+  "owner": "Ivan-VHS/Pytyliki",
+  "consumer": "Ivan-VHS/Reaper",
+  "status": "specified",
+  "transport": {
+    "kind": "host_service",
+    "abi_mapping": "DABI64 mapping only where the target ABI is verified; other transports require a separate versioned mapping."
+  },
+  "operations": [
+    {
+      "id": "VHOST-001",
+      "name": "workspace.inspect",
+      "mutating": false,
+      "capabilities": [],
+      "request_fields": [
+        "workspace_id",
+        "root_handle",
+        "max_entries",
+        "max_source_bytes"
+      ],
+      "response_fields": [
+        "entries",
+        "canonical_paths",
+        "content_hashes",
+        "diagnostics"
+      ]
+    },
+    {
+      "id": "VHOST-002",
+      "name": "language_pack.validate",
+      "mutating": false,
+      "capabilities": [],
+      "request_fields": [
+        "pack_id",
+        "pack_version",
+        "manifest_bytes",
+        "content_hash"
+      ],
+      "response_fields": [
+        "validation_status",
+        "language_id",
+        "adapter_id",
+        "provenance_status",
+        "diagnostics"
+      ]
+    },
+    {
+      "id": "VHOST-003",
+      "name": "adapter.resolve",
+      "mutating": false,
+      "capabilities": [],
+      "request_fields": [
+        "adapter_id",
+        "required_version",
+        "content_hash"
+      ],
+      "response_fields": [
+        "resolved_version",
+        "trust_status",
+        "supported_features",
+        "backend_id",
+        "diagnostics"
+      ]
+    },
+    {
+      "id": "VHOST-004",
+      "name": "toolchain.discover",
+      "mutating": false,
+      "capabilities": [],
+      "request_fields": [
+        "toolchain_id",
+        "version_policy",
+        "search_scope"
+      ],
+      "response_fields": [
+        "executable_identity",
+        "resolved_version",
+        "path_identity",
+        "availability",
+        "diagnostics"
+      ]
+    },
+    {
+      "id": "VHOST-005",
+      "name": "ir.verify",
+      "mutating": false,
+      "capabilities": [],
+      "request_fields": [
+        "ir_schema",
+        "module_bytes",
+        "target_profile",
+        "verification_budget"
+      ],
+      "response_fields": [
+        "verification_status",
+        "verified_effects",
+        "resource_estimate",
+        "diagnostics"
+      ]
+    },
+    {
+      "id": "VHOST-006",
+      "name": "execution.plan",
+      "mutating": false,
+      "capabilities": [],
+      "request_fields": [
+        "module_id",
+        "adapter_id",
+        "backend_id",
+        "capabilities",
+        "budget",
+        "workspace_scope"
+      ],
+      "response_fields": [
+        "plan_id",
+        "admission_status",
+        "required_consent",
+        "argv_preview",
+        "diagnostics"
+      ]
+    },
+    {
+      "id": "VHOST-007",
+      "name": "execution.launch",
+      "mutating": true,
+      "capabilities": [
+        "process.spawn"
+      ],
+      "request_fields": [
+        "plan_id",
+        "explicit_consent",
+        "capability_token",
+        "cancellation_handle"
+      ],
+      "response_fields": [
+        "execution_id",
+        "state",
+        "exit_status",
+        "evidence_handle"
+      ]
+    },
+    {
+      "id": "VHOST-008",
+      "name": "execution.cancel",
+      "mutating": true,
+      "capabilities": [
+        "process.cancel"
+      ],
+      "request_fields": [
+        "execution_id",
+        "cancellation_handle"
+      ],
+      "response_fields": [
+        "cancel_status",
+        "final_state"
+      ]
+    },
+    {
+      "id": "VHOST-009",
+      "name": "execution.evidence",
+      "mutating": false,
+      "capabilities": [],
+      "request_fields": [
+        "execution_id",
+        "evidence_handle"
+      ],
+      "response_fields": [
+        "exit_status",
+        "stdout_reference",
+        "stderr_reference",
+        "elapsed_ms",
+        "peak_memory_bytes",
+        "source_hash",
+        "adapter_hash",
+        "runtime_identity"
+      ]
+    }
+  ],
+  "execution_policy": {
+    "default_mode": "inspect",
+    "unknown_operation": "deny",
+    "launch_requires": [
+      "verified_adapter",
+      "compatible_runtime",
+      "explicit_consent",
+      "granted_capability",
+      "valid_resource_budget",
+      "workspace_scope"
+    ]
+  }
+}
