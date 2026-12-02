@@ -11,6 +11,11 @@ assert(agents["agent_get"](catalog, 1)[1][1] == "reaper-language", "Reaper profi
 assert(agents["agent_get_by_slug"](catalog, "oplague-configuration")[1][4] == "oplague", "OPlague profile identity mismatch")
 assert(agents["agent_get"](catalog, 31)[0] == "ERR", "unknown profile ID was accepted")
 assert(not agents["agent_record_valid"]([1, "broken"]), "malformed profile record was accepted")
+assert(not agents["agent_record_valid"](42), "non-list profile record was accepted")
+assert(not router["route_request_valid"](42), "non-list task request was accepted")
+assert(not router["route_request_valid"](["ivhs.task-request.v1", 42, "reaper", []]), "non-text task identity was accepted")
+assert(not router["route_request_valid"](["ivhs.task-request.v1", "bad-flags", "reaper", "performance"]), "non-list routing flags were accepted")
+assert(not router["route_validate"](42)[0] == "OK", "non-list route was accepted")
 
 # 2. Deterministic profile routing, unique role IDs and governance closure.
 make request := ["ivhs.task-request.v1", "task-demo-001", "reaper", ["performance", "edge_cases", "cross_repo", "context"]]
@@ -39,6 +44,8 @@ make fact := ["EV-001", "FACT", "Reaper grammar", "The supported grammar is defi
 make evidence_one := evolution["evidence_append"](empty_evidence, fact)
 assert(evidence_one[0] == "OK", "valid evidence record rejected")
 make evidence_ledger := evidence_one[1]
+assert(not evolution["evidence_record_valid"](42), "non-list evidence record was accepted")
+assert(not evolution["evidence_ledger_valid"](42), "non-list evidence ledger was accepted")
 assert(evolution["evidence_ledger_valid"](evidence_ledger), "evidence ledger did not validate")
 assert(evolution["evidence_get"](evidence_ledger, "EV-001")[0] == "OK", "evidence lookup failed")
 assert(evolution["evidence_append"](evidence_ledger, fact)[0] == "ERR", "duplicate evidence ID accepted")
@@ -47,6 +54,8 @@ assert(evolution["evidence_append"](evidence_ledger, ["EV-003", "MEASUREMENT", "
 
 # 4. Improvement ledger: evidence required, append order and controlled status transitions.
 make empty_improvements := evolution["improvement_ledger_empty"]()
+assert(not evolution["improvement_record_valid"](42, evidence_ledger), "non-list improvement record was accepted")
+assert(not evolution["improvement_ledger_valid"](42, evidence_ledger), "non-list improvement ledger was accepted")
 make improvement := ["IMP-001", ["EV-001"], ["selfhost/ivhs_task_router.rpr"], "Add deterministic profile routing with explicit universal roles.", "Run Reaper-native registry, routing and negative validation fixtures.", "Rollback the feature branch if existing semantic-core or compiler conformance regresses.", "IDENTIFIED", []]
 make improvement_added := evolution["improvement_append"](empty_improvements, evidence_ledger, improvement)
 assert(improvement_added[0] == "OK", "valid improvement proposal rejected")
@@ -66,6 +75,8 @@ assert(evolution["improvement_transition"](verified[1], evidence_ledger, "IMP-00
 
 # 5. Task lifecycle: explicit route, observations, review, verification and completion.
 make task_new := evolution["task_state_new"]("task-demo-001")
+assert(evolution["task_state_new"](42)[0] == "ERR", "non-text task identity was accepted")
+assert(not evolution["task_state_valid"](42), "non-list task state was accepted")
 assert(task_new[0] == "OK", "valid task state could not be created")
 make task_contract := evolution["task_advance"](task_new[1], empty_improvements, empty_evidence)
 assert(task_contract[0] == "OK" and task_contract[1][2] == "CONTRACT", "INTENT to CONTRACT transition failed")
@@ -106,6 +117,7 @@ import "ivhs_orchestrator.rpr" as orchestrator
 assert(orchestrator["ivhs_system_preflight"]()[0] == "OK", "orchestrator preflight failed")
 
 make integrated_request := ["ivhs.task-request.v1", "task-pytyliki-001", "pytyliki", ["performance", "runtime", "security"]]
+assert(not orchestrator["ivhs_handoff_validate"](42)[0] == "OK", "non-list handoff was accepted")
 make integrated_new := orchestrator["ivhs_plan_new"](integrated_request)
 assert(integrated_new[0] == "OK", "orchestrator could not create task plan")
 make integrated_plan := integrated_new[1]
