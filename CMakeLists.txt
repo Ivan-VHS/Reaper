@@ -14,7 +14,7 @@ add_subdirectory(modules/division)
 
 function(reaper_add_source_module target)
     add_library(${target} OBJECT ${ARGN})
-    target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4)
@@ -40,9 +40,6 @@ reaper_add_source_module(reaper_language_services_objects
     src/godra.c
     src/music_genre.c
     src/linguistic_system.c
-)
-
-reaper_add_source_module(reaper_system_contract_objects
 )
 
 reaper_add_source_module(reaper_architecture_services_objects
@@ -102,7 +99,6 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
     $<TARGET_OBJECTS:reaper_language_services_objects>
-    $<TARGET_OBJECTS:reaper_system_contract_objects>
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -171,31 +167,31 @@ target_link_libraries(reaper-godra PRIVATE reaper_core)
 if(REAPER_BUILD_TESTS)
  enable_testing()
  add_executable(reaper-lexer-tests tests/test_lexer.c)
- target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-lexer-tests PRIVATE reaper_frontend_objects)
  add_test(NAME native-lexer COMMAND reaper-lexer-tests)
  add_executable(reaper-locale-tag-tests tests/test_locale_tag.c)
  target_link_libraries(reaper-locale-tag-tests PRIVATE reaper_locale_tag)
  add_test(NAME native-locale-tag COMMAND reaper-locale-tag-tests)
  add_executable(reaper-ir-tests tests/test_ir.c)
- target_link_libraries(reaper-ir-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-ir-tests PRIVATE reaper_ir_objects)
  add_test(NAME native-ir COMMAND reaper-ir-tests)
  add_executable(reaper-godra-tests tests/test_godra.c)
- target_link_libraries(reaper-godra-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-godra-tests PRIVATE reaper_language_services_objects)
  add_test(NAME native-godra-language COMMAND reaper-godra-tests)
  add_executable(reaper-parser-tests tests/test_parser.c)
- target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-parser-tests PRIVATE reaper_frontend_objects)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
  add_executable(reaper-optimizer-tests tests/test_optimizer.c)
- target_link_libraries(reaper-optimizer-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-optimizer-tests PRIVATE reaper_ir_objects)
  add_test(NAME native-optimizer COMMAND reaper-optimizer-tests)
  add_executable(reaper-lower-tests tests/test_lower.c)
- target_link_libraries(reaper-lower-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-lower-tests PRIVATE reaper_ir_objects)
  add_test(NAME native-lowering COMMAND reaper-lower-tests)
  add_executable(reaper-token-catalog-tests tests/test_token_catalog.c)
- target_link_libraries(reaper-token-catalog-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-token-catalog-tests PRIVATE reaper_frontend_objects)
  add_test(NAME native-token-catalog COMMAND reaper-token-catalog-tests)
  add_executable(reaper-linguistic-system-tests tests/test_linguistic_system.c)
- target_link_libraries(reaper-linguistic-system-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-linguistic-system-tests PRIVATE reaper_language_services_objects)
  add_test(NAME native-linguistic-system COMMAND reaper-linguistic-system-tests)
  add_executable(reaper-evolution-tests tests/test_evolution.c)
  target_link_libraries(reaper-evolution-tests PRIVATE reaper_evolution)
@@ -223,14 +219,14 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-dabi64-desktop-abi COMMAND reaper-dabi64-desktop-tests)
 
  add_executable(reaper-command-palette-tests tests/test_command_palette.c)
- target_link_libraries(reaper-command-palette-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-command-palette-tests PRIVATE reaper_architecture_services_objects)
  add_test(NAME native-command-palette COMMAND reaper-command-palette-tests)
  add_executable(reaper-lineage-tests tests/test_lineage.c)
  target_link_libraries(reaper-lineage-tests PRIVATE reaper_lineage)
  add_test(NAME native-data-lineage COMMAND reaper-lineage-tests)
 
  add_executable(reaper-music-genre-tests tests/test_music_genre.c)
- target_link_libraries(reaper-music-genre-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-music-genre-tests PRIVATE reaper_frontend_objects reaper_language_services_objects)
  add_test(NAME native-music-genre COMMAND reaper-music-genre-tests)
 
  add_executable(reaper-architecture-tests tests/test_architecture.c)
