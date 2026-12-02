@@ -11,6 +11,7 @@ on:
 # Updating a same-repository PR branch requires write access to contents
 # as well as pull requests. This workflow never checks out or executes PR code.
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -31,6 +32,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
@@ -38,12 +40,35 @@ jobs:
         run: |
           set -euo pipefail
 
+          dispatch_required_workflows() {
+            local pr_number="$1"
+            local head_branch="$2"
+            local policy_base64 policy_json required_workflows
+            policy_base64="$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/auto-merge-omega-policy.v1.json" --jq '.content')"
+            policy_json="$(printf '%s' "$policy_base64" | base64 --decode)"
+            required_workflows="$(jq -r '.required_workflows[]' <<< "$policy_json")"
+
+            while IFS= read -r required_workflow; do
+              [[ -n "$required_workflow" ]] || continue
+              local workflow_id
+              workflow_id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" \
+                --jq --arg name "$required_workflow" '.workflows[] | select(.name == $name and .state == "active") | .id' | head -n 1)"
+              if [[ -z "$workflow_id" ]]; then
+                echo "ERROR PR #$pr_number: required workflow is missing or inactive: $required_workflow" >&2
+                return 1
+              fi
+              echo "DISPATCH PR #$pr_number: $required_workflow on $head_branch"
+              gh workflow run "$workflow_id" --ref "$head_branch"
+            done <<< "$required_workflows"
+          }
+
           update_pr() {
             local number="$1"
             local expected_sha="$2"
-            local head_repo="$3"
-            local base_ref="$4"
-            local draft="$5"
+            local head_branch="$3"
+            local head_repo="$4"
+            local base_ref="$5"
+            local draft="$6"
 
             if [[ "$head_repo" != "$GITHUB_REPOSITORY" || "$base_ref" != "main" || "$draft" != "false" ]]; then
               echo "SKIP PR #$number: not an eligible same-repository, non-draft main PR."
@@ -86,6 +111,7 @@ jobs:
               if update_output="$(gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$number/update-branch" \
                 -f "expected_head_sha=$current_sha" 2>&1)"; then
                 echo "UPDATED PR #$number: branch update accepted by GitHub."
+                dispatch_required_workflows "$number" "$head_branch"
                 return 0
               else
                 local update_status=$?
@@ -109,14 +135,13 @@ jobs:
           }
 
           if [[ "$EVENT_NAME" == "pull_request_target" ]]; then
-            update_pr "$PR_NUMBER" "$PR_HEAD_SHA" "$PR_HEAD_REPO" "$PR_BASE_REF" "$PR_DRAFT"
+            update_pr "$PR_NUMBER" "$PR_HEAD_SHA" "$PR_HEAD_REF" "$PR_HEAD_REPO" "$PR_BASE_REF" "$PR_DRAFT"
             exit 0
           fi
 
-          while IFS=$'\t' read -r number expected_sha head_repo base_ref draft; do
+          pr_rows="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
+            --jq '.[] | [.number, .head.sha, .head.ref, (.head.repo.full_name // ""), .base.ref, (.draft | tostring)] | @tsv')"
+          while IFS=\t' read -r number expected_sha head_branch head_repo base_ref draft; do
             [[ -n "$number" ]] || continue
-            update_pr "$number" "$expected_sha" "$head_repo" "$base_ref" "$draft"
-          done < <(
-            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
-              --jq '.[] | [.number, .head.sha, (.head.repo.full_name // ""), .base.ref, (.draft | tostring)] | @tsv'
-          )
+            update_pr "$number" "$expected_sha" "$head_branch" "$head_repo" "$base_ref" "$draft"
+          done <<< "$pr_rows"
