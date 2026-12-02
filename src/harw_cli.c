@@ -1,5 +1,6 @@
 #include "reaper/harw.h"
 #include "reaper/harw_value.h"
+#include "reaper/harw_context.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -125,6 +126,9 @@ static int verify_stream(const char *path, int verify_values)
     size_t valid_records = 0u;
     size_t checksum_errors = 0u;
     size_t invalid_values = 0u;
+    ReaperHarwContext context;
+    reaper_harw_context_init(&context);
+
     ReaperHarwRecord record;
     ReaperHarwReadStatus status;
 
@@ -135,18 +139,15 @@ static int verify_stream(const char *path, int verify_values)
         if (status == REAPER_HARW_READ_RECORD) {
             ++valid_records;
             if (verify_values) {
-                ReaperHarwValue value;
                 ReaperHarwValueError value_error;
-                if (!reaper_harw_value_parse(payload, record.payload_length,
-                                             &value, &value_error)) {
+                if (!reaper_harw_context_process_record(
+                        &context, &record, payload, record.payload_length,
+                        &value_error)) {
                     ++invalid_values;
                     (void)fprintf(stderr,
-                        "reaper-harw: invalid value in record %" PRIu64
-                        " at %zu:%zu: %s\n",
-                        record.sequence, value_error.line,
-                        value_error.column, value_error.message);
-                } else {
-                    reaper_harw_value_free(&value);
+                        "reaper-harw: invalid context/value in record %" PRIu64
+                        ": %s\n",
+                        record.sequence, value_error.message);
                 }
             }
             continue;
@@ -187,6 +188,7 @@ static int verify_stream(const char *path, int verify_values)
         exit_code = 1;
     }
 
+    reaper_harw_context_free(&context);
     free(payload);
     (void)fclose(stream);
     return exit_code;
