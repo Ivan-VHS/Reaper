@@ -49,6 +49,19 @@ typedef struct {
 } ReaperHarwValue;
 
 typedef struct {
+    uint32_t id;
+    char *text;
+    size_t text_length;
+} ReaperHarwDictionaryEntry;
+
+typedef struct {
+    ReaperHarwDictionaryEntry *entries;
+    size_t length;
+    size_t capacity;
+    uint32_t epoch;
+} ReaperHarwDictionary;
+
+typedef struct {
     int code;
     size_t byte_offset;
     size_t line;
@@ -71,6 +84,23 @@ int reaper_harw_value_parse_json(const void *source, size_t source_length,
 
 void reaper_harw_value_free(ReaperHarwValue *value);
 const char *reaper_harw_value_kind_name(ReaperHarwValueKind kind);
+
+/* Dictionary entries are immutable within a context. Advance the epoch
+ * before adding a new declaration set. Resolution is transactional: unknown
+ * IDs or key collisions leave the entire value tree unchanged. */
+void reaper_harw_dictionary_init(ReaperHarwDictionary *dictionary);
+void reaper_harw_dictionary_free(ReaperHarwDictionary *dictionary);
+int reaper_harw_dictionary_advance_epoch(ReaperHarwDictionary *dictionary,
+                                         uint32_t next_epoch,
+                                         ReaperHarwValueError *error);
+int reaper_harw_dictionary_add(ReaperHarwDictionary *dictionary,
+                               uint32_t id, const void *utf8_text,
+                               size_t text_length,
+                               ReaperHarwValueError *error);
+int reaper_harw_value_resolve_dictionary(ReaperHarwValue *value,
+                                         const ReaperHarwDictionary *dictionary,
+                                         uint32_t required_epoch,
+                                         ReaperHarwValueError *error);
 
 /* Write deterministic compact HARW or JSON. Object keys are emitted in
  * UTF-8 byte order. JSON export rejects typed values and dictionary refs
