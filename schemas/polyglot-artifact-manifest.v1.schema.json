@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/polyglot-artifact-manifest.v1.schema.json",
+  "title": "Reaper Polyglot Artifact Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "technology_id",
+    "adapter_id",
+    "adapter_version",
+    "host_abi",
+    "target",
+    "artifact",
+    "source",
+    "capabilities",
+    "effects",
+    "limits",
+    "realtime",
+    "provenance"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.polyglot-artifact.v1"
+    },
+    "technology_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "adapter_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "adapter_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "host_abi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "calling_convention"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "calling_convention": {
+          "enum": [
+            "c",
+            "dabi64-v1",
+            "host-ipc-v1"
+          ]
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "triple",
+        "architecture",
+        "pointer_bits",
+        "endianness"
+      ],
+      "properties": {
+        "triple": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pointer_bits": {
+          "enum": [
+            16,
+            32,
+            64,
+            128
+          ]
+        },
+        "endianness": {
+          "enum": [
+            "little",
+            "big"
+          ]
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "sha256",
+        "size_bytes"
+      ],
+      "properties": {
+        "format": {
+          "enum": [
+            "object",
+            "static-library",
+            "shared-library",
+            "wasm-module",
+            "proof-bundle",
+            "ui-bundle",
+            "query-template",
+            "pattern-program",
+            "build-description"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "source_map_sha256",
+        "span_encoding"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_map_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "span_encoding": {
+          "enum": [
+            "utf8-byte-half-open-v1",
+            "external-unmapped"
+          ]
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"
+      }
+    },
+    "effects": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filesystem",
+        "network",
+        "process_spawn",
+        "hardware"
+      ],
+      "properties": {
+        "filesystem": {
+          "enum": [
+            "none",
+            "read",
+            "write"
+          ]
+        },
+        "network": {
+          "enum": [
+            "none",
+            "outbound",
+            "listen"
+          ]
+        },
+        "process_spawn": {
+          "type": "boolean"
+        },
+        "hardware": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "cpu",
+              "gpu",
+              "mmio",
+              "dma",
+              "irq",
+              "audio-device",
+              "display",
+              "input"
+            ]
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_input_bytes",
+        "max_output_bytes",
+        "max_memory_bytes",
+        "timeout_ms"
+      ],
+      "properties": {
+        "max_input_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_output_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_memory_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "realtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "class",
+        "evidence_ref"
+      ],
+      "properties": {
+        "class": {
+          "enum": [
+            "not-applicable",
+            "offline",
+            "soft-realtime-candidate",
+            "hard-realtime-candidate"
+          ]
+        },
+        "evidence_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 512
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "toolchain_name",
+        "toolchain_version",
+        "license_id",
+        "reproducible_build"
+      ],
+      "properties": {
+        "toolchain_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "toolchain_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reproducible_build": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
