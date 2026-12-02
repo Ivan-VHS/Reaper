@@ -2,6 +2,20 @@
 
 Reaper is a flow-first programming language with a Python reference runtime and native tooling. Keep the grammar, interpreter, native implementation, LSP and DAP contracts aligned.
 
+## Source of truth
+
+- Language behavior: Semantic Core, grammar profile and conformance corpus.
+- Native targets and test registration: CMakeLists.txt; shortcuts: Makefile.
+- Python compatibility package metadata: pyproject.toml.
+- Public interfaces: versioned schemas and headers under include/.
+- Architecture decisions: docs/adr/; mathematical references: math/.
+
+See [engineering governance](docs/ENGINEERING_GOVERNANCE_V1.md). Update the owning source first and synchronize README, docs and CI in the same PR.
+
+## Architecture decisions and mathematical traceability
+
+Use ADRs when changing semantic authority, compiler-stage ownership, Canonical IR, backend boundaries, public ABI or dependency direction. Use `@math-ref MATH-REAPER-<DOMAIN>-<NNN>` only for non-trivial algorithms/invariants, with assumptions, bounds, owning code and conformance fixtures. Tests are finite evidence, not universal proof.
+
 ## Before opening a pull request
 
 1. File a focused issue with a minimal `.rpr` example and the exact command or editor action.
