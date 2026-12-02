@@ -100,6 +100,42 @@ class UserFunction:
     closure: Environment
 
 
+
+@dataclass(frozen=True, slots=True)
+class ResultValue:
+    is_ok: bool
+    value: Any = None
+    error: Any = None
+
+    @classmethod
+    def ok(cls, value: Any) -> "ResultValue":
+        return cls(True, value=value)
+
+    @classmethod
+    def err(cls, error: Any) -> "ResultValue":
+        return cls(False, error=error)
+
+    def __repr__(self) -> str:
+        return f"Ok({self.value!r})" if self.is_ok else f"Err({self.error!r})"
+
+
+@dataclass(frozen=True, slots=True)
+class OptionValue:
+    is_some: bool
+    value: Any = None
+
+    @classmethod
+    def some(cls, value: Any) -> "OptionValue":
+        return cls(True, value)
+
+    @classmethod
+    def none(cls) -> "OptionValue":
+        return cls(False)
+
+    def __repr__(self) -> str:
+        return f"Some({self.value!r})" if self.is_some else "None"
+
+
 @dataclass(slots=True)
 class Builtin:
     name: str
@@ -945,6 +981,62 @@ class Interpreter:
             if not isinstance(value, (UserFunction, Builtin, NativeFunction, FunctionAdapter)) and not getattr(value, "__reaper_bytecode__", False):
                 raise TypeError("expected a Reaper function")
 
+
+        def require_result(value: Any) -> ResultValue:
+            if not isinstance(value, ResultValue):
+                raise TypeError("expected a Result value")
+            return value
+
+        def require_option(value: Any) -> OptionValue:
+            if not isinstance(value, OptionValue):
+                raise TypeError("expected an Option value")
+            return value
+
+        def result_value(value: Any) -> Any:
+            result = require_result(value)
+            if not result.is_ok:
+                raise ValueError("result_value() cannot unwrap Err")
+            return result.value
+
+        def result_error(value: Any) -> Any:
+            result = require_result(value)
+            if result.is_ok:
+                raise ValueError("result_error() cannot read Ok")
+            return result.error
+
+        def option_value(value: Any) -> Any:
+            option = require_option(value)
+            if not option.is_some:
+                raise ValueError("option_value() cannot unwrap None")
+            return option.value
+
+        def option_or(value: Any, fallback: Any) -> Any:
+            option = require_option(value)
+            return option.value if option.is_some else fallback
+
+        def map_ok(value: Any, function: Any) -> ResultValue:
+            result = require_result(value)
+            callback(function)
+            if not result.is_ok:
+                return result
+            mapped = self._call(function, [result.value], Token("BUILTIN", "map_ok", 1, 1))
+            return ResultValue.ok(mapped)
+
+        def map_err(value: Any, function: Any) -> ResultValue:
+            result = require_result(value)
+            callback(function)
+            if result.is_ok:
+                return result
+            mapped = self._call(function, [result.error], Token("BUILTIN", "map_err", 1, 1))
+            return ResultValue.err(mapped)
+
+        def zip_results(values: list[Any]) -> ResultValue:
+            results = [require_result(value) for value in values]
+            for result in results:
+                if not result.is_ok:
+                    return result
+            return ResultValue.ok([result.value for result in results])
+
         def iterate(seed: Any, steps: Any, function: Any) -> list[Any]:
             callback(function)
             if isinstance(steps, bool) or not isinstance(steps, int) or steps < 0:
@@ -960,212 +1052,22 @@ class Interpreter:
                 history.append(value)
             return history
 
-        stream_token = Token("BUILTIN", "stream", 1, 1)
-        map_token = Token("BUILTIN", "map", 1, 1)
-        filter_token = Token("BUILTIN", "filter", 1, 1)
-        fold_token = Token("BUILTIN", "fold", 1, 1)
-        map_alter_token = Token("BUILTIN", "map_alter", 1, 1)
-        result_token = Token("BUILTIN", "Result", 1, 1)
-
-        def make_stream(values: Any) -> StreamValue:
-            if isinstance(values, StreamValue):
-                return values
-            return StreamValue(
-                values,
-                max_items=self.max_collection_items,
-                on_step=lambda: self._tick(stream_token),
-            )
-
-        def map_values(values: Any, function: Any) -> Any:
-            callback(function)
-            if isinstance(values, StreamValue):
-                return values.map(
-                    lambda item: self._call(function, [item], map_token)
-                )
-            return self._map(sequence(values), callback, function)
-
-        def filter_values(values: Any, function: Any) -> Any:
-            callback(function)
-            if isinstance(values, StreamValue):
-                return values.filter(
-                    lambda item: self._truthy(
-                        self._call(function, [item], filter_token)
-                    )
-                )
-            return self._keep(sequence(values), callback, function)
-
-        def fold_values(values: Any, initial: Any, function: Any) -> Any:
-            callback(function)
-            if not isinstance(values, StreamValue):
-                return self._fold(sequence(values), initial, callback, function)
-            result = initial
-            for item in values.iter_fused():
-                result = self._call(function, [result, item], fold_token)
-            return result
-
-        def to_int_value(value: Any) -> int:
-            if isinstance(value, bool):
-                raise TypeError("booleans are not integers")
-            if isinstance(value, int):
-                return value
-            if not isinstance(value, str):
-                raise TypeError("expected text or a whole number")
-            normalized = value.strip()
-            digits = normalized[1:] if normalized[:1] in {"+", "-"} else normalized
-            if not digits or any(character < "0" or character > "9" for character in digits):
-                raise ValueError("expected ASCII decimal digits")
-            return int(normalized, 10)
-
-        def to_float_value(value: Any) -> float:
-            if isinstance(value, bool):
-                raise TypeError("booleans are not numbers")
-            if not isinstance(value, (int, float, str)):
-                raise TypeError("expected text or a number")
-            normalized = value.strip() if isinstance(value, str) else value
-            if isinstance(normalized, str) and not re.fullmatch(
-                r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
-                normalized,
-            ):
-                raise ValueError("expected a decimal number")
-            try:
-                result = float(normalized)
-            except (TypeError, ValueError, OverflowError) as error:
-                raise ValueError("expected a decimal number") from error
-            if not math.isfinite(result):
-                raise ValueError("number must be finite")
-            return result
-
-        def is_finite_value(value: Any) -> bool:
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                return False
-            return True if isinstance(value, int) else math.isfinite(value)
-
-        def parse_result(parser: Callable[[Any], Any], value: Any) -> ResultValue[Any, str]:
-            try:
-                return ResultValue.ok(parser(value))
-            except (TypeError, ValueError, OverflowError) as error:
-                return ResultValue.err(str(error))
-
-        def parse_rfc3339_value(value: Any) -> datetime:
-            value = self._require_text(value).strip()
-            pattern = (
-                r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt]"
-                r"[0-9]{2}:[0-9]{2}:[0-9]{2}"
-                r"(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})$"
-            )
-            if not re.fullmatch(pattern, value):
-                raise ValueError("expected an RFC 3339 timestamp with an explicit timezone")
-            fraction = re.search(r"\\.([0-9]+)(?:[Zz]|[+-][0-9]{2}:[0-9]{2})$", value)
-            if fraction is not None and len(fraction.group(1)) > 6:
-                raise ValueError("fractional seconds exceed datetime precision (6 digits)")
-            normalized = value[:-1] + "+00:00" if value[-1:] in {"Z", "z"} else value
-            try:
-                parsed = datetime.fromisoformat(normalized)
-            except ValueError as error:
-                raise ValueError("invalid RFC 3339 calendar date or time") from error
-            if parsed.tzinfo is None or parsed.utcoffset() is None:
-                raise ValueError("RFC 3339 timestamps must include a timezone")
-            return parsed
-
-        def require_result(value: Any) -> ResultValue[Any, Any]:
-            if not isinstance(value, ResultValue):
-                raise TypeError("expected Result<T, E>")
-            return value
-
-        def result_map_ok(value: Any, function: Any) -> ResultValue[Any, Any]:
-            result = require_result(value)
-            callback(function)
-            if result.is_err:
-                return result
-            return ResultValue.ok(
-                self._call(function, [result.value], result_token)
-            )
-
-        def result_map_err(value: Any, function: Any) -> ResultValue[Any, Any]:
-            result = require_result(value)
-            callback(function)
-            if result.is_ok:
-                return result
-            return ResultValue.err(
-                self._call(function, [result.error], result_token)
-            )
-
-        def zip3_ok(first: Any, second: Any, third: Any) -> ResultValue[Any, Any]:
-            results = (require_result(first), require_result(second), require_result(third))
-            for result in results:
-                if result.is_err:
-                    return result
-            return ResultValue.ok(tuple(result.value for result in results))
-
-        def zip2_ok(first: Any, second: Any) -> ResultValue[Any, Any]:
-            results = (require_result(first), require_result(second))
-            for result in results:
-                if result.is_err:
-                    return result
-            return ResultValue.ok(tuple(result.value for result in results))
-
-        def map_new() -> dict[Any, Any]:
-            return {}
-
-        def map_alter(mapping: Any, key: Any, function: Any) -> dict[Any, Any]:
-            if not isinstance(mapping, dict):
-                raise TypeError("map_alter() expects a map")
-            try:
-                present = key in mapping
-            except TypeError as error:
-                raise TypeError("map_alter() key must be hashable") from error
-            callback(function)
-            if not present and len(mapping) >= self.max_collection_items:
-                raise ValueError(
-                    f"collection item limit ({self.max_collection_items}) exceeded"
-                )
-            current = mapping.get(key)
-            updated = self._call(function, [present, current], map_alter_token)
-            # Commit only after the callback succeeds, so a failed update
-            # leaves the original map unchanged.
-            mapping[key] = updated
-            return mapping
-
-        def map_values_transform(mapping: Any, function: Any) -> dict[Any, Any]:
-            if not isinstance(mapping, dict):
-                raise TypeError("map_values() expects a map")
-            callback(function)
-            return {
-                key: self._call(function, [value], map_alter_token)
-                for key, value in mapping.items()
-            }
-
-        def split_limit(value: Any, separator: Any, max_splits: Any) -> list[str]:
-            value = self._require_text(value)
-            separator = self._require_text(separator)
-            if not separator:
-                raise ValueError("split separator cannot be empty")
-            if isinstance(max_splits, bool) or not isinstance(max_splits, int) or max_splits < 0:
-                raise ValueError("max_splits must be a non-negative whole number")
-            if max_splits >= self.max_collection_items:
-                raise ValueError(
-                    f"max_splits must be below the collection item limit ({self.max_collection_items})"
-                )
-            result = value.split(separator, max_splits)
-            if len(result) > self.max_collection_items:
-                raise ValueError(
-                    f"collection item limit ({self.max_collection_items}) exceeded"
-                )
-            return result
-
-        def max_or(values: Any, fallback: Any) -> Any:
-            values = sequence(values)
-            return max(values) if values else fallback
-
-        def analysis_empty() -> dict[str, Any]:
-            return {
-                "total_lines": 0,
-                "valid_lines": 0,
-                "malformed_lines": 0,
-                "server_error_lines": 0,
-                "malformed_by_reason": {},
-                "by_service": {},
-            }
+        register("ok", ResultValue.ok, 1, 1)
+        register("err", ResultValue.err, 1, 1)
+        register("some", OptionValue.some, 1, 1)
+        register("none", OptionValue.none, 0, 0)
+        register("result_is_ok", lambda value: require_result(value).is_ok, 1, 1)
+        register("result_is_err", lambda value: not require_result(value).is_ok, 1, 1)
+        register("result_value", result_value, 1, 1)
+        register("result_error", result_error, 1, 1)
+        register("option_is_some", lambda value: require_option(value).is_some, 1, 1)
+        register("option_is_none", lambda value: not require_option(value).is_some, 1, 1)
+        register("option_value", option_value, 1, 1)
+        register("option_or", option_or, 2, 2)
+        register("map_ok", map_ok, 2, 2)
+        register("map_err", map_err, 2, 2)
+        register("zip_ok", lambda left, right: zip_results([left, right]), 2, 2)
+        register("zip3_ok", lambda first, second, third: zip_results([first, second, third]), 3, 3)
 
         register("divmod_euclidean", euclidean_divmod, 2, 2)
         register("euclidean_divmod", euclidean_divmod, 2, 2)
@@ -1747,10 +1649,8 @@ class Interpreter:
             return "map"
         if isinstance(value, ResultValue):
             return "result"
-        if isinstance(value, StreamValue):
-            return "stream"
-        if isinstance(value, datetime):
-            return "datetime"
+        if isinstance(value, OptionValue):
+            return "option"
         if isinstance(value, (UserFunction, Builtin, NativeFunction)) or getattr(value, "__reaper_bytecode__", False):
             return "craft"
         if isinstance(value, ResourceHandle):
@@ -1811,6 +1711,8 @@ class Interpreter:
             ) + "}"
         if isinstance(value, str):
             return value
+        if isinstance(value, (ResultValue, OptionValue)):
+            return repr(value)
         if isinstance(value, range):
             return f"range({value.start}, {value.stop}, {value.step})"
         if isinstance(value, ResultValue):

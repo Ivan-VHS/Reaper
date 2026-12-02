@@ -236,12 +236,12 @@
     {
       "id": "selfhosting.frontend-bootstrap",
       "status": "partial",
-      "summary": "Reaper-written tokenizer, expression parser and a partial statement/block parser execute under the bootstrap interpreter; canonical AST, complete parity and compiler self-hosting are not yet achieved.",
+      "summary": "Reaper-written tokenizer, Pratt expression parser and statement parser cover a staged frontend subset; canonical AST parity and compiler self-rebuild remain incomplete.",
       "evidence": [
         "selfhost/lexer.rpr",
         "selfhost/parser.rpr",
-        "tests/test_self_hosting.py",
-        "selfhost/program_parser.rpr"
+        "selfhost/program_parser.rpr",
+        "tests/test_self_hosting.py"
       ]
     },
     {
@@ -266,14 +266,14 @@
       ]
     },
     {
-      "id": "architecture.foundation-registry.v1",
-      "status": "implemented",
-      "summary": "Native C17 catalog of 66 stable architecture concepts across nine layers, with exact lookup, bounded graph validation and deterministic dependency-first ordering.",
+      "id": "types.platform-layout-v1",
+      "status": "partial",
+      "summary": "Reaper-native versioned type descriptors and target platform profiles compute checked primitive, pointer, array, struct, union, enum, distinct and opaque layouts. Literal aggregate/platform declarations in the main parser, canonical typed IR integration and target ABI aggregate lowering remain incomplete.",
       "evidence": [
-        "include/reaper/architecture.h",
-        "src/architecture.c",
-        "tests/test_architecture.c",
-        "docs/REAPER_ARCHITECTURE_FOUNDATION_66.md"
+        "selfhost/type_platform.rpr",
+        "selfhost/type_platform_tests.rpr",
+        "examples/typed_platforms.rpr",
+        "docs/TYPED_STRUCTURES_AND_PLATFORMS_V1.md"
       ]
     }
   ],
@@ -384,7 +384,8 @@
     "Filesystem, process, network, clock, shell and native-library effects remain explicit or opt-in rather than ambient expression behavior.",
     "Native FFI executes in-process native code and must only load trusted ABI-compatible libraries.",
     "The native C17 implementation and self-hosting frontend remain partial; Python is the compatibility reference.",
-    "The architecture foundation registry validates metadata and declared dependency graphs only; it does not load code, start runtimes, isolate containers or grant hardware privileges."
+    "Target platform profiles are explicit compile-time descriptors, not runtime CPU probes, capability grants, driver installation or proof of backend support.",
+    "DABI64 Desktop Host is a pointer-free service wire ABI and is not interchangeable with a process calling convention."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -392,6 +393,6 @@
     "Opt-in C ABI adapters and validated versioned JSON interchange.",
     "Native C17 frontend stages with Python reference behavior as the compatibility oracle.",
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
-    "Stable architecture concept IDs, layer metadata and bounded dependency graph validation."
+    "Versioned Reaper-native type descriptors, target platform profiles and deterministic aggregate data-layout calculation."
   ]
 }

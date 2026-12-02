@@ -1,151 +1,159 @@
-# Reaper-native ownership state transitions and borrow-conflict checking.
-# Binding: ["owned", name, scope_id, state].
-# Loan: [loan_id, owner_name, start, end, mode, state].
-# Modes are "shared" and "mutable"; source ranges are half-open.
+# Bounded ownership, borrowing, regions, and deterministic drop verifier.
+# This is an executable semantic model; it is not yet wired into the production VM.
 
-craft ownership_binding_make(name, scope_id) {
-    when size(name) == 0 { yield ["ERR", "binding name is empty"] }
-    when scope_id < 0 { yield ["ERR", "scope id must be non-negative"] }
-    yield ["OK", ["owned", name, scope_id, "live"]]
-}
-
-craft ownership_binding_usable(binding) {
-    when size(binding) != 4 { yield false }
-    yield binding[0] == "owned" and binding[3] == "live"
-}
-
-craft ownership_move(binding) {
-    when not ownership_binding_usable(binding) {
-        yield ["ERR", "cannot move a non-live binding"]
-    }
-    yield ["OK", ["owned", binding[1], binding[2], "moved"]]
-}
-
-craft ownership_drop(binding, loans) {
-    when not ownership_binding_usable(binding) {
-        yield ["ERR", "cannot drop a non-live binding"]
-    }
-    when kind(loans) != "list" {
-        yield ["ERR", "loan collection must be a list"]
+export craft region_tree_validate(regions) {
+    when kind(regions) != "list" or size(regions) > 1024 {
+        yield ["ERROR", "region table must be a bounded list"]
     }
     vary index := 0
-    loop while index < size(loans) {
-        when kind(loans[index]) != "list" {
-            yield ["ERR", "invalid loan record", index]
+    loop while index < size(regions) {
+        make region := regions[index]
+        when size(region) != 2 or region[0] == "" {
+            yield ["ERROR", "invalid region descriptor"]
         }
-        when size(loans[index]) != 6 {
-            yield ["ERR", "invalid loan record", index]
+        vary prior := 0
+        loop while prior < index {
+            when regions[prior][0] == region[0] {
+                yield ["ERROR", "duplicate region: " ++ region[0]]
+            }
+            change prior := prior + 1
         }
-        when loans[index][1] == binding[1] and loans[index][5] == "active" {
-            yield ["ERR", "cannot drop a binding with active loans", loans[index][0]]
+        when region[1] == "" {
+            yield ["ERROR", "region parent cannot be empty"]
         }
         change index := index + 1
     }
-    yield ["OK", ["owned", binding[1], binding[2], "dropped"]]
+    yield ["OK", size(regions)]
 }
 
-craft ownership_binding_use(binding) {
-    when not ownership_binding_usable(binding) {
-        yield ["ERR", "use after move or drop", binding[1]]
+export craft region_parent_exists(regions, parent) {
+    when parent == "root" { yield true }
+    each region in regions {
+        when region[0] == parent { yield true }
     }
-    yield ["OK", binding[1]]
+    yield false
 }
 
-craft ownership_loan_conflicts(loans, owner, start, finish, mode) {
-    vary index := 0
-    loop while index < size(loans) {
-        make loan := loans[index]
-        when loan[1] == owner and loan[5] == "active" and start < loan[3] and loan[2] < finish {
-            when mode == "mutable" or loan[4] == "mutable" {
-                yield ["ERR", "borrow conflicts with an active loan", loan[0]]
+export craft region_tree_check(regions) {
+    make base := region_tree_validate(regions)
+    when base[0] == "ERROR" { yield base }
+    each region in regions {
+        when not region_parent_exists(regions, region[1]) {
+            yield ["ERROR", "unknown parent region: " ++ region[1]]
+        }
+    }
+    yield ["OK", size(regions)]
+}
+
+export craft region_is_ancestor(regions, ancestor, child) {
+    when ancestor == child or ancestor == "root" { yield true }
+    vary current := child
+    vary remaining := size(regions) + 1
+    loop while current != "root" and remaining > 0 {
+        vary found := false
+        each region in regions {
+            when region[0] == current {
+                change current := region[1]
+                change found := true
             }
         }
-        change index := index + 1
+        when not found { yield false }
+        when current == ancestor { yield true }
+        change remaining := remaining - 1
     }
-    yield ["OK", false]
+    yield false
 }
 
-craft ownership_loan_acquire(loans, next_id, owner, start, finish, mode) {
-    when next_id < 1 { yield ["ERR", "loan id must be positive"] }
-    when size(owner) == 0 { yield ["ERR", "loan owner is empty"] }
-    when start < 0 or finish < start { yield ["ERR", "loan span is invalid"] }
-    when mode != "shared" and mode != "mutable" { yield ["ERR", "unknown loan mode", mode] }
-    make conflict := ownership_loan_conflicts(loans, owner, start, finish, mode)
-    when conflict[0] != "OK" { yield conflict }
-    make loan := [next_id, owner, start, finish, mode, "active"]
-    yield ["OK", push(loans, loan), loan, next_id + 1]
+export craft region_escape_allowed(regions, source_region, destination_region) {
+    # An outer-lived value may flow into a shorter-lived destination;
+    # a short-lived value may not escape into an outer destination.
+    yield region_is_ancestor(regions, source_region, destination_region)
 }
 
-craft ownership_loan_release(loans, requested_id) {
+export craft borrow_set_validate(borrows) {
+    when kind(borrows) != "list" or size(borrows) > 4096 {
+        yield ["ERROR", "borrow set exceeds the v1 bound"]
+    }
     vary index := 0
-    vary found := -1
-    loop while index < size(loans) {
-        when loans[index][0] == requested_id { change found := index }
-        change index := index + 1
-    }
-    when found < 0 { yield ["ERR", "loan does not exist", requested_id] }
-    when loans[found][5] != "active" { yield ["ERR", "loan was already released", requested_id] }
-
-    vary updated := []
-    change index := 0
-    loop while index < size(loans) {
-        when index == found {
-            change updated := push(updated, [loans[index][0], loans[index][1], loans[index][2], loans[index][3], loans[index][4], "released"])
-        } otherwise {
-            change updated := push(updated, loans[index])
+    loop while index < size(borrows) {
+        make borrow := borrows[index]
+        when size(borrow) != 4 or borrow[0] == "" or borrow[1] == "" or borrow[2] == "" {
+            yield ["ERROR", "invalid borrow descriptor"]
         }
-        change index := index + 1
-    }
-    yield ["OK", updated]
-}
-
-craft ownership_loans_valid(loans) {
-    vary index := 0
-    loop while index < size(loans) {
-        when size(loans[index]) != 6 { yield false }
-        when loans[index][0] < 1 or size(loans[index][1]) == 0 { yield false }
-        when loans[index][2] < 0 or loans[index][3] < loans[index][2] { yield false }
-        when loans[index][4] != "shared" and loans[index][4] != "mutable" { yield false }
-        when loans[index][5] != "active" and loans[index][5] != "released" { yield false }
-        vary previous := 0
-        loop while previous < index {
-            when loans[previous][0] == loans[index][0] { yield false }
-            when loans[previous][1] == loans[index][1] and loans[previous][5] == "active" and loans[index][5] == "active" and loans[index][2] < loans[previous][3] and loans[previous][2] < loans[index][3] {
-                when loans[previous][4] == "mutable" or loans[index][4] == "mutable" {
-                    yield false
-                }
+        when borrow[3] != true and borrow[3] != false {
+            yield ["ERROR", "borrow mutability must be boolean"]
+        }
+        vary prior := 0
+        loop while prior < index {
+            make earlier := borrows[prior]
+            when earlier[0] == borrow[0] and (earlier[3] or borrow[3]) {
+                yield ["ERROR", "mutable and shared borrows cannot overlap"]
             }
-            change previous := previous + 1
+            change prior := prior + 1
         }
         change index := index + 1
     }
-    yield true
+    yield ["OK", size(borrows)]
 }
 
-make binding := ownership_binding_make("buffer", 3)
-assert(binding[0] == "OK", "valid owned binding rejected")
-assert(ownership_binding_use(binding[1]) == ["OK", "buffer"], "live binding is not usable")
-make moved := ownership_move(binding[1])
-assert(moved[0] == "OK", "valid move failed")
-assert(ownership_binding_use(moved[1])[0] == "ERR", "moved binding remained usable")
-assert(ownership_drop(moved[1], [])[0] == "ERR", "moved binding was dropped")
+export craft ownership_declarations_validate(resources, regions) {
+    when size(resources) > 4096 { yield ["ERROR", "resource declaration count exceeds the v1 bound"] }
+    vary names := []
+    each resource in resources {
+        when size(resource) != 3 or resource[0] == "" {
+            yield ["ERROR", "invalid owned resource descriptor"]
+        }
+        when contains(names, resource[0]) {
+            yield ["ERROR", "duplicate owned resource: " ++ resource[0]]
+        }
+        when not region_parent_exists(regions, resource[1]) {
+            yield ["ERROR", "resource refers to an unknown region: " ++ resource[1]]
+        }
+        change names := push(names, resource[0])
+    }
+    yield ["OK", size(resources)]
+}
 
-make first_loan := ownership_loan_acquire([], 1, "buffer", 0, 16, "shared")
-assert(first_loan[0] == "OK", "first shared loan failed")
-make second_loan := ownership_loan_acquire(first_loan[1], 2, "buffer", 8, 24, "shared")
-assert(second_loan[0] == "OK", "overlapping shared loans must coexist")
-assert(ownership_loan_acquire(second_loan[1], 3, "buffer", 12, 18, "mutable")[0] == "ERR", "mutable overlap with shared loans accepted")
-assert(ownership_loan_acquire(second_loan[1], 3, "buffer", 24, 32, "mutable")[0] == "OK", "disjoint mutable loan rejected")
-assert(ownership_drop(binding[1], second_loan[1])[0] == "ERR", "binding dropped while loans were active")
+export craft deterministic_drop_order(resources) {
+    vary result := []
+    vary index := size(resources) - 1
+    loop while index >= 0 {
+        change result := push(result, resources[index][0])
+        change index := index - 1
+    }
+    yield result
+}
 
-make released := ownership_loan_release(second_loan[1], 1)
-assert(released[0] == "OK", "loan release failed")
-assert(ownership_loan_release(released[1], 1)[0] == "ERR", "double loan release accepted")
-assert(ownership_loan_acquire(released[1], 4, "buffer", 0, 16, "mutable")[0] == "ERR", "active second shared loan conflict was missed")
-assert(ownership_loans_valid(second_loan[1]), "valid shared loan set rejected")
-assert(not ownership_loans_valid([first_loan[2], [2, "buffer", 4, 8, "mutable", "active"]]), "conflicting loan set accepted")
-make released_second := ownership_loan_release(released[1], 2)
-make released_disjoint := ownership_loan_release(released_second[1], 3)
-assert(ownership_drop(binding[1], released_disjoint[1])[0] == "OK", "binding drop after loan release failed")
+export craft drop_order_validate(resources, drops) {
+    make expected := deterministic_drop_order(resources)
+    when size(expected) != size(drops) {
+        yield ["ERROR", "drop list must release every owned resource exactly once"]
+    }
+    vary index := 0
+    loop while index < size(expected) {
+        when expected[index] != drops[index] {
+            yield ["ERROR", "drop order must be reverse declaration order"]
+        }
+        change index := index + 1
+    }
+    yield ["OK", true]
+}
+
+make sample_regions := [["request", "root"], ["buffer", "request"]]
+assert(region_tree_check(sample_regions)[0] == "OK", "valid nested regions should pass")
+assert(region_escape_allowed(sample_regions, "request", "buffer"), "outer borrow may enter an inner region")
+assert(not region_escape_allowed(sample_regions, "buffer", "request"), "inner borrow must not escape to an outer region")
+
+make shared_borrows := [["buffer", "reader_a", "request", false], ["buffer", "reader_b", "request", false]]
+make conflicting_borrows := [["buffer", "writer", "request", true], ["buffer", "reader", "request", false]]
+assert(borrow_set_validate(shared_borrows)[0] == "OK", "shared borrows may overlap")
+assert(borrow_set_validate(conflicting_borrows)[0] == "ERROR", "mutable/shared overlap must fail")
+
+make resources := [["socket", "request", "drop_socket"], ["buffer", "buffer", "drop_buffer"]]
+assert(ownership_declarations_validate(resources, sample_regions)[0] == "OK", "resource declarations should validate")
+make drops := deterministic_drop_order(resources)
+assert(drops == ["buffer", "socket"], "owned resources must drop in reverse declaration order")
+assert(drop_order_validate(resources, drops)[0] == "OK", "canonical drop order should pass")
+assert(drop_order_validate(resources, ["socket", "buffer"])[0] == "ERROR", "incorrect drop order must fail")
 
 emit "SELFHOST_OWNERSHIP_OK"

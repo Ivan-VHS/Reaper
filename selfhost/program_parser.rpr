@@ -1,14 +1,23 @@
-# Stage-1 program parser written in Reaper itself.
-# AST nodes use tagged arrays with source line and column.
-# This remains a bootstrap implementation; the reference Parser is the oracle.
+# Stage-1 statement grammar and canonical array AST, implemented in Reaper itself.
+#
+# AST contract:
+#   [kind, token, value, children]
+# Token contract:
+#   [kind, lexeme, line, column]
+# The representation is deterministic and source-aware. It is intentionally
+# independent of Python objects; the host compares it with the reference AST.
 
 craft parse_program(tokens) {
     vary cursor := 0
+    make token_count := size(tokens)
     vary failed := false
     vary error_message := ""
     vary error_line := 1
     vary error_column := 1
-    make token_count := size(tokens)
+
+    craft ast(kind, token, value, children) {
+        yield [kind, token, value, children]
+    }
 
     craft peek() {
         when cursor < token_count {
@@ -25,18 +34,53 @@ craft parse_program(tokens) {
         yield token
     }
 
-    craft skip_newlines() {
-        loop while peek()[0] == "NEWLINE" {
+    craft check(kind) {
+        yield peek()[0] == kind
+    }
+
+    craft match_kind(kind) {
+        when check(kind) {
             make ignored := advance()
+            yield true
         }
+        yield false
     }
 
     craft fail(message, token) {
-        change failed := true
-        change error_message := message
-        change error_line := token[2]
-        change error_column := token[3]
-        yield ["ERROR", message, token[2], token[3]]
+        when not failed {
+            change failed := true
+            change error_message := message
+            change error_line := token[2]
+            change error_column := token[3]
+        }
+        yield token
+    }
+
+    craft consume(kind, message) {
+        when check(kind) {
+            yield advance()
+        }
+        make ignored := fail(message, peek())
+        yield peek()
+    }
+
+    craft skip_newlines() {
+        loop while match_kind("NEWLINE") {
+            make ignored := 0
+        }
+        yield nothing
+    }
+
+    craft statement_end() {
+        when match_kind("NEWLINE") {
+            skip_newlines()
+            yield true
+        }
+        when check("}") or check("EOF") {
+            yield true
+        }
+        make ignored := fail("expected a new line after this statement", peek())
+        yield false
     }
 
     craft precedence(kind) {
@@ -51,105 +95,123 @@ craft parse_program(tokens) {
         yield 0
     }
 
-    craft parse_expression_bp(minimum) {
+    craft parse_bp(minimum) {
         make first := advance()
-        vary left := ["ERROR", "expected expression", first[2], first[3]]
+        vary left := ast("error", first, "expected expression", [])
 
-        when first[0] == "NUMBER" or first[0] == "STRING" or first[0] == "TRUE" or first[0] == "FALSE" or first[0] == "NOTHING" {
-            change left := ["literal", first[0], first[1], first[2], first[3]]
+        when first[0] == "CATALOG_OPERATOR" {
+            make ignored := fail("catalogue operator is reserved and has no executable semantics", first)
         } otherwise {
-            when first[0] == "IDENT" {
-                change left := ["name", first[1], first[2], first[3]]
+            when first[0] == "NUMBER" {
+                change left := ast("literal", first, number(first[1]), [])
             } otherwise {
-                when first[0] == "-" or first[0] == "NOT" {
-                    skip_newlines()
-                    make operand := parse_expression_bp(9)
-                    when failed {
-                        change left := ["ERROR", error_message, error_line, error_column]
-                    } otherwise {
-                        change left := ["unary", first[0], operand, first[2], first[3]]
-                    }
+                when first[0] == "STRING" {
+                    change left := ast("literal", first, first[1], [])
                 } otherwise {
-                    when first[0] == "(" {
-                        skip_newlines()
-                        change left := parse_expression_bp(1)
-                        skip_newlines()
-                        when not failed and peek()[0] != ")" {
-                            make ignored := fail("expected ')' to close expression", peek())
-                        } otherwise {
-                            when not failed {
-                                make ignored := advance()
-                            }
-                        }
+                    when first[0] == "TRUE" {
+                        change left := ast("literal", first, true, [])
                     } otherwise {
-                        when first[0] == "[" {
-                            vary items := []
-                            skip_newlines()
-                            when peek()[0] != "]" {
-                                change items := push(items, parse_expression_bp(1))
-                                skip_newlines()
-                                loop while not failed and peek()[0] == "," {
-                                    make ignored_comma := advance()
-                                    skip_newlines()
-                                    when peek()[0] != "]" {
-                                        change items := push(items, parse_expression_bp(1))
+                        when first[0] == "FALSE" {
+                            change left := ast("literal", first, false, [])
+                        } otherwise {
+                            when first[0] == "NOTHING" {
+                                change left := ast("literal", first, nothing, [])
+                            } otherwise {
+                                when first[0] == "IDENT" {
+                                    change left := ast("name", first, first[1], [])
+                                } otherwise {
+                                    when first[0] == "-" or first[0] == "NOT" {
                                         skip_newlines()
+                                        make operand := parse_bp(9)
+                                        change left := ast("unary", first, first[0], [operand])
+                                    } otherwise {
+                                        when first[0] == "(" {
+                                            skip_newlines()
+                                            change left := parse_bp(1)
+                                            skip_newlines()
+                                            when not failed and not check(")") {
+                                                make ignored := fail("expected ')' after expression", peek())
+                                            } otherwise {
+                                                when not failed {
+                                                    make ignored_close := advance()
+                                                }
+                                            }
+                                        } otherwise {
+                                            when first[0] == "[" {
+                                                vary items := []
+                                                skip_newlines()
+                                                when not check("]") {
+                                                    change items := push(items, parse_bp(1))
+                                                    skip_newlines()
+                                                    loop while not failed and match_kind(",") {
+                                                        skip_newlines()
+                                                        change items := push(items, parse_bp(1))
+                                                        skip_newlines()
+                                                    }
+                                                }
+                                                when not failed and not check("]") {
+                                                    make ignored := fail("expected ']' after list items", peek())
+                                                } otherwise {
+                                                    when not failed {
+                                                        make ignored_close := advance()
+                                                        change left := ast("list", first, nothing, items)
+                                                    }
+                                                }
+                                            } otherwise {
+                                                make ignored := fail("expected a literal, identifier, list, or parenthesized expression", first)
+                                            }
+                                        }
                                     }
                                 }
                             }
-                            when not failed and peek()[0] != "]" {
-                                make ignored := fail("expected ']' after list items", peek())
-                            } otherwise {
-                                when not failed {
-                                    make ignored := advance()
-                                    change left := ["list", items, first[2], first[3]]
-                                }
-                            }
-                        } otherwise {
-                            make ignored := fail("expected a literal, name, list, or grouped expression", first)
                         }
                     }
                 }
             }
         }
 
-        loop while not failed and (peek()[0] == "(" or peek()[0] == "[" or (precedence(peek()[0]) >= minimum and precedence(peek()[0]) > 0)) {
+        loop while not failed and (
+            peek()[0] == "(" or
+            peek()[0] == "[" or
+            (precedence(peek()[0]) >= minimum and precedence(peek()[0]) > 0)
+        ) {
             when peek()[0] == "(" {
                 make open_token := advance()
                 vary arguments := []
                 skip_newlines()
-                when peek()[0] != ")" {
-                    change arguments := push(arguments, parse_expression_bp(1))
+                when not check(")") {
+                    change arguments := push(arguments, parse_bp(1))
                     skip_newlines()
-                    loop while not failed and peek()[0] == "," {
-                        make ignored_comma := advance()
+                    loop while not failed and match_kind(",") {
                         skip_newlines()
-                        when peek()[0] != ")" {
-                            change arguments := push(arguments, parse_expression_bp(1))
-                            skip_newlines()
-                        }
+                        change arguments := push(arguments, parse_bp(1))
+                        skip_newlines()
                     }
                 }
-                when not failed and peek()[0] != ")" {
+                when not failed and not check(")") {
                     make ignored := fail("expected ')' after call arguments", peek())
                 } otherwise {
                     when not failed {
-                        make ignored := advance()
-                        change left := ["call", left, arguments, open_token[2], open_token[3]]
+                        make ignored_close := advance()
+                        vary call_children := [left]
+                        each argument in arguments {
+                            change call_children := push(call_children, argument)
+                        }
+                        change left := ast("call", open_token, nothing, call_children)
                     }
                 }
             } otherwise {
                 when peek()[0] == "[" {
                     make open_token := advance()
                     skip_newlines()
-                    make index_expression := parse_expression_bp(1)
+                    make index_expression := parse_bp(1)
                     skip_newlines()
-                    when not failed and peek()[0] != "]" {
+                    when not failed and not check("]") {
                         make ignored := fail("expected ']' after index expression", peek())
                     } otherwise {
                         when not failed {
-                            make ignored := advance()
-                            change left := ["index", left, index_expression, open_token[2], open_token[3]]
+                            make ignored_close := advance()
+                            change left := ast("index", open_token, nothing, [left, index_expression])
                         }
                     }
                 } otherwise {
@@ -160,12 +222,8 @@ craft parse_program(tokens) {
                         change next_minimum := operator_precedence
                     }
                     skip_newlines()
-                    make right := parse_expression_bp(next_minimum)
-                    when failed {
-                        change left := ["ERROR", error_message, error_line, error_column]
-                    } otherwise {
-                        change left := ["binary", operator_token[0], left, right, operator_token[2], operator_token[3]]
-                    }
+                    make right := parse_bp(next_minimum)
+                    change left := ast("binary", operator_token, operator_token[0], [left, right])
                 }
             }
         }
@@ -173,289 +231,264 @@ craft parse_program(tokens) {
     }
 
     craft parse_block() {
-        make open_token := peek()
-        when open_token[0] != "{" {
-            make ignored := fail("expected '{' to start block", open_token)
-            yield ["ERROR", error_message, error_line, error_column]
-        }
-        make ignored_open := advance()
+        make open_token := consume("{", "expected '{' to start a block")
         vary statements := []
         skip_newlines()
-        loop while not failed and peek()[0] != "}" and peek()[0] != "EOF" {
+
+        loop while not failed and not check("}") and not check("EOF") {
             change statements := push(statements, parse_statement())
             when not failed {
-                when peek()[0] == "NEWLINE" {
-                    skip_newlines()
-                } otherwise {
-                    when peek()[0] != "}" and peek()[0] != "EOF" {
-                        make ignored := fail("expected a new line after statement", peek())
-                    }
-                }
+                make ended := statement_end()
             }
         }
-        when not failed and peek()[0] != "}" {
+
+        when not failed and not check("}") {
             make ignored := fail("expected '}' after block", peek())
-        } otherwise {
-            when not failed {
-                make ignored_close := advance()
-            }
         }
-        yield ["block", statements, open_token[2], open_token[3]]
+        when failed {
+            yield ast("block", open_token, nothing, statements)
+        }
+        make close_token := advance()
+        yield ast("block", close_token, nothing, statements)
     }
 
-    craft parse_function(first) {
-        make ignored_craft := advance()
-        make name_token := peek()
-        when name_token[0] != "IDENT" {
-            make ignored := fail("expected a function name after 'craft'", name_token)
-            yield ["ERROR", error_message, error_line, error_column]
-        }
-        make ignored_name := advance()
-        when peek()[0] != "(" {
-            make ignored := fail("expected '(' after function name", peek())
-        } otherwise {
-            make ignored_open := advance()
-        }
+    craft parse_function(token) {
+        make name_token := consume("IDENT", "expected a function name after 'craft'")
+        make ignored_open := consume("(", "expected '(' after function name")
         vary parameters := []
         skip_newlines()
-        when not failed and peek()[0] != ")" {
-            make parameter := peek()
-            when parameter[0] != "IDENT" {
-                make ignored := fail("expected a parameter name", parameter)
-            } otherwise {
-                make ignored := advance()
-                change parameters := push(parameters, parameter[1])
-            }
+
+        when not failed and not check(")") {
+            change parameters := push(parameters, consume("IDENT", "expected a parameter name")[1])
             skip_newlines()
-            loop while not failed and peek()[0] == "," {
-                make ignored_comma := advance()
+            loop while not failed and match_kind(",") {
                 skip_newlines()
-                make next_parameter := peek()
-                when next_parameter[0] != "IDENT" {
-                    make ignored := fail("expected a parameter name", next_parameter)
-                } otherwise {
-                    make ignored := advance()
-                    change parameters := push(parameters, next_parameter[1])
-                }
+                change parameters := push(parameters, consume("IDENT", "expected a parameter name")[1])
                 skip_newlines()
             }
         }
-        when not failed and peek()[0] != ")" {
-            make ignored := fail("expected ')' after function parameters", peek())
+
+        make ignored_close := consume(")", "expected ')' after parameters")
+        make body := parse_block()
+        yield ast("function", token, [name_token[1], parameters], [body])
+    }
+
+    craft parse_when(token) {
+        make condition := parse_bp(1)
+        make yes_block := parse_block()
+        vary children := [condition, yes_block]
+        make newline_position := cursor
+        skip_newlines()
+
+        when not failed and match_kind("OTHERWISE") {
+            make no_block := parse_block()
+            change children := push(children, no_block)
         } otherwise {
             when not failed {
-                make ignored_close := advance()
+                change cursor := newline_position
             }
         }
+        yield ast("when", token, nothing, children)
+    }
+
+    craft parse_each(token) {
+        make name_token := consume("IDENT", "expected an iteration variable after 'each'")
+        make ignored_in := consume("IN", "expected 'in' after iteration variable")
+        make iterable := parse_bp(1)
         make body := parse_block()
-        yield ["function", name_token[1], parameters, body, first[2], first[3]]
+        yield ast("each", token, name_token[1], [iterable, body])
     }
 
     craft parse_statement() {
-        make first := peek()
-
-        when first[0] == "MAKE" or first[0] == "VARY" {
-            make declaration := advance()
-            make name_token := peek()
-            when name_token[0] != "IDENT" {
-                make ignored := fail("expected a name after declaration", name_token)
-                yield ["ERROR", error_message, error_line, error_column]
+        when check("IMPORT") {
+            make token := advance()
+            make specifier := consume("STRING", "expected a quoted .rpr path after 'import'")
+            vary alias := nothing
+            when not failed and match_kind("AS") {
+                change alias := consume("IDENT", "expected an import alias after 'as'")[1]
             }
-            make ignored_name := advance()
-            when peek()[0] != ":=" {
-                make ignored := fail("expected ':=' after declaration name", peek())
-            } otherwise {
-                make ignored_assign := advance()
-            }
-            make value := parse_expression_bp(1)
-            yield ["declare", declaration[0], name_token[1], value, declaration[2], declaration[3]]
-        } otherwise {
-            when first[0] == "CHANGE" {
-                make ignored_change := advance()
-                make name_token := peek()
-                when name_token[0] != "IDENT" {
-                    make ignored := fail("expected a mutable name after 'change'", name_token)
-                } otherwise {
-                    make ignored_name := advance()
-                }
-                when not failed and peek()[0] != ":=" {
-                    make ignored := fail("expected ':=' after mutable name", peek())
-                } otherwise {
-                    when not failed {
-                        make ignored_assign := advance()
-                    }
-                }
-                make value := parse_expression_bp(1)
-                yield ["change", name_token[1], value, first[2], first[3]]
-            } otherwise {
-                when first[0] == "EMIT" or first[0] == "YIELD" {
-                    make keyword := advance()
-                    when keyword[0] == "YIELD" and (peek()[0] == "NEWLINE" or peek()[0] == "}" or peek()[0] == "EOF") {
-                        yield ["yield", nothing, keyword[2], keyword[3]]
-                    } otherwise {
-                        make value := parse_expression_bp(1)
-                        when keyword[0] == "EMIT" {
-                            yield ["emit", value, keyword[2], keyword[3]]
-                        } otherwise {
-                            yield ["yield", value, keyword[2], keyword[3]]
-                        }
-                    }
-                } otherwise {
-                    when first[0] == "CRAFT" {
-                        yield parse_function(first)
-                    } otherwise {
-                        when first[0] == "WHEN" {
-                            make ignored_when := advance()
-                            make condition := parse_expression_bp(1)
-                            make yes_block := parse_block()
-                            make newline_position := cursor
-                            skip_newlines()
-                            vary no_block := nothing
-                            when peek()[0] == "OTHERWISE" {
-                                make ignored_otherwise := advance()
-                                change no_block := parse_block()
-                            } otherwise {
-                                change cursor := newline_position
-                            }
-                            yield ["when", condition, yes_block, no_block, first[2], first[3]]
-                        } otherwise {
-                            when first[0] == "EACH" {
-                                make ignored_each := advance()
-                                make name_token := peek()
-                                when name_token[0] != "IDENT" {
-                                    make ignored := fail("expected an iteration variable after 'each'", name_token)
-                                } otherwise {
-                                    make ignored_name := advance()
-                                }
-                                when not failed and peek()[0] != "IN" {
-                                    make ignored := fail("expected 'in' after iteration variable", peek())
-                                } otherwise {
-                                    when not failed {
-                                        make ignored_in := advance()
-                                    }
-                                }
-                                make iterable := parse_expression_bp(1)
-                                make body := parse_block()
-                                yield ["each", name_token[1], iterable, body, first[2], first[3]]
-                            } otherwise {
-                                when first[0] == "LOOP" {
-                                    make ignored_loop := advance()
-                                    when peek()[0] != "WHILE" {
-                                        make ignored := fail("expected 'while' after 'loop'", peek())
-                                    } otherwise {
-                                        make ignored_while := advance()
-                                    }
-                                    make condition := parse_expression_bp(1)
-                                    make body := parse_block()
-                                    yield ["while", condition, body, first[2], first[3]]
-                                } otherwise {
-                                    when first[0] == "IMPORT" {
-                                        make ignored_import := advance()
-                                        make path_token := peek()
-                                        when path_token[0] != "STRING" {
-                                            make ignored := fail("expected a quoted module path after 'import'", path_token)
-                                        } otherwise {
-                                            make ignored_path := advance()
-                                        }
-                                        vary alias := nothing
-                                        when not failed and peek()[0] == "AS" {
-                                            make ignored_as := advance()
-                                            make alias_token := peek()
-                                            when alias_token[0] != "IDENT" {
-                                                make ignored := fail("expected an import alias after 'as'", alias_token)
-                                            } otherwise {
-                                                make ignored_alias := advance()
-                                                change alias := alias_token[1]
-                                            }
-                                        }
-                                        yield ["import", path_token[1], alias, first[2], first[3]]
-                                    } otherwise {
-                                        when first[0] == "EXPORT" {
-                                            make ignored_export := advance()
-                                            when peek()[0] == "MAKE" or peek()[0] == "VARY" or peek()[0] == "CRAFT" {
-                                                make declaration := parse_statement()
-                                                yield ["export", declaration, first[2], first[3]]
-                                            } otherwise {
-                                                make name_token := peek()
-                                                when name_token[0] != "IDENT" {
-                                                    make ignored := fail("expected a name after 'export'", name_token)
-                                                } otherwise {
-                                                    make ignored_name := advance()
-                                                }
-                                                yield ["export", name_token[1], first[2], first[3]]
-                                            }
-                                        } otherwise {
-                                            make expression := parse_expression_bp(1)
-                                            yield ["expression", expression, first[2], first[3]]
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            yield ast("import", token, [specifier[1], alias], [])
         }
+
+        when check("EXPORT") {
+            make token := advance()
+            when check("MAKE") or check("VARY") or check("CRAFT") {
+                make declaration := parse_statement()
+                when not failed and declaration[0] != "declare" and declaration[0] != "function" {
+                    make ignored := fail("inline export must declare a name or craft", token)
+                }
+                yield ast("export", token, nothing, [declaration])
+            }
+            make name_token := consume("IDENT", "expected a name after 'export'")
+            yield ast("export", token, name_token[1], [])
+        }
+
+        when check("MAKE") or check("VARY") {
+            make token := advance()
+            make name_token := consume("IDENT", "expected a name after declaration")
+            make ignored_assign := consume(":=", "expected ':=' after the name")
+            make value := parse_bp(1)
+            yield ast("declare", token, [name_token[1], token[0] == "VARY"], [value])
+        }
+
+        when check("CHANGE") {
+            make token := advance()
+            make name_token := consume("IDENT", "expected a mutable name after 'change'")
+            make ignored_assign := consume(":=", "expected ':=' after the name")
+            yield ast("change", token, name_token[1], [parse_bp(1)])
+        }
+
+        when check("EMIT") {
+            make token := advance()
+            yield ast("emit", token, nothing, [parse_bp(1)])
+        }
+
+        when check("YIELD") {
+            make token := advance()
+            when check("NEWLINE") or check("}") or check("EOF") {
+                yield ast("yield", token, nothing, [])
+            }
+            yield ast("yield", token, nothing, [parse_bp(1)])
+        }
+
+        when check("CRAFT") {
+            make token := advance()
+            yield parse_function(token)
+        }
+
+        when check("WHEN") {
+            make token := advance()
+            yield parse_when(token)
+        }
+
+        when check("EACH") {
+            make token := advance()
+            yield parse_each(token)
+        }
+
+        when check("LOOP") {
+            make token := advance()
+            make ignored_while := consume("WHILE", "expected 'while' after 'loop'")
+            make condition := parse_bp(1)
+            make body := parse_block()
+            yield ast("while", token, nothing, [condition, body])
+        }
+
+        make expression := parse_bp(1)
+        yield ast("expression", expression[1], nothing, [expression])
     }
 
     when token_count == 0 {
         yield ["ERROR", "token stream is empty", 1, 1]
     }
 
-    vary statements := []
     skip_newlines()
-    loop while not failed and peek()[0] != "EOF" {
+    vary statements := []
+    loop while not failed and not check("EOF") {
         change statements := push(statements, parse_statement())
         when not failed {
-            when peek()[0] == "NEWLINE" {
-                skip_newlines()
-            } otherwise {
-                when peek()[0] != "EOF" {
-                    make ignored := fail("expected a new line after statement", peek())
-                }
-            }
+            make ended := statement_end()
         }
     }
 
     when failed {
         yield ["ERROR", error_message, error_line, error_column]
     }
-    yield ["OK", ["program", statements]]
+
+    make root := ast("program", peek(), nothing, statements)
+    yield ["OK", root]
 }
 
-make program_tokens := tokenize("make count := 2\nvary total := count * 3\nemit total")
-make program_result := parse_program(program_tokens)
-assert(program_result[0] == "OK", "top-level declaration parser failed")
-assert(program_result[1][0] == "program", "program AST root mismatch")
-assert(size(program_result[1][1]) == 3, "program statement count mismatch")
-assert(program_result[1][1][0][0] == "declare", "make statement AST mismatch")
-assert(program_result[1][1][1][1] == "total", "vary declaration name mismatch")
-assert(program_result[1][1][2][0] == "emit", "emit statement AST mismatch")
+# Declaration and expression precedence.
+make arithmetic := parse_program([
+    ["MAKE", "make", 1, 1], ["IDENT", "result", 1, 6],
+    [":=", ":=", 1, 13], ["NUMBER", "2", 1, 16],
+    ["+", "+", 1, 18], ["NUMBER", "3", 1, 20],
+    ["*", "*", 1, 22], ["NUMBER", "4", 1, 24],
+    ["NEWLINE", "\n", 1, 25],
+    ["EMIT", "emit", 2, 1], ["IDENT", "result", 2, 6],
+    ["EOF", "", 2, 12]
+])
+assert(arithmetic[0] == "OK", "declaration and expression parsing failed")
+make arithmetic_root := arithmetic[1]
+assert(arithmetic_root[0] == "program" and size(arithmetic_root[3]) == 2, "program root mismatch")
+make arithmetic_declaration := arithmetic_root[3][0]
+assert(arithmetic_declaration[0] == "declare", "make must become a declaration node")
+assert(arithmetic_declaration[2][0] == "result" and arithmetic_declaration[2][1] == false, "immutable declaration contract mismatch")
+make addition := arithmetic_declaration[3][0]
+assert(addition[0] == "binary" and addition[2] == "+", "addition node mismatch")
+assert(addition[3][1][0] == "binary" and addition[3][1][2] == "*", "operator precedence mismatch")
+assert(arithmetic_root[3][1][0] == "emit", "emit statement was not parsed")
 
-make function_tokens := tokenize("craft square(value) { yield value * value }")
-make function_result := parse_program(function_tokens)
-assert(function_result[0] == "OK", "function and block parser failed")
-assert(function_result[1][1][0][0] == "function", "function AST tag mismatch")
-assert(function_result[1][1][0][2][0] == "value", "function parameter mismatch")
-assert(function_result[1][1][0][3][1][0][0] == "yield", "function body statement mismatch")
+# Function, conditional branches, blocks and return values.
+make function_result := parse_program([
+    ["CRAFT", "craft", 1, 1], ["IDENT", "absolute", 1, 7],
+    ["(", "(", 1, 15], ["IDENT", "value", 1, 16], [")", ")", 1, 21],
+    ["{", "{", 1, 23], ["NEWLINE", "\n", 1, 24],
+    ["WHEN", "when", 2, 5], ["IDENT", "value", 2, 10],
+    ["<", "<", 2, 16], ["NUMBER", "0", 2, 18],
+    ["{", "{", 2, 20], ["NEWLINE", "\n", 2, 21],
+    ["YIELD", "yield", 3, 9], ["-", "-", 3, 15],
+    ["IDENT", "value", 3, 16], ["NEWLINE", "\n", 3, 21],
+    ["}", "}", 4, 5], ["OTHERWISE", "otherwise", 4, 7],
+    ["{", "{", 4, 17], ["NEWLINE", "\n", 4, 18],
+    ["YIELD", "yield", 5, 9], ["IDENT", "value", 5, 15],
+    ["NEWLINE", "\n", 5, 20], ["}", "}", 6, 5],
+    ["NEWLINE", "\n", 6, 6], ["}", "}", 7, 1],
+    ["EOF", "", 7, 2]
+])
+assert(function_result[0] == "OK", "function and conditional statement parsing failed")
+make function_node := function_result[1][3][0]
+assert(function_node[0] == "function" and function_node[2][0] == "absolute", "function declaration mismatch")
+assert(size(function_node[2][1]) == 1 and function_node[2][1][0] == "value", "function parameter mismatch")
+make function_body := function_node[3][0]
+make conditional := function_body[3][0]
+assert(conditional[0] == "when" and size(conditional[3]) == 3, "when/otherwise branch mismatch")
+assert(conditional[3][1][3][0][0] == "yield", "true block must preserve yield")
+assert(conditional[3][2][3][0][0] == "yield", "otherwise block must preserve yield")
 
-make control_tokens := tokenize("when true { emit 1 } otherwise { emit 0 }\neach item in [1, 2] { emit item }\nloop while false { emit 0 }")
-make control_result := parse_program(control_tokens)
-assert(control_result[0] == "OK", "control-flow parser failed")
-assert(control_result[1][1][0][0] == "when", "conditional AST mismatch")
-assert(control_result[1][1][0][3][0] == "block", "otherwise block AST mismatch")
-assert(control_result[1][1][1][0] == "each", "iteration AST mismatch")
-assert(control_result[1][1][2][0] == "while", "loop AST mismatch")
+# Iteration and while-loop bodies.
+make loops_result := parse_program([
+    ["EACH", "each", 1, 1], ["IDENT", "item", 1, 6],
+    ["IN", "in", 1, 11], ["IDENT", "items", 1, 14],
+    ["{", "{", 1, 20], ["NEWLINE", "\n", 1, 21],
+    ["EMIT", "emit", 2, 3], ["IDENT", "item", 2, 8],
+    ["NEWLINE", "\n", 2, 12], ["}", "}", 3, 1],
+    ["NEWLINE", "\n", 3, 2],
+    ["LOOP", "loop", 4, 1], ["WHILE", "while", 4, 6],
+    ["TRUE", "true", 4, 12], ["{", "{", 4, 17],
+    ["NEWLINE", "\n", 4, 18], ["EMIT", "emit", 5, 3],
+    ["STRING", "tick", 5, 8], ["NEWLINE", "\n", 5, 14],
+    ["}", "}", 6, 1], ["EOF", "", 6, 2]
+])
+assert(loops_result[0] == "OK", "each/loop statement parsing failed")
+assert(loops_result[1][3][0][0] == "each", "each statement node missing")
+assert(loops_result[1][3][0][2] == "item", "each variable mismatch")
+assert(loops_result[1][3][1][0] == "while", "loop while node missing")
 
-make module_tokens := tokenize("import \"math.rpr\" as math\nexport craft square(value) { yield value * value }")
-make module_result := parse_program(module_tokens)
-assert(module_result[0] == "OK", "module statement parser failed")
-assert(module_result[1][1][0][0] == "import", "import AST mismatch")
-assert(module_result[1][1][0][2] == "math", "import alias mismatch")
-assert(module_result[1][1][1][0] == "export", "export AST mismatch")
+# Imports and both named and inline exports.
+make module_result := parse_program([
+    ["IMPORT", "import", 1, 1], ["STRING", "math.rpr", 1, 8],
+    ["AS", "as", 1, 19], ["IDENT", "math", 1, 22],
+    ["NEWLINE", "\n", 1, 26],
+    ["EXPORT", "export", 2, 1], ["MAKE", "make", 2, 8],
+    ["IDENT", "answer", 2, 13], [":=", ":=", 2, 20],
+    ["NUMBER", "42", 2, 23], ["NEWLINE", "\n", 2, 25],
+    ["EXPORT", "export", 3, 1], ["IDENT", "answer", 3, 8],
+    ["EOF", "", 3, 14]
+])
+assert(module_result[0] == "OK", "import/export parsing failed")
+assert(module_result[1][3][0][0] == "import", "import statement node missing")
+assert(module_result[1][3][1][0] == "export" and module_result[1][3][1][3][0][0] == "declare", "inline export mismatch")
+assert(module_result[1][3][2][0] == "export" and module_result[1][3][2][2] == "answer", "named export mismatch")
 
-make malformed_result := parse_program(tokenize("make := 4"))
-assert(malformed_result[0] == "ERROR", "malformed declaration was accepted")
-assert(malformed_result[2] == 1, "declaration error line mismatch")
+# A missing statement separator must fail at the unexpected token.
+make malformed := parse_program([
+    ["MAKE", "make", 8, 1], ["IDENT", "value", 8, 6],
+    [":=", ":=", 8, 12], ["NUMBER", "1", 8, 15],
+    ["NUMBER", "2", 8, 17], ["EOF", "", 8, 18]
+])
+assert(malformed[0] == "ERROR", "missing statement separator was accepted")
+assert(malformed[2] == 8 and malformed[3] == 17, "statement error source position mismatch")
 
 emit "SELFHOST_PROGRAM_PARSER_OK"

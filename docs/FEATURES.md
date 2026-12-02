@@ -15,9 +15,7 @@
 | Studio | Windows editor/debugger, command palette, MCU profile and hardware-boundary overview | desktop app; no live device inspector |
 | CODEX-66 | searchable 66-item native feature catalogue with JSON export and maturity labels | implemented metadata/UI; feature statuses remain evidence-based |
 | Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding and limited lowering | partial |
-| Native Framework Core | typed C17 manifests, ABI gate, dependency/version/conflict resolution, deterministic topological order, explicit capability grants, lifecycle rollback and statistics | implemented host API; dynamic loading and Reaper-source syntax are not included |
-| Built-in framework profiles | CodexNo, Joint Baby, Correpse, Allocate Purpose and Collillio | declarative extension contracts; domain handlers are not claimed |
-| Framework manifest interchange | versioned JSON Schema and catalogue | contract metadata; current C17 host API receives typed manifests, it does not dynamically load JSON packages |
+| Typed layouts and target profiles | Reaper-native descriptor model for fixed-width scalars, arrays, struct, union, enum, distinct and opaque data; Windows/Linux/DAK target profiles | partial; declaration syntax, canonical typed IR and native ABI lowering remain incomplete |
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
 | Native system-runtime contract | 20 operations (111–130), effect/adapter/profile authorization, cron/dependency/log/ACPI/firmware/tensor/container/VM/package/target validators | partial C17 contract layer; no privileged operation dispatcher or OS/AI/package execution |
 | LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |

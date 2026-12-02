@@ -43,11 +43,11 @@ This is a real code-generation milestone, but it is **not** Stage 5 completion: 
 
 ### Stage 1: Pratt expression parser (partial)
 
-`selfhost/parser.rpr` now implements a Pratt parser in Reaper source. It consumes the same token-array shape emitted by the bootstrap lexer and builds compact array-form expression nodes. Implemented forms are literals, names, unary expressions, grouping, list literals, function calls, indexing and infix operators. The precedence table matches the reference parser, including the actual `::` flow operator and right-associative `**`.
+`selfhost/parser.rpr` implements a Pratt expression parser in Reaper source. It consumes the token-array shape emitted by the bootstrap lexer and builds compact array-form expression nodes. The implemented expression slice covers literals, names, unary expressions, grouping, list literals, function calls, indexing and infix operators, including `::` and right-associative `**`.
 
-The bootstrap assertions cover arithmetic precedence, exponentiation associativity, source-located unary nodes, flow composition, nested call/list/index expressions, missing delimiters and trailing-token errors. The Python test suite executes both `selfhost/lexer.rpr` and `selfhost/parser.rpr`; the same tests are registered with CTest when Python is available.
+`selfhost/program_parser.rpr` adds a Reaper-written statement parser and a stable array AST shape `[kind, token, value, children]`. It covers declarations and reassignment, functions and parameters, imports/exports, `emit`, `yield`, `when`/`otherwise`, `each`, `loop while`, blocks, expression statements and Pratt expressions. Its embedded assertions cover precedence, source positions, nested branches, iteration, imports/exports and malformed statement boundaries. `tests/test_self_hosting.py` now invokes this source through the reference runtime; CTest already runs that test module when Python is available.
 
-This is deliberately **not** a complete parser replacement: declarations, function definitions, control-flow statements, block grammar and parity with the Python `Node` AST are not yet implemented. The parser output is a stage-local representation, not the canonical AST contract. The Python parser remains the reference frontend.
+This is still **not** a complete parser replacement. Unicode identifier parity, full token-by-token conformance, exact Python `Node` AST parity, semantic analysis, canonical IR lowering and self-rebuild are not yet established. The Python parser remains the compatibility oracle.
 
 ### Stage 1: Pratt expression parser (partial)
 
@@ -90,20 +90,23 @@ This is still a stage-local AST, not the canonical Python `Node` contract. It do
 
 - Close Unicode identifier parity in the self-hosted lexer and test every malformed UTF-8 boundary.
 - Expand token conformance to every keyword, operator, escape, whitespace and malformed-source case.
-- Extend the Reaper-written frontend with declarations, function definitions, blocks, conditionals, iteration and loop statements.
+- Close Unicode identifier parity and complete token-by-token lexer conformance.
+- Compare the Reaper-written statement AST against the Python `Node` AST over the same golden source corpus.
+- Add semantic analysis and canonical IR construction in Reaper after AST parity is demonstrated.
 - Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
 - Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
 - Move the CLI, diagnostics, semantic analysis and compiler pipeline into Reaper in dependency order.
 
 
-## New Reaper-written stages
+## Typed semantic and backend bootstrap slices — partial
 
-The current integration branch adds two deliberately bounded stages:
+The following additional Reaper-written modules execute under the reference bootstrap runtime and are covered by tests/test_compiler_foundations.py:
 
-- `selfhost/semantic.rpr` implements a conservative expression-analysis slice over the stage-1 array AST. It infers primitive and list types, checks numeric operators, text concatenation, sequence indexes and known call arity, and preserves the parser's source line and column in diagnostics. Function signatures are explicit inputs; unknown names remain `Any`.
-- `selfhost/ir_verify.rpr` validates a versioned `reaper.ir.v1` instruction-array format. It checks opcodes, operands, non-empty names, operation counts and jump targets. It is a bootstrap verifier slice, not yet the production canonical IR verifier and not yet a replacement for `reaper.ir.verify`.
+- selfhost/type_system.rpr: generic type descriptors, Option/Result constructor arity, generic substitution, built-in trait bounds, and effect-set validation.
+- selfhost/ownership.rpr: region ancestry, borrow overlap checks, escape checks, and reverse-declaration drop order.
+- selfhost/typed_pipeline.rpr: scalar typed HIR to deterministic MIR to virtual LIR, with source spans retained and verified at each stage.
+- selfhost/package_contract.rpr: package manifest identity, semantic-version and SHA-256 pin validation, manifest/lock agreement, and offline cache checks.
 
-Both sources contain positive and negative assertions and are executed directly by CI using the reference bootstrap runtime. The integration intentionally makes no claim of full parser parity, complete semantic soundness, canonical IR parity or compiler self-rebuild. The next acceptance gate is differential comparison against the Python type checker and IR verifier over a shared golden corpus.
+These modules validate contracts; they do not yet replace the production type checker, bytecode verifier, runtime resource model, package manager, or target object backend. In particular, the LIR is target-independent virtual IR rather than machine code, and package validation performs no install or network operation.
 
-
-The branch also adds `selfhost/bytecode.rpr`, an expression-level Reaper-to-stack-IR lowering slice for literals, names, lists, indexing, unary/binary expressions, calls and the `::` flow operator. It emits deterministic instruction arrays and rejects unsupported expression nodes. CI executes its positive and negative assertions. Statement lowering, source-map parity and integration with the production VM remain future gates.
+The compiler foundation acceptance guide records all ten workstreams and their remaining implementation gates in COMPILER_FOUNDATIONS_V1.md.
