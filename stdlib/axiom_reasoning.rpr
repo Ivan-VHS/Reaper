@@ -53,7 +53,7 @@ export craft axiom_add(left, right, covariance, dependence, value_id, provenance
     when dependence == "independent" and covariance != 0 { yield nothing }
     when dependence == "joint-normal" and (left[2] != "normal" or right[2] != "normal") { yield nothing }
 
-    make family := "moment_only"
+    vary family := "moment_only"
     when dependence == "independent" and left[2] == "normal" and right[2] == "normal" {
         change family := "normal"
     }
@@ -74,7 +74,7 @@ export craft axiom_scale(value, factor, output_unit, value_id, provenance) {
     when kind(value[3]) != "number" or kind(value[4]) != "number" { yield nothing }
     when kind(factor) != "number" { yield nothing }
     when kind(output_unit) != "text" or size(output_unit) == 0 { yield nothing }
-    make family := value[2]
+    vary family := value[2]
     when factor == 0 { change family := "degenerate" }
     make parents := [value[1]]
     make parameters := [factor, value[2]]
@@ -243,7 +243,7 @@ export craft axiom_drift_check(bounds, observations) {
         when kind(bound[3]) != "text" or size(bound[3]) == 0 { yield nothing }
         make observed := axiom_find_value(observations, bound[0])
         when observed == nothing or kind(observed[1]) != "number" or observed[2] != bound[3] { yield nothing }
-        make status := "within-bound"
+        vary status := "within-bound"
         when observed[1] < bound[1] or observed[1] > bound[2] {
             change status := "drift-candidate"
         }
