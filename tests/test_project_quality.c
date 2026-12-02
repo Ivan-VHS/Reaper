@@ -87,6 +87,7 @@ static void test_formula_contract(void) {
     assert(!reaper_quality_formula_matches(&formula, 1.0, 1.0, NULL));
     formula.precision = REAPER_FORMULA_BINARY32;
     assert(!reaper_quality_formula_matches(&formula, 0.1, 0.1, NULL));
+    assert(!reaper_quality_formula_matches(&formula, 0.5, 0.1, NULL));
     formula.precision = REAPER_FORMULA_DECIMAL128;
     assert(!reaper_quality_formula_matches(&formula, 1.0, 1.0, NULL));
     formula = (ReaperFormulaContract) {
