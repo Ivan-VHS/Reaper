@@ -1,0 +1,476 @@
+{
+  "schema": "ivan-vhs.project-hierarchy.v1",
+  "version": 1,
+  "schema_ref": "schemas/project-hierarchy.v1.schema.json",
+  "project": {
+    "id": "reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "domain": "Flow-first programming language, compiler/runtime, native ABI boundaries, module tooling and ecosystem contracts."
+  },
+  "coverage": "top-level-roots-and-declared-patterns",
+  "identity": {
+    "pathEncoding": "UTF-8",
+    "pathSeparator": "/",
+    "pathBase": "repository-root",
+    "unicodeNormalization": "NFC",
+    "collisionPolicy": "reject-NFC-casefold-collisions",
+    "directoryNaming": "preserve-existing; lowercase-kebab-case-for-new-neutral-directories",
+    "fileNaming": "preserve-language-conventions; lowercase-kebab-case-for-new-neutral-files",
+    "symbolNaming": "follow-language-or-domain-style; never derive-from-path",
+    "idsImmutable": true,
+    "aliasesResolveToCanonical": true,
+    "noImplicitRename": true
+  },
+  "directoryRoots": [
+    {
+      "path": ".architecture",
+      "type": "architecture-contracts",
+      "owner": "architecture",
+      "purpose": "Versioned architecture policy and machine-readable project contracts."
+    },
+    {
+      "path": ".clife",
+      "type": "governance",
+      "owner": "governance",
+      "purpose": "Repository governance, contribution policy and CI workflow ownership."
+    },
+    {
+      "path": ".github",
+      "type": "governance",
+      "owner": "governance",
+      "purpose": "Repository governance, contribution policy and CI workflow ownership."
+    },
+    {
+      "path": "applications",
+      "type": "applications",
+      "owner": "application-team",
+      "purpose": "Project-owned applications and application-level behavior."
+    },
+    {
+      "path": "assets",
+      "type": "assets",
+      "owner": "design",
+      "purpose": "Owned visual, audio or other immutable project assets."
+    },
+    {
+      "path": "backend",
+      "type": "source-code",
+      "owner": "implementation",
+      "purpose": "Primary implementation source for the project domain."
+    },
+    {
+      "path": "conformance",
+      "type": "conformance-data",
+      "owner": "verification",
+      "purpose": "Conformance vectors and machine-readable compatibility data."
+    },
+    {
+      "path": "docs",
+      "type": "documentation",
+      "owner": "documentation",
+      "purpose": "Human-readable architecture, usage and decision records."
+    },
+    {
+      "path": "editors",
+      "type": "tooling",
+      "owner": "tooling",
+      "purpose": "Developer and maintenance tools; execution boundaries remain explicit."
+    },
+    {
+      "path": "examples",
+      "type": "examples",
+      "owner": "developer-experience",
+      "purpose": "Small examples illustrating supported contracts and behavior."
+    },
+    {
+      "path": "federation",
+      "type": "integration-contracts",
+      "owner": "federation",
+      "purpose": "Cross-repository producer/consumer contracts and federation metadata."
+    },
+    {
+      "path": "frameworks",
+      "type": "source-code",
+      "owner": "implementation",
+      "purpose": "Primary implementation source for the project domain."
+    },
+    {
+      "path": "harvest",
+      "type": "tooling",
+      "owner": "tooling",
+      "purpose": "Developer and maintenance tools; execution boundaries remain explicit."
+    },
+    {
+      "path": "include",
+      "type": "public-interfaces",
+      "owner": "architecture",
+      "purpose": "Public headers, ABI surfaces and declared interfaces."
+    },
+    {
+      "path": "language",
+      "type": "language-specification",
+      "owner": "language",
+      "purpose": "Language grammar, typed IR and serialized language contracts."
+    },
+    {
+      "path": "mora",
+      "type": "integration-adapters",
+      "owner": "federation",
+      "purpose": "Explicit adapters for peer projects and host integrations."
+    },
+    {
+      "path": "reaper",
+      "type": "language-runtime",
+      "owner": "runtime",
+      "purpose": "Language runtime, module and standard-library implementation."
+    },
+    {
+      "path": "schemas",
+      "type": "schemas",
+      "owner": "architecture",
+      "purpose": "Versioned structural schemas for serialized contracts."
+    },
+    {
+      "path": "scripts",
+      "type": "tooling",
+      "owner": "tooling",
+      "purpose": "Developer and maintenance tools; execution boundaries remain explicit."
+    },
+    {
+      "path": "security",
+      "type": "security-policy",
+      "owner": "security",
+      "purpose": "Security policy, trust boundaries and threat-related project material."
+    },
+    {
+      "path": "selfhost",
+      "type": "build-tooling",
+      "owner": "build",
+      "purpose": "Self-hosting and build orchestration material."
+    },
+    {
+      "path": "src",
+      "type": "source-code",
+      "owner": "implementation",
+      "purpose": "Primary implementation source for the project domain."
+    },
+    {
+      "path": "stdlib",
+      "type": "standard-library",
+      "owner": "language",
+      "purpose": "Standard library modules and public language APIs."
+    },
+    {
+      "path": "tests",
+      "type": "tests",
+      "owner": "verification",
+      "purpose": "Automated checks and regression fixtures."
+    },
+    {
+      "path": "tools",
+      "type": "tooling",
+      "owner": "tooling",
+      "purpose": "Developer and maintenance tools; execution boundaries remain explicit."
+    }
+  ],
+  "pathTypes": [
+    {
+      "id": "tree-dot-architecture",
+      "glob": ".architecture/**",
+      "nodeType": "directory-content",
+      "owner": "architecture"
+    },
+    {
+      "id": "tree-dot-clife",
+      "glob": ".clife/**",
+      "nodeType": "directory-content",
+      "owner": "governance"
+    },
+    {
+      "id": "tree-dot-github",
+      "glob": ".github/**",
+      "nodeType": "directory-content",
+      "owner": "governance"
+    },
+    {
+      "id": "tree-applications",
+      "glob": "applications/**",
+      "nodeType": "directory-content",
+      "owner": "application-team"
+    },
+    {
+      "id": "tree-assets",
+      "glob": "assets/**",
+      "nodeType": "directory-content",
+      "owner": "design"
+    },
+    {
+      "id": "tree-backend",
+      "glob": "backend/**",
+      "nodeType": "directory-content",
+      "owner": "implementation"
+    },
+    {
+      "id": "tree-conformance",
+      "glob": "conformance/**",
+      "nodeType": "directory-content",
+      "owner": "verification"
+    },
+    {
+      "id": "tree-docs",
+      "glob": "docs/**",
+      "nodeType": "directory-content",
+      "owner": "documentation"
+    },
+    {
+      "id": "tree-editors",
+      "glob": "editors/**",
+      "nodeType": "directory-content",
+      "owner": "tooling"
+    },
+    {
+      "id": "tree-examples",
+      "glob": "examples/**",
+      "nodeType": "directory-content",
+      "owner": "developer-experience"
+    },
+    {
+      "id": "tree-federation",
+      "glob": "federation/**",
+      "nodeType": "directory-content",
+      "owner": "federation"
+    },
+    {
+      "id": "tree-frameworks",
+      "glob": "frameworks/**",
+      "nodeType": "directory-content",
+      "owner": "implementation"
+    },
+    {
+      "id": "tree-harvest",
+      "glob": "harvest/**",
+      "nodeType": "directory-content",
+      "owner": "tooling"
+    },
+    {
+      "id": "tree-include",
+      "glob": "include/**",
+      "nodeType": "directory-content",
+      "owner": "architecture"
+    },
+    {
+      "id": "tree-language",
+      "glob": "language/**",
+      "nodeType": "directory-content",
+      "owner": "language"
+    },
+    {
+      "id": "tree-mora",
+      "glob": "mora/**",
+      "nodeType": "directory-content",
+      "owner": "federation"
+    },
+    {
+      "id": "tree-reaper",
+      "glob": "reaper/**",
+      "nodeType": "directory-content",
+      "owner": "runtime"
+    },
+    {
+      "id": "tree-schemas",
+      "glob": "schemas/**",
+      "nodeType": "directory-content",
+      "owner": "architecture"
+    },
+    {
+      "id": "tree-scripts",
+      "glob": "scripts/**",
+      "nodeType": "directory-content",
+      "owner": "tooling"
+    },
+    {
+      "id": "tree-security",
+      "glob": "security/**",
+      "nodeType": "directory-content",
+      "owner": "security"
+    },
+    {
+      "id": "tree-selfhost",
+      "glob": "selfhost/**",
+      "nodeType": "directory-content",
+      "owner": "build"
+    },
+    {
+      "id": "tree-src",
+      "glob": "src/**",
+      "nodeType": "directory-content",
+      "owner": "implementation"
+    },
+    {
+      "id": "tree-stdlib",
+      "glob": "stdlib/**",
+      "nodeType": "directory-content",
+      "owner": "language"
+    },
+    {
+      "id": "tree-tests",
+      "glob": "tests/**",
+      "nodeType": "directory-content",
+      "owner": "verification"
+    },
+    {
+      "id": "tree-tools",
+      "glob": "tools/**",
+      "nodeType": "directory-content",
+      "owner": "tooling"
+    }
+  ],
+  "identifierNamespaces": [
+    {
+      "prefix": "project:",
+      "subject": "project",
+      "uniqueness": "organization-global",
+      "stability": "immutable",
+      "example": "project:reaper"
+    },
+    {
+      "prefix": "directory:",
+      "subject": "directory",
+      "uniqueness": "repository-global",
+      "stability": "path-derived; aliases-required-on-move",
+      "example": "directory:reaper/docs"
+    },
+    {
+      "prefix": "file:",
+      "subject": "file",
+      "uniqueness": "repository-global",
+      "stability": "path-derived; aliases-required-on-move",
+      "example": "file:reaper/schemas/project-hierarchy.v1.schema.json"
+    },
+    {
+      "prefix": "module:",
+      "subject": "module",
+      "uniqueness": "repository-global",
+      "stability": "semantic-stable",
+      "example": "module:reaper/core.frontend"
+    },
+    {
+      "prefix": "symbol:",
+      "subject": "symbol",
+      "uniqueness": "namespace-global",
+      "stability": "semantic-stable",
+      "example": "symbol:reaper/core.frontend#resolve"
+    },
+    {
+      "prefix": "resource:",
+      "subject": "resource",
+      "uniqueness": "repository-global",
+      "stability": "semantic-stable",
+      "example": "resource:reaper/domain/catalog"
+    },
+    {
+      "prefix": "schema:",
+      "subject": "schema",
+      "uniqueness": "repository-global",
+      "stability": "immutable",
+      "example": "schema:reaper/project-hierarchy.v1"
+    },
+    {
+      "prefix": "dependency:",
+      "subject": "dependency",
+      "uniqueness": "repository-global",
+      "stability": "semantic-stable",
+      "example": "dependency:reaper/peer-contract.v1"
+    }
+  ],
+  "referenceTypes": [
+    {
+      "id": "repository-path",
+      "source": "manifest, documentation, build metadata or source record",
+      "target": "repository file or directory",
+      "resolver": "repository-root-relative POSIX path; verify target kind and containment",
+      "strict": true
+    },
+    {
+      "id": "typed-identifier",
+      "source": "module, component, resource or contract",
+      "target": "stable identifier in a declared namespace",
+      "resolver": "namespace prefix then canonical identifier registry",
+      "strict": true
+    },
+    {
+      "id": "schema-reference",
+      "source": "serialized manifest or payload",
+      "target": "versioned JSON Schema",
+      "resolver": "explicit schema_ref path and schema version",
+      "strict": true
+    },
+    {
+      "id": "module-dependency",
+      "source": "module or subsystem",
+      "target": "declared module or project",
+      "resolver": "explicit identifier before any path alias",
+      "strict": true
+    },
+    {
+      "id": "symbol-reference",
+      "source": "typed source unit or interface",
+      "target": "qualified symbol identifier",
+      "resolver": "language-specific symbol table; file paths are not symbol identities",
+      "strict": true
+    },
+    {
+      "id": "external-url",
+      "source": "documentation or external integration metadata",
+      "target": "external resource",
+      "resolver": "HTTPS only; credentials prohibited; mutable resources require a pinned revision or digest",
+      "strict": true
+    },
+    {
+      "id": "git-revision",
+      "source": "dependency or provenance record",
+      "target": "repository revision",
+      "resolver": "full commit SHA for reproducible dependency locks",
+      "strict": true
+    },
+    {
+      "id": "content-digest",
+      "source": "artifact or evidence record",
+      "target": "content-addressed object",
+      "resolver": "SHA-256 over exact stored bytes and declared encoding",
+      "strict": true
+    }
+  ],
+  "resolution": {
+    "pathResolutionBase": "repository-root",
+    "internalPathFormat": "relative-posix",
+    "allowAbsolutePaths": false,
+    "allowParentTraversal": false,
+    "allowBackslashSeparators": false,
+    "symlinkPolicy": "reject-escape-from-repository-root",
+    "unresolvedInternalReference": "error",
+    "externalUrlSchemes": [
+      "https"
+    ],
+    "gitRevisionPolicy": "pin-commit-sha-for-reproducible-dependencies",
+    "digestAlgorithm": "sha-256",
+    "caseComparison": "unicode-nfc-casefold"
+  },
+  "invariants": [
+    "A repository path is an address, not a durable identity for a module, symbol or resource.",
+    "Every stable identifier belongs to exactly one declared namespace and has one canonical spelling.",
+    "Moving a path-derived entity requires an explicit alias or migration record; silent identity changes are forbidden.",
+    "Identifier resolution is type-directed; file paths, symbols, URLs, Git revisions and content digests are not interchangeable.",
+    "All internal paths are UTF-8, Unicode NFC normalized, repository-root-relative POSIX paths.",
+    "Absolute paths, parent traversal, control characters and backslash path separators are rejected in canonical references.",
+    "A resolved filesystem target must remain inside the repository root after symbolic-link resolution.",
+    "NFC-normalized case-folded path collisions are errors even when the current host filesystem is case-sensitive.",
+    "Directory containment and dependency edges are separate graphs; dependency cycles require an explicit domain contract.",
+    "Every internal reference resolves to an existing target of the declared kind or fails validation.",
+    "External references use HTTPS and never embed credentials, tokens or other secrets.",
+    "Reproducible external dependencies pin immutable Git commit identifiers or content digests.",
+    "Existing public names and paths remain compatible unless a separately reviewed migration defines aliases and retirement criteria.",
+    "Generated, vendored and third-party content retains its own source of truth, license and provenance.",
+    "The declared root inventory describes top-level roots only; it must not be represented as a complete file inventory."
+  ]
+}
