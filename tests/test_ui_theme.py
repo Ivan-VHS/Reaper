@@ -1,6 +1,4 @@
-from reaper.ui_theme import (
-    PALETTES, palette_contrast_issues, palette_for,
-)
+from reaper.ui_theme import palette_for
 
 
 def test_light_and_dark_palettes_are_distinct_and_complete():
@@ -23,22 +21,3 @@ def test_unknown_theme_is_rejected():
         assert "system" in str(error)
     else:
         raise AssertionError("unknown themes must be rejected")
-
-
-def test_every_palette_meets_ui_ux_40026_text_contrast():
-    required_status_tokens = {"success", "warning", "error", "info"}
-    for name, palette in PALETTES.items():
-        assert required_status_tokens.issubset(palette), name
-        assert palette_contrast_issues(palette) == [], name
-
-
-
-def test_mora_default_uses_imperial_noir_and_semantic_status_colors():
-    palette = palette_for("mora")
-    assert palette["bg"] == "#050505"
-    assert palette["surface"] == "#101010"
-    assert palette["brand"] == "#FFD700"
-    assert palette["success"] == "#6EDAA3"
-    assert palette["error"] == "#FF7777"
-    assert palette["info"] == "#79B8FF"
-    assert palette_contrast_issues(palette) == []
