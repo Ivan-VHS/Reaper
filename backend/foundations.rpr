@@ -1,0 +1,319 @@
+# Reaper Backend Foundations v1.
+# Reaper owns the canonical contract registry and dependency validation.
+# Target-specific mechanisms are delegated to Pytyliki or an explicit host adapter.
+
+export make BACKEND_FOUNDATIONS_SCHEMA := "reaper.backend-foundations/v1"
+export make BACKEND_FOUNDATIONS_VERSION := 1
+export make BACKEND_FOUNDATIONS_COUNT := 12
+
+export make BACKEND_FOUNDATION_STATES := [
+    "native_contract",
+    "partial",
+    "delegated",
+    "specified"
+]
+
+export craft backend_foundation_catalog() {
+    yield [
+        [
+            "RPR-BE-001",
+            "memory.arena",
+            "Region-scoped allocation",
+            "memory",
+            "reaper",
+            "reaper",
+            "native_contract",
+            "Caller-owned bounded storage with checked alignment, capacity and explicit region closure.",
+            [],
+            ["memory.allocate", "memory.release", "memory.zeroize"],
+            ["include/reaper/system_features.h", "src/system_features.c", "docs/REAPER_SYSTEM_FEATURES_V1.md"]
+        ],
+        [
+            "RPR-BE-002",
+            "memory.lifetime",
+            "Ownership, borrowing and lifetime analysis",
+            "memory",
+            "reaper",
+            "reaper",
+            "partial",
+            "Compile-time ownership and borrow contracts for references, regions, mappings, locks and device buffers.",
+            ["memory.arena"],
+            ["memory.borrow", "memory.drop"],
+            ["reaper/memory.py", "docs/HARDWARE_LANGUAGE.md", "docs/REAPER_SEMANTIC_CORE_V1.md"]
+        ],
+        [
+            "RPR-BE-003",
+            "target.simd",
+            "Typed SIMD operations and target lowering",
+            "target",
+            "reaper",
+            "pytyliki",
+            "delegated",
+            "Typed vector operations whose legal instruction selection is supplied by a verified target profile.",
+            ["memory.lifetime", "abi.dabi64"],
+            ["target.simd"],
+            ["docs/HARDWARE_LANGUAGE.md", "docs/REAPER_PYTYLIKI_ONLY_TARGET.md"]
+        ],
+        [
+            "RPR-BE-004",
+            "hardware.interrupt",
+            "Interrupt context and handler contracts",
+            "hardware",
+            "reaper",
+            "pytyliki",
+            "delegated",
+            "Versioned contracts for interrupt context, handler restrictions, acknowledgement and resource lifetime.",
+            ["memory.lifetime", "security.capability", "abi.dabi64"],
+            ["hardware.interrupt", "unsafe"],
+            ["docs/HARDWARE_LANGUAGE.md", "docs/TYPED_REGISTRY.md"]
+        ],
+        [
+            "RPR-BE-005",
+            "hardware.dma",
+            "DMA buffer ownership and transfer lifecycle",
+            "hardware",
+            "reaper",
+            "pytyliki",
+            "delegated",
+            "Contracts for pinning, alignment, direction, cache synchronization, completion and release of DMA buffers.",
+            ["memory.lifetime", "security.capability", "abi.dabi64"],
+            ["hardware.dma", "memory.pin", "unsafe"],
+            ["docs/HARDWARE_LANGUAGE.md", "docs/TYPED_REGISTRY.md"]
+        ],
+        [
+            "RPR-BE-006",
+            "hardware.mmio",
+            "Typed memory-mapped device access",
+            "hardware",
+            "reaper",
+            "platform-host",
+            "native_contract",
+            "Checked MMIO region and register descriptors with access, width, alignment, endian and ordering rules.",
+            ["memory.lifetime", "security.capability", "abi.dabi64"],
+            ["hardware.mmio.read", "hardware.mmio.write", "unsafe"],
+            ["include/reaper/hardware.h", "src/hardware.c", "docs/HARDWARE_LANGUAGE.md"]
+        ],
+        [
+            "RPR-BE-007",
+            "abi.dabi64",
+            "DABI64 call and wire-contract boundary",
+            "abi",
+            "reaper",
+            "platform-host",
+            "partial",
+            "Versioned target call and message contracts with explicit layout, bounds, ownership and compatibility checks.",
+            [],
+            ["abi.call", "ffi"],
+            ["include/reaper/dabi64_desktop.h", "src/dabi64_desktop.c", "docs/DABI64_DESKTOP_HOST_V1.md"]
+        ],
+        [
+            "RPR-BE-008",
+            "execution.replay",
+            "Deterministic execution recording and replay",
+            "execution",
+            "reaper",
+            "reaper",
+            "specified",
+            "Bounded event recording and replay of declared nondeterministic inputs under a versioned execution contract.",
+            ["memory.lifetime", "format.write_into", "security.capability"],
+            ["trace.record", "trace.replay"],
+            ["docs/REAPER_SEMANTIC_CORE_V1.md", "docs/DEPENDENCY_FIRST_FLOW_V1.md"]
+        ],
+        [
+            "RPR-BE-009",
+            "format.write_into",
+            "Caller-buffer formatting",
+            "format",
+            "reaper",
+            "reaper",
+            "specified",
+            "Formatting into a caller-owned bounded sink with explicit truncation and no implicit allocation.",
+            ["memory.lifetime"],
+            ["buffer.write"],
+            ["docs/REAPER_SEMANTIC_CORE_V1.md", "docs/FORMATTER_AND_TOOLCHAIN.md"]
+        ],
+        [
+            "RPR-BE-010",
+            "target.dispatch",
+            "Target capability and kernel dispatch",
+            "target",
+            "reaper",
+            "reaper",
+            "specified",
+            "Select a legal implementation from verified target capabilities, OS state and measured cost.",
+            ["target.simd", "abi.dabi64", "security.capability"],
+            ["target.inspect", "target.dispatch"],
+            ["docs/PROCESSOR_KERNEL_MODEL_V1.md", "docs/REAPER_PYTYLIKI_ONLY_TARGET.md"]
+        ],
+        [
+            "RPR-BE-011",
+            "runtime.panic",
+            "Runtime failure and unwind policy",
+            "runtime",
+            "reaper",
+            "reaper",
+            "partial",
+            "Explicit abort or unwind policy with resource cleanup, failure context and bounded reporting.",
+            ["memory.lifetime", "format.write_into"],
+            ["runtime.panic", "runtime.unwind"],
+            ["reaper/errors.py", "docs/REAPER_SEMANTIC_CORE_V1.md"]
+        ],
+        [
+            "RPR-BE-012",
+            "security.capability",
+            "Typed authority for host and device resources",
+            "security",
+            "reaper",
+            "platform-host",
+            "native_contract",
+            "Explicit host-issued grants checked before privileged operations; declarations never mint authority.",
+            [],
+            ["capability.check"],
+            ["include/reaper/system.h", "src/system.c", "stdlib/typed_registry.rpr", "docs/SYSTEM_RUNTIME_ABI_V1.md"]
+        ]
+    ]
+}
+
+export craft backend_foundation_ids() {
+    vary ids := []
+    each row in backend_foundation_catalog() {
+        change ids := push(ids, row[0])
+    }
+    yield ids
+}
+
+export craft backend_foundation_modules() {
+    vary modules := []
+    each row in backend_foundation_catalog() {
+        change modules := push(modules, row[1])
+    }
+    yield modules
+}
+
+export craft backend_foundation_find(key) {
+    each row in backend_foundation_catalog() {
+        when row[0] == key or row[1] == key {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+# Returns dependency-first module order. An empty list indicates a cycle
+# or an unresolved dependency; callers must validate the catalog first.
+export craft backend_foundation_order() {
+    vary pending := backend_foundation_modules()
+    vary ordered := []
+
+    loop while size(pending) > 0 {
+        vary remaining := []
+        vary progressed := false
+
+        each module_name in pending {
+            make row := backend_foundation_find(module_name)
+            vary ready := row != nothing
+
+            when row != nothing {
+                each dependency in row[8] {
+                    when not contains(ordered, dependency) {
+                        change ready := false
+                    }
+                }
+            }
+
+            when ready {
+                change ordered := push(ordered, module_name)
+                change progressed := true
+            }
+            otherwise {
+                change remaining := push(remaining, module_name)
+            }
+        }
+
+        when not progressed {
+            yield []
+        }
+
+        change pending := remaining
+    }
+
+    yield ordered
+}
+
+export craft backend_foundation_validate() {
+    make rows := backend_foundation_catalog()
+    vary ids := []
+    vary modules := []
+    vary valid := size(rows) == BACKEND_FOUNDATIONS_COUNT
+
+    each row in rows {
+        when kind(row) != "list" {
+            change valid := false
+        }
+        when kind(row) == "list" {
+            when size(row) != 11 {
+                change valid := false
+            }
+            when size(row) == 11 {
+                when kind(row[0]) != "text" or size(row[0]) == 0 {
+                    change valid := false
+                }
+                when kind(row[1]) != "text" or size(row[1]) == 0 {
+                    change valid := false
+                }
+                when kind(row[2]) != "text" or size(row[2]) == 0 {
+                    change valid := false
+                }
+                when not contains(["memory", "target", "hardware", "abi", "execution", "format", "runtime", "security"], row[3]) {
+                    change valid := false
+                }
+                when row[4] != "reaper" {
+                    change valid := false
+                }
+                when not contains(["reaper", "pytyliki", "platform-host"], row[5]) {
+                    change valid := false
+                }
+                when not contains(BACKEND_FOUNDATION_STATES, row[6]) {
+                    change valid := false
+                }
+                when kind(row[7]) != "text" or size(row[7]) == 0 {
+                    change valid := false
+                }
+                when kind(row[8]) != "list" or kind(row[9]) != "list" or kind(row[10]) != "list" {
+                    change valid := false
+                }
+
+                change ids := push(ids, row[0])
+                change modules := push(modules, row[1])
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) {
+        change valid := false
+    }
+    when size(unique(modules)) != size(modules) {
+        change valid := false
+    }
+
+    each row in rows {
+        when kind(row) == "list" and size(row) == 11 and kind(row[8]) == "list" {
+            when size(unique(row[8])) != size(row[8]) {
+                change valid := false
+            }
+            each dependency in row[8] {
+                when backend_foundation_find(dependency) == nothing or dependency == row[1] {
+                    change valid := false
+                }
+            }
+        }
+    }
+
+    when valid {
+        when size(backend_foundation_order()) != BACKEND_FOUNDATIONS_COUNT {
+            change valid := false
+        }
+    }
+
+    yield valid
+}

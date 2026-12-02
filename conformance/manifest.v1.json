@@ -261,6 +261,24 @@
         "supported": false,
         "reason": "the current reference model grows arbitrary-precision results while native AOT reports checked i64 overflow; integer overflow semantics are not yet standardized"
       }
+    },
+    {
+      "id": "backend-foundations-registry",
+      "source": "import \"../backend/foundations.rpr\" as backend\nassert(backend[\"backend_foundation_validate\"](), \"backend foundation registry must be valid\")\nmake order := backend[\"backend_foundation_order\"]()\nassert(size(order) == 12, \"all backend foundations must be ordered\")\nassert(backend[\"backend_foundation_find\"](\"hardware.mmio\") != nothing, \"MMIO contract must be discoverable\")\nassert(backend[\"backend_foundation_find\"](\"security.capability\") != nothing, \"capability contract must be discoverable\")\nemit \"backend-foundations:12\"\n",
+      "features": [
+        "backend-foundation-registry",
+        "module-import",
+        "dependency-validation",
+        "deterministic-ordering"
+      ],
+      "expected_stdout": [
+        "backend-foundations:12"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "The current scalar native AOT subset does not support this imported registry module and its list-based validation."
+      }
     }
   ]
 }
