@@ -401,6 +401,18 @@
         "schemas/reaper.processor-backend-registry.v1.schema.json",
         "examples/processor-backends/processor-backend-prototypes.v1.json"
       ]
+    },
+    {
+      "id": "audio.loudness-report-consumer.v1",
+      "status": "partial",
+      "summary": "Reaper reference-runtime module validates Pytyliki's versioned EBU R128 report and creates an analysis-only target-gain estimate; native compiler/VM parity and true-peak safety are not claimed.",
+      "evidence": [
+        "stdlib/audio_loudness.rpr",
+        "examples/audio_loudness_policy.rpr",
+        "schemas/pytyliki.audio-loudness.v1.schema.json",
+        "docs/AUDIO_LOUDNESS_INTEROP_V1.md",
+        ".github/workflows/audio-loudness-policy.yml"
+      ]
     }
   ],
   "interfaces": [
@@ -535,6 +547,18 @@
         "reaper/processor_fabric.py",
         "schemas/reaper.processor-fabric-import.v1.schema.json"
       ]
+    },
+    {
+      "id": "pytyliki.audio-loudness.v1",
+      "format": "Versioned JSON report with milli-LUFS values, explicit validity flags and integrated gate counts",
+      "direction": "consumes",
+      "status": "partial",
+      "evidence": [
+        "stdlib/audio_loudness.rpr",
+        "examples/audio_loudness_policy.rpr",
+        "schemas/pytyliki.audio-loudness.v1.schema.json",
+        "docs/AUDIO_LOUDNESS_INTEROP_V1.md"
+      ]
     }
   ],
   "integrations": [
@@ -584,7 +608,15 @@
       "mode": "pinned-reaper-source-import",
       "status": "optional",
       "opt_in": true,
-      "summary": "Pytyliki CI imports the version-pinned Reaper module for fixture-based processor action modeling and reporting. Native CPU discovery and measurements remain owned by Pytyliki C11."
+      "summary": "Validates Pytyliki's versioned 51-symbol kernel manifest against Reaper's canonical typed catalog and prepares bounded call plans; direct C ABI dispatch remains a separate integration step."
+    },
+    {
+      "project": "pytyliki",
+      "interface": "pytyliki.audio-loudness.v1",
+      "mode": "json-file",
+      "status": "optional",
+      "opt_in": true,
+      "summary": "Consumes a caller-selected Pytyliki EBU R128 JSON report. Reaper validates the report and returns a gain estimate without modifying audio."
     }
   ],
   "safety_boundaries": [

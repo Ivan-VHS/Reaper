@@ -1,0 +1,43 @@
+name: Reaper audio loudness policy
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "stdlib/audio_loudness.rpr"
+      - "examples/audio_loudness_policy.rpr"
+      - "schemas/pytyliki.audio-loudness.v1.schema.json"
+      - "docs/AUDIO_LOUDNESS_INTEROP_V1.md"
+      - ".github/workflows/audio-loudness-policy.yml"
+  pull_request:
+    paths:
+      - "stdlib/audio_loudness.rpr"
+      - "examples/audio_loudness_policy.rpr"
+      - "schemas/pytyliki.audio-loudness.v1.schema.json"
+      - "docs/AUDIO_LOUDNESS_INTEROP_V1.md"
+      - ".github/workflows/audio-loudness-policy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate and execute Reaper audio report policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate shared report schema
+        run: python -c "import json; json.load(open('schemas/pytyliki.audio-loudness.v1.schema.json', encoding='utf-8'))"
+      - name: Check Reaper source
+        run: python -m reaper --check examples/audio_loudness_policy.rpr
+      - name: Execute report validation and gain preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(python -m reaper examples/audio_loudness_policy.rpr)"
+          printf '%s\n' "$output"
+          grep -F "REAPER_AUDIO_LOUDNESS_POLICY:PASS" <<< "$output"
