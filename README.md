@@ -131,10 +131,3 @@ make verify
 Explicit semantics. Inspectable execution. Versioned interfaces. Bounded effects. No claim beyond evidence.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Security reports belong in [SECURITY.md](SECURITY.md). Reaper is distributed under the [Apache-2.0 License](LICENSE).
-
-
-## Brand & design system
-
-![Reaper brand lockup](assets/identity/brand-lockup.svg)
-
-[Brand identity](docs/BRAND_IDENTITY_V1.md) · [Design map](docs/DESIGN_MAP_V1.md) · [Machine-readable tokens](docs/brand-system.v1.json) · [Surface map](assets/identity/design-map.svg)

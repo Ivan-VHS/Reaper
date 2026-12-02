@@ -17,6 +17,6 @@ def main():
   assert ratio(p["text"],p["canvas"])>=4.5 and ratio(p["text"],p["surface"])>=4.5 and ratio(p["onBrand"],p["brand"])>=4.5 and ratio(p["focus"],p["canvas"])>=3
  assert len(d["surfaceMap"])>=4 and len(d["primaryJourney"]["steps"])>=4 and len(d["componentFamilies"])>=6
  for p in ("assets/identity/brand-lockup.svg","assets/identity/design-map.svg","assets/identity/tokens.css"): assert (ROOT/p).is_file()
- r=(ROOT/"README.md").read_text(encoding="utf-8"); assert "docs/BRAND_IDENTITY_V1.md" in r and "docs/DESIGN_MAP_V1.md" in r
+ assert (ROOT/"docs/BRAND_IDENTITY_V1.md").is_file() and (ROOT/"docs/DESIGN_MAP_V1.md").is_file()
  print("identity-map: PASS")
 if __name__=="__main__": main()
