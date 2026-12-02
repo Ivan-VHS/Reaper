@@ -110,8 +110,11 @@ export craft rupture_registry_validate() {
     make types := rupture_numeric_type_registry()
     when size(prefixes) != 9 or size(operators) != 20 { yield false }
     when not rupture_member(["##", "~~", "@@", "%%", "^^", "**", "++", "<<", ">>"], "<<") { yield false }
-    when rupture_lookup_first(operators, ":::")[1] != "RUP_ASSEMBLY" { yield false }
-    when rupture_lookup_first(operators, "::")[1] != "RUP_CORE_PIPELINE" { yield false }
+    make assembly_operator := rupture_lookup_first(operators, ":::")
+    make pipeline_operator := rupture_lookup_first(operators, "::")
+    when assembly_operator == nothing or pipeline_operator == nothing { yield false }
+    when assembly_operator[1] != "RUP_ASSEMBLY" { yield false }
+    when pipeline_operator[1] != "RUP_CORE_PIPELINE" { yield false }
     when size(types) < 20 { yield false }
     yield true
 }
