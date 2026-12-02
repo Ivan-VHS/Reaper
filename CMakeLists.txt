@@ -26,6 +26,7 @@ endfunction()
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
     src/parser.c
+    src/typed_expression.c
     src/token_catalog.c
     src/ast_json.c
 )
@@ -148,6 +149,9 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-parser-tests tests/test_parser.c)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
+ add_executable(reaper-typed-expression-tests tests/test_typed_expression.c)
+ target_link_libraries(reaper-typed-expression-tests PRIVATE reaper_core)
+ add_test(NAME native-typed-expression COMMAND reaper-typed-expression-tests)
  add_executable(reaper-optimizer-tests tests/test_optimizer.c)
  target_link_libraries(reaper-optimizer-tests PRIVATE reaper_core)
  add_test(NAME native-optimizer COMMAND reaper-optimizer-tests)
