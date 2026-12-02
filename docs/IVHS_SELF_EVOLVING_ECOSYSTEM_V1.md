@@ -37,6 +37,7 @@ Normative source-language behavior remains governed by:
 | Module | Responsibility |
 |---|---|
 | selfhost/ivhs_agent_registry.rpr | 30 canonical profiles, validation, ID/slug lookup and domain lookup |
+| selfhost/ivhs_agent_specs.rpr | 30 detailed competency, method, invariant and acceptance contracts plus the common eight-stage protocol |
 | selfhost/ivhs_task_router.rpr | Request validation, universal roles, domain/flag routing, deterministic unique selection and route verification |
 | selfhost/ivhs_evolution_core.rpr | Evidence ledger, improvement ledger, lifecycle state transitions, blockers and task completion gates |
 | selfhost/ivhs_orchestrator.rpr | Unified plan API, validation, profile handoff envelopes and task snapshots |
@@ -52,6 +53,14 @@ Each profile is an eight-field positional record:
 ~~~
 
 IDs 1–30 are stable within v1. Modes distinguish participant, object, hybrid and governance. Handoff IDs describe possible consultation links; they do not recursively activate every linked profile. This avoids turning one request into uncontrolled fan-out.
+
+Each profile also has a five-field Reaper execution specification:
+
+~~~text
+[profile_id, competencies, execution_method, invariants, acceptance_outputs]
+~~~
+
+The detailed catalog is validated independently and joined to the canonical profile by numeric identity. Every profile receives the same eight execution phases (INTENT, CONTRACT, EXECUTION, OBSERVATION, DIAGNOSIS, IMPROVEMENT, VERIFICATION, INTEGRATION) and the same non-negotiable evidence, safety, ownership and rollback invariants. Profile-specific competencies and acceptance outputs remain distinct.
 
 ## 4. Routing contract
 
@@ -109,7 +118,7 @@ ivhs_handoff_make creates a typed, source-owned handoff envelope:
 
 ~~~text
 [
-  "ivhs.agent-handoff.v1",
+  "ivhs.agent-handoff.v2",
   task_id,
   profile_id,
   profile_slug,
@@ -122,11 +131,12 @@ ivhs_handoff_make creates a typed, source-owned handoff envelope:
     open_questions,
     task_phase
   ],
-  output_contract
+  output_contract,
+  detailed_agent_runtime_contract
 ]
 ~~~
 
-Only profiles present in the resolved route can receive a handoff. Evidence references must already exist in the task plan.
+Only profiles present in the resolved route can receive a handoff. Evidence references must already exist in the task plan. The v2 envelope includes the canonical profile's detailed Reaper execution contract; validation checks its profile ID, competencies, method, invariants and acceptance outputs against the source catalog.
 
 **Important boundary:** this module creates and validates dispatch data. It does not spawn model instances, call an external agent service or claim autonomous parallel execution. Those actions require a separately implemented and explicitly authorized host capability. A handoff record is not proof that a specialist ran or returned a result.
 
@@ -246,7 +256,8 @@ Similarly, Reaper may describe an operation requiring filesystem, process, netwo
 
 The added Reaper test module exercises:
 
-- all 30 profile records and handoff references;
+- all 30 profile records, detailed execution specifications and handoff references;
+- all profile runtime contracts and the shared eight-phase protocol;
 - deterministic routing and stable universal-role order;
 - rejection of unknown IDs, domains, flags and duplicate route entries;
 - evidence classes, duplicate IDs and measurement-method requirements;
