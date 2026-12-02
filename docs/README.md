@@ -1,127 +1,44 @@
 # Reaper documentation
 
+The root [README](../README.md) describes the language, current implementation maturity, build entry point and engineering boundaries. The [Reaper Studio screenshot](../assets/screenshots/reaper-studio.png) shows the editor/workbench UI; terminal and toolchain illustrations remain supplementary previews, not proof of backend completeness.
 
-## 🧸 Kids’ Corner
+## Language authority
 
-**What is this?** This is the map of Reaper’s documentation. It points to explanations of the language, tools and their limits.
+- [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
+- [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
+- [Features and maturity](FEATURES.md) — implemented, partial, experimental and planned language surfaces.
+- [Conformance corpus](../conformance/README.md) — versioned positive/negative cases, expected behavior and stable diagnostics.
+- [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — staged acceptance gates for compiler and runtime work.
+- [Spec v1.0](SPEC-REAPER-v1.0.md) and [Plan IR schema](../spec/reaper-plan-ir.v1.schema.json) — versioned language/IR interchange boundary.
 
-**How do I use it?** Choose one topic and open its page. For your first steps, return to the main README and its Quick start section.
+The Python tree-walk runtime is a temporary compatibility implementation and differential oracle. It is not the semantic authority. Native C17, typed IR, VM and self-hosting milestones remain independently gated.
 
-**Remember:** A list of documents is a map, not a promise that every described feature is already implemented.
+## Compiler and runtime
 
-**Little dictionary:** documentation = the project’s guide; index = a table of contents; limit = a boundary.
+- [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
+- [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.
+- [Typed compiler IR](NATIVE_IR_EXECUTION.md) — HIR/MIR/LIR contracts and native-emission limits.
+- [Execution Trace v1](REAPER_EXECUTION_TRACE_V1.md) — bounded source-mapped evidence stream; backend emission hooks remain incomplete.
+- [Reaper System Features](REAPER_SYSTEM_FEATURES_V1.md) — bounded systems-language contracts and maturity.
+- [DABI64 Desktop Host](DABI64_DESKTOP_HOST_V1.md) — desktop ABI and host-provider boundary.
 
+## Developer experience
 
-Start with the [project README](../README.md) for installation, first commands and current implementation status. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
+- [Studio and IDE](REAPER_IDE.md) — current LSP/DAP transport and supported protocol slice.
+- [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
+- [Applications](../applications/README.md) — application-layer source and build guidance.
+- [Frameworks](../frameworks/README.md) — framework catalogue and maturity.
+- [Kontexa](../kontexa/README.md) — documentation translation subsystem.
+- [PLAGUE](PLAGUE.md) — repository evolution framework and bounded automation policy.
 
-- [Language + Studio productization v1](REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md) — Reaper-specific architecture for the canonical frontend, verified compiler pipeline, LSP/DAP, native Studio, ecosystem boundaries and one-pass verification.
+## Verification and governance
 
-- [Architectural restructuring program v1](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — repository-specific module boundaries, dependency direction, migration gates and acceptance criteria.
+- [Conformance suite](../conformance/README.md) — the compatibility gate for every backend claim.
+- [Architecture Decision Records](adr/README.md) — accepted changes to ownership and public contracts.
+- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) — staged native compiler/runtime work.
+- [Documentation information architecture](INFORMATION_ARCHITECTURE.md) — complete subject map.
+- [Contribution guide](../CONTRIBUTING.md) · [Security policy](../SECURITY.md).
 
-- [Source decomposition v2](SOURCE_DECOMPOSITION_V1.md) — nine native static libraries, four remaining OBJECT groups, focused test ownership and preserved aggregate.
+## Documentation rule
 
-## Semantic authority and maturity
-
-For the currently supported `.rpr` slice, the normative sources are [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md), `language/semantic_core.v1.json`, the grammar profile and the [versioned conformance corpus](../conformance/README.md). The Python tree-walk runtime is a temporary compatibility implementation and differential oracle, not the language authority. The native C17 AOT path, Typed AST/IR pipeline, self-hosting frontend and editor semantic integration have separate, incomplete acceptance gates. Read the [migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) before treating a proposed compiler milestone as delivered.
-
-## Spec and Plan IR conformance
-
-- [Reaper Spec v1.0](SPEC-REAPER-v1.0.md) — language boundary, frozen/experimental scope, target/ABI model and Plan IR contract.
-- [Plan IR v1 schema](../spec/reaper-plan-ir.v1.schema.json) — normative machine-readable interchange shape.
-- [Plan IR conformance suite](../spec/conformance/plan-ir/index.v1.json) — valid/invalid fixtures, stable diagnostics and deterministic ordering.
-- [RFC template](RFC_TEMPLATE.md) — required evidence and compatibility sections for language/IR changes.
-- [Changelog](../CHANGELOG.md) — candidate and published release history.
-
-## Key pages
-- [NEXUS system-service boundaries](NEXUS_SYSTEM_SERVICE_BOUNDARIES_V1.md) — service ownership and evidence limits.
-- [Platform evidence contract](PLATFORM_EVIDENCE_CONTRACT.md) — versioned WHEA/EDAC event envelopes and trust boundaries.
-- [NTSR / КНФ-20 scientific corpus review](https://github.com/Ivan-VHS/DAK/blob/main/docs/SCIENTIFIC_CORPUS_REVISION_STANDARD_V1.md) — terminology, formal assumptions, proof/evidence boundaries, conformance reproducibility and semantic compaction for language, IR and ABI claims (dependency: DAK #282).
-
-- [Music Genre Language v1](MUSIC_GENRE_LANGUAGE_V1.md) — native genre descriptor grammar, deterministic blend, semantic distance and implementation boundaries.
-- [Semantic domain lexicons v1](SEMANTIC_LEXICONS_V1.md) — five ordered, exact 20-entry metadata columns and Reaper-native validation.
-- [Semantic domain ecosystem v1](SEMANTIC_DOMAIN_ECOSYSTEM_V1.md) — ownership and evidence boundaries across Reaper, DAK, VentuSample, Pytyliki, OPlague and Kaskad.
-- [Features and maturity](FEATURES.md)
-- [Expressive Precision: Syntax Design Rules v1](EXPRESSIVE_PRECISION_SYNTAX_V1.md) — concise composition, exact aliases, reusable flow, grammar stability and evidence gates for syntax evolution.
-- [Computation Models v1](COMPUTATION_MODELS_V1.md) — maps fifteen flow, graph, state, effect, provenance, capability and DSP model families onto canonical Reaper semantics without creating competing syntax.
-- [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
-- [Architecture](ARCHITECTURE.md)
-- [Полная спецификация языка Reaper v1](REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) — язык от исходного текста до runtime/backend, типы, эффекты, память, IR, безопасность, тестирование и межрепозиторные границы.
-- [HARW v1](HARW_V1.md) — Reaper-native JSON-complete typed value and append-only event stream format, framing, CRC32C, schema/dictionary epochs, graph links, indexes, checkpoints and migration gates.
-- [Reaper Stream Processing v1](REAPER_STREAM_PROCESSING_V1.md) — proposed `|>`/`stage`/`let`/`->` profile, ten typed stages, symbolic descriptor registry and Lyapunov/projection contracts; not part of Semantic Core v1 yet.
-- [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative language behavior, implementation authority, Typed AST / IR boundaries and conformance gates.
-- [Reaper .rpr Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — exact EBNF and lexer profile for currently accepted source syntax.
-- [Repository OS Integration v1](REAPER_REPOSITORY_OS_V1.md) — canonical engineering/package ontology, evidence contracts, KnowledgeIR, PlanIR, lifecycle policy and gated auto-promotion.
-- [Reaper IR v1](REAPER_IR_V1.md) — existing Reaper-native basic-block record, CFG verifier invariants and migration limits.
-- [GENREFLOW domain v1](GENREFLOW_DOMAIN_V1.md) — genre contracts, ownership across Reaper/VentuSample/Pytyliki/DAK, MIDI boundary and bootstrap maturity.
-- [Conformance corpus](../conformance/README.md) — versioned golden and differential seed suite.
-- [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — evidence-based status for the fifteen workstreams and staged acceptance gates.
-- [Early Mathematics Semantics v1](EARLY_MATHEMATICS_SEMANTICS_V1.md) — exact quantity, counting, part–whole, rational, measurement, geometry, pattern and time semantics; specified only.
-- [Reaper System Features v1](REAPER_SYSTEM_FEATURES_V1.md) — ten bounded systems-language contracts and their implementation maturity.
-- [System Features ADR](ADR_SYSTEM_FEATURES_V1.md) — native ABI decisions and language integration gates.
-- [Snapshot integrity audit capability](SNAPSHOT_INTEGRITY_CAPABILITY.md) — bounded, read-only aggregate snapshot checks and transient no-persist comparison.
-- [Snapshot integrity ADR](ADR_SNAPSHOT_INTEGRITY.md) — implementation scope and language-integration boundary.
-- [Architecture foundation: 66 concepts](REAPER_ARCHITECTURE_FOUNDATION_66.md) — native C17 registry, nine architectural layers, dependency graph validation and deterministic ordering.
-- [Dependency-First Flow v1](DEPENDENCY_FIRST_FLOW_V1.md) — Reaper's flow-first source contract, typed dependency identities, deterministic planning and provenance explanations.
-- [Semantic Hypergraph and Source Map](SEMANTIC_HYPERGRAPH_AND_SOURCE_MAP.md) — typed graph sidecar, content addressing, validation and implementation boundaries.
-- [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
-- [Workframe creation and autoscaling v1](WORKFRAME_AUTOSCALING_V1.md) — 60 versioned frame/workframe kinds, deterministic plan generation and bounded scaling.
-- [Hardware language track](HARDWARE_LANGUAGE.md)
-- [Processor Engineering Platform v1](PROCESSOR_ENGINEERING_PLATFORM.md) — processor project manifests, Pytyliki host evidence, target/ABI resource admission and the scalar-C17 host AOT workbench boundary.
-- [Pytyliki Processor Fabric bridge v1](PYTYLIKI_PROCESSOR_FABRIC_BRIDGE.md) — PPF/evidence import, source-span preservation, typed resource ownership and separate processor backend gates.
-- [Processor Fabric typed IR v1](PROCESSOR_FABRIC_TYPED_IR.md) — Reaper-owned type/effect/ownership binding and verified SemanticGraph sidecar; distinct from stack VM bytecode.
-- [Processor backend prototypes v1](PROCESSOR_BACKENDS_V1.md) — independent RV32I assembler/linker/emulator, combinational RTL and bounded formal-equivalence prototypes with explicit qualification boundaries.
-- [Processor Fabric typed IR v1](PROCESSOR_FABRIC_TYPED_IR.md) — Reaper-owned type/effect/ownership binding and verified SemanticGraph sidecar; distinct from stack VM bytecode.
-- [Typed Registry v1](TYPED_REGISTRY.md) — Reaper-native type, layout, platform, ABI, effect and capability contracts.
-- [Neural Systems Contract v1](NEURAL_SYSTEMS_CONTRACT_V1.md) — bounded dense neural inference/training, deterministic contracts and the twenty-profile architecture catalog.
-- [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
-- [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
-- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
-- [Framework catalogue](../frameworks/catalog.v1.json) — central index of known Reaper framework families, source entry points, PR states and dependencies.
-- [Aesthetic & Architecture Evolution](AESTHETIC_EVOLUTION.md) — typed aesthetic profiles and controlled architecture/design/source evolution.
-- [Native typed compiler IR](NATIVE_IR_EXECUTION.md) — shared HIR/MIR/LIR contracts and C17 emission boundaries.
-- [Programming Code Engine v1](PROGRAMMING_CODE_ENGINE_V1.md) — shared 20-capability code lifecycle registry, ownership and backend maturity boundaries.
-- [Native evolution apply engine](REAPER_AUTONOMOUS_EVOLUTION.md) — signed grant, isolated workspace, topic-branch publication, audit and rollback contract.
-- [PLAGUE — Repository Evolution Framework](PLAGUE.md)
-- [PLAGUE v1 bounded evolution policy](PLAGUE_FOUNDATION_V1.md)
-- [Studio and IDE](REAPER_IDE.md)
-- [Mora archive contracts](MORA_ARCHIVE_CONTRACTS.md) — executable `.rpr` validators, record layouts, provenance rules and offline regression fixture.
-- [Early mathematics contracts](EARLY_MATH_CONTRACTS.md) — cardinality, one-to-one pairing, lossless partitions, balanced sharing and number composition.
-- [Mathematical research contracts v1](MATHEMATICAL_RESEARCH_CONTRACTS_V1.md) — 51 typed contracts across 17 open-problem domains, mapped to bounded Pytyliki C11 kernels.
-- [AXIOM Computational Runtime v1](AXIOM_COMPUTATIONAL_RUNTIME_V1.md) — Reaper-native probabilistic-value records, covariance-aware moment propagation, intervals, constraints, Pareto filtering and precision decisions.
-- [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
-- [Reaper Backend Federation v1](REAPER_BACKEND_FEDERATION_V1.md) — canonical typed backend envelope, six repository bindings, capability/effect ownership, resource budgets and local-first execution rules.
-
-## DuckOS platform contracts
-
-- [DuckOS desktop and boot policy contracts v1](DUCKOS_DESKTOP_BOOT_CONTRACTS_V1.md) — proposed Reaper contract groups for native desktop sessions, display surfaces, portals, boot adapters, trust evidence and recovery. This is a specification; source modules and runtime enforcement are not yet delivered.
-- [DuckOS native desktop and DuckBoot architecture v1](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/DESKTOP_AND_DUCKBOOT_ARCHITECTURE_V1.md) — canonical OS-owned architecture and implementation gates.
-
-## Browse by topic
-
-- [Language and toolchain](clusters/language-toolchain.md)
-- [Native build cache v1](NATIVE_BUILD_CACHE_V1.md) — content-addressed cache for the existing native C17 single-source backend.
-- [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
-- [Architecture and systems](clusters/architecture-systems.md)
-- [Studio and IDE](clusters/studio-ide-ui.md)
-- [Quality and evidence](clusters/quality-evidence.md)
-- [Federation and integration](clusters/federation-integration.md)
-- [Planning and governance](clusters/planning-governance.md)
-
-## Shared engineering rules
-
-- [Unified documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md)
-- [Engineering evolution framework](ENGINEERING_EVOLUTION_FRAMEWORK.md)
-- [Repository evolution directives](REPOSITORY_EVOLUTION_DIRECTIVES.md)
-- [Contribution guide](../CONTRIBUTING.md)
-- [Security policy](../SECURITY.md)
-
-## Evidence and maturity
-
-The Python reference runtime is the current behavioral baseline. Canonical IR and the selectable bytecode VM are implemented in that reference track; native C17 is partial and is not feature-equivalent. Runtime quotas are guardrails, not a security sandbox. Hardware descriptions do not automatically grant physical device access.
-
-- [Engine Foundry v1](ENGINE_FOUNDRY_V1.md) — twenty Reaper-native engine entry points, bounded registry, lifecycle and cooperative dispatch.
-- [System Functions v1](SYSTEM_FUNCTIONS.md) — bounded runtime APIs, guarantees and implementation limits.
-
-## Repository structure
-
-- [Repository structure profile](REPOSITORY_STRUCTURE_PROFILE.md) — maps the shared standard to Reaper language sources, runtime/compiler, native interfaces, registries and tests.
+A specification is not an implementation. A passing test proves only the cases it executes. A reference-runtime policy decision does not establish native code generation, privilege, hardware access or kernel enforcement. Every capability claim must link to source, a versioned contract and the relevant verification evidence.
