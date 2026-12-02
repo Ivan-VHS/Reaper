@@ -11,11 +11,7 @@ from reaper.targets import detect_target
 
 class TargetInfoTests(unittest.TestCase):
     def test_e2k_target_is_reported_as_vliw_without_claiming_codegen(self) -> None:
-        info = detect_target(
-            system="Linux",
-            machine="e2k",
-            python_compiler="GCC 13.2.0",
-        )
+        info = detect_target(system="Linux", machine="e2k", python_compiler="GCC 13.2.0")
         self.assertEqual(info.architecture, "e2k")
         self.assertEqual(info.execution_model, "VLIW")
         self.assertEqual(info.interpreter_backend, "python-tree-walk")
