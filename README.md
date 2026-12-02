@@ -74,7 +74,7 @@ python -m unittest discover -s tests -v
 
 ## Explore the language
 
-[Features](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Dependency-first flow](docs/DEPENDENCY_FIRST_FLOW_V1.md) · [Hardware language](docs/HARDWARE_LANGUAGE.md) · [Studio and IDE](docs/REAPER_IDE.md) · [Kora standard library](docs/KORA.md) · [NOO TAH runtime bridge](docs/NOO_TAH.md) · [Documentation index](docs/README.md)
+[Features](docs/FEATURES.md) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Architecture](docs/ARCHITECTURE.md) · [Dependency-first flow](docs/DEPENDENCY_FIRST_FLOW_V1.md) · [Hardware language](docs/HARDWARE_LANGUAGE.md) · [Studio and IDE](docs/REAPER_IDE.md) · [Kora standard library](docs/KORA.md) · [NOO TAH runtime bridge](docs/NOO_TAH.md) · [Documentation index](docs/README.md)
 
 For Jora and the research extensions, see [Jora application factory](docs/JORA_APPLICATION_FACTORY.md) and [HARVEST integration](docs/HARVEST_REAPER_INTEGRATION.md).
 
