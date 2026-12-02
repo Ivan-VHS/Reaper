@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QWEN FORGE Repository Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_version",
+    "project",
+    "engineering",
+    "policy",
+    "agent_guidance"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qwen-forge.project.v1"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "repository",
+        "role"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "engineering": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primary_languages",
+        "build_systems",
+        "authoritative_sources",
+        "validation_commands"
+      ],
+      "properties": {
+        "primary_languages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "build_systems": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "authoritative_sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "validation_commands": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence_expectations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enforcement_boundary",
+        "execution_default",
+        "application",
+        "publishing",
+        "protected_branches",
+        "cloud_context",
+        "forbidden_actions"
+      ],
+      "properties": {
+        "enforcement_boundary": {
+          "const": "advisory-context-only; core-enforcement-and-github-rules-remain-authoritative"
+        },
+        "execution_default": {
+          "const": "plan-only"
+        },
+        "application": {
+          "const": "isolated-git-worktree-only"
+        },
+        "publishing": {
+          "const": "explicit-confirmation-only"
+        },
+        "protected_branches": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "cross_repository_changes": {
+          "const": "separate-reviewable-pull-request-per-repository"
+        },
+        "cloud_context": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forbidden_actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "agent_guidance": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

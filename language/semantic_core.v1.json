@@ -1,0 +1,121 @@
+{
+  "schema": "reaper.semantic-core/v1",
+  "language": "Reaper",
+  "source_extension": ".rpr",
+  "authority": {
+    "normative": [
+      "docs/REAPER_SEMANTIC_CORE_V1.md",
+      "language/semantic_core.v1.json",
+      "conformance/manifest.v1.json"
+    ],
+    "python_runtime": "temporary executable compatibility implementation and differential oracle; not normative authority",
+    "native_compiler": "independent implementation target with explicitly declared feature coverage"
+  },
+  "syntax": {
+    "pipeline_operator": "::",
+    "declarations": {
+      "make": "immutable",
+      "vary": "mutable",
+      "change": "reassign-nearest-visible-mutable-binding"
+    },
+    "function": "craft",
+    "return": "yield",
+    "output": "emit",
+    "control": [
+      "when",
+      "otherwise",
+      "each",
+      "loop while"
+    ],
+    "localized_aliases": "exact-token-mapping"
+  },
+  "semantics": {
+    "evaluation_order": "left-to-right",
+    "call_order": "callee-then-arguments-left-to-right",
+    "pipeline": "left-value-is-first-explicit-argument",
+    "and_or": "short-circuit-and-return-operand-value",
+    "scope": "lexical",
+    "block_scope": "child-scope",
+    "function_capture": "lexical-closure",
+    "each_iteration": "fresh-binding-scope",
+    "arithmetic": {
+      "boolean_is_numeric": false,
+      "integer_division": "floor",
+      "modulo": "floor-based-sign-convention",
+      "floating_result": "must-be-finite",
+      "integer_overflow": "not-yet-standardized; treewalk uses arbitrary-precision host integers and native AOT uses checked signed i64"
+    }
+  },
+  "typing": {
+    "status": "partial-conservative-analysis",
+    "unknown_boundary_type": "Any",
+    "typed_ast": {
+      "status": "schema-and-Reaper-native-structural-validator-shipped; semantic producer not yet implemented",
+      "required_fields": [
+        "kind",
+        "type",
+        "binding_id",
+        "effects",
+        "span",
+        "value",
+        "children"
+      ],
+      "span_encoding": "half-open source codepoint offsets in bootstrap v1; UTF-8 byte spans and UTF-16 projection are pending"
+    }
+  },
+  "ir": {
+    "python_stack_ir": "legacy VM stack instruction model; not equivalent to reaper.ir.v1",
+    "cross_backend_ir": "not-yet-integrated; needs self-contained source identity, typed operands/effects, serializer/adapters and shared verifier",
+    "verification_required_before": [
+      "execution",
+      "optimization",
+      "code-generation"
+    ],
+    "reaper_basic_block": "reaper.ir.v1 schema and Reaper-native structural/CFG verifier shipped; no Typed AST producer or native backend consumer"
+  },
+  "diagnostics": {
+    "current_parity": "error-class-and-stable-fragment",
+    "target_fields": [
+      "code",
+      "severity",
+      "source",
+      "primary_span",
+      "message",
+      "related",
+      "notes",
+      "fixes"
+    ],
+    "span_convention": "half-open",
+    "byte_and_editor_projections": "migration-work"
+  },
+  "implementations": {
+    "treewalk": {
+      "status": "broad-compatibility-implementation"
+    },
+    "bytecode_vm": {
+      "status": "implemented-over-existing-python-ir-and-runtime-host"
+    },
+    "native_aot": {
+      "status": "experimental-scalar-subset"
+    },
+    "self_hosted_compiler": {
+      "status": "not-yet-complete"
+    },
+    "llvm": {
+      "status": "planned"
+    },
+    "wasm": {
+      "status": "planned"
+    },
+    "jit": {
+      "status": "planned"
+    }
+  },
+  "safety": {
+    "implicit_filesystem_authority": false,
+    "implicit_network_authority": false,
+    "implicit_process_authority": false,
+    "implicit_physical_hardware_authority": false,
+    "native_ffi": "explicit-opt-in-and-versioned-abi"
+  }
+}

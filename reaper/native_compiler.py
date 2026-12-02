@@ -521,10 +521,10 @@ int main(void) {{
             right, right_type = self._compile_expression(children[1], scope)
             operator = str(node.value)
             if operator in {"AND", "OR"}:
-                if left_type not in {_I64, _BOOL} or right_type not in {_I64, _BOOL}:
-                    self._fail(node, f"'{operator.lower()}' requires integer or boolean operands")
-                c_operator = "&&" if operator == "AND" else "||"
-                return f"(rpr_truthy((int64_t)({left})) {c_operator} rpr_truthy((int64_t)({right})))", _BOOL
+                self._fail(
+                    node,
+                    "native backend does not yet preserve operand-valued short-circuit semantics for 'and'/'or'",
+                )
             if operator in {"==", "!="} and left_type == right_type == _STRING:
                 comparison = "== 0" if operator == "==" else "!= 0"
                 return f"(strcmp({left}, {right}) {comparison})", _BOOL
