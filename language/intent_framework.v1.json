@@ -39,7 +39,8 @@
     "missing_order": "required-declaration-order"
   },
   "method_example": {
-    "rule": "observed-value-equals-expected-value"
+    "rule": "observed-value-equals-expected-value",
+    "general_theorem_proof": false
   },
   "function_sanctuary": {
     "allowed_effect_mask": 0,
@@ -48,8 +49,8 @@
   },
   "framework": {
     "null_policy": "explicit-null",
-    "default_maximum_dimensions": 64,
-    "default_maximum_combinations": 65536,
+    "maximum_dimensions": 64,
+    "maximum_combinations": 65536,
     "permitted_effects": [],
     "deterministic_order": true,
     "transactional_output": true
