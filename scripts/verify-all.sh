@@ -105,7 +105,9 @@ verify_preflight() {
   if [[ "$missing" -ne 0 ]]; then
     return 1
   fi
-  "$PYTHON" -c 'import sys; assert sys.version_info >= (3, 10), sys.version'
+  "$PYTHON" -c 'import sys; assert (3, 10) <= sys.version_info[:2] <= (3, 12), sys.version'
+  "$NODE" -e 'const major = Number(process.versions.node.split(".")[0]); if (major < 22) process.exit(1);'
+  bash -n "$ROOT/scripts/verify-all.sh"
   "$NODE" --version
   "$CMAKE" --version
   "$CTEST" --version
@@ -116,12 +118,14 @@ verify_examples() {
   set -euo pipefail
   cd "$EXAMPLES_DIR"
   export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
-  mkdir -p examples/data language frameworks schemas federation
+  mkdir -p examples/data language frameworks schemas federation stdlib selfhost
   if [[ -d "$ROOT/examples/data" ]]; then cp -a "$ROOT/examples/data/." examples/data/; fi
   if [[ -d "$ROOT/language" ]]; then cp -a "$ROOT/language/." language/; fi
   if [[ -d "$ROOT/frameworks" ]]; then cp -a "$ROOT/frameworks/." frameworks/; fi
   if [[ -d "$ROOT/schemas" ]]; then cp -a "$ROOT/schemas/." schemas/; fi
   if [[ -d "$ROOT/federation" ]]; then cp -a "$ROOT/federation/." federation/; fi
+  if [[ -d "$ROOT/stdlib" ]]; then cp -a "$ROOT/stdlib/." stdlib/; fi
+  if [[ -d "$ROOT/selfhost" ]]; then cp -a "$ROOT/selfhost/." selfhost/; fi
 
   # Parse/check every maintained end-to-end example used by the current CI flow.
   for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1; do
