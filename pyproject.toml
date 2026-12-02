@@ -8,11 +8,23 @@ description = "Reaper: an experimental low-level systems language, native C17 co
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
-authors = [{ name = "Ivan-VHS" }]
-keywords = ["systems-programming", "embedded", "firmware", "hardware", "compiler", "native-code", "mmio", "qcs", "interpreter", "dataflow"]
-classifiers = ["Development Status :: 3 - Alpha","Environment :: Console","Intended Audience :: Developers","License :: OSI Approved :: Apache Software License","Programming Language :: Python :: 3","Programming Language :: Python :: 3.10","Programming Language :: Python :: 3.11","Programming Language :: Python :: 3.12","Topic :: Software Development :: Interpreters","Topic :: Software Development :: Compilers"]
+authors = [{ name = "Reaper contributors" }]
+keywords = ["programming-language", "interpreter", "dataflow", "qcs"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Interpreters",
+]
+
 [project.scripts]
 reaper = "reaper.cli:main"
+reaper-qcs = "reaper.qcs:main"
 reaper-polyglot = "reaper.polyglot:main"
 reaper-polyglot-code = "reaper.polyglot_code:main"
 reaper-embedded = "reaper.embedded:main"
