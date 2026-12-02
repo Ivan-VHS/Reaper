@@ -41,14 +41,16 @@ review_state() {
   jq -r --arg author "$author" --arg sha "$expected_sha" '
     [ .[]
       | select(.submitted_at != null)
+      | select((.user.type // "") != "Bot")
+      | select((((.user.login // "") | endswith("[bot]")) | not))
       | {login:(.user.login // ""), state:(.state // ""), commit_id:(.commit_id // ""), submitted_at:.submitted_at}
     ]
     | sort_by(.submitted_at)
     | group_by(.login)
     | map(.[-1]) as $latest
     | if any($latest[]; .login != $author and .state == "CHANGES_REQUESTED") then "changes-requested"
-      elif any($latest[]; .login == "copilot-pull-request-reviewer[bot]" and .state == "APPROVED" and .commit_id == $sha) then "approved"
-      else "missing-current-head-copilot-approval" end
+      elif any($latest[]; .login != $author and .state == "APPROVED" and .commit_id == $sha) then "approved"
+      else "missing-current-head-human-approval" end
   ' <<< "$reviews_json"
 }
 get_unresolved_review_threads() {
