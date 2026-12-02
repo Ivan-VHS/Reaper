@@ -107,6 +107,13 @@ jobs:
           python -m reaper examples/device_audit.rpr
           python -c "import json; report=json.load(open('device-audit-report.json', encoding='utf-8')); assert report['schema'] == 'reaper.oplage-comparison.v1'; assert report['mode'] == 'read_only'"
 
+      - name: Validate and execute Reaper Studio experience-shell contracts
+        run: |
+          python -m reaper --check studio/experience_shell.rpr
+          python -m reaper --check tests/studio_experience_shell.rpr
+          python -m reaper tests/studio_experience_shell.rpr | tee studio-shell.txt
+          grep -qx "REAPER_STUDIO_EXPERIENCE_SHELL:PASS" studio-shell.txt
+
       - name: Validate six-repository federation policy
         run: python -m reaper --check federation/ivan-vhs-six-repo.v1.rpr
       - name: Execute six-repository federation graph conformance check
