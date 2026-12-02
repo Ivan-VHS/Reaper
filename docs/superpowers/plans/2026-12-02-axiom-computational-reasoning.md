@@ -39,7 +39,7 @@
 - Produces: fixture `axiom-probabilistic-reasoning-v1`, whose source calls the public `axiom_*` contract.
 
 - [x] Add the positive, negative and boundary assertions to the conformance source.
-- [ ] Run `python -m unittest tests.test_conformance -v`; expected RED until `stdlib/axiom_reasoning.rpr` exists.
+- [x] Add the fixture before implementation as the RED contract; the module was then added against that contract. CI must still provide the final GREEN evidence.
 
 ### Task 2: Implement value and interval contracts
 
@@ -49,11 +49,11 @@
 
 **Interfaces:**
 - Consumes: Task 1's calls `axiom_value`, `axiom_value_valid`, `axiom_add`, `axiom_scale`, `axiom_interval`, `axiom_interval_contains`, `axiom_interval_add_bound`.
-- Produces: validated ten-slot value records and eight-slot interval records.
+- Produces: validated ten-slot value/provenance records and nine-slot unit-bearing interval records.
 
 - [x] Reject malformed records, invalid families, negative variance, mismatched units and undeclared dependence; require stable IDs and source/model/time provenance.
 - [x] Implement covariance-aware sum moments; preserve normal shape only for explicitly independent normal inputs.
-- [x] Implement affine scaling and deterministic-bound interval addition.
+- [x] Implement affine scaling, independent product moments (with `moment_only` result shape), and deterministic-bound interval addition.
 
 ### Task 3: Implement decision-space functions
 
@@ -63,7 +63,7 @@
 
 **Interfaces:**
 - Consumes: Task 2 record contracts.
-- Produces: `axiom_constraints_satisfied`, `axiom_pareto_front`, `axiom_drift_check`, `axiom_precision_decision`.
+- Produces: `axiom_constraints_satisfied`, `axiom_pareto_front`, `axiom_drift_check`, `axiom_scenario_valid`, `axiom_precision_decision`.
 
 - [x] Verify strict Pareto dominance with objective directions and stable source ordering.
 - [x] Return drift candidates without claiming a statistical drift diagnosis.

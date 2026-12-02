@@ -23,7 +23,7 @@ A value is a ten-slot list:
 | 1 | stable value ID | non-empty text |
 | 2 | distribution family | normal, uniform, empirical, discrete, convolution, moment_only, degenerate or unknown |
 | 3 | mean | Number or nothing |
-| 4 | variance | Number or nothing; nonnegative |
+| 4 | variance | Number or nothing; nonnegative; strictly positive for normal, zero only for degenerate |
 | 5 | unit | non-empty Text |
 | 6 | provenance | five-slot list |
 | 7 | epistemic status | measured, estimated, assumed, simulated, derived or unknown |
@@ -46,11 +46,11 @@ axiom_add(left, right, covariance, dependence, value_id, provenance) computes:
 
 Allowed dependence declarations:
 
-- independent: covariance must be zero; if both inputs are normal, result family is normal, otherwise convolution;
+- independent: covariance must be zero; if both inputs are normal, result family is normal; otherwise only the propagated moments are returned as moment_only;
 - joint-normal: both inputs must be normal and the 2×2 covariance matrix must satisfy the nonnegative determinant bound;
 - declared-covariance: only the first two output moments are claimed; result family is moment_only.
 
-Independence is an explicit assumption and is not inferred from covariance = 0. Reaper does not materialize a general convolution law in v1, so non-normal inputs remain moment_only even when independent. A zero-variance quantity uses the degenerate family rather than normal. Addition requires identical unit identifiers; no implicit unit conversion or temperature-kind conversion exists.
+Independence is an explicit assumption and is not inferred from covariance = 0. Reaper does not materialize a general convolution law in v1, so non-normal inputs remain moment_only even when independent. A zero-variance quantity uses the degenerate family rather than normal. Addition requires identical unit identifiers; no implicit unit conversion or temperature-kind conversion exists. The v1 unit contract is identity-based, not a full dimensional/affine-unit algebra; callers must not add absolute temperatures or combine incompatible dimensions merely because labels match.
 
 ### 2.3. Affine scaling
 
