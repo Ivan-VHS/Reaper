@@ -115,6 +115,28 @@ for token, description in (
 if "python3 .github/scripts/validate_automation_contract.py" not in auto_workflow:
     fail("verified auto-merge workflow does not execute this contract validator")
 
+branch_sync_path = workflow_dir / "update-behind-pr-branches.yml"
+if branch_sync_path.is_file():
+    branch_sync = read(branch_sync_path)
+    for token, description in (
+        ("pull_request_target:", "base-context branch update trigger"),
+        ('cron: "17 * * * *"', "hourly branch synchronization"),
+        ("workflow_dispatch:", "manual branch-sync recovery"),
+        ("contents: write", "explicit contents permission"),
+        ("pull-requests: write", "explicit pull-request permission"),
+        ("head.repo.full_name == github.repository", "same-repository restriction"),
+        ('"$base_ref" != "main"', "main-target restriction"),
+        ('"$draft" != "false"', "draft-PR exclusion"),
+        ("PR_HEAD_SHA", "event-head SHA snapshot"),
+        ("expected_head_sha=$current_sha", "compare-and-swap head guard"),
+        ("compare/main...", "ancestry comparison"),
+        ('"$state" == "dirty"', "conflict exclusion"),
+    ):
+        if token not in branch_sync:
+            fail(f"PR branch updater is missing {description}")
+    if "actions/checkout@" in branch_sync:
+        fail("PR branch updater must not check out or execute untrusted PR code")
+
 # Only GitHub Actions are managed here; package manifests remain repo-specific.
 dependabot = read(dependabot_path)
 for token, description in (
