@@ -74,57 +74,57 @@
     {
       "name": "f166",
       "family": "floating-point",
-      "status": "format-descriptor-required"
+      "status": "format-required"
     },
     {
       "name": "i888",
       "family": "signed-integer",
-      "status": "layout-descriptor-required"
+      "status": "layout-required"
     },
     {
       "name": "u8888",
       "family": "unsigned-integer",
-      "status": "layout-descriptor-required"
+      "status": "layout-required"
     },
     {
       "name": "f64444",
       "family": "floating-point",
-      "status": "format-descriptor-required"
+      "status": "format-required"
     },
     {
       "name": "i646464",
       "family": "signed-integer",
-      "status": "width-limit-exceeded"
+      "status": "layout-required"
     },
     {
       "name": "u3232323",
       "family": "unsigned-integer",
-      "status": "width-limit-exceeded"
+      "status": "width-limit"
     },
     {
       "name": "f256256",
       "family": "floating-point",
-      "status": "format-descriptor-required"
+      "status": "format-required"
     },
     {
       "name": "i512512512",
       "family": "signed-integer",
-      "status": "width-limit-exceeded"
+      "status": "width-limit"
     },
     {
       "name": "u1024102410241024",
       "family": "unsigned-integer",
-      "status": "width-text-limit-exceeded"
+      "status": "width-text-limit"
     },
     {
       "name": "char16161616",
       "family": "character-storage",
-      "status": "width-limit-exceeded"
+      "status": "width-limit"
     },
     {
       "name": "char32323232323232323232",
       "family": "character-storage",
-      "status": "width-text-limit-exceeded"
+      "status": "width-text-limit"
     }
   ]
 }
