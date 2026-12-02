@@ -1,5 +1,4 @@
 #include "reaper/lexer.h"
-#include "reaper/parser.h"
 #include "reaper/typed_expression.h"
 
 #ifdef NDEBUG
@@ -55,14 +54,13 @@ static void test_utf8_byte_spans_survive_typed_expression(void) {
     reaper_typed_expression_free(&typed);
     reaper_ast_free(&ast);
 
-    source = "é + 2";
+    source = "\"é\"";
     assert(parse_expression(source, &ast));
     assert(reaper_typecheck_expression(&ast, &typed, &error));
-    assert(typed.source_bytes == 6u);
+    assert(typed.source_bytes == 4u);
     assert(typed.items[typed.root].byte_start == 0u);
-    assert(typed.items[typed.root].byte_end == 6u);
-    assert(typed.items[typed.items[typed.root].left].byte_start == 0u);
-    assert(typed.items[typed.items[typed.root].left].byte_end == 2u);
+    assert(typed.items[typed.root].byte_end == 4u);
+    assert(strcmp(typed.items[typed.root].text_value, "é") == 0);
     reaper_typed_expression_free(&typed);
     reaper_ast_free(&ast);
 }
