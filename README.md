@@ -11,7 +11,7 @@
 
 **Little dictionary:** compiler = a translator; parser = a grammar checker; runtime = the engine that follows the instructions.
 
-Reaper brings a programming language and a local developer workbench into one evolving environment for compiler engineering, embedded software and hardware-adjacent development. Its goal is simple: make low-level intent easier to express, inspect and evolve—without hiding what the machine is actually being asked to do.
+[Language features](docs/FEATURES.md) · [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) (specified proposal) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
 
 The project combines a source language, diagnostics, a reference runtime and familiar developer surfaces. A single workspace can move from writing a program to checking its syntax, exploring its behavior and connecting language tooling.
 

@@ -698,6 +698,6 @@
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
     "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts.",
     "Versioned governance-domain framework APIs built on explicit authority, provenance, result, source-span and effect/capability contracts.",
-    "Versioned Engine Foundry profiles, caller-owned bounded instance registries, lifecycle evidence and explicit host-adapter execution boundaries."
+    "language.stream-processing.proposal.v1: Reaper Stream Processing v1: proposed flow syntax, ten-stage symbolic registry and `reaper.stream-flow.v1` source graph; specified only, not part of Semantic Core v1 grammar."
   ]
 }

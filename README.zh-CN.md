@@ -11,6 +11,7 @@
 
 **小词典：** compiler = 程序翻译器；parser = 语法检查器；runtime = 按步骤执行的引擎。
 
+[语言功能](docs/FEATURES.md) · [流处理配置文件](docs/REAPER_STREAM_PROCESSING_V1.md)（提案）· [完整语言规范](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [架构](docs/ARCHITECTURE.md) · [Studio 与 IDE](docs/REAPER_IDE.md)
 
 Reaper 是一款面向编译器工具、嵌入式软件和硬件相关程序的系统编程语言与本地开发工作台。
 
