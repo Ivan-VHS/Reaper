@@ -1,0 +1,14 @@
+# Purpose: trim, Unicode-aware case conversion, replacement and text predicates.
+# Run: python -m reaper examples/03-text/text_processing.rpr
+# Expected marker: REAPER_TEXT_PROCESSING:PASS
+
+make raw := "  reaper :: systems programming  "
+make normalized := upper(trim(raw))
+make label := replace(normalized, " :: ", " / ")
+
+assert(starts_with(label, "REAPER"), "label must start with the language name")
+assert(contains(label, "SYSTEMS"), "label must keep the systems domain")
+assert(ends_with(label, "PROGRAMMING"), "label must keep the final word")
+
+emit label
+emit "REAPER_TEXT_PROCESSING:PASS"
