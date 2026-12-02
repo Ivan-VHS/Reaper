@@ -1,0 +1,140 @@
+# Ivan-VHS six-repository federation, version 1.
+# This program is a local policy model and topology verifier.
+# It does not access GitHub, the filesystem, networks, devices or credentials.
+
+make project_ids := [
+    "dak",
+    "reaper",
+    "pytyliki",
+    "oplague",
+    "ventusample",
+    "kaskad"
+]
+
+# Each row is: source, target, transport, interface, maturity.
+# Every ordered pair of distinct repositories appears exactly once.
+make peer_links := [
+    ["dak", "reaper", "bounded-json", "dak.hardware-inventory.v1", "partial"],
+    ["dak", "pytyliki", "none", "not-applicable.v1", "not_applicable"],
+    ["dak", "oplague", "none", "not-applicable.v1", "not_applicable"],
+    ["dak", "ventusample", "none", "not-applicable.v1", "not_applicable"],
+    ["dak", "kaskad", "none", "not-applicable.v1", "not_applicable"],
+
+    ["reaper", "dak", "reaper-language-contract", "reaper.dak-toolchain.v1", "planned"],
+    ["reaper", "pytyliki", "native-ffi", "pytyliki.c-abi.v1", "implemented"],
+    ["reaper", "oplague", "bounded-json", "reaper.oplage-comparison.v1", "implemented"],
+    ["reaper", "ventusample", "bounded-json", "ventusample.render-request.v1", "planned"],
+    ["reaper", "kaskad", "mathematical-artifact", "reaper.kaskad.math-input.v1", "planned"],
+
+    ["pytyliki", "dak", "git-submodule-pin", "pytyliki.source-pin.v1", "source_pinned_only"],
+    ["pytyliki", "reaper", "native-ffi", "pytyliki.c-abi.v1", "implemented"],
+    ["pytyliki", "oplague", "native-ffi", "pytyliki.c-abi.v1", "implemented"],
+    ["pytyliki", "ventusample", "none", "not-applicable.v1", "not_applicable"],
+    ["pytyliki", "kaskad", "none", "not-applicable.v1", "not_applicable"],
+
+    ["oplague", "dak", "bounded-json", "oplage.gpu-telemetry.v1", "partial"],
+    ["oplague", "reaper", "bounded-json", "oplage.device-snapshot.v1", "implemented"],
+    ["oplague", "pytyliki", "native-ffi", "pytyliki.c-abi.v1", "implemented"],
+    ["oplague", "ventusample", "none", "not-applicable.v1", "not_applicable"],
+    ["oplague", "kaskad", "none", "not-applicable.v1", "not_applicable"],
+
+    ["ventusample", "dak", "git-submodule-pin", "ventusample.source-pin.v1", "source_pinned_only"],
+    ["ventusample", "reaper", "bounded-json", "ventusample.pack.v1", "specified_only"],
+    ["ventusample", "pytyliki", "none", "not-applicable.v1", "not_applicable"],
+    ["ventusample", "oplague", "none", "not-applicable.v1", "not_applicable"],
+    ["ventusample", "kaskad", "none", "not-applicable.v1", "not_applicable"],
+
+    ["kaskad", "dak", "none", "not-applicable.v1", "not_applicable"],
+    ["kaskad", "reaper", "mathematical-artifact", "kaskad.reaper.math-evidence.v1", "planned"],
+    ["kaskad", "pytyliki", "none", "not-applicable.v1", "not_applicable"],
+    ["kaskad", "oplague", "none", "not-applicable.v1", "not_applicable"],
+    ["kaskad", "ventusample", "none", "not-applicable.v1", "not_applicable"]
+]
+
+make release_gates := [
+    "resolve-exact-source-commits",
+    "validate-project-and-interface-contracts",
+    "check-dependency-and-compatibility-graph",
+    "run-project-build-and-tests",
+    "run-cross-repository-contract-tests",
+    "verify-security-license-and-provenance",
+    "verify-deterministic-release-artifacts",
+    "obtain-independent-review-approval",
+    "require-protected-branch-checks",
+    "publish-tag-and-verify-release"
+]
+
+craft count_items(items) {
+    vary total := 0
+    each item in items {
+        change total := total + 1
+    }
+    yield total
+}
+
+craft has_pair(source_id, target_id) {
+    vary found := false
+    each link in peer_links {
+        when link[0] == source_id and link[1] == target_id {
+            change found := true
+        }
+    }
+    yield found
+}
+
+craft count_status(expected_status) {
+    vary total := 0
+    each link in peer_links {
+        when link[4] == expected_status {
+            change total := total + 1
+        }
+    }
+    yield total
+}
+
+craft matrix_is_complete() {
+    vary complete := count_items(project_ids) == 6 and count_items(peer_links) == 30
+
+    each source_id in project_ids {
+        each target_id in project_ids {
+            when source_id != target_id {
+                when has_pair(source_id, target_id) == false {
+                    change complete := false
+                }
+            }
+        }
+    }
+
+    yield complete
+}
+
+craft status_distribution_is_valid() {
+    yield count_status("implemented") == 6
+        and count_status("partial") == 2
+        and count_status("source_pinned_only") == 2
+        and count_status("specified_only") == 1
+        and count_status("planned") == 4
+        and count_status("not_applicable") == 15
+}
+
+# A release is ready only when every independent gate is true.
+craft release_is_ready(ci_passed, contracts_passed, build_passed, cross_repo_passed, security_passed, provenance_passed, review_approved, branch_protected) {
+    yield ci_passed
+        and contracts_passed
+        and build_passed
+        and cross_repo_passed
+        and security_passed
+        and provenance_passed
+        and review_approved
+        and branch_protected
+}
+
+make federation_is_valid := matrix_is_complete()
+    and status_distribution_is_valid()
+    and count_items(release_gates) == 10
+
+when federation_is_valid {
+    emit "IVAN_VHS_FEDERATION_V1:PASS"
+} otherwise {
+    emit "IVAN_VHS_FEDERATION_V1:FAIL"
+}
