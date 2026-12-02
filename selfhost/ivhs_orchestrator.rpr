@@ -192,7 +192,16 @@ craft ivhs_handoff_make(plan, profile_id, goal, constraints, evidence_ids, open_
     when not agents["agent_contains_id"](plan[1][3][4], profile_id) {
         yield ["ERR", "profile is not part of the resolved route", profile_id]
     }
-    when not (goal != nothing and size(goal) > 0) { yield ["ERR", "handoff goal is empty"] }
+    when kind(goal) != "text" or size(goal) == 0 { yield ["ERR", "handoff goal is empty"] }
+    when kind(constraints) != "list" or kind(evidence_ids) != "list" or kind(open_questions) != "list" {
+        yield ["ERR", "handoff constraints, evidence and questions must be lists"]
+    }
+    each constraint in constraints {
+        when kind(constraint) != "text" or size(constraint) == 0 { yield ["ERR", "handoff constraint must be non-empty text"] }
+    }
+    each question in open_questions {
+        when kind(question) != "text" or size(question) == 0 { yield ["ERR", "handoff question must be non-empty text"] }
+    }
 
     make catalog := agents["agent_catalog"]()
     make profile_result := agents["agent_get"](catalog, profile_id)
@@ -239,7 +248,15 @@ craft ivhs_handoff_validate(handoff) {
     when kind(handoff[5][2]) != "list" or kind(handoff[5][3]) != "list" or kind(handoff[5][4]) != "list" { yield ["ERR", "handoff context collections are invalid"] }
     when kind(handoff[5][5]) != "text" or size(handoff[5][5]) == 0 { yield ["ERR", "handoff task phase is empty"] }
     when kind(handoff[6]) != "text" or size(handoff[6]) == 0 { yield ["ERR", "handoff output contract is empty"] }
-    when not (handoff[5][5] != nothing and size(handoff[5][5]) > 0) { yield ["ERR", "handoff task phase is empty"] }
+    each constraint in handoff[5][2] {
+        when kind(constraint) != "text" or size(constraint) == 0 { yield ["ERR", "handoff constraint must be non-empty text"] }
+    }
+    each evidence_id in handoff[5][3] {
+        when kind(evidence_id) != "text" or size(evidence_id) == 0 { yield ["ERR", "handoff evidence ID must be non-empty text"] }
+    }
+    each question in handoff[5][4] {
+        when kind(question) != "text" or size(question) == 0 { yield ["ERR", "handoff question must be non-empty text"] }
+    }
 
     make catalog := agents["agent_catalog"]()
     make profile := agents["agent_get"](catalog, handoff[2])
