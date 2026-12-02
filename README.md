@@ -58,15 +58,19 @@ python reaper_desktop.py
 
 Run the reference-runtime tests:
 
-```sh
-python -m unittest discover -s tests -v
-```
+- LANGUAGE.md — language design, syntax and runtime limits.
+- docs/ARCHITECTURE.md — implementation layers and product boundaries.
+- docs/ARCHITECTURE_66.md — 66 enforceable autonomy, modularity and safety requirements.
+- docs/AETHER_ANAS_ROADMAP.md — staged AETHER-ANAS integration plan with explicit implementation status and acceptance gates.
+- docs/CONSTITUTION_666_PROFILE.md — project-specific application of all six sections and 666 constitutional rules, with conformance states and staged implementation.
+- examples/ — runnable programs.
+- tests/ — conformance, boundary and runtime tests.
 
 These commands exercise the current reference workflow; they do not imply native AOT parity.
 
 ## Language and architecture
 
-Start with the [feature map](docs/FEATURES.md), then read the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) and [conformance corpus](conformance/README.md). The [compiler pipeline](docs/COMPILER_PIPELINE_V1.md), [dependency-first flow](docs/DEPENDENCY_FIRST_FLOW_V1.md), [hardware language](docs/HARDWARE_LANGUAGE.md) and [documentation index](docs/README.md) explain the wider architecture.
+Reaper starts with a small, executable core. Static type checking, explicit effect types, safe foreign-function boundaries, bytecode/native backends, structured concurrency, semantic graph tooling, package management, and self-hosting are future milestones. GPU and distributed execution will only be claimed after actual backends and conformance tests exist. See the [AETHER-ANAS integration roadmap](docs/AETHER_ANAS_ROADMAP.md) for the staged design and acceptance gates.
 
 The [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) is a specified proposal; it must not be read as a claim that every proposed primitive is shipped.
 
