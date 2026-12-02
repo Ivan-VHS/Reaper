@@ -20,20 +20,8 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Shared Psychoporter cognitive-ergonomics profile](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md)
 - [Features and maturity](FEATURES.md)
 - [Architecture](ARCHITECTURE.md)
-- [Foundational frameworks v1](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Scaffold, Platform, Environment, Infrastructure and Architecture contracts.
-- [Foundational frameworks 6–10](FOUNDATIONAL_FRAMEWORKS_6_10.md) — Basis, Foundation, Root, Skeleton and Backbone contracts with Reaper execution tests.
-- [Foundational frameworks 11–15](FOUNDATIONAL_FRAMEWORKS_11_15.md) — typed aggregates, construction plans, peer federation, extensions and shell-boundary contracts.
-- [Foundational frameworks 16–20](FOUNDATIONAL_FRAMEWORKS_16_20.md) — runtime lifecycle, execution context, engine routes, kernel ABI and library compatibility.
-- [Foundational frameworks 21–25](FOUNDATIONAL_FRAMEWORKS_21_25.md) — toolset, tooling probes, toolkit bundles, package graphs and stack profiles.
-- [Foundational frameworks 26–30](FOUNDATIONAL_FRAMEWORKS_26_30.md) — technology stacks, templates, Skeleton alias, boilerplate and base language layer.
-- [Foundational frameworks 31–35](FOUNDATIONAL_FRAMEWORKS_31_35.md) — subsystem layers, middleware, integration envelopes, containers and host boundaries.
-- [Foundational frameworks 36–40](FOUNDATIONAL_FRAMEWORKS_36_40.md) — source context, typed value models, patterns, paradigms and concept graph.
-- [Foundational frameworks 41–45](FOUNDATIONAL_FRAMEWORKS_41_45.md) — engineering methodology, approaches, system manifests, subsystems and .rpr module contracts.
-- [Foundational frameworks 46–50](FOUNDATIONAL_FRAMEWORKS_46_50.md) — components, blocks, graph nodes, interfaces and transport protocols.
-- [Foundational frameworks 51–55](FOUNDATIONAL_FRAMEWORKS_51_55.md) — standards, policy controls, specifications, schemas and coverage matrices.
-- [Foundational frameworks 56–60](FOUNDATIONAL_FRAMEWORKS_56_60.md) — coordinate grids, subsystem contours, trust perimeters, working environments and workspaces.
-- [Foundational frameworks 61–65](FOUNDATIONAL_FRAMEWORKS_61_65.md) — bridgeheads, stable anchors, baselines, resilience structure and hardware/software targets.
-- [Foundational framework 66 — Software Framework](FOUNDATIONAL_FRAMEWORKS_66.md) — umbrella manifest and integration contract for all sixty-six foundations.
+- [Architecture foundation: 66 concepts](REAPER_ARCHITECTURE_FOUNDATION_66.md) — native C17 registry, nine architectural layers, dependency graph validation and deterministic ordering.
+- [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [Canonical IR execution](NATIVE_IR_EXECUTION.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
