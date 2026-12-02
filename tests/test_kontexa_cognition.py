@@ -9,9 +9,24 @@ from kontexa.cognition import (
     parse_counterfactual_branches,
 )
 from kontexa.engine import translate_document
+from kontexa.cognition import _mask
 
 
 class CognitionAnalysisTests(unittest.TestCase):
+    def test_masking_compiles_patterns_and_preserves_newlines(self):
+        source = (
+            "# Opening\n\nReadable prose.\n\n"
+            "~~~python\n"
+            "cold water secret_symbol = 'not prose'\n"
+            "~~~\n\n"
+            "Closing prose."
+        )
+        masked = _mask(source)
+        self.assertEqual(masked.count("\n"), source.count("\n"))
+        self.assertNotIn("cold water secret_symbol", masked)
+        self.assertIn("Readable prose.", masked)
+        self.assertIn("Closing prose.", masked)
+
     def test_counterpoint_timeline_tracks_recurring_motif_between_sections(self):
         source = (
             "# Opening\n\nCold water held the room still.\n\n"
