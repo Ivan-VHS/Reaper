@@ -58,7 +58,8 @@ static void typed_value_test(void)
     static const char source[] =
         "{cpu:f64(0.5),id:uuid(\"018f6f3b-8b3a-7a1c-9d7a-a72d57d2b612\"),"
         "seen:time(\"2026-12-02T12:00:00Z\"),age:duration(\"250ms\"),"
-        "body:bytes(\"SGVsbG8\"),parent:ref(\"event-1042\"),dict:$17,"
+        "body:bytes(\"SGVsbG8\"),parent:ref(\"event-1042\"),"
+        "dict:{$17:\"sample\",name:\"alias\"},"
         "amount:dec(\"12.3400\"),minimum:i8(-12),"
         "maximum:u64(18446744073709551615)}";
     ReaperHarwValue value;
@@ -68,20 +69,23 @@ static void typed_value_test(void)
 
     size_t typed = 0u;
     size_t dictionary_refs = 0u;
+    size_t dictionary_keys = 0u;
     for (size_t i = 0u; i < value.length; ++i) {
         if (value.nodes[i].kind == REAPER_HARW_VALUE_TYPED) ++typed;
         if (value.nodes[i].kind == REAPER_HARW_VALUE_DICTIONARY_REF)
             ++dictionary_refs;
+        if (value.nodes[i].key_is_dictionary_ref != 0) ++dictionary_keys;
     }
     assert(typed == 9u);
     assert(dictionary_refs == 1u);
+    assert(dictionary_keys == 1u);
 
     FILE *harw = tmpfile();
     assert(harw != NULL);
     assert(reaper_harw_value_write_harw(&value, harw));
     char *encoded = read_stream(harw);
     assert(strstr(encoded, "maximum:u64(18446744073709551615)") != NULL);
-    assert(strstr(encoded, "dict:$17") != NULL);
+    assert(strstr(encoded, "dict:{$17:\"sample\",name:\"alias\"}") != NULL);
 
     ReaperHarwValue roundtrip;
     assert(parse_value(encoded, &roundtrip, &error));
