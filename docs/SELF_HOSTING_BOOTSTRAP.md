@@ -95,8 +95,15 @@ This is still a stage-local AST, not the canonical Python `Node` contract. It do
 - Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
 - Move the CLI, diagnostics, semantic analysis and compiler pipeline into Reaper in dependency order.
 
-## Stage 2 — Reaper-written typed scalar IR (bootstrap slice)
 
-selfhost/typed_ir.rpr builds a deterministic three-instruction i64 addition program, checks stable IDs, operand dominance and supported operation/type tags, and evaluates that tiny program. tests/test_self_hosting.py runs the Reaper source on both the reference interpreter and bytecode VM and checks rejection of a forward SSA reference.
+## New Reaper-written stages
 
-This is a verified self-hosted language component, not a self-hosting compiler: lexer/parser and the rest of the compiler pipeline are still hosted by Python/C. The compiler reaches the self-hosting milestone only when Reaper source can rebuild its own frontend and compiler stages reproducibly from a clean bootstrap.
+The current integration branch adds two deliberately bounded stages:
+
+- `selfhost/semantic.rpr` implements a conservative expression-analysis slice over the stage-1 array AST. It infers primitive and list types, checks numeric operators, text concatenation, sequence indexes and known call arity, and preserves the parser's source line and column in diagnostics. Function signatures are explicit inputs; unknown names remain `Any`.
+- `selfhost/ir_verify.rpr` validates a versioned `reaper.ir.v1` instruction-array format. It checks opcodes, operands, non-empty names, operation counts and jump targets. It is a bootstrap verifier slice, not yet the production canonical IR verifier and not yet a replacement for `reaper.ir.verify`.
+
+Both sources contain positive and negative assertions and are executed directly by CI using the reference bootstrap runtime. The integration intentionally makes no claim of full parser parity, complete semantic soundness, canonical IR parity or compiler self-rebuild. The next acceptance gate is differential comparison against the Python type checker and IR verifier over a shared golden corpus.
+
+
+The branch also adds `selfhost/bytecode.rpr`, an expression-level Reaper-to-stack-IR lowering slice for literals, names, lists, indexing, unary/binary expressions, calls and the `::` flow operator. It emits deterministic instruction arrays and rejects unsupported expression nodes. CI executes its positive and negative assertions. Statement lowering, source-map parity and integration with the production VM remain future gates.
