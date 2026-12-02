@@ -53,13 +53,17 @@ This metadata does not configure BPM, swing, density, aggression, sample selecti
 
 ```text
 Reaper semantic lexicons
-        |                       |
-        v                       v
-VentuSample audio labels     DAK UI/content terminology
-        |                       |
-        v                       v
-Existing numeric genre       ChronoScroll message policy
-contracts / offline render   + storage adapter (separate gate)
+        |
+        v
+VentuSample audio-label projection
+        |
+        v
+Existing numeric genre contracts / offline render
+
+DAK ChronoScroll message policy
+        |
+        v
+Storage adapter / native UI (separate implementation gates)
 
 Pytyliki: optional bounded native primitives only when required
 OPlague: trust/capability enforcement remains independent
