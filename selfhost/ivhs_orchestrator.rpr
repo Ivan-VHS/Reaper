@@ -226,7 +226,7 @@ craft ivhs_handoff_make(plan, profile_id, goal, constraints, evidence_ids, open_
     yield [
         "OK",
         [
-            "ivhs.agent-handoff.v1",
+            "ivhs.agent-handoff.v2",
             plan[1][1],
             profile[0],
             profile[1],
@@ -247,7 +247,7 @@ craft ivhs_handoff_make(plan, profile_id, goal, constraints, evidence_ids, open_
 
 craft ivhs_handoff_validate(handoff) {
     when kind(handoff) != "list" or size(handoff) != 8 { yield ["ERR", "invalid handoff envelope"] }
-    when kind(handoff[0]) != "text" or handoff[0] != "ivhs.agent-handoff.v1" { yield ["ERR", "invalid handoff schema"] }
+    when kind(handoff[0]) != "text" or handoff[0] != "ivhs.agent-handoff.v2" { yield ["ERR", "invalid handoff schema"] }
     when kind(handoff[1]) != "text" or size(handoff[1]) == 0 { yield ["ERR", "handoff task identity is empty"] }
     when kind(handoff[2]) != "number" or handoff[2] % 1 != 0 or handoff[2] < 1 or handoff[2] > 30 { yield ["ERR", "handoff profile ID is outside registry"] }
     when kind(handoff[3]) != "text" or size(handoff[3]) == 0 { yield ["ERR", "handoff profile slug is empty"] }
@@ -276,7 +276,7 @@ craft ivhs_handoff_validate(handoff) {
     when profile[1][1] != handoff[3] or profile[1][2] != handoff[4] or profile[1][6] != handoff[6] {
         yield ["ERR", "handoff profile metadata does not match canonical registry"]
     }
-    yield ["OK", ["ivhs.agent-handoff.v1", handoff[1], handoff[2]]]
+    yield ["OK", ["ivhs.agent-handoff.v2", handoff[1], handoff[2]]]
 }
 
 export ivhs_system_preflight
