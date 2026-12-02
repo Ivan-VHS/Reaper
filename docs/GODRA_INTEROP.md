@@ -1,7 +1,7 @@
 # GodRa Interoperability Contract
 
 **Contract:** GDX/1  
-**Language:** GodRa 0.2.0  
+**Language:** GodRa 0.1.0  
 **Canonical specification:** GODRA_LANGUAGE_SPEC.md  
 **Participants:** Reaper (C17) and Pytyliki (C11)
 
@@ -27,7 +27,7 @@ All integer fields are unsigned and little-endian, independent of the host CPU a
 | 0 | 4 | Magic | ASCII GDRX |
 | 4 | 2 | Major | 1 |
 | 6 | 2 | Minor | 0 |
-| 8 | 4 | Payload length | Number of UTF-8 source containers with ASCII-only syntax tokens and identifiers |
+| 8 | 4 | Payload length | Number of UTF-8 source bytes |
 | 12 | 4 | CRC32 | CRC-32/ISO-HDLC over payload only |
 | 16 | N | Payload | UTF-8 GodRa source |
 
@@ -84,7 +84,7 @@ A later GodRa typed-IR contract will standardize the semantic nodes and type ide
 
 Each repository carries the same GodRa positive/negative C test corpus, including:
 
-- single ASCII surface;
+- symbolic and ASCII surfaces;
 - malformed UTF-8;
 - missing delimiters and expressions;
 - duplicate bindings;

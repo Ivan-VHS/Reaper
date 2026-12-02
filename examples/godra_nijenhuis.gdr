@@ -1,7 +1,7 @@
-section nijenhuis.geometry
-make M : SmoothManifold := manifold(4)
-make N : End(T(M)) := op{ X -> A * X }
-check torsion(N) == 0
-make P(lambda) := N - lambda * I
-make Ldot := comm(P(lambda), L)
-check compatible(P, pi)
+§ nijenhuis.geometry
+¤ M : SmoothManifold := manifold(4)
+¤ N : End(T(M)) := op⟦X ↦ A · X⟧
+⊢ torsion(N) ≡ 0
+¤ P(λ) := N − λ · I
+¤ Ldot := comm(P(λ), L)
+⊢ compatible(P, π)

@@ -20,7 +20,9 @@ Start with the [project README](../README.md) for installation, first commands a
 - [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
 - [Pytyliki Hardware IR v1](PYTYLIKI_HARDWARE_IR_V1.md) — strict producer/consumer interchange, typed metadata preservation, pure CanonicalIR lowering and effect isolation.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
-- [Reaper Pattern System v1](REAPER_PATTERN_SYSTEM_V1.md) — SNOBOL-inspired pattern values, transactional captures, deterministic scanning and bounded text tables (design proposal).
+- [GodRa language specification](GODRA_LANGUAGE_SPEC.md) — shared Reaper ↔ Pytyliki mathematical source language.
+- [GodRa interoperability contract](GODRA_INTEROP.md) — portable GDX/1 source-exchange envelope, platform rules and adapter boundary.
+- [GodRa machine contract](GODRA_CONTRACT_V1.json) — synchronized language, exchange, implementation and proof-policy versions.
 - [Typed Registry v1](TYPED_REGISTRY.md) — Reaper-native type, layout, platform, ABI, effect and capability contracts.
 - [Neural Systems Contract v1](NEURAL_SYSTEMS_CONTRACT_V1.md) — bounded dense neural inference/training, deterministic contracts and the twenty-profile architecture catalog.
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)

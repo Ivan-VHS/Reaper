@@ -86,6 +86,24 @@ static size_t utf8_width(const unsigned char *text, size_t remaining)
     return 0u;
 }
 
+static int is_unicode_operator(const char *text, size_t remaining, size_t *width)
+{
+    static const char *const operators[] = {
+        "§", "¤", "⊢", "⋈", "≡", "↦", "⟦", "⟧", "⟲", "⊥",
+        "−", "·", "∘", "⊗", "⊕", "⇒", "≤", "≥", "≠"
+    };
+    size_t index;
+
+    for (index = 0u; index < sizeof operators / sizeof operators[0]; ++index) {
+        size_t length = strlen(operators[index]);
+        if (remaining >= length && memcmp(text, operators[index], length) == 0) {
+            *width = length;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int append_token(
     TokenList *tokens,
     TokenKind kind,
@@ -294,18 +312,43 @@ static int lex_source(const char *source, TokenList *tokens, GodRaError *error)
             continue;
         }
 
-        if (is_ascii_word_start(current) != 0) {
-            size_t start = offset, start_column = column;
-            while (offset < length && is_ascii_word_more(bytes[offset]) != 0) { ++offset; ++column; }
-            if (!append_token(tokens, TOKEN_WORD, source + start, offset - start, line, start_column))
+        if (is_ascii_word_start(current) != 0 || current >= 0x80u) {
+            size_t start = offset;
+            size_t start_column = column;
+
+            if (current >= 0x80u &&
+                is_unicode_operator(source + offset, length - offset, &width)) {
+                if (!append_token(tokens, TOKEN_SYMBOL, source + offset, width, line, column)) {
+                    return set_error(error, "GDR-E002", line, column, "token limit or allocation failure");
+                }
+                offset += width;
+                ++column;
+                continue;
+            }
+
+            while (offset < length) {
+                current = bytes[offset];
+                if (current < 0x80u) {
+                    if (is_ascii_word_more(current) == 0) break;
+                    ++offset;
+                    ++column;
+                    continue;
+                }
+
+                width = utf8_width(bytes + offset, length - offset);
+                if (width == 0u) {
+                    return set_error(error, "GDR-E003", line, column, "source is not valid UTF-8");
+                }
+                if (is_unicode_operator(source + offset, length - offset, &width)) break;
+                offset += width;
+                ++column;
+            }
+
+            if (!append_token(tokens, TOKEN_WORD, source + start, offset - start,
+                              line, start_column)) {
                 return set_error(error, "GDR-E002", line, column, "token limit or allocation failure");
+            }
             continue;
-        }
-        if (current >= 0x80u) {
-            width = utf8_width(bytes + offset, length - offset);
-            if (width == 0u) return set_error(error, "GDR-E003", line, column, "source is not valid UTF-8");
-            return set_error(error, "GDR-E033", line, column,
-                "non-ASCII source syntax is not allowed; use ASCII keywords and identifiers");
         }
 
         if (is_pair_operator(source + offset, length - offset)) {
@@ -378,7 +421,7 @@ static void leave_depth(Parser *parser)
 static int is_closer(const Token *token)
 {
     return token_is(token, ")") || token_is(token, "]") ||
-           token_is(token, "}");
+           token_is(token, "}") || token_is(token, "⟧");
 }
 
 static int parse_expression(Parser *parser, int minimum_precedence);
@@ -397,7 +440,7 @@ static int parse_lambda(Parser *parser, const char *close_text)
     ++parser->position;
 
     token = peek(parser);
-    if (!token_is(token, "->")) {
+    if (!token_is(token, "↦") && !token_is(token, "->")) {
         leave_depth(parser);
         return parser_fail(parser, "GDR-E009", "expected map arrow in operator lambda");
     }
@@ -429,7 +472,7 @@ static int parse_primary(Parser *parser)
     }
 
     if (token_is(token, "+") || token_is(token, "-") ||
-        token_is(token, "!") ||
+        token_is(token, "−") || token_is(token, "!") ||
         token_is(token, "not")) {
         ++parser->position;
         if (!parse_expression(parser, 8)) {
@@ -451,13 +494,18 @@ static int parse_primary(Parser *parser)
             return parser_fail(parser, "GDR-E011", "expected closing parenthesis");
         }
         ++parser->position;
+    } else if (token_is(token, "⟦")) {
+        if (!parse_lambda(parser, "⟧")) {
+            leave_depth(parser);
+            return 0;
+        }
     } else if (token_is(token, "{")) {
         if (!parse_lambda(parser, "}")) {
             leave_depth(parser);
             return 0;
         }
     } else if (token->kind == TOKEN_WORD || token->kind == TOKEN_NUMBER ||
-               token->kind == TOKEN_STRING) {
+               token->kind == TOKEN_STRING || token_is(token, "⊥")) {
         is_word = token->kind == TOKEN_WORD;
         ++parser->position;
 
@@ -502,6 +550,11 @@ static int parse_primary(Parser *parser)
                     return parser_fail(parser, "GDR-E009", "expected member name after dot");
                 }
                 ++parser->position;
+            } else if (is_word && token_is(token, "⟦")) {
+                if (!parse_lambda(parser, "⟧")) {
+                    leave_depth(parser);
+                    return 0;
+                }
             } else if (is_word && token_is(token, "{")) {
                 if (!parse_lambda(parser, "}")) {
                     leave_depth(parser);
@@ -523,13 +576,23 @@ static int parse_primary(Parser *parser)
 static int binary_precedence(const Token *token, int *right_associative)
 {
     *right_associative = 0;
-    if (token_is(token, "implies")) { *right_associative = 1; return 1; }
-    if (token_is(token, "compatible")) return 2;
-    if (token_is(token, "==") || token_is(token, "=") || token_is(token, "!=")) return 3;
-    if (token_is(token, "<") || token_is(token, ">") || token_is(token, "<=") || token_is(token, ">=")) return 4;
-    if (token_is(token, "+") || token_is(token, "-")) return 5;
-    if (token_is(token, "*") || token_is(token, "/") || token_is(token, "%")) return 6;
-    if (token_is(token, "**")) { *right_associative = 1; return 7; }
+    if (token_is(token, "⇒")) return 1;
+    if (token_is(token, "⋈") || token_is(token, "compatible")) return 2;
+    if (token_is(token, "≡") || token_is(token, "==") ||
+        token_is(token, "=") || token_is(token, "!=") || token_is(token, "≠")) return 3;
+    if (token_is(token, "<") || token_is(token, ">") ||
+        token_is(token, "≤") || token_is(token, "≥") ||
+        token_is(token, "<=") || token_is(token, ">=")) return 4;
+    if (token_is(token, "+") || token_is(token, "-") ||
+        token_is(token, "−") || token_is(token, "⊕")) return 5;
+    if (token_is(token, "*") || token_is(token, "·") ||
+        token_is(token, "/") || token_is(token, "%") ||
+        token_is(token, "⊗") || token_is(token, "∘") ||
+        token_is(token, "compose")) return 6;
+    if (token_is(token, "**")) {
+        *right_associative = 1;
+        return 7;
+    }
     return 0;
 }
 
@@ -760,10 +823,10 @@ static int parse_statement(Parser *parser)
     const Token *token = peek(parser);
 
     if (token == NULL) return parser_fail(parser, "GDR-E021", "unexpected end of source");
-    if (token_is(token, "section")) return parse_section(parser);
-    if (token_is(token, "make")) return parse_binding(parser);
-    if (token_is(token, "check")) return parse_assertion(parser);
-    if (token_is(token, "repeat")) return parse_repeat(parser);
+    if (token_is(token, "§") || token_is(token, "section")) return parse_section(parser);
+    if (token_is(token, "¤") || token_is(token, "$")) return parse_binding(parser);
+    if (token_is(token, "⊢") || token_is(token, "check")) return parse_assertion(parser);
+    if (token_is(token, "⟲") || token_is(token, "repeat")) return parse_repeat(parser);
 
     return parser_fail(parser, "GDR-E022", "expected section, binding, check or repeat statement");
 }
