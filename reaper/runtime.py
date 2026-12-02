@@ -16,6 +16,8 @@ from .lexer import Token
 from .parser import Node, parse
 from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
 from . import metric_space
+from .glyphs import GLYPHS
+from .memory import MemoryArena, MemoryBuffer, MemoryFrame, MemoryPool, MemoryView, apply_memory_glyph
 
 from .debugger import RuntimeDebugger
 from .ffi import CAbiLibrary, NativeFunction, PytylikiBridge
@@ -447,8 +449,8 @@ class Interpreter:
             return sequence(self._range(*arguments))
 
         def bounded_size(value: Any) -> int:
-            if not isinstance(value, (str, list, tuple, dict, range)):
-                raise TypeError("expected text, list, map, or range")
+            if not isinstance(value, (str, list, tuple, dict, range, MemoryBuffer, MemoryView)):
+                raise TypeError("expected text, list, map, range, memory buffer, or view")
             try:
                 size = len(value)
             except OverflowError as error:
@@ -537,91 +539,47 @@ class Interpreter:
             if not isinstance(value, (UserFunction, Builtin, NativeFunction)) and not getattr(value, "__reaper_bytecode__", False):
                 raise TypeError("expected a Reaper function")
 
+        def memory_payload(value: Any) -> bytes:
+            if isinstance(value, str):
+                return value.encode("utf-8")
+            if isinstance(value, (bytes, bytearray)):
+                return bytes(value)
+            if isinstance(value, list) and all(
+                isinstance(item, int) and not isinstance(item, bool) and 0 <= item <= 255
+                for item in value
+            ):
+                return bytes(value)
+            raise TypeError("payload must be text, bytes, or a list of byte values")
 
-        def integer(value: Any, label: str) -> int:
-            if isinstance(value, bool) or not isinstance(value, int):
-                raise TypeError(f"{label} must be a whole number")
-            return value
+        def memory_write(target: Any, offset: int, value: Any) -> int:
+            payload = memory_payload(value)
+            if isinstance(target, MemoryView):
+                if target.readonly or target.buffer.readonly:
+                    raise ValueError("view is read-only")
+                if target.step != 1 or target.reverse:
+                    raise ValueError("writes require a contiguous forward view")
+                offset = self._whole_memory_integer(offset, "offset")
+                if offset + len(payload) > len(target):
+                    raise ValueError("write exceeds view bounds")
+                return target.buffer.write(target.start + offset, payload)
+            if not isinstance(target, MemoryBuffer):
+                raise TypeError("expected a Reaper memory buffer or view")
+            return target.write(offset, payload)
 
-        def euclidean_divmod(dividend: Any, divisor: Any) -> list[int]:
-            dividend = integer(dividend, "dividend")
-            divisor = integer(divisor, "divisor")
-            if divisor == 0:
-                raise ValueError("division by zero")
-            quotient, remainder = divmod(dividend, abs(divisor))
-            if divisor < 0:
-                quotient = -quotient
-            return [quotient, remainder]
+        def memory_read(target: Any, offset: int = 0, length: int | None = None) -> Any:
+            if isinstance(target, MemoryView):
+                if offset != 0 or length is not None:
+                    raise ValueError("offset and length are not accepted with a view")
+                data = target.read()
+            elif isinstance(target, MemoryBuffer):
+                data = target.read(offset, length)
+            else:
+                raise TypeError("expected a Reaper memory buffer or view")
+            try:
+                return data.decode("utf-8")
+            except UnicodeDecodeError:
+                return data
 
-        def partition(values: Any, count: Any) -> list[Any]:
-            values = sequence(values)
-            count = integer(count, "partition count")
-            if count < 1:
-                raise ValueError("partition count must be positive")
-            if count > self.max_collection_items:
-                raise ValueError(
-                    f"collection item limit ({self.max_collection_items}) exceeded"
-                )
-            total = len(values)
-            base, extra = divmod(total, count)
-            result: list[Any] = []
-            offset = 0
-            for index in range(count):
-                width = base + (1 if index < extra else 0)
-                piece = values[offset:offset + width]
-                result.append(piece if isinstance(values, str) else list(piece))
-                offset += width
-            return result
-
-        def distribute(total: Any, count: Any) -> list[int]:
-            total = integer(total, "total")
-            count = integer(count, "distribution count")
-            if count < 1:
-                raise ValueError("distribution count must be positive")
-            if count > self.max_collection_items:
-                raise ValueError(
-                    f"collection item limit ({self.max_collection_items}) exceeded"
-                )
-            quotient, remainder = euclidean_divmod(total, count)
-            return [
-                quotient + (1 if index < remainder else 0)
-                for index in range(count)
-            ]
-
-        def proportional_split(total: Any, weights: Any) -> list[int]:
-            total = integer(total, "total")
-            if total < 0:
-                raise ValueError("proportional total cannot be negative")
-            weights = sequence(weights)
-            if isinstance(weights, str) or not weights:
-                raise TypeError("weights must be a non-empty list of whole numbers")
-            normalized = [integer(weight, "weight") for weight in weights]
-            if any(weight < 0 for weight in normalized):
-                raise ValueError("weights cannot be negative")
-            weight_sum = sum(normalized)
-            if weight_sum == 0:
-                raise ValueError("at least one weight must be positive")
-            products = [total * weight for weight in normalized]
-            allocations = [product // weight_sum for product in products]
-            remainders = [product % weight_sum for product in products]
-            undistributed = total - sum(allocations)
-            priority = sorted(
-                range(len(normalized)),
-                key=lambda index: (-remainders[index], index),
-            )
-            for index in priority[:undistributed]:
-                allocations[index] += 1
-            return allocations
-
-        register("divmod_euclidean", euclidean_divmod, 2, 2)
-        register("euclidean_divmod", euclidean_divmod, 2, 2)
-        register("quotient", lambda dividend, divisor: euclidean_divmod(dividend, divisor)[0], 2, 2)
-        register("remainder", lambda dividend, divisor: euclidean_divmod(dividend, divisor)[1], 2, 2)
-        register("is_divisible", lambda dividend, divisor: euclidean_divmod(dividend, divisor)[1] == 0, 2, 2)
-        register("partition", partition, 2, 2)
-        register("split", partition, 2, 2)
-        register("distribute", distribute, 2, 2)
-        register("proportional_split", proportional_split, 2, 2)
         register("size", bounded_size, 1, 1)
         register("text", self._display, 1, 1)
         register("number", self._to_number, 1, 1)
@@ -659,6 +617,21 @@ class Interpreter:
         register("say", lambda *values: self.output(" ".join(self._display(v) for v in values)), 1, None)
         register("ask", lambda prompt: input(self._display(prompt)), 1, 1)
         register("assert", self._assert, 1, 2)
+        register("memory_write", memory_write, 3, 3)
+        register("memory_read", memory_read, 1, 3)
+        register("memory_capacity", lambda buffer: buffer.capacity if isinstance(buffer, MemoryBuffer) else _raise_type("expected a memory buffer"), 1, 1)
+        for spec in GLYPHS:
+            internal_name = f"\\0glyph:{spec.token}"
+            if spec.implemented:
+                action = lambda *values, operation=spec.operation: apply_memory_glyph(operation, *values)
+            else:
+                action = lambda *values, glyph=spec.token: _raise_type(
+                    f"glyph {glyph!r} is reserved; no runtime operation is assigned yet"
+                )
+            self.globals.define(
+                internal_name,
+                Builtin(f"glyph {spec.token}", action, 0, None),
+            )
         register("impact_catalog", impact_catalog, 0, 0)
         register("impact_profile", impact_profile, 1, 1)
         register("impact_search", impact_search, 1, 1)
@@ -893,8 +866,18 @@ class Interpreter:
             return "map"
         if isinstance(value, (UserFunction, Builtin, NativeFunction)) or getattr(value, "__reaper_bytecode__", False):
             return "craft"
-        if isinstance(value, ResourceHandle):
-            return "resource"
+        if isinstance(value, MemoryBuffer):
+            return "memory_buffer"
+        if isinstance(value, MemoryView):
+            return "memory_view"
+        if isinstance(value, MemoryArena):
+            return "memory_arena"
+        if isinstance(value, MemoryFrame):
+            return "memory_frame"
+        if isinstance(value, MemoryPool):
+            return "memory_pool"
+        if isinstance(value, bytes):
+            return "bytes"
         return "unknown"
 
     def _assert(self, condition: Any, message: Any = "assertion failed") -> None:
@@ -918,7 +901,25 @@ class Interpreter:
             return left.keys() == right.keys() and all(self._equal(left[key], right[key]) for key in left)
         return left == right
 
+    @staticmethod
+    def _whole_memory_integer(value: Any, label: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"{label} must be a non-negative whole number")
+        return value
+
     def _display(self, value: Any) -> str:
+        if isinstance(value, MemoryBuffer):
+            return f"memory_buffer(length={value.length}, capacity={value.capacity}, alignment={value.alignment})"
+        if isinstance(value, MemoryView):
+            return f"memory_view(length={len(value)}, step={value.step}, readonly={str(value.readonly).lower()})"
+        if isinstance(value, MemoryArena):
+            return f"memory_arena(used={value.used}, limit={value.limit}, closed={str(value.closed).lower()})"
+        if isinstance(value, MemoryFrame):
+            return f"memory_frame(closed={str(value.closed).lower()})"
+        if isinstance(value, MemoryPool):
+            return f"memory_pool(slot_size={value.slot_size}, capacity={value.capacity})"
+        if isinstance(value, bytes):
+            return value.hex()
         if value is None:
             return "nothing"
         if value is True:
