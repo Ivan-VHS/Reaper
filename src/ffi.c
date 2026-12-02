@@ -1,6 +1,7 @@
 #include "reaper/ffi.h"
 #include "reaper/ast.h"
 #include "reaper/ir.h"
+#include "reaper/typed_expression.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -192,6 +193,8 @@ int32_t reaper_v1_eval_i64(const char *source, uint64_t source_size,
     ReaperLexError lex_error = {{0}, 0u, 0u};
     ReaperAst ast = {0};
     ReaperParseError parse_error = {{0}, 0u, 0u};
+    ReaperTypedExpression typed_expression = {0};
+    ReaperTypecheckError type_error = {0};
     ReaperIrNode *nodes = NULL;
     size_t ir_length = 0u;
     int64_t *values = NULL;
@@ -240,6 +243,14 @@ int32_t reaper_v1_eval_i64(const char *source, uint64_t source_size,
         status = REAPER_ABI_SYNTAX_ERROR;
         goto cleanup;
     }
+    if (!reaper_typecheck_expression(&ast, &typed_expression, &type_error)) {
+        char message[384];
+        (void)snprintf(message, sizeof message, "type error at %zu:%zu: %s",
+                       type_error.line, type_error.column, type_error.message);
+        diagnostic_write(diagnostic, diagnostic_capacity, message);
+        status = REAPER_ABI_UNSUPPORTED_EXPRESSION;
+        goto cleanup;
+    }
     if (!build_i64_ir(&ast, &nodes, &ir_length, diagnostic, diagnostic_capacity)) {
         status = REAPER_ABI_UNSUPPORTED_EXPRESSION;
         goto cleanup;
@@ -274,6 +285,7 @@ int32_t reaper_v1_eval_i64(const char *source, uint64_t source_size,
     status = REAPER_ABI_OK;
 
 cleanup:
+    reaper_typed_expression_free(&typed_expression);
     free(values);
     free(nodes);
     reaper_ast_free(&ast);
