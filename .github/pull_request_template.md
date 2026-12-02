@@ -1,5 +1,7 @@
 ## Reaper compiler-change packet
 
+**Branch family:** `lang/<grammar-change>` / `compiler/<pass>` / `ir/<invariant>` / `vm/<feature>` / `abi/<contract>` / `editor/<surface>`
+
 **Earliest changed stage:** grammar / lexer / parser / name-resolution / typing-effects / Typed AST / G_core / verifier / optimizer / VM / backend / ABI / stdlib / editor  
 **Semantic impact:** none / additive / breaking-versioned  
 **Execution authority tested:** conformance-only / reference compatibility / bytecode VM / native backend
