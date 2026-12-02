@@ -9,7 +9,7 @@ jq -e '
   .schema_version == 1 and
   .base_branch == "main" and
   .merge_method == "squash" and
-  .require_copilot_review == true and
+  (.require_copilot_review | type == "boolean") and
   .require_human_approval == true and
   .require_current_head_approval == true and
   .require_resolved_review_threads == true and
@@ -38,7 +38,9 @@ block_pr() {
 
 review_state() {
   local reviews_json="$1" author="$2" expected_sha="$3"
-  jq -r --arg author "$author" --arg sha "$expected_sha" '
+  local copilot_required
+  copilot_required="$(jq -r '.require_copilot_review // false' "$POLICY_FILE")"
+  jq -r --arg author "$author" --arg sha "$expected_sha" --arg required "$copilot_required" '
     [ .[]
       | select(.submitted_at != null)
       | {login:(.user.login // ""), state:(.state // ""), commit_id:(.commit_id // ""), submitted_at:.submitted_at}
@@ -50,7 +52,7 @@ review_state() {
     | any($latest[]; .login != $author and .login != "copilot-pull-request-reviewer[bot]" and (.login | endswith("[bot]") | not) and .state == "APPROVED" and .commit_id == $sha) as $human_approved
     | any($latest[]; .login == "copilot-pull-request-reviewer[bot]" and (.state == "COMMENTED" or .state == "APPROVED") and .commit_id == $sha) as $copilot_reviewed
     | if $changes_requested then "changes-requested"
-      elif $human_approved and $copilot_reviewed then "approved"
+      elif $human_approved and ($required != "true" or $copilot_reviewed) then "approved"
       elif ($human_approved | not) then "missing-current-head-human-approval"
       else "missing-current-head-copilot-review" end
   ' <<< "$reviews_json"
