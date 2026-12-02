@@ -1,0 +1,232 @@
+# IVHS Reaper-native orchestration facade.
+# This module composes the registry, deterministic router and evolution core.
+# It creates plans and handoff envelopes; an external host must explicitly dispatch them.
+
+import "ivhs_agent_registry.rpr" as agents
+import "ivhs_task_router.rpr" as router
+import "ivhs_evolution_core.rpr" as evolution
+
+craft ivhs_system_preflight() {
+    make catalog := agents["agent_catalog"]()
+    make status := agents["agent_registry_validate"](catalog)
+    when status[0] != "OK" { yield ["ERR", "agent registry preflight failed", status] }
+    when size(catalog) != 30 { yield ["ERR", "agent profile count mismatch", size(catalog)] }
+    yield ["OK", ["ivhs.self-evolving-system.v1", 30, "reaper.semantic-core/v1", "ivhs.task-router/v1", "ivhs.evolution-core/v1"]]
+}
+
+craft ivhs_plan_validate(plan) {
+    when size(plan) != 4 or plan[0] != "ivhs.task-plan.v1" { yield ["ERR", "invalid IVHS plan envelope"] }
+    when not evolution["task_state_valid"](plan[1]) { yield ["ERR", "invalid IVHS task state"] }
+    when not evolution["evidence_ledger_valid"](plan[2]) { yield ["ERR", "invalid IVHS evidence ledger"] }
+    when not evolution["improvement_ledger_valid"](plan[3], plan[2]) { yield ["ERR", "invalid IVHS improvement ledger"] }
+
+    make route := plan[1][3]
+    when route == nothing { yield ["ERR", "task plan has no specialist route"] }
+    when router["route_validate"](route)[0] != "OK" { yield ["ERR", "task plan route failed validation"] }
+    when route[1] != plan[1][1] { yield ["ERR", "task plan and route identities differ"] }
+
+    each evidence_id in plan[1][4] {
+        when evolution["evidence_get"](plan[2], evidence_id)[0] != "OK" {
+            yield ["ERR", "task references missing evidence", evidence_id]
+        }
+    }
+
+    each improvement_id in plan[1][5] {
+        when evolution["improvement_get"](plan[3], plan[2], improvement_id)[0] != "OK" {
+            yield ["ERR", "task references missing improvement", improvement_id]
+        }
+    }
+
+    yield ["OK", ["ivhs.task-plan.v1", plan[1][1], plan[1][2], size(route[3])]]
+}
+
+craft ivhs_plan_new(request) {
+    make preflight := ivhs_system_preflight()
+    when preflight[0] != "OK" { yield preflight }
+
+    make route_result := router["route_resolve"](request)
+    when route_result[0] != "OK" { yield route_result }
+
+    make state_result := evolution["task_state_new"](request[1])
+    when state_result[0] != "OK" { yield state_result }
+
+    make contract_state := evolution["task_advance"](
+        state_result[1],
+        evolution["improvement_ledger_empty"](),
+        evolution["evidence_ledger_empty"]()
+    )
+    when contract_state[0] != "OK" { yield contract_state }
+
+    make routed_state := evolution["task_bind_route"](contract_state[1], route_result[1])
+    when routed_state[0] != "OK" { yield routed_state }
+
+    make plan := [
+        "ivhs.task-plan.v1",
+        routed_state[1],
+        evolution["evidence_ledger_empty"](),
+        evolution["improvement_ledger_empty"]()
+    ]
+
+    make validation := ivhs_plan_validate(plan)
+    when validation[0] != "OK" { yield validation }
+    yield ["OK", plan]
+}
+
+craft ivhs_plan_advance(plan) {
+    when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot advance invalid plan"] }
+    make advanced := evolution["task_advance"](plan[1], plan[3], plan[2])
+    when advanced[0] != "OK" { yield advanced }
+    yield ["OK", [plan[0], advanced[1], plan[2], plan[3]]]
+}
+
+craft ivhs_plan_add_evidence(plan, evidence_record) {
+    when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot add evidence to invalid plan"] }
+
+    make appended := evolution["evidence_append"](plan[2], evidence_record)
+    when appended[0] != "OK" { yield appended }
+
+    make attached := evolution["task_attach_evidence"](plan[1], evidence_record[0], appended[1])
+    when attached[0] != "OK" { yield attached }
+
+    yield ["OK", [plan[0], attached[1], appended[1], plan[3]]]
+}
+
+craft ivhs_plan_mark_evolution_reviewed(plan) {
+    when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot review invalid plan"] }
+    make reviewed := evolution["task_mark_evolution_reviewed"](plan[1])
+    when reviewed[0] != "OK" { yield reviewed }
+    yield ["OK", [plan[0], reviewed[1], plan[2], plan[3]]]
+}
+
+craft ivhs_plan_add_improvement(plan, improvement_record) {
+    when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot improve invalid plan"] }
+    when plan[1][2] != "IMPROVEMENT" { yield ["ERR", "new improvements belong to IMPROVEMENT phase"] }
+
+    make appended := evolution["improvement_append"](plan[3], plan[2], improvement_record)
+    when appended[0] != "OK" { yield appended }
+
+    make attached := evolution["task_attach_improvement"](
+        plan[1],
+        improvement_record[0],
+        appended[1],
+        plan[2]
+    )
+    when attached[0] != "OK" { yield attached }
+
+    yield ["OK", [plan[0], attached[1], plan[2], appended[1]]]
+}
+
+craft ivhs_plan_transition_improvement(plan, improvement_id, next_status) {
+    when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot transition improvement in invalid plan"] }
+    make transitioned := evolution["improvement_transition"](
+        plan[3],
+        plan[2],
+        improvement_id,
+        next_status
+    )
+    when transitioned[0] != "OK" { yield transitioned }
+    yield ["OK", [plan[0], plan[1], plan[2], transitioned[1]]]
+}
+
+craft ivhs_plan_set_result(plan, result_ref) {
+    when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot set result on invalid plan"] }
+    make updated := evolution["task_set_result"](plan[1], result_ref)
+    when updated[0] != "OK" { yield updated }
+    yield ["OK", [plan[0], updated[1], plan[2], plan[3]]]
+}
+
+craft ivhs_plan_add_blocker(plan, blocker) {
+    when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot add blocker to invalid plan"] }
+    make updated := evolution["task_add_blocker"](plan[1], blocker)
+    when updated[0] != "OK" { yield updated }
+    yield ["OK", [plan[0], updated[1], plan[2], plan[3]]]
+}
+
+craft ivhs_plan_resolve_blocker(plan, blocker) {
+    when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot resolve blocker in invalid plan"] }
+    make updated := evolution["task_resolve_blocker"](plan[1], blocker)
+    when updated[0] != "OK" { yield updated }
+    yield ["OK", [plan[0], updated[1], plan[2], plan[3]]]
+}
+
+craft ivhs_plan_snapshot(plan) {
+    make valid := ivhs_plan_validate(plan)
+    when valid[0] != "OK" { yield valid }
+    yield [
+        "OK",
+        [
+            "ivhs.task-snapshot.v1",
+            plan[1][1],
+            plan[1][2],
+            plan[1][3][3],
+            size(plan[2][1]),
+            size(plan[3][1]),
+            plan[1][6],
+            plan[1][7],
+            plan[1][8]
+        ]
+    ]
+}
+
+craft ivhs_handoff_make(plan, profile_id, goal, constraints, evidence_ids, open_questions) {
+    when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot hand off invalid plan"] }
+    when not agents["agent_contains_id"](plan[1][3][3], profile_id) {
+        yield ["ERR", "profile is not part of the resolved route", profile_id]
+    }
+    when not (goal != nothing and size(goal) > 0) { yield ["ERR", "handoff goal is empty"] }
+
+    make catalog := agents["agent_catalog"]()
+    make profile_result := agents["agent_get"](catalog, profile_id)
+    when profile_result[0] != "OK" { yield profile_result }
+    make profile := profile_result[1]
+
+    each evidence_id in evidence_ids {
+        when evolution["evidence_get"](plan[2], evidence_id)[0] != "OK" {
+            yield ["ERR", "handoff references unknown evidence", evidence_id]
+        }
+    }
+
+    yield [
+        "OK",
+        [
+            "ivhs.agent-handoff.v1",
+            plan[1][1],
+            profile[0],
+            profile[1],
+            profile[2],
+            [
+                "ivhs.agent-context.v1",
+                goal,
+                constraints,
+                evidence_ids,
+                open_questions,
+                plan[1][2]
+            ],
+            profile[6]
+        ]
+    ]
+}
+
+craft ivhs_handoff_validate(handoff) {
+    when size(handoff) != 7 or handoff[0] != "ivhs.agent-handoff.v1" { yield ["ERR", "invalid handoff envelope"] }
+    when not (handoff[1] != nothing and size(handoff[1]) > 0) { yield ["ERR", "handoff task identity is empty"] }
+    when handoff[2] < 1 or handoff[2] > 30 { yield ["ERR", "handoff profile ID is outside registry"] }
+    when not (handoff[3] != nothing and size(handoff[3]) > 0) { yield ["ERR", "handoff profile slug is empty"] }
+    when size(handoff[5]) != 6 or handoff[5][0] != "ivhs.agent-context.v1" { yield ["ERR", "invalid handoff context"] }
+    yield ["OK", ["ivhs.agent-handoff.v1", handoff[1], handoff[2]]]
+}
+
+export ivhs_system_preflight
+export ivhs_plan_validate
+export ivhs_plan_new
+export ivhs_plan_advance
+export ivhs_plan_add_evidence
+export ivhs_plan_mark_evolution_reviewed
+export ivhs_plan_add_improvement
+export ivhs_plan_transition_improvement
+export ivhs_plan_set_result
+export ivhs_plan_add_blocker
+export ivhs_plan_resolve_blocker
+export ivhs_plan_snapshot
+export ivhs_handoff_make
+export ivhs_handoff_validate
