@@ -8,8 +8,8 @@ on:
     - cron: "17 * * * *"
   workflow_dispatch:
 
-# This pull_request workflow updates only same-repository PR branch metadata.
-# It never checks out or executes contributor-controlled code.
+# Updating a same-repository PR branch requires write access to contents
+# as well as pull requests. This workflow never checks out or executes PR code.
 permissions:
   contents: write
   pull-requests: write
