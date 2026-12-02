@@ -1,54 +1,77 @@
-# MCST Elbrus E2K and AETHER-ANAS profile
+# Elbrus E2K support
 
-Status: **host detection implemented; native E2K compiler backend planned, not implemented**.
+## Support model
 
-## What Reaper does today
+Reaper has two distinct execution tracks; both must be assessed independently on E2K:
 
-Reaper 0.1 is a Python-hosted tree-walking interpreter. The command:
-
-~~~sh
-python -m reaper --target-info
-~~~
-
-prints JSON host metadata. If Python reports machine name e2k, E2K or Elbrus, the profile labels the host architecture as E2K and its execution model as VLIW. It also states that the active interpreter remains python-tree-walk and native_codegen is false.
-
-This is not a cross-compilation selector, an LCC version probe, a silicon feature query or proof that the current Python build was compiled by MCST LCC.
-
-## Verified MCST platform facts
-
-- MCST's programming guide documents __e2k__ as the C preprocessor target macro and __LCC__ as the compiler major-version macro.
-- The guide describes Elbrus as VLIW: the optimizing compiler analyses dependencies, schedules operations and emits wide instructions. It documents software pipelining for loops.
-- The MCST SDK includes its LCC compiler and supporting assembler, linker, debugger and profiling tools; the LCC sources are not included in the SDK. Availability and compatibility depend on the target CPU and OS release.
-
-References:
-- [MCST effective programming guide — E2K target macros](https://dev.mcst.ru/book/chapter2.html)
-- [MCST effective programming guide — VLIW architecture](https://dev.mcst.ru/book/chapter4.html)
-- [MCST effective programming guide — software pipelining](https://dev.mcst.ru/book/chapter6.html)
-- [MCST Elbrus SDK](https://www.mcst.ru/SDK)
-- [MCST LCC compiler](https://www.mcst.ru/LCC)
-
-## AETHER-ANAS mapping
-
-| Specification concept | Reaper status and interpretation |
+| Layer | E2K support boundary |
 |---|---|
-| 66 laws and 12 mathematical models | Design heuristics and review prompts, not physical laws or compiler constants. Claims need executable tests or measured evidence. |
-| 666 constitutional rules | Project acceptance ledger; each rule requires an explicit conformance state and evidence before it is called implemented. |
-| Semantic hypergraph | Planned typed IR. Reaper currently uses Python AST dataclasses; there is no persistent binary hypergraph or content-addressed build graph. |
-| Strict types and Curry–Howard | Planned static type/effect analysis. Reaper 0.1 remains dynamically typed at runtime; no proof system exists. |
-| RAII, linear ownership and arenas | Planned semantics/runtime work. Current Python garbage collection is part of the host and offers no hard real-time allocation guarantee. |
-| FBIP / in-place updates | Potential optimisation only after aliasing and semantic equivalence are defined and tested. |
-| Bounded channels and backpressure | Planned stream/concurrency semantics. The current interpreter is sequential and has no task scheduler. |
-| E2K VLIW lowering and software pipelining | Planned native backend. Do not hand-code fixed issue widths or assume all chip generations share one execution profile. |
-| MCST LCC and SDK | External vendor toolchain dependency for future native builds; its availability and licence are separate from Reaper's Apache-2.0 licence. |
+| Python reference runtime | Runs when the target OS provides Python 3.10+ and the required standard-library modules |
+| C17 native runtime | Uses the portable CMake target and can be built with MCST LCC; verify CTest on native E2K |
+| Language service / CLI / parser | Architecture-neutral Python implementation |
+| Explicit Pytyliki C ABI bridge | Supported only when the explicitly selected shared library was built for the same E2K OS/ABI |
+| Node.js / V8 integration | Depends on an official E2K-compatible Node.js distribution; not implied by the Python or C17 build |
+| Windows Studio | Windows-specific packaging; not included in the E2K Linux core build |
 
-## Staged backend architecture
+The systems architecture catalogue already contains the `e2k` / Elbrus profile. It is a target
+description and toolchain lookup hint, not a claim that a compiler is installed or that generated
+binaries were executed.
 
-1. Freeze language semantics and executable conformance tests independently of Python implementation details.
-2. Define a versioned typed IR with explicit effects, ownership/lifetime metadata, source maps and deterministic serialization. Keep .rpr source files canonical and reviewable.
-3. Implement an IR verifier and a portable reference execution path before target lowering.
-4. Add an E2K target module only after defining the target ABI, calling convention, object format, relocation/linking and debug-information requirements.
-5. Use the supported MCST LCC toolchain and its assembly/disassembly/profiling tools as a comparison baseline; do not fabricate instruction schedules from an undocumented fixed-width model.
-6. Prove loop and memory dependencies before enabling software pipelining or any dependence-relaxation directive.
-7. Run one shared semantic suite on Python interpreter, E2K emulator (where coverage is adequate) and real MCST E2K hardware. Publish the exact SDK, compiler, OS and CPU versions for each validation result.
+## Toolchain
 
-Native E2K code generation, static type checking, hardware register access, memory-tag integration, deterministic arenas, FBIP, parallel execution and formal proofs remain unimplemented. The existing Apache-2.0 project licence is unchanged and does not relicense MCST tools.
+Use the MCST System Programming Kit (SDK) and its LCC-compatible C compiler driver. MCST documents
+native `gcc` / `g++` aliases for LCC and a separate licensed cross-compiler route. The MCST SDK
+matrix currently lists LCC 1.31, binutils 2.45 and GDB 17.1 for the newest Elbrus Linux 10 line;
+match the package to the exact processor generation and OS release.
+
+- [MCST SDK](https://www.mcst.ru/SDK)
+- [LCC compiler and language support matrix](https://www.mcst.ru/LCC)
+- [MCST download portal](https://dev.mcst.ru/download/)
+- [E2K compiler programming guide](https://dev.mcst.ru/book/chapter1.html)
+
+## Native build and tests
+
+On a native Elbrus Linux host:
+
+```sh
+CC=gcc CXX=g++ bash scripts/elbrus/build-e2k.sh
+```
+
+The script verifies the `__e2k__` compiler macro, builds the C17 target, runs CTest, and then
+runs the Python reference tests and example validation. Python checks are skipped only when
+Python 3.10+ is unavailable; the C17 build is not silently substituted for the Python runtime.
+
+## Cross compilation
+
+A reusable Linux/E2K toolchain file is available at
+`cmake/toolchains/elbrus-e2k.cmake`:
+
+```sh
+E2K_CC=/opt/mcst/bin/e2k-gcc E2K_SYSROOT=/opt/mcst/sysroot \
+  cmake -S . -B build-e2k-cross \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/elbrus-e2k.cmake \
+  -DREAPER_BUILD_TESTS=ON
+cmake --build build-e2k-cross --parallel
+```
+
+Use the compiler and sysroot delivered with the matching MCST cross-toolchain package; the path
+above is illustrative. A cross build does not execute the produced program. Run the native tests
+on E2K, or configure a separately validated `qemu-e2k` emulator.
+
+## Compatibility and optimization rules
+
+- Keep the portable C17 implementation as the baseline; use `__e2k__` only for measured,
+  documented target-specific implementations.
+- Do not assume LLVM/Clang emits valid E2K machine code merely because the tools are installed.
+- Do not infer support for arbitrary C++ standards from LCC's C/C++ driver. This repository's
+  native C track is C17.
+- Shared libraries are trusted native code. Continue to require an explicit absolute path and
+  ABI-version check in the Pytyliki bridge.
+- Treat LCC optimization decisions and performance counters as target-specific; record compiler,
+  CPU generation, OS, flags and repeated measurements.
+
+## CI
+
+`.github/workflows/elbrus-e2k.yml` can run on a configured self-hosted runner labelled
+`self-hosted, linux, e2k`. Dispatch it with `run_on_e2k_runner=true`; hosted x86 test coverage
+continues to run separately.
