@@ -39,16 +39,26 @@ craft agent_catalog() {
 }
 
 craft agent_record_valid(record) {
-    when size(record) != 8 { yield false }
-    when record[0] < 1 or record[0] > 30 { yield false }
-    when size(record[1]) == 0 or size(record[2]) == 0 or size(record[4]) == 0 { yield false }
+    when kind(record) != "list" or size(record) != 8 { yield false }
+    when kind(record[0]) != "number" or record[0] % 1 != 0 or record[0] < 1 or record[0] > 30 { yield false }
+    when kind(record[1]) != "text" or size(record[1]) == 0 { yield false }
+    when kind(record[2]) != "text" or size(record[2]) == 0 { yield false }
+    when kind(record[3]) != "text" { yield false }
     when record[3] != "participant" and record[3] != "object" and record[3] != "hybrid" and record[3] != "governance" { yield false }
-    when size(record[5]) == 0 or size(record[6]) == 0 { yield false }
-    when size(record[7]) == 0 { yield false }
+    when kind(record[4]) != "text" or size(record[4]) == 0 { yield false }
+    when kind(record[5]) != "text" or size(record[5]) == 0 { yield false }
+    when kind(record[6]) != "text" or size(record[6]) == 0 { yield false }
+    when kind(record[7]) != "list" or size(record[7]) == 0 { yield false }
+    each handoff_id in record[7] {
+        when kind(handoff_id) != "number" or handoff_id % 1 != 0 or handoff_id < 1 or handoff_id > 30 or handoff_id == record[0] {
+            yield false
+        }
+    }
     yield true
 }
 
 craft agent_registry_validate(catalog) {
+    when kind(catalog) != "list" { yield ["ERR", "agent registry must be a list"] }
     when size(catalog) != 30 { yield ["ERR", "agent registry must contain exactly 30 profiles", size(catalog)] }
 
     vary index := 0
@@ -57,12 +67,10 @@ craft agent_registry_validate(catalog) {
         when not agent_record_valid(record) { yield ["ERR", "invalid agent record", index + 1] }
         when record[0] != index + 1 { yield ["ERR", "agent ids must be contiguous and ordered", record[0], index + 1] }
 
-        vary handoff_index := 0
-        loop while handoff_index < size(record[7]) {
-            when record[7][handoff_index] < 1 or record[7][handoff_index] > 30 {
-                yield ["ERR", "handoff references unknown agent", record[0], record[7][handoff_index]]
-            }
-            change handoff_index := handoff_index + 1
+        vary prior := 0
+        loop while prior < index {
+            when catalog[prior][1] == record[1] { yield ["ERR", "duplicate agent slug", record[1]] }
+            change prior := prior + 1
         }
         change index := index + 1
     }
