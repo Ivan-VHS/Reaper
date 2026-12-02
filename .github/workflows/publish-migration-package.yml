@@ -55,6 +55,21 @@ jobs:
           fi
           [[ "$package" =~ ^\.migration/packages/[a-z0-9][a-z0-9-]*\.json$ ]]
           test -f "$package"
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$BEFORE_SHA" =~ ^0+$ ]]; then
+              marker_message="$(git log -1 --format=%s "$CURRENT_SHA" -- "$package")"
+            else
+              marker_message="$(git log -1 --format=%s "$BEFORE_SHA..$CURRENT_SHA" -- "$package")"
+            fi
+            if [[ "$marker_message" != *"[MIGRATE]"* ]]; then
+              {
+                echo "## Unified Flow"
+                echo
+                echo "Package publication skipped: the commit changing $package does not contain the required [MIGRATE] marker."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
           python -c 'import json,sys; obj=json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if obj.get("trigger") == "[MIGRATE]" else 1)' "$package"
           echo "path=$package" >> "$GITHUB_OUTPUT"
 
