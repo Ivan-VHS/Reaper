@@ -19,7 +19,7 @@
 
 **Предметная область:** Reaper language, canonical typed IR, bytecode/runtime contracts, DABI64 boundaries and ecosystem adapters.
 
-**Технологическая граница:** Reaper is the preferred language for canonical neural-contract declarations and Duck OS-facing examples; native ABI work remains separately versioned and tested.
+**Технологическая граница:** Reaper is the preferred language for canonical neural-contract declarations and DAK-facing examples; native ABI work remains separately versioned and tested.
 
 ### Запланированные основные профили
 
@@ -68,7 +68,7 @@
 ### Явные ограничения
 
 - No lexer, parser, optimizer, canonical IR or DABI64 implementation is changed by this contract-only bootstrap.
-- No Python implementation is proposed for Duck OS-native code; Reaper remains the intended native expression language there.
+- No Python implementation is proposed for DAK-native code; Reaper remains the intended native expression language there.
 - No model runtime, weights, training loop or inference backend is claimed to exist.
 
 ## Общий нейроконтракт
@@ -117,7 +117,7 @@
 - Обучение и инференс отключены до утверждения задачи, датасета, прав, runtime и бюджетов.
 - Результат модели не исполняет системные действия напрямую.
 - Изменение модели, датасета, контракта или runtime требует feature-ветки, проверок, человеческого review и плана отката.
-- Для DAK/Duck OS любое будущее исполнение модели должно находиться в изолированном пользовательском процессе, не в ядре.
+- Для DAK/DAK любое будущее исполнение модели должно находиться в изолированном пользовательском процессе, не в ядре.
 
 ## Обязательные ворота качества
 

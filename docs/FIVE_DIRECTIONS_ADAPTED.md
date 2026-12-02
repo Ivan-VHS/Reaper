@@ -149,7 +149,7 @@ Evidence: `LANGUAGE.md`, `docs/FEATURES.md`, `docs/IMPLEMENTATION_ROADMAP.md`, `
 
 ## 5. Direction D — Operating-system and platform integration
 
-**Reaper role:** capability-gated system ABI, application/runtime contract and future Duck OS target.  
+**Reaper role:** capability-gated system ABI, application/runtime contract and future DAK target.  
 **Not Reaper's role:** owning the kernel, scheduler, filesystem driver or privileged syscall implementation.
 
 ### Current baseline
@@ -172,8 +172,8 @@ Evidence: `docs/SYSTEM_RUNTIME_ABI_V1.md`, `docs/DABI64_DESKTOP_HOST_V1.md`, `do
 
 **[P1] Add one trusted adapter at a time.**
 - Implement a local simulator/fake host with contract tests.
-- Define Duck OS adapter requirements for process, memory, filesystem, clock, IPC, window and device services.
-- Keep Windows/Linux developer-host adapters separate from the Duck OS target ABI.
+- Define DAK adapter requirements for process, memory, filesystem, clock, IPC, window and device services.
+- Keep Windows/Linux developer-host adapters separate from the DAK target ABI.
 - Require caller identity and capability grants to come from the trusted host/kernel, never from caller-supplied metadata.
 
 **[P2] Qualify privileged services.**
@@ -185,7 +185,7 @@ Evidence: `docs/SYSTEM_RUNTIME_ABI_V1.md`, `docs/DABI64_DESKTOP_HOST_V1.md`, `do
 1. A denied operation never reaches the host callback.
 2. ABI v1 layout and wire framing are covered by static assertions and golden byte vectors.
 3. The fake host can test the complete call lifecycle without an OS.
-4. Duck OS integration is marked planned until the kernel side validates sender identity and capabilities.
+4. DAK integration is marked planned until the kernel side validates sender identity and capabilities.
 5. Reaper never falls back to raw syscalls or arbitrary physical addresses.
 
 ## 6. Direction E — Sample generation and DSP orchestration

@@ -17,7 +17,7 @@ The labels `Rustic`, `Ziggy` and `VoidScript` are preserved as user-defined capa
 |---|---|---|
 | Language semantics, types, effect policy, canonical source identity and orchestration | Reaper | Reaper-authored source and versioned contracts |
 | Native memory, numeric kernels, SIMD, DSP blocks, MMIO, DMA, IRQ and target-specific execution | Pytyliki | Explicit native contract; no application policy |
-| Windowing, process identity, permissions, IPC and device authority | DuckOS / trusted host | Host-issued capabilities; no implicit privilege |
+| Windowing, process identity, permissions, IPC and device authority | DAK / trusted host | Host-issued capabilities; no implicit privilege |
 | Third-party compiler, proof assistant, UI framework or service | External toolchain | Opt-in, separately versioned and independently verified |
 
 Reaper remains the canonical language. External languages do not become alternate front ends to product policy and do not acquire the right to bypass Reaper's type/effect checks.
@@ -83,7 +83,7 @@ Coq, Agda, Idris, Lean and Isabelle/HOL may emit proof evidence. A proof record 
 
 ### UI frameworks
 
-QML, SwiftUI, Compose, Flutter, React, Svelte, Vue, Angular, Blazor and ImGui belong to Reaper Studio or DuckOS presentation boundaries. They do not define backend domain logic and must not be embedded into Pytyliki's processor or device core.
+QML, SwiftUI, Compose, Flutter, React, Svelte, Vue, Angular, Blazor and ImGui belong to Reaper Studio or DAK presentation boundaries. They do not define backend domain logic and must not be embedded into Pytyliki's processor or device core.
 
 ### Scripting and automation
 
