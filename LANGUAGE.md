@@ -86,3 +86,8 @@ The catalogue routes filesystem/process/clock/thread operations to the existing
 ReaperSystemHost ABI and low-level memory operations to the Pytyliki boundary.
 It does not claim full source-level lowering or machine-code emission. See
 [System Intrinsic Backend v1](docs/SYSTEM_INTRINSICS_BACKEND_V1.md).
+
+
+## Void-Script-derived systems operators — proposal only
+
+The Void-Script bridge defines a staged, type-safe path for fixed-width bitwise operators, shifts and lazy `Option<T>` coalescing while keeping `::` as Reaper's only canonical pipeline operator. It explicitly excludes raw numeric-address dereferencing, ambient globals and punctuation-based privilege/control-flow escapes. **The proposal does not change the implemented grammar or claim that these operators are executable yet.** See [Void-Script Integration into Reaper v1](docs/VOID_SCRIPT_REAPER_INTEGRATION_V1.md) for the source mapping, typed IR/backend requirements and implementation gates.
