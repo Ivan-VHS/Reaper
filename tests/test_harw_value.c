@@ -59,7 +59,7 @@ static void typed_value_test(void)
         "{cpu:f64(0.5),id:uuid(\"018f6f3b-8b3a-7a1c-9d7a-a72d57d2b612\"),"
         "seen:time(\"2026-12-02T12:00:00Z\"),age:duration(\"250ms\"),"
         "body:bytes(\"SGVsbG8\"),parent:ref(\"event-1042\"),"
-        "dict:{$17:\"sample\",name:\"alias\"},"
+        "dict:{$17:\"sample\",name:\"alias\"},lookup:$19,"
         "amount:dec(\"12.3400\"),minimum:i8(-12),"
         "maximum:u64(18446744073709551615)}";
     ReaperHarwValue value;
