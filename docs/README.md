@@ -11,6 +11,7 @@
 | [REAPER_IDE.md](REAPER_IDE.md) | LSP/DAP protocol services, shipped editor capabilities and limitations |
 | [NOO_TAH.md](NOO_TAH.md) | official Node.js runtime management, V8/libuv, npm, Inspector and Studio bridge |
 | [KORA.md](KORA.md) | 66 standard-library functions in seven manifest-backed modules |
+| [FREESTANDING.md](FREESTANDING.md) | no-hosted-runtime native OS build path, hardware helpers and compiler roadmap |
 | [UI_MOTION.md](UI_MOTION.md) | accessible, persisted motion preferences and reduced-motion limits |
 | [PLUGINS.md](PLUGINS.md) | internal plugin host and extension lifecycle |
 | [INTERNAL_PRODUCTS.md](INTERNAL_PRODUCTS.md) | integrated product catalogue and service contracts |
