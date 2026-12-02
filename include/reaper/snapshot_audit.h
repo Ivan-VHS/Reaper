@@ -97,8 +97,9 @@ ReaperSnapshotAuditStatus reaper_snapshot_compare(
     ReaperSnapshotAuditError *error
 );
 
-/* Compare caller-owned transient bytes without allocating, copying, logging
- * or retaining them. The caller owns buffer lifetime and zeroization. */
+/* Compare exactly length caller-owned transient bytes without allocating,
+ * copying, logging or retaining them. Buffer extents, lifetime and zeroization
+ * remain the caller's responsibility. */
 int reaper_snapshot_transient_equal(
     const void *left,
     const void *right,

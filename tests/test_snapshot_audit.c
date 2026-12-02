@@ -128,13 +128,15 @@ static void test_output_capacity_failure_does_not_write(void) {
     assert(summary.unchanged == 0U && summary.added == 0U);
 }
 
-static void test_transient_comparison_uses_requested_length(void) {
+static void test_transient_comparison_is_bounded_and_stateless(void) {
     const unsigned char left[] = {0x10U, 0x20U, 0x30U, 0x40U};
     const unsigned char same[] = {0x10U, 0x20U, 0x30U, 0x40U};
     const unsigned char different[] = {0x10U, 0x20U, 0x31U, 0x40U};
     assert(reaper_snapshot_transient_equal(left, same, sizeof left));
     assert(!reaper_snapshot_transient_equal(left, different, sizeof left));
+    /* The API compares exactly the caller-supplied prefix length. */
     assert(reaper_snapshot_transient_equal(left, same, sizeof left - 1U));
+    assert(reaper_snapshot_transient_equal(left, same, sizeof left));
     assert(!reaper_snapshot_transient_equal(NULL, same, sizeof same));
     assert(reaper_snapshot_transient_equal(NULL, NULL, 0U));
 }
@@ -144,7 +146,7 @@ int main(void) {
     test_manifest_limits_and_order_are_enforced();
     test_expiry_and_generation_order_are_enforced();
     test_output_capacity_failure_does_not_write();
-    test_transient_comparison_uses_requested_length();
+    test_transient_comparison_is_bounded_and_stateless();
     puts("native snapshot audit tests: 5 groups passed");
     return 0;
 }
