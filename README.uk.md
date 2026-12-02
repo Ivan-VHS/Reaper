@@ -1,85 +1,90 @@
-![Ivan-VHS / Reaper](assets/ivan-vhs-brand.svg)
-
 # Reaper
+### Компактна мова програмування з композицією потоків
 
-**Системна мова із семантикою, яку можна перевірити.**
+<p align="center"><img src="assets/brand/hero.svg" alt="Мова програмування Reaper" width="100%"></p>
+<p align="center"><strong>ПИШІТЬ ЗРОЗУМІЛО · ПОЄДНУЙТЕ ПОТОКИ · ЯВНО ПОЗНАЧАЙТЕ ЕФЕКТИ</strong><br><img src="https://img.shields.io/badge/version-0.1.0-7C3AED?style=for-the-badge" alt="Версія"> <img src="https://img.shields.io/badge/Python-3.10%2B-2563EB?style=for-the-badge" alt="Python"> <img src="https://img.shields.io/badge/runtime-zero%20third--party%20deps-0F766E?style=for-the-badge" alt="Середовище"> <img src="https://img.shields.io/badge/license-Apache--2.0-111827?style=for-the-badge" alt="Ліцензія"></p>
 
-Reaper — мова системного програмування та локальна toolchain із власним форматом `.rpr`. Вона поєднує спеціалізований frontend, діагностику вихідного коду, нормативне Semantic Core, bytecode VM та експериментальний шлях нативної компіляції на C17. Значення програми визначає контракт мови, а не окремий runtime.
+**Reaper — незалежна мова програмування, побудована навколо композиції потоків даних.** Синтаксис робить зміни стану явними й дає змогу передавати значення через послідовність перетворень. Версія 0.1 містить лексер, парсер, інтерпретатор з обходом AST, CLI, приклади, документацію та тести.
 
-**Для кого:** інженери компіляторів, системні програмісти й розробники інструментів, яким потрібні явні типи, ефекти, межі виконання та відтворювана поведінка.
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-**Основний цикл:** `Писати → Перевіряти → Виконувати → Підтверджувати`
+## Зробіть потік даних видимим
 
-[Можливості мови](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Корпус відповідності](conformance/README.md) · [Архітектура](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md)
+Оператор `~>` передає значення ліворуч першим аргументом операції праворуч. Прив'язки незмінні за замовчуванням; зміна стану позначається явно.
 
-[English](README.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh-CN.md)
+<p align="center"><img src="assets/brand/flow.svg" alt="Композиція потоків Reaper" width="100%"></p>
 
----
+```reaper
+craft double(value) {
+    yield value * 2
+}
 
-## Що дає Reaper
+make numbers := [1, 2, 3, 4]
+make answer := numbers ~> map(double) ~> sum()
+emit "answer = " ++ text(answer)
+```
 
-- **Власна вихідна мова.** Пишіть програми `.rpr` з окремими lexer, parser і діагностикою, прив’язаною до вихідного коду.
-- **Визначена семантика.** Semantic Core v1, машиночитаний контракт, профіль граматики та conformance corpus є нормативними джерелами для підтримуваного зрізу мови.
-- **Окремий bytecode-шлях.** Досліджуйте й виконуйте програми через віртуальну машину Reaper.
-- **Практичний локальний цикл.** Використовуйте CLI, REPL та основу Windows Studio; LSP і DAP через стандартний ввід/вивід забезпечують інтеграцію з редакторами.
-- **Нативний системний напрям.** Шлях C17 AOT охоплює чітко визначену підмножину. Це ще не повноцінний backend із підтвердженим паритетом.
+## Запуск Reaper
 
-## Стан реалізації
+Вимоги: Python 3.10 або новіший. Інтерпретатор використовує лише стандартну бібліотеку Python.
 
-| Напрям | Статус | Що це означає |
-|---|---|---|
-| Семантична база, підтримуване reference-виконання, bytecode VM, завантаження модулів та обмеження ресурсів | `DONE` | Перевірено лише для документованого зрізу мови |
-| Native C17 AOT, спільний Typed AST → verified IR pipeline, self-hosting і повна семантична інтеграція LSP/DAP | `PARTIAL` | Підмножини або структурні контракти; повного паритету немає |
-| Детермінований package manager і повний self-hosted compiler pipeline | `MISSING` | Не постачаються |
-
-Python tree-walk runtime — сумісна/reference-реалізація та differential oracle, а не визначення семантики Reaper. VM і нативний компілятор — окремі шляхи виконання. Успішний seed corpus не підтверджує повноту мови або еквівалентність backend. Див. [план міграції](docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md).
-
-## Запуск збереженого reference harness
-
-Команди нижче запускають збережену Python tree-walk compatibility-реалізацію підтримуваного зрізу мови. Це тимчасовий differential oracle, а не семантичний авторитет, production runtime чи основа нових функцій Reaper. Шлях native C17 AOT поки частковий, тому репозиторій не заявляє про готовий production-ready native runtime.
-
-Семантику мови визначають версіоноване Semantic Core і conformance corpus. Нова робота над runtime/compiler має розвивати нативну реалізацію Reaper та її перевірювані інтерфейси, а не розширювати Python reference harness.
-
-Вимоги до збереженого harness: Python 3.10–3.12. Для нативного compiler track: CMake 3.16+ і компілятор C17. Додаткові compatibility-інструменти: Node.js 22/24. Основа Windows Studio потребує Tkinter.
-
-```sh
-python -m venv .venv
-python -m pip install -e .
-python -m reaper --check examples/flow.rpr
+```bash
+git clone https://github.com/Ivan-VHS/Reaper.git
+cd Reaper
+python -m reaper examples/hello.rpr
 python -m reaper examples/flow.rpr
+python -m reaper --check examples/flow.rpr
 ```
 
-Запуск REPL або основи Studio:
+Локальне встановлення команди:
 
-```sh
-python -m reaper --repl
-python reaper_desktop.py
+```bash
+python -m pip install -e .
+reaper examples/hello.rpr
 ```
 
-Тести reference runtime:
+<p align="center"><img src="assets/brand/terminal-preview.svg" alt="Ілюстрація термінала Reaper" width="100%"></p>
+<sub>Ілюстрація на основі прикладів у репозиторії, а не знімок реально запущеної програми.</sub>
 
-```sh
-python -m unittest discover -s tests -v
-```
+## Можливості версії 0.1
 
-Ці команди перевіряють поточний reference workflow і не означають паритет native AOT.
+- Лексер із позиціями у вихідному коді, Unicode-ідентифікаторами, коментарями та екрануванням рядків.
+- Рекурсивний низхідний парсер операторів і Pratt-парсер виразів.
+- Незмінні прив'язки `make`; явна зміна через `vary` і `change`.
+- Функції, лексичні замикання, рекурсія та `yield`.
+- Списки, індексація, арифметика, порівняння, логічні значення та суворе об'єднання тексту.
+- `when / otherwise`, `each` і `loop while`.
+- Композиція через `~>`, а також `map`, `keep`, `fold`, `sum` та інші вбудовані операції.
+- Явні консольні ефекти через `emit`, `say` і `ask`.
+- Діагностика з прив'язкою до вихідного коду та обмежене виконання.
+- Тести на стандартній бібліотеці й GitHub Actions CI для Python 3.10–3.12.
 
-## Мова й архітектура
+## Архітектура середовища виконання
 
-Почніть із [карти можливостей](docs/FEATURES.md), потім прочитайте [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) і [conformance corpus](conformance/README.md). [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md), [dependency-first flow](docs/DEPENDENCY_FIRST_FLOW_V1.md), [hardware language](docs/HARDWARE_LANGUAGE.md) та [індекс документації](docs/README.md) пояснюють ширшу архітектуру.
+<p align="center"><img src="assets/brand/architecture.svg" alt="Архітектура інтерпретатора Reaper" width="100%"></p>
 
-[Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) — специфікована пропозиція, а не твердження, що всі запропоновані примітиви вже постачаються.
+| Рівень | Призначення |
+|---|---|
+| CLI | Аргументи, завантаження UTF-8 коду та режим перевірки |
+| Лексер | Детерміновані токени з позиціями у вихідному коді |
+| Парсер | Рекурсивний розбір операторів і Pratt-розбір виразів |
+| Runtime | Лексичні середовища, функції, вбудовані операції та потоки |
+| Діагностика | Файл, рядок і стовпець для помилок вихідного коду |
+| Тести й приклади | Виконувані програми та регресійні перевірки |
+| Пакування | Python-пакет і CLI без сторонніх runtime-залежностей |
 
-## Поширені запитання
+## Обмеження ресурсів
 
-**Що визначає поведінку Reaper?** Версіоноване Semantic Core, граматика та контракт conformance. Runtime має їм відповідати.
+За замовчуванням: 1 000 000 кроків виконання, 256 рівнів вкладених викликів, 100 000 елементів колекції та 1 000 000 символів, створених конкатенацією тексту. Параметри: `--steps`, `--items`, `--text-length`.
 
-**Нативний компілятор завершений?** Ні. C17 AOT підтримує обмежену підмножину; повний паритет backend і спільний verified IR pipeline ще потрібно реалізувати.
+Ці ліміти обмежують навантаження, але **не є пісочницею безпеки**. Не вважайте, що Reaper ізолює недовірені програми від процесу хоста.
 
-**Reaper — це оболонка для скриптів?** Ні. Він визначає власну вихідну мову та семантичний контракт. Compatibility-інструменти — шляхи реалізації, а не визначення мови.
+## Дорожня карта
 
-## Інженерні принципи
+Статична типізація, типи ефектів, безпечні межі FFI, bytecode/native-бекенди, структурована конкурентність, семантичні графи, менеджер пакетів і self-hosting — майбутні етапи. GPU та розподілене виконання заявлятимуться лише після появи реальних бекендів і тестів відповідності.
 
-Явна семантика. Перевірюване виконання. Версіоновані інтерфейси. Обмежені ефекти. Жодних заяв без свідчень.
+Читайте [опис мови](LANGUAGE.md), [архітектуру](docs/ARCHITECTURE.md), [дорожню карту AETHER-ANAS](docs/AETHER_ANAS_ROADMAP.md), [приклади](examples/) і [тести](tests/).
 
-Перед внеском прочитайте [CONTRIBUTING.md](CONTRIBUTING.md). Повідомлення про безпеку надсилайте через [SECURITY.md](SECURITY.md). Reaper поширюється за [Apache-2.0](LICENSE).
+## Ліцензія
+
+Apache License 2.0 — див. [LICENSE](LICENSE).

@@ -1,93 +1,92 @@
 ![Ivan-VHS / Reaper](assets/ivan-vhs-brand.svg)
 
 # Reaper
+### A small, flow-first programming language
 
-**A systems language with semantics you can inspect.**
+<p align="center"><img src="assets/brand/hero.svg" alt="Reaper programming language" width="100%"></p>
+<p align="center"><strong>WRITE CLEARLY · COMPOSE FLOWS · KEEP EFFECTS EXPLICIT</strong><br><img src="https://img.shields.io/badge/version-0.1.0-7C3AED?style=for-the-badge" alt="Version"> <img src="https://img.shields.io/badge/Python-3.10%2B-2563EB?style=for-the-badge" alt="Python"> <img src="https://img.shields.io/badge/runtime-zero%20third--party%20deps-0F766E?style=for-the-badge" alt="Runtime"> <img src="https://img.shields.io/badge/license-Apache--2.0-111827?style=for-the-badge" alt="License"></p>
 
-Reaper is a systems-programming language and local toolchain built around its own `.rpr` source format. It combines a dedicated frontend, source diagnostics, a normative Semantic Core, a bytecode VM and an experimental native C17 path. The language contract—not an individual runtime—defines what a program means.
+**Reaper is an independent, flow-first programming language.** Its syntax keeps mutation explicit and lets values move through composable transformations. Version 0.1 is an executable milestone with a lexer, parser, tree-walking interpreter, CLI, examples, documentation and tests.
 
-**For:** compiler engineers, systems programmers and tool builders who need explicit types, effects, execution boundaries and reproducible behavior.
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-**Core loop:** `Write → Check → Execute → Verify`
+## Make data flow visible
 
-[Language features](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md)
+The `~>` operator passes the value on its left as the first argument to the operation on its right. Bindings are immutable by default; mutation is explicit.
 
-[English](README.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh-CN.md)
+<p align="center"><img src="assets/brand/flow.svg" alt="Reaper flow composition" width="100%"></p>
+
+```reaper
+craft double(value) {
+    yield value * 2
+}
+
+make numbers := [1, 2, 3, 4]
+make answer := numbers ~> map(double) ~> sum()
+emit "answer = " ++ text(answer)
+```
 
 ---
 
-## What Reaper gives you
+Requirements: Python 3.10+. The interpreter uses only the Python standard library.
 
-~~~sh
+```bash
+git clone https://github.com/Ivan-VHS/Reaper.git
+cd Reaper
 python -m reaper examples/hello.rpr
 python -m reaper examples/flow.rpr
 python -m reaper --check examples/flow.rpr
-python -m reaper --target-info
-python -m reaper --items 50000 --text-length 500000 examples/flow.rpr
-~~~
+```
 
-## Implementation status
+Install the command locally:
 
-| Area | Status | What that means |
-|---|---|---|
-| Semantic baseline, supported reference execution, bytecode VM, module loading and bounded resource accounting | `DONE` | Verified only for the documented language slice |
-| Native C17 AOT, shared Typed AST → verified IR pipeline, self-hosting and full LSP/DAP semantic integration | `PARTIAL` | Subsets or structural contracts; no full parity claim |
-| Deterministic package manager and complete self-hosted compiler pipeline | `MISSING` | Not shipped |
-
-The Python tree-walk runtime is a compatibility/reference implementation and differential oracle—not the definition of Reaper semantics. The VM and native compiler are distinct execution paths. A passing seed corpus does not establish complete language coverage or backend equivalence. See the [migration roadmap](docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md).
-
-## Run the retained reference harness
-
-The commands below exercise the retained Python tree-walk compatibility implementation for the supported language slice. It is a temporary differential oracle—not the semantic authority, production runtime or a dependency for new Reaper work. The native C17 AOT path is still partial, so this repository does not claim a complete production-ready native runtime.
-
-Keep language semantics anchored in the versioned Semantic Core and conformance corpus. New runtime/compiler work belongs in the native Reaper implementation and its verified interfaces, not in extensions to the Python reference harness.
-
-Requirements for this retained harness: Python 3.10–3.12. Native compiler work: CMake 3.16+ and a C17 compiler. Optional compatibility tooling: Node.js 22/24. The Windows Studio foundation requires Tkinter.
-
-```sh
-python -m venv .venv
+```bash
 python -m pip install -e .
-python -m reaper --check examples/flow.rpr
-python -m reaper examples/flow.rpr
+reaper examples/hello.rpr
 ```
 
-Open the REPL or Studio foundation:
+<p align="center"><img src="assets/brand/terminal-preview.svg" alt="Illustrative Reaper terminal preview" width="100%"></p>
+<sub>Illustrative rendering based on checked-in examples, not a captured application screenshot.</sub>
 
-```sh
-python -m reaper --repl
-python reaper_desktop.py
-```
+## What version 0.1 includes
 
-Run the reference-runtime tests:
+- Position-aware lexer with Unicode identifiers, comments and escaped text literals.
+- Recursive-descent statement parser and Pratt expression parser.
+- Immutable `make` bindings; explicit `vary` and `change` mutation.
+- Functions, lexical closures, recursion and `yield`.
+- Lists, indexing, arithmetic, comparisons, booleans and strict text concatenation.
+- `when / otherwise`, `each` and `loop while`.
+- Flow composition with `~>`, plus `map`, `keep`, `fold`, `sum` and related built-ins.
+- Explicit console effects through `emit`, `say` and `ask`.
+- Source-aware diagnostics and bounded execution.
+- Standard-library tests and GitHub Actions CI for Python 3.10–3.12.
 
-- LANGUAGE.md — language design, syntax and runtime limits.
-- docs/ARCHITECTURE.md — implementation layers and product boundaries.
-- docs/ARCHITECTURE_66.md — 66 enforceable autonomy, modularity and safety requirements.
-- docs/AETHER_ANAS_ROADMAP.md — staged AETHER-ANAS integration plan with explicit implementation status and acceptance gates.
-- docs/CONSTITUTION_666_PROFILE.md — project-specific application of all six sections and 666 constitutional rules, with conformance states and staged implementation.
-- docs/ANATIDAE_CONSTITUTION.md — the Constitution of the Ducks, ten architectural renunciations, twelve commandments, all 66 engineering laws, and the twelve supplemental models (Russian).
-- docs/CHINESE_PROVERBS_100_ENGINEERING_CROSSWALK.md — source-derived 100-item engineering ledger with defensive security interpretation and evidence gates.
-- examples/ — runnable programs.
-- tests/ — conformance, boundary and runtime tests.
+## Runtime architecture
 
-These commands exercise the current reference workflow; they do not imply native AOT parity.
+<p align="center"><img src="assets/brand/architecture.svg" alt="Reaper interpreter architecture" width="100%"></p>
+
+| Layer | Responsibility |
+|---|---|
+| CLI | Arguments, UTF-8 source loading and check-only mode |
+| Lexer | Deterministic tokens with source locations |
+| Parser | Recursive-descent statements and Pratt expressions |
+| Runtime | Lexical environments, functions, built-ins and flow composition |
+| Diagnostics | File, line and column context for source errors |
+| Tests & examples | Runnable examples and semantic regression tests |
+| Packaging | Python package and CLI entry point; no third-party runtime dependencies |
+
+## Resource limits
+
+Defaults: 1,000,000 execution steps, 256 nested function calls, 100,000 collection items and 1,000,000 characters produced by text concatenation. Configure with `--steps`, `--items` and `--text-length`.
+
+These limits bound workloads; they are **not a security sandbox**. Do not assume Reaper isolates untrusted programs from the host process.
 
 ## Language and architecture
 
-Reaper starts with a small, executable core. Static type checking, explicit effect types, safe foreign-function boundaries, bytecode/native backends, structured concurrency, semantic graph tooling, package management, and self-hosting are future milestones. GPU and distributed execution will only be claimed after actual backends and conformance tests exist. See the [AETHER-ANAS integration roadmap](docs/AETHER_ANAS_ROADMAP.md) for the staged design and acceptance gates. The [Constitution of the Ducks and Absolute Novelty Manifesto](docs/ANATIDAE_CONSTITUTION.md) records the design principles, conformance states and staged application to Reaper 0.1.
+Static type checking, effect types, safe FFI boundaries, bytecode/native backends, structured concurrency, semantic graph tooling, package management and self-hosting are future milestones. GPU and distributed execution will only be claimed after real backends and conformance tests exist.
+
+Read [LANGUAGE.md](LANGUAGE.md), [architecture](docs/ARCHITECTURE.md), [AETHER-ANAS roadmap](docs/AETHER_ANAS_ROADMAP.md), [examples](examples/) and [tests](tests/).
 
 ## License
 
-## FAQ
-
-**What defines Reaper behavior?** The versioned Semantic Core, grammar and conformance contract. Runtime behavior must conform to them.
-
-**Is the native compiler complete?** No. C17 AOT supports a bounded subset; full backend parity and the shared verified IR pipeline remain open.
-
-**Is Reaper just a scripting wrapper?** No. It defines its own source language and semantic contract. Compatibility tools are implementation paths, not the language definition.
-
-## Engineering principles
-
-Explicit semantics. Inspectable execution. Versioned interfaces. Bounded effects. No claim beyond evidence.
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Security reports belong in [SECURITY.md](SECURITY.md). Reaper is distributed under the [Apache-2.0 License](LICENSE).
+Apache License 2.0 — see [LICENSE](LICENSE).
