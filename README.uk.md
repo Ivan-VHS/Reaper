@@ -110,20 +110,8 @@ emit "result = " ++ text(result)
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Релізи](https://github.com/Ivan-VHS/Reaper/releases) · [Apache-2.0](LICENSE)
 
-## Система документації та візуальні матеріали
 
-![Мапа Reaper: вихідний код, Python runtime, IDE-сервіси та неповна гілка C17](assets/visual-documentation-map.svg)
+## Довідник розподілу бюджету
+Приклад моделі бюджету 500 грн із JSON-контрактом та автономним симулятором. Це документаційний приклад, а не функція runtime самого застосунку.
 
-Це статична архітектурна ілюстрація, а не знімок Studio і не твердження про повну сумісність C17. Справжній знімок Windows вище показує наявний desktop UI. Див. [візуальний стандарт документації](docs/VISUAL_DOCUMENTATION.md).
-<!-- VISUAL-DOCS:END -->
-
-
-## Motion Constitution v2026
-
-Спільний міжпроєктний контракт інтерфейсу — [Motion Constitution v2026](docs/MOTION_CONSTITUTION_V2026.md). Він уніфікує пружинні/швидкі криві, діапазон масштабу 0,4×–2,2×, пріоритет Reduce Motion, теми, стенд 2×2/фокус-сцену та достовірну SVG/Canvas-телеметрію. [Нативний контракт руху](docs/UI_MOTION.md) описує наявні функції Reaper Studio: обмежену Tk-пружину, збережувані налаштування доступності та локальні IDE/LSP/DAP-інструменти. CODEX-66 і локальні мовні сервіси не є хмарним AI-агентом або потоковим AI Diff; заплановані панелі не слід подавати як готові.
-
-## Спільна мапа motion-архітектури
-
-<p align="center"><img src="assets/motion-constitution-v2026.svg" alt="Motion Constitution v2026 — мапа чотирьох доменів" width="100%"></p>
-
-Це спільна архітектурна схема 2×2, а не знімок запущеного застосунку. Вона розділяє наявні функції продуктів і недоступні/заплановані можливості.
+[Багатомовний довідник](docs/RESOURCE_ALLOCATION_500_UAH.md) · [Інтерактивний симулятор](docs/resource-allocation-500-uah.html) · [Приклад JSON](examples/resource-allocation-500-uah.json) · [JSON Schema](schemas/resource-allocation.v1.schema.json)

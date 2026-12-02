@@ -110,20 +110,8 @@ emit "result = " ++ text(result)
 
 [English](README.md) · [Українська](README.uk.md) · [简体中文](README.zh-CN.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Apache-2.0](LICENSE)
 
-## Система документации и визуальные материалы
 
-![Карта Reaper: исходный код, Python runtime, IDE-сервисы и незавершённое направление C17](assets/visual-documentation-map.svg)
+## Справочник распределения бюджета
+Пример модели бюджета 500 грн с JSON-контрактом и автономным симулятором. Это документационный пример, а не функция runtime самого приложения.
 
-Это статическая архитектурная иллюстрация, а не скриншот Studio и не заявление о полной совместимости C17. Реальный снимок Windows выше относится к поставляемому desktop UI. См. [визуальный стандарт документации](docs/VISUAL_DOCUMENTATION.md).
-<!-- VISUAL-DOCS:END -->
-
-
-## Motion Constitution v2026
-
-Общий межпроектный контракт интерфейса — [Motion Constitution v2026](docs/MOTION_CONSTITUTION_V2026.md). Он унифицирует пружинные/быстрые кривые, диапазон масштаба 0,4×–2,2×, приоритет Reduce Motion, темы, стенд 2×2/фокус-сцену и достоверную SVG/Canvas-телеметрию. [Нативный контракт движения](docs/UI_MOTION.md) описывает реально поставляемые функции Reaper Studio: ограниченную Tk-пружину, сохраняемые настройки доступности и локальные IDE/LSP/DAP-инструменты. CODEX-66 и локальные языковые сервисы не являются облачным AI-агентом или потоковым AI Diff; планируемые панели нельзя выдавать за готовые.
-
-## Общая карта motion-архитектуры
-
-<p align="center"><img src="assets/motion-constitution-v2026.svg" alt="Motion Constitution v2026 — карта четырёх доменов" width="100%"></p>
-
-Это общая архитектурная схема 2×2, а не снимок работающего приложения. На ней разделены существующие функции продуктов и недоступные/планируемые возможности.
+[Мультиязычный справочник](docs/RESOURCE_ALLOCATION_500_UAH.md) · [Интерактивный симулятор](docs/resource-allocation-500-uah.html) · [Пример JSON](examples/resource-allocation-500-uah.json) · [JSON Schema](schemas/resource-allocation.v1.schema.json)
