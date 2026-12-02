@@ -1,32 +1,34 @@
 # Contributing to Reaper
 
-Reaper is a flow-first programming language with a Python reference runtime and native tooling. Keep the grammar, interpreter, native implementation, LSP and DAP contracts aligned.
+Thank you for helping improve Reaper. Reaper is a flow-first programming language with a Python reference runtime, developer tooling, and a developing native C17 track.
+
+## Preserve the language boundary
+
+Treat the Python runtime as the executable compatibility reference unless a contract explicitly changes. Native C17 work must state which syntax and runtime behavior it supports; do not imply full parity where only a subset is implemented. Native FFI remains opt-in. Reaper's runtime limits are not an operating-system security sandbox.
 
 ## Before opening a pull request
 
-1. File a focused issue with a minimal `.rpr` example and the exact command or editor action.
-2. Treat source files as untrusted input. Preserve parser, instruction, collection, text, heap and open-resource limits.
-3. Do not describe a reserved token or roadmap entry as executable until parsing, runtime behaviour and tests all exist.
-4. Keep diagnostic codes stable. Add a new code instead of repurposing an old one, and update `docs/errors/DIAGNOSTICS.md`.
-5. Keep FFI disabled unless a user explicitly opts in.
+1. Read README.md, LANGUAGE.md, and the relevant design documents under docs/.
+2. Add lexer, parser, runtime, VM, LSP, DAP, or Studio tests at the layer where behavior changes.
+3. When changing language semantics, add examples and tests that cover both normal and boundary inputs.
+4. Update README.md, README.uk.md, README.ru.md, and README.zh-CN.md when user-visible behavior, syntax, limits, commands, or examples change.
+5. Update the language specification, token catalogue, or JSON schemas when their contracts change.
+6. Keep diagnostics source-aware and avoid automatic edits to user files.
 
-## Local verification
+## Local checks
 
-```sh
-python -m unittest discover -s tests -v
-python -m reaper --explain RPR-E0013
-```
+    python -m compileall -q reaper tests
+    python -m unittest discover -s tests -v
+    python -m reaper --check examples/flow.rpr
+    python .github/scripts/check_readme_links.py
+    python .github/scripts/check_readme_parity.py
 
-If native components change, also configure and run the repository's CMake test targets.
+For native changes, run the CMake build and CTest targets documented by the native-C workflow. Run the feature and project-contract validators when related registries or schemas change.
 
 ## Pull request expectations
 
-Explain grammar and compatibility impact, resource bounds, diagnostics and test coverage. Include a short source example when syntax changes. Do not use issue-closing keywords in PR descriptions; maintainers close issues after review.
+Explain the problem, the language or tooling behavior changed, compatibility implications, tests run, and known gaps between the reference and native tracks. Keep syntax changes explicit and provide before/after examples.
 
-## Shared report format
+## Security and review
 
-To wrap an existing JSON result in the common report metadata contract, run python tools/report_envelope.py --tool reaper --version VERSION < result.json. Keep the tool-specific result unchanged. Tests live in tests/test_report_envelope.py.
-
-## Naming review
-
-For a naming change, follow [the Infernal naming standard](docs/INFERNAL_NAMING_STANDARD.md). Include the current name, A/B/C alternatives, selected canonical name (or a reason to retain the existing name), semantic rationale, compatibility impact and exact verification evidence in the PR. Keep naming-only changes focused and do not silently break public, persisted or cross-repository contracts.
+Do not describe execution quotas as a sandbox. Do not enable FFI implicitly. Avoid executing untrusted source outside the bounded runtime. Report security concerns through SECURITY.md and keep changes focused.
