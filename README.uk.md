@@ -14,7 +14,7 @@ Reaper — мова системного програмування та лок�
 - Досліджуйте еталонне виконання, bytecode VM та редакторські сценарії; нативний AOT поки реалізований частково.
 - Поєднуйте інструменти через явні версіоновані контракти, а не приховані побічні ефекти.
 
-[Можливості мови](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md) · [Studio та IDE](docs/REAPER_IDE.md)
+[Можливості мови](docs/FEATURES.md) · [Профіль потокової обробки](docs/REAPER_STREAM_PROCESSING_V1.md) (пропозиція) · [Повна специфікація мови](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Архітектура](docs/ARCHITECTURE.md) · [Studio та IDE](docs/REAPER_IDE.md)
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
