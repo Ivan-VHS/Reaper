@@ -21,6 +21,7 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Unified language architecture](REAPER_UNIFIED_ARCHITECTURE.md)
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
+- [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 - [Studio and IDE](REAPER_IDE.md)
 
