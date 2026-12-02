@@ -1,20 +1,14 @@
 """Versioned, error-tolerant editor services, isolated from compiler execution."""
 from __future__ import annotations
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
 import re, threading
-from .errors import LexError, ReaperError
-from .diagnostic_catalog import explain_diagnostic
-from .lexer import KEYWORDS as LEXER_KEYWORDS
-from .parser import parse
 
-IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-DECLARATIONS = {"make","vary","craft","fn","let","const","struct","enum","type"}
-DECL = re.compile(r"\b(" + "|".join(map(re.escape, sorted(DECLARATIONS))) + r")\s+([A-Za-z_][A-Za-z0-9_]*)")
-KEYWORDS = set(LEXER_KEYWORDS) | {"module","pub","fn","struct","enum","trait","impl","type","const","let","mut","return","if","else","match","region","raw","arena","signal","async","await","test","comptime","requires","ensures","unsafe","extern","drop","where","for","break","continue","defer"}
-BUILTINS = {"text","number","length","range","map","keep","fold","sum","min","max","sort","reverse","unique","join","split"}
+IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[^\W\d]\w*", re.UNICODE)
+DECL = re.compile(r"\b(make|vary|craft|fn|let|const|struct|enum|type)\s+([\w]+)")
+KEYWORDS = {"make","vary","change","craft","yield","emit","when","otherwise","each","in","loop","while","true","false","nothing","and","or","not","import","export","as"}
 
 @dataclass(frozen=True, slots=True)
 class Span:
@@ -35,7 +29,6 @@ class Diagnostic:
     severity: str
     span: Span
     code: str
-    help: str | None = None
 
 @dataclass(frozen=True, slots=True)
 class Snapshot:
@@ -93,36 +86,10 @@ def _scan(snapshot):
                 expected = {")":"(", "]":"[", "}":"{"}[char]
                 if stack and stack[-1][0] == expected: stack.pop()
                 else: diagnostics.append(Diagnostic("unexpected closing delimiter", "error",
-                                                     Span(row,col,col+1), "RPR-E0014",
-                                                     "Close the matching opener or remove the extra closing delimiter."))
+                                                     Span(row,col,col+1), "unmatched-delimiter"))
     for char,row,col in stack:
         diagnostics.append(Diagnostic("unclosed delimiter " + char, "hint",
-                                      Span(row,col,col+1), "RPR-W0001",
-                                      "Add the matching closing delimiter, or remove the incomplete opener."))
-    try:
-        tree = parse(snapshot.text, snapshot.uri)
-        from .typecheck import TypeChecker
-        checked = TypeChecker(snapshot.uri).check(tree)
-        for item in checked.diagnostics:
-            start = max(0, item.column - 1)
-            diagnostics.append(Diagnostic(
-                item.message,
-                item.severity,
-                Span(max(0, item.line - 1), start, start + 1),
-                item.code,
-                None,
-            ))
-    except (ReaperError, ValueError) as error:
-        parts = str(error).rsplit(":", 3)
-        try:
-            row, column, message = int(parts[-3]) - 1, int(parts[-2]) - 1, parts[-1].strip()
-        except (ValueError, IndexError):
-            row, column, message = 0, 0, str(error)
-        code = "RPR-E0001" if isinstance(error, LexError) else "RPR-E0013"
-        definition = explain_diagnostic(code)
-        diagnostics.append(Diagnostic(message, "error",
-                                      Span(max(0, row), max(0, column), max(0, column) + 1),
-                                      code, definition["help"] if definition else None))
+                                      Span(row,col,col+1), "incomplete-delimiter"))
     return Analysis(snapshot, tuple(symbols), tuple(identifiers), tuple(diagnostics))
 
 class LanguageService:
@@ -174,18 +141,11 @@ class LanguageService:
             if self._docs.get(uri) == snap: self._results[uri] = result
         return result
     def result(self, uri):
-        with self._lock:
-            current = self._docs.get(uri)
-            cached = self._results.get(uri)
-            if current is None or cached is None or cached.snapshot != current:
-                return None
-            return cached
+        with self._lock: return self._results.get(uri)
     def completion(self, uri, prefix=""):
         result = self.result(uri) or self.analyze(uri)
         names = {s.name:s.kind for s in result.symbols}
         for name,_ in result.identifiers: names.setdefault(name,"variable")
-        for name in KEYWORDS: names.setdefault(name,"keyword")
-        for name in BUILTINS: names.setdefault(name,"function")
         ranked = sorted(names, key=lambda n:(not n.startswith(prefix),
                          -SequenceMatcher(None,prefix,n).ratio(), n.casefold()))
         return [{"label":n,"kind":names[n],"sortText":f"{i:04d}"} for i,n in enumerate(ranked[:100])]
@@ -196,51 +156,9 @@ class LanguageService:
         result = self.result(uri) or self.analyze(uri)
         return [span for value,span in result.identifiers if value == name]
     def rename(self, uri, name, replacement):
-        if not IDENT.fullmatch(replacement) or replacement in KEYWORDS or replacement in BUILTINS:
+        if not IDENT.fullmatch(replacement) or replacement in KEYWORDS:
             raise ValueError("replacement must be a non-keyword identifier")
         return [(span,replacement) for span in self.references(uri,name)]
-    def _workspace_analyses(self):
-        """Return bounded analyses for documents the editor has already opened.
-
-        This is deliberately not a disk crawler: the LSP workspace consists only
-        of explicitly opened buffers, and results remain lexical rather than semantic.
-        """
-        with self._lock:
-            uris = sorted(self._docs)
-            total_chars = sum(len(self._docs[uri].text) for uri in uris)
-        if len(uris) > 512:
-            raise ValueError("workspace search is limited to 512 open documents")
-        if total_chars > 8_000_000:
-            raise ValueError("workspace search is limited to 8 million characters")
-        return [self.result(uri) or self.analyze(uri) for uri in uris]
-
-    def workspace_symbols(self, query="", limit=100):
-        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
-            raise ValueError("workspace symbol limit must be between 1 and 500")
-        needle = str(query).casefold()
-        matches = []
-        for analysis in self._workspace_analyses():
-            for symbol in analysis.symbols:
-                if needle in symbol.name.casefold():
-                    matches.append(symbol)
-                    if len(matches) >= limit:
-                        return matches
-        return matches
-
-    def workspace_definitions(self, name):
-        needle = str(name)
-        return [symbol for symbol in self.workspace_symbols(needle, 500)
-                if symbol.name == needle]
-
-    def workspace_references(self, name):
-        needle = str(name)
-        references = []
-        for analysis in self._workspace_analyses():
-            for value, span in analysis.identifiers:
-                if value == needle:
-                    references.append((analysis.snapshot.uri, span))
-        return references
-
     def close(self, uri):
         with self._lock:
             self._docs.pop(uri,None); self._results.pop(uri,None)

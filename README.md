@@ -29,6 +29,14 @@ Reaper is an expression-oriented language: `::` passes a value into the next ope
 
 `python -m reaper.products --list` · `python -m reaper.products --describe Dropaul` · `reaper-products --run Dropaul plan_workflow --input '{"steps":[]}'`.
 
+## IDE language and debug services
+
+- `python -m reaper.lsp` — versioned UTF-16 LSP workbench with background indexing, completion, navigation and rename.
+- `python -m reaper.dap` — DAP launch, line breakpoints, statement stepping, stack and local-variable inspection.
+- Installed entry points: `reaper-lsp` and `reaper-dap`.
+
+See [Experimental Language Workbench](docs/EXPERIMENTAL_LANGUAGE_WORKBENCH.md) for the current implementation boundary.
+
 ## Run and test
 
 ```sh

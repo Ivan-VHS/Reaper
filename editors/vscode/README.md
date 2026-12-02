@@ -4,7 +4,14 @@ This directory contains syntax-only VS Code language support for `.most` and `.r
 
 > Documentation review: 2026-12-02 · The normative behavior of supported `.rpr` syntax is defined by [Semantic Core v1](../../docs/REAPER_SEMANTIC_CORE_V1.md) and the [grammar profile](../../docs/REAPER_LANGUAGE_GRAMMAR_V1.md). This package remains presentation-only; it does not implement a parser, language server client or native compiler integration.
 
-## Install and inspect
+## Protocol services
+
+- `python -m reaper.lsp` — LSP language workbench with versioned UTF-16 edits and background symbol indexing.
+- `python -m reaper.dap` — DAP launch, line breakpoints, statement-boundary stepping, stack and locals.
+
+The protocol services are available for editor-client integration; this folder remains the syntax extension until the VS Code client adapter is wired.
+
+## Capability boundary
 
 This is syntax support, not yet a language server or full IDE. Semantic
 completion, diagnostics, rename, AST/IR visualization, debugger, profiler,
