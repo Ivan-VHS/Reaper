@@ -7,8 +7,9 @@ Start with the [project README](../README.md) for installation, first commands a
 For the currently supported `.rpr` slice, the normative sources are [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md), `language/semantic_core.v1.json`, the grammar profile and the [versioned conformance corpus](../conformance/README.md). The Python tree-walk runtime is a temporary compatibility implementation and differential oracle, not the language authority. The native C17 AOT path, Typed AST/IR pipeline, self-hosting frontend and editor semantic integration have separate, incomplete acceptance gates. Read the [migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) before treating a proposed compiler milestone as delivered.
 
 - [PulseDSL v1](PULSE_DSL_SPEC_V1.md) — control/audio domain-language profile, effect budgets, driver capability lifecycle, RT rules and cross-repository ownership.
-- [Project Tree, Symbol and Reference Model v1](PROJECT_TREE_SYMBOLS_AND_REFERENCES_V1.md) — typed directory nodes, source symbols, logical references and pointer/lifetime boundaries.
-- [Key pages
+- [Recent ecosystem work matrix v1](ECOSYSTEM_RECENT_WORK_MATRIX_V1.md) — links and status boundaries for coordinated Reaper, Pytyliki, VentuSample and OPlague work.
+
+## Key pages
 - [NEXUS system-service boundaries](NEXUS_SYSTEM_SERVICE_BOUNDARIES_V1.md) — service ownership and evidence limits.
 - [Platform evidence contract](PLATFORM_EVIDENCE_CONTRACT.md) — versioned WHEA/EDAC event envelopes and trust boundaries.
 
