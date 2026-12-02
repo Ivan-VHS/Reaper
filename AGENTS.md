@@ -36,11 +36,3 @@ Reaper is the canonical language for VHS application behavior, domain logic, pol
 ## Architectural naming
 
 Apply [Infernal Style naming standard](docs/INFERNAL_NAMING_STANDARD.md) to code and repository structure. For every candidate rename, record the A/B/C alternatives, selected name, rationale, compatibility impact and verification. Preserve established language conventions, public contracts and repository-specific boundaries; do not rename for decoration.
-
-
-## ASCII-first source syntax
-
-- First-party language source, identifiers and syntax tokens intended for manual entry must use ASCII words and ordinary keyboard punctuation; identifiers use [A-Za-z_][A-Za-z0-9_]*.
-- Prefer lower-case English keywords and named calls over required Unicode glyphs, mathematical symbols, combining marks, or ornamental punctuation.
-- UTF-8 remains valid in strings, comments, documentation and UI labels.
-- Standard implementation languages keep their own standard grammar; this policy governs custom source languages and DSLs.
