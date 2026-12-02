@@ -413,6 +413,19 @@
         "docs/AUDIO_LOUDNESS_INTEROP_V1.md",
         ".github/workflows/audio-loudness-policy.yml"
       ]
+    },
+    {
+      "id": "music.genre-descriptor.v1",
+      "status": "partial",
+      "summary": "Native C17 descriptor frontend parses bounded genre declarations and validates tempo, meter, groove, energy, texture, role and seed contracts; deterministic blending and descriptor distance are implemented. General AST/runtime integration, musical event compilation, MIDI export and DSP rendering remain incomplete.",
+      "evidence": [
+        "include/reaper/music_genre.h",
+        "src/music_genre.c",
+        "tests/test_music_genre.c",
+        "docs/MUSIC_GENRE_LANGUAGE_V1.md",
+        "examples/music/neo_dipset.genre.rpr",
+        "schemas/music-genre-profile.v1.schema.json"
+      ]
     }
   ],
   "interfaces": [
@@ -559,6 +572,16 @@
         "schemas/pytyliki.audio-loudness.v1.schema.json",
         "docs/AUDIO_LOUDNESS_INTEROP_V1.md"
       ]
+    },
+    {
+      "id": "reaper.music-genre-descriptor.v1",
+      "format": "Bounded Reaper genre declaration and versioned native C API",
+      "direction": "provides",
+      "status": "partial",
+      "evidence": [
+        "include/reaper/music_genre.h",
+        "docs/MUSIC_GENRE_LANGUAGE_V1.md"
+      ]
     }
   ],
   "integrations": [
@@ -639,6 +662,6 @@
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
-    "Versioned processor.state.v1/action.v1 records for deterministic processor trace analysis and optional Pytyliki report orchestration."
+    "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts."
   ]
 }
