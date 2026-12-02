@@ -758,6 +758,11 @@ static int parse_object(HarwValueParser *parser, uint32_t parent,
     }
 
     for (;;) {
+        if (parser->value->nodes[object].child_count >=
+            REAPER_HARW_VALUE_MAX_OBJECT_FIELDS) {
+            value_error(parser, "HARW object exceeds the 512-field limit");
+            return 0;
+        }
         char *decoded_key = NULL;
         size_t decoded_length = 0u;
         int key_is_dictionary_ref = 0;
@@ -1116,6 +1121,18 @@ static int validate_tree_node(const ReaperHarwValue *value,
          node->kind == REAPER_HARW_VALUE_TYPED ||
          node->kind == REAPER_HARW_VALUE_DICTIONARY_REF) &&
         node->text == NULL) return 0;
+    if (node->kind == REAPER_HARW_VALUE_DICTIONARY_REF) {
+        if (node->text_length == 0u || node->text_length > 10u ||
+            (node->text_length > 1u && node->text[0] == '0')) return 0;
+        for (size_t i = 0u; i < node->text_length; ++i)
+            if (node->text[i] < '0' || node->text[i] > '9') return 0;
+        uint32_t id = 0u;
+        for (size_t i = 0u; i < node->text_length; ++i) {
+            const uint32_t digit = (uint32_t)(node->text[i] - '0');
+            if (id > (UINT32_MAX - digit) / 10u) return 0;
+            id = id * 10u + digit;
+        }
+    }
 
     if (node->kind == REAPER_HARW_VALUE_ARRAY ||
         node->kind == REAPER_HARW_VALUE_OBJECT ||
