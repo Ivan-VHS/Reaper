@@ -39,24 +39,18 @@
 - Экспериментальная реализация на C17; она пока не равна по возможностям эталонной среде. В нативном ядре появился общий типизированный HIR/MIR/LIR-контракт, frontend из expression AST в HIR для ограниченного поднабора (i64, f64, text, bool и арифметика без смешения числовых типов), а также детерминированная генерация C17-таблицы инструкций; полный паритет языка и backend ещё не достигнут.
 - NOO TAH передаёт выполнение JavaScript официальному Node.js.
 - Генерация каркасов Jora и композиция возможностей; пакеты каталога пока являются спецификациями, а не устанавливаемыми редакторами.
-- Нативный для Reaper планировщик Rivet для фреймворков и мультитулов; первый этап проверяет планы композиции, но пока не генерирует файлы проектов и пакеты.
+- Фундамент PLAGUE 1.0.0: реестр из десяти компонентов на Reaper, политика действий с запретом по умолчанию, ограниченная оценка предложений, детерминированный выбор по риску и выгоде, версионированные контракты и CI smoke-тесты. Он пока не изменяет репозитории автономно.
 
-Документы: [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Фабрика Rivet](docs/RIVET_ASSEMBLY_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документы: [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [PLAGUE](docs/PLAGUE.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 ## Архитектура и поток выполнения
 
-```mermaid
-flowchart LR
-  S["Исходный код .rpr"] --> L["Лексер и исходные диапазоны"]
-  L --> P["Python parser / AST"]
-  P --> R["Эталонный runtime и квоты"]
-  P --> I["Canonical IR и выбираемая VM"]
-  S --> N["Частичная native-линия C17"]
-  R --> O["Структурированный результат / диагностика"]
-  I --> O
-  N -.-> H["Компоненты host ABI"]
-  D["CLI / REPL / LSP / DAP / Studio"] --> P
-```
+Требования: Python 3.10–3.12 для эталонной среды; Node.js 22/24 для необязательных compatibility-тестов; Tkinter для Windows Studio; CMake 3.16+ и компилятор C17 для нативной ветки.
+
+    python -m venv .venv
+    python -m pip install -e .
+    python -m reaper --check examples/flow.rpr
+    python -m reaper examples/flow.rpr
 
 Эталонный runtime является источником совместимой семантики для реализованного поведения языка. Native-линия C17 развивается отдельно и должна пройти conformance-тесты до замены эталонных механизмов. Studio — Windows desktop-приложение; язык и CLI не ограничены Studio.
 
@@ -71,10 +65,8 @@ flowchart LR
 
 Запуск REPL или Studio:
 
-```sh
-python -m reaper --repl
-python reaper_desktop.py
-```
+    python reaper_desktop.py
+    python -m reaper --repl
 
 Тесты эталонного runtime:
 
@@ -86,11 +78,7 @@ python reaper_desktop.py
 
 Требуются CMake 3.16+ и компилятор C17.
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-```
+    python -m unittest discover -s tests -v
 
 Нативная линия включает lexer/parser, Canonical IR, optimizer/lowering и проверяемые ABI/tooling-компоненты. Это частичная реализация компилятора; она не означает полного покрытия языка, универсальной генерации машинного кода или freestanding-компиляции ядра.
 

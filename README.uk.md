@@ -39,9 +39,9 @@
 - Експериментальна реалізація на C17; вона ще не має повного паритету з еталонним середовищем. Нативне ядро тепер містить спільний типізований контракт HIR/MIR/LIR, frontend з expression AST у HIR для обмеженого піднабору (i64, f64, text, bool та арифметика без змішування числових типів), а також детерміновану генерацію C17-таблиці інструкцій; повний паритет мови й backend ще не досягнуто.
 - NOO TAH делегує виконання JavaScript офіційному Node.js.
 - Генерація каркасів Jora та композиція можливостей; пакети каталогу поки є специфікаціями, а не встановлюваними редакторами.
-- Reaper-native планувальник Rivet для фреймворків і мультитулів; перший етап перевіряє плани композиції, але ще не генерує файли проєктів і пакунки.
+- Фундамент PLAGUE 1.0.0: реєстр із десяти компонентів на Reaper, політика дій із забороною за замовчуванням, обмежене оцінювання пропозицій, детермінований вибір за ризиком і користю, версійовані контракти та CI smoke-тести. Він поки не змінює репозиторії автономно.
 
-Документи: [Можливості](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Фабрика Rivet](docs/RIVET_ASSEMBLY_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документи: [Можливості](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [PLAGUE](docs/PLAGUE.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 ## Швидкий старт
 
@@ -54,10 +54,15 @@
 
 Запуск REPL або Studio:
 
-```sh
-python -m reaper --repl
-python reaper_desktop.py
-```
+    python -m venv .venv
+    python -m pip install -e .
+    python -m reaper --check examples/flow.rpr
+    python -m reaper examples/flow.rpr
+
+Studio та REPL:
+
+    python reaper_desktop.py
+    python -m reaper --repl
 
 Тести еталонного runtime:
 
@@ -69,11 +74,7 @@ python reaper_desktop.py
 
 Потрібні CMake 3.16+ та компілятор C17.
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-```
+    python -m unittest discover -s tests -v
 
 Нативна лінія містить lexer/parser, Canonical IR, optimizer/lowering і перевірені ABI/tooling-компоненти. Це часткова реалізація компілятора; вона не означає повного покриття мови, універсальної генерації машинного коду або freestanding-компіляції ядра.
 

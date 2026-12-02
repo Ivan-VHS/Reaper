@@ -28,9 +28,9 @@
 - 实验性 C17 原生实现；当前尚未与参考运行时功能对等。原生核心现在包含一个面向有限标量和美学节点的共享类型化 HIR/MIR/LIR 契约、从表达式 AST 到 HIR 的有限前端（i64、f64、文本、布尔值及不混合数值类型的算术），以及确定性的 C17 指令表生成；完整语言与后端功能对等仍未完成。
 - NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时。
 - Jora 项目脚手架和能力组合；目录中的应用包仍是规范，不是可安装的编辑器。
-- Reaper 原生 Rivet 框架与多工具套件规划器；当前阶段验证组合计划，尚不生成项目文件或软件包。
+- PLAGUE 1.0.0 基础：Reaper 原生的十组件注册表、默认拒绝的操作策略、受限提案评估、确定性的风险/收益排序、版本化契约和 CI 冒烟测试。目前尚不能自主修改仓库。
 
-文档：[功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Jora 工厂](docs/JORA_APPLICATION_FACTORY.md) · [Rivet 工厂](docs/RIVET_ASSEMBLY_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md)。
+文档：[功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Jora 工厂](docs/JORA_APPLICATION_FACTORY.md) · [PLAGUE](docs/PLAGUE.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md)。
 
 ## 快速开始
 
@@ -43,10 +43,15 @@
 
 启动 REPL 或 Studio：
 
-```sh
-python -m reaper --repl
-python reaper_desktop.py
-```
+    python -m venv .venv
+    python -m pip install -e .
+    python -m reaper --check examples/flow.rpr
+    python -m reaper examples/flow.rpr
+
+启动 Studio 或 REPL：
+
+    python reaper_desktop.py
+    python -m reaper --repl
 
 运行参考运行时测试：
 
@@ -58,11 +63,7 @@ CLI 选项和执行限制以命令行帮助及 [Runtime Platform](docs/RUNTIME_P
 
 需要 CMake 3.16+ 和 C17 编译器。
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-```
+    python -m unittest discover -s tests -v
 
 原生路径包含 lexer/parser、Canonical IR、optimizer/lowering 以及经过测试的 ABI/工具链组件。这仍是部分编译器实现，不代表完整语言覆盖、通用机器码生成或 freestanding 内核编译能力。
 
