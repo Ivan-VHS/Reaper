@@ -1,0 +1,143 @@
+{
+  "schema": "reaper.native-module-boundaries.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "status": "native-leaf-extraction-staged-ci-pending",
+  "semantic_authority": "docs/REAPER_SEMANTIC_CORE_V1.md + language/semantic_core.v1.json + conformance/",
+  "native_owner": "Pytyliki via explicit versioned ABI",
+  "aggregate_target": "reaper_core",
+  "modules": [
+    {
+      "id": "division",
+      "target": "reaper_division",
+      "source": "modules/division/src/division.c",
+      "test": "tests/test_division.c",
+      "status": "existing-main-module",
+      "depends_on": []
+    },
+    {
+      "id": "hardware",
+      "target": "reaper_hardware",
+      "source": "src/hardware.c",
+      "test": "tests/test_hardware.c",
+      "status": "extracted",
+      "depends_on": []
+    },
+    {
+      "id": "locale-tag",
+      "target": "reaper_locale_tag",
+      "source": "src/locale_tag.c",
+      "test": "tests/test_locale_tag.c",
+      "status": "extracted",
+      "depends_on": []
+    },
+    {
+      "id": "evolution",
+      "target": "reaper_evolution",
+      "source": "src/evolution.c",
+      "test": "tests/test_evolution.c",
+      "status": "extracted",
+      "depends_on": []
+    },
+    {
+      "id": "token-catalog",
+      "target": "reaper_token_catalog",
+      "source": "src/token_catalog.c",
+      "test": "tests/test_token_catalog.c is aggregate-linked because it also invokes reaper_lex",
+      "status": "extracted",
+      "depends_on": []
+    },
+    {
+      "id": "capability-suite",
+      "target": "reaper_capability_suite",
+      "source": "src/capability_suite.c",
+      "test": "tests/test_capability_suite.c",
+      "status": "extracted",
+      "system_dependencies": [
+        "m on UNIX"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "lineage",
+      "target": "reaper_lineage",
+      "source": "src/lineage.c",
+      "test": "tests/test_lineage.c",
+      "status": "extracted",
+      "depends_on": []
+    },
+    {
+      "id": "architecture",
+      "target": "reaper_architecture",
+      "source": "src/architecture.c",
+      "test": "tests/test_architecture.c",
+      "status": "extracted",
+      "depends_on": []
+    },
+    {
+      "id": "snapshot-audit",
+      "target": "reaper_snapshot_audit",
+      "source": "src/snapshot_audit.c",
+      "test": "tests/test_snapshot_audit.c",
+      "status": "extracted",
+      "depends_on": []
+    },
+    {
+      "id": "system-features",
+      "target": "reaper_system_features",
+      "source": "src/system_features.c",
+      "test": "tests/test_system_features.c",
+      "status": "extracted",
+      "depends_on": []
+    }
+  ],
+  "core_sources": [
+    "src/lexer.c",
+    "src/ir.c",
+    "src/parser.c",
+    "src/ast_json.c",
+    "src/optimizer.c",
+    "src/lower.c",
+    "src/command_palette.c",
+    "src/godra.c",
+    "src/music_genre.c",
+    "src/linguistic_system.c"
+  ],
+  "core_public_dependencies": [
+    "reaper_division",
+    "reaper_hardware",
+    "reaper_locale_tag",
+    "reaper_evolution",
+    "reaper_token_catalog",
+    "reaper_capability_suite",
+    "reaper_lineage",
+    "reaper_architecture",
+    "reaper_snapshot_audit",
+    "reaper_system_features"
+  ],
+  "integration_tests_kept_on_core": [
+    "tests/test_token_catalog.c"
+  ],
+  "dependency_rules": [
+    "Leaf libraries never depend on reaper_core.",
+    "reaper_core aggregates leaf targets only through explicit PUBLIC edges.",
+    "Music-genre parsing remains with the frontend while it consumes lexer tokens.",
+    "C17 build decomposition does not supersede Reaper Semantic Core authority."
+  ],
+  "remaining_core_hotspots": [
+    "lexer and token/source contracts",
+    "parser and AST",
+    "IR, verifier, optimizer and lowering",
+    "Godra integration",
+    "music-genre language frontend",
+    "linguistic system integration"
+  ],
+  "migration_gates": [
+    "acyclic-cmake-target-graph",
+    "direct-leaf-test-ownership",
+    "clean-native-configure-build-ctest",
+    "shared-ffi-abi-validation",
+    "semantic-conformance",
+    "python-and-c17-bootstrap-parity-before-retirement"
+  ]
+}
