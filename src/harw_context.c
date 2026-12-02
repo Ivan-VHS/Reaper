@@ -156,7 +156,7 @@ static int apply_dictionary_value(ReaperHarwContext *context,
                                   ReaperHarwValueError *error)
 {
     static const char *const root_keys[] = {"entries"};
-    if (epoch < context->epoch ||
+    if (epoch <= context->epoch ||
         value->nodes[value->root].kind != REAPER_HARW_VALUE_OBJECT ||
         !object_has_only_keys(value, value->root, root_keys, 1u)) {
         context_error(error, "HARW dict record requires an object with only an entries field");
@@ -254,7 +254,7 @@ static int apply_schema_value(ReaperHarwContext *context,
     static const char *const root_keys[] = {
         "id", "version", "allow_unknown_fields", "fields"
     };
-    if (epoch < context->epoch ||
+    if (epoch <= context->epoch ||
         value->nodes[value->root].kind != REAPER_HARW_VALUE_OBJECT ||
         !object_has_only_keys(value, value->root, root_keys,
                               sizeof root_keys / sizeof root_keys[0])) {
