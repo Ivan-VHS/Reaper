@@ -50,8 +50,8 @@ jobs:
             .schema_version == 1 and
             .base_branch == "main" and
             .merge_method == "squash" and
-            .require_copilot_approval == true and
-            .require_human_approval == false and
+            .require_copilot_review == true and
+            .require_human_approval == true and
             .require_current_head_approval == true and
             .require_resolved_review_threads == true and
             (.required_workflows | type == "array" and length > 0)
@@ -76,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           bash -n .github/auto-merge-omega.sh
-          jq -e '.schema_version == 1 and (.required_workflows | length > 0)' .github/auto-merge-omega-policy.v1.json >/dev/null
+          jq -e '.schema_version == 1 and .require_human_approval == true and .require_copilot_review == true and (.required_workflows | length > 0)' .github/auto-merge-omega-policy.v1.json >/dev/null
       - name: Evaluate all open mainline pull requests
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
