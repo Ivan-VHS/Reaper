@@ -99,4 +99,68 @@ assert(evolution["task_advance"](task_complete[1], verified[1], evidence_ledger)
 assert(evolution["task_state_new"]("")[0] == "ERR", "empty task identity was accepted")
 assert(evolution["task_state_valid"](task_complete[1]), "completed task state failed validation")
 
+# 6. Unified facade: one Reaper API composes route, evidence, evolution and agent handoff.
+import "ivhs_orchestrator.rpr" as orchestrator
+assert(orchestrator["ivhs_system_preflight"]()[0] == "OK", "orchestrator preflight failed")
+
+make integrated_request := ["ivhs.task-request.v1", "task-pytyliki-001", "pytyliki", ["performance", "runtime", "security"]]
+make integrated_new := orchestrator["ivhs_plan_new"](integrated_request)
+assert(integrated_new[0] == "OK", "orchestrator could not create task plan")
+make integrated_plan := integrated_new[1]
+assert(integrated_plan[1][2] == "CONTRACT", "new plan did not enter CONTRACT")
+assert(orchestrator["ivhs_plan_validate"](integrated_plan)[0] == "OK", "new plan failed validation")
+
+make handoff := orchestrator["ivhs_handoff_make"](
+    integrated_plan,
+    3,
+    "Collect read-only CPU and ISA diagnostic evidence through the approved Pytyliki boundary.",
+    ["No physical device writes", "No implicit host authority", "Preserve source provenance"],
+    [],
+    ["Native measurement adapter availability"]
+)
+assert(handoff[0] == "OK", "valid specialist handoff was not created")
+assert(orchestrator["ivhs_handoff_validate"](handoff[1])[0] == "OK", "handoff validation failed")
+assert(orchestrator["ivhs_handoff_make"](integrated_plan, 22, "Not routed", [], [], [])[0] == "ERR", "unrouted profile received handoff")
+
+make integrated_execution := orchestrator["ivhs_plan_advance"](integrated_plan)
+assert(integrated_execution[0] == "OK" and integrated_execution[1][1][2] == "EXECUTION", "integrated plan did not enter EXECUTION")
+make integrated_observation := orchestrator["ivhs_plan_advance"](integrated_execution[1])
+assert(integrated_observation[0] == "OK" and integrated_observation[1][1][2] == "OBSERVATION", "integrated plan did not enter OBSERVATION")
+
+make integrated_fact := ["EV-002", "FACT", "Pytyliki boundary", "Reaper must delegate hardware-facing mechanisms through explicit versioned host contracts.", "docs/REAPER_LANGUAGE_MIGRATION_V1.md", "Repository specification inspection", []]
+make integrated_evidence := orchestrator["ivhs_plan_add_evidence"](integrated_observation[1], integrated_fact)
+assert(integrated_evidence[0] == "OK", "orchestrator evidence append failed")
+make integrated_diagnosis := orchestrator["ivhs_plan_advance"](integrated_evidence[1])
+assert(integrated_diagnosis[0] == "OK" and integrated_diagnosis[1][1][2] == "DIAGNOSIS", "integrated plan did not enter DIAGNOSIS")
+make integrated_review := orchestrator["ivhs_plan_mark_evolution_reviewed"](integrated_diagnosis[1])
+assert(integrated_review[0] == "OK", "integrated evolution review could not be recorded")
+make integrated_improvement_phase := orchestrator["ivhs_plan_advance"](integrated_review[1])
+assert(integrated_improvement_phase[0] == "OK" and integrated_improvement_phase[1][1][2] == "IMPROVEMENT", "integrated plan did not enter IMPROVEMENT")
+
+make integrated_improvement := ["IMP-002", ["EV-002"], ["selfhost/ivhs_orchestrator.rpr"], "Expose one typed Reaper orchestration facade and explicit specialist handoff envelope.", "Run the IVHS Reaper-native conformance suite and inspect CI results.", "Rollback the topic branch if language conformance or existing repository checks regress.", "IDENTIFIED", []]
+make integrated_added := orchestrator["ivhs_plan_add_improvement"](integrated_improvement_phase[1], integrated_improvement)
+assert(integrated_added[0] == "OK", "orchestrator improvement registration failed")
+assert(orchestrator["ivhs_plan_transition_improvement"](integrated_added[1], "IMP-002", "SPECIFIED")[0] == "OK", "facade improvement SPECIFIED transition failed")
+make integrated_implemented := orchestrator["ivhs_plan_transition_improvement"](integrated_added[1], "IMP-002", "IMPLEMENTED")
+assert(integrated_implemented[0] == "OK", "facade improvement IMPLEMENTED transition failed")
+make integrated_tested := orchestrator["ivhs_plan_transition_improvement"](integrated_implemented[1], "IMP-002", "TESTED")
+assert(integrated_tested[0] == "OK", "facade improvement TESTED transition failed")
+make integrated_verified := orchestrator["ivhs_plan_transition_improvement"](integrated_tested[1], "IMP-002", "VERIFIED")
+assert(integrated_verified[0] == "OK", "facade improvement VERIFIED transition failed")
+
+make integrated_verification := orchestrator["ivhs_plan_advance"](integrated_verified[1])
+assert(integrated_verification[0] == "OK" and integrated_verification[1][1][2] == "VERIFICATION", "integrated plan did not enter VERIFICATION")
+make integrated_integration := orchestrator["ivhs_plan_advance"](integrated_verification[1])
+assert(integrated_integration[0] == "OK" and integrated_integration[1][1][2] == "INTEGRATION", "integrated plan did not enter INTEGRATION")
+make integrated_blocked := orchestrator["ivhs_plan_add_blocker"](integrated_integration[1], "external dispatch adapter is not connected")
+assert(integrated_blocked[0] == "OK", "integration blocker was not recorded")
+assert(orchestrator["ivhs_plan_advance"](integrated_blocked[1])[0] == "ERR", "open integration blocker did not stop completion")
+make integrated_unblocked := orchestrator["ivhs_plan_resolve_blocker"](integrated_blocked[1], "external dispatch adapter is not connected")
+assert(integrated_unblocked[0] == "OK", "integration blocker could not be resolved")
+make integrated_result := orchestrator["ivhs_plan_set_result"](integrated_unblocked[1], "result:task-pytyliki-001")
+assert(integrated_result[0] == "OK", "integrated result reference could not be bound")
+make integrated_complete := orchestrator["ivhs_plan_advance"](integrated_result[1])
+assert(integrated_complete[0] == "OK" and integrated_complete[1][1][2] == "COMPLETE", "integrated plan did not complete")
+assert(orchestrator["ivhs_plan_snapshot"](integrated_complete[1])[0] == "OK", "integrated task snapshot failed")
+
 emit "IVHS_SELF_EVOLUTION_V1:PASS"
