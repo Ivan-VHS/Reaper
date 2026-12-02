@@ -1,12 +1,24 @@
+![Ivan-VHS / Reaper](assets/ivan-vhs-brand.svg)
+
 # Reaper
 
-**Systems programming with a language of its own.**
+**A systems language that keeps the machine in view.**
 
-Reaper brings a programming language and a local developer workbench into one evolving environment for compiler engineering, embedded software and hardware-adjacent development. Its goal is simple: make low-level intent easier to express, inspect and evolve—without hiding what the machine is actually being asked to do.
+Reaper is a systems-programming language and local developer environment for writing, inspecting and evolving software close to runtime and hardware boundaries. It brings its own `.rpr` source language, diagnostics, reference execution, a bytecode VM and an experimental native compiler path together—with a separate, honest maturity boundary for each.
 
-The project combines a source language, diagnostics, a reference runtime and familiar developer surfaces. A single workspace can move from writing a program to checking its syntax, exploring its behavior and connecting language tooling.
+**Best for:** systems programmers, compiler engineers and tool builders who want expressive language design without hiding execution semantics.
+
+**Signature workflow:** `Write → Inspect → Execute`
+
+- Write `.rpr` programs with a dedicated lexer, parser and source diagnostics.
+- Explore reference execution, the bytecode VM and editor workflows; native AOT remains a partial track.
+- Connect tools through explicit, versioned contracts instead of implicit effects.
+
+[Language features](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+
+---
 
 ## Semantic authority and implementation status
 
@@ -71,3 +83,4 @@ For Jora and the research extensions, see [Jora application factory](docs/JORA_A
 Make behavior inspectable. Make boundaries explicit. Keep reference and native execution honest. Prefer composable contracts over hidden magic.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Security reports belong in [SECURITY.md](SECURITY.md). Reaper is distributed under the [Apache-2.0 License](LICENSE).
+
