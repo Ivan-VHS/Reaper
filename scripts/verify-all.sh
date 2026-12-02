@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VERIFY_DIR="${REAPER_VERIFY_DIR:-$ROOT/build/verify-all}"
+LOG_DIR="$VERIFY_DIR/logs"
+NATIVE_BUILD_DIR="$VERIFY_DIR/native"
+EXAMPLES_DIR="$VERIFY_DIR/examples"
+WHEEL_DIR="$VERIFY_DIR/wheel"
+REPORT="$VERIFY_DIR/REPORT.md"
+RESULTS="$VERIFY_DIR/results.tsv"
+PYTHON="${PYTHON:-python3}"
+NODE="${NODE:-node}"
+CMAKE="${CMAKE:-cmake}"
+CTEST="${CTEST:-ctest}"
+FAILED=0
+SECONDS_TOTAL=0
+STARTED_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+
+mkdir -p "$LOG_DIR" "$EXAMPLES_DIR" "$WHEEL_DIR"
+: > "$RESULTS"
+cat > "$REPORT" <<EOF
+# Reaper verification report
+
+- Started (UTC): $STARTED_AT
+- Repository: $ROOT
+- Commit: $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || printf 'unavailable')
+- Python: $($PYTHON --version 2>&1 || printf 'unavailable')
+- Node: $($NODE --version 2>&1 || printf 'unavailable')
+- CMake: $($CMAKE --version 2>/dev/null | head -n 1 || printf 'unavailable')
+
+| Stage | Result | Seconds | Log |
+|---|---:|---:|---|
+EOF
+
+say() { printf '%s\n' "$*"; }
+
+record_stage() {
+  local name="$1" status="$2" duration="$3" log="$4"
+  printf '%s\t%s\t%s\t%s\n' "$name" "$status" "$duration" "$log" >> "$RESULTS"
+  printf '| `%s` | **%s** | %s | [log](%s) |\n' "$name" "$status" "$duration" "${log#"$VERIFY_DIR"/}" >> "$REPORT"
+}
+
+run_stage() {
+  local name="$1"
+  shift
+  local log="$LOG_DIR/$name.log"
+  local started="$SECONDS"
+  say "==> $name"
+  if (cd "$ROOT" && "$@") >"$log" 2>&1; then
+    local duration=$((SECONDS - started))
+    record_stage "$name" "PASS" "$duration" "$log"
+    say "PASS $name (${duration}s)"
+    tail -n 8 "$log" 2>/dev/null || true
+    return 0
+  else
+    local code=$?
+    local duration=$((SECONDS - started))
+    FAILED=1
+    record_stage "$name" "FAIL (exit $code)" "$duration" "$log"
+    say "FAIL $name (exit $code, ${duration}s)"
+    tail -n 40 "$log" 2>/dev/null || true
+    return 0
+  fi
+}
+
+run_function_stage() {
+  local name="$1"
+  local function_name="$2"
+  local log="$LOG_DIR/$name.log"
+  local started="$SECONDS"
+  say "==> $name"
+  if (cd "$ROOT" && "$function_name") >"$log" 2>&1; then
+    local duration=$((SECONDS - started))
+    record_stage "$name" "PASS" "$duration" "$log"
+    say "PASS $name (${duration}s)"
+    tail -n 8 "$log" 2>/dev/null || true
+    return 0
+  else
+    local code=$?
+    local duration=$((SECONDS - started))
+    FAILED=1
+    record_stage "$name" "FAIL (exit $code)" "$duration" "$log"
+    say "FAIL $name (exit $code, ${duration}s)"
+    tail -n 40 "$log" 2>/dev/null || true
+    return 0
+  fi
+}
+
+record_skip() {
+  local name="$1" reason="$2"
+  record_stage "$name" "SKIP: $reason" 0 "$LOG_DIR/$name.log"
+  printf '%s\n' "$reason" > "$LOG_DIR/$name.log"
+}
+
+verify_preflight() {
+  local missing=0
+  for command_name in "$PYTHON" "$NODE" "$CMAKE" "$CTEST" bash; do
+    if ! command -v "$command_name" >/dev/null 2>&1; then
+      printf 'Missing required command: %s\n' "$command_name"
+      missing=1
+    fi
+  done
+  "$PYTHON" -c 'import sys; assert sys.version_info >= (3, 10), sys.version'
+  "$NODE" --version
+  "$CMAKE" --version
+  "$CTEST" --version
+  return "$missing"
+}
+
+verify_examples() {
+  set -euo pipefail
+  cd "$EXAMPLES_DIR"
+  export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+
+  # Parse/check every maintained end-to-end example used by the current CI flow.
+  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1; do
+    "$PYTHON" -m reaper --check "$ROOT/examples/$example.rpr"
+  done
+
+  "$PYTHON" -m reaper --check "$ROOT/federation/ivan-vhs-six-repo.v1.rpr"
+
+  "$PYTHON" -m reaper "$ROOT/examples/flow.rpr" > flow.out
+  "$PYTHON" -m reaper "$ROOT/examples/typed_registry.rpr" > typed-registry.out
+  "$PYTHON" -m reaper "$ROOT/examples/framework_registry.rpr" | tee framework-registry.out
+  grep -qx 'REAPER_FRAMEWORK_REGISTRY_V1:PASS' framework-registry.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/neural_systems.rpr" | tee neural-systems.out
+  grep -qx 'REAPER_NEURAL_SYSTEMS:PASS' neural-systems.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/mora_archive_contracts.rpr" > mora-archive.out
+  "$PYTHON" -m reaper "$ROOT/examples/early_math.rpr" > early-math.out
+  "$PYTHON" -m reaper "$ROOT/examples/mathematical_research.rpr" > mathematical-research.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/theory_claim_dag_v1.rpr" | tee theory-claim-dag.out
+  grep -qx 'REAPER_THEORY_CLAIM_DAG_V1:PASS' theory-claim-dag.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/device_audit.rpr" > device-audit.out
+  "$PYTHON" - "$EXAMPLES_DIR/device-audit-report.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+report_path = Path(sys.argv[1])
+if not report_path.is_file():
+    raise SystemExit(f"expected report was not produced: {report_path}")
+report = json.loads(report_path.read_text(encoding="utf-8"))
+assert report.get("schema") == "reaper.oplage-comparison.v1", report
+assert report.get("mode") == "read_only", report
+PY
+
+  "$PYTHON" -m reaper "$ROOT/federation/ivan-vhs-six-repo.v1.rpr" | tee federation-report.out
+  grep -qx 'IVAN_VHS_FEDERATION_V1:PASS' federation-report.out
+}
+
+verify_wheel() {
+  set -euo pipefail
+  "$PYTHON" -m pip wheel "$ROOT" --no-deps --wheel-dir "$WHEEL_DIR"
+  local wheels=("$WHEEL_DIR"/*.whl)
+  if [[ "${#wheels[@]}" -ne 1 ]]; then
+    printf 'Expected exactly one wheel, found %s\n' "${#wheels[@]}"
+    return 1
+  fi
+  "$PYTHON" - "${wheels[0]}" <<'PY'
+import sys
+import zipfile
+
+wheel = sys.argv[1]
+with zipfile.ZipFile(wheel) as archive:
+    names = set(archive.namelist())
+    required = [
+        *(f"reaper/harvest_bundle/chunk-{i:03d}.b64" for i in range(1, 17)),
+        "reaper/mathematical_research.v1.json",
+    ]
+    missing = [name for name in required if name not in names]
+    if missing:
+        raise SystemExit(f"wheel is missing bundled contract data: {missing}")
+print(f"Validated wheel contents: {wheel}")
+PY
+}
+
+say "Reaper verification starts: $STARTED_AT"
+say "Build and reports: $VERIFY_DIR"
+
+run_function_stage "toolchain-preflight" verify_preflight
+if [[ "$FAILED" -ne 0 ]]; then
+  record_skip "remaining-stages" "toolchain preflight failed"
+else
+  run_stage "repository-structure" bash scripts/verify_repository_structure.sh
+  run_stage "conformance-traceability" "$NODE" tools/validate_conformance_traceability.mjs
+  run_stage "conformance-traceability-tests" "$NODE" --test tests/conformance-traceability.test.mjs
+
+  run_stage "markdown-links" "$PYTHON" .github/scripts/check_readme_links.py
+  run_stage "markdown-inventory" "$PYTHON" tools/validate_markdown_inventory.py
+  run_stage "markdown-inventory-tests" "$PYTHON" -m unittest discover -s tests -p test_markdown_inventory.py -v
+  run_stage "visual-canon" "$PYTHON" tools/validate_visual_canon.py reaper/ui_theme.py
+  run_stage "most-function-contracts" "$PYTHON" tools/validate_most_functions.py
+  run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
+  run_stage "python-source-compile" "$PYTHON" -m compileall -q reaper tests
+
+  if run_stage "native-configure" "$CMAKE" -S "$ROOT" -B "$NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON; then
+    if [[ -f "$NATIVE_BUILD_DIR/CMakeCache.txt" ]]; then
+      if run_stage "native-build" "$CMAKE" --build "$NATIVE_BUILD_DIR" --parallel; then
+        if [[ -f "$NATIVE_BUILD_DIR/CTestTestfile.cmake" ]]; then
+          run_stage "native-ctest" "$CTEST" --test-dir "$NATIVE_BUILD_DIR" --output-on-failure
+        else
+          record_skip "native-ctest" "CTest files were not generated"
+        fi
+      else
+        record_skip "native-ctest" "native build failed"
+      fi
+    else
+      record_skip "native-build" "native configure failed"
+      record_skip "native-ctest" "native configure failed"
+    fi
+  fi
+
+  run_stage "semantic-core-conformance" "$PYTHON" -m unittest tests.test_conformance -v
+  run_stage "lsp-dap-ide-protocols" "$PYTHON" -m unittest tests.test_ide_protocols tests.test_language_service tests.test_ide_support -v
+  run_stage "complete-reference-test-suite" "$PYTHON" -m unittest discover -s tests -v
+  run_function_stage "executable-examples" verify_examples
+  run_function_stage "wheel-build-and-contract-data" verify_wheel
+fi
+
+FINISHED_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+TOTAL_SECONDS="$SECONDS"
+{
+  printf '\n## Result\n\n'
+  printf -- '- Finished (UTC): %s\n' "$FINISHED_AT"
+  printf -- '- Total seconds: %s\n' "$TOTAL_SECONDS"
+  if [[ "$FAILED" -eq 0 ]]; then
+    printf -- '- Overall: **PASS**\n'
+  else
+    printf -- '- Overall: **FAIL**\n'
+  fi
+  printf '\nLogs: `logs/*.log`  \nNative build: `native/`  \nWheel artifacts: `wheel/`  \nExample outputs: `examples/`\n'
+} >> "$REPORT"
+
+say ""
+say "Report: $REPORT"
+if [[ "$FAILED" -eq 0 ]]; then
+  say "OVERALL PASS (${TOTAL_SECONDS}s)"
+  exit 0
+fi
+say "OVERALL FAIL (${TOTAL_SECONDS}s); see $REPORT"
+exit 1
