@@ -1,103 +1,102 @@
-# Reaper Native AOT Compiler
+# Native compiler: complete front end and DuckOS scalar backend
 
-**Author and project maintainer:** Ivan-VHS  
-**Status:** experimental, usable scalar AOT slice  
-**Source language:** Reaper (.rpr)  
-**Target:** C17, then the host platform's GCC- or Clang-compatible toolchain
+## Implemented source path
 
-## Purpose
+The C17 compiler now has a connected whole-program path for a deliberately bounded scalar subset:
 
-The normative language contract is [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md). The Python interpreter is the temporary executable compatibility implementation and differential oracle; it does not define the language. The Native AOT path adds a separate, statically checked route for programs that fit a deliberately narrow scalar subset:
-
-\`\`\`text
+~~~text
 .rpr source
-    -> existing Reaper lexer and parser
-    -> source-located semantic and type checks
-    -> deterministic C17 source
-    -> local C compiler and linker
-    -> host executable
-\`\`\`
+  -> UTF-8-aware lexer
+  -> expression and statement parser
+  -> owned program AST
+  -> HIR name, scope, mutability and type checks
+  -> MIR functions and control-flow graph
+  -> LIR virtual registers and local stack slots
+  -> DuckOS DABI64 v1 GNU assembly
+  -> ELF64 relocatable object with DuckOS ABI identity
+~~~
 
-This is a compiler bridge, not a claim that the partial C17 expression IR has become a complete native runtime. It does not write ELF/PE/Mach-O files directly, implement DABI64, or replace the Python interpreter. The operating-system C toolchain owns target object generation and linking.
+The AST accepts declarations, immutable and mutable bindings, reassignment, craft functions and parameters, blocks, yield/emit, when/otherwise, loop while, each, lists, calls, indexes and the :: pipeline. HIR resolves names and checks lexical scopes, mutability, function arity and basic types. MIR builds function and control-flow representations. LIR assigns virtual registers, parameter maps and local slots.
 
-## Quick start
+## First end-to-end DABI64 machine-code subset
 
-Emit inspectable C17 without invoking a compiler:
+The current full-program target compiles:
 
-\`\`\`sh
-python -m reaper examples/native_scalar.rpr --emit-c build/native_scalar.c
-\`\`\`
+- signed i64 parameters, locals and return values;
+- make, vary and change;
+- direct craft calls with checked argument count and tagged i64 values;
+- checked signed +, -, *, / operations;
+- when/otherwise branches;
+- loop while back edges;
+- :: pipe calls, with the left value inserted as argument zero.
 
-Build a native executable:
+A full source program is compiled with:
 
-\`\`\`sh
-python -m reaper examples/native_scalar.rpr --native build/native_scalar
-./build/native_scalar
-\`\`\`
+~~~sh
+./build/reaper-c --emit-asm --target duckos-dabi64-v1 \
+    examples/native/program.rpr -o build/program.s
+~~~
 
-On Windows, use an executable name such as build/native_scalar.exe. A GCC- or Clang-compatible compiler named cc, clang, or gcc must be available on PATH. Set the CC environment variable or pass --cc to select the compiler. Use --optimization 0, 1, 2, 3, or s to select the optimization level. The special path - writes generated C17 to standard output.
+A separate end-to-end test assembles and links the result with a test caller. It executes the top-level program and generated craft functions, including nested calls, local variables, the pipeline operator, conditional branches, a while loop, arithmetic overflow and division-by-zero propagation.
 
-The compiler is launched with an argument vector, never through a shell. The generated temporary C file is stored in a private temporary directory and removed after the build. The requested output path is explicit; the source file cannot be used as the output path. Builds happen beside the destination, then replace the target only after a successful compile, preserving an existing executable if compilation fails.
+The following constructs are parsed and represented by earlier IR stages but are deliberately rejected by the current machine-code backend: emit, each, list/index operations, dynamic calls, captures, strings and collection built-ins. They require a real DuckOS I/O, string and collection runtime. Parsing or LIR representation is not claimed as executable support.
 
-## Supported source subset
+## DuckOS DABI64 v1 contract
 
-| Feature | Native AOT behavior |
+DABI64 is a custom x86-64 DuckOS calling convention, not System V.
+
+| Register / property | Contract |
 |---|---|
-| make / vary | Lexically scoped immutable/mutable bindings |
-| change | Assignment to a previously declared vary binding |
-| craft | Top-level functions with integer parameters; direct recursion is bounded; functions cannot emit or mutate globals |
-| yield | Integer result on every control-flow path |
-| emit | Integer, boolean, or string output at top level |
-| when / otherwise | Conditional blocks |
-| loop while | Bounded while loop |
-| Expressions | +, -, *, //, %, **, comparisons, not |
-| Strings | String literals and bindings; equality and output only |
-| Integers | Checked signed 64-bit arithmetic; floor division and modulo follow Reaper semantics, while overflow and division by zero fail at runtime |
-| Diagnostics | Unknown names, duplicate bindings, immutable assignment, bad arity and unsupported types are rejected before C generation |
+| R10 | pointer to a read-only DuckCallFrame |
+| R11 | pointer to a writable DuckCallResult |
+| RAX | DuckAbiStatus return value |
+| RSP | 32-byte aligned by the caller immediately before CALL |
+| Frame/result/argument addresses | 16-byte aligned |
 
-Boolean values are represented as int64_t at the C ABI boundary. Function arguments and results are integers. Every function path must yield a value. Native functions cannot write output or mutate global bindings, keeping calls side-effect free. The generated runtime enforces a one-million-step limit and a 256-frame call-depth limit.
+The frame is 48 bytes and carries the magic, major/minor ABI version, byte size, argument count, capture count, flags, reserved fields and argument/capture pointers. DuckValue and DuckCallResult are 16 bytes. V1 supports up to 64 scalar i64 arguments, no captures and zero flags. A generated function writes a typed result only on success.
 
-The native backend rejects `and` and `or` for now. Semantic Core v1 requires short-circuit operators to return the selected operand value; the current scalar C lowering would reduce them to a boolean. Accepting that lowering would create a semantic fork, so these expressions remain available through the tree-walk runtime and VM until operand-preserving native lowering is implemented.
+The ABI header and host-side reference validator live in the separate DuckOS repository:
+[DuckOS DABI64 header](https://github.com/Ivan-VHS/DuckOS/blob/feat/dabi64-abi-runtime/include/duckos/abi/dabi64.h) · [DABI64 contract](https://github.com/Ivan-VHS/DuckOS/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md).
 
-## Explicit native-backend limits
+## Produce a DuckOS-marked ELF object
 
-This release does not natively compile each, lists, indexing, :: collection pipelines, ++ concatenation, decimal numbers, nothing, imports/exports, nested functions, closures, dynamic dispatch, asynchronous execution, effects, modules, or arbitrary FFI calls. A program using one of these features receives a source-located native-compiler diagnostic. Run it with the reference interpreter or VM instead:
+The compiler emits assembly. The host assembler currently creates the relocatable object; the finalizer verifies ELF64/x86-64, checks for the .note.duckos.abi section and sets the DuckOS EI_OSABI marker (0xD5):
 
-\`\`\`sh
-python -m reaper program.rpr
-python -m reaper --engine vm program.rpr
-\`\`\`
+~~~sh
+python scripts/duckos_assemble.py \
+    --cc cc \
+    --assembly build/program.s \
+    --object build/program.o
+~~~
 
-The backend does not infer that an unsupported construct is safe, and it does not silently route an unsupported expression through Python at runtime. Native programs use only the generated scalar runtime and standard C library output. There is no file, network, process, or hardware API in this subset.
+This produces an ELF64 ET_REL object carrying a DuckOS OSABI marker and ABI note. It is not a native ELF object writer or static linker. Relocation policy, linker scripts, kernel loading and executable startup still need to be implemented.
 
-## CLI backend selection
+## Build and test
 
-The run command exposes three explicit backend policies:
+~~~sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+~~~
 
-- `reaper program.rpr --backend=py` runs the Python tree-walk compatibility runtime.
-- `reaper program.rpr --backend=native` compiles to a temporary host executable and runs it. Use the legacy `--native PATH` form when the compiled executable must be kept on disk.
-- `reaper program.rpr --backend=auto` tries native compilation first. Unsupported source or a missing C toolchain is an error unless `--allow-fallback` is present. A found C compiler that fails to compile generated C is treated as a toolchain/backend defect and is never hidden by fallback.
+The test suite includes program AST parsing, HIR checks, MIR CFG verification, LIR register/slot verification, deterministic assembly, whole-program DABI64 execution and ELF object finalization.
 
-Fallback is compile-time only. With `--backend=auto --allow-fallback`, the CLI prints an explicit warning (or records the fallback in JSON) and runs the complete program through the Python tree-walk runtime. A native executable that starts and then fails at runtime is **not** retried under Python; doing so could hide a real program failure or observable side effects.
+## Current limits and next stages
 
-The native run is bounded by a 60-second host timeout and the limits embedded in the generated scalar runtime. Python-specific `--steps`, `--items`, `--text-length`, `--heap-bytes` and `--open-resources` overrides cannot be combined with `--backend=native/auto`. The existing `--engine=treewalk|vm` switch remains available when no `--backend` is selected.
+| Area | Current state |
+|---|---|
+| Program parser | structural AST for declarations, functions, blocks, expressions and control flow |
+| HIR | lexical resolution, scopes, mutability, arity and basic inferred types |
+| MIR | function bodies, locals, calls, :: and branch/loop CFG |
+| LIR | virtual registers, local slots, parameter maps and verified blocks |
+| System V codegen | checked i64 expressions |
+| DuckOS DABI64 codegen | scalar program subset: i64 functions/locals/calls, when, while and :: |
+| each, collections, indexing and emit | represented by frontend/IR; not yet executable in the target backend |
+| ELF object | host assembler plus checked DuckOS ELF metadata finalization |
+| DuckOS linker, loader and process runtime | not implemented |
+| Kernel, syscalls, scheduler, memory manager and I/O services | not implemented |
+| Self-hosting compiler | not implemented |
 
-## Safety and reproducibility
+Next implementation stages are a runtime for i64 and general tagged values, strings and collections, iteration and I/O; explicit ownership/lifetime lowering; target relocations and a static linker; loader/startup integration; then kernel services and a clean-room self-hosting bootstrap.
 
-- Compilation validates names, mutability, function arity and the supported scalar types before writing output.
-- C source generation is deterministic for the same parsed AST and compiler version.
-- Arithmetic helpers detect signed overflow, division by zero and invalid exponents rather than relying on C signed-overflow behavior.
-- Floor division and modulo use the same sign convention as the Reaper reference runtime.
-- The host compiler runs as a subprocess with an explicit argument list and a build timeout.
-- No shell command, plugin, FFI library or external process can be invoked by a Reaper source program through this backend.
-- The output executable is for the host target selected by the installed C compiler. Cross-compilation and reproducible binary toolchain pinning are separate work.
-
-## Development gates
-
-1. Treat Semantic Core v1 and the versioned conformance corpus as normative. Use the Python implementation only as a temporary executable oracle while implementations are brought into conformance.
-2. Add a new construct only with a type rule, a defined runtime behavior, a negative test and a native execution test.
-3. Extend the source map before introducing optimization passes so C diagnostics can be mapped back to .rpr locations.
-4. Keep generated C inspectable through --emit-c.
-5. Do not describe the backend as a direct ELF linker, a full native interpreter, or self-hosting. Those milestones require their own implementation and acceptance tests.
-
-The current native AOT compiler analyzes the parsed AST directly; it does not yet consume the Python stack IR or a canonical Typed AST. The next gates are a versioned Typed AST, a shared verified IR contract, explicit runtime-call/effect contracts, collection lowering, ownership and deterministic drop, and only then additional machine-code/object backends. LLVM, WASM and JIT are roadmap targets, not current capabilities. Each milestone needs conformance tests before it is advertised.
+Python remains the compatibility oracle until differential tests establish equivalent language semantics. The DuckOS DABI64 validator is a host-buildable ABI reference, not evidence of a bootable OS.
