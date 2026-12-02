@@ -40,6 +40,7 @@ Normative source-language behavior remains governed by:
 | selfhost/ivhs_task_router.rpr | Request validation, universal roles, domain/flag routing, deterministic unique selection and route verification |
 | selfhost/ivhs_evolution_core.rpr | Evidence ledger, improvement ledger, lifecycle state transitions, blockers and task completion gates |
 | selfhost/ivhs_orchestrator.rpr | Unified plan API, validation, profile handoff envelopes and task snapshots |
+| federation/ivhs_repository_ownership.v1.rpr | Reaper-owned six-repository catalog, ownership boundaries and deterministic repository-scope plans |
 | selfhost/ivhs_evolution_tests.rpr | Reaper-authored positive, negative, lifecycle and facade conformance cases |
 
 ### Profile registry record
@@ -79,7 +80,30 @@ A route is:
 
 The route retains the original flags as provenance. Validation reconstructs the original task request and recomputes the profile list; a forged or stale profile list is rejected. Duplicate flags, duplicate profile IDs, unknown profiles, unknown domains and unknown flags are rejected.
 
-## 5. Specialist handoff boundary
+## 5. Six-repository ownership and scope
+
+The Reaper-native ownership contract covers the six canonical repositories: Reaper, DAK, Pytyliki, OPlague, VentuSample and Kaskad.
+
+The repository plan is a separate, validated record:
+
+~~~text
+["ivhs.repository-plan.v1", task_id, domain, flags, repository_ids, "reaper", "reaper.ownership-contract.v1"]
+~~~
+
+The mapping deliberately preserves domain ownership:
+
+- Reaper owns language semantics, orchestration, shared contracts and routing.
+- Pytyliki owns native C11/Win32 hardware measurements and bounded low-level mechanisms.
+- Kaskad owns mathematical definitions, derivations and proof authority.
+- OPlague owns read-only Windows device/driver inventory.
+- VentuSample owns C++20 DSP and audio-domain implementation.
+- DAK owns kernel, boot, memory and OS-service implementation.
+
+Ordinary domain tasks touch Reaper plus their relevant peer repository. Explicit cross-repository or repository-wide tasks include all six repositories. Reaper remains the canonical contract owner.
+
+This is not a command to rewrite every native implementation in Reaper. Reaper owns orchestration and domain contracts; the native implementation remains in its owning repository. The ownership validator explicitly rejects unsafe operations such as driver installation, device writes, kernel mutation and blocking calls on the real-time audio path.
+
+## 6. Specialist handoff boundary
 
 ivhs_handoff_make creates a typed, source-owned handoff envelope:
 
@@ -183,7 +207,7 @@ Blockers are immutable state transitions: adding or resolving one returns a new 
 
 ## 9. Unified facade
 
-Use selfhost/ivhs_orchestrator.rpr as the public entry point.
+Use selfhost/ivhs_orchestrator.rpr as the public entry point. A task plan now contains the task state, evidence ledger, improvement ledger and validated six-repository ownership plan.
 
 Main operations:
 
@@ -198,7 +222,9 @@ Main operations:
 | ivhs_plan_add_improvement(plan, record) | Add an evidence-backed proposal during IMPROVEMENT |
 | ivhs_plan_transition_improvement(plan, id, status) | Enforce the improvement state machine |
 | ivhs_handoff_make(...) | Produce a checked specialist dispatch envelope |
-| ivhs_plan_snapshot(plan) | Produce a compact task-state projection |
+| ivhs_plan_snapshot(plan) | Produce a compact task-state projection including repository scope |
+| ivhs_plan_repositories(plan) | Read the validated repository ownership plan |
+| ivhs_repo_action_allowed(repo, action) | Check whether an operation is owned and permitted at that repository boundary |
 
 The APIs return new arrays. Callers must replace their prior plan/ledger with the returned value; the kernel does not mutate hidden global state.
 
@@ -226,7 +252,8 @@ The added Reaper test module exercises:
 - evidence classes, duplicate IDs and measurement-method requirements;
 - improvement evidence references and legal/illegal transitions;
 - task phase gates, blockers and completion rules;
-- the integrated plan facade and specialist handoff validation.
+- the integrated plan facade and specialist handoff validation;
+- six-repository route resolution and repository ownership restrictions.
 
 Run against the current compatibility/reference runner:
 
