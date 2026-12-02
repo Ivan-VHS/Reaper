@@ -22,12 +22,16 @@ jobs:
     steps:
       - name: Request Copilot review for the exact current head
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.COPILOT_REVIEW_TOKEN }}
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "::error::Missing COPILOT_REVIEW_TOKEN. Configure this repository Actions secret with a fine-grained PAT owned by a Copilot Code Review-eligible account and grant Pull requests: write."
+            exit 1
+          fi
           current_head="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha')"
           if [[ "$current_head" != "$PR_HEAD_SHA" ]]; then
             echo "::notice::The PR head changed before review dispatch; the latest synchronize event will request the current review."
