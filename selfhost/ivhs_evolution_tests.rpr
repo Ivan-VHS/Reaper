@@ -15,7 +15,7 @@ assert(not agents["agent_record_valid"](42), "non-list profile record was accept
 assert(not router["route_request_valid"](42), "non-list task request was accepted")
 assert(not router["route_request_valid"](["ivhs.task-request.v1", 42, "reaper", []]), "non-text task identity was accepted")
 assert(not router["route_request_valid"](["ivhs.task-request.v1", "bad-flags", "reaper", "performance"]), "non-list routing flags were accepted")
-assert(not router["route_validate"](42)[0] == "OK", "non-list route was accepted")
+assert(router["route_validate"](42)[0] == "ERR", "non-list route was accepted")
 
 # 2. Deterministic profile routing, unique role IDs and governance closure.
 make request := ["ivhs.task-request.v1", "task-demo-001", "reaper", ["performance", "edge_cases", "cross_repo", "context"]]
@@ -117,7 +117,7 @@ import "ivhs_orchestrator.rpr" as orchestrator
 assert(orchestrator["ivhs_system_preflight"]()[0] == "OK", "orchestrator preflight failed")
 
 make integrated_request := ["ivhs.task-request.v1", "task-pytyliki-001", "pytyliki", ["performance", "runtime", "security"]]
-assert(not orchestrator["ivhs_handoff_validate"](42)[0] == "OK", "non-list handoff was accepted")
+assert(orchestrator["ivhs_handoff_validate"](42)[0] == "ERR", "non-list handoff was accepted")
 make integrated_new := orchestrator["ivhs_plan_new"](integrated_request)
 assert(integrated_new[0] == "OK", "orchestrator could not create task plan")
 make integrated_plan := integrated_new[1]
