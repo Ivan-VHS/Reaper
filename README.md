@@ -88,22 +88,9 @@ Discovery does not execute compilers or prove backend support. The registry is a
 - **Reaper Studio debugger:** statement breakpoints (F9), step/continue/stop, variable inspector and call stack.
 - **Native C17 track:** lexer, expression parser and owned AST, verified integer Canonical IR, checked constant folding, a limited AST-to-IR lowering slice, CLI bring-up and C tests.
 - **Self-hosting bootstrap — Stage 0 + partial Stage 1:** `selfhost/lexer.rpr` implements tokenization and `selfhost/parser.rpr` implements a Reaper-written Pratt expression parser with the real `::` flow operator, precedence, right-associative exponentiation, list literals, calls and indexing. Bootstrap assertions and Python/CTest tests cover both programs. The lexer still has an ASCII-identifier gap; the parser does not yet cover declarations, blocks or statement grammar and does not replace the reference frontend. See [the bootstrap plan](docs/SELF_HOSTING_BOOTSTRAP.md).
-- **MOST:** an exact Russian keyword-alias profile over REAPER 0.1. It reuses REAPER's grammar, parser, AST, standard operations and runtime; the Python reference executes a limited Russian subset, while the C17 lexer exposes canonical REAPER token spellings. No separate language engine is planned.
+- **МОСТ:** an exact Russian keyword-alias profile over REAPER 0.1. It reuses REAPER's grammar, parser, AST, standard operations and runtime; the Python reference executes a limited Russian subset, while the C17 lexer exposes canonical REAPER token spellings. No separate language engine is planned.
 
 The C implementation is not yet a full language interpreter. Full REAPER declarations/blocks, type checking, ownership analysis, native code generation and WASM are not complete. МОСТ adds no separate parser or intent-resolution layer. Python remains the compatibility reference until runtime and CLI parity is demonstrated.
-
-## Quantum Contour Syntax (QCS)
-
-Reaper provides an independent QCS 1.0 frontend for hardware-domain source files. It includes a position-aware lexer, recursive-descent frame/declaration parser, Pratt expressions, a JSON-serializable AST and a 65-domain registry. It does not alter the existing `.rpr` grammar or claim that hardware operations and invariants are executable/proven.
-
-```sh
-reaper-qcs check examples/qcs_irq.qcs
-reaper-qcs tokens examples/qcs_irq.qcs
-reaper-qcs ast examples/qcs_irq.qcs
-python -m reaper.qcs check examples/qcs_irq.qcs
-```
-
-The native C11 companion in Pytyliki provides frame-aware validation and AST inspection. See [QCS frontend specification](docs/QCS_FRONTEND.md).
 
 ## Runtime platform
 
@@ -237,8 +224,9 @@ M1 is analysis/proposal-only in every mode: it does not execute foreign code, ru
 - [Systems architecture matrix](docs/SYSTEMS_ARCHITECTURE_MATRIX.md)
 - [Systems ecosystem integration](docs/SYSTEMS_ECOSYSTEM_INTEGRATION.md)
 - [Systems-language matrix](reaper/systems_languages.json)
-- [MOST Russian keyword aliases](docs/MOST_LANGUAGE_SPEC.md)
+- [МОСТ Russian keyword aliases](docs/MOST_LANGUAGE_SPEC.md)
 - [66 rules for the Russian REAPER surface](docs/MOST_RUSSIAN_66_RULES.md)
+- [MOST 20×20 combinatorial matrix](docs/MOST_400_COMBINATORIAL_MATRIX.md)
 - [C migration plan](docs/C_MIGRATION.md)
 - [Examples](examples/) · [Tests](tests/) · [20-triad algebraic operator matrix](docs/ALGEBRAIC_OPERATOR_MATRIX.md) · [20-triad algebraic operator matrix](docs/ALGEBRAIC_OPERATOR_MATRIX.md)
 

@@ -13,10 +13,9 @@
 | Slice | Current state | Evidence / next gate |
 |---|---|---|
 | C17 build and native lexer | implemented | `src/lexer.c`, `tests/test_lexer.c` |
-| MOST lexical vocabulary | implemented | keyword/operator lexer tests; grammar is not implied |
-| Russian MOST keyword vocabulary | implemented in native lexer | src/lexer.c and tests/test_lexer.c; full declaration grammar is not implied |
-| Russian executable compatibility subset | implemented in Python reference runtime | reaper/lexer.py maps core Russian spellings to existing parser tokens; tests/test_language.py executes a function/loop/conditional sample |
-| Russian 66-rule design guidance | specified | docs/MOST_RUSSIAN_66_RULES.md; readability guidance only, not new language features |
+| REAPER lexical vocabulary | implemented | keyword/operator lexer tests; grammar is not implied |
+| Russian REAPER keyword aliases | implemented in Python reference | reaper/lexer.py maps 21 exact spellings to existing parser token kinds |
+| C17 Russian alias canonicalization | implemented lexical API | reaper_token_canonical_text() returns REAPER spelling while preserving original token text; tests/test_lexer.c |
 | Semantic IR data model | implemented | `include/reaper/ir.h` |
 | IR structural verifier | implemented | `src/ir.c`, `tests/test_ir.c` |
 | Bounded fixed-point optimizer driver | implemented | `reaper_ir_optimize_fixed_point`; verified pass loop, 64-iteration ceiling, convergence report and idempotence tests |\n| Native C17 evolution evidence gate | implemented | `src/evolution.c`, `include/reaper/evolution.h`, `tests/test_evolution.c`; fail-closed acceptance gates and human approval requirement |
@@ -86,6 +85,6 @@ ctest --test-dir build --output-on-failure
 Python remains a compatibility oracle until C17 semantic parity is demonstrated. This branch does not remove Python or claim full native interpreter parity.
 
 
-## MOST Russian frontend boundary
+## МОСТ: implementation boundary
 
-The native C17 lexer classifies the supported Russian REAPER aliases as keyword tokens and provides a canonical-spelling accessor; ordinary Russian names remain identifiers. The Python reference runtime executes a limited Russian compatibility subset by mapping basic keywords to existing REAPER parser token kinds. Both are REAPER implementations. No separate morphology resolver, synonym lookup, MOST AST, type system or backend is intended. The full REAPER declaration grammar, Unicode NFC validation, static type checking and native/WASM code generation remain separate REAPER milestones. The 66-rule readability mapping is in docs/MOST_RUSSIAN_66_RULES.md.
+МОСТ is an exact alias table over REAPER 0.1, not a new frontend. The Python reference executes the supported Russian subset through existing REAPER parser token kinds. The C17 lexer provides a canonical-token accessor for Russian spellings. No separate grammar, AST, runtime, morphology engine or synonym resolver is planned. The 66 rules are readability guidance only; see docs/MOST_LANGUAGE_SPEC.md and docs/MOST_RUSSIAN_66_RULES.md.
