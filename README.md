@@ -36,7 +36,7 @@ Toolchain checks are PATH-only: they do not run or install compilers. The matrix
 - **Metric standard library:** L1/L2/L-infinity norms, normalization, Euclidean/Manhattan/Chebyshev distances, cosine similarity, angles, projections and centroids, alongside quadratic forms and non-Euclidean models.
 - **CLI:** --lint, persistent line-oriented --repl, structured --json output and --profile execution metrics.
 - **Native C17 track:** lexer, expression parser and owned AST, verified integer Canonical IR, checked constant folding, a limited AST-to-IR lowering slice, CLI bring-up and C tests.
-- **Self-hosting bootstrap — Stage 0:** `selfhost/lexer.rpr` implements the initial tokenizer in Reaper source. The Python bootstrap runs it in CI and checks token values, source positions, string escapes and invalid-character reporting. This first slice currently handles ASCII identifiers only; it does not replace the reference lexer or constitute a self-hosting compiler yet. See [the bootstrap plan](docs/SELF_HOSTING_BOOTSTRAP.md).
+- **Self-hosting bootstrap — Stage 0 + partial Stage 1:** `selfhost/lexer.rpr` implements the initial tokenizer, while `selfhost/parser.rpr` adds a Reaper-written Pratt expression parser with operator precedence, right-associative exponentiation, grouping and source-located trailing-input errors. Both run under the Python bootstrap and are covered by unit tests and CTest. The lexer still has an ASCII-only identifier gap; the parser does not yet cover calls, indexing, declarations or statements, and neither stage replaces the reference frontend. See [the bootstrap plan](docs/SELF_HOSTING_BOOTSTRAP.md).
 - **MOST language track:** documented language vocabulary and staged implementation contract.
 
 The C implementation is not yet a full language interpreter. Full declarations/blocks, type checking, intent resolution, ownership analysis, native code generation and WASM are not complete. Python remains the compatibility reference until runtime and CLI parity is demonstrated.
@@ -111,7 +111,7 @@ Default runtime quotas include 1,000,000 execution steps, 256 nested calls, 100,
 
 ## CI and license
 
-GitHub Actions tests Python 3.10, 3.11 and 3.12, runs the unit suite (including the Reaper-written bootstrap lexer), checks an example and executes the flow example. The native C core has its own CMake/CTest coverage.
+GitHub Actions tests Python 3.10, 3.11 and 3.12, runs the unit suite (including the Reaper-written bootstrap lexer and partial Pratt parser), checks an example and executes the flow example. The native C core has its own CMake/CTest coverage.
 
 [Apache License 2.0](LICENSE).
 
