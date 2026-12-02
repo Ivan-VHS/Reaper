@@ -684,6 +684,7 @@
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
+    "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts.",
     "Versioned Repository OS ontology with evidence-backed KnowledgeIR and deterministic PlanIR, implemented as a sidecar to the language IR."
   ]
 }

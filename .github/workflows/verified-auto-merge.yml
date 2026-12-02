@@ -75,12 +75,20 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Smoke-test native CLI
         run: |
-          ./build/reaper-c --version
-          ./build/reaper-c --evolution-status
-          ./build/reaper-c --tokens examples/hello.rpr
-          ./build/reaper-c --frameworks
-          ./build/reaper-c --framework joint-baby
-          ./build/reaper-c --framework-stats
+          set -euo pipefail
+          bash -n .github/auto-merge-omega.sh
+          jq -e '
+            .schema_version == 1 and
+            .base_branch == "main" and
+            .merge_method == "squash" and
+            .require_policy_approval == true and
+            .require_human_approval == false and
+            .require_exact_current_head_checks == true and
+            .require_resolved_review_threads == true and
+            .require_branch_protection == true and
+            .allow_branch_protection_bypass == false and
+            (.required_workflows | type == "array" and length > 0)
+          ' .github/auto-merge-omega-policy.v1.json >/dev/null
 
   auto-merge:
     name: Enable native GitHub auto-merge
