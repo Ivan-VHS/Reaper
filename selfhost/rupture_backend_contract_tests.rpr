@@ -20,10 +20,10 @@ assert(rupture["rupture_operator_kind"]("::") == "RUP_CORE_PIPELINE", "core pipe
 assert(rupture["rupture_operator_kind"]("~>") == "RUP_QUEUED_EDGE", "queued edge lookup failed")
 assert(rupture["rupture_operator_kind"]("~") == "RUP_MODULATE", "single tilde must remain distinct")
 
-assert(rupture["rupture_type_descriptor"]("i64")[3] == "existing-core-type", "i64 must keep core status")
+assert(rupture["rupture_type_descriptor"]("i64")[3] == "core", "i64 must keep core status")
 assert(rupture["rupture_type_descriptor"]("q9")[3] == "descriptor-required", "q9 must not be treated as an implemented fixed-point type")
-assert(rupture["rupture_type_descriptor"]("f166")[3] == "format-descriptor-required", "f166 must require a floating format")
-assert(rupture["rupture_type_descriptor"]("u1024102410241024")[3] == "width-text-limit-exceeded", "oversized width must remain unresolved")
+assert(rupture["rupture_type_descriptor"]("f166")[3] == "format-required", "f166 must require a floating format")
+assert(rupture["rupture_type_descriptor"]("u1024102410241024")[3] == "width-text-limit", "oversized width must remain unresolved")
 assert(rupture["rupture_type_descriptor"]("i777") == nothing, "unknown width must not be silently coerced")
 
 assert(rupture["rupture_math_namespace_known"]("Euclide"), "source spelling Euclide must be preserved")
@@ -76,10 +76,11 @@ assert(not rupture["rupture_assembly_manifest_valid"](broken_manifest), "unknown
 
 make span := ["RUPTURE_SPAN_V1", "sample.rrpt", 0, 4, 0, 4, 1, 1, 1, 5]
 make invalid_span := ["RUPTURE_SPAN_V1", "sample.rrpt", 4, 2, 4, 2, 1, 5, 1, 3]
-assert(rupture["rupture_span_valid"](span, 4, 4), "valid half-open span must pass")assert(not rupture["rupture_span_valid"](invalid_span, 4, 4), "reversed span must fail")
+assert(rupture["rupture_span_valid"](span, 4, 4), "valid half-open span must pass")
+assert(not rupture["rupture_span_valid"](invalid_span, 4, 4), "reversed span must fail")
 
 assert(rupture["rupture_lowering_policy"]("type-slot") == "metadata-only", "type-slot must not emit an opcode")
 assert(rupture["rupture_lowering_policy"]("assembly-declaration") == "manifest-only", "assembly must lower to manifest")
 assert(rupture["rupture_lowering_policy"]("unknown-node") == nothing, "unknown AST node must not be lowered")
 
-emit "REARER RUPTURE_REGISTRY_CONTRACT_OK"
+emit "REAPER_RUPTURE_REGISTRY_CONTRACT_OK"
