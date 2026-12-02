@@ -12,7 +12,8 @@ Reaper — язык выражений с явным потоком данных
 | Область | Текущая граница |
 |---|---|
 | Python runtime | lexer, parser, интерпретатор, CLI, REPL, модули, closures, quotas, audit |
-| Reaper Studio | Основа Windows IDE: дерево проекта, подсветка синтаксиса, номера строк, поиск, проверка/запуск, отладчик, точки останова, переменные и стек; LSP и Git-панели пока в плане |
+| NOO TAH | мост к Node.js: исполнение через официальный Node (V8/libuv), ESM/CJS, npm, syntax check, inspector |
+| Reaper Studio | Windows editor: check/run/debug, breakpoints, variables, call stack |
 | Native C17 | lexer, expression parser, owned AST, checked IR, limited lowering |
 | МОСТ | 54 точных алиаса: 21 исполняемый в reference subset, 33 зарезервированы |
 | QCS 1.0 | отдельный hardware-domain parser и JSON AST; без управления hardware |
@@ -26,7 +27,9 @@ Reaper — язык выражений с явным потоком данных
 
 Запуск: `python -m reaper examples/flow.rpr` · Проверка: `python -m reaper --check examples/flow.rpr` · VM: `python -m reaper --engine vm examples/flow.rpr` · REPL: `python -m reaper --repl` · Продукты: `python -m reaper --products` · Dropaul: `python -m reaper --product-info Dropaul` · Тесты: `python -m unittest discover -s tests -v`.
 
-Studio: `python reaper_desktop.py` (Windows). Native: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`, затем build и CTest.
+NOO TAH интегрирует официальный кроссплатформенный Node.js: V8, libuv, системные API, ESM/CommonJS, streams, workers, child processes, npm/npx, N-API и Inspector. В Reaper Studio добавлены запуск, проверка и остановка JavaScript, а также диагностика runtime. Команды: `reaper-noo-tah doctor`, `reaper-noo-tah run app.mjs`, `reaper-noo-tah npm run build`. См. [архитектуру NOO TAH](docs/NOO_TAH.md).
+
+Studio: `python reaper_desktop.py` (Windows). Native: CMake configure → build → CTest.
 
 ```reaper
 craft double(value) { yield value * 2 }

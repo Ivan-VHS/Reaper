@@ -11,10 +11,11 @@ import re
 import threading
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
-from tkinter.scrolledtext import ScrolledText
-from typing import Any
+import threading
+import subprocess
+from tkinter import filedialog, messagebox, ttk
 
+from reaper.noo_tah import Runtime as NooTahRuntime
 from reaper.embedded import (
     EmbeddedError,
     build_project as embedded_build_project,
@@ -54,23 +55,34 @@ class ReaperStudio(tk.Tk):
         self.debugger: RuntimeDebugger | None = None
         self._debug_wait = False
         self._debug_signal = tk.BooleanVar(value=False)
-        self._run_queue: queue.Queue[tuple[str, object]] = queue.Queue()
-        self._running = False
-        self._closing = False
-        self._dirty = False
-        self._highlight_job: str | None = None
+        self._node_process: subprocess.Popen[str] | None = None
 
         self._configure_styles()
         self._build_menu()
-        self._build_toolbar()
-        self._build_workspace()
-        self._build_statusbar()
-        self._motion = MotionController(self)
-        self._motion.fade_in()
-        self._bind_shortcuts()
-        self._insert_starter()
-        self.after(50, self._drain_run_queue)
-        self.protocol("WM_DELETE_WINDOW", self._on_close)
+        toolbar = ttk.Frame(self, padding=(10, 8))
+        toolbar.pack(fill="x")
+        file_actions = ttk.Frame(toolbar)
+        file_actions.pack(fill="x")
+        run_actions = ttk.Frame(toolbar)
+        run_actions.pack(fill="x", pady=(6, 0))
+        ttk.Button(file_actions, text="Открыть", command=self.open_file).pack(side="left")
+        ttk.Button(file_actions, text="Сохранить", command=self.save_file).pack(side="left", padx=4)
+        self.file_label = tk.StringVar(value="Untitled.reaper")
+        ttk.Label(file_actions, textvariable=self.file_label, style="Muted.TLabel").pack(side="right")
+        self.theme_button = ttk.Button(file_actions, text="Тёмная тема", command=self.toggle_ui_theme)
+        self.theme_button.pack(side="right", padx=(8, 10))
+        ttk.Separator(run_actions, orient="vertical").pack(side="left", fill="y", padx=8)
+        ttk.Button(run_actions, text="Проверить", command=self.check_source).pack(side="left")
+        ttk.Button(run_actions, text="Выполнить", command=self.run_source, style="Primary.TButton").pack(side="left", padx=4)
+        ttk.Button(run_actions, text="Отладка", command=self.debug_source).pack(side="left")
+        ttk.Button(run_actions, text="Точка останова", command=self.toggle_breakpoint).pack(side="left", padx=4)
+        ttk.Button(run_actions, text="Продолжить", command=self.continue_debug).pack(side="left")
+        ttk.Button(run_actions, text="Шаг", command=self.step_debug).pack(side="left", padx=4)
+        ttk.Button(run_actions, text="Остановить", command=self.stop_debug, style="Danger.TButton").pack(side="left")
+        ttk.Button(run_actions, text="JS Run", command=self.run_node_source).pack(side="left", padx=(8, 2))
+        ttk.Button(run_actions, text="JS Check", command=self.check_node_source).pack(side="left")
+        ttk.Button(run_actions, text="JS Stop", command=self.stop_node_source, style="Danger.TButton").pack(side="left", padx=2)
+        ttk.Button(run_actions, text="Очистить вывод", command=self.clear_output).pack(side="left", padx=4)
 
     def _configure_styles(self) -> None:
         style = ttk.Style(self)
@@ -255,13 +267,39 @@ class ReaperStudio(tk.Tk):
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
 
-    def _insert_starter(self) -> None:
-        self.editor.insert("1.0", STARTER)
-        self.editor.edit_modified(False)
-        self._dirty = False
-        self._refresh_title()
-        self._schedule_highlight()
-        self._redraw_line_numbers()
+    def _build_menu(self) -> None:
+        menu = tk.Menu(self)
+        file_menu = tk.Menu(menu, tearoff=False)
+        file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
+        file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
+        file_menu.add_command(label="Сохранить", command=self.save_file, accelerator="Ctrl+S")
+        file_menu.add_separator()
+        file_menu.add_command(label="Выход", command=self.destroy)
+        menu.add_cascade(label="Файл", menu=file_menu)
+        run_menu = tk.Menu(menu, tearoff=False)
+        run_menu.add_command(label="Проверить исходный код", command=self.check_source, accelerator="Shift+F5")
+        run_menu.add_command(label="Запустить программу", command=self.run_source, accelerator="F5")
+        run_menu.add_command(label="Очистить вывод", command=self.clear_output)
+        node_menu = tk.Menu(menu, tearoff=False)
+        node_menu.add_command(label="Run JavaScript (NOO TAH)", command=self.run_node_source)
+        node_menu.add_command(label="Check JavaScript", command=self.check_node_source)
+        node_menu.add_command(label="Node.js Runtime Diagnostics", command=self.noo_tah_doctor)
+        node_menu.add_command(label="Stop Node.js Process", command=self.stop_node_source)
+        menu.add_cascade(label="NOO TAH / Node.js", menu=node_menu)
+        menu.add_cascade(label="Выполнение", menu=run_menu)
+        embedded_menu = tk.Menu(menu, tearoff=False)
+        embedded_menu.add_command(label="Создать проект встроенной C…", command=self.embedded_new_project)
+        embedded_menu.add_command(label="Проверить профиль микроконтроллера…", command=self.embedded_inspect_project)
+        embedded_menu.add_command(label="Собрать прошивку…", command=self.embedded_build)
+        menu.add_cascade(label="Встроенная C", menu=embedded_menu)
+        view_menu = tk.Menu(menu, tearoff=False)
+        for mode, label in (("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная")):
+            view_menu.add_radiobutton(
+                label=label, variable=self._theme_mode, value=mode,
+                command=self.apply_visual_theme,
+            )
+        menu.add_cascade(label="Вид", menu=view_menu)
+        self.configure(menu=menu)
 
     def apply_visual_theme(self) -> None:
         mode = self._theme_mode.get()
@@ -423,7 +461,51 @@ class ReaperStudio(tk.Tk):
         self.output.delete("1.0", "end")
         self.output.configure(state="disabled")
 
+    def new_file(self) -> None:
+        self.current_file = None
+        self.file_label.set("Untitled.reaper")
+        self.editor.delete("1.0", "end")
+        self.status.set("Создан новый файл исходного кода")
+
+    def open_file(self) -> None:
+        filename = filedialog.askopenfilename(
+            parent=self, filetypes=[("Reaper / JavaScript", "*.rpr *.js *.mjs *.cjs"), ("Reaper", "*.rpr"), ("JavaScript", "*.js *.mjs *.cjs"), ("Все файлы", "*.*")]
+        )
+        if not filename:
+            return
+        try:
+            content = Path(filename).read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as error:
+            messagebox.showerror("Не удалось открыть файл", str(error), parent=self)
+            return
+        self.current_file = Path(filename)
+        self.file_label.set(self.current_file.name)
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", content)
+        self.status.set(f"Открыт файл: {self.current_file}")
+
+    def save_file(self) -> None:
+        if self.current_file is None:
+            filename = filedialog.asksaveasfilename(
+                parent=self, defaultextension=".rpr",
+                filetypes=[("Reaper source", "*.rpr"), ("All files", "*.*")]
+            )
+            if not filename:
+                return
+            self.current_file = Path(filename)
+            self.file_label.set(self.current_file.name)
+        try:
+            self.current_file.write_text(self.editor.get("1.0", "end-1c"), encoding="utf-8")
+        except OSError as error:
+            messagebox.showerror("Не удалось сохранить файл", str(error), parent=self)
+            return
+        self.status.set(f"Сохранён файл: {self.current_file}")
+
     def check_source(self) -> None:
+        if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
+            self.check_node_source()
+            return
+        source = self.editor.get("1.0", "end-1c")
         try:
             parse(self._source(), self._source_name())
         except ReaperError as error:
@@ -549,9 +631,12 @@ class ReaperStudio(tk.Tk):
     def debug_source(self) -> None:
         self._run_with_debugger(first_step=True)
 
-    def find_text(self) -> None:
-        needle = simpledialog.askstring("Найти", "Текст для поиска:", parent=self)
-        if not needle:
+    def run_source(self) -> None:
+        if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
+            self.run_node_source()
+            return
+        if self.breakpoints:
+            self._run_with_debugger()
             return
         self.editor.tag_remove("sel", "1.0", "end")
         start = self.editor.index("insert")
@@ -693,6 +778,90 @@ class ReaperStudio(tk.Tk):
             self.stop_debug()
         self._closing = True
         self.destroy()
+
+
+    def _node_file(self) -> Path | None:
+        if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
+            return self.current_file
+        filename = filedialog.askopenfilename(
+            parent=self, filetypes=[("JavaScript", "*.js *.mjs *.cjs"), ("All files", "*.*")]
+        )
+        return Path(filename) if filename else None
+
+    def check_node_source(self) -> None:
+        file = self._node_file()
+        if file is None:
+            return
+        try:
+            runtime = NooTahRuntime.discover()
+            result = runtime.command(["--check", str(file)], cwd=file.parent)
+        except (RuntimeError, OSError) as error:
+            self._append_output(f"NOO TAH: {error}")
+            self.status.set("Node.js runtime unavailable")
+            return
+        if result.stdout:
+            self._append_output(result.stdout.rstrip())
+        if result.stderr:
+            self._append_output(result.stderr.rstrip())
+        self._append_output("NOO TAH CHECK: passed" if result.returncode == 0 else f"NOO TAH CHECK: failed ({result.returncode})")
+        self.status.set("JavaScript syntax check passed" if result.returncode == 0 else "JavaScript syntax check failed")
+
+    def run_node_source(self) -> None:
+        file = self._node_file()
+        if file is None:
+            return
+        if getattr(self, "_node_process", None) and self._node_process.poll() is None:
+            messagebox.showwarning("NOO TAH", "A Node.js process is already running. Stop it first.", parent=self)
+            return
+        try:
+            runtime = NooTahRuntime.discover()
+            process = subprocess.Popen(
+                [runtime.node, str(file)], cwd=str(file.parent),
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", errors="replace", bufsize=1,
+            )
+        except (RuntimeError, OSError) as error:
+            self._append_output(f"NOO TAH: {error}")
+            self.status.set("Node.js process could not start")
+            return
+        self._node_process = process
+        self.status.set(f"NOO TAH running: {file.name}")
+        self._append_output(f"NOO TAH START: {file}")
+        def pump() -> None:
+            assert process.stdout is not None
+            for line in process.stdout:
+                self.after(0, self._append_output, line.rstrip("\r\n"))
+            code = process.wait()
+            self.after(0, self._node_finished, process, code)
+        threading.Thread(target=pump, name="noo-tah-process", daemon=True).start()
+
+    def _node_finished(self, process: subprocess.Popen[str], code: int) -> None:
+        if self._node_process is process:
+            self._node_process = None
+        self._append_output(f"NOO TAH EXIT: {code}")
+        self.status.set(f"Node.js process exited ({code})")
+
+    def stop_node_source(self) -> None:
+        process = getattr(self, "_node_process", None)
+        if process is None or process.poll() is not None:
+            self.status.set("No active NOO TAH process")
+            return
+        process.terminate()
+        self._append_output("NOO TAH: termination requested")
+        self.status.set("Stopping Node.js process")
+
+    def noo_tah_doctor(self) -> None:
+        def worker() -> None:
+            try:
+                runtime = NooTahRuntime.discover()
+                report = runtime.doctor()
+                import json
+                self.after(0, self._append_output, json.dumps(report, indent=2))
+                self.after(0, self.status.set, "NOO TAH runtime diagnostics completed")
+            except Exception as error:
+                self.after(0, self._append_output, f"NOO TAH DOCTOR: {error}")
+                self.after(0, self.status.set, "NOO TAH diagnostics failed")
+        threading.Thread(target=worker, name="noo-tah-doctor", daemon=True).start()
 
 
 def main() -> int:
