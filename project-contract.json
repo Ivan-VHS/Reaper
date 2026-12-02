@@ -556,6 +556,19 @@
         "tests/test_self_hosting.py",
         "docs/RFS_01_BLOCKPULSE_ARCHITECTURE.md"
       ]
+    },
+    {
+      "id": "intelligence.neural-contract-system.v1",
+      "status": "partial",
+      "summary": "Versioned Reaper-source policy contracts cover model identity, typed data ports, inference admission, supervised learning, peer/federation policy, bounded resources, provenance and cognitive output constraints. They run as reference-runtime policy checks only; model artifact loading, neural inference/training engines, network transport and native C17 parity are not implemented.",
+      "evidence": [
+        "schemas/neural-contract.v1.schema.json",
+        "examples/neural/neural-contract.v1.json",
+        "stdlib/neural_contract.rpr",
+        "examples/neural_contract_system.rpr",
+        "docs/NEURAL_CONTRACT_SYSTEM.md",
+        "tools/validate_neural_contract.mjs"
+      ]
     }
   ],
   "interfaces": [
@@ -635,6 +648,17 @@
         "docs/RFS_01_BLOCKPULSE_ARCHITECTURE.md",
         "selfhost/rfs01_conformance.rpr"
       ]
+    },
+    {
+      "id": "reaper.neural-contract.v1",
+      "format": "JSON Schema 2020-12 manifest plus fixed-layout Reaper policy record",
+      "direction": "provides",
+      "status": "implemented",
+      "evidence": [
+        "schemas/neural-contract.v1.schema.json",
+        "stdlib/neural_contract.rpr",
+        "docs/NEURAL_CONTRACT_SYSTEM.md"
+      ]
     }
   ],
   "integrations": [
@@ -705,8 +729,9 @@
     "The arena-slot API limits tracked reference-runtime allocations and rejects escaped region allocations; it is not a zero-allocation host arena.",
     "Ephemeral comparison overwrites only its owned mutable working buffers and cannot erase caller-owned or immutable copies.",
     "Contract graph, lease, local-only and rollback checks are runtime preflight functions until the native compiler gains compile-time evaluation, type-level leases and effect-checked module headers.",
-    "SEAM checkpoint checks are structural and do not authenticate snapshot origin or storage integrity; effect preflight consumes caller-supplied grant declarations and does not enforce host authorization or perform host effects.",
-    "RFS-01 BlockPulse is a deterministic local data model. Gate salvage keys are structural tuples, not authentication credentials; mesh integrity and signal coherence are model metrics, not cryptographic or hardware proofs; telemetry descriptors are returned as data and are not transmitted."
+    "The Neural Contract System is a policy and contract layer; it does not load model artifacts, perform inference, train weights, open network connections or authenticate peers by itself.",
+    "Online learning is denied; offline/federated training requires declared datasets, host-verified consent and explicit operator approval.",
+    "Model updates are manual-only and require a trusted signature, operator approval and verified rollback target; these checks are admission policy, not artifact activation."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -716,7 +741,6 @@
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
-    "SEAM state, contract, bridge, effect and bounded event-folding helpers in stdlib/seam.rpr.",
-    "RFS-01 BlockPulse node/link/mesh constructors, pressure and phase transitions, signal filtering, root-preserving synchronization and bounded tension balancing in stdlib/rfs01.rpr."
+    "Versioned Neural Contract System v1 schemas and Reaper-source policy records; host model adapters, Duck runtime enforcement and Pytyliki accelerator evidence remain separate opt-in integrations."
   ]
 }

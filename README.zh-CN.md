@@ -13,13 +13,14 @@
 
 ## 项目用途与范围
 
-- Reaper 源语言、词法/语法分析器、参考运行时和诊断，包括 Scenario Flow v1、SEAM Core v1 与 RFS-01 BlockPulse 模型（仅参考运行时；尚未声明原生实现对等）。
+- Reaper 源语言、词法/语法分析器、参考运行时和诊断。
+- Neural Contract System v1：版本化模型、数据端口、推理准入、受控学习、联邦、安全、来源和输出行为契约。参考策略模型已实现；不宣称已实现神经网络执行/训练或 C17 原生一致性。
 - CLI、REPL、Windows Studio 基础、LSP 与 DAP 服务。
 - 实验性 C17 原生实现；当前尚未与参考运行时功能对等。
 - NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时。
 - Jora 项目脚手架和能力组合；目录中的应用包仍是规范，不是可安装的编辑器。
 
-## 语言示例
+文档：[Neural Contract System](docs/NEURAL_CONTRACT_SYSTEM.md) · [功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Jora 工厂](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md)。
 
 `.rpr` 语言采用 flow-first 表达式和 `::` 运算符：左侧值作为第一个参数传递给右侧函数。
 
