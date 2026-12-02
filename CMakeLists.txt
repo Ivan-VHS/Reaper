@@ -57,6 +57,7 @@ target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_D
 
 reaper_add_source_module(reaper_data_objects
     src/harw.c
+    src/harw_value.c
 )
 
 reaper_add_source_module(reaper_language_services_objects
@@ -238,6 +239,9 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-harw-tests PRIVATE reaper_core)
  add_test(NAME native-harw-stream COMMAND reaper-harw-tests)
  add_test(NAME native-harw-example COMMAND reaper-harw verify ${CMAKE_CURRENT_SOURCE_DIR}/examples/cpu_telemetry.harw)
+ add_executable(reaper-harw-value-tests tests/test_harw_value.c)
+ target_link_libraries(reaper-harw-value-tests PRIVATE reaper_core)
+ add_test(NAME native-harw-values COMMAND reaper-harw-value-tests)
  add_executable(reaper-optimizer-tests tests/test_optimizer.c)
  target_link_libraries(reaper-optimizer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-optimizer-tests)
