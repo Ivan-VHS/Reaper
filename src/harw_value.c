@@ -1648,6 +1648,247 @@ cleanup:
     return success;
 }
 
+static int schema_find_field(const ReaperHarwSchema *schema,
+                             const char *name, size_t name_length)
+{
+    for (size_t i = 0u; i < schema->field_count; ++i) {
+        const ReaperHarwSchemaField *field = &schema->fields[i];
+        if (field->name_length == name_length &&
+            (name_length == 0u ||
+             memcmp(field->name, name, name_length) == 0)) return (int)i;
+    }
+    return -1;
+}
+
+int reaper_harw_schema_init(ReaperHarwSchema *schema, const char *id,
+                            size_t id_length, uint32_t version,
+                            uint32_t context_epoch, int allow_unknown_fields,
+                            ReaperHarwValueError *error)
+{
+    if (schema == NULL) {
+        dictionary_error(error, "HARW schema storage is required");
+        return 0;
+    }
+    memset(schema, 0, sizeof *schema);
+    if (id == NULL || !ref_token_valid(id, id_length) || version == 0u) {
+        dictionary_error(error, "HARW schema requires a valid ID and positive version");
+        return 0;
+    }
+    schema->id = copy_bytes(id, id_length);
+    if (schema->id == NULL) {
+        dictionary_error(error, "out of memory while copying HARW schema ID");
+        return 0;
+    }
+    schema->id_length = id_length;
+    schema->version = version;
+    schema->context_epoch = context_epoch;
+    schema->allow_unknown_fields = allow_unknown_fields != 0;
+    return 1;
+}
+
+void reaper_harw_schema_free(ReaperHarwSchema *schema)
+{
+    if (schema == NULL) return;
+    free(schema->id);
+    for (size_t i = 0u; i < schema->field_count; ++i) {
+        free(schema->fields[i].name);
+        free(schema->fields[i].typed_name);
+    }
+    free(schema->fields);
+    memset(schema, 0, sizeof *schema);
+}
+
+int reaper_harw_schema_add_field(ReaperHarwSchema *schema,
+                                 const char *name, size_t name_length,
+                                 ReaperHarwValueKind kind,
+                                 const char *typed_name,
+                                 size_t typed_name_length, int required,
+                                 ReaperHarwValueError *error)
+{
+    if (schema == NULL || schema->id == NULL || name == NULL ||
+        name_length == 0u ||
+        !utf8_value_text_valid((const unsigned char *)name, name_length) ||
+        kind <= REAPER_HARW_VALUE_INVALID ||
+        kind >= REAPER_HARW_VALUE_DICTIONARY_REF) {
+        dictionary_error(error, "HARW schema field definition is invalid");
+        return 0;
+    }
+    if (kind == REAPER_HARW_VALUE_TYPED) {
+        if (typed_name == NULL ||
+            !type_name_valid((const unsigned char *)typed_name,
+                             typed_name_length)) {
+            dictionary_error(error, "typed schema fields require a supported typed constructor");
+            return 0;
+        }
+    } else if (typed_name != NULL || typed_name_length != 0u) {
+        dictionary_error(error, "typed constructor name is only valid for typed fields");
+        return 0;
+    }
+    if (schema->field_count >= REAPER_HARW_VALUE_MAX_OBJECT_FIELDS) {
+        dictionary_error(error, "HARW schema exceeds the 512-field limit");
+        return 0;
+    }
+    if (schema_find_field(schema, name, name_length) >= 0) {
+        dictionary_error(error, "HARW schema contains a duplicate field name");
+        return 0;
+    }
+
+    if (schema->field_count == schema->field_capacity) {
+        size_t next = schema->field_capacity == 0u
+            ? 16u : schema->field_capacity * 2u;
+        if (next < schema->field_capacity ||
+            next > REAPER_HARW_VALUE_MAX_OBJECT_FIELDS)
+            next = REAPER_HARW_VALUE_MAX_OBJECT_FIELDS;
+        if (next <= schema->field_capacity ||
+            next > SIZE_MAX / sizeof *schema->fields) {
+            dictionary_error(error, "HARW schema allocation overflow");
+            return 0;
+        }
+        ReaperHarwSchemaField *fields =
+            (ReaperHarwSchemaField *)realloc(
+                schema->fields, next * sizeof *fields);
+        if (fields == NULL) {
+            dictionary_error(error, "out of memory while growing HARW schema");
+            return 0;
+        }
+        schema->fields = fields;
+        schema->field_capacity = next;
+    }
+
+    char *name_copy = copy_bytes(name, name_length);
+    char *typed_copy = typed_name == NULL
+        ? NULL : copy_bytes(typed_name, typed_name_length);
+    if (name_copy == NULL ||
+        (typed_name != NULL && typed_copy == NULL)) {
+        free(name_copy);
+        free(typed_copy);
+        dictionary_error(error, "out of memory while copying HARW schema field");
+        return 0;
+    }
+    schema->fields[schema->field_count++] = (ReaperHarwSchemaField) {
+        .name = name_copy,
+        .name_length = name_length,
+        .kind = kind,
+        .typed_name = typed_copy,
+        .typed_name_length = typed_name_length,
+        .required = required != 0
+    };
+    return 1;
+}
+
+int reaper_harw_schema_validate(const ReaperHarwValue *value,
+                                const ReaperHarwSchema *schema,
+                                ReaperHarwValueError *error)
+{
+    if (error != NULL) memset(error, 0, sizeof *error);
+    if (value == NULL || schema == NULL || schema->id == NULL ||
+        !validate_tree(value) ||
+        value->nodes[value->root].kind != REAPER_HARW_VALUE_OBJECT) {
+        dictionary_error(error, "HARW schema validation requires a valid object value and schema");
+        return 0;
+    }
+
+    const ReaperHarwValueNode *object = &value->nodes[value->root];
+    for (size_t i = 0u; i < schema->field_count; ++i) {
+        const ReaperHarwSchemaField *definition = &schema->fields[i];
+        uint32_t child = object->first_child;
+        const ReaperHarwValueNode *found = NULL;
+        for (uint32_t j = 0u; j < object->child_count; ++j) {
+            const ReaperHarwValueNode *candidate = &value->nodes[child];
+            if (candidate->key_is_dictionary_ref == 0 &&
+                candidate->key_length == definition->name_length &&
+                memcmp(candidate->key, definition->name,
+                       definition->name_length) == 0) {
+                found = candidate;
+                break;
+            }
+            child = candidate->next_sibling;
+        }
+        if (found == NULL) {
+            if (definition->required) {
+                dictionary_error(error, "HARW object is missing a required schema field");
+                return 0;
+            }
+            continue;
+        }
+        if (found->kind != definition->kind) {
+            dictionary_error(error, "HARW field kind does not match its schema");
+            return 0;
+        }
+        if (definition->kind == REAPER_HARW_VALUE_TYPED &&
+            (found->text_length != definition->typed_name_length ||
+             memcmp(found->text, definition->typed_name,
+                    definition->typed_name_length) != 0)) {
+            dictionary_error(error, "HARW typed constructor does not match its schema");
+            return 0;
+        }
+    }
+
+    if (!schema->allow_unknown_fields) {
+        uint32_t child = object->first_child;
+        for (uint32_t i = 0u; i < object->child_count; ++i) {
+            const ReaperHarwValueNode *field = &value->nodes[child];
+            if (field->key_is_dictionary_ref != 0 ||
+                schema_find_field(schema, field->key,
+                                  field->key_length) < 0) {
+                dictionary_error(error, "HARW object contains a field not declared by its schema");
+                return 0;
+            }
+            child = field->next_sibling;
+        }
+    }
+    return 1;
+}
+
+int reaper_harw_schema_can_evolve(const ReaperHarwSchema *previous,
+                                  const ReaperHarwSchema *next,
+                                  ReaperHarwValueError *error)
+{
+    if (error != NULL) memset(error, 0, sizeof *error);
+    if (previous == NULL || next == NULL ||
+        previous->id == NULL || next->id == NULL ||
+        previous->id_length != next->id_length ||
+        memcmp(previous->id, next->id, previous->id_length) != 0 ||
+        next->version <= previous->version ||
+        next->context_epoch < previous->context_epoch ||
+        (previous->allow_unknown_fields &&
+         !next->allow_unknown_fields)) {
+        dictionary_error(error, "HARW schema change is not a compatible version advance");
+        return 0;
+    }
+
+    for (size_t i = 0u; i < previous->field_count; ++i) {
+        const ReaperHarwSchemaField *old_field = &previous->fields[i];
+        const int next_index = schema_find_field(
+            next, old_field->name, old_field->name_length);
+        if (next_index < 0) {
+            dictionary_error(error, "HARW additive evolution cannot remove existing fields");
+            return 0;
+        }
+        const ReaperHarwSchemaField *new_field = &next->fields[next_index];
+        if (old_field->kind != new_field->kind ||
+            old_field->required != new_field->required ||
+            old_field->typed_name_length != new_field->typed_name_length ||
+            (old_field->typed_name_length != 0u &&
+             memcmp(old_field->typed_name, new_field->typed_name,
+                    old_field->typed_name_length) != 0)) {
+            dictionary_error(error, "HARW additive evolution cannot change field type or requiredness");
+            return 0;
+        }
+    }
+
+    for (size_t i = 0u; i < next->field_count; ++i) {
+        const ReaperHarwSchemaField *new_field = &next->fields[i];
+        if (schema_find_field(previous, new_field->name,
+                              new_field->name_length) < 0 &&
+            new_field->required) {
+            dictionary_error(error, "new HARW schema fields must be optional for additive evolution");
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int value_is_json_compatible(const ReaperHarwValue *value,
                                     uint32_t index, unsigned depth)
 {
