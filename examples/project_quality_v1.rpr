@@ -1,0 +1,161 @@
+# Duck OS project quality policy v1.
+# Reaper reference-policy layer only. It does not claim kernel enforcement.
+# The C17/C11 cores validate implementation-specific numerical boundaries;
+# this module defines the shared human-facing and product-facing policy.
+
+export craft quality_catalogue() {
+    yield [
+        ["specialization", "Специализация", [
+            "Профилизация", "Профильная направленность", "Профессиональная специализация",
+            "Предметная специализация", "Отраслевая специализация", "Профессиональное профилирование",
+            "Узкопрофильная ориентация", "Экспертная направленность", "Функциональная специализация",
+            "Тематическая специализация", "Профильная дифференциация", "Предметная концентрация",
+            "Профессиональная профилизация", "Специализированная направленность",
+            "Компетентностная специализация", "Отраслевое профилирование", "Целевая специализация",
+            "Углублённая профильная подготовка", "Экспертная специализация", "Системная профилизация"
+        ]],
+        ["tactfulness", "Тактичность", [
+            "Деликатность", "Дипломатичность", "Корректность", "Учтивость", "Вежливость",
+            "Обходительность", "Предупредительность", "Сдержанность", "Чуткость", "Уважительность",
+            "Этичность", "Тактичное поведение", "Корректность взаимодействия", "Деликатность общения",
+            "Чувство меры", "Коммуникативная гибкость", "Доброжелательность", "Ненавязчивость",
+            "Внимательность к собеседнику", "Культура взаимодействия"
+        ]],
+        ["formula_technicality", "Техничность формул и расчётов", [
+            "Математическая строгость формул и расчётов", "Вычислительная точность",
+            "Формальная корректность математических выражений", "Расчётная обоснованность",
+            "Алгоритмическая определённость", "Математическая выверенность",
+            "Точность вычислительных операций", "Строгость математического аппарата",
+            "Корректность расчётных зависимостей", "Формальная непротиворечивость",
+            "Вычислительная надёжность", "Однозначность математической формализации",
+            "Аналитическая точность", "Размерная согласованность формул", "Воспроизводимость расчётов",
+            "Корректность вычислительных процедур", "Точность математического моделирования",
+            "Методологическая строгость вычислений", "Проверяемость математических выражений",
+            "Согласованность формул и расчётных моделей"
+        ]],
+        ["naming", "Нейминг", [
+            "Разработка названий", "Создание названий", "Формирование брендов", "Бренд-нейминг",
+            "Создание брендовых имён", "Разработка фирменных наименований", "Проектирование названий",
+            "Генерация названий", "Брендовая номинация", "Коммерческая номинация",
+            "Разработка товарных знаков", "Формирование бренд-идентичности",
+            "Создание вербальной идентичности", "Лингвистическое проектирование бренда",
+            "Марочная номинация", "Разработка корпоративных имён", "Концептуализация названия",
+            "Формирование имиджевого имени", "Создание рыночного наименования", "Стратегический нейминг"
+        ]],
+        ["marketing", "Маркетинг", [
+            "Продвижение", "Рыночное позиционирование", "Коммерческое продвижение", "Бренд-менеджмент",
+            "Рыночная коммуникация", "Рекламная деятельность", "Марочная стратегия", "Коммерческая стратегия",
+            "Рыночное развитие", "Продвижение продукции", "Управление спросом", "Продвижение бренда",
+            "Маркетинговое управление", "Рыночная аналитика", "Стратегическое продвижение",
+            "Коммуникационный менеджмент", "Клиентское взаимодействие", "Формирование спроса",
+            "Рыночная дифференциация", "Комплекс маркетинговых мероприятий"
+        ]],
+        ["recognition", "Узнаваемость", [
+            "Известность", "Распознаваемость", "Идентифицируемость", "Узнаваемость бренда",
+            "Брендовая заметность", "Рыночная известность", "Потребительская узнаваемость",
+            "Визуальная идентифицируемость", "Марочная узнаваемость", "Информационная заметность",
+            "Репутационная известность", "Устойчивое распознавание", "Брендовая идентификация",
+            "Потребительское распознавание", "Медийная заметность", "Общественная известность",
+            "Ассоциативная узнаваемость", "Визуальная запоминаемость", "Сила брендового присутствия",
+            "Уровень распознавания бренда"
+        ]]
+    ]
+}
+
+export craft specialization_valid(scope_count, exclusion_count) {
+    yield kind(scope_count) == "number" and kind(exclusion_count) == "number" and
+        scope_count > 0 and exclusion_count > 0
+}
+
+export craft interaction_valid(consent_required, uncertainty_explicit) {
+    yield kind(consent_required) == "boolean" and kind(uncertainty_explicit) == "boolean" and
+        consent_required and uncertainty_explicit
+}
+
+export craft formula_valid(absolute_error, absolute_tolerance, relative_tolerance, scale, deterministic) {
+    when kind(absolute_error) != "number" or kind(absolute_tolerance) != "number" or
+         kind(relative_tolerance) != "number" or kind(scale) != "number" or
+         kind(deterministic) != "boolean" {
+        yield false
+    }
+    when absolute_error < 0 or absolute_tolerance < 0 or relative_tolerance < 0 or scale < 0 {
+        yield false
+    }
+    yield deterministic and absolute_error <= absolute_tolerance + relative_tolerance * scale
+}
+
+export craft name_valid(canonical_name, slug, slug_is_canonical, uniqueness_confirmed) {
+    yield kind(canonical_name) == "text" and canonical_name != "" and
+        kind(slug) == "text" and slug != "" and
+        kind(slug_is_canonical) == "boolean" and slug_is_canonical and
+        kind(uniqueness_confirmed) == "boolean" and uniqueness_confirmed
+}
+
+export craft marketing_claim_valid(statement, evidence_refs) {
+    when kind(statement) != "text" or statement == "" or kind(evidence_refs) != "list" or
+         size(evidence_refs) == 0 {
+        yield false
+    }
+    vary valid := true
+    each reference in evidence_refs {
+        when kind(reference) != "text" or reference == "" {
+            change valid := false
+        }
+    }
+    yield valid
+}
+
+export craft recognition_valid(is_measured, sample_count, window_days, source_present, recognition_rate) {
+    when kind(is_measured) != "boolean" or kind(sample_count) != "number" or
+         kind(window_days) != "number" or kind(source_present) != "boolean" or
+         kind(recognition_rate) != "number" {
+        yield false
+    }
+    when is_measured {
+        yield sample_count > 0 and window_days > 0 and source_present and
+            recognition_rate >= 0 and recognition_rate <= 1
+    }
+    yield sample_count == 0 and window_days == 0 and not source_present and recognition_rate == 0
+}
+
+export craft profile_policy_valid(scope_count, exclusion_count, consent_required,
+                                  uncertainty_explicit, formula_contract_valid,
+                                  name_contract_valid, marketing_contract_valid) {
+    yield specialization_valid(scope_count, exclusion_count) and
+        interaction_valid(consent_required, uncertainty_explicit) and
+        formula_contract_valid and name_contract_valid and marketing_contract_valid
+}
+
+
+# Reaper-language conformance cases for the six independent axes.
+make quality_catalogue_items := quality_catalogue()
+assert(size(quality_catalogue_items) == 6, "six quality dimensions")
+each concept in quality_catalogue_items {
+    assert(size(concept) == 3, "a concept has id, canonical label and aliases")
+    assert(size(concept[2]) == 20, "every quality axis has twenty synonyms")
+}
+assert(specialization_valid(2, 1), "specialization requires included scope and exclusions")
+assert(not specialization_valid(0, 1), "empty specialization scope is rejected")
+assert(interaction_valid(true, true), "consent and explicit uncertainty are required")
+assert(not interaction_valid(false, true), "interaction without consent is rejected")
+assert(formula_valid(0.000000001, 0.000000001, 0.000000001, 1.0, true),
+    "finite formula error within the declared budget is accepted")
+assert(not formula_valid(-1.0, 0.0, 0.0, 1.0, true),
+    "negative absolute error is rejected")
+assert(not formula_valid(0.0, -1.0, 0.0, 1.0, true),
+    "negative tolerance is rejected")
+assert(name_valid("Reaper", "reaper", true, true),
+    "canonical name uses a validated slug and uniqueness check")
+assert(not name_valid("", "reaper", true, true), "empty brand name is rejected")
+assert(marketing_claim_valid("C17 project profile validator exists",
+    ["src/project_quality.c", "tests/test_project_quality.c"]),
+    "public claims must reference evidence")
+assert(not marketing_claim_valid("Claim without evidence", []),
+    "unsupported marketing claim is rejected")
+assert(recognition_valid(false, 0, 0, false, 0.0),
+    "unmeasured recognition remains explicit")
+assert(recognition_valid(true, 120, 30, true, 0.42),
+    "measured recognition carries sample, source and period")
+assert(not recognition_valid(true, 0, 30, true, 0.42),
+    "recognition requires a positive sample")
+emit "REAPER_PROJECT_QUALITY_V1:PASS"

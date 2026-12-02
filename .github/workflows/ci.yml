@@ -134,6 +134,18 @@ jobs:
           grep -qx "REAPER_SEMANTIC_LEXICONS_V1:PASS" semantic-lexicons.txt
       - name: Run Reaper Typed Registry conformance fixtures
         run: python -m reaper examples/typed_registry.rpr
+      - name: Validate Project Quality v1 Reaper source
+        run: python -m reaper --check examples/project_quality_v1.rpr
+      - name: Run Project Quality v1 Reaper conformance fixture
+        run: |
+          python -m reaper examples/project_quality_v1.rpr | tee project-quality.txt
+          grep -qx "REAPER_PROJECT_QUALITY_V1:PASS" project-quality.txt
+      - name: Validate Reaper framework registry example
+        run: python -m reaper --check examples/framework_registry.rpr
+      - name: Run Reaper framework registry conformance fixture
+        run: |
+          python -m reaper examples/framework_registry.rpr | tee framework-registry.txt
+          grep -qx "REAPER_FRAMEWORK_REGISTRY_V1:PASS" framework-registry.txt
       - name: Validate Neural Systems v1 example
         run: python -m reaper --check examples/neural_systems.rpr
       - name: Run Neural Systems v1 conformance fixtures
