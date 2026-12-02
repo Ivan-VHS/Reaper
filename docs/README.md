@@ -45,6 +45,7 @@
 
 The Python reference runtime is the current behavioral baseline. Canonical IR and the selectable bytecode VM are implemented in that reference track; native C17 is partial and is not feature-equivalent. Runtime quotas are guardrails, not a security sandbox. Hardware descriptions do not automatically grant physical device access.
 
-Describe behavior from source, build configuration, schemas, tests and CI evidence. Mark proposals and roadmap items as planned; do not infer compiler parity from a passing reference-runtime test.
+- [System Functions v1](SYSTEM_FUNCTIONS.md) — bounded runtime APIs, guarantees and implementation limits.
 
-**The index is navigation, not proof of implementation.**
+- [Native parser M1](REAPER_PARSER_M1.md) — supported expression grammar and maturity boundary.
+- [Pytyliki Iron Core bridge v1](PYTYLIKI_IRON_CORE_BRIDGE_V1.md) — validated marker metadata intake and source anchors.
