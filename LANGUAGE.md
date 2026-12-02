@@ -66,11 +66,7 @@ source and an optional filter. Their input and output obey the configured collec
 craft add(a, b) { yield a + b }
 craft double(x) { yield x * 2 }
 
-emit compose(double, double)(3)
-emit partial(add, 10)(5)
-emit curry(add, 2)(10)(5)
-emit transduce(1..20, filtering(positive), mapping(double), taking(4))
-\`\`\`
+Flow built-ins include `all`, `any`, `none`, `count`, `find`, `find_index`, `take_while`, `drop_while`, `enumerate`, `zip`, `scan` and `window`. Predicates and reducers are ordinary Reaper functions; every traversed item is charged to the execution budget. See [the Flow Toolkit contract](docs/FLOW_TOOLKIT.md).\n\nRules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md).
 
 \`compose(f, g)\` applies right-to-left; \`pipe_fn(f, g)\` applies left-to-right.
 The \`::\` operator is Reaper's value-pipeline spelling:

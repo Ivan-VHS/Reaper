@@ -835,166 +835,113 @@ class Interpreter:
                 history.append(value)
             return history
 
-        def zip_values(*collections: Any) -> list[list[Any]]:
-            if not collections:
-                raise ValueError("zip() expects at least one collection")
-            sources = [sequence(item) for item in collections]
-            result = [list(items) for items in zip(*sources)]
-            if len(result) > self.max_collection_items:
+        def predicate_scan(values: Any, function: Any, operation: str) -> Any:
+            values = sequence(values)
+            callback(function)
+            token = Token("BUILTIN", operation, 1, 1)
+            count = 0
+            for index, item in enumerate(values):
+                self._tick(token)
+                matched = self._truthy(self._call(function, [item], token))
+                if operation == "any" and matched:
+                    return True
+                if operation == "all" and not matched:
+                    return False
+                if operation == "none" and matched:
+                    return False
+                if operation == "count" and matched:
+                    count += 1
+                if operation == "find" and matched:
+                    return item
+                if operation == "find_index" and matched:
+                    return index
+            if operation == "any":
+                return False
+            if operation in {"all", "none"}:
+                return True
+            if operation == "count":
+                return count
+            return None
+
+        def take_while(values: Any, function: Any) -> Any:
+            values = sequence(values)
+            callback(function)
+            token = Token("BUILTIN", "take_while", 1, 1)
+            for index, item in enumerate(values):
+                self._tick(token)
+                if not self._truthy(self._call(function, [item], token)):
+                    return values[:index]
+            return values[:]
+
+        def drop_while(values: Any, function: Any) -> Any:
+            values = sequence(values)
+            callback(function)
+            token = Token("BUILTIN", "drop_while", 1, 1)
+            for index, item in enumerate(values):
+                self._tick(token)
+                if not self._truthy(self._call(function, [item], token)):
+                    return values[index:]
+            return values[:0]
+
+        def enumerate_values(values: Any, start: Any = 0) -> list[list[Any]]:
+            values = sequence(values)
+            start = integer(start, "enumerate start")
+            if len(values) * 2 > self.max_collection_items:
                 raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+            token = Token("BUILTIN", "enumerate", 1, 1)
+            result: list[list[Any]] = []
+            for index, item in enumerate(values):
+                self._tick(token)
+                result.append([start + index, item])
             return result
 
-        def enumerate_values(values: Any, *start: Any) -> list[list[Any]]:
-            source = sequence(values)
-            offset = integer(start[0], "enumerate start") if start else 0
-            return [[offset + index, item] for index, item in enumerate(source)]
+        def zip_values(left: Any, right: Any) -> list[list[Any]]:
+            left = sequence(left)
+            right = sequence(right)
+            length = min(len(left), len(right))
+            if length * 2 > self.max_collection_items:
+                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+            token = Token("BUILTIN", "zip", 1, 1)
+            result: list[list[Any]] = []
+            for index in range(length):
+                self._tick(token)
+                result.append([left[index], right[index]])
+            return result
 
-        def make_compose(*functions: Any) -> FunctionAdapter:
-            if not functions:
-                raise ValueError("compose() expects at least one function")
-            for function in functions:
-                callback(function)
-            return FunctionAdapter("compose", functions=tuple(functions))
-
-        def make_pipe(*functions: Any) -> FunctionAdapter:
-            if not functions:
-                raise ValueError("pipe_fn() expects at least one function")
-            for function in functions:
-                callback(function)
-            return FunctionAdapter("pipe", functions=tuple(functions))
-
-        def make_partial(function: Any, *bound: Any) -> FunctionAdapter:
+        def scan_values(values: Any, initial: Any, function: Any) -> list[Any]:
+            values = sequence(values)
             callback(function)
-            return FunctionAdapter("partial", function=function, bound=tuple(bound))
+            token = Token("BUILTIN", "scan", 1, 1)
+            if len(values) > self.max_collection_items:
+                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+            result: list[Any] = []
+            accumulator = initial
+            for item in values:
+                self._tick(token)
+                accumulator = self._call(function, [accumulator, item], token)
+                result.append(accumulator)
+            return result
 
-        def make_curry(function: Any, arity: Any) -> FunctionAdapter:
-            callback(function)
-            count = integer(arity, "curry arity")
-            if count < 1:
-                raise ValueError("curry arity must be positive")
-            return FunctionAdapter("curry", function=function, arity=count)
+        def window_values(values: Any, width: Any, step: Any = 1) -> list[Any]:
+            values = sequence(values)
+            width = integer(width, "window width")
+            step = integer(step, "window step")
+            if width < 1:
+                raise ValueError("window width must be positive")
+            if step < 1:
+                raise ValueError("window step must be positive")
+            if width > len(values):
+                return []
+            count = 1 + (len(values) - width) // step
+            if count * width > self.max_collection_items:
+                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+            token = Token("BUILTIN", "window", 1, 1)
+            result: list[Any] = []
+            for offset in range(0, len(values) - width + 1, step):
+                self._tick(token)
+                result.append(values[offset:offset + width])
+            return result
 
-        def make_memo(function: Any, *options: Any) -> FunctionAdapter:
-            callback(function)
-            limit = integer(options[0], "memoize max entries") if options else 128
-            if limit < 1 or limit > self.max_collection_items:
-                raise ValueError("memoize max entries must be within collection limits")
-            return FunctionAdapter("memo", function=function, max_entries=limit)
-
-        def make_memo_ttl(function: Any, ttl_ms: Any, *options: Any) -> FunctionAdapter:
-            callback(function)
-            if isinstance(ttl_ms, bool) or not isinstance(ttl_ms, (int, float)) or not math.isfinite(ttl_ms) or ttl_ms <= 0:
-                raise ValueError("memo_ttl duration must be a positive finite number of milliseconds")
-            limit = integer(options[0], "memo_ttl max entries") if options else 128
-            if limit < 1 or limit > self.max_collection_items:
-                raise ValueError("memo_ttl max entries must be within collection limits")
-            return FunctionAdapter("memo", function=function, max_entries=limit, ttl_seconds=float(ttl_ms) / 1000.0)
-
-        def make_transducer(kind: str, function: Any = None, count: int | None = None) -> TransducerStep:
-            if function is not None:
-                callback(function)
-            if count is not None and (isinstance(count, bool) or not isinstance(count, int) or count < 0):
-                raise ValueError("transducer count must be a non-negative whole number")
-            return TransducerStep(kind, function, count)
-
-        def transduce(values: Any, *steps: Any) -> list[Any]:
-            source = sequence(values)
-            if any(not isinstance(step, TransducerStep) for step in steps):
-                raise TypeError("transduce() expects mapping(), filtering() or taking() stages")
-            remaining = {index: step.count for index, step in enumerate(steps) if step.kind == "take"}
-            output: list[Any] = []
-            stop = False
-            transduce_token = Token("BUILTIN", "transduce", 1, 1)
-            for original in source:
-                self._tick(transduce_token)
-                current = original
-                accepted = True
-                for index, step in enumerate(steps):
-                    if step.kind == "map":
-                        current = self._call(step.function, [current], Token("BUILTIN", "mapping", 1, 1))
-                    elif step.kind == "filter":
-                        if not self._truthy(self._call(step.function, [current], Token("BUILTIN", "filtering", 1, 1))):
-                            accepted = False
-                            break
-                    elif step.kind == "take":
-                        if remaining[index] == 0:
-                            accepted = False
-                            stop = True
-                            break
-                        remaining[index] -= 1
-                    else:
-                        raise ValueError(f"unknown transducer stage {step.kind!r}")
-                if accepted:
-                    output.append(current)
-                    if len(output) > self.max_collection_items:
-                        raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
-                if stop or any(value == 0 for value in remaining.values()):
-                    if remaining and any(value == 0 for value in remaining.values()):
-                        break
-            return output
-
-        def make_result(tag: str) -> Callable[..., VariantValue]:
-            def construct(*values: Any) -> VariantValue:
-                if len(values) != 1:
-                    raise ValueError(f"{tag}() expects exactly one value")
-                return VariantValue(tag, tuple(values))
-            return construct
-
-        def unwrap_result(value: Any) -> Any:
-            if isinstance(value, VariantValue):
-                if value.tag in {"Ok", "Some"} and len(value.fields) == 1:
-                    return value.fields[0]
-                if value.tag == "Err":
-                    message = self._display(value.fields[0]) if value.fields else "error result"
-                    raise ReaperRuntimeError(message)
-            if value is None:
-                raise ValueError("cannot unwrap nothing")
-            return value
-
-        def result_or_else(value: Any, fallback: Any) -> Any:
-            failed = value is None or (isinstance(value, VariantValue) and value.tag == "Err")
-            if not failed:
-                return unwrap_result(value)
-            payload = value.fields[0] if isinstance(value, VariantValue) and value.fields else None
-            if isinstance(fallback, (UserFunction, Builtin, NativeFunction, FunctionAdapter)) or getattr(fallback, "__reaper_bytecode__", False):
-                return self._call(fallback, [payload], Token("BUILTIN", "or_else", 1, 1))
-            return fallback
-
-        def try_result(function: Any, *arguments: Any) -> VariantValue:
-            callback(function)
-            try:
-                return VariantValue("Ok", (self._call(function, list(arguments), Token("BUILTIN", "try_result", 1, 1)),))
-            except ReaperRuntimeError as error:
-                return VariantValue("Err", (str(error),))
-
-        def invariant_guard(condition: Any, *message: Any) -> bool:
-            self._assert(condition, message[0] if message else "invariant violation")
-            return True
-
-        register("zip", zip_values, 1, None)
-        register("enumerate", enumerate_values, 1, 2)
-        register("compose", make_compose, 1, None)
-        register("pipe_fn", make_pipe, 1, None)
-        register("partial", make_partial, 1, None)
-        register("curry", make_curry, 2, 2)
-        register("memoize", make_memo, 1, 2)
-        register("memo_ttl", make_memo_ttl, 2, 3)
-        register("mapping", lambda function: make_transducer("map", function=function), 1, 1)
-        register("filtering", lambda function: make_transducer("filter", function=function), 1, 1)
-        register("taking", lambda count: make_transducer("take", count=integer(count, "take count")), 1, 1)
-        register("transduce", transduce, 1, None)
-        register("Ok", make_result("Ok"), 1, 1)
-        register("Err", make_result("Err"), 1, 1)
-        register("Some", make_result("Some"), 1, 1)
-        register("is_ok", lambda value: isinstance(value, VariantValue) and value.tag == "Ok", 1, 1)
-        register("is_err", lambda value: isinstance(value, VariantValue) and value.tag == "Err", 1, 1)
-        register("is_some", lambda value: isinstance(value, VariantValue) and value.tag == "Some", 1, 1)
-        register("unwrap", unwrap_result, 1, 1)
-        register("or_else", result_or_else, 2, 2)
-        register("try_result", try_result, 1, None)
-        register("invariant_guard", invariant_guard, 1, 2)
-        register("requires", invariant_guard, 1, 2)
-        register("ensures", invariant_guard, 1, 2)
         register("divmod_euclidean", euclidean_divmod, 2, 2)
         register("euclidean_divmod", euclidean_divmod, 2, 2)
         register("quotient", lambda dividend, divisor: euclidean_divmod(dividend, divisor)[0], 2, 2)
@@ -1043,6 +990,18 @@ class Interpreter:
         register("token_catalog", lambda *group: token_catalog(group[0] if group else None), 0, 1)
         register("token_info", token_info, 1, 1)
         register("token_is_reserved", token_is_reserved, 1, 1)
+        register("all", lambda values, fn: predicate_scan(values, fn, "all"), 2, 2)
+        register("any", lambda values, fn: predicate_scan(values, fn, "any"), 2, 2)
+        register("none", lambda values, fn: predicate_scan(values, fn, "none"), 2, 2)
+        register("count", lambda values, fn: predicate_scan(values, fn, "count"), 2, 2)
+        register("find", lambda values, fn: predicate_scan(values, fn, "find"), 2, 2)
+        register("find_index", lambda values, fn: predicate_scan(values, fn, "find_index"), 2, 2)
+        register("take_while", take_while, 2, 2)
+        register("drop_while", drop_while, 2, 2)
+        register("enumerate", enumerate_values, 1, 2)
+        register("zip", zip_values, 2, 2)
+        register("scan", scan_values, 3, 3)
+        register("window", window_values, 2, 3)
 
         def script_directory() -> Path:
             if self.filename.startswith("<") and self.filename.endswith(">"):
