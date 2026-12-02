@@ -42,6 +42,16 @@ make verify
 
 It runs the configured reference/compatibility checks and native CTest suite. For the language contract, begin with the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) and run the relevant [conformance corpus](conformance/README.md). A successful test run proves only the tested cases; it does not certify untested backends or privileged effects.
 
+## Reaper Studio and developer UI
+
+The repository includes a captured view of Reaper Studio. The terminal and toolchain illustrations are supplemental previews; they are not claims that every compiler stage or backend is complete.
+
+![Reaper Studio UI screenshot](assets/screenshots/reaper-studio.png)
+
+![Reaper terminal preview](assets/reaper-terminal-preview.svg)
+
+![Reaper toolchain preview](assets/reaper-toolchain-preview.svg)
+
 ## Architecture map
 
 | Concern | Canonical reference |

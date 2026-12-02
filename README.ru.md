@@ -42,6 +42,16 @@ make verify
 
 Она запускает настроенные проверки reference/compatibility и нативный набор CTest. Для проверки контракта языка начните с [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) и соответствующего [conformance corpus](conformance/README.md). Успешный тест подтверждает только проверенные случаи, но не сертифицирует непроверенные backend или привилегированные эффекты.
 
+## Reaper Studio и интерфейс разработчика
+
+В репозитории сохранён снимок Reaper Studio. Терминальный и toolchain-визуалы — дополнительные previews; они не означают завершённость всех стадий компилятора или backend.
+
+![Снимок интерфейса Reaper Studio](assets/screenshots/reaper-studio.png)
+
+![Визуальный preview терминала Reaper](assets/reaper-terminal-preview.svg)
+
+![Визуальный preview toolchain Reaper](assets/reaper-toolchain-preview.svg)
+
 ## Карта архитектуры
 
 | Область | Нормативный документ |

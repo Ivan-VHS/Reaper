@@ -42,6 +42,16 @@ make verify
 
 该命令运行配置的 reference/compatibility 检查和原生 CTest 测试。验证语言契约时，请从 [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) 和相关 [conformance 测试语料](conformance/README.md) 开始。测试通过只证明被测试的行为，不代表未测试的 backend 或特权 effect 已获得认证。
 
+## Reaper Studio 与开发者界面
+
+仓库包含 Reaper Studio 的实际界面截图。终端与 toolchain 图示仅作为补充预览，并不表示所有编译阶段或 backend 均已完成。
+
+![Reaper Studio UI 截图](assets/screenshots/reaper-studio.png)
+
+![Reaper 终端预览](assets/reaper-terminal-preview.svg)
+
+![Reaper toolchain 预览](assets/reaper-toolchain-preview.svg)
+
 ## 架构导航
 
 | 主题 | 规范入口 |
