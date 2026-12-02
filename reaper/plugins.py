@@ -5,27 +5,20 @@ makes an explicit trust decision. In-process Python extensions are NOT OS-sandbo
 """
 from __future__ import annotations
 
-import hashlib
-import importlib.util
-import json
 import re
-import json
 import threading
-import time
-from pathlib import Path
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
+from .capabilities import (
+    CapabilityAuthority,
+    CapabilityDenied,
+    CapabilityError,
+    CapabilityRequest,
+    CapabilityToken,
+)
 from .products import PRODUCTS, ProductError, run_product
-
-PLUGIN_SCHEMA = "ivan-vhs.plugin.v1"
-PLUGIN_API_VERSION = 1
-HOST_VERSION = "0.1.0"
-_MAX_MANIFEST_BYTES = 64 * 1024
-_MAX_DISCOVERED_PLUGINS = 256
-_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-_SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 
 
 @dataclass(frozen=True)
@@ -62,6 +55,7 @@ class PluginHostAPI:
     @property
     def messages(self) -> tuple[str, ...]:
         return tuple(self._messages)
+
 
 
 def _plugin_id(name: str) -> str:
@@ -130,35 +124,40 @@ def _encoded_size(value: Any) -> int:
         raise PluginError(f"plugin boundary data must be finite JSON-compatible data: {error}") from error
 
 
-class PluginManager:
-    """Manages approved products with bounded dispatch and health metrics.
 
-    Python handlers are synchronous. The runtime budget is an observed deadline:
-    the host rejects a late result after return and does not claim to pre-empt it.
-    """
+class PluginManager:
+    """Dispatches built-ins only while a matching scoped capability is active."""
 
     def __init__(
         self,
         enabled: Iterable[str] | None = None,
         *,
-        policy: PluginExecutionPolicy | None = None,
+        authority: CapabilityAuthority | None = None,
+        capability_ttl_seconds: int = 3_600,
     ) -> None:
-        self.policy = policy or PluginExecutionPolicy()
-        self._enabled = set(_BY_ID) if enabled is None else set()
-        self._external: dict[str, PluginSpec] = {}
-        self._loaded: dict[str, tuple[Any, str, PluginHostAPI]] = {}
-        self.discovery_errors: list[str] = []
-        if plugin_dirs:
-            self.discover(plugin_dirs)
-        if enabled is not None:
-            for name in enabled:
-                self._enabled.add(self._resolve(name).plugin_id)
+        if isinstance(enabled, str):
+            raise PluginError("enabled plugins must be an iterable of complete names, not a string")
+        if isinstance(capability_ttl_seconds, bool) or not isinstance(capability_ttl_seconds, int):
+            raise PluginError("capability_ttl_seconds must be an integer")
+        if not 1 <= capability_ttl_seconds <= 86_400:
+            raise PluginError("plugin capability TTL must be within 1..86400 seconds")
+        if authority is not None and not isinstance(authority, CapabilityAuthority):
+            raise PluginError("authority must be a CapabilityAuthority")
+        self._authority = authority or CapabilityAuthority(max_ttl_seconds=capability_ttl_seconds)
+        self._owns_authority = authority is None
+        if capability_ttl_seconds > self._authority.max_ttl_seconds:
+            raise PluginError("plugin capability TTL exceeds authority policy")
+        self._capability_ttl_seconds = capability_ttl_seconds
+        self._enabled: set[str] = set()
+        self._grants: dict[str, CapabilityToken] = {}
         self._lock = threading.RLock()
-        self._semaphores = {
-            spec.plugin_id: threading.BoundedSemaphore(self.policy.max_concurrent_per_plugin)
-            for spec in PLUGIN_SPECS
-        }
-        self._stats = {spec.plugin_id: _PluginRunStats() for spec in PLUGIN_SPECS}
+        names = (spec.name for spec in PLUGIN_SPECS) if enabled is None else enabled
+        try:
+            for name in names:
+                self.set_enabled(name, True)
+        except Exception:
+            self.close()
+            raise
 
     def _resolve(self, name: str) -> PluginSpec:
         if not isinstance(name, str):
@@ -173,107 +172,68 @@ class PluginManager:
         return spec
 
     @staticmethod
-    def _read_manifest(path: Path) -> PluginSpec:
-        try:
-            if path.is_symlink() or path.stat().st_size > _MAX_MANIFEST_BYTES:
-                raise PluginError("manifest is a symlink or exceeds the 64 KiB limit")
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError, json.JSONDecodeError) as error:
-            raise PluginError(f"cannot read manifest: {error}") from error
-        required = {"schema", "id", "name", "version", "api_version", "host",
-                    "domain", "description", "capabilities", "entrypoint"}
-        if not isinstance(data, dict):
-            raise PluginError("manifest root must be an object")
-        missing = required - data.keys()
-        if missing:
-            raise PluginError(f"manifest missing fields: {', '.join(sorted(missing))}")
-        identifier = data["id"]
-        if data["schema"] != PLUGIN_SCHEMA:
-            raise PluginError(f"unsupported schema: {data['schema']!r}")
-        if not isinstance(identifier, str) or not _ID.fullmatch(identifier):
-            raise PluginError("plugin id must be lowercase kebab-case")
-        if not isinstance(data["name"], str) or not data["name"].strip():
-            raise PluginError("plugin name must be non-empty text")
-        if not isinstance(data["version"], str) or not _SEMVER.fullmatch(data["version"]):
-            raise PluginError("plugin version must use semantic versioning")
-        if type(data["api_version"]) is not int or data["api_version"] != PLUGIN_API_VERSION:
-            raise PluginError(f"unsupported plugin API version: {data['api_version']!r}")
-        if not isinstance(data["host"], dict) or data["host"].get("id") != "reaper":
-            raise PluginError("manifest host.id must be 'reaper'")
-        for field in ("domain", "description"):
-            if not isinstance(data[field], str) or not data[field].strip():
-                raise PluginError(f"manifest {field} must be non-empty text")
-        capabilities = data["capabilities"]
-        if (not isinstance(capabilities, list) or len(capabilities) > 32
-                or any(not isinstance(v, str) or not v.strip() for v in capabilities)):
-            raise PluginError("capabilities must contain at most 32 non-empty strings")
-        entrypoint = data["entrypoint"]
-        if not isinstance(entrypoint, str) or ":" not in entrypoint:
-            raise PluginError("entrypoint must use 'relative_file.py:create_plugin' form")
-        filename, symbol = entrypoint.split(":", 1)
-        relative = Path(filename)
-        if (not filename or relative.is_absolute() or ".." in relative.parts
-                or relative.suffix != ".py"
-                or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", symbol)):
-            raise PluginError("entrypoint must reference a local Python file and valid factory")
-        root = path.parent.resolve()
-        target = (root / relative).resolve()
-        if root not in target.parents or not target.is_file():
-            raise PluginError("entrypoint must exist inside the plugin package directory")
-        return PluginSpec(identifier, data["name"].strip(), data["domain"].strip(),
-                          data["version"], data["description"].strip(), "execute",
-                          tuple(capabilities), data["api_version"], "external",
-                          str(path.resolve()), entrypoint)
+    def _principal(spec: PluginSpec) -> str:
+        return f"reaper-plugin:{spec.plugin_id}"
 
-    def discover(self, directories: Iterable[str | Path]) -> list[dict[str, Any]]:
-        """Find plugin.json manifests without importing or executing extension code."""
-        paths: list[Path] = []
-        for item in directories:
-            root = Path(item).expanduser()
-            if root.is_file() and root.name == "plugin.json":
-                paths.append(root)
-            elif root.is_dir():
-                paths.extend(sorted(root.rglob("plugin.json")))
-            if len(paths) >= _MAX_DISCOVERED_PLUGINS:
-                paths = paths[:_MAX_DISCOVERED_PLUGINS]
-                break
-        for path in paths:
-            try:
-                spec = self._read_manifest(path)
-                if spec.plugin_id in _BY_ID or spec.plugin_id in self._external:
-                    raise PluginError(f"duplicate plugin id: {spec.plugin_id}")
-                if any(p.name.casefold() == spec.name.casefold()
-                       for p in self._external.values()):
-                    raise PluginError(f"duplicate plugin name: {spec.name}")
-                self._external[spec.plugin_id] = spec
-                self._enabled.discard(spec.plugin_id)
-            except PluginError as error:
-                self.discovery_errors.append(f"{path}: {error}")
-        return [asdict(p) for p in self._external.values()]
+    @staticmethod
+    def _resource(spec: PluginSpec) -> str:
+        return f"plugins/{spec.plugin_id}"
+
+    def _issue_grant(self, spec: PluginSpec) -> CapabilityToken:
+        request = CapabilityRequest.parse(
+            {
+                "principal": self._principal(spec),
+                "resource": self._resource(spec),
+                "actions": ("invoke", spec.operation, *spec.capabilities),
+                "ttl_seconds": self._capability_ttl_seconds,
+            },
+            max_ttl_seconds=self._authority.max_ttl_seconds,
+        )
+        return self._authority.issue(request)
+
+    def _grant_is_active(self, spec: PluginSpec) -> bool:
+        token = self._grants.get(spec.plugin_id)
+        if token is None:
+            return False
+        try:
+            self._authority.verify(
+                token,
+                principal=self._principal(spec),
+                resource=self._resource(spec),
+                action="invoke",
+            )
+            self._authority.verify(
+                token,
+                principal=self._principal(spec),
+                resource=self._resource(spec),
+                action=spec.operation,
+            )
+            return True
+        except CapabilityDenied:
+            return False
 
     def list_plugins(self) -> list[dict[str, Any]]:
-        rows = []
         with self._lock:
+            rows = []
             for spec in PLUGIN_SPECS:
                 row = asdict(spec)
+                active = spec.plugin_id in self._enabled and self._grant_is_active(spec)
                 row.update(
-                    enabled=spec.plugin_id in self._enabled,
+                    enabled=active,
                     host="reaper-python",
-                    execution_mode="trusted-builtin",
-                    status="enabled" if spec.plugin_id in self._enabled else "disabled",
+                    status="enabled" if active else "disabled",
+                    capability_grant="active" if active else "absent_or_revoked",
                 )
                 rows.append(row)
-        return rows
+            return rows
 
     def get_plugin(self, name: str) -> PluginSpec:
         return self._resolve(name)
 
     def is_enabled(self, name: str) -> bool:
+        spec = self._resolve(name)
         with self._lock:
-            return self._resolve(name).plugin_id in self._enabled
-
-    def is_loaded(self, name: str) -> bool:
-        return self._resolve(name).plugin_id in self._loaded
+            return spec.plugin_id in self._enabled and self._grant_is_active(spec)
 
     def set_enabled(self, name: str, enabled: bool) -> bool:
         spec = self._resolve(name)
@@ -281,10 +241,32 @@ class PluginManager:
             raise PluginError("enabled state must be boolean")
         with self._lock:
             if enabled:
+                current = self._grants.get(spec.plugin_id)
+                if current is not None and self._grant_is_active(spec):
+                    self._enabled.add(spec.plugin_id)
+                    return True
+                if current is not None:
+                    self._authority.revoke(current)
+                try:
+                    token = self._issue_grant(spec)
+                except CapabilityError as error:
+                    raise PluginError(f"cannot issue plugin capability for {spec.name}: {error}") from error
+                self._grants[spec.plugin_id] = token
                 self._enabled.add(spec.plugin_id)
             else:
                 self._enabled.discard(spec.plugin_id)
-        return enabled
+                current = self._grants.pop(spec.plugin_id, None)
+                if current is not None:
+                    self._authority.revoke(current)
+            return enabled
+
+    def revoke_capabilities(self, name: str) -> bool:
+        """Revoke one plugin's grant and disable it atomically from this host."""
+        spec = self._resolve(name)
+        with self._lock:
+            self._enabled.discard(spec.plugin_id)
+            token = self._grants.pop(spec.plugin_id, None)
+            return self._authority.revoke(token) if token is not None else False
 
     def health(self) -> dict[str, Any]:
         """Return registry readiness and per-product execution metrics."""
@@ -328,85 +310,50 @@ class PluginManager:
 
     def run(self, name: str, **arguments: Any) -> Any:
         spec = self._resolve(name)
-        input_size = _encoded_size(arguments)
-        if input_size > self.policy.max_input_bytes:
-            raise PluginError(
-                f"{spec.name} input exceeds {self.policy.max_input_bytes} bytes"
-            )
-        started = time.perf_counter()
-        semaphore = self._semaphores[spec.plugin_id]
-        # Reserve admission and read enabled state atomically with set_enabled().
         with self._lock:
             if spec.plugin_id not in self._enabled:
                 raise PluginError(f"plugin {spec.name} is disabled")
-            if not semaphore.acquire(blocking=False):
-                stats = self._stats[spec.plugin_id]
-                stats.failures += 1
-                stats.last_status = "concurrency_limited"
-                stats.last_error = f"{spec.name} concurrency limit reached"
-                raise PluginError(f"{spec.name} concurrency limit reached")
-            stats = self._stats[spec.plugin_id]
-            stats.invocations += 1
-            stats.in_flight += 1
-            stats.last_status = "running"
-            stats.last_error = None
-        try:
-            result = run_product(spec.name, spec.operation, **arguments)
-            output_size = _encoded_size(result)
-            elapsed_ms = (time.perf_counter() - started) * 1000.0
-            if output_size > self.policy.max_output_bytes:
-                raise PluginError(f"{spec.name} output exceeds {self.policy.max_output_bytes} bytes")
-            if elapsed_ms > self.policy.max_runtime_ms:
-                raise PluginError(
-                    f"{spec.name} exceeded the observed runtime deadline "
-                    f"({elapsed_ms:.1f} ms > {self.policy.max_runtime_ms} ms)"
-                )
-            with self._lock:
-                stats.successes += 1
-                stats.last_status = "success"
-            return result
-        except (ProductError, PluginError) as error:
-            with self._lock:
-                stats.failures += 1
-                stats.last_status = "rejected"
-                stats.last_error = str(error)[:500]
-            raise
-        except (TypeError, ValueError, OSError) as error:
-            message = f"invalid arguments for {spec.name}: {error}"
-            with self._lock:
-                stats.failures += 1
-                stats.last_status = "error"
-                stats.last_error = message[:500]
-            raise PluginError(message) from error
-        finally:
-            elapsed_ms = (time.perf_counter() - started) * 1000.0
-            with self._lock:
-                stats.in_flight -= 1
-                stats.total_duration_ms += elapsed_ms
-                stats.last_duration_ms = elapsed_ms
-                stats.max_duration_ms = max(stats.max_duration_ms, elapsed_ms)
-            semaphore.release()
+            token = self._grants.get(spec.plugin_id)
+            if token is None:
+                self._enabled.discard(spec.plugin_id)
+                raise PluginError(f"plugin {spec.name} has no active capability grant")
+            try:
+                with self._authority.authorized(
+                    token,
+                    principal=self._principal(spec),
+                    resource=self._resource(spec),
+                    action="invoke",
+                ):
+                    self._authority.verify(
+                        token,
+                        principal=self._principal(spec),
+                        resource=self._resource(spec),
+                        action=spec.operation,
+                    )
+                    return run_product(spec.name, spec.operation, **arguments)
+            except CapabilityDenied as error:
+                self._enabled.discard(spec.plugin_id)
+                self._grants.pop(spec.plugin_id, None)
+                raise PluginError(f"plugin {spec.name} has no active capability grant") from error
+            except ProductError:
+                raise
+            except TypeError as error:
+                raise PluginError(f"invalid arguments for {spec.name}: {error}") from error
 
-    def emit(self, event: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Publish JSON-compatible events to currently loaded, enabled extensions."""
-        if not isinstance(event, str) or not 1 <= len(event) <= 80:
-            raise PluginError("event name must contain 1-80 characters")
-        data = {} if payload is None else dict(payload)
-        json.dumps(data, ensure_ascii=False)
-        results = {}
-        for plugin_id, (instance, _module_name, _api) in tuple(self._loaded.items()):
-            if plugin_id not in self._enabled:
-                continue
-            callback = getattr(instance, "on_event", None)
-            if callable(callback):
-                try:
-                    result = callback(event, data)
-                    json.dumps(result, ensure_ascii=False)
-                    results[plugin_id] = result
-                except Exception as error:
-                    raise PluginError(f"plugin {plugin_id} failed on event {event}: {error}") from error
-        return results
+    def close(self) -> None:
+        """Revoke this manager's grants; close only an authority it owns."""
+        with self._lock:
+            for token in tuple(self._grants.values()):
+                self._authority.revoke(token)
+            self._grants.clear()
+            self._enabled.clear()
+            if self._owns_authority:
+                self._authority.close()
 
 
 def list_plugins() -> list[dict[str, Any]]:
-    return PluginManager().list_plugins()
+    manager = PluginManager()
+    try:
+        return manager.list_plugins()
+    finally:
+        manager.close()
