@@ -1,0 +1,54 @@
+name: Reaper-only source policy
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reject-python-growth:
+    name: Reject new Python implementation dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Enforce the Reaper-only implementation boundary
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${BASE_SHA:-}" || -z "${HEAD_SHA:-}" ]]; then
+            echo "::error::Unable to resolve the comparison range"
+            exit 1
+          fi
+
+          changed_files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"
+          while IFS= read -r path; do
+            [[ -z "$path" ]] && continue
+            case "$path" in
+              *.py|pyproject.toml|*/pyproject.toml|setup.py|*/setup.py|setup.cfg|*/setup.cfg|tox.ini|*/tox.ini|Pipfile|*/Pipfile|requirements.txt|*/requirements.txt|requirements-*.txt|*/requirements-*.txt)
+                echo "::error file=$path::Python implementation or packaging growth is forbidden by ADR-0004"
+                exit 1
+                ;;
+            esac
+          done <<< "$changed_files"
+
+          added_commands="$(git diff --unified=0 "$BASE_SHA" "$HEAD_SHA" -- \
+            'Makefile' '*.sh' '.github/workflows/*.yml' '.github/workflows/*.yaml' \
+            'CMakeLists.txt' 'Dockerfile*' '*.toml' '*.cfg' '*.ini' \
+            ':!.github/workflows/reaper-only-source-policy.yml' \
+            | grep -Ei '^\+[^+].*(python[0-9.]*[[:space:]]|pip[0-9]*[[:space:]]+install|actions/setup-python|python_requires|requires-python)' || true)"
+
+          if [[ -n "$added_commands" ]]; then
+            echo "::error::New Python build/test/release commands are forbidden:"
+            printf '%s\n' "$added_commands"
+            exit 1
+          fi
+
+          echo "REAPER_ONLY_SOURCE_POLICY:PASS"
