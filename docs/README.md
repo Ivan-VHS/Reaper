@@ -51,6 +51,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Early mathematics contracts](EARLY_MATH_CONTRACTS.md) — cardinality, one-to-one pairing, lossless partitions, balanced sharing and number composition.
 - [Mathematical research contracts v1](MATHEMATICAL_RESEARCH_CONTRACTS_V1.md) — 51 typed contracts across 17 open-problem domains, mapped to bounded Pytyliki C11 kernels.
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
+- [Reaper Backend Federation v1](REAPER_BACKEND_FEDERATION_V1.md) — canonical typed backend envelope, six repository bindings, capability/effect ownership, resource budgets and local-first execution rules.
 
 - [VHS Ecosystem 2035 — Reaper profile](VHS_ECOSYSTEM_2035_PROFILE.md) — Reaper ownership of language semantics, IR/VM, policy, evidence adapters and cross-repository boundaries.
 - [Reaper + Pytyliki migration target](REAPER_PYTYLIKI_ONLY_TARGET.md) — canonical language ownership, bootstrap status and retirement gates.
