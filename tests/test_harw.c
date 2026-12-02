@@ -198,6 +198,49 @@ static void sequence_and_utf8_rejection_test(void)
     fclose(stream);
 }
 
+static void skipped_payload_utf8_test(void)
+{
+    static const unsigned char bad_utf8[] = {0xc0u, 0xafu};
+    static const unsigned char lf = '\n';
+    char prefix[128];
+    char header[160];
+    unsigned char checksum_input[160];
+    const int prefix_length = snprintf(prefix, sizeof prefix,
+        "@1 doc - - doc-1 - - 0 %zu ", sizeof bad_utf8);
+    assert(prefix_length > 0);
+    memcpy(checksum_input, prefix, (size_t)prefix_length);
+    checksum_input[(size_t)prefix_length] = lf;
+    memcpy(checksum_input + (size_t)prefix_length + 1u,
+           bad_utf8, sizeof bad_utf8);
+    const uint32_t checksum = reaper_harw_crc32c(
+        checksum_input, (size_t)prefix_length + 1u + sizeof bad_utf8);
+    const int header_length = snprintf(header, sizeof header,
+                                       "%s%08x\n", prefix, checksum);
+    assert(header_length > 0);
+
+    FILE *stream = tmpfile();
+    assert(stream != NULL);
+    assert(fwrite(REAPER_HARW_MAGIC, 1u,
+                  sizeof REAPER_HARW_MAGIC - 1u, stream) ==
+           sizeof REAPER_HARW_MAGIC - 1u);
+    assert(fwrite(header, 1u, (size_t)header_length, stream) ==
+           (size_t)header_length);
+    assert(fwrite(bad_utf8, 1u, sizeof bad_utf8, stream) ==
+           sizeof bad_utf8);
+    assert(fwrite(&lf, 1u, 1u, stream) == 1u);
+    rewind(stream);
+
+    ReaperHarwReader reader;
+    ReaperHarwRecord record;
+    ReaperHarwError error;
+    unsigned char too_small[1];
+    assert(reaper_harw_reader_open(&reader, stream, 16u, &error));
+    assert(reaper_harw_reader_next(&reader, &record, too_small,
+                                   sizeof too_small, &error) ==
+           REAPER_HARW_READ_INVALID);
+    fclose(stream);
+}
+
 static void configured_limit_test(void)
 {
     static const char body[] = "{value: 42}";
@@ -229,6 +272,7 @@ int main(void)
     small_buffer_test();
     sequence_and_utf8_rejection_test();
     configured_limit_test();
-    puts("native HARW tests: 7 groups passed");
+    skipped_payload_utf8_test();
+    puts("native HARW tests: 8 groups passed");
     return 0;
 }
