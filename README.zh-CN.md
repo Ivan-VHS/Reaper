@@ -260,3 +260,21 @@ Python 仍是当前可执行的兼容性参考实现。Native C17 parsing/loweri
 | 56–66 · 运维与支持 | 链接构建/发布工作流，说明产物回滚、诊断、已知限制、贡献方式和许可证 |
 
 **Reaper 没有公开的 Web Playground URL。** Studio 截图和可下载 Windows Artifact 不等于在线 Web Stand。
+
+## 统一报告封装
+
+可以将 JSON 输出包装为通用的 ivan-vhs.report.v1 元数据格式，同时保留 Reaper 的原始结果：
+
+    python tools/report_envelope.py --tool reaper --version VERSION < result.json
+
+请参阅 docs/REPORT_ENVELOPE.md 和 schemas/ivan-vhs.report.v1.schema.json。该封装保留工具数据并记录结果限制。
+
+
+## 文档导航图
+
+请从[文档索引](docs/README.md)进入，并使用[信息架构图](docs/INFORMATION_ARCHITECTURE.md)浏览语言、编译器、Runtime、Studio 和集成主题集群。主题入口链接到详细契约；实现状态仍以源代码、测试和 Schema 为准。
+
+
+## Mora 桌面集成
+
+Reaper Studio 可从统一的 Mora 工作空间启动。Mora 提供应用目录和启动主题；Reaper 保留自己的编辑器、运行时、调试器和原生窗口。请参阅 [Mora 集成说明](docs/MORA_DESKTOP_INTEGRATION.md) 和 [DuckOS 工作空间契约](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/MORA_DESKTOP.md)。

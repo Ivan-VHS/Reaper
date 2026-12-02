@@ -290,3 +290,21 @@ Python остаётся исполняемой эталонной реализа
 | 56–66 · эксплуатация и поддержка | приведены build/release workflow, откат артефакта, диагностика, известные ограничения, вклад и лицензия |
 
 **Публичного URL Reaper web-playground нет.** Скриншоты Studio и скачиваемые Windows artifacts не являются live web stand.
+
+## Единая оболочка отчёта
+
+JSON-вывод можно обернуть в общий формат метаданных ivan-vhs.report.v1, сохранив исходный результат Reaper:
+
+    python tools/report_envelope.py --tool reaper --version VERSION < result.json
+
+См. docs/REPORT_ENVELOPE.md и schemas/ivan-vhs.report.v1.schema.json. Оболочка сохраняет данные инструмента и фиксирует ограничения результата.
+
+
+## Карта документации
+
+Используйте [индекс документации](docs/README.md) как точку входа, а [карту информационной архитектуры](docs/INFORMATION_ARCHITECTURE.md) — для навигации по кластерам языка, компилятора, runtime, Studio и интеграций. Хабы ведут к подробным контрактам; статус реализации подтверждается кодом, тестами и схемами.
+
+
+## Интеграция с рабочим столом Mora
+
+Reaper Studio доступен из общей рабочей области Mora. Оболочка предоставляет каталог приложений и стартовую тему, а Reaper сохраняет собственные редактор, runtime, отладчик и нативное окно. См. [интеграцию Mora](docs/MORA_DESKTOP_INTEGRATION.md) и [контракт рабочего пространства DuckOS](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/MORA_DESKTOP.md).
