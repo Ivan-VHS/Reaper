@@ -23,7 +23,8 @@
 | [PLUGINS.md](PLUGINS.md) | internal plugin host and extension lifecycle |
 | [INTERNAL_PRODUCTS.md](INTERNAL_PRODUCTS.md) | integrated product catalogue and service contracts |
 | [FEATURES.md](FEATURES.md) | shipped, reference and proposed capability matrix |
-| [STRUCTURED_ERROR_HANDLING.md](STRUCTURED_ERROR_HANDLING.md) | executable `attempt/recover/finally` grammar, semantics and limits |
+| [INDUSTRIAL_BACKEND_PROFILE.md](INDUSTRIAL_BACKEND_PROFILE.md) | Result/Context contracts, low-level host boundaries, runtime lifecycle and staged systems roadmap |
+| [DUCK_LANGUAGE_PROFILE.md](DUCK_LANGUAGE_PROFILE.md) | structural map contracts, safe inspection, preflight probes and bounded adaptation |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | runtime and compiler stages |
 | [LOCAL_BACKEND.md](LOCAL_BACKEND.md) | opt-in loopback backend, HTTP v1 API, resource limits, SQLite idempotency and operations |
 | [NATIVE_COMPILER.md](NATIVE_COMPILER.md) | checked scalar AOT compilation to C17 and the host toolchain |
