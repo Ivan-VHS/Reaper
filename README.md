@@ -57,7 +57,7 @@ The Python tree-walk runtime is a temporary executable compatibility implementat
 
 The IVHS self-evolving kernel is implemented as Reaper source modules: a 30-profile specialist registry, deterministic task router, evidence and improvement ledgers, task lifecycle gates and typed specialist handoff envelopes. The profile registry and orchestration facade are source-authored in .rpr; they do not introduce a parallel runtime.
 
-See [IVHS Self-Evolving Ecosystem v1](docs/IVHS_SELF_EVOLVING_ECOSYSTEM_V1.md) and the Reaper-native modules under [selfhost](selfhost/).
+See [IVHS Self-Evolving Ecosystem v1](docs/IVHS_SELF_EVOLVING_ECOSYSTEM_V1.md) and the Reaper-native modules under [selfhost](selfhost/). Start with the executable [IVHS orchestration example](examples/ivhs_self_evolving.rpr).
 
 The current implementation creates routes and dispatch envelopes. It does not yet invoke external model instances, provide durable persistence or perform autonomous Git/host mutations. Those require separately authorized and verified adapters.
 
