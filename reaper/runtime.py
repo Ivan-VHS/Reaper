@@ -1121,18 +1121,103 @@ class Interpreter:
         register("token_catalog", lambda *group: token_catalog(group[0] if group else None), 0, 1)
         register("token_info", token_info, 1, 1)
         register("token_is_reserved", token_is_reserved, 1, 1)
-        register("all", lambda values, fn: predicate_scan(values, fn, "all"), 2, 2)
-        register("any", lambda values, fn: predicate_scan(values, fn, "any"), 2, 2)
-        register("none", lambda values, fn: predicate_scan(values, fn, "none"), 2, 2)
-        register("count", lambda values, fn: predicate_scan(values, fn, "count"), 2, 2)
-        register("find", lambda values, fn: predicate_scan(values, fn, "find"), 2, 2)
-        register("find_index", lambda values, fn: predicate_scan(values, fn, "find_index"), 2, 2)
-        register("take_while", take_while, 2, 2)
-        register("drop_while", drop_while, 2, 2)
-        register("enumerate", enumerate_values, 1, 2)
-        register("zip", zip_values, 2, 2)
-        register("scan", scan_values, 3, 3)
-        register("window", window_values, 2, 3)
+
+        def research_kernel_catalog(area_id: Any = None) -> list[dict[str, Any]]:
+            from .research_math_contracts import load_research_math_catalog
+
+            if area_id is not None and not isinstance(area_id, str):
+                raise TypeError("research_kernel_catalog area id must be text")
+            catalog = load_research_math_catalog()
+            result: list[dict[str, Any]] = []
+            for area in catalog["areas"]:
+                if area_id is not None and area["id"] != area_id:
+                    continue
+                result.append({
+                    "id": area["id"],
+                    "name": area["name"],
+                    "problem_status": area["problem_status"],
+                    "claim_boundary": area["claim_boundary"],
+                    "functions": [
+                        {
+                            "id": function["id"],
+                            "api": function["api"],
+                            "arguments": function["args"],
+                            "returns": function["returns"],
+                            "effect": function["effect"],
+                            "evidence": function["evidence"],
+                        }
+                        for function in area["functions"]
+                    ],
+                })
+            return result
+
+        def research_kernel_plan(function_id: Any, arguments: Any) -> dict[str, Any]:
+            from .research_math_contracts import (
+                ResearchContractError,
+                find_math_kernel,
+                prepare_math_kernel_call,
+            )
+
+            if not isinstance(function_id, str):
+                raise TypeError("research_kernel_plan function id must be text")
+            if isinstance(arguments, dict):
+                normalized = arguments
+            elif isinstance(arguments, (list, tuple)):
+                function = find_math_kernel(function_id)
+                specs = function["args"]
+                if len(arguments) != len(specs):
+                    raise ValueError(
+                        f"{function_id} expects {len(specs)} positional argument(s), got {len(arguments)}"
+                    )
+                normalized = {
+                    spec["name"]: value for spec, value in zip(specs, arguments)
+                }
+            else:
+                raise TypeError("research_kernel_plan arguments must be a map or positional list")
+
+            try:
+                return prepare_math_kernel_call(function_id, normalized).to_payload()
+            except ResearchContractError:
+                raise
+
+        register("research_kernel_catalog", research_kernel_catalog, 0, 1)
+        register("research_kernel_plan", research_kernel_plan, 2, 2)
+
+        register("_contract_graph_check", self.system_functions.contract_graph_check, 1, 1)
+        register("_arena_slot", self.system_functions.arena_slot, 2, 2)
+        register("_worker_budget", self.system_functions.worker_budget, 5, 5)
+        register("_diff_reconcile", self.system_functions.diff_reconcile, 3, 3)
+        register("_reconcile_apply", self.system_functions.reconcile_apply, 3, 3)
+        register("_ephemeral_match", self.system_functions.ephemeral_match, 2, 2)
+        register("_guarded_mutation", self.system_functions.guarded_mutation, 5, 5)
+        register("_revision_log", self.system_functions.revision_log, 0, 0)
+        register("_lease_window", self.system_functions.lease_window, 3, 3)
+        register("_latency_measure", self.system_functions.latency_measure, 3, 3)
+        register("_latency_report", self.system_functions.latency_report, 0, 0)
+        register("_latency_reset", self.system_functions.latency_reset, 0, 0)
+        register("_local_only_check", self.system_functions.local_only_check, 3, 3)
+        register("_rollback_plan_check", self.system_functions.rollback_plan_check, 3, 3)
+
+        def consent_check(token: Any, subject: Any, purpose: Any, scope: Any) -> bool:
+            if self.consent_authority is None:
+                raise ReaperRuntimeError(
+                    "consent_check requires a host-injected ConsentAuthority"
+                )
+            if not all(isinstance(value, str) for value in (subject, purpose, scope)):
+                raise TypeError("consent_check subject, purpose and scope must be text")
+            return self.consent_authority.verify(
+                token, subject=subject, purpose=purpose, scope=scope
+            )
+
+        def consent_revoke(token: Any) -> bool:
+            if self.consent_authority is None:
+                raise ReaperRuntimeError(
+                    "consent_revoke requires a host-injected ConsentAuthority"
+                )
+            return self.consent_authority.revoke(token)
+
+        register("consent_check", consent_check, 4, 4)
+        register("consent_revoke", consent_revoke, 1, 1)
 
         def script_directory() -> Path:
             if self.filename.startswith("<") and self.filename.endswith(">"):
