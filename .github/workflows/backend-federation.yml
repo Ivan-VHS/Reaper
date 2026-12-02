@@ -1,0 +1,45 @@
+name: Reaper Backend Federation
+
+on:
+  pull_request:
+    paths:
+      - "backend/federation.v1.rpr"
+      - ".architecture/backend-federation.v1.json"
+      - "schemas/backend-federation.v1.schema.json"
+      - "schemas/backend-binding.v1.schema.json"
+      - "docs/REAPER_BACKEND_FEDERATION_V1.md"
+      - ".github/workflows/backend-federation.yml"
+  push:
+    branches: [main, "feat/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-backend-federation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  federation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate JSON syntax
+        run: |
+          python -m json.tool .architecture/backend-federation.v1.json > /dev/null
+          python -m json.tool schemas/backend-federation.v1.schema.json > /dev/null
+          python -m json.tool schemas/backend-binding.v1.schema.json > /dev/null
+      - name: Check Reaper federation registry
+        run: python -m reaper --check backend/federation.v1.rpr
+      - name: Execute Reaper federation conformance fixture
+        run: |
+          set -euo pipefail
+          python -m reaper backend/federation.v1.rpr | tee backend-federation.txt
+          grep -qx "REAPER_BACKEND_FEDERATION_V1:PASS" backend-federation.txt
