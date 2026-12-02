@@ -1,0 +1,255 @@
+{
+  "schema": "reaper.rupture-profile.v1",
+  "profile_id": "reaper-rupture",
+  "contract_id": "reaper.rupture.v1",
+  "status": "specified",
+  "proposed_extension": ".rrpt",
+  "activation": "explicit-profile-only-after-adapter-admission",
+  "compatibility": {
+    "semantic_core": "reaper.semantic-core/v1",
+    "canonical_pipeline_operator": "::",
+    "global_operator_catalog_unchanged": true,
+    "private_runtime": false,
+    "private_executable_ir": false
+  },
+  "limits": {
+    "max_source_bytes": 16777216,
+    "max_token_count": 1000000,
+    "max_identifier_bytes": 4096,
+    "max_compound_name_segments": 128,
+    "max_numeric_width_digits": 7,
+    "max_numeric_width_bits": 1048576,
+    "max_nesting_depth": 256,
+    "max_ast_nodes": 1000000,
+    "max_action_steps": 4096,
+    "max_registry_entries": 100000
+  },
+  "identifiers": {
+    "segment_pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+    "qualified_separator": ".",
+    "case_sensitive": true,
+    "hyphen_general_identifier": false,
+    "hyphen_contexts": [
+      "action-sequence",
+      "assembly-name"
+    ],
+    "comments": [
+      "// line",
+      "/* block */"
+    ],
+    "preserve_trivia": true,
+    "span_kinds": [
+      "utf8-byte",
+      "unicode-codepoint",
+      "line-column"
+    ],
+    "interval": "half-open"
+  },
+  "compound_prefixes": [
+    [
+      "##",
+      "RUP_PREFIX_ANCHOR"
+    ],
+    [
+      "~~",
+      "RUP_PREFIX_FOLD"
+    ],
+    [
+      "@@",
+      "RUP_PREFIX_WEAVE"
+    ],
+    [
+      "%%",
+      "RUP_PREFIX_PROJECT"
+    ],
+    [
+      "^^",
+      "RUP_PREFIX_TRACE"
+    ],
+    [
+      "**",
+      "RUP_PREFIX_SLICE"
+    ],
+    [
+      "++",
+      "RUP_PREFIX_COMPOSE"
+    ],
+    [
+      "<<",
+      "RUP_PREFIX_WIDE"
+    ],
+    [
+      ">>",
+      "RUP_PREFIX_FAST"
+    ]
+  ],
+  "operators": [
+    [
+      ":::",
+      "RUP_ASSEMBLY"
+    ],
+    [
+      "->",
+      "RUP_EDGE"
+    ],
+    [
+      "=>",
+      "RUP_TRANSFORM"
+    ],
+    [
+      "~>",
+      "RUP_QUEUED_EDGE"
+    ],
+    [
+      "::",
+      "RUP_CORE_PIPELINE"
+    ],
+    [
+      "/",
+      "RUP_PROJECT"
+    ],
+    [
+      "\\",
+      "RUP_INVERSE"
+    ],
+    [
+      "|",
+      "RUP_BRANCH"
+    ],
+    [
+      "!",
+      "RUP_GUARD"
+    ],
+    [
+      "?",
+      "RUP_CONDITIONAL"
+    ],
+    [
+      "^",
+      "RUP_LIFT"
+    ],
+    [
+      "&",
+      "RUP_JOIN"
+    ],
+    [
+      "%",
+      "RUP_MODULAR"
+    ],
+    [
+      "$",
+      "RUP_PORT_REFERENCE"
+    ],
+    [
+      "#",
+      "RUP_SELECTOR"
+    ],
+    [
+      "~",
+      "RUP_MODULATE"
+    ],
+    [
+      "=",
+      "RUP_EQUAL"
+    ],
+    [
+      "+",
+      "RUP_ADD"
+    ],
+    [
+      "-",
+      "RUP_SUBTRACT_OR_SEPARATOR"
+    ],
+    [
+      "*",
+      "RUP_MULTIPLY"
+    ]
+  ],
+  "longest_match": [
+    ":::",
+    "->",
+    "=>",
+    "~>",
+    "::",
+    "##",
+    "~~",
+    "@@",
+    "%%",
+    "^^",
+    "**",
+    "++",
+    "<<",
+    ">>",
+    "single-char"
+  ],
+  "numeric_patterns": [
+    "^i[0-9]+$",
+    "^u[0-9]+$",
+    "^f[0-9]+$",
+    "^q[0-9]+$",
+    "^char[0-9]+$"
+  ],
+  "operation_families": [
+    "apex-op",
+    "grand-op",
+    "stark-op",
+    "raw-op",
+    "crown-fn",
+    "iron-fn",
+    "steel-fn",
+    "glass-fn",
+    "brass-fn",
+    "flint-fn",
+    "bone-fn",
+    "stone-fn",
+    "vast-method",
+    "supremed-method",
+    "prime-method",
+    "hard-method",
+    "keen-method",
+    "core-routine",
+    "deep-fn",
+    "high-rule"
+  ],
+  "mathematical_namespaces": [
+    "Euclide",
+    "Riemann",
+    "Gauss",
+    "Hilbert",
+    "Fourier",
+    "Minkowski",
+    "Lobachevsky",
+    "Banach",
+    "Cantor",
+    "Galois",
+    "Tarski",
+    "Noether",
+    "Poincare",
+    "Lebesgue",
+    "Dirichlet",
+    "Radon",
+    "Cauchy",
+    "Euler",
+    "Fermat",
+    "Abel",
+    "Arnoldi",
+    "Krylov",
+    "Hardy",
+    "Bessel",
+    "Markov",
+    "Wiener",
+    "Laguerre",
+    "Jordan",
+    "Chebyshev",
+    "Laplace"
+  ],
+  "ambiguity_policy": {
+    "unknown_prefix": "diagnostic",
+    "unknown_operator": "diagnostic",
+    "unknown_type_width": "unresolved-no-coercion",
+    "unknown_math_symbol": "diagnostic",
+    "unknown_operation": "diagnostic",
+    "unknown_action": "diagnostic",
+    "assembly_executes": false
+  }
+}
