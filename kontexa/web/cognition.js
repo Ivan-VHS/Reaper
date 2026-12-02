@@ -51,6 +51,7 @@
     }
   }
   function addDecision(decision) {
+    if (state.decisions.length >= 100) return toast("Резонанс-контракт ограничен 100 решениями");
     const next = state.decisions.concat([Object.assign({ approved: true }, decision)]);
     persistDecisions(next);
   }
@@ -197,8 +198,8 @@
       scope: "compensation",
       source_anchor: $("branch-output").dataset.original || "",
       target_anchor: branch.text,
-      rule: branch.strategy + ": " + branch.meaning_gain + " Loss: " +
-        branch.meaning_loss + " Adjacent effect: " + branch.adjacent_effect
+      rule: (branch.strategy + ": " + branch.meaning_gain + " Loss: " +
+        branch.meaning_loss + " Adjacent effect: " + branch.adjacent_effect).slice(0, 1990)
     });
   }
   $("cognition-analyze").addEventListener("click", analyze);
@@ -250,6 +251,7 @@
     if (!item) return;
     const rule = window.prompt("Как компенсировать смысловой зазор или сохранить двусмысленность?", item.note);
     if (!rule || !rule.trim()) return;
+    if (rule.trim().length > 2000) return toast("Решение ограничено 2000 символами");
     addDecision({ scope: "gap", source_anchor: item.anchor, target_anchor: "", rule: rule.trim() });
   });
   $("branch-output").addEventListener("click", (event) => {

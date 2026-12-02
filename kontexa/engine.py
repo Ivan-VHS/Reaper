@@ -705,7 +705,7 @@ def translate_document(
     # A changed global outline/entity map invalidates stale translations; local edits
     # that do not alter that map invalidate only the edited chunk and its neighbours.
     decision_material = json.dumps(editorial_decisions, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    identity_material = "\\0".join((global_context, cognitive_profile["sync_anchor"], decision_material))
+    identity_material = "\0".join((global_context, cognitive_profile["sync_anchor"], decision_material))
     document_identity = hashlib.sha256(identity_material.encode("utf-8")).hexdigest()
     if not chunks:
         report = TranslationReport(0, 0, 0, 0, 0, True, True, 0, 0, [], [], "complete")
