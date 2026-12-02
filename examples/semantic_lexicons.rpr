@@ -1,0 +1,40 @@
+import "../domains/semantic_lexicons.rpr" as lexicons
+
+make mogul := lexicons["mogul_scale"]()
+make luxury := lexicons["opulence_tier"]()
+make identity := lexicons["persona_forge"]()
+make dipset := lexicons["dipset_ascent"]()
+make nyc := lexicons["metro_grit_luxe"]()
+
+assert(lexicons["catalog_valid"](), "all five semantic columns must be complete")
+assert(lexicons["column_valid"](mogul), "MogulScale column is invalid")
+assert(lexicons["column_valid"](luxury), "OpulenceTier column is invalid")
+assert(lexicons["column_valid"](identity), "PersonaForge column is invalid")
+assert(lexicons["column_valid"](dipset), "DipsetAscent column is invalid")
+assert(lexicons["column_valid"](nyc), "MetroGritLuxe column is invalid")
+
+assert(size(mogul) == 20 and mogul[0] == "Tycoon" and mogul[19] == "Business Powerhouse", "Mogul order changed")
+assert(size(luxury) == 20 and luxury[0] == "Luxury Tycoon" and luxury[19] == "Supreme Luxury Magnate", "Luxury Mogul order changed")
+assert(size(identity) == 20 and identity[0] == "Luxury Mogul Persona" and identity[19] == "Iconic Luxury Boss Identity", "identity order changed")
+assert(size(dipset) == 20 and dipset[0] == "God-Tier Modern Dipset Anthem" and dipset[19] == "Ultimate Neo-Dipset Dynasty Anthem", "Dipset order changed")
+assert(size(nyc) == 20 and nyc[0] == "Luxe Raw New York Anthem" and nyc[19] == "God-Tier Raw New York Sound", "NYC order changed")
+
+make nineteen_terms := [
+    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
+    "11", "12", "13", "14", "15", "16", "17", "18", "19"
+]
+make duplicate_terms := [
+    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
+    "11", "12", "13", "14", "15", "16", "17", "18", "19", "01"
+]
+make blank_terms := [
+    "", "02", "03", "04", "05", "06", "07", "08", "09", "10",
+    "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"
+]
+
+assert(not lexicons["column_valid"](nineteen_terms), "nineteen terms must be rejected")
+assert(not lexicons["column_valid"](duplicate_terms), "duplicate labels must be rejected")
+assert(not lexicons["column_valid"](blank_terms), "blank labels must be rejected")
+assert(not lexicons["column_valid"]("not-a-column"), "non-list input must be rejected")
+
+emit "REAPER_SEMANTIC_LEXICONS_V1:PASS"
