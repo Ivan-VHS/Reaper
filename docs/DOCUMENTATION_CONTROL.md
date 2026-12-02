@@ -1,45 +1,30 @@
 # Documentation control
 
-This file is the maintenance contract for the repository's human-readable and machine-readable documentation.
+**Scope:** Reaper README family, technical documentation, diagrams, screenshots and public language/runtime contracts.
 
-| # | Gate | Acceptance |
-|---:|---|---|
-| 1 | Evidence | Every implemented claim links to source, tests or a reproducible workflow. |
-| 2 | Status | Separate implemented, partial, planned and unsupported behavior. |
-| 3 | Privacy | Never publish secrets, private uploads, device identifiers, local paths or personal data. |
-| 4 | Contract | State accepted formats, versions, limits, error behavior and exclusions. |
-| 5 | Compatibility | Version breaking API, schema, manifest, CLI and runtime changes; include migration notes. |
-| 6 | Visual evidence | Screenshots are genuine application captures, dated where useful, with alt text and no sensitive data. |
-| 7 | Localization | Keep language variants aligned on capabilities, warnings, commands and versioned contracts. |
-| 8 | Links | Verify relative links, anchors, commands and generated asset paths. |
-| 9 | Security | Describe trust boundaries and safe failure; never infer enforcement from a catalog entry. |
-| 10 | Release review | Re-run documented build/tests and review docs index plus root README before release. |
+## Acceptance gates
 
-## Source-of-truth order
+| Gate | Requirement |
+|---|---|
+| Evidence | Implemented claims link to source, tests, schemas or CI |
+| Maturity | Separate implemented, partial, specified, planned and verified |
+| Runtime parity | Python reference and native C17 status are never conflated |
+| Platform | State Windows-only Studio and local stdio service boundaries |
+| Trust | Document FFI opt-in, interpreter limitations and optional Node integration |
+| Localization | English, Ukrainian, Russian and Chinese entry points match in meaning and commands |
+| Visual provenance | Screenshots are real captures; workflow art is an illustration |
+| Adaptive hero | Light/dark SVGs share dimensions and have accessible fallback text |
+| Navigation | Important pages are reachable from the index and information map |
+| Review | Verify links, examples, Mermaid and git diff --check |
 
-1. Executable source and automated tests define behavior.
-2. Schemas and versioned machine-readable manifests define accepted data contracts.
-3. CI workflows define repeatable validation commands.
-4. Architecture and feature documents explain verified behavior and limitations.
-5. README files summarize the project and link to detailed documentation.
+## Maturity vocabulary
 
-If sources disagree, correct the documentation or code and tests together. Do not silently choose the more optimistic claim.
+- **Implemented:** behavior exists in current source.
+- **Partial:** only a subset exists.
+- **Specified:** contract/design exists, implementation is not complete.
+- **Planned:** future work without an available implementation.
+- **Verified:** a named test/check passed on a stated revision and environment.
 
-## Required status labels
+## Publication checklist
 
-- **Implemented:** code exists and focused tests exercise it.
-- **Partial:** only the explicitly named subset exists.
-- **Planned:** design or registry entry only.
-- **Unsupported:** intentionally unavailable or outside the current product boundary.
-
-A documentation page, screenshot, registry count or passing catalog validator is not implementation evidence by itself.
-
-## Review checklist
-
-- [ ] Claims match the current source branch.
-- [ ] Numeric limits match code, schemas and tests.
-- [ ] Build and test commands were executed or clearly labelled unverified.
-- [ ] Security boundaries and failure modes are explicit.
-- [ ] Links and image paths resolve.
-- [ ] No private or sensitive data is included.
-- [ ] AppGuard states are evidence-backed; no catalog-only control is marked active.
+Update the README and the owning language/runtime contract together when behavior changes. A catalog or design document does not prove compiler conformance. A passing Python test suite does not prove native C17 parity.
