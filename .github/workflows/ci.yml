@@ -69,6 +69,12 @@ jobs:
         run: python -m reaper --check examples/typed_registry.rpr
       - name: Run Reaper Typed Registry conformance fixtures
         run: python -m reaper examples/typed_registry.rpr
+      - name: Validate Project Quality v1 Reaper source
+        run: python -m reaper --check examples/project_quality_v1.rpr
+      - name: Run Project Quality v1 Reaper conformance fixture
+        run: |
+          python -m reaper examples/project_quality_v1.rpr | tee project-quality.txt
+          grep -qx "REAPER_PROJECT_QUALITY_V1:PASS" project-quality.txt
       - name: Validate Reaper framework registry example
         run: python -m reaper --check examples/framework_registry.rpr
       - name: Run Reaper framework registry conformance fixture
