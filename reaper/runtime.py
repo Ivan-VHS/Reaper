@@ -25,6 +25,7 @@ from .capsule import CapsuleStore
 from .modules import ModuleError, ModuleLoader
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
+from .source import SourceMap, Span
 
 
 @dataclass(slots=True)
@@ -185,6 +186,9 @@ class Interpreter:
         self._active_vm: Any = None
         self._current_environment: Environment | None = None
         self._ffi_libraries: list[Any] = []
+        self.source_map: SourceMap | None = None
+        self.syntax_mode = "reaper-classic"
+        self._active_span: Span | None = None
         self._install_builtins()
 
     def _memory_roots(self) -> list[Any]:
@@ -198,6 +202,14 @@ class Interpreter:
             raise ValueError("engine must be 'treewalk' or 'vm'")
         self.filename = filename
         tree = parse(source, filename)
+        self.source_map = (
+            SourceMap.from_buffers([tree.source_buffer])
+            if tree.source_buffer is not None else None
+        )
+        self.syntax_mode = (
+            tree.source_buffer.syntax_mode if tree.source_buffer is not None
+            else "reaper-classic"
+        )
         root = self.module_loader.begin_root(filename)
         try:
             if engine == "vm":
@@ -227,6 +239,7 @@ class Interpreter:
             self._ffi_libraries.clear()
             self.module_loader.end_root(root)
             self._current_environment = None
+            self._active_span = None
             self.memory.collect(self._memory_roots())
 
     def _tick(self, token: Token) -> None:
@@ -240,7 +253,12 @@ class Interpreter:
         if self.steps > self.max_steps:
             raise ExecutionLimitError(
                 f"{self.filename}:{token.line}:{token.column}: execution stopped after "
-                f"{self.max_steps} steps; increase --steps only for programs you trust"
+                f"{self.max_steps} steps; increase --steps only for programs you trust",
+                code="RPR-R0002",
+                stage="runtime",
+                span=token.span,
+                syntax_mode=token.syntax_mode,
+                details={"max_steps": self.max_steps},
             )
 
     def _check_collection_size(self, values: Any, token: Token) -> Any:
@@ -264,6 +282,7 @@ class Interpreter:
 
     def _execute(self, node: Node, environment: Environment) -> Any:
         self._current_environment = environment
+        self._active_span = node.span
         if self.debugger is not None:
             self.debugger.before_statement(node.token, environment, self.call_stack, self.filename)
         self._tick(node.token)
@@ -396,6 +415,7 @@ class Interpreter:
         return None
     def _evaluate(self, node: Node, environment: Environment) -> Any:
         self._current_environment = environment
+        self._active_span = node.span
         self._tick(node.token)
         children = node.children or []
         if node.kind == "literal":
@@ -746,6 +766,61 @@ class Interpreter:
                 )
             return size
 
+        def record_fields(value: Any) -> dict[str, Any]:
+            if isinstance(value, dict):
+                return value
+            try:
+                fields = object.__getattribute__(value, "__dict__")
+            except (AttributeError, TypeError) as error:
+                raise TypeError("expected a map or an object with instance fields") from error
+            if not isinstance(fields, dict):
+                raise TypeError("record instance fields must be a map")
+            return fields
+
+        def is_record(value: Any) -> bool:
+            if isinstance(value, dict):
+                return True
+            try:
+                fields = object.__getattribute__(value, "__dict__")
+            except (AttributeError, TypeError):
+                return False
+            return isinstance(fields, dict)
+
+        def map_has_key(value: Any, key: Any) -> bool:
+            if not isinstance(key, str):
+                raise TypeError("has_key() key must be text")
+            return key in record_fields(value)
+
+        def map_get(value: Any, key: Any, default: Any = None) -> Any:
+            if not isinstance(key, str):
+                raise TypeError("get() key must be text")
+            return record_fields(value).get(key, default)
+
+        def value_kind(value: Any) -> str:
+            return "map" if is_record(value) else self._kind(value)
+
+        def to_integer(value: Any, fallback: Any = None) -> int:
+            try:
+                if isinstance(value, bool):
+                    raise TypeError("booleans are not integers")
+                if isinstance(value, int):
+                    return value
+                if isinstance(value, float):
+                    if not math.isfinite(value) or not value.is_integer():
+                        raise ValueError("number must be a finite whole number")
+                    return int(value)
+                if isinstance(value, str):
+                    source = value.strip()
+                    digits = source[1:] if source[:1] in {"+", "-"} else source
+                    if not digits or not digits.isascii() or not digits.isdigit():
+                        raise ValueError("text must contain a whole decimal number")
+                    return int(source, 10)
+                raise TypeError("expected a whole number or decimal integer text")
+            except (TypeError, ValueError, OverflowError):
+                if fallback is not None:
+                    return to_integer(fallback)
+                raise
+
         def integer(value: Any, label: str) -> int:
             if isinstance(value, bool) or not isinstance(value, int):
                 raise TypeError(f"{label} must be a whole number")
@@ -1045,81 +1120,14 @@ class Interpreter:
         register("distribute", distribute, 2, 2)
         register("proportional_split", proportional_split, 2, 2)
         register("size", bounded_size, 1, 1)
+        register("len", bounded_size, 1, 1)
         register("text", self._display, 1, 1)
+        register("to_str", self._display, 1, 1)
         register("number", self._to_number, 1, 1)
-        def runtime_stats() -> dict[str, int]:
-            resources = self.resources.stats()
-            heap = self.memory.stats()
-            return {
-                "steps": self.steps,
-                "step_limit": self.max_steps,
-                "call_depth": self.call_depth,
-                "call_depth_limit": self.max_call_depth,
-                "open_resources": resources["open_files"],
-                "resource_limit": resources["limit"],
-                "heap_objects": heap["objects"],
-                "heap_used_bytes": heap["used_bytes"],
-                "heap_limit_bytes": heap["limit_bytes"],
-                "collection_limit": self.max_collection_items,
-                "text_limit": self.max_text_length,
-            }
-
-        def invoke_result_callback(function: Any, arguments: list[Any], name: str) -> Any:
-            callback(function)
-            return self._call(function, arguments, Token("BUILTIN", name, 1, 1))
-
-        register("kind", self._kind, 1, 1)
-        register("duck_capabilities", lambda value: duck_profile.capabilities(self._kind(value)), 1, 1)
-        register("duck_supports", lambda value, capability: duck_profile.supports(
-            self._kind(value), capability
-        ), 2, 2)
-        register("duck_has", duck_profile.has, 2, 2)
-        register("duck_probe", lambda value, fields: duck_profile.probe(
-            value, fields, self._kind(value), self.max_collection_items
-        ), 2, 2)
-        register("duck_require", lambda value, fields: duck_profile.require(
-            value, fields, self.max_collection_items
-        ), 2, 2)
-        register("duck_adapt", lambda value, defaults: duck_profile.adapt(
-            value, defaults, self.max_collection_items
-        ), 2, 2)
-        register("duck_inspect", lambda value: duck_profile.inspect(
-            value, self._kind(value), self.max_collection_items, self.max_text_length
-        ), 1, 1)
-        register("runtime_stats", runtime_stats, 0, 0)
-
-        # Typed success/failure values and explicit request-correlation metadata.
-        register("ok", lambda value, *context: result_profile.ok(
-            value, context[0] if context else None
-        ), 1, 2)
-        register("err", lambda code, message, *options: result_profile.err(
-            code, message, options[0] if options else None,
-            options[1] if len(options) > 1 else None
-        ), 2, 4)
-        register("is_ok", result_profile.is_ok, 1, 1)
-        register("is_err", result_profile.is_err, 1, 1)
-        register("result_value", result_profile.result_value, 1, 1)
-        register("result_error", result_profile.result_error, 1, 1)
-        register("result_context", result_profile.result_context, 1, 1)
-        register("result_or", result_profile.result_or, 2, 2)
-        register("result_map", lambda result, function: result_profile.result_map(
-            result, function,
-            lambda fn, args: invoke_result_callback(fn, args, "result_map")
-        ), 2, 2)
-        register("result_and_then", lambda result, function: result_profile.result_and_then(
-            result, function,
-            lambda fn, args: invoke_result_callback(fn, args, "result_and_then")
-        ), 2, 2)
-        register("result_recover", lambda result, function: result_profile.result_recover(
-            result, function,
-            lambda fn, args: invoke_result_callback(fn, args, "result_recover")
-        ), 2, 2)
-
-        register("request_context", result_profile.request_context, 1, 4)
-        register("context_with", result_profile.context_with, 3, 3)
-        register("context_get", result_profile.context_get, 2, 2)
-        register("context_to_map", result_profile.context_to_map, 1, 1)
-
+        register("to_int", to_integer, 1, 2)
+        register("has_key", map_has_key, 2, 2)
+        register("get", map_get, 2, 3)
+        register("kind", value_kind, 1, 1)
         register("range", bounded_range, 1, 3)
         register("push", push, 2, 2)
         register("concat", concat, 0, None)
@@ -1725,8 +1733,24 @@ class Interpreter:
             return "{" + ", ".join(str(key) + ": " + self._display(item) for key, item in value.items()) + "}"
         return str(value)
 
-    def _error(self, token: Token, message: str) -> ReaperRuntimeError:
-        return ReaperRuntimeError(f"{self.filename}:{token.line}:{token.column}: {message}")
+    def _error(
+        self,
+        token: Token,
+        message: str,
+        *,
+        span: Span | None = None,
+    ) -> ReaperRuntimeError:
+        selected_span = span
+        if selected_span is None:
+            selected_span = token.span if token.kind != "BUILTIN" else self._active_span
+        mode = selected_span.syntax_mode if selected_span is not None else self.syntax_mode
+        return ReaperRuntimeError(
+            f"{self.filename}:{token.line}:{token.column}: {message}",
+            code="RPR-R0001",
+            stage="runtime",
+            span=selected_span,
+            syntax_mode=mode,
+        )
 
 
 def _raise_type(message: str) -> Any:

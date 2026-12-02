@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .parser import Node
+from .source import SourceBuffer, SourceMap, Span
 
 
 @dataclass(frozen=True, slots=True)
@@ -12,6 +13,7 @@ class IRInstruction:
     op: str
     argument: Any
     token: Any
+    span: Span | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +21,7 @@ class IRFunction:
     name: str
     parameters: tuple[str, ...]
     code: tuple[IRInstruction, ...]
+    span: Span | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +36,8 @@ class IRAttempt:
 class CanonicalIR:
     code: tuple[IRInstruction, ...]
     source_name: str = "<memory>"
+    source_map: SourceMap | None = None
+    syntax_mode: str = "reaper-classic"
 
 
 class IRVerificationError(ValueError):
@@ -45,24 +50,28 @@ class _Lowerer:
         self.scope_depth = 0
         self.loop_stack: list[dict[str, Any]] = []
 
-    def emit(self, op: str, argument: Any, token: Any) -> int:
-        self.code.append(IRInstruction(op, argument, token))
+    def emit(
+        self,
+        op: str,
+        argument: Any,
+        token: Any,
+        span: Span | None = None,
+    ) -> int:
+        self.code.append(IRInstruction(op, argument, token, span))
         return len(self.code) - 1
 
     def patch(self, index: int, argument: Any) -> None:
         old = self.code[index]
-        self.code[index] = IRInstruction(old.op, argument, old.token)
+        self.code[index] = IRInstruction(old.op, argument, old.token, old.span)
 
     def statements(self, nodes: list[Node] | None) -> None:
         for node in nodes or []:
             self.statement(node)
 
     def scoped_block(self, block: Node) -> None:
-        self.emit("ENTER_SCOPE", None, block.token)
-        self.scope_depth += 1
+        self.emit("ENTER_SCOPE", None, block.token, block.span)
         self.statements(block.children)
-        self.scope_depth -= 1
-        self.emit("EXIT_SCOPE", None, block.token)
+        self.emit("EXIT_SCOPE", None, block.token, block.span)
 
     def statement(self, node: Node) -> None:
         children = node.children or []
@@ -70,58 +79,34 @@ class _Lowerer:
             self.emit("EXEC_AST", node, node.token)
         elif node.kind == "declare":
             self.expression(children[0])
-            self.emit("DEFINE", node.value, node.token)
+            self.emit("DEFINE", node.value, node.token, node.span)
         elif node.kind == "change":
             self.expression(children[0])
-            self.emit("ASSIGN", node.value, node.token)
+            self.emit("ASSIGN", node.value, node.token, node.span)
         elif node.kind == "emit":
             self.expression(children[0])
-            self.emit("EMIT", None, node.token)
+            self.emit("EMIT", None, node.token, node.span)
         elif node.kind == "yield":
             if children:
                 self.expression(children[0])
             else:
-                self.emit("CONST", None, node.token)
-            self.emit("RETURN", None, node.token)
-        elif node.kind == "throw":
-            self.expression(children[0])
-            self.emit("THROW", None, node.token)
+                self.emit("CONST", None, node.token, node.span)
+            self.emit("RETURN", None, node.token, node.span)
         elif node.kind == "function":
             name, parameters = node.value
             nested = _Lowerer()
             nested.statements(children[0].children)
             nested.emit("CONST", None, node.token)
             nested.emit("RETURN", None, node.token)
-            function = IRFunction(name, tuple(parameters), tuple(nested.code))
-            self.emit("MAKE_FUNCTION", function, node.token)
-            self.emit("DEFINE", (name, False), node.token)
-        elif node.kind == "attempt":
-            recover_name, has_recover, has_final = node.value
-            cursor = 1
-            body_lowerer = _Lowerer()
-            body_lowerer.scoped_block(children[0])
-            recover_code = None
-            if has_recover:
-                recover_lowerer = _Lowerer()
-                recover_lowerer.scoped_block(children[cursor])
-                recover_code = tuple(recover_lowerer.code)
-                cursor += 1
-            final_code = None
-            if has_final:
-                final_lowerer = _Lowerer()
-                final_lowerer.scoped_block(children[cursor])
-                final_code = tuple(final_lowerer.code)
-            self.emit(
-                "ATTEMPT",
-                IRAttempt(recover_name, tuple(body_lowerer.code), recover_code, final_code),
-                node.token,
-            )
+            function = IRFunction(name, tuple(parameters), tuple(nested.code), node.span)
+            self.emit("MAKE_FUNCTION", function, node.token, node.span)
+            self.emit("DEFINE", (name, False), node.token, node.span)
         elif node.kind == "when":
             self.expression(children[0])
-            no_jump = self.emit("JUMP_IF_FALSE", None, node.token)
+            no_jump = self.emit("JUMP_IF_FALSE", None, node.token, node.span)
             self.scoped_block(children[1])
             if len(children) == 3:
-                end_jump = self.emit("JUMP", None, node.token)
+                end_jump = self.emit("JUMP", None, node.token, node.span)
                 self.patch(no_jump, len(self.code))
                 self.scoped_block(children[2])
                 self.patch(end_jump, len(self.code))
@@ -129,42 +114,28 @@ class _Lowerer:
                 self.patch(no_jump, len(self.code))
         elif node.kind == "each":
             self.expression(children[0])
-            self.emit("ITER_INIT", node.value, node.token)
+            self.emit("ITER_INIT", node.value, node.token, node.span)
             loop_start = len(self.code)
-            next_index = self.emit("ITER_NEXT", (node.value, None), node.token)
-            loop = {"scope_depth": self.scope_depth, "continue_target": loop_start, "breaks": []}
-            self.loop_stack.append(loop)
-            self.scope_depth += 1  # ITER_NEXT creates the per-iteration scope.
+            next_index = self.emit("ITER_NEXT", (node.value, None), node.token, node.span)
             self.statements(children[1].children)
-            self.scope_depth -= 1
-            self.loop_stack.pop()
-            self.emit("EXIT_SCOPE", None, node.token)
-            self.emit("JUMP", loop_start, node.token)
-            break_target = len(self.code)
-            self.patch(next_index, (node.value, break_target))
-            for jump in loop["breaks"]:
-                self.patch(jump, break_target)
-            self.emit("ITER_END", None, node.token)
+            self.emit("EXIT_SCOPE", None, node.token, node.span)
+            self.emit("JUMP", loop_start, node.token, node.span)
+            self.patch(next_index, (node.value, len(self.code)))
+            self.emit("ITER_END", None, node.token, node.span)
         elif node.kind == "while":
             loop_start = len(self.code)
             self.expression(children[0])
-            exit_jump = self.emit("JUMP_IF_FALSE", None, node.token)
-            loop = {"scope_depth": self.scope_depth, "continue_target": loop_start, "breaks": []}
-            self.loop_stack.append(loop)
+            exit_jump = self.emit("JUMP_IF_FALSE", None, node.token, node.span)
             self.scoped_block(children[1])
-            self.loop_stack.pop()
-            self.emit("JUMP", loop_start, node.token)
-            end_target = len(self.code)
-            self.patch(exit_jump, end_target)
-            for jump in loop["breaks"]:
-                self.patch(jump, end_target)
+            self.emit("JUMP", loop_start, node.token, node.span)
+            self.patch(exit_jump, len(self.code))
         elif node.kind == "expression":
             self.expression(children[0])
-            self.emit("POP", None, node.token)
+            self.emit("POP", None, node.token, node.span)
         elif node.kind == "block":
             self.scoped_block(node)
         elif node.kind == "import":
-            self.emit("IMPORT", node.value, node.token)
+            self.emit("IMPORT", node.value, node.token, node.span)
         elif node.kind == "export":
             if children:
                 child = children[0]
@@ -177,48 +148,42 @@ class _Lowerer:
                     raise IRVerificationError("only declarations and functions can be exported inline")
             else:
                 name = node.value
-            self.emit("EXPORT", name, node.token)
+            self.emit("EXPORT", name, node.token, node.span)
         else:
             raise IRVerificationError(f"cannot lower statement kind: {node.kind}")
 
     def expression(self, node: Node) -> None:
         children = node.children or []
-        if node.kind in {"conditional", "map", "comprehension", "optional_property", "optional_index"} or (node.kind == "binary" and node.value == "??"):
-            self.emit("EVAL_AST", node, node.token)
-        elif node.kind == "literal":
-            self.emit("CONST", node.value, node.token)
+        if node.kind == "literal":
+            self.emit("CONST", node.value, node.token, node.span)
         elif node.kind == "name":
-            self.emit("LOAD", node.value, node.token)
+            self.emit("LOAD", node.value, node.token, node.span)
         elif node.kind == "list":
             for item in children:
                 self.expression(item)
-            self.emit("BUILD_LIST", len(children), node.token)
-        elif node.kind == "map":
-            for item in children:
-                self.expression(item)
-            self.emit("BUILD_MAP", len(children) // 2, node.token)
+            self.emit("BUILD_LIST", len(children), node.token, node.span)
         elif node.kind == "index":
             self.expression(children[0])
             self.expression(children[1])
-            self.emit("INDEX", None, node.token)
+            self.emit("INDEX", None, node.token, node.span)
         elif node.kind == "unary":
             self.expression(children[0])
-            self.emit("UNARY", node.value, node.token)
+            self.emit("UNARY", node.value, node.token, node.span)
         elif node.kind == "call":
             self.expression(children[0])
             for argument in children[1:]:
                 self.expression(argument)
-            self.emit("CALL", len(children) - 1, node.token)
+            self.emit("CALL", len(children) - 1, node.token, node.span)
         elif node.kind == "binary":
             operator = node.value
             if operator == "AND":
                 self.expression(children[0])
-                index = self.emit("AND_JUMP", None, node.token)
+                index = self.emit("AND_JUMP", None, node.token, node.span)
                 self.expression(children[1])
                 self.patch(index, len(self.code))
             elif operator == "OR":
                 self.expression(children[0])
-                index = self.emit("OR_JUMP", None, node.token)
+                index = self.emit("OR_JUMP", None, node.token, node.span)
                 self.expression(children[1])
                 self.patch(index, len(self.code))
             elif operator == "??":
@@ -233,14 +198,14 @@ class _Lowerer:
                     self.expression(right.children[0])
                     for argument in right.children[1:]:
                         self.expression(argument)
-                    self.emit("PIPE_CALL", len(right.children) - 1, node.token)
+                    self.emit("PIPE_CALL", len(right.children) - 1, node.token, node.span)
                 else:
                     self.expression(right)
-                    self.emit("PIPE_CALL", 0, node.token)
+                    self.emit("PIPE_CALL", 0, node.token, node.span)
             else:
                 self.expression(children[0])
                 self.expression(children[1])
-                self.emit("BINARY", operator, node.token)
+                self.emit("BINARY", operator, node.token, node.span)
         else:
             raise IRVerificationError(f"cannot lower expression kind: {node.kind}")
 
@@ -256,7 +221,10 @@ _ALLOWED = {
 def lower(tree: Node, source_name: str = "<memory>") -> CanonicalIR:
     compiler = _Lowerer()
     compiler.statements(tree.children)
-    module = CanonicalIR(tuple(compiler.code), source_name)
+    buffer = tree.source_buffer
+    source_map = SourceMap.from_buffers([buffer]) if isinstance(buffer, SourceBuffer) else None
+    syntax_mode = buffer.syntax_mode if isinstance(buffer, SourceBuffer) else "reaper-classic"
+    module = CanonicalIR(tuple(compiler.code), source_name, source_map, syntax_mode)
     verify(module)
     return module
 
@@ -264,6 +232,23 @@ def lower(tree: Node, source_name: str = "<memory>") -> CanonicalIR:
 def verify(module: CanonicalIR) -> None:
     if not isinstance(module, CanonicalIR):
         raise IRVerificationError("expected a CanonicalIR module")
+    if not isinstance(module.code, tuple):
+        raise IRVerificationError("module code must be an immutable instruction tuple")
+    if not isinstance(module.source_name, str) or not module.source_name:
+        raise IRVerificationError("module source_name must be non-empty text")
+    if module.source_map is not None and not isinstance(module.source_map, SourceMap):
+        raise IRVerificationError("module source_map must be a SourceMap")
+    if not isinstance(module.syntax_mode, str) or not module.syntax_mode:
+        raise IRVerificationError("module syntax_mode must be non-empty text")
+
+    binary_operators = {
+        "==", "!=", "<", "<=", ">", ">=", "++",
+        "+", "-", "*", "/", "//", "%", "**",
+    }
+
+    def require_name(value: Any, label: str) -> None:
+        if not isinstance(value, str) or not value:
+            raise IRVerificationError(f"{label}: expected a non-empty name")
 
     def check(code: tuple[IRInstruction, ...], label: str) -> None:
         for index, instruction in enumerate(code):
@@ -272,6 +257,12 @@ def verify(module: CanonicalIR) -> None:
                 raise IRVerificationError(f"{where}: expected an IRInstruction")
             if not isinstance(instruction.op, str) or instruction.op not in _ALLOWED:
                 raise IRVerificationError(f"{where}: unknown IR operation: {instruction.op!r}")
+
+            if instruction.span is not None:
+                if not isinstance(instruction.span, Span):
+                    raise IRVerificationError(f"{where}: instruction span must be a Span")
+                if module.source_map is not None and instruction.span.source_id not in module.source_map.sources:
+                    raise IRVerificationError(f"{where}: instruction span references an unknown source")
 
             op = instruction.op
             argument = instruction.argument
@@ -306,6 +297,8 @@ def verify(module: CanonicalIR) -> None:
                 function = argument
                 if not isinstance(function, IRFunction):
                     raise IRVerificationError(f"{where}: MAKE_FUNCTION requires an IRFunction")
+                if function.span is not None and not isinstance(function.span, Span):
+                    raise IRVerificationError(f"{where}: function span must be a Span")
                 require_name(function.name, where)
                 if not isinstance(function.parameters, tuple):
                     raise IRVerificationError(f"{where}: function parameters must be a tuple")
