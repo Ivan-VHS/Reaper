@@ -83,7 +83,6 @@ The doctrine guides engineering decisions; it does not turn roadmap items into i
 
 [Apache License 2.0](LICENSE)
 
+## Anatidae design layer
 
-## Quality and commercial readiness
-
-Reaper now carries an evidence-linked 20 × 3 matrix for product quality, operational execution and commercial governance. Run **python tools/quality_commercial.py** or add **--format json**. It does not treat native C17 parity, market demand, revenue or profitability as established without separate evidence. See [the quality-commercial standard](docs/QUALITY_COMMERCIAL_STANDARD.md).
+The shared [Anatidae naming canon](federation/ANATIDAE_NAMING_CANON.md) governs friendly UI vocabulary across the four-project family. The [Reaper Studio desktop design contract](docs/ANATIDAE_DESKTOP_DESIGN_SYSTEM.md) defines its use without changing language syntax, commands or diagnostics.

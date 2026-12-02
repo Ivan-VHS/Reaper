@@ -14,7 +14,7 @@ The formal umbrella is **Anatidae**. Existing application names remain canonical
 
 Repeated entries in the source list are intentionally normalized here; spelling variants are preserved as distinct forms where supplied.
 
-### DAK and dakling family
+### Duck and duckling family
 Утёнок · Утка · Утёныш · Утеночек · Уточка · Уточёнок · Утёночек · Утеныш · Утёнушка · Утюша · Утя · Утюня · Утюняш · Утюняшка · Утяшка
 
 ### Quack and waterfowl family
@@ -73,7 +73,7 @@ Use **Крылыш** as an internal visual grouping metaphor for the existing co
 Use **Утёнок** or **Кряквёнок** only for optional onboarding guidance. **Пёрышко** may mark a secondary metadata summary only when the full hardware ID, hash, source and evidence remain explicit. Device inventory, INF/ZIP evidence, DRIVE-LENS, candidate-only compatibility semantics and all read-only safety language remain literal.
 
 ### VentuSample
-VentuSample owns its product-specific terminology and naming rules in its own repository. This federation canon does not define its application vocabulary.
+Use **Утёнок** for optional first-pack guidance and **Крякуша** only for non-critical help around the existing variation workflow. **Пёрышко** may label a compact file-summary decoration while filename, format, sample rate, key, scale, seed and measurements remain visible. Do not add a genre, sound profile, sample format or generator behavior merely to use a vocabulary word.
 
 ## 7. Adoption and acceptance
 
