@@ -9,11 +9,11 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - ".github/auto-merge-omega.sh"
-      - ".github/auto-merge-omega-policy.v1.json"
+      - ".github/auto-merge-omega*"
       - ".github/AUTO_MERGE_OMEGA.md"
-      - ".github/workflows/verified-auto-merge.yml"
-      - ".github/workflows/copilot-auto-review.yml"
+      - ".github/dependabot.yml"
+      - ".github/scripts/validate_automation_contract.py"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
@@ -46,6 +46,9 @@ jobs:
             .require_resolved_review_threads == true and
             (.required_workflows | type == "array" and length > 0)
           ' .github/auto-merge-omega-policy.v1.json >/dev/null
+
+      - name: Validate complete automation contract
+        run: python3 .github/scripts/validate_automation_contract.py
 
   evaluate-and-enable:
     if: github.event_name == 'pull_request_review' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
