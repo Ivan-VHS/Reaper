@@ -36,7 +36,7 @@ Stream Processing — профиль Reaper для описания детерм
 | № | Триплет-ключ | Каноническая стадия | Назначение |
 |---:|---|---|---|
 | 1 | `(+ ^ |` | `split_sync` | Разделить входной поток на согласованные ветви и установить границу синхронизации |
-| 2 | `(- $ \\` | `window_reduce` | Проверить диапазон данных, безопасно прочитать окно и вычислить редуцированную метрику |
+| 2 | `(- $ \ | `window_reduce` | Проверить диапазон данных, безопасно прочитать окно и вычислить редуцированную метрику |
 | 3 | `)+ # /` | `merge_hash_normalize` | Объединить ветви, вычислить версионированный digest и нормализовать значение |
 | 4 | `)= ! ||` | `invariant_guard_reset` | Проверить инварианты; при нарушении сформировать fault и выполнить разрешённое восстановление |
 | 5 | `)- @@ \\\\\\`` | `snapshot_isolate` | Сохранить ограниченный snapshot и создать изолированный контекст обработки |
@@ -297,7 +297,7 @@ split.sync(stream)
 
 `barrier` означает согласование участников в пределах явно созданной группы исполнения. Он не является обещанием, что runtime уже умеет создавать потоки. Требуются participants, deadline, cancellation, timeout и политика отсутствующего участника. Deadlock prevention — обязанность scheduler contract. До наличия scheduler-а операция может быть реализована как последовательное детерминированное разветвление без параллельного исполнения; режим обязан быть указан.
 
-### 6.2. `window_reduce` — `(- $ \\`
+### 6.2. `window_reduce` — `(- $ \
 
 Вход — типизированный bounded window или slice. До чтения проверяются handle, поколение, offset, count, capacity, alignment и допустимая область памяти. Safe profile не принимает произвольный raw pointer и не выполняет unchecked dereference.
 
@@ -541,7 +541,7 @@ Reaper реализует языковую сторону: grammar profile, reso
 | Символьная запись | Canonical ID | Типовая форма | Требуемый результат |
 |---|---|---|---|
 | `(+ ^ |` | `stream.op.split_sync.v1` | `SplitResult<T>` | lane set + sequence map |
-| `(- $ \\` | `stream.op.window_reduce.v1` | `Metric<M,Unit>` | bounded reduction |
+| `(- $ \ | `stream.op.window_reduce.v1` | `Metric<M,Unit>` | bounded reduction |
 | `)+ # /` | `stream.op.merge_hash_normalize.v1` | `Normalized<T,Digest>` | merged payload + digest |
 | `)= ! ||` | `stream.op.invariant_guard_reset.v1` | `Result<T,Fault>` | accepted value or fault |
 | `)- @@ \\\\\\`` | `stream.op.snapshot_isolate.v1` | `Isolated<Snapshot<S>>` | checkpoint + isolated state |
