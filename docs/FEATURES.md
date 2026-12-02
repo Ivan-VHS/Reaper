@@ -14,8 +14,8 @@
 | Rivet composition | Reaper-native catalogue, dependency closure, deterministic ordering, profile/capability/conflict checks and permission inventory | partial; planning only, no project source emission or package backend |
 | Studio | Windows editor/debugger, command palette, MCU profile and hardware-boundary overview | desktop app; no live device inspector |
 | CODEX-66 | searchable 66-item native feature catalogue with JSON export and maturity labels | implemented metadata/UI; feature statuses remain evidence-based |
-| Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding and limited lowering | partial |
-| Reaper self-hosted frontend | Reaper-written lexer, expression parser, expression semantic analysis, RIR1 verification and expression bytecode lowering | partial; no statement parser, VM or native code generation |
+| Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding, limited lowering and Seadlow's bounded 64-bit bitset transforms | partial |
+| Seadlow bitset reduction | AND/OR/XOR/NOT, exact-width tails, 256-word tiling and fused transform/popcount | experimental C17 host API; no .rpr bulk builtin, SIMD or offload |
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
 | Native hardware graph planner | bounded DAG validation, CPU/GPU queue selection, transfer-cost estimates and conservative memory budgets | implemented C17 planning API; no GPU dispatch or device access |
 | LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
