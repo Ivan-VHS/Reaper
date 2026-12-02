@@ -35,7 +35,7 @@ Stream Processing — профиль Reaper для описания детерм
 
 | № | Триплет-ключ | Каноническая стадия | Назначение |
 |---:|---|---|---|
-| 1 | `(+ ^ |` | `split_sync` | Разделить входной поток на согласованные ветви и установить границу синхронизации |
+| 1 | <code>(+ ^ &#124;</code> | `split_sync` | Разделить входной поток на согласованные ветви и установить границу синхронизации |
 | 2 | <code>(- $ \</code> | `window_reduce` | Проверить диапазон данных, безопасно прочитать окно и вычислить редуцированную метрику |
 | 3 | `)+ # /` | `merge_hash_normalize` | Объединить ветви, вычислить версионированный digest и нормализовать значение |
 | 4 | `)= ! ||` | `invariant_guard_reset` | Проверить инварианты; при нарушении сформировать fault и выполнить разрешённое восстановление |
@@ -539,7 +539,7 @@ Reaper реализует языковую сторону: grammar profile, reso
 
 | Символьная запись | Canonical ID | Типовая форма | Требуемый результат |
 |---|---|---|---|
-| `(+ ^ |` | `stream.op.split_sync.v1` | `SplitResult<T>` | lane set + sequence map |
+| <code>(+ ^ &#124;</code> | `stream.op.split_sync.v1` | `SplitResult<T>` | lane set + sequence map |
 | <code>(- $ \</code> | `stream.op.window_reduce.v1` | `Metric<M,Unit>` | bounded reduction |
 | `)+ # /` | `stream.op.merge_hash_normalize.v1` | `Normalized<T,Digest>` | merged payload + digest |
 | `)= ! ||` | `stream.op.invariant_guard_reset.v1` | `Result<T,Fault>` | accepted value or fault |
