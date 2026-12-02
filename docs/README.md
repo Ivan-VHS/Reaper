@@ -32,6 +32,7 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Foundational frameworks 21–25](FOUNDATIONAL_FRAMEWORKS_21_25.md) — toolset, tooling probes, toolkit bundles, package graphs and stack profiles.
 - [Foundational frameworks 26–30](FOUNDATIONAL_FRAMEWORKS_26_30.md) — technology stacks, templates, Skeleton alias, boilerplate and base language layer.
 - [Foundational frameworks 31–35](FOUNDATIONAL_FRAMEWORKS_31_35.md) — subsystem layers, middleware, integration envelopes, containers and host boundaries.
+- [Foundational frameworks 36–40](FOUNDATIONAL_FRAMEWORKS_36_40.md) — source context, typed value models, patterns, paradigms and concept graph.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [Framework Federation v1](REAPER_FRAMEWORK_FEDERATION_V1.md) — twenty Reaper namespaces, stable function keys and native registry API.
