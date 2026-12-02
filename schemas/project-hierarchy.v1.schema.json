@@ -15,7 +15,8 @@
     "identifierNamespaces",
     "referenceTypes",
     "resolution",
-    "invariants"
+    "invariants",
+    "pointerPolicy"
   ],
   "properties": {
     "schema": {
@@ -340,6 +341,57 @@
       "items": {
         "type": "string",
         "minLength": 20
+      }
+    },
+    "pointerPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "persistentReferenceTypes",
+        "runtimePointerSerialization",
+        "nativeHandleFields",
+        "ephemeralAddressSpaces"
+      ],
+      "properties": {
+        "persistentReferenceTypes": {
+          "const": [
+            "ProjectId",
+            "DirectoryId",
+            "FileId",
+            "ModuleId",
+            "SymbolId",
+            "ResourceId",
+            "SchemaId",
+            "PathRef",
+            "UrlRef",
+            "GitRef",
+            "DigestRef"
+          ]
+        },
+        "runtimePointerSerialization": {
+          "const": "forbidden"
+        },
+        "nativeHandleFields": {
+          "const": [
+            "owner",
+            "kind",
+            "generation",
+            "rights",
+            "region",
+            "lifetime",
+            "bounds",
+            "abiVersion"
+          ]
+        },
+        "ephemeralAddressSpaces": {
+          "const": [
+            "process_virtual",
+            "kernel_virtual",
+            "physical_memory",
+            "mmio",
+            "dma"
+          ]
+        }
       }
     }
   }

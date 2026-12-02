@@ -471,6 +471,41 @@
     "Reproducible external dependencies pin immutable Git commit identifiers or content digests.",
     "Existing public names and paths remain compatible unless a separately reviewed migration defines aliases and retirement criteria.",
     "Generated, vendored and third-party content retains its own source of truth, license and provenance.",
-    "The declared root inventory describes top-level roots only; it must not be represented as a complete file inventory."
-  ]
+    "The declared root inventory describes top-level roots only; it must not be represented as a complete file inventory.",
+    "Raw process, kernel, physical, MMIO and DMA addresses are runtime-only and must never be serialized as project identifiers or repository references.",
+    "Native handles are owner-, kind-, generation-, rights-, region-, lifetime-, bounds- and ABI-version-bound; stale handles fail closed."
+  ],
+  "pointerPolicy": {
+    "persistentReferenceTypes": [
+      "ProjectId",
+      "DirectoryId",
+      "FileId",
+      "ModuleId",
+      "SymbolId",
+      "ResourceId",
+      "SchemaId",
+      "PathRef",
+      "UrlRef",
+      "GitRef",
+      "DigestRef"
+    ],
+    "runtimePointerSerialization": "forbidden",
+    "nativeHandleFields": [
+      "owner",
+      "kind",
+      "generation",
+      "rights",
+      "region",
+      "lifetime",
+      "bounds",
+      "abiVersion"
+    ],
+    "ephemeralAddressSpaces": [
+      "process_virtual",
+      "kernel_virtual",
+      "physical_memory",
+      "mmio",
+      "dma"
+    ]
+  }
 }

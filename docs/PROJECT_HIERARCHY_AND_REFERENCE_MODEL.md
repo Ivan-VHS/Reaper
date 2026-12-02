@@ -83,7 +83,28 @@ A conforming consumer applies the following order:
 9. Resolve external references only under the declared HTTPS, revision and digest policy.
 10. Treat an unresolved internal reference or type mismatch as an error, not as an empty or successful result.
 
-## 7. Required invariants
+## 7. Native pointers, handles and address spaces
+
+The project hierarchy stores logical references, never runtime addresses.
+
+| Type | Meaning | Persistence |
+|---|---|---|
+| `PathRef`, `UrlRef`, `GitRef`, `DigestRef` | Repository or external logical reference | May be stored under the declared resolution and provenance rules |
+| `BorrowedPtr<T, Region>` | Non-owning pointer valid only inside an explicit memory region | Runtime only; region lifetime and bounds required |
+| `OwnedPtr<T, Allocator>` | Owned allocation with one explicit owner or a separately specified shared-ownership rule | Runtime only; allocator and destruction authority required |
+| `OpaqueHandle<Kind, Generation>` | Non-dereferenceable identifier resolved only by its owning subsystem | Runtime only; owner, kind, generation and rights checked on every use |
+| `ProcessVirtualAddress`, `KernelVirtualAddress`, `PhysicalAddress` | Address in a particular runtime address space | Never a project ID, file reference or persisted hierarchy field |
+| `MMIOAddress<Target, Region>`, `DMAAddress<Device, Buffer>` | Device-scoped address requiring a privileged target contract | Never serialized in project manifests or general language values |
+
+A native handle's identity is the tuple `(owner, kind, generation, rights, region, lifetime, bounds, abiVersion)`; the raw pointer or numeric address is not its identity. Revocation advances the generation. A stale generation must fail closed.
+
+Pointer arithmetic is valid only within the allocation or region that owns the pointer and its declared bounds. Reinterpretation across address spaces, integer-to-pointer construction, unchecked dereference and implicit ownership transfer are forbidden. Borrowed pointers cannot outlive their region; owned memory is released only by the declared owner.
+
+Repository paths, symbols and schema IDs remain logical references. Pytyliki may use ephemeral native pointers only within its C ABI and validated host boundary; the current hardware baseline still denies physical MMIO/DMA/IRQ operations. VentuSample buffer pointers are scoped to their owning offline audio buffers. OPlague does not dereference arbitrary driver or device pointers and remains read-only.
+
+This section defines the shared type policy. It does not claim that every runtime pointer/handle implementation already exists in each repository.
+
+## 8. Required invariants
 
 The machine-readable `invariants` array is normative. In particular:
 
@@ -95,7 +116,7 @@ The machine-readable `invariants` array is normative. In particular:
 - no path may escape the repository boundary;
 - current names remain compatible until a reviewed migration says otherwise.
 
-## 8. Scope and evolution
+## 9. Scope and evolution
 
 This v1 contract defines structural types and resolution rules. It does not rename files, rewrite imports, claim symbol-level coverage, or change runtime behavior. Future inventory expansion must add exact paths and identities from inspected source, preserve ownership, and update the schema/manifest together.
 
