@@ -34,9 +34,13 @@ Reaper 是一种系统编程语言及本地工具链，拥有自己的 `.rpr` �
 
 Python tree-walk runtime 是兼容性/reference 实现和差分 oracle，不是 Reaper 语义的定义。VM 与原生编译器是不同的执行路径。seed corpus 通过不代表语言覆盖完整，也不代表 backend 等价。详见[迁移路线图](docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md)。
 
-## 运行 Reaper
+## 运行保留的 reference harness
 
-Reference runtime 需要 Python 3.10–3.12。原生编译器方向需要 CMake 3.16+ 和 C17 编译器。可选兼容工具：Node.js 22/24。Windows Studio 基础需要 Tkinter。
+以下命令运行当前受支持语言范围内保留的 Python tree-walk 兼容实现。它只是临时 differential oracle，不是语义权威、生产运行时或新 Reaper 功能的依赖。Native C17 AOT 路径仍处于部分实现阶段，因此本仓库不宣称已有完整、可用于生产的原生 runtime。
+
+语言语义以版本化 Semantic Core 和 conformance corpus 为准。新的 runtime/compiler 工作应推进 Reaper 原生实现及其可验证接口，而不是继续扩展 Python reference harness。
+
+保留 harness 的要求：Python 3.10–3.12。原生编译器方向需要 CMake 3.16+ 和 C17 编译器。可选兼容工具：Node.js 22/24。Windows Studio 基础需要 Tkinter。
 
 ```sh
 python -m venv .venv
