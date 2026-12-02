@@ -74,10 +74,10 @@ Domains include Reaper, Pytyliki, Kaskad, OPlague, VentuSample, HARW, translatio
 A route is:
 
 ~~~text
-["ivhs.route.v1", task_id, domain, ordered_profile_ids]
+["ivhs.route.v1", task_id, domain, flags, ordered_profile_ids]
 ~~~
 
-The router is deterministic. Equal requests produce equal profile order. Duplicate profile IDs, unknown profiles, unknown domains and unknown flags are rejected.
+The route retains the original flags as provenance. Validation reconstructs the original task request and recomputes the profile list; a forged or stale profile list is rejected. Duplicate flags, duplicate profile IDs, unknown profiles, unknown domains and unknown flags are rejected.
 
 ## 5. Specialist handoff boundary
 
