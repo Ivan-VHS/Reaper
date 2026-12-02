@@ -44,7 +44,6 @@ int main(int argc, char **argv)
 
     size_t valid_records = 0u;
     size_t checksum_errors = 0u;
-    size_t limit_errors = 0u;
     ReaperHarwRecord record;
     ReaperHarwReadStatus status;
 
@@ -65,11 +64,10 @@ int main(int argc, char **argv)
             continue;
         }
         if (status == REAPER_HARW_READ_LIMIT) {
-            ++limit_errors;
-            (void)fprintf(stderr,
-                "reaper-harw: record %llu exceeds the configured limit\n",
-                (unsigned long long)record.sequence);
-            continue;
+            (void)fprintf(stderr, "reaper-harw: %s at byte %llu\n",
+                          error.message,
+                          (unsigned long long)error.byte_offset);
+            break;
         }
         break;
     }
@@ -79,7 +77,7 @@ int main(int argc, char **argv)
         (void)printf("HARW/1: %zu complete records; last sequence %llu\n",
                      valid_records,
                      (unsigned long long)reader.last_sequence);
-        if (checksum_errors != 0u || limit_errors != 0u) exit_code = 1;
+        if (checksum_errors != 0u) exit_code = 1;
     } else if (status == REAPER_HARW_READ_TRUNCATED) {
         (void)fprintf(stderr,
             "HARW/1: recoverable truncated tail after %zu complete records "
