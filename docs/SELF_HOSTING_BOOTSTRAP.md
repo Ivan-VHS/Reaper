@@ -4,47 +4,45 @@
 
 Move language implementation logic into Reaper source files. The finished compiler must be able to compile and rebuild its own source; merely renaming the Python or C implementation does not count as self-hosting.
 
-## Current status — Stage 0, partial Stage 1, and compiler-core slices
+## Current status — Stage 0, partial Stage 1, partial Stage 2 and partial Stage 3
 
-**selfhost/lexer.rpr** is the first executable frontend component implemented in Reaper itself. It performs scanning in Reaper functions and uses only the language's existing string indexing, lists, comparisons, loops, flow-independent control statements and standard collection operations. The Python interpreter is only the bootstrap host that executes this Reaper program.
+The self-hosting implementation lives in executable `.rpr` files. The Python reference interpreter currently acts only as the bootstrap host and test orchestrator for these sources. Running a Reaper-written module proves that the module's logic is Reaper code; it does **not** prove a self-hosting compiler or native-code parity.
 
-The stage-0 lexer currently covers ASCII identifiers and digits, keywords, decimal/integer literals, strings and escapes, comments, newlines, punctuation, operators and source positions. It returns a structured error token for an invalid character or malformed string. The Python lexer accepts Unicode identifiers; that compatibility gap is deliberate and must be closed before the self-hosted lexer can replace the reference lexer.
+### Stage 0: tokenizer
 
-The bootstrap tests execute Reaper source and check its internal assertions. This proves that the tested logic runs as Reaper code under the reference interpreter; it does **not** prove a self-hosting compiler, full frontend parity, or native execution.
+`selfhost/lexer.rpr` scans source text in Reaper itself. It covers ASCII identifiers and digits, keywords, decimal/integer literals, strings and escapes, comments, newlines, punctuation, operators and source positions. It returns a structured error token for an invalid character or malformed string.
+
+The reference lexer accepts Unicode identifiers. The self-hosted lexer does not yet have parity for Unicode identifier classification, so Stage 0 remains open.
 
 ### Stage 1: Pratt expression parser (partial)
 
-**selfhost/parser.rpr** implements a Pratt parser in Reaper source. It consumes the same token-array shape emitted by the bootstrap lexer and builds compact array-form expression nodes. Implemented forms are literals, names, unary expressions, grouping, list literals, function calls, indexing and infix operators. The precedence table matches the reference parser, including the **::** operator and right-associative exponentiation.
+`selfhost/parser.rpr` consumes the bootstrap token-array shape and builds compact array-form expression nodes. Implemented forms are literals, names, unary expressions, grouping, list literals, function calls, indexing and infix operators. Its precedence table includes the actual `::` flow operator and right-associative `**`.
 
-The bootstrap assertions cover arithmetic precedence, exponentiation associativity, source-located unary nodes, flow composition, nested call/list/index expressions, missing delimiters and trailing-token errors. The reference-runtime test suite executes `selfhost/lexer.rpr`, `selfhost/parser.rpr`, and `selfhost/scalar_stack.rpr`; the same tests are registered with CTest when the reference-runtime test host is available. The tests exercise Reaper source; the host is orchestration, not the implementation of these algorithms.
+The parser does **not** yet parse declarations, function definitions, imports/exports, blocks, conditionals, iteration or loop statements. Its expression nodes are stage-local arrays, not the canonical whole-program AST contract. The Python parser remains the compatibility oracle.
 
-This is deliberately **not** a complete parser replacement: declarations, function definitions, control-flow statements, block grammar and parity with the reference AST are not yet implemented. The parser output is a stage-local representation, not the canonical AST contract. The reference parser remains the compatibility frontend.
+### Stage 2: expression semantic analysis (partial)
 
-### Reaper-native scalar medium and stack synthesis
+`selfhost/semantic.rpr` implements deterministic symbol-table validation, duplicate-name rejection, name resolution, direct function/builtin call arity checks and conservative expression type inference. Its current primitive types are `number`, `text`, `boolean`, `list`, `nothing` and `unknown`. Numeric, text-concatenation, logical, comparison, indexing and flow-operator cases are handled explicitly. Diagnostics retain the expression's line and column where available.
 
-`selfhost/scalar_stack.rpr` is an executable Reaper module for two bounded algorithms:
+The current pass is expression-scoped. It does not yet implement lexical scopes, declarations, parameter-type contracts, control-flow analysis, definite assignment, mutability checking or whole-program/module semantics. It must not be used as a replacement for the reference type/runtime checks.
 
-- scalar-field relaxation on a cyclic one-dimensional topology, with Q16 interpolation, per-cell completed-half-life decay, scalar-gradient measurement and checked flux aggregation;
-- deterministic stack planning over module/ABI descriptors, dependency edges, local-only/deprecation policy, memory/compute budgets, common-runtime deduplication and stable topological ordering.
+### Stage 3: canonical expression IR and bytecode lowering (partial)
 
-The module validates positional record layouts at its boundary. It does not use the proposed `contract`, `comptime`, `budget` or `arena_slot` syntax because those constructs are not yet part of the implemented frontend. The array layouts are explicitly versioned in the feature documentation and tested through the Reaper reference runtime.
+`selfhost/ir.rpr` lowers supported expression nodes into a versioned `RIR1` array representation. It recursively verifies node shapes, operator allowlists and source spans, then emits deterministic stack bytecode for constants, loads, unary/binary operations, calls, list construction and indexing. A separate bytecode verifier checks instruction shape, stack underflow, call/list arity consumption and the final single-value stack invariant. The verifier reports the maximum required stack depth.
 
-The criticality gate consumes runtime counters (`spawned_tasks / accepted_tasks`) in Q16. It rejects supercritical reproduction, a full queue, or active workers above the declared slot count. A near-critical balanced window is a policy threshold, not a claim that queue stability follows from a static module descriptor.
+This is an expression-only IR and bytecode frontend. It does **not** include a bytecode VM, control-flow blocks, whole-program IR, optimizer, object writer, linker, executable loader or native code generation. A verified bytecode sequence is not proof that it can execute or produce a native binary.
 
-The stack synthesizer produces a deterministic integration plan; it does not merge source files into one unreviewable binary, download dependencies, rewrite code, or mutate repositories. Estimated memory savings count only declared shared-runtime allocations deduplicated under an identical key and ABI. They are not measured executable-size or latency improvements. The native AOT backend does not yet compile this full module.
+### Bootstrap stages
 
-## Bootstrap stages
-
-| Stage | Reaper-written component | Acceptance gate |
+| Stage | Reaper-written component | Current state and acceptance gate |
 |---|---|---|
-| 0 | Lexer | Token-by-token parity for the supported language, Unicode and error locations included |
-| 1 | Pratt expression parser (partial) | Complete declaration/block grammar, canonical AST parity and shared golden corpus |
-| 2 | Source-map, diagnostic, module-graph, expression typing and effect-contract slices | Declaration and block semantics, complete name/type resolution and differential runtime conformance |
-| 3 | Expression-subset canonical IR and stack-bytecode construction/verifiers | Full AST lowering, CFG/effects/ownership verification, serialization and malformed-input coverage |
-| 4 | Conservative Reaper-native constant-folding slice | Numeric semantics, CFG-aware data flow, fixed-point budgets and differential equivalence |
-| 5 | Complete optimizer passes | Differential semantics, bounded fixed-point behavior and reproducible output |
-| 6 | Native code-generation frontend | Generated output builds and passes the complete conformance suite |
-| 7 | Bootstrap closure | Reaper compiler rebuilds itself reproducibly from a clean Stage-0 toolchain |
+| 0 | Lexer | Partial; token parity including Unicode identifiers, every keyword/operator, escapes and malformed-source positions |
+| 1 | Pratt parser and statement parser | Expression subset exists; declarations, functions, imports/exports, blocks and control flow must match the canonical AST |
+| 2 | Semantic analysis | Expression subset exists; scopes, function signatures, mutability, control flow and differential semantic fixtures remain |
+| 3 | Canonical IR and verifier | Expression RIR1 and stack bytecode subset exists; whole-program IR, control-flow validation and cross-engine golden fixtures remain |
+| 4 | Optimizer passes | Not implemented in the self-hosted frontend; requires semantics-preserving passes, fixed-point budgets and reproducible output |
+| 5 | Native code-generation frontend | Not implemented in the self-hosted frontend; generated output must build and pass conformance |
+| 6 | Bootstrap closure | Not implemented; the self-hosted compiler must rebuild itself reproducibly from a clean checkout |
 
 ## Non-negotiable rules
 
@@ -58,35 +56,11 @@ The stack synthesizer produces a deterministic integration plan; it does not mer
 
 ## Immediate next work
 
-- Close Unicode identifier and normalization parity in the self-hosted lexer.
+- Close Unicode identifier and numeric-character parity in the self-hosted lexer.
 - Expand token conformance to every keyword, operator, escape, whitespace and malformed-source case.
-- Close Unicode identifier parity and complete token-by-token lexer conformance.
-- Compare the Reaper-written statement AST against the Python `Node` AST over the same golden source corpus.
-- Add semantic analysis and canonical IR construction in Reaper after AST parity is demonstrated.
-- Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
-- Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
-- Move the CLI, diagnostics, semantic analysis and compiler pipeline into Reaper in dependency order.
-
-
-## Typed records and explicit platform declarations — partial bootstrap
-
-The Reaper-written statement frontend now parses:
-
-- struct declarations of the form: struct Name { field: Type }, with source-aware field nodes;
-- platform declarations of the form: platform Name { property := literal };
-- inline exports of structure and platform declarations.
-
-selfhost/type_declarations.rpr validates unique record fields and supported scalar field types, validates a platform descriptor against a deliberately small target profile set, and calculates deterministic scalar C-ABI field offsets, record alignment, and final size. The initial layout subset covers fixed-width integers, f32/f64, bool, ptr, usize, and isize.
-
-The initial target descriptor profiles are:
-
-| Target triple | Object format | Calling convention |
-|---|---|---|
-| x86_64-unknown-linux-gnu | ELF | System V |
-| x86_64-pc-windows-msvc | PE/COFF | Win64 |
-| aarch64-apple-darwin | Mach-O | AAPCS64 |
-| wasm32-unknown-wasi | WebAssembly | wasm32 |
-| x86_64-unknown-none-elf | ELF | System V |
-
-This is declaration and scalar-layout validation only. It does not provide cross-compilation, nested-record or array layout, ownership/borrowing, a production type checker, target object emission, or a freestanding runtime. The production reference parser and native AOT backend remain separate compatibility gates.
-
+- Add a Reaper-written statement parser for declarations, function definitions, imports/exports, blocks, conditionals, iteration and loops.
+- Define a versioned whole-program AST and compare it with the reference parser over a shared golden corpus.
+- Expand semantic analysis to lexical scopes, function parameter types, mutability, definite assignment and control-flow joins.
+- Extend RIR1 to whole-program definitions and explicit control-flow blocks; add malformed-IR and resource-boundary fixtures.
+- Implement an optimizer only after semantic and IR conformance gates exist.
+- Move the CLI and compilation orchestration into Reaper in dependency order.

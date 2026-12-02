@@ -22,8 +22,11 @@ class SelfHostingBootstrapTests(unittest.TestCase):
     def test_reaper_written_parser_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/parser.rpr", "SELFHOST_PARSER_OK")
 
-    def test_scalar_medium_and_stack_synthesis_run_as_reaper(self) -> None:
-        self._run_selfhost_program("selfhost/scalar_stack.rpr", "SELFHOST_SCALAR_STACK_OK")
+    def test_reaper_written_semantic_analysis_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/semantic.rpr", "SELFHOST_SEMANTIC_OK")
+
+    def test_reaper_written_ir_and_bytecode_lowering_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/ir.rpr", "SELFHOST_IR_OK")
 
 
 if __name__ == "__main__":

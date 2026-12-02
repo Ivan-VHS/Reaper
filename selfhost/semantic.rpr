@@ -1,239 +1,278 @@
-# Reaper-native semantic analysis for the expression AST subset.
+# Stage-2 bootstrap slice: expression semantics implemented in Reaper.
 #
-# The result vocabulary follows the existing reference checker:
-# Any, Nothing, Int, Float, Bool, Text and List[T].
-# This module is conservative: unknown call/host boundaries remain Any.
-# It never invents runtime behavior and never performs implicit coercion.
+# Symbol rows use:
+# [name, kind, arity, result_type, mutable]
+# kind is value, function, or builtin.
+# result_type is number, text, boolean, list, nothing, or unknown.
+#
+# This module is intentionally expression-scoped. It does not claim complete
+# statement, control-flow, or whole-program semantic parity.
 
-craft semantic_is_numeric(type_name) {
-    yield type_name == "Int" or type_name == "Float" or type_name == "Number" or type_name == "Any"
+craft semantic_failure(message, line, column) {
+    yield ["ERROR", message, line, column]
 }
 
-craft semantic_type_is_valid(type_name) {
-    when type_name == "Any" or type_name == "Nothing" or type_name == "Int" or type_name == "Float" or type_name == "Bool" or type_name == "Text" or type_name == "Map" {
-        yield true
-    }
-    when size(type_name) > 6 and type_name[0] == "L" and type_name[1] == "i" and type_name[2] == "s" and type_name[3] == "t" and type_name[4] == "[" and type_name[size(type_name) - 1] == "]" {
-        yield true
-    }
-    yield false
+craft semantic_node_failure(message, node) {
+    yield ["ERROR", message, node[size(node) - 2], node[size(node) - 1]]
 }
 
-craft semantic_environment_find(environment, name) {
+craft valid_semantic_type(value) {
+    yield value == "number" or value == "text" or value == "boolean" or value == "list" or value == "nothing" or value == "unknown"
+}
+
+craft validate_symbol_table(symbols) {
     vary index := 0
-    loop while index < size(environment) {
-        make binding := environment[index]
-        when size(binding) == 2 and binding[0] == name {
-            yield ["OK", binding[1]]
+    loop while index < size(symbols) {
+        make symbol := symbols[index]
+        when size(symbol) != 5 {
+            yield semantic_failure("symbol row must contain five fields", 1, 1)
+        }
+        when symbol[0] == "" {
+            yield semantic_failure("symbol name cannot be empty", 1, 1)
+        }
+        when symbol[1] != "value" and symbol[1] != "function" and symbol[1] != "builtin" {
+            yield semantic_failure("unsupported symbol kind: " ++ symbol[1], 1, 1)
+        }
+        when symbol[1] == "value" and symbol[2] != 0 {
+            yield semantic_failure("value symbols cannot declare call arity", 1, 1)
+        }
+        when symbol[2] < 0 {
+            yield semantic_failure("symbol arity cannot be negative", 1, 1)
+        }
+        when not valid_semantic_type(symbol[3]) {
+            yield semantic_failure("unsupported symbol result type: " ++ symbol[3], 1, 1)
+        }
+        vary prior := 0
+        loop while prior < index {
+            when symbols[prior][0] == symbol[0] {
+                yield semantic_failure("duplicate symbol: " ++ symbol[0], 1, 1)
+            }
+            change prior := prior + 1
         }
         change index := index + 1
     }
-    yield ["ERROR", "RPR-T0010 unknown name " ++ name]
+    yield ["OK", size(symbols)]
 }
 
-craft semantic_environment_validate(environment) {
-    vary names := []
+craft lookup_symbol(symbols, name) {
     vary index := 0
-    loop while index < size(environment) {
-        make binding := environment[index]
-        when size(binding) != 2 or size(binding[0]) == 0 {
-            yield ["ERROR", "RPR-T0011 malformed environment binding"]
+    loop while index < size(symbols) {
+        when symbols[index][0] == name {
+            yield ["OK", symbols[index]]
         }
-        when not semantic_type_is_valid(binding[1]) {
-            yield ["ERROR", "RPR-T0012 unsupported environment type " ++ binding[1]]
-        }
-        vary name_index := 0
-        loop while name_index < size(names) {
-            when names[name_index] == binding[0] {
-                yield ["ERROR", "RPR-T0013 duplicate environment binding " ++ binding[0]]
-            }
-            change name_index := name_index + 1
-        }
-        change names := push(names, binding[0])
         change index := index + 1
     }
-    yield ["OK", size(names)]
+    yield ["ERROR", "unbound name: " ++ name, 1, 1]
 }
 
-craft semantic_unify(left_type, right_type) {
-    when left_type == right_type { yield left_type }
-    when left_type == "Any" or right_type == "Any" { yield "Any" }
-    when semantic_is_numeric(left_type) and semantic_is_numeric(right_type) {
-        when left_type == "Number" or right_type == "Number" { yield "Number" }
-        when left_type == "Float" or right_type == "Float" { yield "Float" }
-        yield "Int"
-    }
-    yield "Any"
-}
-
-craft semantic_numeric_result(left_type, right_type, operator) {
-    when not semantic_is_numeric(left_type) or not semantic_is_numeric(right_type) {
-        yield ["ERROR", "RPR-T0004 operator " ++ operator ++ " requires numeric operands, got " ++ left_type ++ " and " ++ right_type]
-    }
-    when left_type == "Any" or right_type == "Any" {
-        yield ["OK", "Number"]
-    }
-    when operator == "/" or left_type == "Float" or right_type == "Float" {
-        yield ["OK", "Float"]
-    }
-    yield ["OK", "Int"]
-}
-
-craft semantic_type_of(node, environment) {
-    when size(node) == 0 {
-        yield ["ERROR", "RPR-T0014 empty expression node"]
+craft analyze_expression(node, symbols) {
+    when size(node) < 3 {
+        yield semantic_failure("malformed expression node", 1, 1)
     }
 
-    when node[0] == "literal" {
-        when size(node) < 3 { yield ["ERROR", "RPR-T0015 malformed literal node"] }
-        when node[1] == "NUMBER" {
-            vary index := 0
-            loop while index < size(node[2]) {
-                when node[2][index] == "." { yield ["OK", "Float"] }
-                change index := index + 1
-            }
-            yield ["OK", "Int"]
+    make kind := node[0]
+
+    when kind == "literal" {
+        when size(node) != 5 {
+            yield semantic_node_failure("malformed literal node", node)
         }
-        when node[1] == "STRING" { yield ["OK", "Text"] }
-        when node[1] == "TRUE" or node[1] == "FALSE" { yield ["OK", "Bool"] }
-        when node[1] == "NOTHING" { yield ["OK", "Nothing"] }
-        yield ["ERROR", "RPR-T0016 unsupported literal token " ++ node[1]]
+        when node[1] == "NUMBER" { yield ["OK", "number"] }
+        when node[1] == "STRING" { yield ["OK", "text"] }
+        when node[1] == "TRUE" or node[1] == "FALSE" { yield ["OK", "boolean"] }
+        when node[1] == "NOTHING" { yield ["OK", "nothing"] }
+        yield semantic_node_failure("unsupported literal kind: " ++ node[1], node)
     }
 
-    when node[0] == "name" {
-        when size(node) < 2 { yield ["ERROR", "RPR-T0017 malformed name node"] }
-        yield semantic_environment_find(environment, node[1])
-    }
-
-    when node[0] == "list" {
-        when size(node) < 2 { yield ["ERROR", "RPR-T0018 malformed list node"] }
-        make items := node[1]
-        vary item_type := "Any"
-        vary has_item := false
-        vary index := 0
-        loop while index < size(items) {
-            make item_result := semantic_type_of(items[index], environment)
-            when item_result[0] == "ERROR" { yield item_result }
-            when not has_item {
-                change item_type := item_result[1]
-                change has_item := true
-            } otherwise {
-                change item_type := semantic_unify(item_type, item_result[1])
-            }
-            change index := index + 1
+    when kind == "name" {
+        when size(node) != 4 {
+            yield semantic_node_failure("malformed name node", node)
         }
-        yield ["OK", "List[" ++ item_type ++ "]"]
+        make found := lookup_symbol(symbols, node[1])
+        when found[0] == "ERROR" {
+            yield semantic_node_failure(found[1], node)
+        }
+        when found[1][1] == "value" {
+            yield ["OK", found[1][3]]
+        }
+        yield ["OK", "callable"]
     }
 
-    when node[0] == "unary" {
-        when size(node) < 3 { yield ["ERROR", "RPR-T0019 malformed unary node"] }
-        make operand := semantic_type_of(node[2], environment)
+    when kind == "unary" {
+        when size(node) != 5 {
+            yield semantic_node_failure("malformed unary node", node)
+        }
+        make operand := analyze_expression(node[2], symbols)
         when operand[0] == "ERROR" { yield operand }
-        when node[1] == "-" or node[1] == "+" {
-            when not semantic_is_numeric(operand[1]) {
-                yield ["ERROR", "RPR-T0004 unary " ++ node[1] ++ " requires a number, got " ++ operand[1]]
-            }
-            yield operand
+        when node[1] == "-" and operand[1] == "number" {
+            yield ["OK", "number"]
         }
-        when node[1] == "NOT" or node[1] == "not" or node[1] == "!" {
-            when operand[1] != "Bool" and operand[1] != "Any" {
-                yield ["ERROR", "RPR-T0020 logical negation requires Bool, got " ++ operand[1]]
-            }
-            yield ["OK", "Bool"]
+        when node[1] == "NOT" and operand[1] == "boolean" {
+            yield ["OK", "boolean"]
         }
-        yield ["ERROR", "RPR-T0021 unknown unary operator " ++ node[1]]
+        yield semantic_node_failure("unary operator " ++ node[1] ++ " does not accept " ++ operand[1], node)
     }
 
-    when node[0] == "binary" {
-        when size(node) < 4 { yield ["ERROR", "RPR-T0022 malformed binary node"] }
-        make left := semantic_type_of(node[2], environment)
-        when left[0] == "ERROR" { yield left }
-        make right := semantic_type_of(node[3], environment)
-        when right[0] == "ERROR" { yield right }
-        make op := node[1]
-
-        when op == "+" or op == "-" or op == "*" or op == "/" or op == "//" or op == "%" or op == "**" {
-            yield semantic_numeric_result(left[1], right[1], op)
+    when kind == "binary" {
+        when size(node) != 6 {
+            yield semantic_node_failure("malformed binary node", node)
         }
+        make left_type := analyze_expression(node[2], symbols)
+        when left_type[0] == "ERROR" { yield left_type }
+        make right_type := analyze_expression(node[3], symbols)
+        when right_type[0] == "ERROR" { yield right_type }
+        make operator := node[1]
 
-        when op == "++" {
-            when (left[1] != "Text" and left[1] != "Any") or (right[1] != "Text" and right[1] != "Any") {
-                yield ["ERROR", "RPR-T0005 operator ++ requires Text operands, got " ++ left[1] ++ " and " ++ right[1]]
+        when operator == "+" or operator == "-" or operator == "*" or operator == "/" or operator == "//" or operator == "%" or operator == "**" {
+            when left_type[1] == "number" and right_type[1] == "number" {
+                yield ["OK", "number"]
             }
-            yield ["OK", "Text"]
+            yield semantic_node_failure("numeric operator " ++ operator ++ " requires two numbers", node)
         }
 
-        when op == "AND" or op == "OR" or op == "and" or op == "or" {
-            when (left[1] != "Bool" and left[1] != "Any") or (right[1] != "Bool" and right[1] != "Any") {
-                yield ["ERROR", "RPR-T0023 logical operators require Bool operands"]
+        when operator == "++" {
+            when left_type[1] == "text" and right_type[1] == "text" {
+                yield ["OK", "text"]
             }
-            yield ["OK", "Bool"]
+            yield semantic_node_failure("text concatenation requires two text values", node)
         }
 
-        when op == "<" or op == "<=" or op == ">" or op == ">=" {
-            when not ((semantic_is_numeric(left[1]) and semantic_is_numeric(right[1])) or (left[1] == "Text" and right[1] == "Text") or left[1] == "Any" or right[1] == "Any") {
-                yield ["ERROR", "RPR-T0006 incompatible comparison operands " ++ left[1] ++ " and " ++ right[1]]
+        when operator == "AND" or operator == "OR" {
+            when left_type[1] == "boolean" and right_type[1] == "boolean" {
+                yield ["OK", "boolean"]
             }
-            yield ["OK", "Bool"]
+            yield semantic_node_failure("logical operators require two booleans", node)
         }
 
-        when op == "==" or op == "!=" {
-            yield ["OK", "Bool"]
+        when operator == "==" or operator == "!=" or operator == "<" or operator == "<=" or operator == ">" or operator == ">=" {
+            when left_type[1] == right_type[1] or left_type[1] == "unknown" or right_type[1] == "unknown" {
+                yield ["OK", "boolean"]
+            }
+            yield semantic_node_failure("comparison operands have incompatible types", node)
         }
 
-        when op == "::" {
-            yield ["OK", "Any"]
+        when operator == "::" {
+            yield ["OK", "unknown"]
         }
 
-        yield ["ERROR", "RPR-T0024 unknown binary operator " ++ op]
+        yield semantic_node_failure("unsupported binary operator: " ++ operator, node)
     }
 
-    # Calls and indexing are retained as Any until their symbol and collection
-    # contracts are available in this bootstrap semantic environment.
-    when node[0] == "call" or node[0] == "index" {
-        yield ["OK", "Any"]
+    when kind == "call" {
+        when size(node) != 5 {
+            yield semantic_node_failure("malformed call node", node)
+        }
+        when node[1][0] != "name" {
+            yield semantic_node_failure("indirect calls are not in the stage-2 subset", node)
+        }
+        make found := lookup_symbol(symbols, node[1][1])
+        when found[0] == "ERROR" {
+            yield semantic_node_failure(found[1], node)
+        }
+        when found[1][1] == "value" {
+            yield semantic_node_failure("value is not callable: " ++ node[1][1], node)
+        }
+        when size(node[2]) != found[1][2] {
+            yield semantic_node_failure("call arity mismatch for " ++ node[1][1], node)
+        }
+        vary argument_index := 0
+        loop while argument_index < size(node[2]) {
+            make argument_type := analyze_expression(node[2][argument_index], symbols)
+            when argument_type[0] == "ERROR" { yield argument_type }
+            change argument_index := argument_index + 1
+        }
+        yield ["OK", found[1][3]]
     }
 
-    yield ["ERROR", "RPR-T0025 unsupported AST node " ++ node[0]]
+    when kind == "list" {
+        when size(node) != 4 {
+            yield semantic_node_failure("malformed list node", node)
+        }
+        vary item_index := 0
+        loop while item_index < size(node[1]) {
+            make item_type := analyze_expression(node[1][item_index], symbols)
+            when item_type[0] == "ERROR" { yield item_type }
+            change item_index := item_index + 1
+        }
+        yield ["OK", "list"]
+    }
+
+    when kind == "index" {
+        when size(node) != 5 {
+            yield semantic_node_failure("malformed index node", node)
+        }
+        make collection_type := analyze_expression(node[1], symbols)
+        when collection_type[0] == "ERROR" { yield collection_type }
+        make index_type := analyze_expression(node[2], symbols)
+        when index_type[0] == "ERROR" { yield index_type }
+        when index_type[1] != "number" {
+            yield semantic_node_failure("collection index must be numeric", node)
+        }
+        when collection_type[1] == "list" or collection_type[1] == "text" {
+            yield ["OK", "unknown"]
+        }
+        yield semantic_node_failure("indexing requires a list or text value", node)
+    }
+
+    yield semantic_node_failure("unsupported expression node: " ++ kind, node)
 }
 
-craft semantic_analyze(expression_result, environment) {
-    when size(expression_result) != 2 or expression_result[0] != "OK" {
-        yield ["ERROR", "RPR-T0026 parser result is not successful"]
-    }
-    make checked_environment := semantic_environment_validate(environment)
-    when checked_environment[0] == "ERROR" { yield checked_environment }
-    yield semantic_type_of(expression_result[1], environment)
-}
+# The explicit symbol table keeps name resolution deterministic and local.
+make semantic_symbols := [
+    ["total", "value", 0, "number", true],
+    ["label", "value", 0, "text", false],
+    ["ready", "value", 0, "boolean", false],
+    ["add", "function", 2, "number", false],
+    ["announce", "builtin", 1, "nothing", false]
+]
 
-make integer_add := ["OK", ["binary", "+", ["literal", "NUMBER", "2", 1, 1], ["literal", "NUMBER", "3", 1, 5], 1, 3]]
-assert(semantic_analyze(integer_add, []) == ["OK", "Int"], "integer arithmetic inference mismatch")
+make semantic_table_check := validate_symbol_table(semantic_symbols)
+assert(semantic_table_check[0] == "OK", "valid symbol table was rejected")
 
-make float_add := ["OK", ["binary", "+", ["literal", "NUMBER", "2.5", 1, 1], ["literal", "NUMBER", "3", 1, 7], 1, 5]]
-assert(semantic_analyze(float_add, []) == ["OK", "Float"], "mixed numeric inference mismatch")
+make arithmetic_expression := [
+    "binary", "+",
+    ["name", "total", 1, 1],
+    ["literal", "NUMBER", "4", 1, 9],
+    1, 7
+]
+make arithmetic_type := analyze_expression(arithmetic_expression, semantic_symbols)
+assert(arithmetic_type == ["OK", "number"], "numeric expression inference mismatch")
 
-make text_join := ["OK", ["binary", "++", ["literal", "STRING", "hello", 1, 1], ["literal", "STRING", "world", 1, 10], 1, 7]]
-assert(semantic_analyze(text_join, []) == ["OK", "Text"], "text concatenation inference mismatch")
+make call_expression := [
+    "call",
+    ["name", "add", 2, 1],
+    [
+        ["name", "total", 2, 5],
+        ["literal", "NUMBER", "3", 2, 12]
+    ],
+    2, 4
+]
+assert(analyze_expression(call_expression, semantic_symbols) == ["OK", "number"], "function call analysis mismatch")
 
-make invalid_join := ["OK", ["binary", "++", ["literal", "NUMBER", "1", 1, 1], ["literal", "STRING", "x", 1, 5], 1, 3]]
-assert(semantic_analyze(invalid_join, [])[0] == "ERROR", "incompatible concatenation accepted")
+make invalid_call := [
+    "call",
+    ["name", "add", 3, 1],
+    [["literal", "NUMBER", "1", 3, 5]],
+    3, 4
+]
+assert(analyze_expression(invalid_call, semantic_symbols)[0] == "ERROR", "call arity mismatch was accepted")
 
-make logical_not := ["OK", ["unary", "NOT", ["literal", "TRUE", "true", 1, 1], 1, 1]]
-assert(semantic_analyze(logical_not, []) == ["OK", "Bool"], "logical negation inference mismatch")
+make invalid_operator := [
+    "binary", "+",
+    ["name", "label", 4, 1],
+    ["literal", "NUMBER", "1", 4, 9],
+    4, 7
+]
+make operator_error := analyze_expression(invalid_operator, semantic_symbols)
+assert(operator_error[0] == "ERROR" and operator_error[2] == 4, "type error lost its source location")
 
-make unknown_name := ["OK", ["name", "missing", 1, 1]]
-assert(semantic_analyze(unknown_name, [])[0] == "ERROR", "unknown variable was not diagnosed")
+make unknown_name := ["name", "missing", 5, 6]
+make unknown_error := analyze_expression(unknown_name, semantic_symbols)
+assert(unknown_error[0] == "ERROR" and unknown_error[2] == 5 and unknown_error[3] == 6, "unbound name diagnostic mismatch")
 
-make parameter_expression := ["OK", ["binary", "*", ["name", "count", 1, 1], ["literal", "NUMBER", "2", 1, 9], 1, 7]]
-assert(semantic_analyze(parameter_expression, [["count", "Int"]]) == ["OK", "Int"], "parameter type inference mismatch")
+make duplicate_symbols := [
+    ["same", "value", 0, "number", false],
+    ["same", "value", 0, "number", false]
+]
+assert(validate_symbol_table(duplicate_symbols)[0] == "ERROR", "duplicate symbol was accepted")
 
-make list_expression := ["OK", ["list", [
-    ["literal", "NUMBER", "1", 1, 2],
-    ["literal", "NUMBER", "2", 1, 5]
-], 1, 1]]
-assert(semantic_analyze(list_expression, []) == ["OK", "List[Int]"], "list element inference mismatch")
-
-assert(semantic_analyze(integer_add, [["value", "InvalidType"]])[0] == "ERROR", "invalid environment type accepted")
-assert(semantic_analyze(integer_add, [["value", "Int"], ["value", "Text"]])[0] == "ERROR", "duplicate environment name accepted")
-
-emit "SELFHOST_SEMANTICS_OK"
+emit "SELFHOST_SEMANTIC_OK"

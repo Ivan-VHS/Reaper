@@ -32,8 +32,7 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Typed Registry v1](TYPED_REGISTRY_V1.md) — allocation-free typed contracts, capability-gated dispatch, schema validation and registry lifecycle.
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
-- [Jora application factory](JORA_APPLICATION_FACTORY.md)
-- [Rivet framework and multitool assembly](RIVET_ASSEMBLY_FACTORY.md)
+- [Self-hosting bootstrap](SELF_HOSTING_BOOTSTRAP.md) — Reaper-written compiler frontend stages and their acceptance gates.
 - [Studio and IDE](REAPER_IDE.md)
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
 

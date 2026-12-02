@@ -403,16 +403,14 @@
     {
       "id": "selfhosting.frontend-bootstrap",
       "status": "partial",
-      "summary": "Reaper-written tokenizer and statement/expression frontend include partial typed aggregate, platform and craft-signature parsing, generic parameter metadata, Result/Option signature validation and scalar C-ABI layout; bootstrap is not a complete self-hosting compiler.",
+      "summary": "Reaper-written tokenizer and Pratt expression parser, expression-scoped semantic analysis, versioned RIR1 verification and expression bytecode lowering; the statement parser, VM and complete self-hosting compiler remain incomplete.",
       "evidence": [
         "selfhost/lexer.rpr",
         "selfhost/parser.rpr",
-        "selfhost/program_parser.rpr",
-        "selfhost/type_declarations.rpr",
+        "selfhost/semantic.rpr",
+        "selfhost/ir.rpr",
         "tests/test_self_hosting.py",
-        "selfhost/typed_signatures.rpr",
-        "selfhost/typed_signature_tests.rpr",
-        "docs/TYPED_CRAFT_SIGNATURES_RESULT_OPTION_V1.md"
+        "docs/SELF_HOSTING_BOOTSTRAP.md"
       ]
     },
     {
