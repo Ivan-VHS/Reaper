@@ -92,11 +92,7 @@ Filesystem, process, network, clock, shell and native-library effects must remai
 - [NOO TAH JavaScript boundary](docs/NOO_TAH.md)
 - [Shared ecosystem standards](https://github.com/Ivan-VHS/DAK/blob/main/docs/UNIFIED_DOCUMENTATION_STANDARD.md)
 
-## Contributing and license
+[Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Apache-2.0](LICENSE)
+## PytyRe
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing language semantics, compiler stages or public contracts. Keep changes reviewable and add deterministic tests. Security reports belong under [SECURITY.md](SECURITY.md).
-
-Licensed under [Apache-2.0](LICENSE). External project names and trademarks remain with their respective owners.
-
----
-<p align="center"><sub>Reaper · README review 2026-11-27 UTC</sub></p>
+Reaper and Pytyliki are developed as one reciprocal system: Reaper owns language semantics, canonical IR and compiler/runtime contracts; Pytyliki owns processor engineering, target models and hardware-domain validation. Their shared, versioned integration contract and bidirectional native verification are documented in [PytyRe unified architecture](docs/PYTYRE_UNIFIED_ARCHITECTURE.md).
