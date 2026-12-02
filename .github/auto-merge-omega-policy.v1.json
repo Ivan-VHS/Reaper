@@ -2,7 +2,7 @@
   "schema_version": 1,
   "base_branch": "main",
   "merge_method": "squash",
-  "require_human_approval": false,
+  "require_human_approval": true,
   "require_current_head_approval": true,
   "require_resolved_review_threads": true,
   "include_all_current_head_actions_runs": true,
