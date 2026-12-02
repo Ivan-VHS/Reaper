@@ -47,7 +47,7 @@ static ReaperSystemHost make_host(FakeHost *fake, uint64_t capabilities) {
 
 static void test_catalog(void) {
     size_t index;
-    assert(reaper_system_operation_count() == 84U);
+    assert(reaper_system_operation_count() == 52U);
     for (index = 0U; index < reaper_system_operation_count(); ++index) {
         const ReaperSystemOperationInfo *info = reaper_system_operation_at(index);
         assert(info != NULL);
@@ -56,7 +56,11 @@ static void test_catalog(void) {
         assert(info->effect != NULL && info->effect[0] != '\0');
         assert(reaper_system_operation_find(info->operation) == info);
     }
-    assert(reaper_system_operation_at(84U) == NULL);
+    assert(reaper_system_operation_at(52U) == NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_OUTPUT_ENUMERATE) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_WINDOW_CREATE) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_SESSION_SWITCH) != NULL);
+    assert(reaper_system_operation_find(REAPER_SYSTEM_DESKTOP_NOTIFICATION_POST) != NULL);
     assert(reaper_system_operation_find((ReaperSystemOperation)0x7fff) == NULL);
 }
 
