@@ -274,11 +274,6 @@ static int parse_unicode_escape(HarwValueParser *parser,
         return 0;
     ++parser->offset;
 
-    if (parser->strict_json && parser->offset < parser->length &&
-        parser->source[parser->offset] == '{') {
-        /* Ordinary JSON objects are parsed below; this branch is intentionally
-         * not used as a separate syntax path. */
-    }
     if (parser->offset < parser->length &&
         parser->source[parser->offset] == '{') {
         if (parser->strict_json) {
