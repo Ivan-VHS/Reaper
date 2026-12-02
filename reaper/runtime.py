@@ -36,6 +36,7 @@ from .ffi import CAbiLibrary, NativeFunction, PytylikiBridge
 from .memory import HeapLimitError, MemoryManager, RegionError
 from .capsule import CapsuleStore
 from .modules import ModuleError, ModuleLoader
+from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
@@ -211,9 +212,7 @@ class Interpreter:
         max_open_resources: int = 64,
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
-        capsule_root: str | Path | None = None,
-        max_capsule_bytes: int = 8 * 1024 * 1024,
-        max_capsule_snapshots: int = 16,
+        maza_poll_interval_ms: int = 1_000,
     ) -> None:
         if (
             max_steps < 1
@@ -235,6 +234,7 @@ class Interpreter:
         self.memory = MemoryManager(max_heap_bytes=max_heap_bytes)
         self.resources = ResourceManager(max_open=max_open_resources)
         self.module_loader = ModuleLoader(self)
+        self.maza = MazaManager(self, maza_poll_interval_ms)
         self.debugger = debugger
         self.consent_authority = consent_authority
         self.capsules = (
@@ -255,7 +255,7 @@ class Interpreter:
         self._install_builtins()
 
     def _memory_roots(self) -> list[Any]:
-        roots: list[Any] = [self.globals, self.module_loader.cache]
+        roots: list[Any] = [self.globals, self.module_loader.cache, *self.maza.roots()]
         if self._current_environment is not None:
             roots.append(self._current_environment)
         return roots
@@ -323,6 +323,7 @@ class Interpreter:
                 syntax_mode=token.syntax_mode,
                 details={"max_steps": self.max_steps},
             )
+        self.maza.poll()
 
     def _check_collection_size(self, values: Any, token: Token) -> Any:
         try:
@@ -358,6 +359,9 @@ class Interpreter:
             else:
                 for symbol, value in exports.items():
                     environment.define(symbol, value)
+        elif node.kind == "maza":
+            specifier, alias = node.value
+            self.maza.attach(specifier, alias, self.filename, environment)
         elif node.kind == "export":
             if children:
                 declaration = children[0]
@@ -775,6 +779,11 @@ class Interpreter:
     def _install_builtins(self) -> None:
         def register(name: str, callback: Callable[..., Any], minimum: int, maximum: int | None = None) -> None:
             self.globals.define(name, Builtin(name, callback, minimum, maximum))
+
+        register("maza_status", self.maza.status, 1, 1)
+        register("maza_links", self.maza.links, 0, 0)
+        register("maza_refresh", self.maza.refresh, 1, 1)
+        register("maza_detach", self.maza.detach, 1, 1)
 
         def sequence(value: Any) -> Any:
             if not isinstance(value, (list, tuple, str, range)):

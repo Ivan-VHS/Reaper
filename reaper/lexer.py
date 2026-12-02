@@ -22,8 +22,7 @@ MAX_TOKEN_COUNT = 1_000_000
 KEYWORDS = {
     "make", "vary", "change", "craft", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "true", "false",
-    "nothing", "and", "or", "not", "import", "export", "as",
-    "attempt", "recover", "finally", "throw",
+    "nothing", "and", "or", "not", "import", "export", "as", "maza",
 }
 
 # Ukrainian-only words are activated by the explicit Ukrainian source
@@ -61,10 +60,7 @@ KEYWORD_ALIASES = {
     "импорт": "import",
     "экспорт": "export",
     "как": "as",
-    "попытка": "attempt",
-    "обработать": "recover",
-    "наконец": "finally",
-    "бросить": "throw",
+    "маза": "maza",
     "модуль": "module",
     "публичный": "pub",
     "процедура": "fn",

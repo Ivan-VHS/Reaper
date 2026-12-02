@@ -8,6 +8,8 @@ This hub groups related specifications and implementation references. The linked
 
 ## Documents
 
+- [MAZA live foundation federation](../MAZA.md)
+
 - [FEDERATED INTEGRATION](../FEDERATED_INTEGRATION.md)
 - [REAPER FRAMEWORK FEDERATION V1](../REAPER_FRAMEWORK_FEDERATION_V1.md) — shared C ABI and bounded, caller-owned host callback interface.
 - [INTERNAL PRODUCT ECOSYSTEM](../INTERNAL_PRODUCT_ECOSYSTEM.md)

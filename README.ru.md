@@ -42,7 +42,7 @@
 - RAAEF — отдельная ветка типизированных эстетических профилей и планирования эволюции архитектуры, дизайна и кода. Нативное ядро C17 также содержит SHA-256/HMAC-SHA-256, digest-примитивы hash-chain для аудита и SHA-256-привязанные patch descriptors и fail-closed контракт транзакционного применения: подписанные grants, файловые области, изолированное workspace, sandbox-проверки по ID, публикация topic-ветки, аудит и rollback. Конкретные Windows/POSIX Git- и sandbox-адаптеры ещё не поставлены; SOMO apply остаётся заблокированным.
 - Единый [каталог фреймворков](frameworks/README.md) показывает известные семейства и статус их PR; открытые PR не считаются частью main.
 
-Документы: [Эстетика и эволюция архитектуры](docs/AESTHETIC_EVOLUTION.md) · [Нативный типизированный IR](docs/NATIVE_IR_EXECUTION.md) · [Нативный движок применения патчей](docs/REAPER_AUTONOMOUS_EVOLUTION.md) · [Каталог фреймворков](frameworks/README.md) · [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документы: [Возможности](docs/FEATURES.md) · [MAZA — живые основы](docs/MAZA.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 ## Архитектура и поток выполнения
 

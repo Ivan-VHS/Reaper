@@ -13,26 +13,23 @@ Reaper participates in two deliberately separate integration layers:
 | Pytyliki | C ABI v1 | explicit trusted library path; opt-in native loading |
 | VentuSample | no direct Reaper runtime coupling | separate product ownership; no implicit dependency |
 
-The OCTA-8 validator remains authoritative for the four specialist peers, twelve directed links, eight facets and four self-loops. Do not insert host applications or orchestration products into that topology.
+Validate schema, version, bounds and provenance. Native code is never loaded implicitly. Device/driver state is never mutated through federation.
 
-## DuckOS host contract
+## MAZA live foundation attachment
 
-| Direction | Interface | Transport | Boundary |
-|---|---|---|---|
-| DuckOS → Reaper | `reaper.cli.static-check.v1` | bounded subprocess | explicit argv, `shell=False`, timeout and capped captured output |
-| DuckOS → Reaper | `duckos.hardware-inventory.v1` | caller-selected JSON file | strict UTF-8 JSON, duplicate-key rejection, finite values, 16 MiB cap and digest validation |
+MAZA adds a Reaper-language attachment layer for local `.rpr` foundation wrappers:
 
-DuckOS owns the native desktop panel and process discovery. Reaper owns its grammar, semantics, diagnostics, reference runtime and CLI. The host bridge does not import the Reaper interpreter into the DuckOS process, and static-check operations do not execute the selected Reaper source file.
+```rpr
+maza "foundations/device-audit.rpr" as device_audit
+emit device_audit["status"]()
+```
 
-The hardware inventory is produced by DuckOS in read-only mode and audited by Reaper through `reaper-duckos-audit`. Reaper validates the exact v1 field set, supported platform, per-device bounds, aggregate counts and canonical SHA-256 digest. The report is diagnostic only: it does not authorize driver downloads, installation, firmware changes or device mutation. See [DuckOS hardware inventory integration](DUCKOS_HARDWARE_AUDIT.md).
+The attached namespace stays stable while valid source revisions are refreshed by the running reference runtime or VM. A failed refresh retains the last known-good exports. See [MAZA](MAZA.md) for syntax, lifecycle, limits and the foreground 24/7 supervisor.
 
-## Compatibility and security rules
+MAZA does **not** replace or bypass peer contracts:
 
-- Keep the DuckOS host integration separate from the OCTA-8 peer topology and version its own interfaces.
-- Prefer a versioned JSON artifact for offline exchange; use a subprocess for host tooling; use native FFI only through an explicit trusted library path.
-- Bound input size, device count, text fields, process duration and captured output.
-- Reject duplicate JSON object properties and non-finite numeric constants before schema/domain validation.
-- Treat hashes as content-integrity checks, not proof of publisher identity or authenticity.
-- Keep host operations least-privileged and explicit; native code is never loaded implicitly.
-- Device/driver state is never mutated through federation.
-- Update producer schemas, consumer validators, tests and documentation together when a shared contract changes.
+- **OPlague:** continue consuming versioned device-snapshot JSON through the read-only federation adapter. A Reaper `.rpr` wrapper may expose selected, validated snapshot data through MAZA; it must not mutate driver or device state.
+- **Pytyliki:** continue using the explicit C ABI v1 bridge and trusted-library opt-in. MAZA never loads a native library by itself.
+- **Other projects and languages:** add a versioned, project-owned adapter first, with bounded input, schema/version validation and an explicit trust boundary. Then expose only the adapter's safe Reaper-facing API through a local `.rpr` foundation.
+
+A MAZA link is a live language namespace, not an OS privilege grant, a distributed code loader or a native-binary hot-swap mechanism.

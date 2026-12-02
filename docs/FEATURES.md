@@ -3,7 +3,8 @@
 | Component | Current scope | Status |
 |---|---|---|
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |
-| Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into reaper --check, Studio and LSP; static-only, no source execution |
+| MAZA | explicit local `.rpr` foundation attachment, stable namespaces, last-good hot refresh, foreground supervision | partial: reference runtime and VM implementation; required CI pending; native AOT unsupported |
+| Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Industrial Result/Context | typed success/failure values, map/and_then/recover pipelines, explicit correlation context, runtime telemetry | implemented in Python reference runtime; native C17 parity not yet implemented |
 | Duck language profile | structural map checks, safe inspection, canary probes, default adaptation and runtime telemetry | implemented in Python reference runtime; no native C17 parity |

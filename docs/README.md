@@ -19,6 +19,8 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Ivan-VHS Code Style](IVAN_VHS_CODE_STYLE.md)
 - [Shared Psychoporter cognitive-ergonomics profile](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md)
 - [Features and maturity](FEATURES.md)
+- [MAZA live foundation federation](MAZA.md)
+- [Psychoporter 666 function categories](FUNCTION_CATEGORIES_666.md)
 - [Architecture](ARCHITECTURE.md)
 - [Architecture foundation: 66 concepts](REAPER_ARCHITECTURE_FOUNDATION_66.md) — native C17 registry, nine architectural layers, dependency graph validation and deterministic ordering.
 - [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.

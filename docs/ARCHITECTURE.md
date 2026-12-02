@@ -9,19 +9,12 @@
 | System runtime | versioned operation registry, effect/adapter preflight, bounded validators | partial; no privileged operation dispatcher |
 | MOST | exact keyword canonicalization before the same parser |
 | QCS | independent hardware-domain syntax validation |
+| MAZA live foundations | explicit local .rpr namespaces, bounded fingerprint refresh, last-known-good retention and foreground supervision | Python reference runtime and VM; native C17 AOT unsupported |
 | Adapters | versioned JSON and explicitly selected native ABI |
 | Native architecture registry | 66 stable concepts, nine layers, bounded dependency-graph validation and deterministic ordering |
 | Tests | syntax, semantics, bounds, negative cases and integrations |
 
-Reaper source → tokens → AST → bounded reference runtime → explicit output. The C17 track is separate until full language conformance. System-runtime operations are versioned C17 contracts; host/OS adapters own side effects. Studio is Windows-only.
-
-## AESTHETICA evaluation layer
-
-`frameworks/aesthetica/core.rpr` is an independently importable reference-runtime module. It validates caller-supplied evidence, context weights and ordered stage contracts; aggregates beauty and ugliness as independent axes; and emits versioned reports, source-provenance findings and same-object profile comparisons. `examples/aesthetica.rpr` is its executable acceptance example. The module uses only the current Reaper grammar and built-ins. It performs no I/O and does not mutate evaluated objects. Typed records, compiler-generated Span integration, native C17 parity and Studio/LSP presentation remain future gates; see [AESTHETICA](AESTHETICA.md).
-
-## AESTHETICA evaluation layer
-
-`frameworks/aesthetica/core.rpr` is an independently importable reference-runtime module. It validates caller-supplied evidence, context weights and ordered stage contracts; aggregates beauty and ugliness as independent axes; and emits versioned reports, source-provenance findings and same-object profile comparisons. `examples/aesthetica.rpr` is its executable acceptance example. The module uses only the current Reaper grammar and built-ins. It performs no I/O and does not mutate evaluated objects. Typed records, compiler-generated Span integration, native C17 parity and Studio/LSP presentation remain future gates; see [AESTHETICA](AESTHETICA.md).
+Reaper source → tokens → AST → bounded reference runtime → explicit output. MAZA keeps local Reaper foundations live inside the reference runtime and VM. The C17 track is separate until full language conformance and currently rejects MAZA. Studio is Windows-only.
 
 ## Integrated product layer
 

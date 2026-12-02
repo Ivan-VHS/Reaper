@@ -55,12 +55,8 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "read_json": (1, 1), "write_json": (2, 2), "app_run": (2, 2),
     "region_end": (1, 1), "ffi_open": (1, 1), "ffi_bind": (3, 4),
     "ffi_close": (1, 1), "pytyliki_open": (1, 1),
-    "ok": (1, 1), "err": (1, 1), "some": (1, 1), "none": (0, 0),
-    "result_is_ok": (1, 1), "result_is_err": (1, 1),
-    "result_value": (1, 1), "result_error": (1, 1),
-    "option_is_some": (1, 1), "option_is_none": (1, 1),
-    "option_value": (1, 1), "option_or": (2, 2),
-    "map_ok": (2, 2), "map_err": (2, 2), "zip_ok": (2, 2), "zip3_ok": (3, 3),
+    "maza_status": (1, 1), "maza_links": (0, 0),
+    "maza_refresh": (1, 1), "maza_detach": (1, 1),
 }
 
 BUILTIN_RETURN: dict[str, str] = {
@@ -86,24 +82,8 @@ BUILTIN_RETURN: dict[str, str] = {
     "region_begin": "Region", "region_end": "Nothing", "ffi_open": "Library",
     "read_json": ANY, "write_json": "Text", "app_run": "Map",
     "ffi_bind": "Function", "ffi_close": "Nothing", "pytyliki_open": "Bridge",
-    "result_is_ok": "Bool", "result_is_err": "Bool",
-    "option_is_some": "Bool", "option_is_none": "Bool",
-}
-
-
-SUPPORTED_EFFECTS = frozenset({
-    "console", "filesystem", "network", "clock", "native",
-    "process", "device", "unsafe", "allocate", "synchronize",
-})
-SUPPORTED_TRAITS = frozenset({"Numeric", "Copy", "Clone", "Eq", "Ord", "Display"})
-BUILTIN_EFFECTS: dict[str, str] = {
-    "say": "console", "ask": "console",
-    "file_open": "filesystem", "file_read": "filesystem",
-    "file_write": "filesystem", "file_close": "filesystem", "with_file": "filesystem",
-    "ffi_open": "native", "ffi_bind": "native", "ffi_close": "native",
-    "pytyliki_open": "native",
-    "heap_collect": "allocate", "region_begin": "allocate", "region_end": "allocate",
-    "consent_check": "unsafe", "consent_revoke": "unsafe",
+    "maza_status": "Map", "maza_links": "List[Any]",
+    "maza_refresh": "Map", "maza_detach": "Bool",
 }
 
 
@@ -324,6 +304,10 @@ class TypeChecker:
                 self._statement(children[0])
             return
         if node.kind == "import":
+            return
+        if node.kind == "maza":
+            _specifier, alias = node.value
+            self.scopes[-1][alias] = Binding("Map", False)
             return
         if node.kind == "when":
             self._expression(children[0])
