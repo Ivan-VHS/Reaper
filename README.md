@@ -24,7 +24,21 @@ The project combines a source language, diagnostics, a reference runtime and fam
 - NOO TAH delegates JavaScript execution to the official Node.js runtime.
 - Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
 
-See [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Processor Intelligence](docs/PROCESSOR_INTELLIGENCE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
+## Semantic authority and implementation status
+
+The normative behavior of the currently supported `.rpr` language slice is defined by the [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md), its machine-readable contract, the grammar profile and the versioned [conformance corpus](conformance/README.md). Implementations must conform to these sources; their current behavior does not redefine the language.
+
+The Python tree-walk runtime is a temporary executable compatibility implementation and differential oracle, not the language authority or the intended permanent runtime dependency. The bytecode VM is a separate execution path. The native C17 AOT compiler supports only an explicit subset. Typed AST/IR schemas and validators exist, but a shared Typed AST → verified IR → backend pipeline is not complete; self-hosting and package management also remain unfinished. A passing seed corpus is not whole-language coverage or full backend parity.
+
+| Area | Status | Scope |
+|---|---|---|
+| Semantic baseline for the supported language slice, reference execution, bytecode VM, module loading and bounded resource accounting | `DONE` | The documented and tested subset only |
+| Native C17 AOT, self-hosting frontend, Typed AST/IR pipeline and LSP/DAP semantic integration | `PARTIAL` | Subset implementations or structural contracts; full parity is not claimed |
+| Deterministic package manager and complete self-hosted compiler pipeline | `MISSING` | Not shipped in this repository |
+
+`DONE` requires implementation and relevant verification. `PARTIAL` means only the stated slice is delivered. `STUB` means placeholder behavior, `MISSING` means absent, and `DEPRECATED` means superseded. See the [Semantic Core migration roadmap](docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md).
+
+## A language, not just another tool
 
 - **A distinct source language.** Reaper includes its own lexer, parser, source diagnostics and reference runtime for .rpr programs.
 - **A practical developer loop.** Use the CLI, REPL and Windows Studio foundation to write, inspect and iterate locally.
