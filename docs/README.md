@@ -1,6 +1,10 @@
 # Reaper documentation
 
-> **Documentation review:** 2026-11-27 UTC · **Reference runtime:** available · **Native C17 track:** partial
+> **Editorial revision · 2026-11-28:** Documentation navigation and editorial presentation refreshed; existing authorship, licenses and upstream notices remain unchanged.
+> **Shared editorial profile:** [Psychoporter 666 Documentation Style v1.1](https://github.com/Ivan-VHS/DAK/blob/main/docs/PSYCHOPORTER_DOCUMENTATION_STYLE_V1.md) — presentation is shared; each repository's technical contracts and product identity remain distinct.
+
+
+Start with the [project README](../README.md) for installation, first commands and current implementation status. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
 
 [English README](../README.md) · [Українська](../README.uk.md) · [Русский](../README.ru.md) · [简体中文](../README.zh-CN.md) · [Source](https://github.com/Ivan-VHS/Reaper) · [Issues](https://github.com/Ivan-VHS/Reaper/issues)
 
@@ -53,5 +57,6 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 
 - [System Functions v1](SYSTEM_FUNCTIONS.md) — bounded runtime APIs, guarantees and implementation limits.
 
-- [Native parser M1](REAPER_PARSER_M1.md) — supported expression grammar and maturity boundary.
-- [Pytyliki Iron Core bridge v1](PYTYLIKI_IRON_CORE_BRIDGE_V1.md) — validated marker metadata intake and source anchors.
+## Related mathematical research
+
+- [Vyunenko Theory K3 v0.4.0 — external research reference](VYUNENKO_K3_RESEARCH_REFERENCE.md) — a mathematical note on the radix-1000 completion; no Reaper runtime or ABI dependency.

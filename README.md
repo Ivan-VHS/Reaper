@@ -4,7 +4,11 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) [![Native C17](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/native-c.yml?branch=main&label=Native%20C17)](https://github.com/Ivan-VHS/Reaper/actions/workflows/native-c.yml) [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper)](LICENSE)
 
-> **Flow-first syntax. Explicit contracts. Diagnostics that retain source context.**
+> **Psychoporter 666** — architectural precision × exploratory energy × traceable evidence. [Shared documentation style](https://github.com/Ivan-VHS/DAK/blob/main/docs/PSYCHOPORTER_DOCUMENTATION_STYLE_V1.md).  
+> **Editorial revision · 2026-11-28:** presentation and navigation updated; original authorship, license terms and third-party attribution are retained.
+
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg"><img src="assets/readme/dashboard-light.svg" alt="Reaper language and developer tools" width="100%"></picture>
 
 **Project record:** Alpha · Python reference runtime available · native C17 compiler track partial · Python package 0.1.0 · CMake track 0.2.0 · Apache-2.0 · **Documentation reviewed:** 2026-11-27 UTC
 
@@ -95,6 +99,7 @@ Filesystem, process, network, clock, shell and native-library effects must remai
 - [Shared ecosystem standards](https://github.com/Ivan-VHS/DAK/blob/main/docs/UNIFIED_DOCUMENTATION_STANDARD.md)
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Apache-2.0](LICENSE)
-## PytyRe
 
-Reaper and Pytyliki are developed as one reciprocal system: Reaper owns language semantics, canonical IR and compiler/runtime contracts; Pytyliki owns processor engineering, target models and hardware-domain validation. Their shared, versioned integration contract and bidirectional native verification are documented in [PytyRe unified architecture](docs/PYTYRE_UNIFIED_ARCHITECTURE.md).
+## Related mathematical research
+
+The [Vyunenko Theory K3 v0.4.0 proposal](https://github.com/Ivan-VHS/Kaskad/pull/36) documents CRT splitting of the radix-1000 completion and unique infinite positional coefficient sequences. This is an external mathematical reference only; it does not add a Reaper syntax, runtime, compiler, standard-library, ABI or build dependency. See [the local research note](docs/VYUNENKO_K3_RESEARCH_REFERENCE.md).

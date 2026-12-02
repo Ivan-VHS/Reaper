@@ -4,7 +4,11 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) [![Native C17](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/native-c.yml?branch=main&label=Native%20C17)](https://github.com/Ivan-VHS/Reaper/actions/workflows/native-c.yml) [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper)](LICENSE)
 
-> **Flow-first 语法、显式契约，以及保留源码上下文的诊断。**
+> **Psychoporter 666** — 架构的精确 × 探索的能量 × 可追溯的证据。[共享文档规范](https://github.com/Ivan-VHS/DAK/blob/main/docs/PSYCHOPORTER_DOCUMENTATION_STYLE_V1.md)。  
+> **编辑修订 · 2026-11-28：** 更新了文档呈现与导航；保留原有作者身份、许可证条款及第三方归属信息。
+
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg"><img src="assets/readme/dashboard-light.svg" alt="Reaper 语言与开发工具" width="100%"></picture>
 
 **项目记录：** Alpha · Python 参考运行时可用 · 原生 C17 编译器路线部分实现 · Python package 0.1.0 · CMake track 0.2.0 · Apache-2.0 · **文档审核：** 2026-11-27 UTC
 
@@ -97,11 +101,8 @@ reaper-studio
 - [NOO TAH JavaScript boundary](docs/NOO_TAH.md)
 - [Shared ecosystem standards](https://github.com/Ivan-VHS/DAK/blob/main/docs/UNIFIED_DOCUMENTATION_STANDARD.md)
 
-## 贡献与许可证
+[贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [Apache-2.0 许可证](LICENSE)
 
-修改语言语义、编译器阶段或公共契约前，请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。保持改动可审查，并添加确定性测试。安全问题请参阅 [SECURITY.md](SECURITY.md)。
+## 相关数学研究
 
-本项目采用 [Apache-2.0](LICENSE) 许可证。第三方项目名称和商标归其各自权利人所有。
-
----
-<p align="center"><sub>Reaper · README 审核 2026-11-27 UTC</sub></p>
+[维尤年科 K3 理论 v0.4.0 提案](https://github.com/Ivan-VHS/Kaskad/pull/36)记录了基数 1000 完备化的 CRT 分解及唯一的无限位置系数序列。这只是外部数学参考；不会增加 Reaper 语法、运行时、编译器、标准库、ABI 或构建依赖。详见[本地研究说明](docs/VYUNENKO_K3_RESEARCH_REFERENCE.md)。

@@ -4,18 +4,11 @@
 
 **Спецификация**
 
-| Поле | Текущее состояние |
-|---|---|
-| Репозиторий | [Ivan-VHS/Reaper](https://github.com/Ivan-VHS/Reaper) |
-| Статус продукта | Alpha / активная разработка; несколько линий реализации |
-| Версия продукта | Единая версия выпуска не объявлена |
-| Python-пакет | `reaper-lang 0.1.0`, Python 3.10+ |
-| Нативная линия | C17 / CMake 3.16+; частичный компилятор и host ABI |
-| Платформы runtime | Windows, Linux, macOS (эталонная среда) |
-| Desktop | Windows Studio |
-| Лицензия | [Apache-2.0](LICENSE) |
-| Кодекс поведения | Отдельный `CODE_OF_CONDUCT.md` не опубликован |
-| Проверка документации | 2026-11-26 |
+> **Psychoporter 666** — точность архитектора × энергия исследователя × прослеживаемые доказательства. [Общий стандарт документации](https://github.com/Ivan-VHS/DAK/blob/main/docs/PSYCHOPORTER_DOCUMENTATION_STYLE_V1.md).  
+> **Редакционная редакция · 2026-11-28:** обновлены подача и навигация; авторство, условия лицензий и сторонняя атрибуция сохранены.
+
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg"><img src="assets/readme/dashboard-light.svg" alt="Язык Reaper и инструменты разработчика" width="100%"></picture>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) [![Native C17](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/native-c.yml?branch=main&label=Native%20C17)](https://github.com/Ivan-VHS/Reaper/actions/workflows/native-c.yml) [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper)](LICENSE)
 
@@ -111,11 +104,8 @@ reaper-studio
 - [NOO TAH JavaScript boundary](docs/NOO_TAH.md)
 - [Shared ecosystem standards](https://github.com/Ivan-VHS/DAK/blob/main/docs/UNIFIED_DOCUMENTATION_STANDARD.md)
 
-## Участие и лицензия
+[Вклад в проект](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Apache-2.0](LICENSE)
 
-Перед изменением семантики языка, стадий компилятора или публичных контрактов прочитайте [CONTRIBUTING.md](CONTRIBUTING.md). Сохраняйте изменения проверяемыми и добавляйте детерминированные тесты. Информация о безопасности — в [SECURITY.md](SECURITY.md).
+## Связанное математическое исследование
 
-Лицензия проекта — [Apache-2.0](LICENSE). Названия внешних проектов и товарные знаки принадлежат их правообладателям.
-
----
-<p align="center"><sub>Reaper · проверка README 2026-11-27 UTC</sub></p>
+[Предложение Теории Вьюненко K3 v0.4.0](https://github.com/Ivan-VHS/Kaskad/pull/36) документирует CRT-разложение пополнения с основанием 1000 и единственные бесконечные позиционные последовательности коэффициентов. Это внешняя математическая ссылка: она не добавляет синтаксис Reaper, зависимость runtime, компилятора, стандартной библиотеки, ABI или сборки. Подробнее — [в локальной справке](docs/VYUNENKO_K3_RESEARCH_REFERENCE.md).
