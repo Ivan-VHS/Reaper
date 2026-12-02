@@ -57,9 +57,14 @@ Start with the [project README](../README.md) for installation, first commands a
 
 ## Browse by topic
 
-- [Language toolchain](clusters/language-toolchain.md) · [Architecture systems](clusters/architecture-systems.md)
-- [Studio IDE and UI](clusters/studio-ide-ui.md) · [Quality evidence](clusters/quality-evidence.md)
-- [Federation integration](clusters/federation-integration.md) · [Planning and governance](clusters/planning-governance.md)
+- [Language and toolchain](clusters/language-toolchain.md)
+- [Native build cache v1](NATIVE_BUILD_CACHE_V1.md) — content-addressed cache for the existing native C17 single-source backend.
+- [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
+- [Architecture and systems](clusters/architecture-systems.md)
+- [Studio and IDE](clusters/studio-ide-ui.md)
+- [Quality and evidence](clusters/quality-evidence.md)
+- [Federation and integration](clusters/federation-integration.md)
+- [Planning and governance](clusters/planning-governance.md)
 
 ## Shared engineering rules
 

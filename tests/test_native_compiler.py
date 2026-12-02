@@ -4,7 +4,10 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
+
+import reaper.native_compiler as native_compiler
 
 from reaper.native_compiler import (
     NativeCompileError,
@@ -55,6 +58,57 @@ class NativeCompilerTests(unittest.TestCase):
             result = subprocess.run([str(executable)], capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "12\n10\nnative ✓\n")
+
+    def test_verified_native_build_cache_reuses_identical_artifacts(self) -> None:
+        try:
+            compiler = find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+        with tempfile.TemporaryDirectory(prefix="reaper-native-cache-") as folder:
+            root = Path(folder)
+            cache = root / "cache"
+            first = build_executable(
+                PROGRAM, root / ("first.exe" if os.name == "nt" else "first"),
+                filename="cached.rpr", compiler=compiler, cache_dir=cache,
+            )
+            entries = [path for path in cache.iterdir() if path.is_dir()]
+            self.assertEqual(len(entries), 1)
+            second = root / ("second.exe" if os.name == "nt" else "second")
+            with patch("reaper.native_compiler.subprocess.run", side_effect=AssertionError("cache miss")) as run:
+                build_executable(
+                    PROGRAM, second, filename="cached.rpr",
+                    compiler=compiler, cache_dir=cache,
+                )
+                run.assert_not_called()
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+
+    def test_corrupt_native_cache_entry_is_rebuilt(self) -> None:
+        try:
+            compiler = find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+        with tempfile.TemporaryDirectory(prefix="reaper-native-cache-corrupt-") as folder:
+            root = Path(folder)
+            cache = root / "cache"
+            output = root / ("program.exe" if os.name == "nt" else "program")
+            build_executable(
+                PROGRAM, output, filename="cached.rpr",
+                compiler=compiler, cache_dir=cache,
+            )
+            entries = [path for path in cache.iterdir() if path.is_dir()]
+            self.assertEqual(len(entries), 1)
+            cached_name = "program.exe" if os.name == "nt" else "program"
+            (entries[0] / cached_name).write_bytes(b"corrupt cache payload")
+
+            with patch("reaper.native_compiler.subprocess.run", wraps=native_compiler.subprocess.run) as run:
+                build_executable(
+                    PROGRAM, output, filename="cached.rpr",
+                    compiler=compiler, cache_dir=cache,
+                )
+                self.assertEqual(run.call_count, 1)
+            result = subprocess.run([str(output)], capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "12\n10\nnative ✓\n")
 
     def test_rejects_unknown_names_and_immutable_assignment(self) -> None:
         with self.assertRaisesRegex(NativeCompileError, "unknown name 'missing'"):
