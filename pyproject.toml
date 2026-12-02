@@ -14,6 +14,7 @@ classifiers = ["Development Status :: 3 - Alpha","Environment :: Console","Inten
 [project.scripts]
 reaper = "reaper.cli:main"
 reaper-polyglot = "reaper.polyglot:main"
+reaper-polyglot-code = "reaper.polyglot_code:main"
 
 [project.gui-scripts]
 reaper-studio = "reaper.desktop:main"

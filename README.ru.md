@@ -83,6 +83,37 @@ ctest --test-dir build --output-on-failure
 
 Успешная сборка публикует `Reaper-Studio-windows-x64.zip`; тег `v*` создаёт GitHub Release. Запуск из исходников (Python 3.10+): `python reaper_desktop.py`.
 
+## Полиглот-система погружения
+
+В Python reference package Reaper добавлена локальная подсистема обучения языкам: несколько языковых профилей, офлайн-библиотека текстов и субтитров, контекстные карточки фраз, интервальное повторение, адаптивный ежедневный план, оценка понятности материалов, журнал занятий и экспорт JSON.
+
+```sh
+reaper polyglot init English --native Russian --level A0 --minutes 45
+reaper polyglot content add lesson.srt --kind dialogue --level A1
+reaper polyglot phrase add "Could you say that again?" --translation "Не могли бы вы повторить?" --context "Вежливая просьба повторить фразу"
+reaper polyglot plan
+reaper polyglot review
+reaper polyglot report
+```
+
+Данные хранятся локально в SQLite. Диапазон 70–90% рассчитывается как приближённая доля токенов из уже повторённых карточек, а не как автоматический тест понимания. Воспроизведение медиа, ASR/TTS, автоматический перевод и AI-оценка произношения пока не реализованы. См. [руководство по полиглот-системе](docs/POLYGLOT_IMMERSION.md).
+
+## Полиглот-система языков программирования
+
+Отдельная подсистема `polyglot-code` превращает освоение языков программирования в инженерную практику: карта семантических концепций, модели исполнения и памяти, сопоставление с уже известными языками, ката, база идиом, журнал ошибок, адаптивный план и экспорт прогресса. Она не подменяет и не изменяет команду `polyglot` для естественных языков.
+
+```sh
+reaper polyglot-code init Rust --known C,C++ --level working --minutes 60
+reaper polyglot-code concept list
+reaper polyglot-code compare memory --known-language C++ --known-model "References and RAII" --target-model "Ownership and borrowing"
+reaper polyglot-code kata list
+reaper polyglot-code plan
+reaper polyglot-code diagnose
+reaper polyglot-code report
+```
+
+Данные хранятся в отдельной локальной базе SQLite. Поиск тулчейнов проверяет только PATH: компиляторы не устанавливаются, пользовательский код не запускается, а выполнение ката и оценка прогресса отмечаются самим разработчиком. См. [руководство по поглощению языков программирования](docs/POLYGLOT_CODE.md).
+
 ## Дизайн и границы безопасности
 
 Программа проходит токенизацию, парсинг в AST и выполняется ограниченным интерпретатором. Консольные эффекты явные: `emit`, `say`, `ask`. Обычные выражения не получают скрытый доступ к файловой системе, сети, часам, процессам, shell или оборудованию.

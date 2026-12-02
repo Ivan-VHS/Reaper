@@ -57,6 +57,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments and arguments[0] == "polyglot":
+        from .polyglot import main as polyglot_main
+        return polyglot_main(arguments[1:])
+    if arguments and arguments[0] == "polyglot-code":
+        from .polyglot_code import main as polyglot_code_main
+        return polyglot_code_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(arguments)
     if args.catalog or args.catalog_group is not None or args.catalog_token is not None:
