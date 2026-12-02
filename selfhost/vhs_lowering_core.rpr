@@ -1,0 +1,136 @@
+# Cross-language lowering policy for VHS-IR v1.
+# This module does not parse foreign source. It consumes semantic facts emitted
+# by a frontend adapter already admitted by the trusted adapter registry.
+#
+# Adapter proof record:
+# [state, adapter_id, language_id, language_version, manifest_sha256,
+#  signature_verified, conformance_passed]
+#
+# Semantic operation record:
+# [semantic_id, source_spelling, operand_type_names, result_type_name,
+#  evaluation_order, overflow_mode, error_model, required_effects, source_span]
+#
+# Lowering result:
+# ["OK", VHS-IR instruction] or ["ERR", stable reason].
+# No source operator is mapped by spelling alone.
+
+craft vhs_lower_nonempty(value) {
+    yield value != nothing and size(value) > 0
+}
+
+craft vhs_lower_hex_digest_valid(value) {
+    when value == nothing or size(value) != 64 { yield false }
+    vary index := 0
+    loop while index < 64 {
+        make character := value[index]
+        when not ((character >= "0" and character <= "9") or (character >= "a" and character <= "f")) {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft vhs_lower_ownership_valid(ownership) {
+    yield ownership == "borrowed" or ownership == "owned" or ownership == "shared_read" or ownership == "transferred" or ownership == "target_defined"
+}
+
+craft vhs_lower_adapter_proof_valid(proof) {
+    when size(proof) != 7 { yield false }
+    when proof[0] != "verified" { yield false }
+    when not vhs_lower_nonempty(proof[1]) or not vhs_lower_nonempty(proof[2]) or not vhs_lower_nonempty(proof[3]) { yield false }
+    when not vhs_lower_hex_digest_valid(proof[4]) { yield false }
+    when proof[5] != true or proof[6] != true { yield false }
+    yield true
+}
+
+craft vhs_lower_effects_valid(effects) {
+    when size(effects) == 0 { yield false }
+    vary index := 0
+    loop while index < size(effects) {
+        when effects[index] != "panic" and effects[index] != "io" and effects[index] != "file.read" and effects[index] != "file.write" and effects[index] != "process" and effects[index] != "network" and effects[index] != "clock" and effects[index] != "device" and effects[index] != "unsafe" and effects[index] != "alloc" and effects[index] != "random" and effects[index] != "audio" {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft vhs_lower_operation_rule(operation) {
+    when operation == "integer.add.checked.i64" {
+        yield ["add.i64.checked", "+", ["panic"]]
+    }
+    when operation == "integer.sub.checked.i64" {
+        yield ["sub.i64.checked", "-", ["panic"]]
+    }
+    when operation == "integer.mul.checked.i64" {
+        yield ["mul.i64.checked", "*", ["panic"]]
+    }
+    when operation == "integer.div.checked.i64" {
+        yield ["div.i64.checked", "//", ["panic"]]
+    }
+    yield ["ERR", "no semantics-preserving VHS-IR lowering rule"]
+}
+
+craft vhs_lower_checked_i64_binary(proof, operation, instruction_id, result_value_id, operands, ownership, source_bytes) {
+    when not vhs_lower_adapter_proof_valid(proof) {
+        yield ["ERR", "adapter is not trusted, signed and conformance-verified"]
+    }
+    when size(operation) != 9 { yield ["ERR", "semantic operation record must contain nine fields"] }
+    when not vhs_lower_nonempty(instruction_id) or not vhs_lower_nonempty(result_value_id) {
+        yield ["ERR", "stable instruction and result value identities are required"]
+    }
+    when size(operands) != 2 or not vhs_lower_nonempty(operands[0]) or not vhs_lower_nonempty(operands[1]) {
+        yield ["ERR", "checked integer lowering requires two stable operand value identities"]
+    }
+    when not vhs_lower_ownership_valid(ownership) { yield ["ERR", "unsupported value ownership mode"] }
+
+    make semantic_id := operation[0]
+    make rule := vhs_lower_operation_rule(semantic_id)
+    when size(rule) != 3 { yield rule }
+
+    when operation[1] != rule[1] { yield ["ERR", "source spelling does not match the registered semantic operation"] }
+    when size(operation[2]) != 2 or operation[2][0] != "i64" or operation[2][1] != "i64" {
+        yield ["ERR", "source operand types are not exactly signed i64"]
+    }
+    when operation[3] != "i64" { yield ["ERR", "source result type is not exactly signed i64"] }
+    when operation[4] != "left_to_right" { yield ["ERR", "source evaluation order is not preserved"] }
+    when operation[5] != "checked" { yield ["ERR", "source overflow semantics are not checked signed i64"] }
+    when operation[6] != "panic" { yield ["ERR", "source failure model cannot be mapped to the VHS-IR panic effect"] }
+    when not vhs_lower_effects_valid(operation[7]) { yield ["ERR", "source effect set is invalid"] }
+    when not ir.ir_list_contains(operation[7], "panic") { yield ["ERR", "checked arithmetic must declare its panic effect"] }
+    when size(operation[8]) != 2 or operation[8][0] < 0 or operation[8][1] < operation[8][0] or operation[8][1] > source_bytes {
+        yield ["ERR", "source byte span is outside the original module"]
+    }
+
+    yield ["OK", [
+        instruction_id,
+        rule[0],
+        result_value_id,
+        operands,
+        rule[2],
+        ownership,
+        operation[8]
+    ]]
+}
+
+craft vhs_lower_unsupported_semantics(language_id, semantic_id, source_span) {
+    when not vhs_lower_nonempty(language_id) or not vhs_lower_nonempty(semantic_id) {
+        yield ["ERR", "language and semantic identity are required"]
+    }
+    when size(source_span) != 2 or source_span[0] < 0 or source_span[1] < source_span[0] {
+        yield ["ERR", "opaque source span is invalid"]
+    }
+    yield ["OPAQUE", [
+        "language_id", language_id,
+        "semantic_id", semantic_id,
+        "source_span", source_span,
+        "executable", false,
+        "reason", "no verified semantics-preserving lowering rule"
+    ]]
+}
+
+export vhs_lower_adapter_proof_valid
+export vhs_lower_operation_rule
+export vhs_lower_checked_i64_binary
+export vhs_lower_unsupported_semantics
