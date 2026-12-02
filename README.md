@@ -215,6 +215,7 @@ M1 is analysis/proposal-only in every mode: it does not execute foreign code, ru
 - [Runtime platform: modules, heap, FFI, Embedded C, VM and debugger](docs/RUNTIME_PLATFORM.md)\n- [Embedded C targets and Pytyliki ABI](docs/EMBEDDED_C.md)
 - [Runtime and CLI implementation update (20 Nov 2026)](docs/IMPLEMENTATION_UPDATE_2026-11-20.md)
 - [Unified REAPER/MOST architecture](docs/REAPER_UNIFIED_ARCHITECTURE.md)
+- [48-point engineering architecture and acceptance roadmap](docs/ENGINEERING_48_ROADMAP.md)
 - [Self-hosting bootstrap plan](docs/SELF_HOSTING_BOOTSTRAP.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Concatenation and composition architecture](docs/CONCATENATION_ARCHITECTURE.md)
