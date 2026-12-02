@@ -68,7 +68,7 @@ assert(evolution["evidence_append"](evidence_ledger, ["EV-003", "MEASUREMENT", "
 make empty_improvements := evolution["improvement_ledger_empty"]()
 assert(not evolution["improvement_record_valid"](42, evidence_ledger), "non-list improvement record was accepted")
 assert(not evolution["improvement_ledger_valid"](42, evidence_ledger), "non-list improvement ledger was accepted")
-make improvement := ["IMP-001", ["EV-001"], ["selfhost/ivhs_task_router.rpr"], "Add deterministic profile routing with explicit universal roles.", "Run Reaper-native registry, routing and negative validation fixtures.", "Rollback the feature branch if existing semantic-core or compiler conformance regresses.", "IDENTIFIED", []]
+make improvement := ["IMP-001", ["EV-001"], ["selfhost/ivhs_task_router.rpr"], "Add deterministic profile routing with explicit universal roles.", "Run Reaper-native registry, routing and negative validation fixtures.", "Rollback the feature branch if existing semantic-core or compiler conformance regresses.", "IDENTIFIED", [], ["IDENTIFIED"]]
 make improvement_added := evolution["improvement_append"](empty_improvements, evidence_ledger, improvement)
 assert(improvement_added[0] == "OK", "valid improvement proposal rejected")
 make improvement_ledger := improvement_added[1]
@@ -83,6 +83,9 @@ assert(tested[0] == "OK", "IMPLEMENTED to TESTED transition rejected")
 make verified := evolution["improvement_transition"](tested[1], evidence_ledger, "IMP-001", "VERIFIED")
 assert(verified[0] == "OK", "TESTED to VERIFIED transition rejected")
 assert(evolution["improvement_all_terminal"](["IMP-001"], verified[1], evidence_ledger), "verified improvement is not terminal")
+assert(size(verified[1][1][8]) == 5, "improvement status history must preserve all five lifecycle stages")
+assert(verified[1][1][8][0] == "IDENTIFIED" and verified[1][1][8][4] == "VERIFIED", "improvement status history endpoints are invalid")
+assert(not evolution["improvement_history_valid"](["IDENTIFIED", "VERIFIED"]), "illegal improvement history was accepted")
 assert(evolution["improvement_transition"](verified[1], evidence_ledger, "IMP-001", "IMPLEMENTED")[0] == "ERR", "terminal improvement state was reopened")
 
 # 5. Task lifecycle: explicit route, observations, review, verification and completion.
