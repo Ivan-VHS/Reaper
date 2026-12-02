@@ -16,7 +16,8 @@ craft ivhs_system_preflight() {
 }
 
 craft ivhs_plan_validate(plan) {
-    when size(plan) != 5 or plan[0] != "ivhs.task-plan.v1" { yield ["ERR", "invalid IVHS plan envelope"] }
+    when kind(plan) != "list" or size(plan) != 5 { yield ["ERR", "invalid IVHS plan envelope"] }
+    when kind(plan[0]) != "text" or plan[0] != "ivhs.task-plan.v1" { yield ["ERR", "invalid IVHS task plan schema"] }
     when not evolution["task_state_valid"](plan[1]) { yield ["ERR", "invalid IVHS task state"] }
     when not evolution["evidence_ledger_valid"](plan[2]) { yield ["ERR", "invalid IVHS evidence ledger"] }
     when not evolution["improvement_ledger_valid"](plan[3], plan[2]) { yield ["ERR", "invalid IVHS improvement ledger"] }
@@ -226,13 +227,18 @@ craft ivhs_handoff_make(plan, profile_id, goal, constraints, evidence_ids, open_
 }
 
 craft ivhs_handoff_validate(handoff) {
-    when size(handoff) != 7 or handoff[0] != "ivhs.agent-handoff.v1" { yield ["ERR", "invalid handoff envelope"] }
-    when not (handoff[1] != nothing and size(handoff[1]) > 0) { yield ["ERR", "handoff task identity is empty"] }
-    when handoff[2] < 1 or handoff[2] > 30 { yield ["ERR", "handoff profile ID is outside registry"] }
-    when not (handoff[3] != nothing and size(handoff[3]) > 0) { yield ["ERR", "handoff profile slug is empty"] }
-    when size(handoff[5]) != 6 or handoff[5][0] != "ivhs.agent-context.v1" { yield ["ERR", "invalid handoff context"] }
-    when not (handoff[5][1] != nothing and size(handoff[5][1]) > 0) { yield ["ERR", "handoff context goal is empty"] }
-    when size(handoff[5][2]) < 0 or size(handoff[5][3]) < 0 or size(handoff[5][4]) < 0 { yield ["ERR", "handoff context collections are invalid"] }
+    when kind(handoff) != "list" or size(handoff) != 7 { yield ["ERR", "invalid handoff envelope"] }
+    when kind(handoff[0]) != "text" or handoff[0] != "ivhs.agent-handoff.v1" { yield ["ERR", "invalid handoff schema"] }
+    when kind(handoff[1]) != "text" or size(handoff[1]) == 0 { yield ["ERR", "handoff task identity is empty"] }
+    when kind(handoff[2]) != "number" or handoff[2] % 1 != 0 or handoff[2] < 1 or handoff[2] > 30 { yield ["ERR", "handoff profile ID is outside registry"] }
+    when kind(handoff[3]) != "text" or size(handoff[3]) == 0 { yield ["ERR", "handoff profile slug is empty"] }
+    when kind(handoff[4]) != "text" or size(handoff[4]) == 0 { yield ["ERR", "handoff profile title is empty"] }
+    when kind(handoff[5]) != "list" or size(handoff[5]) != 6 { yield ["ERR", "invalid handoff context"] }
+    when kind(handoff[5][0]) != "text" or handoff[5][0] != "ivhs.agent-context.v1" { yield ["ERR", "invalid handoff context schema"] }
+    when kind(handoff[5][1]) != "text" or size(handoff[5][1]) == 0 { yield ["ERR", "handoff context goal is empty"] }
+    when kind(handoff[5][2]) != "list" or kind(handoff[5][3]) != "list" or kind(handoff[5][4]) != "list" { yield ["ERR", "handoff context collections are invalid"] }
+    when kind(handoff[5][5]) != "text" or size(handoff[5][5]) == 0 { yield ["ERR", "handoff task phase is empty"] }
+    when kind(handoff[6]) != "text" or size(handoff[6]) == 0 { yield ["ERR", "handoff output contract is empty"] }
     when not (handoff[5][5] != nothing and size(handoff[5][5]) > 0) { yield ["ERR", "handoff task phase is empty"] }
 
     make catalog := agents["agent_catalog"]()
