@@ -106,3 +106,10 @@ jobs:
         run: |
           python -m reaper examples/device_audit.rpr
           python -c "import json; report=json.load(open('device-audit-report.json', encoding='utf-8')); assert report['schema'] == 'reaper.oplage-comparison.v1'; assert report['mode'] == 'read_only'"
+
+      - name: Validate six-repository federation policy
+        run: python -m reaper --check federation/ivan-vhs-six-repo.v1.rpr
+      - name: Execute six-repository federation graph conformance check
+        run: |
+          python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
+          grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
