@@ -12,6 +12,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 
 - [Music Genre Language v1](MUSIC_GENRE_LANGUAGE_V1.md) — native genre descriptor grammar, deterministic blend, semantic distance and implementation boundaries.
 - [Semantic domain lexicons v1](SEMANTIC_LEXICONS_V1.md) — five ordered, exact 20-entry metadata columns and Reaper-native validation.
+- [Semantic domain ecosystem v1](SEMANTIC_DOMAIN_ECOSYSTEM_V1.md) — ownership and evidence boundaries across Reaper, DAK, VentuSample, Pytyliki, OPlague and Kaskad.
 - [Features and maturity](FEATURES.md)
 - [Expressive Precision: Syntax Design Rules v1](EXPRESSIVE_PRECISION_SYNTAX_V1.md) — concise composition, exact aliases, reusable flow, grammar stability and evidence gates for syntax evolution.
 - [Programming Mechanisms Vocabulary v1](PROGRAMMING_MECHANISMS_V1.md) — exact metadata labels for the software/code-authoring concept; not executable syntax.
