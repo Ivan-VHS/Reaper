@@ -36,6 +36,13 @@ class PulseProfileContractTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["operations"]["maxItems"], 256)
         self.assertEqual(schema["properties"]["capabilities"]["maxItems"], 128)
         self.assertEqual(len(schema["allOf"]), 3)
+        rt_ops = schema["allOf"][0]["then"]["properties"]["operations"]["items"]["properties"]["kind"]["enum"]
+        self.assertIn("rt.process_buffer", rt_ops)
+        self.assertNotIn("device.read", rt_ops)
+        physical_denied = schema["allOf"][2]["then"]["properties"]["effects"]["not"]["contains"]["enum"]
+        self.assertIn("device.read", physical_denied)
+        operation_effects = schema["properties"]["operations"]["items"]["properties"]["effects"]["items"]
+        self.assertEqual(operation_effects, schema["properties"]["effects"]["items"])
 
 
 if __name__ == "__main__":

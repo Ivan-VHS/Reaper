@@ -25,6 +25,9 @@ class ProjectTreeSymbolContractTests(unittest.TestCase):
         self.assertIn("source_file", node_kinds)
         self.assertIn("uses_abi", reference_kinds)
         self.assertIn("consumes_schema", reference_kinds)
+        path_pattern = schema["properties"]["nodes"]["items"]["properties"]["path"]["pattern"]
+        self.assertIn("(?!.*//)", path_pattern)
+        self.assertIn("(?!.*\\\\/$)", path_pattern)
 
 
 if __name__ == "__main__":
