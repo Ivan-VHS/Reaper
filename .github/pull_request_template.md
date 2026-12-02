@@ -1,27 +1,31 @@
-This PR describes one coherent change to Reaper and the language or tooling behavior it affects.
+## Purpose
+What user or engineering problem does this change solve?
 
-## What changed
-Explain the result in plain language, then name the relevant syntax, module, compiler pass, runtime path or developer workflow.
+## Smallest coherent change
+What behavior is added, changed or removed? Why is this the right boundary?
 
-## Why
-Describe the problem or missing capability this change addresses.
-
-## Language and compiler impact
-- [ ] Syntax, typing and diagnostics are documented where they change.
-- [ ] Canonical IR, Span and SourceMap information remain consistent where affected.
-- [ ] Public APIs, ABI behavior and source compatibility are preserved or explicitly versioned.
-- [ ] Resource bounds, ownership and FFI boundaries are clear.
-- [ ] Reference-runtime and native-AOT capabilities are distinguished accurately.
+## Function interactions
+- [ ] Public contracts and side effects are documented.
+- [ ] Valid function pairs / representative composition chains are tested.
+- [ ] Invalid combinations and boundary cases are tested or explicitly justified.
+- [ ] No placeholder or duplicate function was added just to increase counts.
 
 ## Verification
-List the exact Reaper conformance, runtime, native build and CI commands that were run. State clearly what is pending or unsupported.
+- [ ] Unit tests pass.
+- [ ] Integration / regression tests pass.
+- [ ] CI checks pass on the supported platforms and runtimes.
+- [ ] Examples and documentation match the actual implementation.
 
-- [ ] Positive, negative and boundary cases are covered.
-- [ ] Examples use the current Reaper syntax.
-- [ ] Documentation and feature status match the implementation.
+## UX and design (when applicable)
+- [ ] White / blue / red tokens are used semantically.
+- [ ] Keyboard access, visible focus, labels and contrast are checked.
+- [ ] Platform limitations are stated accurately.
 
-## Compatibility and safety
-Explain affected module contracts, target platforms, host capabilities and any limitations. Do not claim native-AOT parity when only the reference runtime was checked.
+## Automation and integration
+- [ ] No direct push to main and no force-push.
+- [ ] Workflow permissions are least-privilege and jobs are bounded.
+- [ ] An independent human review is required before merge.
+- [ ] Rollback is clear.
 
-## Dependencies
-Link stacked PRs and related repository changes. State the required merge order.
+## Evidence and limitations
+List test commands, CI run links, measured results where relevant, and anything not yet implemented.

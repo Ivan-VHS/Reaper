@@ -1,7 +1,12 @@
 ![Ivan-VHS / Reaper](assets/ivan-vhs-brand.svg)
 
-# Reaper
-### A small, flow-first programming language
+<p align="center">
+  <img alt="Reaper 0.1.0" src="https://img.shields.io/badge/Reaper-0.1.0-1D4ED8?style=flat-square">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/runtime-Python%203.10%2B-DC2626?style=flat-square">
+  <img alt="No third-party runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-none-1E40AF?style=flat-square">
+  <img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-111827?style=flat-square">
+  <a href="https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg"></a>
+</p>
 
 <p align="center"><img src="assets/brand/hero.svg" alt="Reaper programming language" width="100%"></p>
 <p align="center"><strong>WRITE CLEARLY · COMPOSE FLOWS · KEEP EFFECTS EXPLICIT</strong><br><img src="https://img.shields.io/badge/version-0.1.0-7C3AED?style=for-the-badge" alt="Version"> <img src="https://img.shields.io/badge/Python-3.10%2B-2563EB?style=for-the-badge" alt="Python"> <img src="https://img.shields.io/badge/runtime-zero%20third--party%20deps-0F766E?style=for-the-badge" alt="Runtime"> <img src="https://img.shields.io/badge/license-Apache--2.0-111827?style=for-the-badge" alt="License"></p>
@@ -114,6 +119,7 @@ The prototypes provide local routing, explicit epoch lifetimes, scoped capabilit
 
 Run the standard-library test suite with 'python -m unittest discover -s tests -v'.
 
+- [Engineering standard](docs/ENGINEERING_STANDARD.md) — composition, testing, automation and UI contracts.
 - [Language reference](LANGUAGE.md) — syntax, expressions, built-ins and runtime limits.
 - [Architecture](docs/ARCHITECTURE.md) — implementation layers and product boundaries.
 - [Reaper Cyclic Runtime Architecture](docs/REAPERS_ARCHITECTURE.md) — executable runtime primitives, subsystem contracts and staged roadmap.
