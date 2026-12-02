@@ -1,0 +1,59 @@
+name: Kontexa release contract
+
+on:
+  pull_request:
+    paths:
+      - "kontexa/**"
+      - "tests/test_kontexa*.py"
+      - "docs/KONTEXA.md"
+      - "pyproject.toml"
+      - ".github/workflows/kontexa.yml"
+  push:
+    branches: [main]
+    paths:
+      - "kontexa/**"
+      - "tests/test_kontexa*.py"
+      - "docs/KONTEXA.md"
+      - "pyproject.toml"
+      - ".github/workflows/kontexa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Python ${{ matrix.python-version }} / translation contract
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Compile Python modules
+        run: python -m compileall -q kontexa
+
+      - name: Run Kontexa tests
+        run: python -m unittest discover -s tests -p "test_kontexa*.py" -v
+
+      - name: Build standalone wheel
+        run: python -m pip wheel --no-deps ./kontexa --wheel-dir dist
+
+      - name: Install standalone wheel into isolated target
+        run: python -m pip install --no-deps --target wheel-smoke dist/kontexa-*.whl
+
+      - name: Verify installed package and web assets
+        env:
+          PYTHONPATH: wheel-smoke
+        run: |
+          python -c "from pathlib import Path; import kontexa; from kontexa.server import WEB_DIR; assert kontexa.__version__ == '0.1.0'; assert (WEB_DIR / 'index.html').is_file(); assert (WEB_DIR / 'app.js').is_file(); print('wheel import and browser assets verified')"
+          python -m kontexa --help
