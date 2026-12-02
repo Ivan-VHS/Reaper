@@ -33,29 +33,16 @@ Reaper exposes eighteen in-process product services through `reaper.products` an
 
 ## Architecture foundation registry
 
-The native C17 core exposes a stable 66-concept architecture catalog and nine semantic layers through include/reaper/architecture.h. It provides exact key/Russian-name lookup, bounded dependency graph validation, cycle detection and deterministic dependency-first ordering. The registry is metadata and graph validation only: it does not instantiate runtimes, containers, host services or hardware access. See [REAPER_ARCHITECTURE_FOUNDATION_66.md](REAPER_ARCHITECTURE_FOUNDATION_66.md).
+- Preserve source compatibility or document a deliberate language-version break.
+- Keep lexer, parser, runtime and CLI responsibilities separate.
+- Keep semantics deterministic and testable.
+- Add built-ins only with explicit argument validation, bounded work and documented effects.
+- Keep I/O effects explicit; never silently grant filesystem, network or process access.
+- Keep Python as the implementation host for the current milestone; native compilation and self-hosting are future work.
+- Keep optional tooling outside the interpreter's required runtime dependency set.
 
+## MCST Elbrus E2K target profile
 
-## Unified first-party framework registry
+The --target-info CLI option reports host architecture metadata from Python's platform module. An E2K host is labelled VLIW/E2K, but the active execution backend remains the Python tree-walk interpreter. This report is host discovery, not cross-compilation target selection, compiler identification, native code generation or a hardware capability probe.
 
-The first-party framework system is discoverable through frameworks/catalog.rpr. It composes the five architectural foundations from frameworks/foundation.rpr with nineteen governance-domain descriptors from frameworks/governance.rpr. The catalog normalizes both groups to a versioned registry shape and validates stable IDs, unique slugs and dependency references.
-
-The sixty frame/workframe kinds in frameworks/workframe_autoscaling.rpr remain a separate taxonomy and are exposed separately by the registry. They are not counted as domain frameworks. The governance descriptors are specified metadata, not completed administrative workflows or legal authorities; see GOVERNANCE_FRAMEWORKS_V1.md and the executable fixture examples/framework_registry.rpr.
-
-## Backend foundations v1
-
-The executable Reaper module `backend/foundations.rpr` owns the canonical registry for twelve backend foundations: `memory.arena`, `memory.lifetime`, `target.simd`, `hardware.interrupt`, `hardware.dma`, `hardware.mmio`, `abi.dabi64`, `execution.replay`, `format.write_into`, `target.dispatch`, `runtime.panic` and `security.capability`. It validates stable IDs, contract/mechanism ownership, maturity states, effects, dependency references and deterministic dependency order.
-
-Reaper owns the language-facing contracts and validation. Pytyliki owns target-specific native mechanisms for SIMD, interrupts and DMA; privileged device access and authority issuance remain with trusted platform adapters. Existing arena, MMIO, DABI64 and host-capability implementations are reused rather than duplicated. Registry entries do not imply completed compiler bindings, physical hardware access or backend parity. See [Backend Foundations v1](REAPER_BACKEND_FOUNDATIONS_V1.md).
-
-
-
-## Native division bootstrap module
-
-The checked Euclidean-division and balanced-partition helpers are isolated in
-`modules/division/` and built as `reaper_division` (C17). The module has no
-compiler, runtime, parser or host-adapter dependency. The native bootstrap
-aggregate `reaper_core` retains a public transitive link for compatibility,
-while `tests/test_division.c` links directly to the module. This extraction
-changes build ownership only; it does not define language semantics or claim
-feature parity for the canonical `.rpr` implementation.
+See [ELBRUS_E2K.md](ELBRUS_E2K.md) for the AETHER-ANAS mapping, MCST references and staged native-backend acceptance gates.

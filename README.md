@@ -18,11 +18,13 @@ Reaper is a systems-programming language and local toolchain built around its ow
 
 ## What Reaper gives you
 
-- **A real source language.** Write `.rpr` programs with a dedicated lexer, parser and source-aware diagnostics.
-- **Defined semantics.** Semantic Core v1, its machine-readable contract, grammar profile and conformance corpus are the normative sources for the supported language slice.
-- **A separate bytecode path.** Inspect and execute programs through the Reaper bytecode VM.
-- **A practical local workflow.** Use the CLI, REPL and the Windows Studio foundation; standard-input/output LSP and DAP services provide editor integration.
-- **A native systems direction.** The C17 AOT path covers an explicit subset. It is not yet a complete, parity-verified backend.
+~~~sh
+python -m reaper examples/hello.rpr
+python -m reaper examples/flow.rpr
+python -m reaper --check examples/flow.rpr
+python -m reaper --target-info
+python -m reaper --items 50000 --text-length 500000 examples/flow.rpr
+~~~
 
 ## Implementation status
 
@@ -63,8 +65,7 @@ Run the reference-runtime tests:
 - docs/ARCHITECTURE_66.md — 66 enforceable autonomy, modularity and safety requirements.
 - docs/AETHER_ANAS_ROADMAP.md — staged AETHER-ANAS integration plan with explicit implementation status and acceptance gates.
 - docs/CONSTITUTION_666_PROFILE.md — project-specific application of all six sections and 666 constitutional rules, with conformance states and staged implementation.
-- docs/ANATIDAE_CONSTITUTION.md — the Constitution of the Ducks, ten renunciations, twelve commandments, all 66 engineering laws, and the twelve supplemental models (Russian).
-- docs/AETHER_ANAS_ROADMAP.md — staged architecture, validation gates and implementation milestones.
+- docs/ELBRUS_E2K.md — E2K host identification and the staged AETHER-ANAS backend boundary.
 - examples/ — runnable programs.
 - tests/ — conformance, boundary and runtime tests.
 
