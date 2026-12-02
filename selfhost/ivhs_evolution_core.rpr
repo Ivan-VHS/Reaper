@@ -379,6 +379,7 @@ export evidence_append
 export evidence_ids_valid
 export improvement_ledger_empty
 export improvement_record_valid
+export improvement_history_valid
 export improvement_ledger_valid
 export improvement_get
 export improvement_append
