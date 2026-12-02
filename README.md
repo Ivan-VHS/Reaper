@@ -62,6 +62,7 @@ The 666 Code distinguishes current syntax, target capabilities and host/platform
 - Reaper source language, lexer/parser, reference runtime and diagnostics.
 - CLI, REPL, Windows Studio foundation, LSP and DAP services.
 - Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
+- Native framework-family registry with 66 Latin-named repository-engineering profiles, lookup and evidence gates; see [Framework Family 66](docs/FRAMEWORK_FAMILY_66.md).
 - NOO TAH delegates JavaScript execution to the official Node.js runtime.
 - Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
 - RForge framework collection: 20 separately importable Reaper `.rpr` modules covering ten mirrored architecture pairs. Reference-runtime smoke tests are authored but not yet verified; native AOT is not supported for these modules.
@@ -195,7 +196,11 @@ reaper-noo-tah run app.mjs
 reaper-noo-tah npm run build
 ```
 
-## Architecture, roadmap and project policy
+## Architecture and status
+
+The native CLI exposes `reaper-c --frameworks` and `reaper-c --framework NAME` for framework discovery. Profile assessment is evidence-gated and review-only; it does not modify files or merge changes.
+
+The .rpr reference runtime, partial native C17 work, developer tools and external runtime adapters are separate tracks. A catalogue entry or planned capability is not proof of implementation.
 
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 - [Kora standard-library helpers](docs/KORA.md)
