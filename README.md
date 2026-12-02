@@ -63,11 +63,9 @@ The 666 Code distinguishes current syntax, target capabilities and host/platform
 - CLI, REPL, Windows Studio foundation, LSP and DAP services.
 - Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
 - NOO TAH delegates JavaScript execution to the official Node.js runtime.
-- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
-- Eight Reaper-native framework modules for dependency planning, callbacks, layered options, МОСТ aliases, versioned state, state machines and code transformation.
-- Initial Reaper-native ДОМ Foundation source slice with one runtime composition path and public subsystem adapters; native compiler parity remains pending.
+- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.\n- Twenty named framework namespaces with executable Reaper metadata helpers, stable operation keys and a shared C ABI call gate for trusted foreign hosts; domain handlers remain maturity-gated.
 
-See [Framework modules](docs/FRAMEWORKS_V1.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
+See [Framework Federation v1](docs/REAPER_FRAMEWORK_FEDERATION_V1.md), [Reaper source handlers v1.1](docs/FRAMEWORK_FEDERATION_HANDLERS_V1.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
 ## Quick start
 
@@ -177,8 +175,7 @@ python -m pip install --upgrade pip
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
 python -m reaper examples/flow.rpr
-python -m reaper examples/frameworks_smoke.rpr
-python -m reaper examples/dom_foundation_smoke.rpr
+python -m reaper examples/frameworks/federation_handlers_smoke.rpr
 ```
 
 Open the Windows Studio with:

@@ -26,6 +26,8 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Unified language architecture](REAPER_UNIFIED_ARCHITECTURE.md)
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
+- [Framework Federation v1](REAPER_FRAMEWORK_FEDERATION_V1.md) — twenty Reaper namespaces, stable function keys and native registry API.
+- [Framework Federation Reaper handlers v1.1](FRAMEWORK_FEDERATION_HANDLERS_V1.md) — 120 Reaper reference-runtime handlers, conformance test and one-million qualified-LOC expansion gates.
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 - [Studio and IDE](REAPER_IDE.md)

@@ -1,6 +1,6 @@
 #include "reaper/ast.h"
 #include "reaper/capability_suite.h"
-#include "reaper/system_runtime.h"
+#include "reaper/framework_suite.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,18 +20,19 @@ static void usage(FILE *f) {
     fprintf(f,"Reaper %s — native C17 development runtime\n"
       "Usage: reaper-c [--version] [--evolution-status] [--tokens|--ast-json] <source.rpr>\n"
       "       reaper-c [--capabilities|--capability MODULE]\n"
-      "       reaper-c [--system-capabilities|--system-capability OPERATION]\n"
+      "       reaper-c [--frameworks|--framework NAME|--framework-stats]\n"
       "  --version           Show native runtime version\n"
       "  --evolution-status  Show native evolution gates and safety boundary\n"
       "  --tokens            Print lexical tokens\n"
       "  --ast-json          Parse one expression and print deterministic AST JSON\n"
       "  --capabilities      List the native capability registry\n"
       "  --capability NAME   Inspect one native capability module\n"
-      "  --system-capabilities List system operations 111–130\n"
-      "  --system-capability NAME Inspect one system operation contract\n",REAPER_VERSION);
+      "  --frameworks        List the 20 registered framework namespaces\n"
+      "  --framework NAME    Inspect one framework and its stable operation keys\n"
+      "  --framework-stats   Print public registry maturity counters as JSON\n",REAPER_VERSION);
 }
 int main(int argc,char **argv) {
-    int dump=0,ast_json=0,catalog_dump=0,capability_dump=0,system_dump=0; const char *catalog_lookup=NULL; const char *capability_lookup=NULL; const char *system_lookup=NULL; const char *path=NULL;
+    int dump=0,ast_json=0,catalog_dump=0,capability_dump=0,framework_dump=0,framework_stats=0; const char *catalog_lookup=NULL; const char *capability_lookup=NULL; const char *framework_lookup=NULL; const char *path=NULL;
     for(int i=1;i<argc;++i) {
         if(strcmp(argv[i],"--version")==0){puts("Reaper " REAPER_VERSION " (C17 native core)");return 0;}
         if(strcmp(argv[i],"--evolution-status")==0){reaper_evolution_print_status();return 0;}
@@ -40,39 +41,58 @@ int main(int argc,char **argv) {
         if(strcmp(argv[i],"--catalog")==0){catalog_dump=1;continue;}
         if(strcmp(argv[i],"--capabilities")==0){capability_dump=1;continue;}
         if(strcmp(argv[i],"--capability")==0){if(i+1>=argc){usage(stderr);return 2;}capability_lookup=argv[++i];continue;}
-        if(strcmp(argv[i],"--system-capabilities")==0){system_dump=1;continue;}
-        if(strcmp(argv[i],"--system-capability")==0){if(i+1>=argc){usage(stderr);return 2;}system_lookup=argv[++i];continue;}
+        if(strcmp(argv[i],"--frameworks")==0){framework_dump=1;continue;}
+        if(strcmp(argv[i],"--framework-stats")==0){framework_stats=1;continue;}
+        if(strcmp(argv[i],"--framework")==0){if(i+1>=argc){usage(stderr);return 2;}framework_lookup=argv[++i];continue;}
         if(strcmp(argv[i],"--catalog-token")==0){if(i+1>=argc){usage(stderr);return 2;}catalog_lookup=argv[++i];continue;}
         if(argv[i][0]=='-'||(dump&&ast_json)){usage(stderr);return 2;}
         if(path){usage(stderr);return 2;} path=argv[i];
     }
-    if(system_dump||system_lookup){
-        if(path||dump||ast_json||catalog_dump||catalog_lookup||capability_dump||
-           capability_lookup||(system_dump&&system_lookup)){usage(stderr);return 2;}
-        if(system_lookup){
-            const ReaperSystemOperation *operation =
-                reaper_system_operation_find(system_lookup);
-            if(operation==NULL){
-                fprintf(stderr,"reaper-c: unknown system operation %s\n",system_lookup);
+
+    if(framework_dump||framework_stats||framework_lookup){
+        if(path||dump||ast_json||catalog_dump||catalog_lookup||
+           capability_dump||capability_lookup||
+           (framework_dump&&framework_stats)||(framework_dump&&framework_lookup)||
+           (framework_stats&&framework_lookup)){usage(stderr);return 2;}
+        if(framework_lookup){
+            const ReaperFramework *framework=reaper_framework_find(framework_lookup);
+            if(framework==NULL){
+                fprintf(stderr,"reaper-c: unknown framework %s\n",framework_lookup);
                 return 1;
             }
-            printf("%s\t%s\t%s\n",operation->id,operation->subsystem,operation->operation);
-            printf("  effects=0x%016llx adapter=0x%016llx profiles=0x%08x\n",
-                   (unsigned long long)operation->required_effects,
-                   (unsigned long long)operation->required_adapter,
-                   operation->allowed_profiles);
-            printf("  maturity=%s dispatchable=no\n",
-                   operation->maturity==REAPER_SYSTEM_MATURITY_VALIDATORS_AVAILABLE
-                       ? "validators-available" : "contract-only");
-            printf("  %s\n",operation->boundary);
+            printf("%s\t%s\t%s\t%s\t%u operations\n",
+                   framework->id,framework->name,framework->domain,
+                   framework->maturity,framework->function_count);
+            for(uint32_t i=0U;i<framework->function_count;++i){
+                const ReaperFrameworkFunction *function=&framework->functions[i];
+                printf("  %s\t%s\t%u..%u args\t%s\n",
+                       function->key,function->name,function->min_arity,
+                       function->max_arity,function->description);
+            }
             return 0;
         }
-        for(size_t i=0U;i<reaper_system_operation_count();++i){
-            const ReaperSystemOperation *operation=reaper_system_operation_at(i);
-            printf("%s\t%s\t%s\t%s\n",operation->id,operation->subsystem,
-                   operation->operation,
-                   operation->maturity==REAPER_SYSTEM_MATURITY_VALIDATORS_AVAILABLE
-                       ? "validators-available" : "contract-only");
+        if(framework_stats){
+            ReaperFrameworkRegistryStats stats;
+            if(reaper_framework_registry_stats(&stats)!=REAPER_FRAMEWORK_OK){
+                fprintf(stderr,"reaper-c: framework statistics unavailable\n");
+                return 1;
+            }
+            printf("{\"schema\":\"reaper.framework-registry-stats/v1\","
+                   "\"abi_version\":%u,\"registered_frameworks\":%u,"
+                   "\"registered_function_contracts\":%u,"
+                   "\"registry_api_functions\":%u,"
+                   "\"executable_domain_handlers\":%u,"
+                   "\"reaper_source_bindings\":%u}\n",
+                   reaper_framework_abi_version(),stats.registered_frameworks,
+                   stats.registered_function_contracts,stats.registry_api_functions,
+                   stats.executable_domain_handlers,stats.reaper_source_bindings);
+            return 0;
+        }
+        for(uint32_t i=0U;i<reaper_framework_count();++i){
+            const ReaperFramework *framework=reaper_framework_at(i);
+            printf("%s\t%s\t%s\t%s\t%u operations\n",
+                   framework->id,framework->name,framework->domain,
+                   framework->maturity,framework->function_count);
         }
         return 0;
     }
