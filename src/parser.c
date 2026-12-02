@@ -17,7 +17,7 @@ static const ReaperToken *peek(Parser *p) {
     return &p->tokens->items[p->pos];
 }
 static int precedence(const char *s){
- if(!strcmp(s,"|>"))return 1;
+ if(!strcmp(s,"::"))return 1;
  if(!strcmp(s,"??"))return 2;
  if(!strcmp(s,"or")||!strcmp(s,"||"))return 3;
  if(!strcmp(s,"and")||!strcmp(s,"&&"))return 4;
