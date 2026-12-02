@@ -8,9 +8,9 @@ Status: executable Reaper reference module; native compiler parity is not implie
 Import frameworks/workframe_autoscaling.rpr and use its exported pure functions:
 
 - workframe_catalog() / workframe_find(name) resolve the 60 versioned entries.
-- workframe_autocreate_many(specs, budget) expands each [template_id, kind, minimum, maximum] declaration into a deterministic initial replica plan.
+- workframe_autocreate_many(specs, budget) expands each `[template_id, kind, minimum, maximum]` declaration into a deterministic initial replica plan.
 - workframe_next_instances(current, observed_bps, target_bps, minimum, maximum, max_step) computes one bounded scaling decision.
-- workframe_autoscale_many(specs, loads_bps, budget, max_step) reconciles a complete multi-template graph. Each spec is [template_id, kind, current, minimum, maximum, target_bps].
+- workframe_autoscale_many(specs, loads_bps, budget, max_step) reconciles a complete multi-template graph. Each spec is `[template_id, kind, current, minimum, maximum, target_bps]`.
 
 Load values use basis points from 0 to 10,000. Scale out begins at 120% of target; scale in begins at 60% of target. Values in the middle band preserve the current count. Every evaluation changes a template by at most max_step.
 

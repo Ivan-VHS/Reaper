@@ -1,0 +1,181 @@
+# Reaper .rpr syntax — implemented grammar profile v1
+
+**Profile:** `reaper.syntax/implemented-v1`  
+**Normative semantics:** [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md)  
+**Status:** describes the grammar accepted by the current reference lexer/parser, not every reserved token or proposed Reaper syntax.
+
+## 1. Conformance boundary
+
+This grammar is intentionally narrower than the token catalog. A word may be reserved by the lexer without having an executable parser production. In particular, catalog-only operators are emitted as `CATALOG_OPERATOR` and rejected by the parser. Reserved words such as `module`, `pub`, `fn`, `struct`, `enum`, `trait`, `impl`, `type`, `const`, `let`, `mut`, `return`, `if`, `else`, `match`, `region`, `raw`, `arena`, `signal`, `async`, `await`, `test`, `comptime`, `requires`, `ensures`, `unsafe`, `extern`, `where`, `drop`, `for`, `break`, `continue` and `defer` do not become valid .rpr statements merely by being present in the alias/catalog registry.
+
+A single `=` token is lexed but is not an assignment production. Reaper assignment syntax in this profile is `:=`.
+
+## 2. EBNF
+
+The grammar below is expressed over lexer tokens. `NEWLINE` is a real token for LF; spaces, tabs and carriage returns are skipped.
+
+```ebnf
+program             = { NEWLINE }, [ statement, { statement-separator, statement } ],
+                      { NEWLINE }, EOF ;
+
+statement-separator = NEWLINE, { NEWLINE } ;
+
+statement           = import-statement
+                    | export-statement
+                    | declaration
+                    | reassignment
+                    | emit-statement
+                    | yield-statement
+                    | function-declaration
+                    | when-statement
+                    | each-statement
+                    | while-statement
+                    | expression-statement ;
+
+import-statement    = "import", STRING, [ "as", IDENT ] ;
+
+export-statement    = "export", ( declaration | "craft", IDENT, "(", [ parameters ], ")", block
+                                | IDENT ) ;
+
+declaration         = ( "make" | "vary" ), IDENT, ":=", expression ;
+reassignment        = "change", IDENT, ":=", expression ;
+emit-statement      = "emit", expression ;
+yield-statement     = "yield", [ expression ] ;
+
+function-declaration
+                    = "craft", IDENT, "(", [ parameters ], ")", block ;
+parameters          = IDENT, { ",", IDENT } ;
+
+when-statement      = "when", expression, block, [ "otherwise", block ] ;
+each-statement      = "each", IDENT, "in", expression, block ;
+while-statement     = "loop", "while", expression, block ;
+
+block               = "{", { NEWLINE }, [ statement,
+                      { statement-separator, statement }, { NEWLINE } ], "}" ;
+
+expression-statement = expression ;
+
+expression          = pipeline ;
+pipeline            = disjunction, { "::", disjunction } ;
+disjunction         = conjunction, { "or", conjunction } ;
+conjunction         = comparison, { "and", comparison } ;
+comparison          = concatenation, { ("==" | "!=" | "<" | "<=" | ">" | ">="),
+                                       concatenation } ;
+concatenation       = sum, { "++", sum } ;
+sum                 = product, { ("+" | "-"), product } ;
+product             = exponent, { ("*" | "/" | "//" | "%"), exponent } ;
+exponent            = unary, [ "**", exponent ] ;
+unary               = ("not" | "-"), unary | postfix ;
+postfix             = primary, { call-suffix | index-suffix } ;
+call-suffix         = "(", [ arguments ], ")" ;
+arguments           = expression, { ",", expression } ;
+index-suffix        = "[", expression, "]" ;
+
+primary             = NUMBER
+                    | STRING
+                    | "true"
+                    | "false"
+                    | "nothing"
+                    | IDENT
+                    | "(", expression, ")"
+                    | "[", [ arguments ], "]" ;
+```
+
+The parser has a few context-sensitive details that EBNF does not express:
+- A statement must end at a newline, closing brace or end of file.
+- Newlines are allowed after an infix operator and around call/list separators where the parser explicitly skips them.
+- A newline may separate a `when` block from `otherwise`; the parser consumes that newline only when `otherwise` follows.
+- Inline `export` currently accepts only `make`, `vary` or `craft` declarations; an export by name accepts one identifier.
+- `yield` without an expression is syntactically valid and represents `nothing`; it is only executable inside a craft function.
+
+## 3. Operator precedence and associativity
+
+Higher numbers bind more tightly. Calls and indexing are postfix forms and bind more tightly than every infix operator.
+
+| Precedence | Operators | Associativity |
+|---:|---|---|
+| 1 | `::` | left |
+| 2 | `or` | left |
+| 3 | `and` | left |
+| 4 | `== != < <= > >=` | left |
+| 5 | `++` | left |
+| 6 | `+ -` | left |
+| 7 | `* / // %` | left |
+| 8 | `**` | right |
+| 9 | prefix `not -` | prefix; binds tighter than `**` in the current parser |
+
+The current parser therefore parses `-2 ** 2` as `(-2) ** 2`. This is an explicit property of the implemented grammar profile, not an assumption based on another language's conventions.
+
+## 4. Lexical rules
+
+### Whitespace and comments
+
+- Space, tab and carriage return are skipped.
+- LF emits a `NEWLINE` token and advances the line counter.
+- CRLF is therefore one logical newline (CR is skipped, LF is emitted).
+- A standalone CR is whitespace, not a statement separator.
+- `#` begins a line comment; the LF terminating the comment is processed normally.
+
+### Names and numbers
+
+- An identifier starts with a letter or underscore and continues with letters, digits or underscore.
+- The compatibility lexer currently delegates non-ASCII classification to the host runtime's Unicode `isalpha`, `isalnum` and `isdigit` properties. The Unicode version and combining-mark policy are not yet frozen as a portable language contract. The Reaper-authored bootstrap lexer has a bounded script-range table and is not yet complete Unicode parity.
+- A number is a digit sequence, optionally followed by a dot and a non-empty digit sequence. Exponent notation, leading-dot decimals and trailing-dot decimals are not part of this grammar profile. Negative values are unary-minus expressions, not signed number tokens.
+
+### Strings
+
+Strings use double quotes and cannot cross a physical LF. The supported escapes are:
+
+| Escape | Value |
+|---|---|
+| `\\n` | line feed character in the value |
+| `\\r` | carriage return |
+| `\\t` | horizontal tab |
+| `\\"` | double quote |
+| `\\\\` | backslash |
+
+Unknown escapes and unterminated strings are lexical errors.
+
+### Punctuation and operators
+
+Two-character tokens are `:=`, `==`, `!=`, `<=`, `>=`, `//`, `**`, `++` and `::`. Single-character tokens are `+`, `-`, `*`, `/`, `%`, `<`, `>`, parentheses, braces, brackets, comma and `=`. A catalogued three-character operator is reserved and rejected by the parser unless a later grammar version assigns it a production.
+
+The lexer limits source input to 4,000,000 host-language characters and the token stream to 1,000,000 tokens.
+
+## 5. Executable localized aliases
+
+These exact spellings map to the canonical executable keywords:
+
+| Alias | Canonical keyword |
+|---|---|
+| `пусть` | `make` |
+| `переменная` | `vary` |
+| `изменить` | `change` |
+| `функция` | `craft` |
+| `вернуть` | `yield` |
+| `вывести` | `emit` |
+| `если` | `when` |
+| `иначе` | `otherwise` |
+| `для` | `each` |
+| `в` | `in` |
+| `цикл` | `loop` |
+| `пока` | `while` |
+| `истина` | `true` |
+| `ложь` | `false` |
+| `ничего` | `nothing` |
+| `и` | `and` |
+| `или` | `or` |
+| `не` | `not` |
+| `импорт` | `import` |
+| `экспорт` | `export` |
+| `как` | `as` |
+
+Other localized spellings in the lexer are reserved aliases only. They do not have executable productions in this grammar profile.
+
+## 6. Source positions and implementation gaps
+
+The current lexer reports one-based line and column coordinates in host string-character units. It does not emit canonical UTF-8 byte spans. The self-hosted AST and Span modules currently use half-open code-point offsets; they do not yet provide byte offsets and UTF-16 editor projections as one versioned source-map contract.
+
+The grammar profile also does not imply that all parsed constructs have identical maturity in every backend. Module loading, dynamic values, effects, resource limits, and host functions have separate semantic and capability contracts. Native support is declared per conformance fixture and remains deliberately narrower than the language grammar.
+
+Any syntax change must update this document, the lexer/parser, localized alias mappings, Semantic Core contract, golden fixtures, formatter, LSP and all backends claiming support.
