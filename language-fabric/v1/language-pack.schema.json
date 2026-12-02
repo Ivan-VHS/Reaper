@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/language-pack.schema.json",
+  "title": "VHS language pack v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "version",
+    "language",
+    "source",
+    "frontend",
+    "semantics",
+    "toolchains",
+    "conformance",
+    "provenance"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.language-pack.v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,127}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "language": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "extensions",
+        "encoding",
+        "entry_patterns"
+      ],
+      "properties": {
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[A-Za-z0-9]+$"
+          },
+          "minItems": 1
+        },
+        "encoding": {
+          "enum": [
+            "utf-8",
+            "utf-8-bom",
+            "binary-or-text"
+          ]
+        },
+        "entry_patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "frontend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "adapter_id"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "native",
+            "external_process",
+            "wasm",
+            "remote_disabled_by_default",
+            "data_only"
+          ]
+        },
+        "adapter_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]+$"
+        },
+        "grammar": {
+          "type": "string"
+        },
+        "parser_version": {
+          "type": "string"
+        }
+      }
+    },
+    "semantics": {
+      "type": "object",
+      "required": [
+        "model",
+        "evaluation_order",
+        "error_model",
+        "effects"
+      ],
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "evaluation_order": {
+          "type": "string"
+        },
+        "error_model": {
+          "type": "string"
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "toolchains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "version_policy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version_policy": {
+            "type": "string"
+          },
+          "minimum_version": {
+            "type": "string"
+          },
+          "discovery": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "conformance": {
+      "type": "object",
+      "required": [
+        "suite_id",
+        "positive_cases",
+        "negative_cases",
+        "boundary_cases"
+      ],
+      "properties": {
+        "suite_id": {
+          "type": "string"
+        },
+        "positive_cases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "negative_cases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_cases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "differential_oracle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "origin",
+        "license",
+        "content_hash"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "format": "uri"
+        },
+        "license": {
+          "type": "string"
+        },
+        "content_hash": {
+          "type": "string"
+        },
+        "signer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

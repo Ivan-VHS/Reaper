@@ -1,0 +1,449 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema": "vhs.language-fabric-registry.v1",
+  "version": "1.0.0",
+  "system": {
+    "name": "VHS Language Fabric",
+    "abbreviation": "VLF",
+    "principle": "One ecosystem contract; native language ownership; open, verified adapters."
+  },
+  "application": {
+    "id": "vhs.foundry",
+    "name": "VHS Foundry",
+    "owner": "Ivan-VHS/Reaper",
+    "host": "Ivan-VHS/Pytyliki",
+    "status": "specified"
+  },
+  "canonical_model": {
+    "control_language": "reaper",
+    "native_mechanism_language": "pytyliki",
+    "interchange_ir": "vhs.ir.v1",
+    "module_abi": "vhs.module-call.v1",
+    "native_abi_mapping": "DABI64",
+    "rules": [
+      "Reaper owns application semantics, policy, project orchestration, and language-independent workflows.",
+      "Pytyliki owns bounded native mechanisms, host integration, resource accounting, and target-specific adapters.",
+      "A foreign language is admitted only through an explicit versioned adapter and its conformance evidence.",
+      "The shared IR is an interchange contract, not a claim that all source-language semantics can be losslessly translated.",
+      "Unsupported language features remain opaque or are rejected; they are never guessed or silently rewritten."
+    ]
+  },
+  "repositories": [
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "role": "operating_system",
+      "control": "reaper",
+      "native": "pytyliki"
+    },
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "role": "language_platform_and_foundry",
+      "control": "reaper",
+      "native": "pytyliki"
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native_host_and_mechanisms",
+      "control": "reaper",
+      "native": "pytyliki"
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "role": "device_and_driver_inspection",
+      "control": "reaper",
+      "native": "pytyliki"
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "offline_audio_and_dsp",
+      "control": "reaper",
+      "native": "pytyliki",
+      "existing_domain_language": "cpp20"
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "mathematical_research",
+      "control": "reaper",
+      "native": "pytyliki"
+    }
+  ],
+  "languages": [
+    {
+      "id": "reaper",
+      "display_name": "Reaper",
+      "extensions": [
+        ".rpr"
+      ],
+      "class": "canonical",
+      "adapter": "vhs.adapter.reaper.v1",
+      "maturity": "partial",
+      "execution_status": "partial"
+    },
+    {
+      "id": "pytyliki",
+      "display_name": "Pytyliki",
+      "extensions": [
+        ".ptl"
+      ],
+      "class": "canonical",
+      "adapter": "vhs.adapter.pytyliki.v1",
+      "maturity": "partial",
+      "execution_status": "partial"
+    },
+    {
+      "id": "c",
+      "display_name": "C",
+      "extensions": [
+        ".c",
+        ".h"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.c.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "cpp20",
+      "display_name": "C++20",
+      "extensions": [
+        ".cc",
+        ".cpp",
+        ".cxx",
+        ".hpp",
+        ".h"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.cpp.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "rust",
+      "display_name": "Rust",
+      "extensions": [
+        ".rs"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.rust.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "python",
+      "display_name": "Python",
+      "extensions": [
+        ".py"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.python.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "javascript",
+      "display_name": "JavaScript",
+      "extensions": [
+        ".js",
+        ".mjs",
+        ".cjs"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.javascript.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "typescript",
+      "display_name": "TypeScript",
+      "extensions": [
+        ".ts",
+        ".tsx"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.typescript.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "go",
+      "display_name": "Go",
+      "extensions": [
+        ".go"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.go.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "java",
+      "display_name": "Java",
+      "extensions": [
+        ".java"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.java.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "csharp",
+      "display_name": "C#",
+      "extensions": [
+        ".cs"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.csharp.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "swift",
+      "display_name": "Swift",
+      "extensions": [
+        ".swift"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.swift.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "kotlin",
+      "display_name": "Kotlin",
+      "extensions": [
+        ".kt",
+        ".kts"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.kotlin.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "zig",
+      "display_name": "Zig",
+      "extensions": [
+        ".zig"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.zig.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "lua",
+      "display_name": "Lua",
+      "extensions": [
+        ".lua"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.lua.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "ruby",
+      "display_name": "Ruby",
+      "extensions": [
+        ".rb"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.ruby.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "php",
+      "display_name": "PHP",
+      "extensions": [
+        ".php"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.php.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "fortran",
+      "display_name": "Fortran",
+      "extensions": [
+        ".f",
+        ".f90",
+        ".f95"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.fortran.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "julia",
+      "display_name": "Julia",
+      "extensions": [
+        ".jl"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.julia.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "haskell",
+      "display_name": "Haskell",
+      "extensions": [
+        ".hs"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.haskell.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "ocaml",
+      "display_name": "OCaml",
+      "extensions": [
+        ".ml",
+        ".mli"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.ocaml.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "erlang",
+      "display_name": "Erlang",
+      "extensions": [
+        ".erl",
+        ".hrl"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.erlang.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "elixir",
+      "display_name": "Elixir",
+      "extensions": [
+        ".ex",
+        ".exs"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.elixir.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "dart",
+      "display_name": "Dart",
+      "extensions": [
+        ".dart"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.dart.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "scala",
+      "display_name": "Scala",
+      "extensions": [
+        ".scala",
+        ".sc"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.scala.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "bash",
+      "display_name": "Bash",
+      "extensions": [
+        ".sh",
+        ".bash"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.bash.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "powershell",
+      "display_name": "PowerShell",
+      "extensions": [
+        ".ps1",
+        ".psm1"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.powershell.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "sql",
+      "display_name": "SQL",
+      "extensions": [
+        ".sql"
+      ],
+      "class": "foreign",
+      "adapter": "vhs.adapter.sql.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    },
+    {
+      "id": "wasm",
+      "display_name": "WebAssembly",
+      "extensions": [
+        ".wasm"
+      ],
+      "class": "execution_target",
+      "adapter": "vhs.target.wasm.v1",
+      "maturity": "catalogued",
+      "execution_status": "adapter_required"
+    }
+  ],
+  "support_levels": [
+    "catalogued",
+    "profiled",
+    "parsed",
+    "semantically_checked",
+    "lowered_to_vhs_ir",
+    "compiled",
+    "sandboxed_execution",
+    "conformance_verified"
+  ],
+  "execution_policy": {
+    "default_mode": "inspect",
+    "modes": [
+      "inspect",
+      "ingest",
+      "parse",
+      "analyze",
+      "compile",
+      "verify",
+      "simulate",
+      "execute"
+    ],
+    "foreign_execution_requires": [
+      "adapter_verified",
+      "runtime_resolved",
+      "explicit_consent",
+      "capabilities_granted",
+      "resource_budget_valid"
+    ],
+    "unknown_language": "register_as_unclassified_data_and_do_not_execute",
+    "package_import": "metadata_and_sources_only_no_execution",
+    "network": "disabled_by_default",
+    "native_loading": "signed_or_explicitly_trusted_adapter_only",
+    "privileged_operations": "separate_capability_and_user_confirmation"
+  }
+}

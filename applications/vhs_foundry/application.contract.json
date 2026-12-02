@@ -1,0 +1,65 @@
+{
+  "schema": "reaper.application-contract.v1",
+  "application_id": "vhs.foundry",
+  "display_name": "VHS Foundry",
+  "version": "0.1.0",
+  "owner_repository": "Ivan-VHS/Reaper",
+  "native_host_repository": "Ivan-VHS/Pytyliki",
+  "status": "specified",
+  "purpose": "Local-first language intake, adapter registry, polyglot project planning, verification and capability-gated execution.",
+  "source_language": "reaper",
+  "host_language": "pytyliki",
+  "host_contract": "vhs.language-host.v1",
+  "interchange_ir": "vhs.ir.v1",
+  "module_abi": "vhs.module-call.v1",
+  "capabilities": [],
+  "default_mode": "inspect",
+  "execution_claims": false,
+  "backend_status": "not_implemented",
+  "modules": [
+    {
+      "id": "intake",
+      "source": "domain.rpr",
+      "responsibility": "Validate pack metadata and provenance without executing imported content."
+    },
+    {
+      "id": "registry",
+      "source": "domain.rpr",
+      "responsibility": "Resolve stable language and adapter identities and report exact support state."
+    },
+    {
+      "id": "supervisor",
+      "source": "domain.rpr",
+      "responsibility": "Evaluate adapter, runtime, consent, capability and budget admission predicates."
+    },
+    {
+      "id": "console",
+      "source": "main.rpr",
+      "responsibility": "Expose the current read-only foundation state."
+    },
+    {
+      "id": "checks",
+      "source": "checks.rpr",
+      "responsibility": "Provide Reaper-level policy smoke scenarios; execution evidence remains pending."
+    }
+  ],
+  "required_host_services": [
+    "workspace.inspect",
+    "language_pack.validate",
+    "adapter.resolve",
+    "toolchain.discover",
+    "ir.verify",
+    "execution.plan",
+    "execution.launch",
+    "execution.cancel",
+    "execution.evidence"
+  ],
+  "safety": {
+    "imported_code_executes_on_ingest": false,
+    "network_default": "deny",
+    "filesystem_default": "workspace_only",
+    "unknown_adapter": "deny_execution",
+    "native_plugin_loading": "trusted_only",
+    "privileged_actions": "separate_user_confirmation"
+  }
+}

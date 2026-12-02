@@ -1,0 +1,34 @@
+# VHS Foundry policy smoke scenarios.
+# These are source-level scenarios; no Reaper runtime execution is claimed here.
+
+import "domain.rpr" as foundry
+
+when foundry["import_admission"](true, true, true) == "ACCEPT_METADATA_ONLY" {
+    emit "PASS foundry.import_metadata_only"
+} otherwise {
+    emit "FAIL foundry.import_metadata_only"
+}
+
+when foundry["import_admission"](true, false, true) == "DENY_MISSING_PROVENANCE" {
+    emit "PASS foundry.provenance_required"
+} otherwise {
+    emit "FAIL foundry.provenance_required"
+}
+
+when foundry["execution_admission"](false, true, true, true, true) == "DENY_UNVERIFIED_ADAPTER" {
+    emit "PASS foundry.unverified_adapter_denied"
+} otherwise {
+    emit "FAIL foundry.unverified_adapter_denied"
+}
+
+when foundry["execution_admission"](true, true, false, true, true) == "NEEDS_USER_CONSENT" {
+    emit "PASS foundry.explicit_consent"
+} otherwise {
+    emit "FAIL foundry.explicit_consent"
+}
+
+when foundry["execution_admission"](true, true, true, true, false) == "DENY_RESOURCE_BUDGET" {
+    emit "PASS foundry.resource_budget"
+} otherwise {
+    emit "FAIL foundry.resource_budget"
+}

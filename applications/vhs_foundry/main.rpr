@@ -1,0 +1,17 @@
+# VHS Foundry — read-only application foundation.
+# The backend is not implemented in this version; no source is executed.
+
+import "domain.rpr" as foundry
+
+make app_name := "VHS Foundry"
+make system_name := "VHS Language Fabric"
+make registry_version := foundry["FOUNDRY_VERSION"]
+make default_mode := foundry["DEFAULT_EXECUTION_MODE"]
+make current_state := foundry["language_support_state"](true, false, false, false, false)
+
+emit app_name ++ " — " ++ system_name
+emit "Registry: " ++ registry_version
+emit "Default mode: " ++ default_mode
+emit "Language state: " ++ current_state
+emit "Execution backend: NOT IMPLEMENTED"
+emit "Imported source: INSPECT ONLY"

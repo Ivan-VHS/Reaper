@@ -1,0 +1,36 @@
+{
+  "schema": "vhs.repository-language-profile.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_FABRIC_V1.md",
+  "language_ownership": {
+    "control_language": "reaper",
+    "native_mechanism_language": "pytyliki",
+    "existing_domain_languages": [],
+    "bootstrap_compatibility_languages": [
+      "python",
+      "c17",
+      "javascript",
+      "typescript",
+      "bash"
+    ],
+    "new_general_product_logic": "reaper"
+  },
+  "execution_policy": {
+    "default_mode": "inspect",
+    "unknown_adapter": "deny_execution",
+    "foreign_code": "adapter_required"
+  },
+  "preservation": [
+    "Do not delete, rename or translate an existing source file solely to make its extension or language uniform.",
+    "Do not add a third general-purpose product implementation language.",
+    "Preserve public APIs, file formats, ABI, source maps, numeric behavior, data provenance and domain-specific semantics.",
+    "Treat unverified foreign-language modules as inspect-only.",
+    "Promote a migration only after behavior parity, negative/boundary tests and target-runtime evidence."
+  ],
+  "role": "language_platform_compiler_runtime_and_foundry",
+  "routing": {
+    "language_semantics_compiler_ir_applications": "reaper",
+    "native_abi_and_bounded_host_mechanisms": "pytyliki"
+  }
+}
