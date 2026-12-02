@@ -4,7 +4,7 @@ Start with the [project README](../README.md) for installation, first commands a
 
 - [Architectural restructuring program v1](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — repository-specific module boundaries, dependency direction, migration gates and acceptance criteria.
 
-- [Source decomposition v1](SOURCE_DECOMPOSITION_V1.md) — five native source compilation modules, preserved core target and next static-library extraction gates.
+- [Source decomposition v2](SOURCE_DECOMPOSITION_V1.md) — nine native static libraries, four remaining OBJECT groups, focused test ownership and preserved aggregate.
 
 ## Semantic authority and maturity
 
