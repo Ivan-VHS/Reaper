@@ -51,7 +51,7 @@
 - Consumes: Task 1's calls `axiom_value`, `axiom_value_valid`, `axiom_add`, `axiom_scale`, `axiom_interval`, `axiom_interval_contains`, `axiom_interval_add_bound`.
 - Produces: validated ten-slot value records and eight-slot interval records.
 
-- [x] Reject malformed records, invalid families, negative variance, mismatched units and undeclared dependence.
+- [x] Reject malformed records, invalid families, negative variance, mismatched units and undeclared dependence; require stable IDs and source/model/time provenance.
 - [x] Implement covariance-aware sum moments; preserve normal shape only for explicitly independent normal inputs.
 - [x] Implement affine scaling and deterministic-bound interval addition.
 

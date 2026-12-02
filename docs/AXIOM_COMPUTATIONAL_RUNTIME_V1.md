@@ -3,7 +3,7 @@
 **Contract:** axiom.computational-runtime/v1  
 **Implementation:** stdlib/axiom_reasoning.rpr  
 **Language authority:** Reaper Semantic Core v1  
-**Status:** Reaper-native bounded implementation; no general-purpose optimization solver or stochastic sampler is claimed.
+**Status:** bounded Reaper-native implementation; no general optimization solver or stochastic sampler is claimed.
 
 ## 1. Ownership and guarantees
 
@@ -20,21 +20,23 @@ A value is a ten-slot list:
 | Slot | Meaning | Invariant |
 |---:|---|---|
 | 0 | schema | axiom.probabilistic-value.v1 |
-| 1 | distribution family | normal, uniform, empirical, discrete, convolution, moment_only, degenerate or unknown |
-| 2 | mean | Number or nothing |
-| 3 | variance | Number or nothing; nonnegative |
-| 4 | unit | non-empty Text |
-| 5 | source ID | non-empty Text |
-| 6 | source revision | non-empty Text |
+| 1 | stable value ID | non-empty text |
+| 2 | distribution family | normal, uniform, empirical, discrete, convolution, moment_only, degenerate or unknown |
+| 3 | mean | Number or nothing |
+| 4 | variance | Number or nothing; nonnegative |
+| 5 | unit | non-empty Text |
+| 6 | provenance | five-slot list |
 | 7 | epistemic status | measured, estimated, assumed, simulated, derived or unknown |
-| 8 | parent value IDs | List of source@revision strings |
+| 8 | parent value IDs | List of stable value IDs |
 | 9 | parameters | List of explicit family/operation parameters |
 
-The validator checks record shape and declared invariants; it does not validate the source, calibration, physical dimensionality or correctness of a probability law. A family label is an explicit caller assertion. Moments alone never imply normality.
+The provenance list is [source_id, source_revision, model_id, model_version, observed_at_utc]. Source ID and revision are mandatory. Model identity and observation time may be nothing when unavailable; they are never inferred from the local clock.
+
+The validator checks record shape and declared invariants; it does not validate source authenticity, calibration, dimensional analysis or correctness of a probability law. A family label is an explicit caller assertion. Moments alone never imply normality.
 
 ### 2.2. Sum propagation
 
-axiom_add(left, right, covariance, dependence, source_id, source_revision) computes:
+axiom_add(left, right, covariance, dependence, value_id, provenance) computes:
 
 \[
 \mu_{X+Y}=\mu_X+\mu_Y,
@@ -48,21 +50,21 @@ Allowed dependence declarations:
 - joint-normal: both inputs must be normal and the 2×2 covariance matrix must satisfy the nonnegative determinant bound;
 - declared-covariance: only the first two output moments are claimed; result family is moment_only.
 
-Independence is an explicit assumption and is not inferred from covariance = 0. Addition requires identical unit strings; no implicit unit conversion exists.
+Independence is an explicit assumption and is not inferred from covariance = 0. Addition requires identical unit identifiers; no implicit unit conversion or temperature-kind conversion exists.
 
 ### 2.3. Affine scaling
 
-axiom_scale(value, factor, output_unit, source_id, source_revision) applies:
+axiom_scale(value, factor, output_unit, value_id, provenance) applies:
 
 \[
 \mu_{aX}=a\mu_X,\qquad \sigma^2_{aX}=a^2\sigma_X^2.
 \]
 
-The output unit is explicit. A zero scale produces a degenerate family.
+The output unit is explicit. A zero scale produces a degenerate family. Parent identity is retained in the result.
 
 ### 2.4. Interval evidence
 
-An interval is an eight-slot list:
+An interval is a nine-slot list:
 
 | Slot | Meaning |
 |---:|---|
@@ -71,46 +73,47 @@ An interval is an eight-slot list:
 | 3 | level: in (0,1) for statistical intervals; 0 for deterministic bounds |
 | 4 | confidence, credible, prediction, coverage, engineering-bound or deterministic-bound |
 | 5 | non-empty method ID |
-| 6–7 | source ID and source revision |
+| 6 | unit identifier |
+| 7–8 | source ID and source revision |
 
-The module does not estimate quantiles or generate confidence/credible/prediction intervals. It can check membership and add only deterministic engineering bounds by Minkowski interval addition; the result is labelled deterministic-bound. Statistical interval coverage is never silently propagated.
+The module does not estimate quantiles or generate confidence/credible/prediction intervals. It can check membership only when the queried unit matches. It can add only deterministic engineering bounds by Minkowski interval addition, and the result is labelled deterministic-bound. Statistical interval coverage is never silently propagated.
 
 ## 3. Constraints and decision-space operations
 
 ### 3.1. Constraints
 
-A constraint is [name, relation, numeric_threshold], where relation is lt, le, eq, ne, ge or gt. Values are [name, numeric_value] pairs. Unknown names, malformed constraints and missing values fail closed. Equality is the Reaper runtime's numeric equality; no hidden tolerance is applied.
+A constraint is [name, relation, numeric_threshold, unit]. A value is [name, numeric_value, unit]. Relation is lt, le, eq, ne, ge or gt. Unit identifiers must match exactly; there is no hidden tolerance or conversion. Unknown names, malformed constraints and missing values fail closed.
 
 ### 3.2. Pareto front
 
-Each candidate is [stable_id, objective_vector]. Directions are min or max for each objective. axiom_pareto_front returns non-dominated candidates in original source order. It rejects duplicate IDs, malformed vectors and direction mismatches. The function is a finite filter over the supplied list, not an optimizer and not a search over an unbounded feasible region.
+Each candidate is [stable_id, objective_vector]. Directions are min or max for each objective. axiom_pareto_front returns non-dominated candidates in original source order. It rejects duplicate IDs, malformed vectors and direction mismatches. Each objective column must already use one declared unit/normalization across all candidates. The function is a finite filter over the supplied list, not an optimizer or search over an unbounded feasible region.
 
 ### 3.3. What-If scenarios
 
-A scenario stores [schema, id, frozen_values, varied_names, constraints, model_id, model_revision, status]. Its status is always prepared-not-solved. Preparing a scenario does not imply a solver exists, that a feasible point exists, or that an optimum was found.
+A scenario stores [schema, id, frozen_values, varied_names, constraints, model_id, model_revision, status]. A frozen value is [name, numeric_value, unit]. Its status is always prepared-not-solved. Preparing a scenario does not imply a solver exists, that a feasible point exists, or that an optimum was found.
 
 ## 4. Drift and precision policy
 
-axiom_drift_check compares named observations with caller-declared bounds and returns within-bound or drift-candidate. A candidate is a screening signal, not proof of drift cause, statistical change or a faulty model.
+Drift bounds are [name, lower, upper, unit]; observations are [name, value, unit]. axiom_drift_check returns within-bound or drift-candidate. A candidate is a screening signal, not proof of drift cause, statistical change or a faulty model.
 
-axiom_precision_decision returns a deterministic tier decision. It moves rough → standard → critical when the declared error exceeds target or the decision is near a boundary. A critical-tier breach is blocked for review; the function does not launch more iterations or silently spend resources.
+axiom_precision_decision accepts dimensionless/normalized error values and returns a deterministic tier decision. It moves rough → standard → critical when the declared error exceeds target or the decision is near a boundary. A critical-tier breach is blocked for review; the function does not launch more iterations or silently spend resources.
 
 ## 5. Public functions
 
 | Function | Contract |
 |---|---|
-| axiom_value_valid | Validate ten-slot probability record |
-| axiom_value | Construct value or return nothing |
-| axiom_add | Covariance-aware sum moments |
-| axiom_scale | Affine scale moments and provenance |
-| axiom_interval_valid | Validate typed interval evidence |
-| axiom_interval | Construct interval or return nothing |
-| axiom_interval_contains | Check scalar membership |
-| axiom_interval_add_bound | Exact addition of deterministic bounds only |
-| axiom_constraints_satisfied | Evaluate a finite set of named scalar constraints |
+| axiom_value_valid | Validate the ten-slot value and provenance record |
+| axiom_value | Construct a value or return nothing |
+| axiom_add | Covariance-aware sum moments and parent lineage |
+| axiom_scale | Affine scaling of moments with new provenance |
+| axiom_interval_valid | Validate typed, unit-bearing interval evidence |
+| axiom_interval | Construct interval evidence or return nothing |
+| axiom_interval_contains | Check scalar membership with unit equality |
+| axiom_interval_add_bound | Exact addition of deterministic bounds with matching units |
+| axiom_constraints_satisfied | Evaluate a finite set of named, unit-aware scalar constraints |
 | axiom_pareto_dominates | Strict Pareto dominance predicate |
 | axiom_pareto_front | Stable finite non-dominated filter |
-| axiom_drift_check | Compare observations with declared bounds |
+| axiom_drift_check | Compare unit-bearing observations with declared bounds |
 | axiom_scenario_valid / axiom_scenario | Validate or prepare a What-If scenario |
 | axiom_precision_decision | Return a tier/escalation decision |
 
