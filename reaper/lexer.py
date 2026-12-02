@@ -167,6 +167,7 @@ class Lexer:
             start=start, end=self.index, line=line, column=column,
             end_line=self.line, end_column=self.column,
             byte_start=byte_start, byte_end=self.byte_index,
+            source_id=self.filename,
         )
 
     def _append_token(self, token: Token) -> None:

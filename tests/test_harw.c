@@ -178,6 +178,7 @@ static void sequence_and_utf8_rejection_test(void)
 {
     static const char good[] = "null";
     static const unsigned char bad_utf8[] = {0xc0u, 0xafu};
+    static const unsigned char raw_nul[] = {'a', 0u, 'b'};
     FILE *stream = tmpfile();
     assert(stream != NULL);
     ReaperHarwWriter writer;
@@ -185,12 +186,80 @@ static void sequence_and_utf8_rejection_test(void)
     ReaperHarwRecord first = make_record(3u, "event", "e3", "", 0u, good);
     ReaperHarwRecord duplicate = make_record(3u, "event", "e3b", "", 0u, good);
     ReaperHarwRecord invalid = make_record(4u, "event", "e4", "", 0u, good);
+    ReaperHarwRecord invalid_nul = make_record(5u, "event", "e5", "", 0u, good);
     invalid.payload_length = sizeof bad_utf8;
+    invalid_nul.payload_length = sizeof raw_nul;
 
     assert(reaper_harw_writer_open(&writer, stream, 0u, 0u, 1, &error));
     assert(reaper_harw_writer_append(&writer, &first, good, &error));
     assert(!reaper_harw_writer_append(&writer, &duplicate, good, &error));
     assert(!reaper_harw_writer_append(&writer, &invalid, bad_utf8, &error));
+    assert(!reaper_harw_writer_append(&writer, &invalid_nul, raw_nul, &error));
+    fclose(stream);
+}
+
+static void skipped_payload_utf8_test(void)
+{
+    static const unsigned char bad_utf8[] = {0xc0u, 0xafu};
+    static const unsigned char lf = '\n';
+    char prefix[128];
+    char header[160];
+    unsigned char checksum_input[160];
+    const int prefix_length = snprintf(prefix, sizeof prefix,
+        "@1 doc - - doc-1 - - 0 %zu ", sizeof bad_utf8);
+    assert(prefix_length > 0);
+    memcpy(checksum_input, prefix, (size_t)prefix_length);
+    checksum_input[(size_t)prefix_length] = lf;
+    memcpy(checksum_input + (size_t)prefix_length + 1u,
+           bad_utf8, sizeof bad_utf8);
+    const uint32_t checksum = reaper_harw_crc32c(
+        checksum_input, (size_t)prefix_length + 1u + sizeof bad_utf8);
+    const int header_length = snprintf(header, sizeof header,
+                                       "%s%08x\n", prefix, checksum);
+    assert(header_length > 0);
+
+    FILE *stream = tmpfile();
+    assert(stream != NULL);
+    assert(fwrite(REAPER_HARW_MAGIC, 1u,
+                  sizeof REAPER_HARW_MAGIC - 1u, stream) ==
+           sizeof REAPER_HARW_MAGIC - 1u);
+    assert(fwrite(header, 1u, (size_t)header_length, stream) ==
+           (size_t)header_length);
+    assert(fwrite(bad_utf8, 1u, sizeof bad_utf8, stream) ==
+           sizeof bad_utf8);
+    assert(fwrite(&lf, 1u, 1u, stream) == 1u);
+    rewind(stream);
+
+    ReaperHarwReader reader;
+    ReaperHarwRecord record;
+    ReaperHarwError error;
+    unsigned char too_small[1];
+    assert(reaper_harw_reader_open(&reader, stream, 16u, &error));
+    assert(reaper_harw_reader_next(&reader, &record, too_small,
+                                   sizeof too_small, &error) ==
+           REAPER_HARW_READ_INVALID);
+    fclose(stream);
+}
+
+static void configured_limit_test(void)
+{
+    static const char body[] = "{value: 42}";
+    FILE *stream = tmpfile();
+    assert(stream != NULL);
+    ReaperHarwWriter writer;
+    ReaperHarwError error;
+    ReaperHarwRecord record = make_record(1u, "doc", "doc-1", "", 0u, body);
+    assert(reaper_harw_writer_open(&writer, stream, 0u, 0u, 1, &error));
+    assert(reaper_harw_writer_append(&writer, &record, body, &error));
+    rewind(stream);
+
+    ReaperHarwReader reader;
+    ReaperHarwRecord parsed;
+    unsigned char payload[64];
+    assert(reaper_harw_reader_open(&reader, stream, 4u, &error));
+    assert(reaper_harw_reader_next(&reader, &parsed, payload,
+                                   sizeof payload, &error) ==
+           REAPER_HARW_READ_LIMIT);
     fclose(stream);
 }
 
@@ -202,6 +271,8 @@ int main(void)
     truncation_test();
     small_buffer_test();
     sequence_and_utf8_rejection_test();
-    puts("native HARW tests: 6 groups passed");
+    configured_limit_test();
+    skipped_payload_utf8_test();
+    puts("native HARW tests: 8 groups passed");
     return 0;
 }

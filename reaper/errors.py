@@ -27,7 +27,7 @@ class ReaperError(Exception):
         self.code = code
         self.stage = stage
         self.span = span
-        self.syntax_mode = syntax_mode or (span.syntax_mode if span is not None else None)
+        self.syntax_mode = syntax_mode or getattr(span, "syntax_mode", None)
         self.details = dict(details or {})
 
 

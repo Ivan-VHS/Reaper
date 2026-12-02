@@ -92,7 +92,7 @@ def normalize_syntax(name: str) -> str:
 def detect_syntax(filename: str | Path, explicit: str = "auto", source: str = "") -> str:
     if explicit.casefold() != "auto":
         return normalize_syntax(explicit)
-                marker = re.match(r"\s*#!syntax\s+[a-z0-9_-]+\s*(?:\n|$)", source, re.I)
+    marker = re.match(r"\s*#!syntax\s+([a-z0-9_-]+)\s*(?:\n|$)", source, re.I)
     if marker:
         return normalize_syntax(marker.group(1))
     suffix = Path(filename).suffix.casefold()
