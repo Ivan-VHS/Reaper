@@ -1,0 +1,229 @@
+#include "reaper/harw_value.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int parse_value(const char *source, ReaperHarwValue *value,
+                       ReaperHarwValueError *error)
+{
+    return reaper_harw_value_parse(source, strlen(source), value, error);
+}
+
+static char *read_stream(FILE *stream)
+{
+    assert(fflush(stream) == 0);
+    assert(fseek(stream, 0, SEEK_END) == 0);
+    const long length = ftell(stream);
+    assert(length >= 0);
+    assert(fseek(stream, 0, SEEK_SET) == 0);
+    char *text = (char *)malloc((size_t)length + 1u);
+    assert(text != NULL);
+    const size_t got = fread(text, 1u, (size_t)length, stream);
+    assert(got == (size_t)length);
+    text[got] = '\0';
+    return text;
+}
+
+static void json_base_value_test(void)
+{
+    static const char source[] =
+        "{\"large\":18446744073709551615,\"items\":[null,true,false,"
+        "\"line\\nvalue\",-12.3400e+2],\"nested\":{\"x\":1}}";
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    assert(parse_value(source, &value, &error));
+    assert(value.nodes[value.root].kind == REAPER_HARW_VALUE_OBJECT);
+    assert(value.length == 11u);
+
+    FILE *json = tmpfile();
+    assert(json != NULL);
+    assert(reaper_harw_value_write_json(&value, json));
+    char *encoded = read_stream(json);
+    assert(strstr(encoded, "\"large\":18446744073709551615") != NULL);
+    assert(strstr(encoded, "\"items\"") != NULL);
+
+    ReaperHarwValue roundtrip;
+    assert(parse_value(encoded, &roundtrip, &error));
+    assert(roundtrip.length == value.length);
+    free(encoded);
+    fclose(json);
+    reaper_harw_value_free(&roundtrip);
+    reaper_harw_value_free(&value);
+}
+
+static void typed_value_test(void)
+{
+    static const char source[] =
+        "{cpu:f64(0.5),id:uuid(\"018f6f3b-8b3a-7a1c-9d7a-a72d57d2b612\"),"
+        "seen:time(\"2026-12-02T12:00:00Z\"),age:duration(\"250ms\"),"
+        "body:bytes(\"SGVsbG8\"),parent:ref(\"event-1042\"),dict:$17,"
+        "amount:dec(\"12.3400\"),minimum:i8(-12),"
+        "maximum:u64(18446744073709551615)}";
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    assert(parse_value(source, &value, &error));
+    assert(value.nodes[value.root].kind == REAPER_HARW_VALUE_OBJECT);
+
+    size_t typed = 0u;
+    size_t dictionary_refs = 0u;
+    for (size_t i = 0u; i < value.length; ++i) {
+        if (value.nodes[i].kind == REAPER_HARW_VALUE_TYPED) ++typed;
+        if (value.nodes[i].kind == REAPER_HARW_VALUE_DICTIONARY_REF)
+            ++dictionary_refs;
+    }
+    assert(typed == 9u);
+    assert(dictionary_refs == 1u);
+
+    FILE *harw = tmpfile();
+    assert(harw != NULL);
+    assert(reaper_harw_value_write_harw(&value, harw));
+    char *encoded = read_stream(harw);
+    assert(strstr(encoded, "maximum:u64(18446744073709551615)") != NULL);
+    assert(strstr(encoded, "dict:$17") != NULL);
+
+    ReaperHarwValue roundtrip;
+    assert(parse_value(encoded, &roundtrip, &error));
+    assert(roundtrip.length == value.length);
+    free(encoded);
+    fclose(harw);
+    reaper_harw_value_free(&roundtrip);
+    reaper_harw_value_free(&value);
+}
+
+static void canonical_key_order_test(void)
+{
+    static const char source[] = "{z:1,a:2,\"10\":3}";
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    assert(parse_value(source, &value, &error));
+    FILE *output = tmpfile();
+    assert(output != NULL);
+    assert(reaper_harw_value_write_harw(&value, output));
+    char *encoded = read_stream(output);
+    assert(strcmp(encoded, "{\"10\":3,a:2,z:1}\n") == 0);
+    free(encoded);
+    fclose(output);
+    reaper_harw_value_free(&value);
+}
+
+static void unicode_test(void)
+{
+    static const char source[] =
+        "{\"nul\":\"\\u0000\",\"face\":\"\\uD83D\\uDE00\","
+        "\"scalar\":\"\\u{1F642}\"}";
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    assert(parse_value(source, &value, &error));
+    FILE *output = tmpfile();
+    assert(output != NULL);
+    assert(reaper_harw_value_write_harw(&value, output));
+    char *encoded = read_stream(output);
+    assert(strstr(encoded, "\\\\u0000") != NULL);
+    assert(strstr(encoded, "😀") != NULL);
+    free(encoded);
+    fclose(output);
+    reaper_harw_value_free(&value);
+}
+
+static void invalid_syntax_test(void)
+{
+    static const char *const invalid[] = {
+        "{\"x\":1,\"x\":2}",
+        "[1,]",
+        "{\"x\":1,}",
+        "01",
+        "1.",
+        "1e",
+        "\"bad\\q\"",
+        "\"\\uD800\"",
+        "i8(128)",
+        "u8(-1)",
+        "bytes(\"a=\")",
+        "uuid(\"not-a-uuid\")",
+        "time(\"not-time\")",
+        "duration(\"42fortnights\")",
+        "unknown(1)",
+        "$01",
+        "true false"
+    };
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    for (size_t i = 0u; i < sizeof invalid / sizeof invalid[0]; ++i) {
+        assert(!parse_value(invalid[i], &value, &error));
+        assert(value.nodes == NULL);
+        assert(error.message[0] != '\0');
+    }
+}
+
+static void json_export_refusal_test(void)
+{
+    static const char source[] = "{id:ref(\"node-1\"),value:i32(7)}";
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    assert(parse_value(source, &value, &error));
+    FILE *output = tmpfile();
+    assert(output != NULL);
+    assert(!reaper_harw_value_write_json(&value, output));
+    assert(fseek(output, 0, SEEK_END) == 0);
+    assert(ftell(output) == 0);
+    fclose(output);
+    reaper_harw_value_free(&value);
+}
+
+static void comments_and_bare_keys_test(void)
+{
+    static const char source[] =
+        "# document comment\n"
+        "{sample: 12, # field comment\n"
+        " enabled: true}";
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    assert(parse_value(source, &value, &error));
+    FILE *output = tmpfile();
+    assert(output != NULL);
+    assert(reaper_harw_value_write_harw(&value, output));
+    char *encoded = read_stream(output);
+    assert(strcmp(encoded, "{enabled:true,sample:12}\n") == 0);
+    free(encoded);
+    fclose(output);
+    reaper_harw_value_free(&value);
+}
+
+static void resource_and_utf8_limits_test(void)
+{
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    const unsigned char invalid_utf8[] = {0xc0u, 0xafu};
+    assert(!reaper_harw_value_parse(invalid_utf8, sizeof invalid_utf8,
+                                    &value, &error));
+    const unsigned char raw_nul[] = {'n', 0u, 'l', 'l'};
+    assert(!reaper_harw_value_parse(raw_nul, sizeof raw_nul, &value, &error));
+
+    const size_t deep_length = REAPER_HARW_VALUE_MAX_DEPTH + 3u;
+    char *deep = (char *)malloc(deep_length + 2u);
+    assert(deep != NULL);
+    memset(deep, '[', deep_length / 2u);
+    const size_t opens = deep_length / 2u;
+    deep[opens] = '0';
+    memset(deep + opens + 1u, ']', opens);
+    const size_t total = opens * 2u + 1u;
+    deep[total] = '\0';
+    assert(!parse_value(deep, &value, &error));
+    free(deep);
+}
+
+int main(void)
+{
+    json_base_value_test();
+    typed_value_test();
+    canonical_key_order_test();
+    unicode_test();
+    invalid_syntax_test();
+    json_export_refusal_test();
+    comments_and_bare_keys_test();
+    resource_and_utf8_limits_test();
+    puts("native HARW value tests: 8 groups passed");
+    return 0;
+}
