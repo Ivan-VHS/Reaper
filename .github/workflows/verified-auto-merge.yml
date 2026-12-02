@@ -23,6 +23,7 @@ on:
       - "Beelzebul security gate"
       - "CodeQL"
       - "Quality, Repeatability and Native Contract"
+      - "Workflow Static Analysis"
     types: [completed]
 
 permissions:
