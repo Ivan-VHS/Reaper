@@ -1,27 +1,49 @@
-This PR describes one coherent change to Reaper and the language or tooling behavior it affects.
+## Reaper compiler-change packet
 
-## What changed
-Explain the result in plain language, then name the relevant syntax, module, compiler pass, runtime path or developer workflow.
+**Earliest changed stage:** grammar / lexer / parser / name-resolution / typing-effects / Typed AST / G_core / verifier / optimizer / VM / backend / ABI / stdlib / editor  
+**Semantic impact:** none / additive / breaking-versioned  
+**Execution authority tested:** conformance-only / reference compatibility / bytecode VM / native backend
 
-## Why
-Describe the problem or missing capability this change addresses.
+### 1. Language-level result
+Explain the behavior change in source-language terms and provide a minimal valid example plus a rejected example.
 
-## Language and compiler impact
-- [ ] Syntax, typing and diagnostics are documented where they change.
-- [ ] Canonical IR, Span and SourceMap information remain consistent where affected.
-- [ ] Public APIs, ABI behavior and source compatibility are preserved or explicitly versioned.
-- [ ] Resource bounds, ownership and FFI boundaries are clear.
-- [ ] Reference-runtime and native-AOT capabilities are distinguished accurately.
+### 2. Pipeline placement
+- Source contract or semantic rule:
+- Stage(s) changed:
+- Canonical owner module:
+- Downstream stages affected:
+- Cross-repository Pytyliki contract and required merge order:
 
-## Verification
-List the exact Reaper conformance, runtime, native build and CI commands that were run. State clearly what is pending or unsupported.
+### 3. Representation invariants
+- [ ] Token/AST/Typed-AST changes preserve source identity, Unicode offsets, spans and SourceMap.
+- [ ] G_core changes are schema/versioned and deterministic.
+- [ ] The IR verifier defines accepted and rejected invariants.
+- [ ] Optimizations consume verified IR and re-verify their output.
+- [ ] Effects, capabilities, resource limits and ownership are explicit.
+- [ ] FFI is opt-in, version/size checked and lifetime safe.
 
-- [ ] Positive, negative and boundary cases are covered.
-- [ ] Examples use the current Reaper syntax.
-- [ ] Documentation and feature status match the implementation.
+### 4. Conformance packet
+| Case | Input | Expected semantic/IR result | Test/fixture |
+|---|---|---|---|
+| Positive | | | |
+| Negative | | | |
+| Boundary/resource | | | |
+| Deterministic replay | | | |
+| Source-span regression | | | |
 
-## Compatibility and safety
-Explain affected module contracts, target platforms, host capabilities and any limitations. Do not claim native-AOT parity when only the reference runtime was checked.
+### 5. Backend truth table
+| Backend | Tested? | Evidence | Known divergence |
+|---|---|---|---|
+| Normative conformance | | | |
+| Bytecode VM | | | |
+| Native/experimental | | | |
+| Pytyliki ABI | | | |
 
-## Dependencies
-Link stacked PRs and related repository changes. State the required merge order.
+Do not claim self-hosting or backend parity from reference-runtime success alone. The VM remains the execution authority until a native backend passes the same conformance suite.
+
+### 6. Migration and delivery
+- Compatibility/schema transition:
+- Stacked PRs and merge order:
+- Rollback or feature-gating behavior:
+- [ ] No semantic authority is transferred to bootstrap code.
+- [ ] Exact head-SHA CI and independent review pass before merge.
