@@ -104,7 +104,7 @@ The report, stage logs, native build and wheel are written to `build/verify-all/
 
 Start with the [feature map](docs/FEATURES.md), then read the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) and [conformance corpus](conformance/README.md). The [engineering governance](docs/ENGINEERING_GOVERNANCE_V1.md), [ADRs](docs/adr/README.md) and [mathematical traceability index](math/README.md) explain source-of-truth and change-control rules. The [compiler pipeline](docs/COMPILER_PIPELINE_V1.md), [dependency-first flow](docs/DEPENDENCY_FIRST_FLOW_V1.md), [hardware language](docs/HARDWARE_LANGUAGE.md) and [documentation index](docs/README.md) explain the wider architecture.
 
-[HARW v1](docs/HARW_V1.md) defines Reaper's JSON-complete typed value and append-only stream format. The native C17 framing layer provides bounded read/write, CRC32C verification and truncated-tail reporting; value parsing, schema/dictionary execution and JSON adapters remain in progress.
+[HARW v1](docs/HARW_V1.md) defines Reaper's JSON-complete typed value and append-only stream format. Native C17 now provides bounded stream framing, CRC32C verification, a JSON-complete base-value parser, typed scalar constructors, canonical HARW serialization and guarded JSON export. Dictionary/schema execution, graph semantics and full JSONL adapters remain in progress.
 
 The [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) is a specified proposal; it must not be read as a claim that every proposed primitive is shipped.
 
