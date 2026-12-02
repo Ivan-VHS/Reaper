@@ -1,184 +1,141 @@
 from __future__ import annotations
 
-import json
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from reaper.embedded import (
-    EmbeddedError, PROFILES, RegisterBank, SimRegister, TelemetryDecoder,
-    encode_telemetry_frame, get_profile, init_project, inspect_project,
-    linker_script, load_svd, memory_budget, parse_diagnostics, parse_map_file,
-    parse_size_output, profile_from_dict,
-)
+from reaper import embedded, native
+from reaper.cli import main
+from reaper.runtime import Interpreter
+
+
+class FakeFunction:
+    def __init__(self, callback):
+        self.callback = callback
+        self.argtypes = None
+        self.restype = None
+
+    def __call__(self, *args):
+        return self.callback(*args)
+
+
+class FakeEmbeddedLibrary:
+    def __init__(self):
+        self.pytyliki_abi_version = FakeFunction(lambda: 1)
+        self.pytyliki_v1_norm_f64 = FakeFunction(lambda *_: 0)
+        self.pytyliki_v1_dot_f64 = FakeFunction(lambda *_: 0)
+        self.pytyliki_v1_distance_f64 = FakeFunction(lambda *_: 0)
+        self.pytyliki_v1_orthogonal_f64 = FakeFunction(lambda *_: 0)
+        self.pytyliki_v1_embedded_target_count = FakeFunction(lambda: 1)
+        self.pytyliki_v1_embedded_target_at = FakeFunction(self.target_at)
+        self.pytyliki_v1_embedded_inspect_source = FakeFunction(self.inspect)
+
+    @staticmethod
+    def target_at(index, output):
+        if index != 0:
+            return -1
+        value = output._obj
+        value.id = b"native-c11"
+        value.architecture = b"host-native"
+        value.abi = b"host C ABI"
+        value.compiler = b"cc"
+        value.description = b"Host C11 test profile"
+        value.word_bits = 0
+        value.capabilities = 0
+        return 0
+
+    @staticmethod
+    def inspect(source, length, output):
+        value = output._obj
+        value.source_bytes = length
+        value.line_count = 1
+        value.include_count = 1
+        value.heap_calls = 0
+        value.blocking_calls = 0
+        value.register_markers = 0
+        value.host_io_calls = 0
+        value.warnings = 0
+        return 0
 
 
 class EmbeddedProfileTests(unittest.TestCase):
-    def test_reference_profiles_are_explicit_and_well_formed(self) -> None:
-        self.assertEqual(set(PROFILES), {
-            "cortex-m4-reference", "riscv32imc-reference", "avr-atmega328p"
+    def setUp(self) -> None:
+        native._load_library.cache_clear()
+
+    def tearDown(self) -> None:
+        native._load_library.cache_clear()
+
+    def test_catalog_has_target_profiles_and_metadata(self) -> None:
+        profiles = embedded.embedded_targets()
+        self.assertGreaterEqual(len(profiles), 7)
+        self.assertEqual(embedded.embedded_profile("arm-cortex-m0")["word_bits"], 32)
+        self.assertEqual(embedded.embedded_profile("avr-atmega328p")["compiler"], "avr-gcc")
+
+    def test_unknown_profile_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "unknown Embedded C"):
+            embedded.embedded_profile("covert-target")
+
+    def test_toolchain_probe_only_resolves_path(self) -> None:
+        with patch("reaper.embedded.shutil.which", return_value="/tools/arm-none-eabi-gcc"):
+            result = embedded.embedded_toolchain("arm-cortex-m0")
+        self.assertTrue(result["available"])
+        self.assertEqual(result["executable"], "/tools/arm-none-eabi-gcc")
+        self.assertIn("PATH lookup only", result["probe"])
+
+    def test_inspection_is_bounded_and_reports_advisory_patterns(self) -> None:
+        source = '#include <stdint.h>\nvolatile int *GPIO;\nvoid f(void) { malloc(4); HAL_Delay(1); printf("x"); }\n'
+        report = embedded.embedded_inspect(source)
+        self.assertEqual(report["include_count"], 1)
+        self.assertEqual(report["heap_calls"], 1)
+        self.assertEqual(report["blocking_calls"], 1)
+        self.assertGreaterEqual(report["register_markers"], 2)
+        self.assertEqual(set(report["warnings"]), {
+            "dynamic-allocation", "blocking-delay", "register-oriented-code", "host-io"
         })
-        for profile in PROFILES.values():
-            self.assertGreater(profile.flash.size, 0)
-            self.assertGreater(profile.sram.size, 0)
-            self.assertLessEqual(profile.stack_bytes, profile.sram.size)
-            self.assertTrue(profile.compiler)
+        self.assertFalse(report["executed"])
+        with self.assertRaisesRegex(ValueError, "exceeds"):
+            embedded.embedded_inspect("x" * (embedded.MAX_SOURCE_BYTES + 1))
 
-    def test_overlapping_memory_regions_are_rejected(self) -> None:
-        raw = get_profile("cortex-m4-reference").to_dict()
-        raw["sram"]["base"] = raw["flash"]["base"] + 64
-        with self.assertRaisesRegex(EmbeddedError, "overlap"):
-            profile_from_dict(raw)
+    def test_build_plan_is_argv_only_and_never_executes(self) -> None:
+        with patch("reaper.embedded.shutil.which", return_value="/tools/avr-gcc"):
+            plan = embedded.embedded_build_plan("avr-atmega328p", "main.c", "main.elf")
+        self.assertTrue(plan["compiler_available"])
+        self.assertFalse(plan["shell"])
+        self.assertFalse(plan["executed"])
+        self.assertIn("-mmcu=atmega328p", plan["command"])
+        self.assertIn("main.c", plan["command"])
 
-    def test_invalid_address_range_is_rejected(self) -> None:
-        raw = get_profile("cortex-m4-reference").to_dict()
-        raw["flash"]["base"] = 0xFFFFFFF0
-        with self.assertRaises(EmbeddedError):
-            profile_from_dict(raw)
+    def test_native_pytiliki_embedded_abi_extension(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "libpytyliki.so"
+            path.touch()
+            fake = FakeEmbeddedLibrary()
+            with patch("reaper.native.ctypes.CDLL", return_value=fake):
+                targets = native.pytyliki_embedded_targets(str(path))
+                report = native.pytyliki_embedded_inspect("#include <stdint.h>", str(path))
+        self.assertEqual(targets[0]["id"], "native-c11")
+        self.assertEqual(report["include_count"], 1)
+        self.assertFalse(report["executed"])
 
-    def test_linker_script_contains_declared_regions(self) -> None:
-        script = linker_script(get_profile("cortex-m4-reference"))
-        self.assertIn("ENTRY(main)", script)
-        self.assertIn("ORIGIN = 0x08000000", script)
-        self.assertIn("LENGTH = 131072", script)
-
-
-class EmbeddedProjectTests(unittest.TestCase):
-    def test_init_and_inspect_project(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            project = init_project(Path(temporary) / "board")
-            self.assertTrue((project / "embedded.json").is_file())
-            self.assertTrue((project / "linker.ld").is_file())
-            self.assertTrue((project / "src" / "main.c").is_file())
-            report = inspect_project(project)
-            self.assertEqual(report["profile"]["id"], "cortex-m4-reference")
-            self.assertEqual(report["sources"], ["src/main.c"])
-
-    def test_init_refuses_to_overwrite_without_force(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            project = init_project(Path(temporary) / "board")
-            with self.assertRaisesRegex(EmbeddedError, "refusing to overwrite"):
-                init_project(project)
-
-    def test_custom_profile_round_trip(self) -> None:
-        raw = get_profile("riscv32imc-reference").to_dict()
-        restored = profile_from_dict(json.loads(json.dumps(raw)))
-        self.assertEqual(restored.id, "riscv32imc-reference")
-        self.assertEqual(restored.flags, ("-march=rv32imc", "-mabi=ilp32"))
-
-
-class MemoryBudgetTests(unittest.TestCase):
-    def test_flash_and_sram_budgets_include_data_and_stack(self) -> None:
-        profile = get_profile("cortex-m4-reference")
-        report = memory_budget(profile, {
-            ".text": 1000, ".rodata": 200, ".data": 100,
-            ".bss": 300, ".noinit": 50,
-        })
-        self.assertEqual(report["flash_used"], 1300)
-        self.assertEqual(report["sram_static_used"], 450)
-        self.assertEqual(report["sram_used_with_stack"], 450 + profile.stack_bytes)
-        self.assertTrue(report["flash_ok"])
-        self.assertTrue(report["sram_ok"])
-
-    def test_overflow_is_reported_without_wrapping(self) -> None:
-        profile = get_profile("avr-atmega328p")
-        report = memory_budget(profile, {".text": profile.flash.size + 1})
-        self.assertFalse(report["flash_ok"])
-        self.assertEqual(report["flash_headroom"], -1)
-        self.assertTrue(report["flash_percent"] > 100)
-
-    def test_negative_section_size_is_rejected(self) -> None:
-        with self.assertRaisesRegex(EmbeddedError, "non-negative integer"):
-            memory_budget(get_profile("cortex-m4-reference"), {".text": -1})
-
-    def test_boolean_section_size_is_rejected(self) -> None:
-        with self.assertRaisesRegex(EmbeddedError, "non-negative integer"):
-            memory_budget(get_profile("cortex-m4-reference"), {".text": True})
-
-    def test_non_integer_section_size_is_rejected(self) -> None:
-        with self.assertRaisesRegex(EmbeddedError, "non-negative integer"):
-            memory_budget(get_profile("cortex-m4-reference"), {".text": "1024"})
-
-    def test_non_mapping_sections_are_rejected(self) -> None:
-        with self.assertRaisesRegex(EmbeddedError, "mapping"):
-            memory_budget(get_profile("cortex-m4-reference"), [])
-
-
-class ToolchainDiagnosticsTests(unittest.TestCase):
-    def test_gcc_diagnostics_are_clickable_records(self) -> None:
-        diagnostics = parse_diagnostics(
-            "src/main.c:17:4: error: expected ';' before token\n"
-            "src/startup.S:9: warning: unused label\n"
+    def test_runtime_builtins_are_available_to_reaper_programs(self) -> None:
+        output: list[str] = []
+        source = (
+            'emit size(embedded_targets())\n'
+            'emit embedded_profile("arm-cortex-m0")["compiler"]\n'
+            'emit embedded_inspect("#include <stdint.h>")["include_count"]\n'
         )
-        self.assertEqual(diagnostics[0]["line"], 17)
-        self.assertEqual(diagnostics[0]["column"], 4)
-        self.assertEqual(diagnostics[0]["severity"], "error")
-        self.assertIsNone(diagnostics[1]["column"])
+        Interpreter(output=output.append).run(source)
+        self.assertEqual(output, ["7", "arm-none-eabi-gcc", "1"])
 
-    def test_size_output_sections(self) -> None:
-        sections = parse_size_output(
-            "section size addr\n.text 100 0x8000000\n.data 12 0x20000000\n"
-        )
-        self.assertEqual(sections, {".text": 100, ".data": 12})
-
-    def test_linker_map_sections(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "firmware.map"
-            path.write_text(
-                ".text 0x0000000008000000 0x00000120\n"
-                ".bss 0x0000000020000000 0x00000030\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(parse_map_file(path), {".text": 0x120, ".bss": 0x30})
-
-
-class SimulatedHardwareTests(unittest.TestCase):
-    def test_register_writes_respect_access_and_masks(self) -> None:
-        bank = RegisterBank()
-        bank.add(SimRegister("GPIOA.ODR", 0x40020014, 0, 0xFFFF, "read-write"))
-        bank.add(SimRegister("GPIOA.IDR", 0x40020010, 3, 0, "read-only"))
-        self.assertEqual(bank.write("GPIOA.ODR", 5), 5)
-        self.assertEqual(bank.read("GPIOA.IDR"), 3)
-        with self.assertRaisesRegex(EmbeddedError, "reserved"):
-            bank.write("GPIOA.ODR", 0x10000)
-        with self.assertRaisesRegex(EmbeddedError, "read-only"):
-            bank.write("GPIOA.IDR", 1)
-
-    def test_svd_import_reads_peripheral_registers(self) -> None:
-        xml = """<device><peripherals><peripheral><name>GPIOA</name>
-        <baseAddress>0x40020000</baseAddress><registers>
-        <register><name>ODR</name><addressOffset>0x14</addressOffset>
-        <resetValue>0x0</resetValue><access>read-write</access></register>
-        <register><name>IDR</name><addressOffset>0x10</addressOffset>
-        <resetValue>0x2</resetValue><access>read-only</access></register>
-        </registers></peripheral></peripherals></device>"""
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "device.svd"
-            path.write_text(xml, encoding="utf-8")
-            bank = load_svd(path)
-        self.assertEqual(bank.read("GPIOA.IDR"), 2)
-        self.assertEqual(bank.snapshot()["GPIOA.ODR"]["address"], 0x40020014)
-
-
-class TelemetryTests(unittest.TestCase):
-    def test_incremental_frame_decode(self) -> None:
-        frame = encode_telemetry_frame(7, b"hello")
-        decoder = TelemetryDecoder()
-        self.assertEqual(decoder.feed(frame[:3]), [])
-        self.assertEqual(decoder.feed(frame[3:]), [(7, b"hello")])
-
-    def test_bad_crc_is_discarded_and_next_frame_recovers(self) -> None:
-        bad = bytearray(encode_telemetry_frame(1, b"x"))
-        bad[-1] ^= 0xFF
-        good = encode_telemetry_frame(2, b"ok")
-        decoder = TelemetryDecoder()
-        self.assertEqual(decoder.feed(bytes(bad) + good), [(2, b"ok")])
-
-    def test_frame_payload_limit(self) -> None:
-        with self.assertRaises(EmbeddedError):
-            encode_telemetry_frame(1, b"x" * 4097)
-        with self.assertRaises(EmbeddedError):
-            TelemetryDecoder(max_payload=4097)
+    def test_cli_catalog_emits_json(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(["--embedded-targets"])
+        self.assertEqual(code, 0)
+        self.assertIn('"arm-cortex-m0"', output.getvalue())
 
 
 if __name__ == "__main__":
