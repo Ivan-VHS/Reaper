@@ -25,6 +25,10 @@
 | [FEATURES.md](FEATURES.md) | shipped, reference and proposed capability matrix |
 | [STRUCTURED_ERROR_HANDLING.md](STRUCTURED_ERROR_HANDLING.md) | executable `attempt/recover/finally` grammar, semantics and limits |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | runtime and compiler stages |
+| [LOCAL_BACKEND.md](LOCAL_BACKEND.md) | opt-in loopback backend, HTTP v1 API, resource limits, SQLite idempotency and operations |
+| [NATIVE_COMPILER.md](NATIVE_COMPILER.md) | checked scalar AOT compilation to C17 and the host toolchain |
+| [HARDWARE_LANGUAGE.md](HARDWARE_LANGUAGE.md) | systems-language architecture, MMIO contract, Studio hardware workbench and migration gates |
+| [NATIVE_COMPILER.md](NATIVE_COMPILER.md) | statically checked scalar AOT compilation to C17 and the host toolchain |
 | [ENGINEERING.md](ENGINEERING.md) | quality, effect and release gates |
 | [REAPER_BACKEND_66_IMPLEMENTATION.md](REAPER_BACKEND_66_IMPLEMENTATION.md) | Reaper-specific adaptation of 66 backend/runtime engineering rules, implementation stages and acceptance gates |
 | [DIVISION_ENGINE.md](DIVISION_ENGINE.md) | checked division and workload allocation |

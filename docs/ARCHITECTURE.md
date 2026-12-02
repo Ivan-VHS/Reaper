@@ -15,6 +15,10 @@ Reaper source → tokens → AST → bounded Python reference runtime → explic
 
 The expressive Python reference slice includes match/pattern guards, let-else, conditional and null-coalescing operators, optional map/sequence access, ranges, list comprehensions, bounded functional adapters, transducers and tagged Result values. New high-level AST forms are currently delegated by the VM to the same reference evaluator; native C17 parity is not claimed. See [the 66-construct maturity map](EXPRESSIVE_CONSTRUCTS_66.md).
 
+## Optional local backend
+
+The opt-in `reaper-backend` host is an adapter around the Python reference runtime. It is not started by the normal CLI or Studio. The host binds to loopback only, uses bounded asyncio socket I/O and a fixed worker pool, persists idempotency responses in SQLite, and exposes health/readiness, source checking, optional restricted execution and bounded metrics. See [LOCAL_BACKEND.md](LOCAL_BACKEND.md) for the v1 transport contract and exact limitations.
+
 ## Integrated product layer
 
 Reaper exposes eighteen in-process product services through `reaper.products` and the Studio product registry. The canonical workflow product name is **Doopraul** (replacing the earlier planning name Patakee). Product services share the Python reference host and do not claim C17 parity. See [INTERNAL_PRODUCTS.md](INTERNAL_PRODUCTS.md) for responsibilities, operations and safety boundaries.
