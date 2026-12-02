@@ -39,10 +39,9 @@
 - Експериментальна реалізація на C17; вона ще не має повного паритету з еталонним середовищем. Нативне ядро тепер містить спільний типізований контракт HIR/MIR/LIR, frontend з expression AST у HIR для обмеженого піднабору (i64, f64, text, bool та арифметика без змішування числових типів), а також детерміновану генерацію C17-таблиці інструкцій; повний паритет мови й backend ще не досягнуто.
 - NOO TAH делегує виконання JavaScript офіційному Node.js.
 - Генерація каркасів Jora та композиція можливостей; пакети каталогу поки є специфікаціями, а не встановлюваними редакторами.
-- RAAEF — окрема гілка типізованих естетичних профілів і планування еволюції архітектури, дизайну та коду. Нативне ядро C17 також має SHA-256/HMAC-SHA-256, digest-примітиви hash-chain для аудиту та SHA-256-прив’язані patch descriptors і fail-closed контракт транзакційного застосування: підписані grants, файлові області, ізольований workspace, sandbox-перевірки за ID, публікація topic-гілки, аудит і rollback. Конкретні Windows/POSIX Git- та sandbox-адаптери ще не постачаються; SOMO apply залишається заблокованим.
-- Єдиний [каталог фреймворків](frameworks/README.md) показує відомі сімейства та статус їхніх PR; відкриті PR не вважаються частиною main.
+- Reaper-native планувальник Rivet для фреймворків і мультитулів; перший етап перевіряє плани композиції, але ще не генерує файли проєктів і пакунки.
 
-Документи: [Можливості](docs/FEATURES.md) · [MAZA — живі основи](docs/MAZA.md) · [Архітектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документи: [Можливості](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Фабрика Rivet](docs/RIVET_ASSEMBLY_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 ## Швидкий старт
 

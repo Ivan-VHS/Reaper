@@ -32,10 +32,9 @@
 - Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime. The native core now includes a shared typed HIR/MIR/LIR contract for bounded scalar and aesthetic nodes, an expression-AST-to-HIR frontend (i64/f64/text/bool and same-type numeric arithmetic), plus deterministic C17 instruction-table emission; full language/backend parity remains incomplete.
 - NOO TAH delegates JavaScript execution to the official Node.js runtime.
 - Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
-- PLAGUE 1.0.0 repository-evolution foundation is proposed in a separate open PR. The native C17 core also now provides SHA-256-pinned patch descriptors and a fail-closed transaction engine contract for signed grants, path scopes, isolated workspaces, sandboxed registered checks, topic-branch publication, audit and rollback. Concrete Windows/POSIX Git and sandbox adapters are not yet shipped, and SOMO apply remains blocked.
-- RAAEF adds a proposed Reaper-native typed aesthetic-profile pipeline and architecture/design/source evolution planner. Its C17 core IR now handles the bounded scalar/design node set, but compilation of the full imported .rpr family and native renderer integration remain pending.
+- Rivet's Reaper-native framework and multitool planner; the first increment validates composition plans but does not yet generate project files or packages.
 
-See [Features](docs/FEATURES.md), [MAZA live foundations](docs/MAZA.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
+See [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Rivet assembly](docs/RIVET_ASSEMBLY_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
 ## Quick start
 

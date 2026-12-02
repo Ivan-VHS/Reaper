@@ -39,10 +39,9 @@
 - Экспериментальная реализация на C17; она пока не равна по возможностям эталонной среде. В нативном ядре появился общий типизированный HIR/MIR/LIR-контракт, frontend из expression AST в HIR для ограниченного поднабора (i64, f64, text, bool и арифметика без смешения числовых типов), а также детерминированная генерация C17-таблицы инструкций; полный паритет языка и backend ещё не достигнут.
 - NOO TAH передаёт выполнение JavaScript официальному Node.js.
 - Генерация каркасов Jora и композиция возможностей; пакеты каталога пока являются спецификациями, а не устанавливаемыми редакторами.
-- RAAEF — отдельная ветка типизированных эстетических профилей и планирования эволюции архитектуры, дизайна и кода. Нативное ядро C17 также содержит SHA-256/HMAC-SHA-256, digest-примитивы hash-chain для аудита и SHA-256-привязанные patch descriptors и fail-closed контракт транзакционного применения: подписанные grants, файловые области, изолированное workspace, sandbox-проверки по ID, публикация topic-ветки, аудит и rollback. Конкретные Windows/POSIX Git- и sandbox-адаптеры ещё не поставлены; SOMO apply остаётся заблокированным.
-- Единый [каталог фреймворков](frameworks/README.md) показывает известные семейства и статус их PR; открытые PR не считаются частью main.
+- Нативный для Reaper планировщик Rivet для фреймворков и мультитулов; первый этап проверяет планы композиции, но пока не генерирует файлы проектов и пакеты.
 
-Документы: [Возможности](docs/FEATURES.md) · [MAZA — живые основы](docs/MAZA.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документы: [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Фабрика Rivet](docs/RIVET_ASSEMBLY_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 ## Архитектура и поток выполнения
 

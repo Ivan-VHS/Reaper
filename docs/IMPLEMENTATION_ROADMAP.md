@@ -30,7 +30,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 | Native MMIO | Descriptor validation and callback contract only | Native headers, source and negative tests |
 | Native system runtime | 20 registered operation contracts and bounded validators for cron, dependencies, logging, ACPI, firmware verification, tensors, isolation, VMs, packages and target identities | `include/reaper/system_runtime.h`, `src/system_runtime.c`, `tests/test_system_runtime.c`, `docs/SYSTEM_RUNTIME.md` |
 | Jora factory | Deterministic request validation, catalogue/composition and scaffold generation | `docs/JORA_APPLICATION_FACTORY.md`, CLI tests; generated packs remain non-installable |
-| RForge frameworks | 20 Reaper modules with ordered mirror pairs, API catalogue and reference-runtime smoke suite | `frameworks/rforge/`, `examples/rforge/frameworks.v1.json`, `tests/rforge/frameworks_smoke.rpr`; source present, runtime validation pending |
+| Rivet assembly | Partial Reaper-native dependency and contract planner for frameworks/multitools | `rivet/engine.rpr`, `rivet/catalog.rpr`, `examples/rivet/`; no source emitter or package backend |
 | Federation | Versioned metadata/adapters for OPlague, VentuSample and optional Pytyliki ABI | Federation manifests and integration tests |
 | МОСТ | 21 executable aliases and 33 reserved aliases | `docs/MOST_IMPLEMENTATION_STATUS.md`, registry validator |\n| Framework programme | 330 Reaper `.rpr` modules: 5 in batch 01 and 325 indexed modules across domains 02–66 | `reaper/frameworks/`, `framework-index.v1.json`, `tests/test_framework_programme.py`; feature branch CI pending |
 
@@ -129,19 +129,17 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 **Acceptance:** reproducible archive inventory, verified checksums, passing required CI for the tagged commit and a maintainer-approved release.
 
-### R9 — AESTHETICA contextual evaluation framework
+### R9 — Rivet framework and multitool assembly
 
-**Status: Partial — executable reference-runtime module and acceptance example; cross-engine and IDE integration are not delivered.**
+**Status: Partial planning increment; project generation, executable module assembly and packaging are not implemented.**
 
-- Preserve beauty and ugliness as independent evaluation axes; never define one as the inverse of the other.
-- Keep every score tied to caller-supplied evidence, confidence, salience, declared intent, perspective, purpose, culture tag and provenance.
-- Version report, diagnostic and evolution envelopes. Reject malformed evidence, duplicate/unknown dimensions, invalid ranges, missing weights and malformed profile comparisons.
-- Preserve deliberate imperfection. Recommend refinement only for evidence explicitly marked accidental; leave unknown intent for review.
-- Keep evaluation read-only. Any future generative adapter must create a separate revision and require an explicit review/apply boundary.
-- Wire the `.rpr` acceptance example into the supported interpreter matrix. Add deterministic-repeat, schema-compatibility and negative diagnostic fixtures.
-- Add compiler-generated Span/SourceMap integration, a typed language-level result contract, native C17 conformance and Studio/LSP presentation only through separate reviewable work.
+- Keep the catalogue and composition engine in Reaper source.
+- Resolve dependencies deterministically; reject cycles, unknown modules, conflicts, missing capabilities and incompatible product profiles.
+- Keep generated product identity independent from the factory name.
+- Collect required permissions without granting them; keep registry resolution local/offline by default.
+- Do not report a framework or multitool as built until source generation, module conformance, resource tests, provenance and package integrity gates pass.
 
-**Acceptance:** the example passes `reaper --check` and execution on every supported reference-runtime version; repeated identical inputs produce identical reports; negative cases produce stable `AES-E` diagnostics; serialized schema/profile versions are compatible; native C17 status remains Partial until equivalent fixtures pass.
+**Acceptance:** Reaper-native examples and negative planner fixtures pass; graph order is deterministic; permissions remain ungranted; current output remains `plan_only` until the source-emission and package ABIs are implemented.
 
 ## Not a Reaper workstream
 

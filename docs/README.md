@@ -32,19 +32,8 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Typed Registry v1](TYPED_REGISTRY_V1.md) — allocation-free typed contracts, capability-gated dispatch, schema validation and registry lifecycle.
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
-- [Framework programme: 66 × 5](FRAMEWORKS_66X5_ROADMAP.md)
-- [Domain Frameworks: batches 02–05](DOMAIN_FRAMEWORKS_02_05.md)
-- [Basis and Foundation Frameworks: batches 06–07](BASIS_FOUNDATION_FRAMEWORKS.md)
-- [Fundamental, Spine, Backbone and Structure: batches 08–11](FUNDAMENTAL_SPINE_BACKBONE_STRUCTURE.md)
-- [Construction, Ecosystem, Overlay, Shell and Runtime: batches 12–16](CONSTRUCTION_ECOSYSTEM_OVERLAY_SHELL_RUNTIME.md)
-- [Execution, Engine, Kernel, Library and Tool Suite: batches 17–21](EXECUTION_ENGINE_KERNEL_LIBRARY_TOOLSUITE.md)
-- [Tooling, Toolkit, Package, Stack and Technology Stack: batches 22–26](TOOLING_TOOLKIT_PACKAGE_STACK_TECHSTACK.md)
-- [Template, Skeleton, Boilerplate, Base Layer and Interlayer: batches 27–31](TEMPLATE_SKELETON_BOILERPLATE_BASE_INTERLAYER.md)
-- [Middleware, Integration, Container, Host and Context: batches 32–36](MIDDLEWARE_INTEGRATION_CONTAINER_HOST_CONTEXT.md)
-- [Model, Pattern, Paradigm, Concept and Methodology: batches 37–41](MODEL_PATTERN_PARADIGM_CONCEPT_METHODOLOGY.md)
-- [Approach, System, Subsystem, Module and Component: batches 42–46](APPROACH_SYSTEM_SUBSYSTEM_MODULE_COMPONENT.md)
-- [Final Frameworks: batches 47–66](FRAMEWORKS_47_66.md)
-- [Skeleton Frameworks: batch 01](SKELETON_FRAMEWORKS.md)
+- [Jora application factory](JORA_APPLICATION_FACTORY.md)
+- [Rivet framework and multitool assembly](RIVET_ASSEMBLY_FACTORY.md)
 - [Studio and IDE](REAPER_IDE.md)
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
 
