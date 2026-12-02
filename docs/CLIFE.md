@@ -1,36 +1,44 @@
-# CLife — Code Lifecycle, Recovery and Second Life
+# CLife — REAPER savepoints and recovery
 
-CLife is a local, standard-library recovery utility shared by this repository family. It translates three lifecycle ideas into guarded operations:
+CLife adapts the supplied stasis / snapshot / awakening model to real project lifecycle operations. It does not claim to preserve a human mind or perform physical cryogenics.
 
-1. **Savepoint** — create a timestamped content snapshot with a manifest, Git context and SHA-256 digest for every stored file.
-2. **Stitch** — restore selected source/configuration files from a verified savepoint.
-3. **Second life / Revive** — recreate missing files and restore the saved source set after a failed change or damaged working tree.
+## Python project archive
 
-## Commands
+The portable tool snapshots a source tree into a compressed archive with a SHA-256 manifest:
 
-Run from the repository root:
+```sh
+python tools/clife.py snapshot .
+python tools/clife.py verify .clife/snapshots/<snapshot>.clife
+python tools/clife.py restore .clife/snapshots/<snapshot>.clife --to ../reaper-recovered
+python -m unittest discover -s tests -p "test_clife.py" -v
+```
 
-~~~sh
-python tools/clife/clife.py savepoint --label before-refactor
-python tools/clife/clife.py list
-python tools/clife/clife.py verify
-python tools/clife/clife.py status
-python tools/clife/clife.py stitch <snapshot-id> --path src/example.c
-python tools/clife/clife.py stitch <snapshot-id> --path src/example.c --apply
-python tools/clife/clife.py revive <snapshot-id>
-python tools/clife/clife.py revive <snapshot-id> --apply
-~~~
+Restore always creates a new directory; it never overwrites the source tree.
 
-Stitch and revive are preview-only by default. The explicit --apply flag is required to write files. Before any applied restoration, CLife creates a new pre-restore savepoint of the current eligible working tree. If the result is not wanted, verify that safety savepoint and use revive <safety-id> --apply to return to the pre-restore text-file state.
+## Cockos REAPER actions
 
-## Safety and scope
+Load the scripts from **Actions → Show action list → ReaScript → Load**. They are in reaper_scripts/clife/.
 
-- Captures tracked and non-ignored untracked UTF-8 text source, test, documentation and configuration files.
-- Skips binary data, files above the configured size limit, build/cache directories, .clife itself and common secret-like filenames/directories (.env, private keys, credentials and similar patterns).
-- Uses repository-relative paths, rejects traversal and symlink targets, validates the manifest and all payload hashes before writing, and replaces each restored file atomically.
-- Revive restores files present in the selected manifest. It **does not delete** files created after that savepoint.
-- Snapshots remain local under .clife/snapshots/; the nested .gitignore keeps them out of commits. Copy important savepoints to a separate trusted backup location when protection against disk loss is required.
+| Action | Behavior |
+|---|---|
+| CLife_Snapshot_Project.lua | Saves the active project and copies its .RPP file to .clife/snapshots/ with a manifest |
+| CLife_Verify_Latest.lua | Verifies the newest manifest-backed .RPP snapshot |
+| CLife_Restore_Latest.lua | Creates a verified *_CLife_Restored_*.rpp copy after explicit confirmation |
 
-The secret exclusions are conservative filename heuristics, not a secret scanner. Review what the savepoint captures and never treat CLife as a safe place to store credentials. SHA-256 checks detect accidental corruption; the local checksum file is not a digital signature and does not authenticate a snapshot against a malicious editor. Keep Git history and external backups as independent recovery layers.
+The restore action deliberately does **not** overwrite the active project, replace an open file, or automatically reload the recovered copy. Open the new .RPP manually after reviewing it.
 
-CLife is optional developer tooling. It does not run at application startup, alter the runtime, install packages, delete project files or automatically roll back a release. The Pytyliki C11 core, Reaper Python/C17 runtimes, OPlague Windows workbench and VentuSample C++20 DSP engine remain independent of the tool.
+The native ReaScripts copy the .RPP project file only. Referenced audio, video and other media are not copied; keep media in a managed project folder or use the Python CLife archive on the complete project directory.
+
+### REAPER checksum boundary
+
+The self-contained Lua scripts use Adler-32 to detect accidental file corruption without an external crypto dependency. Adler-32 is **not** a cryptographic authenticity mechanism. Use the Python CLife tool's SHA-256 manifest when cryptographic content fingerprints are required.
+
+## Fault and recovery policy
+
+- Missing/unsaved project: stop and ask the operator to save first.
+- Manifest or size/checksum mismatch: refuse verification and recovery.
+- Snapshot restore: create a new project copy; never silently overwrite.
+- The scripts do not execute shell commands, launch external processes, load third-party plugins or run in the audio callback.
+- File copies are explicit user-triggered actions. The active session remains under REAPER's normal save/undo model.
+
+The proposed 666,666,666-character generator is intentionally not run. A giant pseudocode stream is not a useful or safe substitute for a bounded, verifiable project savepoint.
