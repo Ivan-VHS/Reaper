@@ -359,57 +359,12 @@ class Interpreter:
                 )
             return self.memory.track([self._evaluate(item, environment) for item in children])
         if node.kind == "map":
-            if len(children) > self.max_collection_items:
-                raise self._error(node.token, f"collection item limit ({self.max_collection_items}) exceeded")
-            result: dict[str, Any] = {}
-            for entry in children:
-                if entry.value in result:
-                    raise self._error(entry.token, f"duplicate map key {entry.value!r}")
-                result[entry.value] = self._evaluate(entry.children[0], environment)
-            return self.memory.track(result)
-        if node.kind == "conditional":
-            branch = children[1] if self._truthy(self._evaluate(children[0], environment)) else children[2]
-            return self._evaluate(branch, environment)
-        if node.kind == "comprehension":
-            source = self._evaluate(children[1], environment)
-            if not isinstance(source, (list, tuple, str, range)):
-                raise self._error(node.token, "list comprehension source must be a list, text or range")
-            self._check_collection_size(source, node.token)
-            result = []
-            for item in source:
-                self._tick(node.token)
-                scope = Environment(environment)
-                scope.define(node.value, item)
-                if len(children) == 3 and not self._truthy(self._evaluate(children[2], scope)):
-                    continue
-                result.append(self._evaluate(children[0], scope))
-                if len(result) > self.max_collection_items:
-                    raise self._error(node.token, f"collection item limit ({self.max_collection_items}) exceeded")
-            return self.memory.track(result)
-        if node.kind == "optional_property":
-            base = self._evaluate(children[0], environment)
-            if base is None:
-                return None
-            if isinstance(base, dict):
-                return base.get(node.value)
-            if node.value == "length" and isinstance(base, (list, tuple, str)):
-                return len(base)
-            raise self._error(node.token, "optional property access expects a map, list, tuple or text")
-        if node.kind == "optional_index":
-            base = self._evaluate(children[0], environment)
-            if base is None:
-                return None
-            key = self._evaluate(children[1], environment)
-            try:
-                if isinstance(base, dict):
-                    return base.get(key)
-                if isinstance(base, (list, tuple, str)):
-                    if isinstance(key, bool) or not isinstance(key, int):
-                        return None
-                    return base[key]
-            except (IndexError, KeyError, TypeError):
-                return None
-            raise self._error(node.token, "optional indexing expects a map, list, tuple or text")
+            entries = [self._evaluate(item, environment) for item in children]
+            return self._build_map(entries, node.token)
+        if node.kind == "member":
+            target = self._evaluate(children[0], environment)
+            name, optional = node.value
+            return self._member(target, name, optional, node.token)
         if node.kind == "index":
             collection = self._evaluate(children[0], environment)
             index = self._evaluate(children[1], environment)
@@ -465,49 +420,32 @@ class Interpreter:
             return self._binary(operator, left, right, node.token)
         raise self._error(node.token, f"unknown expression kind '{node.kind}'")
 
-    def _match_pattern(self, value: Any, pattern: Any) -> dict[str, Any] | object:
-        kind = pattern[0]
-        if kind == "wildcard":
-            return {}
-        if kind == "bind":
-            return {pattern[1]: value}
-        if kind == "literal":
-            return {} if self._equal(value, pattern[1]) else _NO_MATCH
-        if kind == "list":
-            patterns = pattern[1]
-            if not isinstance(value, (list, tuple)) or len(value) != len(patterns):
-                return _NO_MATCH
-            bindings: dict[str, Any] = {}
-            for item, child_pattern in zip(value, patterns):
-                child = self._match_pattern(item, child_pattern)
-                if child is _NO_MATCH or any(name in bindings for name in child):
-                    return _NO_MATCH
-                bindings.update(child)
-            return bindings
-        if kind == "map":
-            if not isinstance(value, dict):
-                return _NO_MATCH
-            bindings = {}
-            for key, child_pattern in pattern[1]:
-                if key not in value:
-                    return _NO_MATCH
-                child = self._match_pattern(value[key], child_pattern)
-                if child is _NO_MATCH or any(name in bindings for name in child):
-                    return _NO_MATCH
-                bindings.update(child)
-            return bindings
-        if kind == "variant":
-            _tag, patterns = pattern[1], pattern[2]
-            if not isinstance(value, VariantValue) or value.tag != _tag or len(value.fields) != len(patterns):
-                return _NO_MATCH
-            bindings = {}
-            for item, child_pattern in zip(value.fields, patterns):
-                child = self._match_pattern(item, child_pattern)
-                if child is _NO_MATCH or any(name in bindings for name in child):
-                    return _NO_MATCH
-                bindings.update(child)
-            return bindings
-        return _NO_MATCH
+    def _build_map(self, flat_entries: list[Any], token: Token) -> dict[Any, Any]:
+        if len(flat_entries) % 2:
+            raise self._error(token, "map construction requires key/value pairs")
+        result: dict[Any, Any] = {}
+        for offset in range(0, len(flat_entries), 2):
+            key, value = flat_entries[offset], flat_entries[offset + 1]
+            try:
+                hash(key)
+            except TypeError as error:
+                raise self._error(token, "map keys must be hashable") from error
+            if key not in result and len(result) >= self.max_collection_items:
+                raise self._error(
+                    token,
+                    f"collection item limit ({self.max_collection_items}) exceeded",
+                )
+            result[key] = value
+        return self.memory.track(result)
+
+    def _member(self, target: Any, name: str, optional: bool, token: Token) -> Any:
+        if target is None and optional:
+            return None
+        if not isinstance(target, dict):
+            raise self._error(token, "member access requires a map")
+        if name not in target:
+            raise self._error(token, f"map has no key '{name}'")
+        return target[name]
 
     def _binary(self, operator: str, left: Any, right: Any, token: Token) -> Any:
         if operator == "IN":
@@ -835,113 +773,202 @@ class Interpreter:
                 history.append(value)
             return history
 
-        def predicate_scan(values: Any, function: Any, operation: str) -> Any:
-            values = sequence(values)
-            callback(function)
-            token = Token("BUILTIN", operation, 1, 1)
-            count = 0
-            for index, item in enumerate(values):
-                self._tick(token)
-                matched = self._truthy(self._call(function, [item], token))
-                if operation == "any" and matched:
-                    return True
-                if operation == "all" and not matched:
-                    return False
-                if operation == "none" and matched:
-                    return False
-                if operation == "count" and matched:
-                    count += 1
-                if operation == "find" and matched:
-                    return item
-                if operation == "find_index" and matched:
-                    return index
-            if operation == "any":
-                return False
-            if operation in {"all", "none"}:
-                return True
-            if operation == "count":
-                return count
-            return None
-
-        def take_while(values: Any, function: Any) -> Any:
-            values = sequence(values)
-            callback(function)
-            token = Token("BUILTIN", "take_while", 1, 1)
-            for index, item in enumerate(values):
-                self._tick(token)
-                if not self._truthy(self._call(function, [item], token)):
-                    return values[:index]
-            return values[:]
-
-        def drop_while(values: Any, function: Any) -> Any:
-            values = sequence(values)
-            callback(function)
-            token = Token("BUILTIN", "drop_while", 1, 1)
-            for index, item in enumerate(values):
-                self._tick(token)
-                if not self._truthy(self._call(function, [item], token)):
-                    return values[index:]
-            return values[:0]
-
-        def enumerate_values(values: Any, start: Any = 0) -> list[list[Any]]:
-            values = sequence(values)
-            start = integer(start, "enumerate start")
-            if len(values) * 2 > self.max_collection_items:
+        def mapping(value: Any) -> dict[Any, Any]:
+            if not isinstance(value, dict):
+                raise TypeError("expected a map")
+            if len(value) > self.max_collection_items:
                 raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
-            token = Token("BUILTIN", "enumerate", 1, 1)
-            result: list[list[Any]] = []
-            for index, item in enumerate(values):
+            return value
+
+        def hashable_key(value: Any) -> Any:
+            try:
+                hash(value)
+            except TypeError as error:
+                raise TypeError("map keys must be hashable") from error
+            return value
+
+        def map_get(value: Any, key: Any, *default: Any) -> Any:
+            return mapping(value).get(hashable_key(key), default[0] if default else None)
+
+        def map_put(value: Any, key: Any, item: Any) -> dict[Any, Any]:
+            result = dict(mapping(value))
+            key = hashable_key(key)
+            if key not in result and len(result) >= self.max_collection_items:
+                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+            result[key] = item
+            return result
+
+        def map_merge(left: Any, right: Any) -> dict[Any, Any]:
+            result = dict(mapping(left))
+            for key, item in mapping(right).items():
+                if key not in result and len(result) >= self.max_collection_items:
+                    raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+                result[key] = item
+            return result
+
+        def map_pick(value: Any, wanted: Any) -> dict[Any, Any]:
+            source = mapping(value)
+            result: dict[Any, Any] = {}
+            for raw_key in sequence(wanted):
+                key = hashable_key(raw_key)
+                if key in source:
+                    result[key] = source[key]
+            return result
+
+        def map_omit(value: Any, unwanted: Any) -> dict[Any, Any]:
+            result = dict(mapping(value))
+            result.pop(hashable_key(unwanted), None)
+            return result
+
+        def map_entries(value: Any) -> list[list[Any]]:
+            return [[key, item] for key, item in mapping(value).items()]
+
+        def map_from_entries(value: Any) -> dict[Any, Any]:
+            result: dict[Any, Any] = {}
+            for pair in sequence(value):
+                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                    raise TypeError("from_entries() expects [key, value] pairs")
+                key = hashable_key(pair[0])
+                if key not in result and len(result) >= self.max_collection_items:
+                    raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+                result[key] = pair[1]
+            return result
+
+        def map_values(value: Any, function: Any) -> dict[Any, Any]:
+            callback(function)
+            token = Token("BUILTIN", "map_values", 1, 1)
+            result: dict[Any, Any] = {}
+            for key, item in mapping(value).items():
                 self._tick(token)
-                result.append([start + index, item])
+                result[key] = self._call(function, [key, item], token)
+            return result
+
+        def filter_entries(value: Any, function: Any) -> dict[Any, Any]:
+            callback(function)
+            token = Token("BUILTIN", "filter_entries", 1, 1)
+            result: dict[Any, Any] = {}
+            for key, item in mapping(value).items():
+                self._tick(token)
+                if self._truthy(self._call(function, [key, item], token)):
+                    result[key] = item
             return result
 
         def zip_values(left: Any, right: Any) -> list[list[Any]]:
-            left = sequence(left)
-            right = sequence(right)
-            length = min(len(left), len(right))
-            if length * 2 > self.max_collection_items:
-                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
-            token = Token("BUILTIN", "zip", 1, 1)
-            result: list[list[Any]] = []
-            for index in range(length):
+            first_values, second_values = sequence(left), sequence(right)
+            return [
+                [first_values[index], second_values[index]]
+                for index in range(min(len(first_values), len(second_values)))
+            ]
+
+        def enumerate_values(value: Any, *start: Any) -> list[list[Any]]:
+            values = sequence(value)
+            offset = integer(start[0], "enumerate start") if start else 0
+            return [[offset + index, item] for index, item in enumerate(values)]
+
+        def any_value(value: Any) -> bool:
+            return any(self._truthy(item) for item in sequence(value))
+
+        def all_values(value: Any) -> bool:
+            return all(self._truthy(item) for item in sequence(value))
+
+        def compact(value: Any) -> list[Any]:
+            return [item for item in sequence(value) if item is not None]
+
+        def group_by(value: Any, function: Any) -> dict[Any, list[Any]]:
+            callback(function)
+            token = Token("BUILTIN", "group_by", 1, 1)
+            result: dict[Any, list[Any]] = {}
+            for item in sequence(value):
                 self._tick(token)
-                result.append([left[index], right[index]])
+                key = hashable_key(self._call(function, [item], token))
+                if key not in result:
+                    if len(result) >= self.max_collection_items:
+                        raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+                    result[key] = []
+                result[key].append(item)
             return result
 
-        def scan_values(values: Any, initial: Any, function: Any) -> list[Any]:
-            values = sequence(values)
+        def count_by(value: Any, function: Any) -> dict[Any, int]:
+            callback(function)
+            token = Token("BUILTIN", "count_by", 1, 1)
+            result: dict[Any, int] = {}
+            for item in sequence(value):
+                self._tick(token)
+                key = hashable_key(self._call(function, [item], token))
+                if key not in result:
+                    if len(result) >= self.max_collection_items:
+                        raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+                    result[key] = 0
+                result[key] += 1
+            return result
+
+        def scan(value: Any, initial: Any, function: Any) -> list[Any]:
             callback(function)
             token = Token("BUILTIN", "scan", 1, 1)
-            if len(values) > self.max_collection_items:
-                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
             result: list[Any] = []
             accumulator = initial
-            for item in values:
+            for item in sequence(value):
                 self._tick(token)
                 accumulator = self._call(function, [accumulator, item], token)
                 result.append(accumulator)
             return result
 
-        def window_values(values: Any, width: Any, step: Any = 1) -> list[Any]:
-            values = sequence(values)
-            width = integer(width, "window width")
-            step = integer(step, "window step")
-            if width < 1:
-                raise ValueError("window width must be positive")
-            if step < 1:
-                raise ValueError("window step must be positive")
-            if width > len(values):
-                return []
-            count = 1 + (len(values) - width) // step
-            if count * width > self.max_collection_items:
-                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
-            token = Token("BUILTIN", "window", 1, 1)
+        def take_while(value: Any, function: Any) -> list[Any]:
+            callback(function)
+            token = Token("BUILTIN", "take_while", 1, 1)
             result: list[Any] = []
-            for offset in range(0, len(values) - width + 1, step):
+            for item in sequence(value):
                 self._tick(token)
-                result.append(values[offset:offset + width])
+                if not self._truthy(self._call(function, [item], token)):
+                    break
+                result.append(item)
             return result
 
+        def drop_while(value: Any, function: Any) -> list[Any]:
+            callback(function)
+            token = Token("BUILTIN", "drop_while", 1, 1)
+            values = sequence(value)
+            offset = 0
+            for item in values:
+                self._tick(token)
+                if not self._truthy(self._call(function, [item], token)):
+                    break
+                offset += 1
+            return list(values[offset:])
+
+        def zip_with(left: Any, right: Any, function: Any) -> list[Any]:
+            callback(function)
+            token = Token("BUILTIN", "zip_with", 1, 1)
+            first_values, second_values = sequence(left), sequence(right)
+            result: list[Any] = []
+            for index in range(min(len(first_values), len(second_values))):
+                self._tick(token)
+                result.append(self._call(function, [first_values[index], second_values[index]], token))
+            return result
+
+        register("keys", lambda value: list(mapping(value).keys()), 1, 1)
+        register("values", lambda value: list(mapping(value).values()), 1, 1)
+        register("entries", map_entries, 1, 1)
+        register("has_key", lambda value, key: hashable_key(key) in mapping(value), 2, 2)
+        register("get", map_get, 2, 3)
+        register("put", map_put, 3, 3)
+        register("merge", map_merge, 2, 2)
+        register("pick", map_pick, 2, 2)
+        register("omit", map_omit, 2, 2)
+        register("from_entries", map_from_entries, 1, 1)
+        register("map_values", map_values, 2, 2)
+        register("filter_entries", filter_entries, 2, 2)
+        register("zip", zip_values, 2, 2)
+        register("enumerate", enumerate_values, 1, 2)
+        register("any", any_value, 1, 1)
+        register("all", all_values, 1, 1)
+        register("compact", compact, 1, 1)
+        register("group_by", group_by, 2, 2)
+        register("count_by", count_by, 2, 2)
+        register("scan", scan, 3, 3)
+        register("take_while", take_while, 2, 2)
+        register("drop_while", drop_while, 2, 2)
+        register("zip_with", zip_with, 3, 3)
         register("divmod_euclidean", euclidean_divmod, 2, 2)
         register("euclidean_divmod", euclidean_divmod, 2, 2)
         register("quotient", lambda dividend, divisor: euclidean_divmod(dividend, divisor)[0], 2, 2)
@@ -1463,6 +1490,11 @@ class Interpreter:
             return "false"
         if isinstance(value, list):
             return "[" + ", ".join(self._display(item) for item in value) + "]"
+        if isinstance(value, dict):
+            return "{" + ", ".join(
+                f"{self._display(key)}: {self._display(item)}"
+                for key, item in value.items()
+            ) + "}"
         if isinstance(value, str):
             return value
         if isinstance(value, range):
