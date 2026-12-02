@@ -9,7 +9,7 @@
 
 **Status:** the Python reference runtime, CLI/REPL, Windows Studio foundation, stdio LSP/DAP services and a partial native C17 track are present. RFS-01 has a separate bounded v1.0 reference compiler/runtime and native lexer operator coverage; the full native C17 RFS parser and typed-IR lowering remain incomplete. Privileged hardware services are not complete.
 
-[Language features](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Language + Studio target](docs/REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md)
+[Language features](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md)
 
 [Project quality contract](docs/PROJECT_QUALITY_V1.md) · [Language features](docs/FEATURES.md) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) (specified proposal) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
 
@@ -24,7 +24,12 @@ The project combines a source language, diagnostics, a reference runtime and fam
 - NOO TAH delegates JavaScript execution to the official Node.js runtime.
 - Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
 
-## Semantic authority and implementation status
+- **A real source language.** Write `.rpr` programs with a dedicated lexer, parser and source-aware diagnostics.
+- **Defined semantics.** Semantic Core v1, its machine-readable contract, grammar profile and conformance corpus are the normative sources for the supported language slice.
+- **Record source-mapped toolchain evidence.** The native C17 Execution Trace records ordered compiler/runtime stage events; automatic frontend, VM and backend emission hooks remain a separate integration task.
+- **A separate bytecode path.** Inspect and execute programs through the Reaper bytecode VM.
+- **A practical local workflow.** Use the CLI, REPL and the Windows Studio foundation; standard-input/output LSP and DAP services provide editor integration.
+- **A native systems direction.** The C17 AOT path covers an explicit subset. It is not yet a complete, parity-verified backend.
 
 The normative behavior of the currently supported `.rpr` language slice is defined by the [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md), its machine-readable contract, the grammar profile and the versioned [conformance corpus](conformance/README.md). Implementations must conform to these sources; their current behavior does not redefine the language.
 

@@ -25,8 +25,24 @@ if(UNIX)
  target_link_libraries(reaper_capability_suite PUBLIC m)
 endif()
 
-add_library(reaper_lineage STATIC src/lineage.c)
-target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_library(reaper_execution_trace STATIC src/execution_trace.c)
+target_include_directories(reaper_execution_trace PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_execution_trace PRIVATE /W4)
+else()
+    target_compile_options(reaper_execution_trace PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+function(reaper_add_source_module target)
+    add_library(${target} OBJECT ${ARGN})
+    target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+endfunction()
 
 add_library(reaper_architecture STATIC src/architecture.c)
 target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -39,11 +55,7 @@ target_include_directories(reaper_system_features PUBLIC ${CMAKE_CURRENT_SOURCE_
 
 add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/command_palette.c src/godra.c src/music_genre.c src/linguistic_system.c)
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC
- reaper_division reaper_hardware reaper_locale_tag reaper_evolution
- reaper_token_catalog reaper_capability_suite reaper_lineage
- reaper_architecture reaper_snapshot_audit reaper_system_features
-)
+target_link_libraries(reaper_core PUBLIC reaper_division reaper_execution_trace)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -226,6 +238,10 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-lineage-tests tests/test_lineage.c)
  target_link_libraries(reaper-lineage-tests PRIVATE reaper_lineage)
  add_test(NAME native-data-lineage COMMAND reaper-lineage-tests)
+
+ add_executable(reaper-execution-trace-tests tests/test_execution_trace.c)
+ target_link_libraries(reaper-execution-trace-tests PRIVATE reaper_execution_trace)
+ add_test(NAME native-execution-trace COMMAND reaper-execution-trace-tests)
 
  add_executable(reaper-music-genre-tests tests/test_music_genre.c)
  target_link_libraries(reaper-music-genre-tests PRIVATE reaper_core)
