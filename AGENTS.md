@@ -32,3 +32,7 @@ Reaper is the canonical language for VHS application behavior, domain logic, pol
 - Keep changes small and reviewable. Do not mass-rename, bulk-format or change generated files without updating their source of truth.
 - Never claim self-hosting, backend parity, real hardware access or completion without fresh build/test evidence.
 - Keep main protected. Use focused branches and reviewable pull requests; do not bypass required checks or approvals.
+
+## Architectural naming
+
+Apply [Infernal Style naming standard](docs/INFERNAL_NAMING_STANDARD.md) to code and repository structure. For every candidate rename, record the A/B/C alternatives, selected name, rationale, compatibility impact and verification. Preserve established language conventions, public contracts and repository-specific boundaries; do not rename for decoration.

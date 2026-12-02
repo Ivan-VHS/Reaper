@@ -41,3 +41,10 @@ The native C17 core exposes a stable 66-concept architecture catalog and nine se
 The first-party framework system is discoverable through frameworks/catalog.rpr. It composes the five architectural foundations from frameworks/foundation.rpr with nineteen governance-domain descriptors from frameworks/governance.rpr. The catalog normalizes both groups to a versioned registry shape and validates stable IDs, unique slugs and dependency references.
 
 The sixty frame/workframe kinds in frameworks/workframe_autoscaling.rpr remain a separate taxonomy and are exposed separately by the registry. They are not counted as domain frameworks. The governance descriptors are specified metadata, not completed administrative workflows or legal authorities; see GOVERNANCE_FRAMEWORKS_V1.md and the executable fixture examples/framework_registry.rpr.
+
+## Backend foundations v1
+
+The executable Reaper module `backend/foundations.rpr` owns the canonical registry for twelve backend foundations: `memory.arena`, `memory.lifetime`, `target.simd`, `hardware.interrupt`, `hardware.dma`, `hardware.mmio`, `abi.dabi64`, `execution.replay`, `format.write_into`, `target.dispatch`, `runtime.panic` and `security.capability`. It validates stable IDs, contract/mechanism ownership, maturity states, effects, dependency references and deterministic dependency order.
+
+Reaper owns the language-facing contracts and validation. Pytyliki owns target-specific native mechanisms for SIMD, interrupts and DMA; privileged device access and authority issuance remain with trusted platform adapters. Existing arena, MMIO, DABI64 and host-capability implementations are reused rather than duplicated. Registry entries do not imply completed compiler bindings, physical hardware access or backend parity. See [Backend Foundations v1](REAPER_BACKEND_FOUNDATIONS_V1.md).
+

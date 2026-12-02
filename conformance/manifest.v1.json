@@ -261,6 +261,27 @@
         "supported": false,
         "reason": "the current reference model grows arbitrary-precision results while native AOT reports checked i64 overflow; integer overflow semantics are not yet standardized"
       }
+    },
+    {
+      "id": "backend-foundations-registry",
+      "source": "import \"../backend/foundations.rpr\" as backend\nassert(backend[\"backend_foundation_validate\"](), \"backend foundation registry must be valid\")\nmake order := backend[\"backend_foundation_order\"]()\nassert(size(order) == 13, \"all backend foundations must be ordered\")\nmake adapter := backend[\"backend_foundation_find\"](\"interop.toolchain_adapter\")\nassert(adapter != nothing, \"polyglot adapter foundation must be discoverable\")\nassert(adapter[6] == \"specified\", \"polyglot adapter foundation must remain evidence-gated\")\nassert(backend[\"backend_foundation_find\"](\"hardware.mmio\") != nothing, \"MMIO contract must be discoverable\")\nassert(backend[\"backend_foundation_find\"](\"security.capability\") != nothing, \"capability contract must be discoverable\")\nemit \"backend-foundations:13\"\n",
+      "features": [
+        "backend-foundation-registry",
+        "module-import",
+        "dependency-validation",
+        "deterministic-ordering",
+        "polyglot-toolchain-adapter",
+        "artifact-manifest-contract",
+        "capability-gated-interop"
+      ],
+      "expected_stdout": [
+        "backend-foundations:13"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": false,
+        "reason": "The current scalar native AOT subset does not support this imported registry module and its list-based validation."
+      }
     }
   ]
 }
