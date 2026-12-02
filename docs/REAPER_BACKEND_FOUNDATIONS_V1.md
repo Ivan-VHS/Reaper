@@ -8,7 +8,7 @@
 
 ## 1. Purpose
 
-This contract gives the Reaper backend one canonical, validated inventory for thirteen cross-cutting foundations: memory arenas, ownership/lifetimes, SIMD, interrupts, DMA, MMIO, DABI64, deterministic replay, caller-buffer formatting, target dispatch, panic policy and capabilities.
+This contract gives the Reaper backend one canonical, validated inventory for thirteen cross-cutting foundations: memory arenas, ownership/lifetimes, SIMD, interrupts, DMA, MMIO, DABI64, deterministic replay, caller-buffer formatting, target dispatch, panic policy, capabilities and polyglot toolchain adapters.
 
 The registry is executable Reaper source. It validates stable IDs, unique module names, ownership, maturity states, dependency references and dependency cycles. Its deterministic ordering is suitable for backend planning and documentation tooling.
 
@@ -48,7 +48,7 @@ The naming review follows [Infernal Style](INFERNAL_NAMING_STANDARD.md): domain 
 - `runtime.panic` identifies runtime failure policy; it does not promise that every backend currently supports unwinding.
 - `security.capability` distinguishes authority checks from ordinary feature detection.
 
-The old labels `EXT-01`–`EXT-12` are retained in this document for proposal traceability only. The canonical repository IDs are `RPR-BE-001`–`RPR-BE-012`.
+The old labels `EXT-01`–`EXT-12` are retained in this document for proposal traceability only. The canonical repository IDs are `RPR-BE-001`–`RPR-BE-013`.
 
 ## 3. Backend ownership model
 
@@ -162,7 +162,7 @@ The dependency order is deterministic in registry order. A cycle or unresolved d
 
 The Reaper-side increment consists of the executable registry in `backend/foundations.rpr`, a Reaper-source conformance fixture in `conformance/manifest.v1.json`, and this contract. The conformance fixture is expected to run through the existing tree-walk and bytecode-VM compatibility paths. It is explicitly outside the current native scalar AOT subset.
 
-This increment does **not** add thirteen runtime implementations, new language keywords, IR opcodes, C ABI symbols or hardware access. Those require separate changes with matching Reaper/Pytyliki contracts and independent evidence.
+This registry increment adds one contract record, not an executable toolchain adapter. It does not add new language keywords, IR opcodes, C ABI symbols, external compiler execution or hardware access. Those require separate changes with matching Reaper/Pytyliki contracts and independent evidence.
 
 Acceptance for a future subsystem binding requires, at minimum:
 
