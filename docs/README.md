@@ -1,6 +1,6 @@
 # Reaper documentation
 
-- [DAK System Language Profile v1](DAK_SYSTEM_LANGUAGE_PROFILE_V1.md) — System types, effects, capabilities, ownership, deterministic policy and verified native lowering requirements.
+- [Reaper DAK System Language Profile v1](DAK_SYSTEM_LANGUAGE_PROFILE_V1.md) — dimensional types, address spaces, capabilities, effects, bounded profiles, determinism and typed IR requirements.
 
 Start with the [project README](../README.md) for installation, first commands and current implementation status. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
 
