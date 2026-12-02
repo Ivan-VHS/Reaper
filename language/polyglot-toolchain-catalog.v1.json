@@ -1,0 +1,1440 @@
+{
+  "schema": "reaper.polyglot-toolchain-catalog.v1",
+  "catalog_version": "1.0.0",
+  "count": 55,
+  "policy": {
+    "purpose": "capability reference and adapter planning; not a promise to bundle or implement these tools",
+    "execution_default": "disabled",
+    "discovery": "read-only",
+    "automatic_install": false,
+    "automatic_execution": false,
+    "shell_string_interpolation": false,
+    "native_interop": "versioned ABI only",
+    "canonical_language": "Reaper",
+    "native_mechanism_language": "Pytyliki"
+  },
+  "domain_order": [
+    "system_memory",
+    "flow_dsp",
+    "formal_math",
+    "ui_visuals",
+    "scripting_automation",
+    "specialized"
+  ],
+  "technologies": [
+    {
+      "index": 1,
+      "id": "rustic",
+      "name": "Rustic",
+      "domain": "system_memory",
+      "technology_kind": "language_concept",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "memory-safety and ownership reference",
+      "pytyliki_role": "native-artifact candidate; no language runtime hosted",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "ownership",
+        "borrowing",
+        "no-gc"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 2,
+      "id": "ziggy",
+      "name": "Ziggy",
+      "domain": "system_memory",
+      "technology_kind": "language_concept",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "compile-time and explicit-allocation reference",
+      "pytyliki_role": "build-time native artifact candidate",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "comptime",
+        "explicit-allocation",
+        "deterministic-build"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 3,
+      "id": "carbon",
+      "name": "Carbon",
+      "domain": "system_memory",
+      "technology_kind": "programming_language",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "C++ interoperability research adapter",
+      "pytyliki_role": "C-ABI-only artifact candidate",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "cpp-interop",
+        "static-types",
+        "c-abi"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 4,
+      "id": "odin",
+      "name": "Odin",
+      "domain": "system_memory",
+      "technology_kind": "programming_language",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "data-oriented native toolchain adapter",
+      "pytyliki_role": "native artifact candidate",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "manual-memory",
+        "data-oriented",
+        "simd"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 5,
+      "id": "jai",
+      "name": "Jai",
+      "domain": "system_memory",
+      "technology_kind": "programming_language",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "compile-time metaprogramming adapter",
+      "pytyliki_role": "build-time code-generation candidate",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "compile-time",
+        "metaprogramming",
+        "data-oriented"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 6,
+      "id": "hare",
+      "name": "Hare",
+      "domain": "system_memory",
+      "technology_kind": "programming_language",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "minimal native target adapter",
+      "pytyliki_role": "C-ABI artifact candidate",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "manual-memory",
+        "posix",
+        "deterministic"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 7,
+      "id": "v",
+      "name": "V",
+      "domain": "system_memory",
+      "technology_kind": "programming_language",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "compiled-language adapter profile",
+      "pytyliki_role": "native artifact candidate",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "static-types",
+        "native-codegen"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 8,
+      "id": "nim",
+      "name": "Nim",
+      "domain": "system_memory",
+      "technology_kind": "programming_language",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "compiled-language adapter profile",
+      "pytyliki_role": "native artifact candidate with explicit runtime audit",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "static-types",
+        "native-codegen",
+        "metaprogramming"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 9,
+      "id": "crystal",
+      "name": "Crystal",
+      "domain": "system_memory",
+      "technology_kind": "programming_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "application/service boundary adapter",
+      "pytyliki_role": "not hosted in the native core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "static-types",
+        "service-integration"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 10,
+      "id": "pony",
+      "name": "Pony",
+      "domain": "system_memory",
+      "technology_kind": "programming_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "actor/concurrency contract reference",
+      "pytyliki_role": "not hosted in the native core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "actors",
+        "message-passing",
+        "race-safety"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 11,
+      "id": "voidscript",
+      "name": "VoidScript",
+      "domain": "flow_dsp",
+      "technology_kind": "reaper_native_dsl",
+      "integration_mode": "reaper_native",
+      "reaper_role": "Reaper-owned symbolic flow notation",
+      "pytyliki_role": "consume only lowered typed native contracts",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "typed-flow",
+        "dataflow",
+        "symbolic-pipeline"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 12,
+      "id": "faust",
+      "name": "Faust",
+      "domain": "flow_dsp",
+      "technology_kind": "dsp_dsl",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "DSP graph/codegen adapter",
+      "pytyliki_role": "offline generated native artifact candidate",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "dsp",
+        "sample-processing",
+        "code-generation"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 13,
+      "id": "pure-data",
+      "name": "Pure Data (Pd)",
+      "domain": "flow_dsp",
+      "technology_kind": "visual_dsp_environment",
+      "integration_mode": "isolated_host",
+      "reaper_role": "external patch-host integration",
+      "pytyliki_role": "outside audio callback and native core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "visual-patching",
+        "audio-graph",
+        "control-rate"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 14,
+      "id": "max-msp",
+      "name": "Max/MSP",
+      "domain": "flow_dsp",
+      "technology_kind": "visual_dsp_environment",
+      "integration_mode": "isolated_host",
+      "reaper_role": "external patch-host integration",
+      "pytyliki_role": "outside audio callback and native core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "visual-patching",
+        "audio-graph",
+        "control-rate"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 15,
+      "id": "supercollider",
+      "name": "SuperCollider",
+      "domain": "flow_dsp",
+      "technology_kind": "audio_runtime",
+      "integration_mode": "isolated_host",
+      "reaper_role": "separate audio-server integration",
+      "pytyliki_role": "external service; no embedded runtime",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "audio-server",
+        "synthesis",
+        "control-protocol"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 16,
+      "id": "chuck",
+      "name": "ChucK",
+      "domain": "flow_dsp",
+      "technology_kind": "audio_dsl",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "time-typed audio composition adapter",
+      "pytyliki_role": "offline artifact candidate; deadline proof required",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "strong-time",
+        "audio-scheduling",
+        "synthesis"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 17,
+      "id": "csound",
+      "name": "Csound",
+      "domain": "flow_dsp",
+      "technology_kind": "audio_dsl",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "offline DSP instrument/code adapter",
+      "pytyliki_role": "offline generated artifact candidate",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "dsp",
+        "instrument-model",
+        "offline-render"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 18,
+      "id": "tidalcycles",
+      "name": "TidalCycles",
+      "domain": "flow_dsp",
+      "technology_kind": "live-coding_dsl",
+      "integration_mode": "isolated_host",
+      "reaper_role": "pattern/event stream producer",
+      "pytyliki_role": "external event producer; bounded IPC only",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "pattern-generation",
+        "event-stream",
+        "live-coding"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 19,
+      "id": "sonic-pi",
+      "name": "Sonic Pi",
+      "domain": "flow_dsp",
+      "technology_kind": "live-coding_runtime",
+      "integration_mode": "isolated_host",
+      "reaper_role": "educational/live-coding host integration",
+      "pytyliki_role": "external process only; no core runtime",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "live-coding",
+        "event-scheduling",
+        "audio-control"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 20,
+      "id": "axoloti",
+      "name": "Axoloti",
+      "domain": "flow_dsp",
+      "technology_kind": "embedded_dsp_platform",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "target-specific embedded DSP export",
+      "pytyliki_role": "target artifact only; board support stays explicit",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "embedded-dsp",
+        "target-specific",
+        "block-processing"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 21,
+      "id": "coq",
+      "name": "Coq",
+      "domain": "formal_math",
+      "technology_kind": "formal_verifier",
+      "integration_mode": "proof_evidence",
+      "reaper_role": "formal contract and certificate adapter",
+      "pytyliki_role": "proof metadata only; independent checking required",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "theorem-proving",
+        "proof-certificate",
+        "invariants"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 22,
+      "id": "agda",
+      "name": "Agda",
+      "domain": "formal_math",
+      "technology_kind": "dependent_type_language",
+      "integration_mode": "proof_evidence",
+      "reaper_role": "dependent-type specification adapter",
+      "pytyliki_role": "proof metadata only; independent checking required",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "dependent-types",
+        "totality",
+        "proof-certificate"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 23,
+      "id": "idris",
+      "name": "Idris",
+      "domain": "formal_math",
+      "technology_kind": "dependent_type_language",
+      "integration_mode": "proof_evidence",
+      "reaper_role": "dependent-type specification adapter",
+      "pytyliki_role": "proof metadata only; independent checking required",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "dependent-types",
+        "type-level-computation",
+        "proof-certificate"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 24,
+      "id": "lean",
+      "name": "Lean",
+      "domain": "formal_math",
+      "technology_kind": "formal_verifier",
+      "integration_mode": "proof_evidence",
+      "reaper_role": "formal theorem and contract adapter",
+      "pytyliki_role": "proof metadata only; independent checking required",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "theorem-proving",
+        "proof-library",
+        "invariants"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 25,
+      "id": "isabelle-hol",
+      "name": "Isabelle/HOL",
+      "domain": "formal_math",
+      "technology_kind": "formal_verifier",
+      "integration_mode": "proof_evidence",
+      "reaper_role": "higher-order logic proof adapter",
+      "pytyliki_role": "proof metadata only; independent checking required",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "higher-order-logic",
+        "proof-assistant",
+        "invariants"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 26,
+      "id": "haskell",
+      "name": "Haskell",
+      "domain": "formal_math",
+      "technology_kind": "programming_language",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "functional specification/reference adapter",
+      "pytyliki_role": "offline artifact only after ABI and semantics review",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "pure-functional",
+        "algebraic-types",
+        "type-inference"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 27,
+      "id": "ocaml",
+      "name": "OCaml",
+      "domain": "formal_math",
+      "technology_kind": "programming_language",
+      "integration_mode": "offline_native_artifact",
+      "reaper_role": "typed functional toolchain adapter",
+      "pytyliki_role": "offline artifact candidate",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "static-types",
+        "modules",
+        "pattern-matching"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 28,
+      "id": "f-sharp",
+      "name": "F#",
+      "domain": "formal_math",
+      "technology_kind": "programming_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "functional service boundary adapter",
+      "pytyliki_role": "not hosted in the native core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "functional",
+        "dotnet",
+        "type-inference"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 29,
+      "id": "erlang",
+      "name": "Erlang",
+      "domain": "formal_math",
+      "technology_kind": "programming_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "fault-tolerant service boundary adapter",
+      "pytyliki_role": "external actor service; no embedded BEAM runtime",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "actors",
+        "supervision",
+        "fault-tolerance"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 30,
+      "id": "elixir",
+      "name": "Elixir",
+      "domain": "formal_math",
+      "technology_kind": "programming_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "fault-tolerant service boundary adapter",
+      "pytyliki_role": "external actor service; no embedded BEAM runtime",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "actors",
+        "supervision",
+        "message-passing"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 31,
+      "id": "qml",
+      "name": "QML",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_declarative_language",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "Reaper Studio/DuckOS view-description adapter",
+      "pytyliki_role": "UI host only; excluded from native processor core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "declarative-ui",
+        "property-binding",
+        "scene-description"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 32,
+      "id": "swiftui",
+      "name": "SwiftUI",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_framework",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "platform UI artifact boundary",
+      "pytyliki_role": "Apple UI toolchain only; not a portable runtime dependency",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "declarative-ui",
+        "state-driven-view"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 33,
+      "id": "jetpack-compose",
+      "name": "Jetpack Compose",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_framework",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "platform UI artifact boundary",
+      "pytyliki_role": "Android UI toolchain only; not a native-core dependency",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "declarative-ui",
+        "state-driven-ui"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 34,
+      "id": "flutter-dart",
+      "name": "Flutter (Dart)",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_framework",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "cross-platform UI artifact boundary",
+      "pytyliki_role": "UI application boundary; no Dart runtime in native core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "cross-platform-ui",
+        "rendering",
+        "widget-tree"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 35,
+      "id": "react-jsx",
+      "name": "React (JSX)",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_framework",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "web/editor UI artifact boundary",
+      "pytyliki_role": "UI host only; never part of the native processor core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "component-ui",
+        "declarative-view",
+        "web-ui"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 36,
+      "id": "svelte",
+      "name": "Svelte",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_framework",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "compiled UI artifact boundary",
+      "pytyliki_role": "UI host only; compile separately",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "compiled-ui",
+        "reactivity",
+        "web-ui"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 37,
+      "id": "vue",
+      "name": "Vue",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_framework",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "web/editor UI artifact boundary",
+      "pytyliki_role": "UI host only; compile separately",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "component-ui",
+        "reactivity",
+        "web-ui"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 38,
+      "id": "angular",
+      "name": "Angular",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_framework",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "web/editor UI artifact boundary",
+      "pytyliki_role": "UI host only; compile separately",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "component-ui",
+        "dependency-injection",
+        "web-ui"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 39,
+      "id": "blazor",
+      "name": "Blazor",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_framework",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "platform UI artifact boundary",
+      "pytyliki_role": "UI host only; no framework runtime in native core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "dotnet-ui",
+        "component-ui"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 40,
+      "id": "imgui",
+      "name": "ImGui",
+      "domain": "ui_visuals",
+      "technology_kind": "ui_library",
+      "integration_mode": "native_ui_bridge",
+      "reaper_role": "native tooling UI boundary",
+      "pytyliki_role": "optional C/C++ host UI bridge; not application policy",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "immediate-mode-ui",
+        "tooling-ui"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 41,
+      "id": "python",
+      "name": "Python",
+      "domain": "scripting_automation",
+      "technology_kind": "legacy_tooling_runtime",
+      "integration_mode": "offline_tooling_only",
+      "reaper_role": "migration/bootstrap tools only; no new Reaper runtime dependency",
+      "pytyliki_role": "not permitted as a new Pytyliki runtime or test runner",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "legacy-migration",
+        "offline-analysis"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 42,
+      "id": "lua",
+      "name": "Lua",
+      "domain": "scripting_automation",
+      "technology_kind": "embedded_scripting_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "optional explicit script-host adapter",
+      "pytyliki_role": "not embedded in the native core by default",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "embedded-scripting",
+        "small-runtime"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 43,
+      "id": "javascript",
+      "name": "JavaScript",
+      "domain": "scripting_automation",
+      "technology_kind": "programming_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "UI/tooling boundary only",
+      "pytyliki_role": "no native-core runtime; explicit host process only",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "event-loop",
+        "ui-tooling",
+        "automation"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 44,
+      "id": "typescript",
+      "name": "TypeScript",
+      "domain": "scripting_automation",
+      "technology_kind": "programming_language",
+      "integration_mode": "ui_artifact",
+      "reaper_role": "typed UI/tooling build boundary",
+      "pytyliki_role": "compile-time UI/tooling only; no native-core runtime",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "static-checking",
+        "ui-tooling",
+        "automation"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 45,
+      "id": "ruby",
+      "name": "Ruby",
+      "domain": "scripting_automation",
+      "technology_kind": "programming_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "optional external automation boundary",
+      "pytyliki_role": "explicit process adapter only",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "automation",
+        "text-processing"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 46,
+      "id": "perl",
+      "name": "Perl",
+      "domain": "scripting_automation",
+      "technology_kind": "programming_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "optional external text-tool boundary",
+      "pytyliki_role": "explicit process adapter only",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "text-processing",
+        "batch-automation"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 47,
+      "id": "bash",
+      "name": "Bash",
+      "domain": "scripting_automation",
+      "technology_kind": "shell_language",
+      "integration_mode": "explicit_build_step",
+      "reaper_role": "CI/build orchestration only",
+      "pytyliki_role": "no shell dispatch from the native core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "build-orchestration",
+        "text-pipeline"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 48,
+      "id": "powershell",
+      "name": "PowerShell",
+      "domain": "scripting_automation",
+      "technology_kind": "shell_language",
+      "integration_mode": "explicit_build_step",
+      "reaper_role": "Windows build/administration boundary",
+      "pytyliki_role": "no shell dispatch from the native core",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "windows-automation",
+        "build-orchestration"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 49,
+      "id": "tcl",
+      "name": "Tcl",
+      "domain": "scripting_automation",
+      "technology_kind": "scripting_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "optional external automation boundary",
+      "pytyliki_role": "explicit process adapter only",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "embedded-scripting",
+        "automation"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 50,
+      "id": "groovy",
+      "name": "Groovy",
+      "domain": "scripting_automation",
+      "technology_kind": "scripting_language",
+      "integration_mode": "isolated_host",
+      "reaper_role": "optional build-service boundary",
+      "pytyliki_role": "external build host only; no native-core runtime",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "jvm-automation",
+        "build-scripting"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 51,
+      "id": "sql",
+      "name": "SQL",
+      "domain": "specialized",
+      "technology_kind": "query_language",
+      "integration_mode": "bounded_query",
+      "reaper_role": "bound local-storage query adapter",
+      "pytyliki_role": "read-only default; parameterized queries and row/time limits",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "relational-query",
+        "transactions",
+        "schema"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 52,
+      "id": "graphql",
+      "name": "GraphQL",
+      "domain": "specialized",
+      "technology_kind": "api_query_language",
+      "integration_mode": "explicit_network_query",
+      "reaper_role": "typed API query adapter",
+      "pytyliki_role": "network capability required; endpoint allowlist and response limits",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "api-query",
+        "typed-selection",
+        "schema-introspection"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 53,
+      "id": "regex",
+      "name": "Regex",
+      "domain": "specialized",
+      "technology_kind": "pattern_language",
+      "integration_mode": "bounded_pattern_match",
+      "reaper_role": "bounded text-pattern adapter",
+      "pytyliki_role": "linear-time engine preferred; input and step budget required",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "pattern-matching",
+        "text-validation"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 54,
+      "id": "make",
+      "name": "Make",
+      "domain": "specialized",
+      "technology_kind": "build_system",
+      "integration_mode": "explicit_build_step",
+      "reaper_role": "build graph metadata adapter",
+      "pytyliki_role": "build-time only; explicit argv and working-directory policy",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "build-graph",
+        "incremental-build"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    },
+    {
+      "index": 55,
+      "id": "cmake",
+      "name": "CMake",
+      "domain": "specialized",
+      "technology_kind": "build_system",
+      "integration_mode": "explicit_build_step",
+      "reaper_role": "build graph and target metadata adapter",
+      "pytyliki_role": "build-time only; never invoked by application runtime",
+      "status": "catalogued",
+      "execution": "disabled",
+      "enabled_by_default": false,
+      "capabilities": [
+        "build-graph",
+        "target-generation",
+        "toolchain-config"
+      ],
+      "security": {
+        "filesystem": "denied-by-default",
+        "network": "denied-by-default",
+        "process_spawn": "denied-by-default",
+        "hardware": "denied-by-default",
+        "realtime_eligible": false,
+        "automatic_install": false
+      }
+    }
+  ]
+}

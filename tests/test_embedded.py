@@ -84,7 +84,24 @@ class MemoryBudgetTests(unittest.TestCase):
         profile = get_profile("avr-atmega328p")
         report = memory_budget(profile, {".text": profile.flash.size + 1})
         self.assertFalse(report["flash_ok"])
+        self.assertEqual(report["flash_headroom"], -1)
         self.assertTrue(report["flash_percent"] > 100)
+
+    def test_negative_section_size_is_rejected(self) -> None:
+        with self.assertRaisesRegex(EmbeddedError, "non-negative integer"):
+            memory_budget(get_profile("cortex-m4-reference"), {".text": -1})
+
+    def test_boolean_section_size_is_rejected(self) -> None:
+        with self.assertRaisesRegex(EmbeddedError, "non-negative integer"):
+            memory_budget(get_profile("cortex-m4-reference"), {".text": True})
+
+    def test_non_integer_section_size_is_rejected(self) -> None:
+        with self.assertRaisesRegex(EmbeddedError, "non-negative integer"):
+            memory_budget(get_profile("cortex-m4-reference"), {".text": "1024"})
+
+    def test_non_mapping_sections_are_rejected(self) -> None:
+        with self.assertRaisesRegex(EmbeddedError, "mapping"):
+            memory_budget(get_profile("cortex-m4-reference"), [])
 
 
 class ToolchainDiagnosticsTests(unittest.TestCase):

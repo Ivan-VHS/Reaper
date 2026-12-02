@@ -2,7 +2,8 @@
 
 | Component | Current scope | Status |
 |---|---|---|
-| Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |
+| Semantic Core v1 | normative semantic baseline, versioned machine contract and initial conformance seed | available as specification; Typed AST / cross-backend IR contracts pending |
+| Python runtime | lexer, parser, interpreter, CLI, REPL, modules | broad compatibility implementation; temporary oracle, not normative authority |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
@@ -19,4 +20,4 @@
 | Pytyliki | optional C ABI metric calls | explicit trusted path |
 | Registries | 813 proposals; canonical API contract registry; canonical symbolic-token catalogue | specification, not completion |
 
-Python remains the compatibility reference. Native C17 is not yet a full interpreter or general machine-code backend. The MMIO API is a checked adapter contract, not a complete hardware runtime. The systems-language migration and maturity gates are documented in [HARDWARE_LANGUAGE.md](HARDWARE_LANGUAGE.md).
+The Semantic Core specification is normative. Python is a temporary executable compatibility oracle. Native C17 is not yet a full interpreter or general machine-code backend. The initial conformance corpus is a seed suite, not proof of complete parity. The MMIO API is a checked adapter contract, not a complete hardware runtime. The systems-language migration and maturity gates are documented in [HARDWARE_LANGUAGE.md](HARDWARE_LANGUAGE.md).
