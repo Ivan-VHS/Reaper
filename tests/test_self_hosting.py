@@ -29,5 +29,8 @@ class SelfHostingBootstrapTests(unittest.TestCase):
         self._run_selfhost_program("selfhost/compiler_core.rpr", "SELFHOST_COMPILER_CORE_OK")
 
 
+    def test_reaper_written_robotics_core_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("stdlib/robotics_core.rpr", "ROBOTICS_CORE_OK")
+
 if __name__ == "__main__":
     unittest.main()
