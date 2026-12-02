@@ -20,7 +20,7 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Architecture](ARCHITECTURE.md)
 - [Unified language architecture](REAPER_UNIFIED_ARCHITECTURE.md)
 - [Hardware language track](HARDWARE_LANGUAGE.md)
-- [DuckOS system-services policy example](../examples/system_services_policy.rpr) — capability mapping and bounded request validation for proposed operations 111–130; policy reference, not a syscall implementation.
+- [System runtime contracts 111–130](SYSTEM_RUNTIME.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 - [Studio and IDE](REAPER_IDE.md)
 

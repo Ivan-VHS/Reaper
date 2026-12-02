@@ -20,7 +20,8 @@ This hub groups related specifications and implementation references. The linked
 - [DIVISION DECOMPOSITION ENGINE](../DIVISION_DECOMPOSITION_ENGINE.md)
 - [DIVISION ENGINE](../DIVISION_ENGINE.md)
 - [NATIVE CAPABILITY SUITE](../NATIVE_CAPABILITY_SUITE.md)
-- [REAPER FEATURE PROPOSAL ATLAS — STAGE 0.2](../REAPER_FEATURE_PROPOSAL_ATLAS_STAGE_0_2.md)
+- [SYSTEM RUNTIME](../SYSTEM_RUNTIME.md) — service, hardware, AI, isolation, virtualization, package and cross-target contracts for operations 111–130.
+- [REAPER 813 FEATURE ARCHITECTURE](../REAPER_813_FEATURE_ARCHITECTURE.md)
 - [REAPER UNIFIED ARCHITECTURE](../REAPER_UNIFIED_ARCHITECTURE.md)
 - [TRANSACTIONAL RUNTIME](../TRANSACTIONAL_RUNTIME.md)
 - [SYSTEM FUNCTIONS](../SYSTEM_FUNCTIONS.md) — bounded Reaper runtime APIs, revision guards, local telemetry and rollback preflight.
