@@ -18,7 +18,7 @@ Execution Trace is a source-mapped evidence stream for the Reaper toolchain. It 
 
 ## API
 
-\`reaper_execution_trace_init\`, \`reaper_execution_trace_append\` and \`reaper_execution_trace_read\` are declared in \`include/reaper/execution_trace.h\`. The module is independently linkable as \`reaper_execution_trace\` and is also part of the \`reaper_core\` public link surface.
+`reaper_execution_trace_init`, `reaper_execution_trace_append` and `reaper_execution_trace_read` are declared in `include/reaper/execution_trace.h`. The module is independently linkable as `reaper_execution_trace` and is also part of the `reaper_core` public link surface.
 
 ## Current boundary
 
@@ -26,4 +26,4 @@ The data structure and native tests are complete. The frontend, VM, LSP and C17 
 
 ## Verification
 
-\`native-execution-trace\` tests monotonic sequence assignment, indexed readback, full-capacity behavior, relative-path traversal rejection, symbol validation and source-coordinate requirements.
+`native-execution-trace` tests monotonic sequence assignment, indexed readback, full-capacity behavior, relative-path traversal rejection, symbol validation and source-coordinate requirements.
