@@ -277,6 +277,81 @@ static void strict_json_grammar_test(void)
     }
 }
 
+static void dictionary_resolution_test(void)
+{
+    ReaperHarwDictionary dictionary;
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    reaper_harw_dictionary_init(&dictionary);
+    assert(reaper_harw_dictionary_advance_epoch(&dictionary, 3u, &error));
+    assert(reaper_harw_dictionary_add(
+        &dictionary, 17u, "device", 6u, &error));
+    assert(reaper_harw_dictionary_add(
+        &dictionary, 18u, "sensor", 6u, &error));
+
+    static const char source[] = "{$17:$18}";
+    assert(parse_value(source, &value, &error));
+    assert(reaper_harw_value_resolve_dictionary(
+        &value, &dictionary, 3u, &error));
+    const ReaperHarwValueNode *field =
+        &value.nodes[value.nodes[value.root].first_child];
+    assert(strcmp(field->key, "device") == 0);
+    assert(field->key_is_dictionary_ref == 0);
+    assert(field->kind == REAPER_HARW_VALUE_STRING);
+    assert(strcmp(field->text, "sensor") == 0);
+
+    FILE *harw = tmpfile();
+    FILE *json = tmpfile();
+    assert(harw != NULL && json != NULL);
+    assert(reaper_harw_value_write_harw(&value, harw));
+    assert(reaper_harw_value_write_json(&value, json));
+    char *harw_text = read_stream(harw);
+    char *json_text = read_stream(json);
+    assert(strcmp(harw_text, "{device:\"sensor\"}\n") == 0);
+    assert(strcmp(json_text, "{\"device\":\"sensor\"}\n") == 0);
+    free(harw_text);
+    free(json_text);
+    fclose(harw);
+    fclose(json);
+    reaper_harw_value_free(&value);
+
+    assert(parse_value(source, &value, &error));
+    assert(!reaper_harw_value_resolve_dictionary(
+        &value, &dictionary, 2u, &error));
+    field = &value.nodes[value.nodes[value.root].first_child];
+    assert(field->key_is_dictionary_ref != 0);
+    assert(field->kind == REAPER_HARW_VALUE_DICTIONARY_REF);
+    reaper_harw_value_free(&value);
+
+    static const char unresolved[] = "{known:$19,other:$18}";
+    assert(parse_value(unresolved, &value, &error));
+    assert(!reaper_harw_value_resolve_dictionary(
+        &value, &dictionary, 3u, &error));
+    uint32_t child = value.nodes[value.root].first_child;
+    assert(value.nodes[child].kind == REAPER_HARW_VALUE_DICTIONARY_REF);
+    child = value.nodes[child].next_sibling;
+    assert(value.nodes[child].kind == REAPER_HARW_VALUE_DICTIONARY_REF);
+    reaper_harw_value_free(&value);
+
+    assert(reaper_harw_dictionary_add(
+        &dictionary, 19u, "name", 4u, &error));
+    static const char collision[] = "{name:1,$19:2}";
+    assert(parse_value(collision, &value, &error));
+    assert(!reaper_harw_value_resolve_dictionary(
+        &value, &dictionary, 3u, &error));
+    child = value.nodes[value.root].first_child;
+    assert(value.nodes[child].key_is_dictionary_ref == 0);
+    child = value.nodes[child].next_sibling;
+    assert(value.nodes[child].key_is_dictionary_ref != 0);
+    reaper_harw_value_free(&value);
+
+    assert(!reaper_harw_dictionary_add(
+        &dictionary, 17u, "redefined", 9u, &error));
+    assert(!reaper_harw_dictionary_advance_epoch(
+        &dictionary, 2u, &error));
+    reaper_harw_dictionary_free(&dictionary);
+}
+
 int main(void)
 {
     json_base_value_test();
@@ -288,6 +363,7 @@ int main(void)
     comments_and_bare_keys_test();
     resource_and_utf8_limits_test();
     strict_json_grammar_test();
-    puts("native HARW value tests: 9 groups passed");
+    dictionary_resolution_test();
+    puts("native HARW value tests: 10 groups passed");
     return 0;
 }
