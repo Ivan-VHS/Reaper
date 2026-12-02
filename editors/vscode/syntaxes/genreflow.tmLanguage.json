@@ -1,0 +1,107 @@
+{
+  "scopeName": "source.genreflow",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#units"
+    },
+    {
+      "include": "#roles"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.genreflow",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.genreflow",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.genreflow",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.genreflow",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.genreflow",
+          "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.genreflow",
+          "match": "\\b(genre|composition|using|section|bars|blend|inherits|override|constraint|invariant|requires|forbid|require|assert|when|otherwise|flow|stream|role|pattern|seed|key|mode|tempo|swing|meter|grid|density|energy|tension|variance|groove|humanize|texture|atmosphere|timbre|dynamics|harmony|voicing|avoid_intervals|duck_against|envelope|filter|modulated|transition|every|fill_every|import|as|export|true|false|and|or|not)\\b"
+        }
+      ]
+    },
+    "units": {
+      "patterns": [
+        {
+          "name": "keyword.other.unit.genreflow",
+          "match": "\\b(bpm|bars?|beats?|steps?|ms|hz|khz|seconds?|samples?|lufs|dbtp|ppq)\\b"
+        }
+      ]
+    },
+    "roles": {
+      "patterns": [
+        {
+          "name": "support.type.role.genreflow",
+          "match": "\\b(kick|snare|hat|bass|sub|sample|lead|pad|pulse|backbeat|clap|ostinato|arp|riff|texture|fx|transient|choir|orchestra)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.genreflow",
+          "match": "\\b(major|minor|ionian|dorian|phrygian|lydian|mixolydian|aeolian|locrian|strict_16th|free_flow|triplet|quintuplet)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.genreflow",
+          "match": "(\\.\\.|->|=>|:=|==|!=|<=|>=|[+*/%=<>!-])"
+        }
+      ]
+    }
+  }
+}

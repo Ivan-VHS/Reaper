@@ -12,13 +12,17 @@
 **Little dictionary:** syntax = writing rules; highlighting = helpful colours; compiler = a separate checking tool.
 
 
-This directory contains syntax-only VS Code language support for `.most` and `.rpr` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax coloring.
+This directory contains syntax-only VS Code language support for `.most`, `.rpr` and `.gen` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax coloring. GENREFLOW uses its own `genreflow` language id, `.gen` extension and genre-aware TextMate grammar; the existing Reaper/MOST registration continues to own `.rpr`.
 
 [Main Reaper README](../../README.md) · [IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md)
 
 **Scope:** syntax-only editor presentation for `.rpr` and `.most` files. This folder registers the languages and provides bracket matching, comments, strings, indentation and TextMate syntax coloring. It does not ship a parser or runtime.
 
-This folder contains the syntax-only VS Code language package for .rpr and .most files: language registration, bracket matching, comments, strings, indentation and TextMate syntax coloring.
+## GENREFLOW source support
+
+The GENREFLOW contribution highlights genre declarations, composition sections, timing and acoustic units, musical roles, mode names, seeds and flow operators. It is editor presentation only. The C17 bootstrap compiler and Reaper domain contract live under `domains/genreflow/`; this grammar does not claim semantic completion, live diagnostics or MIDI generation inside VS Code.
+
+## Related language services
 
 Open this folder as an extension-development folder in VS Code. Review the checked-in `package.json` and grammar configuration before packaging. No Marketplace publication is claimed.
 

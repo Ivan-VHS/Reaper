@@ -34,6 +34,10 @@ Both services use Content-Length framed JSON-RPC over stdin/stdout. Stdout is re
 | Native C17 language service | Planned | Python remains the compatibility reference |
 | Coverage, profiler UI, test explorer, integrated Git UI | Planned | Requires stable data contracts |
 
+## GENREFLOW editor integration
+
+The VS Code extension under `editors/vscode/` registers `.gen` with the distinct `genreflow` language id and a dedicated TextMate grammar. It highlights genre/composition declarations, timing units, musical roles, mode names, seeds and stream operators. The existing Reaper/MOST contribution retains `.rpr` and `.most`; no extension ownership is changed. This first integration is syntax-only: the current Reaper LSP/DAP services remain Reaper-language services and do not yet provide GENREFLOW-aware semantic completion, diagnostics, navigation or debugging.
+
 ## Reaper Studio editor integration
 
 The Windows Studio editor also reuses the canonical `LanguageService` directly:
