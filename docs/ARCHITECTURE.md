@@ -1,5 +1,10 @@
 # Architecture
 
+## Native build decomposition
+
+The C17 build now separates eight focused static libraries (division, locale tags, capability suite, hardware descriptors, system features, evolution, lineage, architecture registry and snapshot audit). The remaining compiler stages are built as four OBJECT groups: frontend, IR, language services and command-palette architecture services. Focused native tests link to the owning static target or object group; CLI and FFI consumers retain the `reaper_core` aggregate. See [Native source decomposition v2](SOURCE_DECOMPOSITION_V1.md) for the exact ownership map and migration gates.
+
+
 | Layer | Responsibility |
 |---|---|
 | CLI / Studio | source input, run/check/debug, reports |
