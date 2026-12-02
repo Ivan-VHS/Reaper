@@ -1,0 +1,130 @@
+{
+  "schema": "reaper.rupture-type-families.v1",
+  "profile_id": "reaper-rupture",
+  "status": "specified",
+  "width_policy": {
+    "max_decimal_digits": 7,
+    "max_candidate_width_bits": 1048576,
+    "no_truncation": true,
+    "no_nearest_width_coercion": true
+  },
+  "families": [
+    {
+      "id": "signed-integer",
+      "prefix": "i",
+      "width_unit": "bits",
+      "required_descriptor": "integer-layout"
+    },
+    {
+      "id": "unsigned-integer",
+      "prefix": "u",
+      "width_unit": "bits",
+      "required_descriptor": "integer-layout"
+    },
+    {
+      "id": "floating-point",
+      "prefix": "f",
+      "width_unit": "candidate-storage-bits",
+      "required_descriptor": "floating-format"
+    },
+    {
+      "id": "fixed-point",
+      "prefix": "q",
+      "width_unit": "candidate-storage-bits",
+      "required_descriptor": "fixed-point-format"
+    },
+    {
+      "id": "character-storage",
+      "prefix": "char",
+      "width_unit": "candidate-storage-bits",
+      "required_descriptor": "character-encoding"
+    },
+    {
+      "id": "pointer-sized",
+      "prefixes": [
+        "isize",
+        "usize"
+      ],
+      "width_unit": "target-pointer-width",
+      "required_descriptor": "target-layout"
+    }
+  ],
+  "existing_core_types": [
+    "i8",
+    "i16",
+    "i32",
+    "i64",
+    "i128",
+    "u8",
+    "u16",
+    "u32",
+    "u64",
+    "u128",
+    "f32",
+    "f64",
+    "isize",
+    "usize"
+  ],
+  "symbolic_candidates": [
+    {
+      "name": "q9",
+      "family": "fixed-point",
+      "status": "descriptor-required"
+    },
+    {
+      "name": "f166",
+      "family": "floating-point",
+      "status": "format-descriptor-required"
+    },
+    {
+      "name": "i888",
+      "family": "signed-integer",
+      "status": "layout-descriptor-required"
+    },
+    {
+      "name": "u8888",
+      "family": "unsigned-integer",
+      "status": "layout-descriptor-required"
+    },
+    {
+      "name": "f64444",
+      "family": "floating-point",
+      "status": "format-descriptor-required"
+    },
+    {
+      "name": "i646464",
+      "family": "signed-integer",
+      "status": "width-limit-exceeded"
+    },
+    {
+      "name": "u3232323",
+      "family": "unsigned-integer",
+      "status": "width-limit-exceeded"
+    },
+    {
+      "name": "f256256",
+      "family": "floating-point",
+      "status": "format-descriptor-required"
+    },
+    {
+      "name": "i512512512",
+      "family": "signed-integer",
+      "status": "width-limit-exceeded"
+    },
+    {
+      "name": "u1024102410241024",
+      "family": "unsigned-integer",
+      "status": "width-text-limit-exceeded"
+    },
+    {
+      "name": "char16161616",
+      "family": "character-storage",
+      "status": "width-limit-exceeded"
+    },
+    {
+      "name": "char32323232323232323232",
+      "family": "character-storage",
+      "status": "width-text-limit-exceeded"
+    }
+  ]
+}
