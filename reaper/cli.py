@@ -53,46 +53,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
-    if arguments and arguments[0] == "--explain":
-        if len(arguments) != 2:
-            print("Usage: python -m reaper --explain RPR-E0013", file=sys.stderr)
-            return 2
-        definition = explain_diagnostic(arguments[1])
-        if definition is None:
-            print(f"reaper: unknown diagnostic code: {arguments[1]}", file=sys.stderr)
-            return 2
-        print(f"{definition['code']}  {definition['title']}")
-        print(f"Severity: {definition['severity']}\n")
-        print(f"What happened\n  {definition['summary']}\n")
-        print(f"Typical causes\n  {definition['causes']}\n")
-        print(f"How to fix it\n  {definition['help']}")
-        return 0
-    if arguments and arguments[0] == "jora":
-        from .jora import main as jora_main
-        return jora_main(arguments[1:])
-    if arguments and arguments[0] == "lsp":
-        from .lsp import serve as lsp_serve
-        return lsp_serve()
-    if arguments and arguments[0] == "dap":
-        from .dap import serve as dap_serve
-        return dap_serve()
-    if arguments and arguments[0] == "typecheck":
-        from .typecheck import main as typecheck_main
-        return typecheck_main(arguments[1:])
-    if arguments and arguments[0] == "embedded":
-        from .embedded import main as embedded_main
-        return embedded_main(arguments[1:])
     if arguments and arguments[0] == "polyglot":
         from .polyglot import main as polyglot_main
         return polyglot_main(arguments[1:])
-    if arguments and arguments[0] == "budget":
-        from .budget import main as budget_main
-        return budget_main(arguments[1:])
-    if arguments and arguments[0] == "polyglot-code":
-        from .polyglot_code import main as polyglot_code_main
-        return polyglot_code_main(arguments[1:])
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(arguments)
     if args.repl:
         if args.source or args.check or args.evolve:
             parser.error("--repl cannot be combined with a source, --check or --evolve")
