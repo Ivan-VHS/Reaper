@@ -58,6 +58,8 @@ The truthiness and display rules are part of the runtime contract and must be co
 
 ## 5. Values, operators and failures
 
+For the bounded uncertainty slice, see [Probabilistic Computation Semantics v1](PROBABILISTIC_COMPUTATION_SEMANTICS_V1.md). Its interval library is additive to the scalar core; it does not change scalar semantics or imply probability-distribution execution.
+
 The current core value model includes integers, finite floating-point numbers, booleans, text, lists and `nothing`. Booleans are not numbers. Arithmetic operators require numeric operands; ordering comparisons (`<`, `<=`, `>`, `>=`) accept compatible numeric pairs or text pairs; equality uses same-runtime-type equality (with recursive list and map comparison); `++` joins text values. Unsupported operand combinations fail rather than silently coercing values.
 
 Integer floor division and modulo follow the language's floor-based sign convention. For example, `-7 // 3` evaluates to `-3` and `-7 % 3` evaluates to `2`. Integer width and overflow are **not yet standardized across implementations**: the current tree-walk runtime uses arbitrary-precision host integers, while native AOT is limited to checked signed 64-bit integers. Programs outside the native i64 range are therefore not a cross-backend conformance case yet; the language must choose and test one rule before native integer parity can be claimed. Division by zero, invalid arithmetic, non-finite floating-point results, invalid indexes, unknown names, immutable reassignment and quota violations fail explicitly.
