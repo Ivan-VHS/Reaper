@@ -213,6 +213,50 @@ static void test_program(void)
     reaper_tokens_free(&tokens);
 }
 
+static void test_token_byte_spans(void)
+{
+    const char *source = "модуль x\nemit \"ok\"";
+    const size_t source_length = strlen(source);
+    const size_t emit_offset = strlen("модуль x\n");
+    const size_t string_offset = emit_offset + strlen("emit ");
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+    int found_module = 0;
+    int found_emit = 0;
+    int found_string = 0;
+
+    assert(reaper_lex(source, &tokens, &error));
+    for (size_t index = 0; index < tokens.length; ++index) {
+        const ReaperToken *token = &tokens.items[index];
+        assert(token->start_offset <= token->end_offset);
+        assert(token->end_offset <= source_length);
+        if (token->kind != REAPER_TOK_EOF) {
+            assert(token->start_offset < token->end_offset);
+        }
+
+        if (strcmp(token->text, "модуль") == 0) {
+            assert(token->start_offset == 0u);
+            assert(token->end_offset == strlen("модуль"));
+            found_module = 1;
+        } else if (strcmp(token->text, "emit") == 0) {
+            assert(token->start_offset == emit_offset);
+            assert(token->end_offset == emit_offset + strlen("emit"));
+            found_emit = 1;
+        } else if (token->kind == REAPER_TOK_STRING &&
+                   strcmp(token->text, "ok") == 0) {
+            assert(token->start_offset == string_offset);
+            assert(token->end_offset == string_offset + strlen("\"ok\""));
+            found_string = 1;
+        } else if (token->kind == REAPER_TOK_EOF) {
+            assert(token->start_offset == source_length);
+            assert(token->end_offset == source_length);
+        }
+    }
+
+    assert(found_module && found_emit && found_string);
+    reaper_tokens_free(&tokens);
+}
+
 static void test_escape(void)
 {
     ReaperTokenArray tokens = {0};
@@ -517,6 +561,7 @@ int main(void)
 {
     test_nested_brackets_precede_catalogue_operators();
     test_program();
+    test_token_byte_spans();
     test_escape();
     test_bad_escape();
     test_unterminated();
