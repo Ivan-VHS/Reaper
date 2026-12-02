@@ -31,6 +31,7 @@ This hub groups related specifications and implementation references. The linked
 - [QCS FRONTEND](../QCS_FRONTEND.md)
 - [REAPER FRAMEWORK FEDERATION V1](../REAPER_FRAMEWORK_FEDERATION_V1.md) — Reaper-native module helpers, stable framework keys and cross-language host callback ABI.
 - [REAPER PARSER M1](../REAPER_PARSER_M1.md)
+- [REAPER PATTERN SYSTEM V1](../REAPER_PATTERN_SYSTEM_V1.md)
 - [RUNTIME PLATFORM](../RUNTIME_PLATFORM.md)
 - [SELF HOSTING BOOTSTRAP](../SELF_HOSTING_BOOTSTRAP.md)
 - [TYPED STRUCTURES AND PLATFORMS V1](../TYPED_STRUCTURES_AND_PLATFORMS_V1.md)

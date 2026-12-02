@@ -9,16 +9,15 @@ Reaper is one language with one semantic core. The canonical source extension is
 
 | Syntax | Meaning |
 |---|---|
-| `craft name(args) { ... }` | Function |
-| `make name := value` | Immutable binding |
-| `vary name := value` | Mutable binding |
-| `change name := value` | Reassignment |
-| `yield value` | Function result |
-| `emit value` | Explicit output |
-| `when condition { ... } otherwise { ... }` | Conditional |
-| `each item in values { ... }` | Iteration |
-| `loop while condition { ... }` | Bounded loop |
-| `value :: operation(args)` | Pass value as the first argument |
+| `craft name(args) { ... }` | function |
+| `make name := value` | immutable binding |
+| `vary name := value` | mutable binding |
+| `change name := value` | reassignment |
+| `yield value` | function result |
+| `emit value` | explicit console output |
+| `value :: op(args)` | pass value as first argument |
+| `[a,b] :: map(fn)` | collection flow |
+| `subject :: full_match_text(pattern)` | proposed bounded RPS full-text match; design only |
 
 ```reaper
 craft double(x) {
@@ -29,11 +28,7 @@ make total := [1, 2, 3] :: map(double) :: sum()
 emit "total = " ++ text(total)
 ```
 
-## Expressive syntax contract
-
-Reaper favors concise composition without hidden semantics. The current `::` first-argument flow form remains the canonical pipeline operator; reusable patterns belong in named `craft` functions and standard-library combinators. Localized keyword aliases are explicit exact mappings, not fuzzy spelling rules. Every new syntax form must be specified and tested across the canonical frontend, runtime/VM, diagnostics and editor services before it is described as available. See [Expressive Precision: Syntax Design Rules v1](docs/EXPRESSIVE_PRECISION_SYNTAX_V1.md).
-
-Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md).\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
+Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md). The [Reaper Pattern System v1](docs/REAPER_PATTERN_SYSTEM_V1.md) specifies SNOBOL-inspired pattern values, transactional captures, scanning, text replacement and bounded tables; it is a design proposal, not a current runtime feature.\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
 
 From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`, `**`. Exponentiation is right-associative; the other binary operators are left-associative. The word forms `and` and `or` are canonical.
 
