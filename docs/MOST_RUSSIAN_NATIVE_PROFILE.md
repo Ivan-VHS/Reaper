@@ -1,13 +1,11 @@
-# МОСТ — Russian-native profile
+# MOST - historical Russian source profile
 
-МОСТ is exact lexical aliasing over Reaper, not a second language.
+**Status:** deprecated archive  
+**Canonical language:** Reaper (.rpr)  
+**Active source spelling:** lower-case English ASCII keywords and ASCII identifiers
 
-| Item | Count | State |
-|---|---:|---|
-| Total aliases | 54 | exact mapping |
-| Executable in reference subset | 21 | runtime |
-| Reserved for future grammar | 33 | lexer only |
-| Parser/AST/runtime | 1 | canonical Reaper implementation |
-| Morphology/synonym inference | 0 | unsupported |
+This document preserves the former Russian alias vocabulary for migration and historical reference. It is not an active language profile and no current lexer, parser, formatter, IDE or runtime accepts Russian aliases as source syntax.
 
-Aliases normalize before parsing. No grammar fork, morphology engine or semantic resolver is permitted.
+The current source profile is keyboard-first and uses identifiers matching [A-Za-z_][A-Za-z0-9_]*. UTF-8 remains valid in comments, quoted strings, documentation and localized UI labels.
+
+The archived alias catalogue remains in most_keyword_aliases.json. Its mappings do not grant grammar, runtime or backend support.

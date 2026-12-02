@@ -1,121 +1,84 @@
 #!/usr/bin/env python3
-"""Validate that the МОСТ alias manifest matches Python and C17 lexers."""
+"""Validate the deprecated MOST alias archive and active ASCII-only Reaper input."""
 
 from __future__ import annotations
 
 import json
-import re
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from reaper.lexer import KEYWORD_ALIASES, KEYWORDS  # noqa: E402
-
-
-def _initializer_body(source: str, declaration: str) -> str | None:
-    """Return a C initializer body while allowing ordinary source formatting."""
-    match = re.search(
-        declaration + r"\s*=\s*\{(?P<body>.*?)\}\s*;",
-        source,
-        flags=re.DOTALL,
-    )
-    return match.group("body") if match is not None else None
 
 
 def validate(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
-    manifest_path = root / "language" / "most_keyword_aliases.json"
-    profile_path = root / "language" / "most_russian_native_profile.json"
-    c_path = root / "src" / "lexer.c"
-
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        profile = json.loads(profile_path.read_text(encoding="utf-8"))
-        c_source = c_path.read_text(encoding="utf-8")
+        manifest = json.loads((root / "language/most_keyword_aliases.json").read_text(encoding="utf-8"))
+        profile = json.loads((root / "language/most_russian_native_profile.json").read_text(encoding="utf-8"))
+        features = json.loads((root / "language/features.json").read_text(encoding="utf-8"))
+        lexer_source = (root / "reaper/lexer.py").read_text(encoding="utf-8")
+        service_source = (root / "reaper/language_service.py").read_text(encoding="utf-8")
+        c_source = (root / "src/lexer.c").read_text(encoding="utf-8")
     except (OSError, json.JSONDecodeError) as exc:
-        return [f"cannot load МОСТ contract: {exc}"]
+        return [f"cannot load MOST archive or active language sources: {exc}"]
 
     entries = manifest.get("aliases")
-    if not isinstance(entries, list):
-        return ["manifest.aliases must be a list"]
-
-    expected = {entry["source"]: entry["canonical"] for entry in entries}
-    if len(expected) != len(entries):
-        errors.append("manifest contains duplicate source spellings")
-    if expected != KEYWORD_ALIASES:
-        errors.append("Python KEYWORD_ALIASES differs from the JSON manifest")
-
-    runtime_canonical = {
-        entry["canonical"] for entry in entries if entry.get("support") == "runtime"
-    }
-    reserved_canonical = {
-        entry["canonical"] for entry in entries if entry.get("support") == "lexical_reserved"
-    }
-    if not runtime_canonical.issubset(KEYWORDS):
-        errors.append("runtime aliases must map to existing Python parser keywords")
-    if runtime_canonical | reserved_canonical != set(expected.values()):
-        errors.append("manifest support classes do not cover all canonical aliases")
-
-    alias_declaration = (
-        r"static\s+const\s+ReaperKeywordAlias\s+russian_aliases\s*\[\s*\]"
-    )
-    alias_body = _initializer_body(c_source, alias_declaration)
-    if alias_body is None:
-        errors.append("C17 alias table is missing")
-    else:
-        alias_pairs = re.findall(
-            r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}',
-            alias_body,
-        )
-        native_aliases = dict(alias_pairs)
-        if len(native_aliases) != len(alias_pairs):
-            errors.append("C17 alias table contains duplicate source spellings")
-        if native_aliases != expected:
-            errors.append("C17 russian_aliases differs from the JSON manifest")
-
-    keyword_declaration = (
-        r"static\s+const\s+char\s*\*\s*const\s+keywords\s*\[\s*\]"
-    )
-    keyword_body = _initializer_body(c_source, keyword_declaration)
-    if keyword_body is None:
-        errors.append("C17 keyword table is missing")
-    else:
-        native_keywords = set(re.findall(r'"([^"]+)"', keyword_body))
-        if not set(expected).issubset(native_keywords):
-            errors.append("one or more Russian aliases are absent from C17 keywords")
-        if not set(expected.values()).issubset(native_keywords):
-            errors.append("one or more canonical keywords are absent from C17 keywords")
-
     if manifest.get("schema") != "most-keyword-aliases/v1":
-        errors.append("unsupported alias manifest schema")
-    if len(entries) != 54:
-        errors.append(f"expected 54 aliases, found {len(entries)}")
-    if sum(entry.get("support") == "runtime" for entry in entries) != 21:
-        errors.append("expected exactly 21 runtime-supported aliases")
-    if sum(entry.get("support") == "lexical_reserved" for entry in entries) != 33:
-        errors.append("expected exactly 33 lexically reserved aliases")
+        errors.append("unsupported historical alias manifest schema")
+    if not isinstance(entries, list) or len(entries) != 54:
+        errors.append("historical alias catalogue must retain exactly 54 entries")
+        entries = entries if isinstance(entries, list) else []
+    sources = [entry.get("source") for entry in entries]
+    if len(set(sources)) != len(sources):
+        errors.append("historical source spellings must be unique")
+    if any(entry.get("support") != "legacy_reference" for entry in entries):
+        errors.append("all archived aliases must use legacy_reference support status")
+    if not str(manifest.get("normalization", "")).startswith("DEPRECATED"):
+        errors.append("alias manifest must be marked deprecated")
 
     principles = profile.get("principles")
-    if (
-        profile.get("principle_count") != 20
-        or not isinstance(principles, list)
-        or len(principles) != 20
-    ):
-        errors.append("Russian native profile must contain exactly 20 principles")
+    if profile.get("principle_count") != 20 or not isinstance(principles, list) or len(principles) != 20:
+        errors.append("MOST archive must preserve exactly 20 principles")
     elif len({item.get("id") for item in principles}) != 20:
-        errors.append("Russian native profile principle IDs must be unique")
+        errors.append("MOST archive principle IDs must remain unique")
+    elif any(item.get("status") != "deprecated" for item in principles):
+        errors.append("all MOST principles must be historical/deprecated")
+    if "deprecated" not in profile.get("status_legend", {}):
+        errors.append("MOST profile must define its deprecated status")
 
     rights = profile.get("rights", {})
-    for key in (
-        "author_and_contributor_rights",
-        "third_party_rights",
-        "ownership_boundary",
-    ):
+    for key in ("author_and_contributor_rights", "third_party_rights", "ownership_boundary"):
         if not rights.get(key):
-            errors.append(f"rights.{key} must be documented")
+            errors.append(f"rights.{key} must remain documented")
+
+    deprecated_features = [
+        item for item in features.get("features", [])
+        if str(item.get("id", "")).startswith("MOST-RU-")
+    ]
+    if not deprecated_features or any(item.get("status") != "deprecated" for item in deprecated_features):
+        errors.append("all MOST-RU feature entries must be deprecated")
+    if "KEYWORD_ALIASES" in lexer_source or "russian_aliases" in c_source:
+        errors.append("active Reaper lexer must not expose a localized alias table")
+    if "KEYWORD_ALIASES" in service_source or "DECL_ALIASES" in service_source:
+        errors.append("Language Service must not consume localized aliases")
+
+    try:
+        import sys
+        sys.path.insert(0, str(root))
+        from reaper.lexer import LexError, tokenize
+        for source in ("пусть value0 := 1", "функция greet(name)", "emit λ", "emit 名"):
+            try:
+                tokenize(source)
+            except LexError:
+                pass
+            else:
+                errors.append(f"active lexer unexpectedly accepted non-ASCII syntax: {source}")
+        if tokenize("make value0 := 1")[0].kind != "MAKE":
+            errors.append("active lexer does not accept canonical ASCII declarations")
+        tokens = tokenize('emit "Привіт" # комментарий')
+        if not any(token.kind == "STRING" and token.value == "Привіт" for token in tokens):
+            errors.append("active lexer must preserve UTF-8 string values")
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"active lexer conformance check failed: {exc}")
 
     return errors
 
@@ -126,11 +89,7 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-
-    print(
-        "МОСТ contract valid: 54 exact aliases, 21 runtime aliases, "
-        "33 lexical reservations, 20 principles."
-    )
+    print("MOST archive valid: 54 historical aliases and 20 principles; active Reaper source is ASCII-only.")
     return 0
 
 

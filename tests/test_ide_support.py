@@ -70,12 +70,13 @@ class HighlightTests(unittest.TestCase):
         self.assertIn(("comment", "// yield 12"), values)
         self.assertNotIn(("keyword", "yield"), values)
 
-    def test_russian_keywords_and_unicode_identifiers(self) -> None:
-        source = "пусть значение := 7"
+    def test_ascii_keywords_and_utf8_payloads(self) -> None:
+        source = 'make value0 := "Привіт" // комментарий'
         spans = highlight_spans(source)
-        self.assertEqual(source[spans[0].start:spans[0].end], "пусть")
-        self.assertEqual(spans[0].kind, "keyword")
-        self.assertNotIn("значение", [source[s.start:s.end] for s in spans])
+        values = [(span.kind, source[span.start:span.end]) for span in spans]
+        self.assertIn(("keyword", "make"), values)
+        self.assertIn(("string", '"Привіт"'), values)
+        self.assertIn(("comment", "// комментарий"), values)
 
     def test_spans_are_ordered_and_do_not_overlap(self) -> None:
         source = 'make x := "value" // note'

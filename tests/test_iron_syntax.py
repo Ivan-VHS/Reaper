@@ -10,26 +10,26 @@ from reaper.iron_syntax import (
 )
 
 CATALOG = [
-    ("begin_iron", "begin iron )", "iron", ")", "boundary"),
-    ("core", "() core --", "core", "--", "section"),
-    ("system", "[ system ]-", "system", "]-", "section"),
-    ("stop_option", "stop option ;", "option", ";", "control"),
-    ("level", "] level .", "level", ".", "control"),
-    ("selective", "{ selective /", "selective", "/", "control"),
-    ("operation", "} operation P)-", "operation", "P)-", "control"),
-    ("massive", "?? massive <>", "massive", "<>", "modifier"),
-    ("start", "< start >?", "start", ">?", "boundary"),
-    ("new_work", "grown new-work >/", "new-work", ">/", "modifier"),
-    ("concrete", "> concrete //*", "concrete", "//*", "modifier"),
-    ("utility", "## utility _", "utility", "_", "directive"),
-    ("unify", "# unify TAB", "unify", "TAB", "directive"),
-    ("setup_brachpass", "setup brachpass ^^", "brachpass", "^^", "directive"),
-    ("hyper_tournament", "!+ hyper tournament ^", "hyper tournament", "^", "modifier"),
-    ("based_rules", "CC based rules ^^^", "based rules", "^^^", "directive"),
-    ("level_jump_to_run", "level jump to run *(", "jump to run", "*(", "control"),
-    ("true_connective", "TRUE connective *+", "connective", "*+", "operator"),
-    ("verison", "verison ///. *", "///.", "*", "metadata"),
-    ("verificated", "verificated /// !!", "///", "!!", "metadata"),
+    ("begin_iron", "begin iron", "iron", "none", "boundary"),
+    ("core", "core", "core", "none", "section"),
+    ("system", "system", "system", "none", "section"),
+    ("stop_option", "stop option", "option", "none", "control"),
+    ("level", "level", "level", "none", "control"),
+    ("selective", "selective", "selective", "none", "control"),
+    ("operation", "operation", "operation", "none", "control"),
+    ("massive", "massive", "massive", "none", "modifier"),
+    ("start", "start", "start", "none", "boundary"),
+    ("new_work", "new work", "new work", "none", "modifier"),
+    ("concrete", "concrete", "concrete", "none", "modifier"),
+    ("utility", "utility", "utility", "none", "directive"),
+    ("unify", "unify", "unify", "none", "directive"),
+    ("setup_branch_pass", "setup branch pass", "branch pass", "none", "directive"),
+    ("hyper_tournament", "hyper tournament", "hyper tournament", "none", "modifier"),
+    ("based_rules", "based rules", "based rules", "none", "directive"),
+    ("level_jump_to_run", "level jump to run", "jump to run", "none", "control"),
+    ("true_connective", "true connective", "connective", "none", "operator"),
+    ("version", "version", "version", "none", "metadata"),
+    ("verified", "verified", "verified", "none", "metadata"),
 ]
 
 
@@ -58,12 +58,13 @@ def valid_document():
 
 
 class IronSyntaxBridgeTests(unittest.TestCase):
-    def test_all_twenty_canonical_records_decode(self):
+    def test_all_twenty_v2_records_decode(self):
         ast = decode_iron_ast(valid_document())
         self.assertEqual(len(ast.records), 20)
-        self.assertEqual(ast.records[13].phrase, "setup brachpass ^^")
-        self.assertEqual(ast.records[18].phrase, "verison ///. *")
+        self.assertEqual(ast.records[13].phrase, "setup branch pass")
+        self.assertEqual(ast.records[18].phrase, "version")
         self.assertFalse(ast.execution_performed)
+        self.assertEqual(ast.version, "2.0.0")
 
     def test_json_payload_is_supported(self):
         ast = decode_iron_ast(json.dumps(valid_document()))
@@ -77,8 +78,18 @@ class IronSyntaxBridgeTests(unittest.TestCase):
 
     def test_unknown_or_modified_vocabulary_is_rejected(self):
         payload = valid_document()
-        payload["records"][13]["phrase"] = "setup branchpass ^^"
+        payload["records"][13]["phrase"] = "setup branchpass"
         with self.assertRaisesRegex(IronSyntaxError, "canonical"):
+            decode_iron_ast(payload)
+
+    def test_v1_schema_and_version_are_rejected(self):
+        payload = valid_document()
+        payload["schema"] = "pytyliki.iron-syntax-ast.v1"
+        with self.assertRaisesRegex(IronSyntaxError, "schema"):
+            decode_iron_ast(payload)
+        payload = valid_document()
+        payload["version"] = "1.0.0"
+        with self.assertRaisesRegex(IronSyntaxError, "version"):
             decode_iron_ast(payload)
 
     def test_record_id_and_source_order_are_checked(self):
@@ -101,11 +112,7 @@ class IronSyntaxBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(IronSyntaxError, "integer"):
             decode_iron_ast(payload)
 
-    def test_unsupported_versions_empty_records_and_invalid_json_fail(self):
-        payload = valid_document()
-        payload["version"] = "2.0.0"
-        with self.assertRaisesRegex(IronSyntaxError, "version"):
-            decode_iron_ast(payload)
+    def test_empty_records_and_invalid_json_fail(self):
         payload = valid_document()
         payload["records"] = []
         with self.assertRaisesRegex(IronSyntaxError, "non-empty"):

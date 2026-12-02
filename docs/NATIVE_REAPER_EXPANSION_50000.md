@@ -29,7 +29,7 @@ Each row has its own independent 50,000 qualified production Reaper LOC target. 
 
 | ID | Subsystem | Scope that must be implemented in Reaper | Primary acceptance evidence |
 |---|---|---|---|
-| R01 | Lexer and source mapping | Unicode-aware identifiers; literals and escapes; comments; operator catalog; token stream; UTF-8 byte, code-point and UTF-16 coordinate projections; stable spans; malformed-input recovery | Token-by-token fixtures, Unicode/CRLF tests, stable error spans, bounded scanning |
+| R01 | Lexer and source mapping | ASCII-only identifiers and keywords; UTF-8 string/comment payloads; literals and escapes; operator catalog; token stream; UTF-8 byte, code-point and UTF-16 coordinate projections; stable spans; malformed-input recovery | Token-by-token fixtures, ASCII rejection, UTF-8 string/comment and CRLF tests, stable error spans, bounded scanning |
 | R02 | Parser and canonical AST | Complete grammar for declarations, functions, blocks, expressions, control flow, modules, patterns and type syntax; canonical AST constructors; incremental parse boundaries | Full grammar corpus, AST golden files, malformed syntax, parser/reference parity |
 | R03 | Semantic analysis, types and effects | Name/scope resolution; fixed-width numeric types; inference and annotations; generics/constraints; Result/Option; effect and capability checking; diagnostics | Positive/negative type corpus, effect-denial tests, deterministic diagnostics, no guessed unknown types |
 | R04 | Canonical IR and verification | Versioned canonical IR; HIR/MIR/LIR; Span and SourceMap; CFG and symbol tables; serialization; verifier; ABI/type/layout metadata | IR round trips, malformed-IR rejection, deterministic serialization and source mapping |
@@ -89,7 +89,7 @@ The branch now contains seven Reaper-native foundational modules:
 - `selfhost/operator_table.rpr` — precedence, associativity, binding powers and semantic categories for expression operators.
 - `selfhost/ast.rpr` — canonical array-form AST nodes, recursive source-span validation, child access, node count and depth.
 
-These modules intentionally expose a bounded initial contract. They do not claim full Unicode category handling, UTF-8 byte offsets, UTF-16 LSP positions, full statement parsing, native compiler execution or self-hosting closure. Reaper-level assertions are included and the branch's existing bootstrap test orchestration invokes each module.
+These modules intentionally expose a bounded initial contract. They do not claim ASCII identifier conformance and UTF-8 payload handling, UTF-8 byte offsets, UTF-16 LSP positions, full statement parsing, native compiler execution or self-hosting closure. Reaper-level assertions are included and the branch's existing bootstrap test orchestration invokes each module.
 
 The additions are the start of R01/R02 and the compiler front-end foundations; they do not satisfy any subsystem's 50,000-line target.
 

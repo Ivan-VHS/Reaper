@@ -68,12 +68,12 @@ class LanguageServiceTests(unittest.TestCase):
     def test_utf16_position_maps_to_python_index(self):
         self.assertEqual(_offset('emit "😀"', {"line": 0, "character": 8}), 7)
 
-    def test_most_function_alias_is_indexed_as_function(self):
-        uri = "file:///most.most"
-        self.service.open(uri, "функция привет(имя) {\n вернуть имя\n}")
+    def test_ascii_function_declaration_is_indexed(self):
+        uri = "file:///example.most"
+        self.service.open(uri, "craft greet(name) {\\n yield name\\n}")
         analysis = self.service.analyze(uri)
         self.assertEqual([(item.name, item.kind) for item in analysis.symbols],
-                         [("привет", "function")])
+                         [("greet", "function")])
 
     def test_lazy_plugin_activation(self):
         registry = LanguagePluginRegistry()

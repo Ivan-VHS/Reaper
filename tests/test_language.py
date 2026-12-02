@@ -8,73 +8,26 @@ from reaper.parser import parse
 
 
 class LexerTests(unittest.TestCase):
-    def test_russian_keyword_aliases(self) -> None:
-        tokens = tokenize("""пусть число := истина
-переменная сумма := 0
-если не ложь и число { вывести сумма }""")
+    def test_keywords_and_identifiers_use_ascii_source_spelling(self) -> None:
+        tokens = tokenize("make value0 := true\nwhen not false and value0 { emit value0 }")
         self.assertEqual(
-            [token.kind for token in tokens[:15]],
-            ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "VARY", "IDENT", ":=", "NUMBER", "NEWLINE", "WHEN", "NOT", "FALSE", "AND", "IDENT"],
+            [token.kind for token in tokens[:-1]],
+            ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "WHEN", "NOT", "FALSE",
+             "AND", "IDENT", "{", "EMIT", "IDENT", "}"],
         )
 
-    def test_extended_russian_keywords_are_reserved_and_exact(self) -> None:
-        aliases = [
-            ("модуль", "module"),
-            ("публичный", "pub"),
-            ("процедура", "fn"),
-            ("структура", "struct"),
-            ("перечисление", "enum"),
-            ("типаж", "trait"),
-            ("реализация", "impl"),
-            ("тип", "type"),
-            ("константа", "const"),
-            ("связать", "let"),
-            ("изменяемый", "mut"),
-            ("возврат", "return"),
-            ("условие", "if"),
-            ("альтернатива", "else"),
-            ("выбор", "match"),
-            ("область", "region"),
-            ("сырой", "raw"),
-            ("арена", "arena"),
-            ("сигнал", "signal"),
-            ("асинхронно", "async"),
-            ("ожидать", "await"),
-            ("тест", "test"),
-            ("вычислить_при_сборке", "comptime"),
-            ("требует", "requires"),
-            ("гарантирует", "ensures"),
-            ("небезопасно", "unsafe"),
-            ("внешний", "extern"),
-            ("где", "where"),
-            ("уничтожить", "drop"),
-            ("для_каждого", "for"),
-            ("прервать", "break"),
-            ("продолжить", "continue"),
-            ("отложить", "defer"),
-        ]
-        words = [alias for alias, _canonical in aliases]
-        expected = [canonical.upper() for _alias, canonical in aliases]
-        tokens = tokenize(" ".join(words))
-        self.assertEqual([token.kind for token in tokens[:-1]], expected)
-        self.assertEqual([token.value for token in tokens[:-1]], words)
+    def test_non_ascii_source_tokens_are_rejected(self) -> None:
+        for source in ("пусть value0 := 1", "emit утка", "emit λ", "emit 名"):
+            with self.subTest(source=source):
+                with self.assertRaises(LexError):
+                    tokenize(source)
 
-        # No stemming or automatic case/inflection guessing is performed.
-        unknown = tokenize("структуры модулем")
-        self.assertEqual([token.kind for token in unknown], ["IDENT", "IDENT", "EOF"])
-
-    def test_reserved_native_vocabulary_has_no_false_runtime_claim(self) -> None:
-        # These words are lexed as reserved tokens, but declaration grammar is
-        # still acceptance-gated in the native compiler track.
-        tokens = tokenize("модуль структура асинхронно вычислить_при_сборке")
-        self.assertEqual([token.kind for token in tokens[:-1]], ["MODULE", "STRUCT", "ASYNC", "COMPTIME"])
-
-    def test_keywords_and_unicode_identifiers(self) -> None:
-        tokens = tokenize("make утка := true # comment\nemit утка")
-        self.assertEqual(
-            [token.kind for token in tokens[:6]],
-            ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "EMIT"],
-        )
+    def test_utf8_is_allowed_inside_strings_and_comments(self) -> None:
+        tokens = tokenize('# комментарий\nemit "Привіт 🌍"')
+        self.assertEqual(tokens[0].kind, "NEWLINE")
+        self.assertEqual(tokens[1].kind, "EMIT")
+        self.assertEqual(tokens[2].kind, "STRING")
+        self.assertEqual(tokens[2].value, "Привіт 🌍")
 
     def test_string_escapes(self) -> None:
         self.assertEqual(tokenize('emit "a\\nb"')[1].value, "a\nb")
@@ -97,20 +50,20 @@ class RuntimeTests(unittest.TestCase):
         return output
 
 
-    def test_russian_program_subset_executes(self) -> None:
+    def test_ascii_program_subset_executes(self) -> None:
         source = """
-        функция удвоить(значение) {
-            вернуть значение * 2
+        craft double(value) {
+            yield value * 2
         }
-        пусть значение := 5
-        переменная итог := 0
-        для элемент в range(1, 4) {
-            изменить итог := итог + удвоить(элемент)
+        make value := 5
+        vary total := 0
+        each item in range(1, 4) {
+            change total := total + double(item)
         }
-        если итог == 12 {
-            вывести "готово"
-        } иначе {
-            вывести "ошибка"
+        when total == 12 {
+            emit "готово"
+        } otherwise {
+            emit "ошибка"
         }
         """
         self.assertEqual(self.capture(source), ["готово"])

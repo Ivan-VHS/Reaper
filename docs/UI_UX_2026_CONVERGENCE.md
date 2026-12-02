@@ -1,74 +1,55 @@
-# UI/UX 2026 — shared product interface contract
+# UI/UX 2026 — Reaper Studio convergence
 
-**Maintainer:** Ivan-VHS · **Product:** Reaper Studio  
-**Design language:** AETHER-ANAS / Anatidae — consistent white/blue/red identity adapted to native platform behavior.
+**Product:** Reaper Studio · **Shell:** Native Tkinter IDE · **Visual system:** Mora Revival
 
-This is an implementation contract for an operational desktop tool. The next useful task should be obvious, information should stay legible, and visual feedback must never interrupt code execution or debugging.
+Reaper is an editor-first development environment. The shell should feel modern, deliberate and high-signal without turning the IDE into a decorative dashboard. Mora supplies the graphite frame, restrained golden action language, neutral typography and consistent geometry; source syntax, diagnostics and runtime states retain their own meanings.
 
 ## Semantic palette
 
-| Token | Light | Dark | Role |
-|---|---|---|---|
-| bg | #F4F8FD | #071A2D | Workspace |
-| surface | #FFFFFF | #0F2A45 | Main panels and editors |
-| elevated | #EAF1FA | #173A5E | Secondary surfaces |
-| fg | #122C45 | #E8EDF2 | Primary text |
-| secondary | #314B66 | #D0DCE8 | Supporting text |
-| muted | #4D6177 | #B3C4D6 | Hints and metadata |
-| blue | #004E98 | #70A5FF | Actions and navigation |
-| blue_hover | #1A5FDB | #8AB6FF | Hover and focus |
-| on_blue | #FFFFFF | #071A2D | Text on blue |
-| red | #B5122D | #FF7B86 | Critical/destructive states |
-| red_hover | #9C1026 | #FF9AA2 | Critical-action hover |
-| on_red | #FFFFFF | #071A2D | Text on red |
-| border | #CAD8E8 | #31516F | Boundaries |
-| focus | #1A5FDB | #8AB6FF | Keyboard focus |
-| selection | #D9E8FF | #244F82 | Selected content |
-| selection_fg | #122C45 | #FFFFFF | Text on selection |
-| disabled | #6B7C90 | #9BAFC4 | Disabled text |
+| Token | Mora default | Role |
+|---|---|---|
+| bg | #050505 | Workspace |
+| surface | #101010 | Editor and primary panels |
+| elevated | #171717 | Secondary panes |
+| fg | #FFFFFF | Primary text |
+| secondary | #E5E5E5 | Supporting copy |
+| muted | #A6A6A6 | Metadata |
+| brand | #FFD700 | Primary action |
+| brand_hover / focus | #FFE6A3 | Hover and keyboard focus |
+| on_brand | #070707 | Text on gold |
+| red | #FF7777 | Critical/destructive states |
+| border | #343434 | Structural edge |
+| selection | #2B2200 | Selected content |
 
-Blue is the normal action/navigation/focus language. Red is reserved for critical actions and safety. Use opaque work surfaces rather than decorative blur.
+Previously shipped Light, Dark, Dawn, Sunset and Night presets remain selectable for backwards compatibility. Mora is the shared first-run profile; status colours and syntax highlighting are not converted into brand decoration.
 
 ## Hierarchy and density
 
-- Editor-first: source text is primary; output, variables and debugger panes remain secondary but quickly reachable.
+- Source editor first; project tree, output, variables and debugger remain secondary but quickly reachable.
 - Keep Check, Run, Debug, Continue, Step and Stop as distinct operations.
-- Use an 8 px spacing rhythm, persistent labels and explicit units.
-- Prefer 40–44 px action targets; dense tables may use 34–36 px rows where readable.
-- Use native system fonts for controls and monospace typography for source and diagnostics.
+- Use the 4 px spacing base and 4/8/12/16/24/32/48 px scale.
+- Interactive targets are at least 44 px where platform geometry permits; dense data remains readable.
+- Use system sans-serif for controls and Cascadia Code for source and diagnostics.
+- The gold frame accent is a small edge cue, not a large banner. Preserve calm editor contrast.
 
 ## Accessibility and input
 
-- Give interactive controls meaningful accessible names and visible keyboard focus.
-- Preserve Ctrl+O, Ctrl+S, F5, Shift+F5 and F9, plus native text-selection and navigation behavior.
-- Target 4.5:1 contrast for normal text and 3:1 for focus; aim for 7:1 for primary body text where practical.
-- Reduced Motion overrides Expressive Motion; Eco suppresses nonessential visual work. Honor native OS settings and `UI_REDUCED_MOTION`.
-- Never use color, hover or motion as the only signal.
+- Preserve Ctrl+O, Ctrl+S, F5, Shift+F5, F9, native selection and keyboard traversal.
+- Maintain visible 2 px focus, accessible names, text scaling and high-DPI behavior.
+- Target 4.5:1 normal-text contrast and 7:1 primary copy where practical.
+- Status and errors require text/icon labels; colour alone is insufficient.
 
-## Motion 2026
+## Motion
 
 | Event | Timing |
 |---|---:|
-| Direct acknowledgement | 0–40 ms |
 | Hover/focus/state | 80–140 ms |
 | Pane transition | 160–240 ms |
 | Context transition | 260–380 ms |
 | Reduced-motion replacement | ≤80 ms |
 
-Expressive Motion may scale supported transitions by 1.35×, capped at 380 ms. Reduced Motion removes spatial movement and caps retained fades at 80 ms; Eco follows the same conservative path. Animation remains on the UI thread and never changes runtime, worker, build or debugger timing.
-
-## Responsive and high-DPI
-
-Reflow panes rather than hide essential actions. Validate narrow/wide layouts, keyboard-only operation, and 100%, 125%, 150% and 200% scaling. Manual monitor review remains an acceptance item until performed.
+Reduced Motion and Eco suppress nonessential movement. Motion never changes parser, language service, runtime, worker, build or debugger timing.
 
 ## Product-specific implementation
 
-Reaper Studio is an editor-first Tkinter IDE. Source readability, output, variable inspection, debugger context and keyboard-first commands outrank decorative dashboards. Preserve Check / Run / Debug distinctions and shortcuts. Apply shared tokens to ttk and classic Tk surfaces. Motion must not affect language runtime, workers, embedded builds or debugger paths.
-
-## Engineering references
-
-- [Qt Accessibility](https://doc.qt.io/qt-6/accessible.html) · [Qt High DPI](https://doc.qt.io/qt-6/highdpi.html)
-- [WCAG 2.2 Focus Appearance](https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html)
-- [Microsoft Windows app design](https://learn.microsoft.com/windows/apps/design/)
-
-These references define targets, not unverified test claims.
+Keep source readability, output, variable inspection, debugger context and keyboard-first commands ahead of decorative surfaces. Preserve Check / Run / Debug distinctions, project workflows and native Tk/ttk behavior. Manual monitor and assistive-technology review remains a release acceptance item; this document does not claim it has been completed.

@@ -36,3 +36,13 @@ Reaper is the canonical language for VHS application behavior, domain logic, pol
 ## Architectural naming
 
 Apply [Infernal Style naming standard](docs/INFERNAL_NAMING_STANDARD.md) to code and repository structure. For every candidate rename, record the A/B/C alternatives, selected name, rationale, compatibility impact and verification. Preserve established language conventions, public contracts and repository-specific boundaries; do not rename for decoration.
+
+
+## ASCII-first source syntax
+
+- All first-party language and DSL source intended for manual entry must use ASCII keywords, identifiers and syntax tokens; identifiers match [A-Za-z_][A-Za-z0-9_]*.
+- Use lower-case English keywords and ordinary ASCII operators. Prefer named calls such as compose(a, b), tensor_product(a, b) and direct_sum(a, b) over mandatory Unicode glyphs or punctuation-heavy custom operators.
+- UTF-8 remains allowed in quoted strings, comments, documentation, UI labels and rendered mathematical notation. It is not required for source entry.
+- Do not add transliterated keyword aliases, Unicode identifiers, combining-mark identifiers, typographic arrows or decorative sigils to executable source grammars.
+- Keep one canonical spelling per operation. If an old grammar is retired, update its parser, tests, formatter, IDE lexer, conformance fixtures and migration documentation together.
+- Standard implementation languages (C, C++, Python, Rust and others) retain their own standard grammars; this rule applies to first-party custom syntax and any new language surface.

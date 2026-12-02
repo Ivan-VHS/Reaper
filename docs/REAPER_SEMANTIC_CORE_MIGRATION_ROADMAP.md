@@ -22,7 +22,7 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 | 10 | LSP | **Present, partial**: stdio LSP and language service exist | Semantic Core-backed resolution/types, incremental document model, robust completion/rename/definition and UTF-16/byte-span parity |
 | 11 | Pass invariants | **Partial**: the Python stack-IR verifier checks structural constraints | Typed-IR verifier contracts and invariants for every lowering/optimization/backend pass |
 | 12 | Multi-backend compiler | **Not yet generalized**: scalar AOT lowers parsed AST directly to C17; CLI now exposes explicit `py/native/auto` policies and opt-in compile fallback | Shared Typed AST/IR backend API; C/Pytyliki first, then LLVM/WASM only when justified |
-| 13 | Formal specification | **Initial v1 added**: Semantic Core plus exact implemented .rpr grammar/lexer profile | Complete normative type/effect, module, memory and concurrency chapters; standardize Unicode identifiers and integer overflow |
+| 13 | Formal specification | **Initial v1 added**: Semantic Core plus exact implemented .rpr grammar/lexer profile | Complete normative type/effect, module, memory and concurrency chapters; standardize ASCII-only source identifiers, UTF-8 string/comment handling and integer overflow |
 | 14 | Conformance suite | **Seed added**: current tree-walk, VM and native fixture runners are wired into CI | Large feature-complete suite, source-map/diagnostic/side-effect checks and independent implementation certification |
 | 15 | Mature ecosystem | **Partial infrastructure exists**: VM, LSP, DAP, formatter, Studio, native AOT | Package manager, stable debugger/profiler, incremental builds, docs and Reaper-native tooling |
 
