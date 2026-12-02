@@ -10,7 +10,7 @@ Reaper is a flow-first systems programming language with a Python reference runt
 - [Features and maturity](FEATURES.md)
 - [Architecture](ARCHITECTURE.md)
 - [Hardware language track](HARDWARE_LANGUAGE.md)
-- [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
+- [DuckOS system services 111–130](DUCKOS_SYSTEM_SERVICES.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 - [Studio and IDE](REAPER_IDE.md)
 
