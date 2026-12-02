@@ -99,8 +99,8 @@ int reaper_harw_reader_open(
 
 /* payload_capacity may be smaller than the record. In that case the record
  * is consumed and READ_BUFFER_TOO_SMALL is returned, preserving alignment.
- * CHECKSUM and LIMIT also consume the complete frame, so reading may continue.
- * INVALID is terminal because a malformed header has no trustworthy length. */
+ * CHECKSUM consumes a complete frame, so reading may continue. LIMIT and
+ * INVALID are terminal: the reader refuses unbounded work or an unknown frame. */
 ReaperHarwReadStatus reaper_harw_reader_next(
     ReaperHarwReader *reader,
     ReaperHarwRecord *record,
