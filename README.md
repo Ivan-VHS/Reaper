@@ -89,11 +89,7 @@ The [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) is a specif
 
 See [engineering governance](docs/ENGINEERING_GOVERNANCE_V1.md), [Architecture Decision Records](docs/adr/README.md) and [mathematical traceability](math/README.md) for source-of-truth rules, compiler-stage ownership and algorithm evidence.
 
-Run the combined local verification entry point (reference-runtime tests plus native CTest):
-
-```sh
-make verify
-```
+The old local verification command depended on the Python implementation and is not an accepted Reaper-only verification path. Native Reaper verification will be published with the Stage 0 bootstrap contract.
 
 ## Engineering principles
 
