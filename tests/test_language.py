@@ -9,8 +9,17 @@ from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for
 
 
 class LexerTests(unittest.TestCase):
-    def test_keywords_and_identifiers_use_ascii_source_spelling(self) -> None:
-        tokens = tokenize("make value0 := true\nwhen not false and value0 { emit value0 }")
+    def test_russian_keyword_aliases(self) -> None:
+        tokens = tokenize("""пусть число := истина
+переменная сумма := 0
+если не ложь и число { вывести сумма }""")
+        self.assertEqual(
+            [token.kind for token in tokens[:15]],
+            ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "VARY", "IDENT", ":=", "NUMBER", "NEWLINE", "WHEN", "NOT", "FALSE", "AND", "IDENT"],
+        )
+
+    def test_keywords_and_unicode_identifiers(self) -> None:
+        tokens = tokenize("make утка := true # comment\nemit утка")
         self.assertEqual(
             [token.kind for token in tokens[:-1]],
             ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "WHEN", "NOT", "FALSE",
@@ -85,20 +94,20 @@ class RuntimeTests(unittest.TestCase):
         return output
 
 
-    def test_ascii_program_subset_executes(self) -> None:
+    def test_russian_program_subset_executes(self) -> None:
         source = """
-        craft double(value) {
-            yield value * 2
+        функция удвоить(значение) {
+            вернуть значение * 2
         }
-        make value := 5
-        vary total := 0
-        each item in range(1, 4) {
-            change total := total + double(item)
+        пусть значение := 5
+        переменная итог := 0
+        для элемент в range(1, 4) {
+            изменить итог := итог + удвоить(элемент)
         }
-        when total == 12 {
-            emit "готово"
-        } otherwise {
-            emit "ошибка"
+        если итог == 12 {
+            вывести "готово"
+        } иначе {
+            вывести "ошибка"
         }
         """
         self.assertEqual(self.capture(source), ["готово"])

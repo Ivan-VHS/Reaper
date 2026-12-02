@@ -14,6 +14,9 @@
 |---|---|---|
 | C17 build and native lexer | implemented | `src/lexer.c`, `tests/test_lexer.c` |
 | MOST lexical vocabulary | implemented | keyword/operator lexer tests; grammar is not implied |
+| Russian MOST keyword vocabulary | implemented in native lexer | src/lexer.c and tests/test_lexer.c; full declaration grammar is not implied |
+| Russian executable compatibility subset | implemented in Python reference runtime | reaper/lexer.py maps core Russian spellings to existing parser tokens; tests/test_language.py executes a function/loop/conditional sample |
+| Russian 66-rule design guidance | specified | docs/MOST_RUSSIAN_66_RULES.md; readability guidance only, not new language features |
 | Semantic IR data model | implemented | `include/reaper/ir.h` |
 | IR structural verifier | implemented | `src/ir.c`, `tests/test_ir.c` |
 | Bounded fixed-point optimizer driver | implemented | `reaper_ir_optimize_fixed_point`; verified pass loop, 64-iteration ceiling, convergence report and idempotence tests |\n| Native C17 evolution evidence gate | implemented | `src/evolution.c`, `include/reaper/evolution.h`, `tests/test_evolution.c`; fail-closed acceptance gates and human approval requirement |
@@ -22,6 +25,8 @@
 | Flat owned AST with source locations | implemented | `ReaperAstNode`; parser acceptance tests |
 | Declaration/block grammar | planned | function/module/record declarations, blocks and recovery |
 | Name resolution and static type checker | planned | symbol tables, inference, ADT/exhaustiveness tests |
+| Separate MOST intent resolver | deprecated / excluded | МОСТ uses exact aliases and the existing REAPER name resolver; no independent dictionary or intent stage |
+| Integer AST-to-IR lowering slice | implemented | `src/lower.c`, `include/reaper/lower.h`, `tests/test_lower.c`; integer literals and binary `+` lower to verified IR; unsupported AST kinds fail explicitly |
 | Ownership, borrow and region analysis | specified | CFG-based move/borrow checking and negative tests |
 | Effect/capability checking | specified | explicit effect rows and denied-capability tests |
 | Native code generation | planned | target ABI and executable conformance fixtures |
@@ -31,16 +36,18 @@
 | Combinatorial matrix integrity validator | implemented | `tools/validate_most_matrix.py`, `tests/test_most_matrix.py`; verifies cardinality, pair coverage, traceability and fail-closed status |
 | Cognitive 147-function proposal set | architecture input; implementation not claimed | Must be mapped into compiler primitives, deterministic stdlib and optional intelligence services with per-feature acceptance gates |
 | 813-feature architecture map | specified | `docs/REAPER_813_FEATURE_ARCHITECTURE.md` |
-| MOST bilingual bridge | planned | AST/Intent AST, canonical symbols, scoped domain dictionaries and equivalent IR tests |
+| Separate MOST bilingual bridge | deprecated / excluded | exact keyword aliases enter the REAPER token stream; no second frontend or resolver |
 
 ## IR contract in this increment
 
-The first IR slice is deliberately small and backend-neutral:
-- nodes are stored in a caller-owned immutable array;
-- each operand refers only to an earlier node, giving a deterministic topological order;
-- source line/column are carried for later diagnostics;
-- the verifier checks opcode, result type, operand presence, reference bounds and operand types;
-- no parser, optimizer, ownership proof or machine-code generator is claimed.
+The current native parser accepts exactly one REAPER expression and produces a flat, owned AST. It does not yet parse the complete REAPER declaration/block grammar. Russian keyword aliases do not define a separate grammar:
+- integer/decimal/string/boolean/null literals and identifiers;
+- prefix arithmetic/logical operators;
+- arithmetic, comparison, equality, boolean, null-coalescing and flow operators;
+- documented precedence and right-associative exponentiation;
+- parentheses and a maximum nesting depth of 256;
+- source line/column on every node;
+- rejects malformed expressions and trailing tokens.
 
 Supported operations are integer constant, signed 64-bit addition (semantic overflow policy still needs to be fixed before lowering), and return. The next semantic increment must define checked/wrapping/saturating arithmetic explicitly and add a typed AST-to-IR lowering path.
 
@@ -52,7 +59,21 @@ The architecture separates the Russian MOST layer from REAPER's canonical semant
 
 ## Next acceptance-gated phase
 
-**M1 is in progress.** The first expression-parser slice now provides a Pratt parser for literals, identifiers, unary/binary operators, calls and `~>`/`|>` flow expressions, with source line/column metadata and malformed-expression tests. Remaining M1 work: module/declaration/block grammar, complete source spans (byte offsets and end positions), structured diagnostics, and parser/formatter agreement. M2 (MOST name/domain resolver and bilingual lowering) depends on those stable contracts. Do not implement morphology heuristics in the lexer or create a second runtime for MOST.
+1. REAPER is the only language, parser, semantic model and runtime.
+2. МОСТ maps exact Russian keyword spellings to existing REAPER tokens before the same parser.
+3. No separate МОСТ parser, AST, type checker, intent resolver, standard library or backend is permitted.
+4. No stemming, guessed inflection, synonym lookup or probabilistic meaning selection occurs during compilation.
+5. Russian identifiers are ordinary REAPER identifiers and use the existing REAPER name resolver.
+6. A feature is implemented only when REAPER semantics, API, tests, documentation and target behavior have acceptance evidence.
+
+## Next acceptance-gated phases
+
+- **M1 continuation:** declarations, blocks, source-span propagation, parser recovery and parser fuzz tests.
+- **M2:** complete REAPER grammar and parser; exact Russian aliases enter the same parser.
+- **M3:** REAPER name resolution, typed AST, type/effect checking and expansion of lowering to the full typed expression set.
+- **M4:** ownership/region analysis, contracts and resource-effect verification.
+- **M5:** native code generation and target ABI conformance.
+- **M6:** runtime, standard library, WASM and host capabilities.
 
 ## Build and test
 
@@ -65,8 +86,6 @@ ctest --test-dir build --output-on-failure
 Python remains a compatibility oracle until C17 semantic parity is demonstrated. This branch does not remove Python or claim full native interpreter parity.
 
 
-## Consolidated 666-function registry
+## MOST Russian frontend boundary
 
-`language/functions_666.json` содержит 666 стабильных MOST API/feature contracts (147 прежних предложений + 519 расширений). Это каталог спецификации и source traceability, не 666 исполняемых функций. См. `docs/MOST_FUNCTIONS_666.md`; проверка: `python tools/validate_most_functions.py`.
-
-В текущей ветке native C17 есть частичный frontend (lexer, expression parser, owned AST/source positions, integer lowering slice and verified IR). Полный MOST grammar, intent resolver, static type/effect/ownership analysis и native backend ещё не завершены. Python reference runtime и внешние C11/Python-проекты помечены отдельно; все 666 записей сейчас имеют `most_native=false`.
+The native C17 lexer classifies the supported Russian REAPER aliases as keyword tokens and provides a canonical-spelling accessor; ordinary Russian names remain identifiers. The Python reference runtime executes a limited Russian compatibility subset by mapping basic keywords to existing REAPER parser token kinds. Both are REAPER implementations. No separate morphology resolver, synonym lookup, MOST AST, type system or backend is intended. The full REAPER declaration grammar, Unicode NFC validation, static type checking and native/WASM code generation remain separate REAPER milestones. The 66-rule readability mapping is in docs/MOST_RUSSIAN_66_RULES.md.

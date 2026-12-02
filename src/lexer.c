@@ -7,15 +7,30 @@
 #include <string.h>
 static const char *const keywords[]={
  "make","vary","change","craft","yield","emit","when","otherwise","each","in","loop","while","true","false","nothing","and","or","not",
- "module","import","as","pub","export","fn","struct","enum","trait","impl","type","const","let","mut","return","if","else","match","region","raw","arena","signal","async","await","test","comptime","requires","ensures","unsafe","extern","drop","where","for","break","continue","defer","пусть","создать","неизменяемое","неизменяемая","изменяемая","изменяемый","переменная","изменить","присвоить","переприсвоить","функция","процедура","вернуть","возвратить","вывести","показать","напечатать","если","когда","иначе","каждый","для","в","среди","цикл","пока","истина","ложь","ничего","пусто","и","или","не","импорт","экспорт","как","модуль","структура","перечисление","типаж","реализация","тип","константа","совпадение","регион","сырой","арена","сигнал","асинхронно","ожидать","тест","требует","обеспечивает","небезопасно","внешний","освободить","где","прервать","продолжить","отложить"
+ "module","import","as","pub","export","fn","struct","enum","trait","impl","type","const","let","mut","return","if","else","match","region","raw","arena","signal","async","await","test","comptime","requires","ensures","unsafe","extern","drop","where","for","break","continue","defer",
+ "пусть","переменная","изменить","функция","вернуть","вывести","если","иначе","для","в","цикл","пока","истина","ложь","ничего","и","или","не","импорт","экспорт","как"
 };
+static int is_keyword(const char *s){for(size_t i=0;i<sizeof keywords/sizeof keywords[0];++i)if(strcmp(s,keywords[i])==0)return 1;return 0;}
 
-/* Public columns count UTF-8 code points rather than bytes. */
-static void advance_column(size_t *column, unsigned char byte)
-{
-    if ((byte & 0xC0u) != 0x80u) {
-        ++*column;
-    }
+typedef struct { const char *alias; const char *canonical; } ReaperKeywordAlias;
+static const ReaperKeywordAlias russian_aliases[] = {
+ {"пусть","make"},{"переменная","vary"},{"изменить","change"},
+ {"функция","craft"},{"вернуть","yield"},{"вывести","emit"},
+ {"если","when"},{"иначе","otherwise"},{"для","each"},{"в","in"},
+ {"цикл","loop"},{"пока","while"},{"истина","true"},{"ложь","false"},
+ {"ничего","nothing"},{"и","and"},{"или","or"},{"не","not"},
+ {"импорт","import"},{"экспорт","export"},{"как","as"}
+};
+const char *reaper_token_canonical_text(const ReaperToken *token){
+ if(!token||!token->text)return "";
+ if(token->kind!=REAPER_TOK_KEYWORD)return token->text;
+ for(size_t i=0;i<sizeof russian_aliases/sizeof russian_aliases[0];++i)
+  if(strcmp(token->text,russian_aliases[i].alias)==0)return russian_aliases[i].canonical;
+ return token->text;
+}
+static int append_token(ReaperTokenArray *o,ReaperTokenKind k,const char *s,size_t n,size_t l,size_t c){
+ if(o->length==o->capacity){size_t z=o->capacity?o->capacity*2:32;if(z<o->capacity||z>SIZE_MAX/sizeof *o->items)return 0;ReaperToken *p=realloc(o->items,z*sizeof *p);if(!p)return 0;o->items=p;o->capacity=z;}
+ char *v=malloc(n+1);if(!v)return 0;memcpy(v,s,n);v[n]='\0';o->items[o->length++]=(ReaperToken){k,v,l,c};return 1;
 }
 static int fail(ReaperLexError *e,size_t l,size_t c,const char *m){if(e){snprintf(e->message,sizeof e->message,"%s",m);e->line=l;e->column=c;}return 0;}
 static int ident_start(unsigned char c){return isalpha(c)||c=='_'||c>=0x80;}
