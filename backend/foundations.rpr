@@ -4,7 +4,7 @@
 
 export make BACKEND_FOUNDATIONS_SCHEMA := "reaper.backend-foundations/v1"
 export make BACKEND_FOUNDATIONS_VERSION := 1
-export make BACKEND_FOUNDATIONS_COUNT := 12
+export make BACKEND_FOUNDATIONS_COUNT := 13
 
 export make BACKEND_FOUNDATION_STATES := [
     "native_contract",
@@ -170,6 +170,19 @@ export craft backend_foundation_catalog() {
             [],
             ["capability.check"],
             ["include/reaper/system.h", "src/system.c", "stdlib/typed_registry.rpr", "docs/SYSTEM_RUNTIME_ABI_V1.md"]
+        ],
+        [
+            "RPR-BE-013",
+            "interop.toolchain_adapter",
+            "Polyglot toolchain and artifact adapter boundary",
+            "interop",
+            "reaper",
+            "platform-host",
+            "specified",
+            "Versioned metadata-only toolchain catalog and artifact manifests with explicit target, ABI, effects, capabilities and provenance; semantic import and execution remain gated by typed IR, host admission and conformance evidence.",
+            ["memory.lifetime", "abi.dabi64", "target.dispatch", "security.capability"],
+            ["interop.catalog.read", "interop.artifact.validate", "interop.adapter.discover"],
+            ["language/polyglot-toolchain-catalog.v1.json", "schemas/polyglot-toolchain-catalog.v1.schema.json", "schemas/polyglot-artifact-manifest.v1.schema.json", "docs/POLYGLOT_ADAPTER_FEDERATION_V1.md"]
         ]
     ]
 }
@@ -264,7 +277,7 @@ export craft backend_foundation_validate() {
                 when kind(row[2]) != "text" or size(row[2]) == 0 {
                     change valid := false
                 }
-                when not contains(["memory", "target", "hardware", "abi", "execution", "format", "runtime", "security"], row[3]) {
+                when not contains(["memory", "target", "hardware", "abi", "execution", "format", "runtime", "security", "interop"], row[3]) {
                     change valid := false
                 }
                 when row[4] != "reaper" {
