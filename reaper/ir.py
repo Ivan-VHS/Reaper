@@ -22,6 +22,14 @@ class IRFunction:
 
 
 @dataclass(frozen=True, slots=True)
+class IRAttempt:
+    recover_name: str | None
+    body: tuple[IRInstruction, ...]
+    recover: tuple[IRInstruction, ...] | None
+    final: tuple[IRInstruction, ...] | None
+
+
+@dataclass(frozen=True, slots=True)
 class CanonicalIR:
     code: tuple[IRInstruction, ...]
     source_name: str = "<memory>"
@@ -75,18 +83,9 @@ class _Lowerer:
             else:
                 self.emit("CONST", None, node.token)
             self.emit("RETURN", None, node.token)
-        elif node.kind in {"break", "continue"}:
-            if not self.loop_stack:
-                raise IRVerificationError(f"{node.kind} can only be used inside a loop")
-            loop = self.loop_stack[-1]
-            unwind = self.scope_depth - loop["scope_depth"]
-            for _ in range(unwind):
-                self.emit("EXIT_SCOPE", None, node.token)
-            if node.kind == "continue":
-                self.emit("JUMP", loop["continue_target"], node.token)
-            else:
-                jump = self.emit("JUMP", None, node.token)
-                loop["breaks"].append(jump)
+        elif node.kind == "throw":
+            self.expression(children[0])
+            self.emit("THROW", None, node.token)
         elif node.kind == "function":
             name, parameters = node.value
             nested = _Lowerer()
@@ -96,6 +95,27 @@ class _Lowerer:
             function = IRFunction(name, tuple(parameters), tuple(nested.code))
             self.emit("MAKE_FUNCTION", function, node.token)
             self.emit("DEFINE", (name, False), node.token)
+        elif node.kind == "attempt":
+            recover_name, has_recover, has_final = node.value
+            cursor = 1
+            body_lowerer = _Lowerer()
+            body_lowerer.scoped_block(children[0])
+            recover_code = None
+            if has_recover:
+                recover_lowerer = _Lowerer()
+                recover_lowerer.scoped_block(children[cursor])
+                recover_code = tuple(recover_lowerer.code)
+                cursor += 1
+            final_code = None
+            if has_final:
+                final_lowerer = _Lowerer()
+                final_lowerer.scoped_block(children[cursor])
+                final_code = tuple(final_lowerer.code)
+            self.emit(
+                "ATTEMPT",
+                IRAttempt(recover_name, tuple(body_lowerer.code), recover_code, final_code),
+                node.token,
+            )
         elif node.kind == "when":
             self.expression(children[0])
             no_jump = self.emit("JUMP_IF_FALSE", None, node.token)
@@ -232,8 +252,8 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "COALESCE_JUMP",
-    "BUILD_MAP", "GET_MEMBER", "IMPORT", "EXPORT",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT",
+    "ATTEMPT", "THROW",
 }
 
 
@@ -263,5 +283,13 @@ def verify(module: CanonicalIR) -> None:
                 if not isinstance(instruction.argument, IRFunction):
                     raise IRVerificationError(f"{label}: MAKE_FUNCTION requires an IRFunction")
                 check(instruction.argument.code, instruction.argument.name)
+            if instruction.op == "ATTEMPT":
+                if not isinstance(instruction.argument, IRAttempt):
+                    raise IRVerificationError(f"{label}: ATTEMPT requires an IRAttempt")
+                check(instruction.argument.body, f"{label}:attempt")
+                if instruction.argument.recover is not None:
+                    check(instruction.argument.recover, f"{label}:recover")
+                if instruction.argument.final is not None:
+                    check(instruction.argument.final, f"{label}:finally")
 
     check(module.code, module.source_name)

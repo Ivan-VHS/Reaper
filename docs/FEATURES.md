@@ -2,9 +2,7 @@
 
 | Component | Current scope | Status |
 |---|---|---|
-| Python runtime 0.2 | modern declarations, functions, if/else, for/while, break/continue, maps, field access, membership, lazy null coalescing; tree-walk + VM parity | implemented reference runtime |
-| Reaper project automation | bounded script-relative path builtins, JSON contracts, read-only OPlague and VentuSample v1/v2 federation | implemented reference builtins |
-| Pytyliki native plugin discovery | ABI v1 metadata-only plugin enumeration and lookup; explicit FFI opt-in | implemented reference adapter |
+| Python runtime | lexer, parser, interpreter, CLI, REPL, modules, structured `attempt/recover/finally/throw` | available; tree-walk and VM parity regression tests added, CI pending |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
 | Allocation | partition/split, distribute, weighted allocation | implemented |
@@ -20,4 +18,4 @@
 | Pytyliki | optional C ABI v1 metrics, embedded MCU profiles/budgets and metadata-only plugin catalogue calls | explicit trusted path |
 | Registries | 813 proposals; 666 API contracts; 666 symbolic lexemes | specification, not completion |
 
-Python remains the compatibility reference. Native C17 is not yet a full interpreter.
+The structured error-handling construct is implemented in the Python reference runtime and canonical IR/VM. Native C17 grammar and runtime parity remain out of scope for this feature. Python remains the compatibility reference. Native C17 is not yet a full interpreter.
