@@ -1,9 +1,11 @@
 # Architecture
 
-## Native C17 module boundaries
+## Engineering governance
 
-The CMake build now exposes independent targets for division, hardware descriptors, locale tags, evolution policy, token catalogue, capability operations, provenance lineage, architecture registry, snapshot auditing and system-feature contracts. `reaper_core` remains the public aggregate and links these modules through explicit PUBLIC dependencies. The token-catalog test remains an aggregate integration test because it also exercises lexer tokenization. See [Native module boundaries and staged decomposition](ARCHITECTURAL_RESTRUCTURING_V1.md) for the ownership map and migration gates.
-
+- [Engineering governance v1](ENGINEERING_GOVERNANCE_V1.md)
+- [Architecture Decision Records](adr/README.md)
+- [Mathematical traceability](../math/README.md)
+- [Architectural restructuring program](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md)
 
 | Layer | Responsibility |
 |---|---|

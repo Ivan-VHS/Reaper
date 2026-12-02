@@ -9,6 +9,7 @@ build/
 .coverage
 
 # Local tooling and editor state
+# Local tooling and editor state
 node_modules/
 .cache/
 .ruff_cache/

@@ -1,4 +1,5 @@
-# Verified module ownership. All current paths have the same confirmed maintainer.
+# Repository ownership.
+# All repository changes require review from the maintainer.
 /language/ @Ivan-VHS
 /conformance/ @Ivan-VHS
 /reaper/ @Ivan-VHS
