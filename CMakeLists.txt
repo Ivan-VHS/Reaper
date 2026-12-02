@@ -58,6 +58,7 @@ target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_D
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
+    src/harw_context.c
 )
 
 reaper_add_source_module(reaper_language_services_objects
@@ -245,11 +246,15 @@ if(REAPER_BUILD_TESTS)
      COMMAND ${CMAKE_COMMAND}
          -DREAPER_HARW=$<TARGET_FILE:reaper-harw>
          -DHARW_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/sample.jsonl
+         -DHARW_JSON_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/sample.json
          -DHARW_WORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/harw-jsonl-test
          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/harw_jsonl_roundtrip.cmake)
  add_executable(reaper-harw-value-tests tests/test_harw_value.c)
  target_link_libraries(reaper-harw-value-tests PRIVATE reaper_core)
  add_test(NAME native-harw-values COMMAND reaper-harw-value-tests)
+ add_executable(reaper-harw-context-tests tests/test_harw_context.c)
+ target_link_libraries(reaper-harw-context-tests PRIVATE reaper_core)
+ add_test(NAME native-harw-context COMMAND reaper-harw-context-tests)
  add_executable(reaper-optimizer-tests tests/test_optimizer.c)
  target_link_libraries(reaper-optimizer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-optimizer-tests)
@@ -446,4 +451,4 @@ install(TARGETS reaper_ffi_shared
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h DESTINATION include/reaper)

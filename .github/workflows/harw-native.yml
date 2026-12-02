@@ -1,0 +1,29 @@
+name: HARW Native C17
+
+on:
+  pull_request:
+    paths:
+      - "src/harw*.c"
+      - "include/reaper/harw*.h"
+      - "tests/**"
+      - "examples/**"
+      - "tests/harw_native/CMakeLists.txt"
+      - ".github/workflows/harw-native.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  c17:
+    name: C17 build and conformance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S tests/harw_native -B build/harw -DCMAKE_BUILD_TYPE=Debug -DHARW_SANITIZERS=ON
+      - name: Build
+        run: cmake --build build/harw --parallel 2
+      - name: Test
+        run: ctest --test-dir build/harw --output-on-failure

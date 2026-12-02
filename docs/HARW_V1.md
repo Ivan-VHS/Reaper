@@ -142,9 +142,9 @@ The constructor is part of the value type, not a normal function call. Its argum
 
 ### 5.3. Dictionaries and schemas
 
-A `dict` payload declares a dictionary namespace and stable integer-to-string entries. A reference such as `$17` resolves to the dictionary entry with ID 17 in the active context epoch. Dictionary IDs are canonical unsigned 32-bit decimal integers. Dictionary references are legal as object keys and values. An unresolved reference is a validation error, not a literal string.
+A `dict` payload declares stable integer-to-string entries. The native context loader accepts the canonical v1 shape `{entries:[{id:17,value:"device"},...]}`; each entry has exactly one unsigned 32-bit `id` and one UTF-8 `value`. IDs are immutable within the context and duplicate declarations are rejected. A reference such as `$17` resolves to the dictionary entry with ID 17 in the active context epoch. Dictionary IDs are canonical unsigned 32-bit decimal integers. Dictionary references are legal as object keys and values. An unresolved reference is a validation error, not a literal string.
 
-A `schema` payload declares a stable schema ID, version, field set, types, optionality, defaults and constraints. Schema evolution is additive by default. A breaking change requires a new major schema identity or an explicit migration descriptor. Readers preserve unknown fields when the schema policy permits them; they do not reinterpret an unknown field as a known field based on position.
+A `schema` payload declares a stable schema ID, version, field set, types, optionality, defaults and constraints. The native v1 loader accepts `{id:"cpu.sample",version:1,allow_unknown_fields:false,fields:[{name:"cpu",type:"number",required:true}]}`; field `type` is one of `null`, `boolean`, `number`, `string`, `array`, `object` or `typed`. A typed field also supplies a `constructor` such as `f64`. Schema evolution is additive by default. A breaking change requires a new major schema identity or an explicit migration descriptor. Readers preserve unknown fields when the schema policy permits them; they do not reinterpret an unknown field as a known field based on position.
 
 Each dictionary or schema change advances the context epoch. An event references the epoch under which it was encoded. A stream reader may parse records sequentially while retaining only the active context, rather than retaining all historical dictionaries and schemas.
 
@@ -254,17 +254,18 @@ The .rpr integration direction is:
 | Strict sequence/context-epoch monotonicity | Implemented in C17 |
 | Checksum failure continuation and truncated-tail reporting | Implemented in C17 |
 | Small-buffer and maximum-record boundaries | Implemented in C17 |
-| `reaper-harw verify FILE`, `verify-values`, `value-check` and base-subset `value-json` CLI | Implemented in C17 |
+| `reaper-harw verify FILE`, `verify-values`, `value-check`, `value-json`, `import-json`, `export-json`, `import-jsonl` and `export-jsonl` CLI | Implemented in C17 |
 | HARW value parser and bounded typed value tree | Implemented in C17 for JSON base values, typed scalar constructors and dictionary-reference values |
-| Dictionary/schema context registry | Specified; not yet implemented |
+| Epoch-scoped dictionary, immutable IDs and transactional reference resolution | Implemented in C17, including loading stream `dict` records |
+| Versioned schema registry, object validation and additive evolution | Implemented in C17, including loading stream `schema` records and automatic validation of `doc/event` payloads |
 | Checkpoint restore and sidecar index | Specified; not yet implemented |
 | Graph/window/transaction semantic validator | Specified; not yet implemented |
 | Independent compression codecs | Specified; not yet implemented |
 | Canonical HARW value writer and lossless base-value JSON writer | Implemented in C17 |
-| Full framed JSON/JSONL import/export adapters | Specified; not yet implemented |
+| Strict JSON document import/export and JSONL stream import/export | Implemented in C17 CLI; JSONL round-trip and transactional-failure fixtures are wired to CTest |
 | Reaper stdlib bindings and typed-IR lowering | Specified; not yet implemented |
 
-The C17 reader/writer validates framing, metadata ordering, UTF-8 payload bytes and checksums. The C17 value parser now handles JSON base values, bare identifier keys, line comments, quoted Unicode strings and escapes, exact decimal lexemes, bounded nesting and object width, supported typed scalar constructors, and dictionary-reference notation in both object keys and values. Its canonical writer emits deterministic key order, while the JSON writer refuses HARW-only values before producing output. The parser does **not** yet resolve dictionary references, enforce declared schemas, validate graph/window/transaction semantics or provide full framed JSON/JSONL conversion. The feature therefore remains `PARTIAL` until those components and their conformance suites are implemented.
+The C17 reader/writer validates framing, metadata ordering, UTF-8 payload bytes and checksums. The C17 value parser handles JSON base values, bare identifier keys, line comments, quoted Unicode strings and escapes, exact decimal lexemes, bounded nesting and object width, typed scalar constructors, and dictionary-reference notation in both object keys and values. Strict JSON mode rejects HARW-only syntax. The compact HARW writer emits deterministic key order; the JSON writer refuses HARW-only values before producing output. The CLI provides transactional single-document JSON import/export and JSONL stream import/export. JSONL export currently accepts only `doc`/`event` records whose payloads remain in the JSON-compatible subset; single-document export requires exactly one `doc` record. The C17 stream context loads bounded dictionary declarations and versioned schema descriptors from `dict/schema` records in sequence. Dictionary IDs are immutable; key and value references resolve transactionally, with collision detection. Schema-bound `doc/event` records are checked against the active schema. Evolution rejects removal or mutation of existing fields and only permits newly added optional fields. The current registry is in-memory and stream-local; checkpoint restoration and persistent indexes remain unimplemented. Graph/window/transaction semantics, compression codecs and Reaper language/IR bindings remain unimplemented. The feature therefore remains `PARTIAL` until those components and their conformance suites are implemented.
 
 ## 12. Security and resource contract
 

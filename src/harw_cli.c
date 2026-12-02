@@ -1,5 +1,6 @@
 #include "reaper/harw.h"
 #include "reaper/harw_value.h"
+#include "reaper/harw_context.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -125,6 +126,9 @@ static int verify_stream(const char *path, int verify_values)
     size_t valid_records = 0u;
     size_t checksum_errors = 0u;
     size_t invalid_values = 0u;
+    ReaperHarwContext context;
+    reaper_harw_context_init(&context);
+
     ReaperHarwRecord record;
     ReaperHarwReadStatus status;
 
@@ -135,18 +139,15 @@ static int verify_stream(const char *path, int verify_values)
         if (status == REAPER_HARW_READ_RECORD) {
             ++valid_records;
             if (verify_values) {
-                ReaperHarwValue value;
                 ReaperHarwValueError value_error;
-                if (!reaper_harw_value_parse(payload, record.payload_length,
-                                             &value, &value_error)) {
+                if (!reaper_harw_context_process_record(
+                        &context, &record, payload, record.payload_length,
+                        &value_error)) {
                     ++invalid_values;
                     (void)fprintf(stderr,
-                        "reaper-harw: invalid value in record %" PRIu64
-                        " at %zu:%zu: %s\n",
-                        record.sequence, value_error.line,
-                        value_error.column, value_error.message);
-                } else {
-                    reaper_harw_value_free(&value);
+                        "reaper-harw: invalid context/value in record %" PRIu64
+                        ": %s\n",
+                        record.sequence, value_error.message);
                 }
             }
             continue;
@@ -187,6 +188,7 @@ static int verify_stream(const char *path, int verify_values)
         exit_code = 1;
     }
 
+    reaper_harw_context_free(&context);
     free(payload);
     (void)fclose(stream);
     return exit_code;
@@ -331,8 +333,6 @@ static int import_jsonl(const char *input_path, const char *output_path)
         (void)snprintf(record.channel, sizeof record.channel, "%s", "jsonl");
         (void)snprintf(record.id, sizeof record.id,
                        "jsonl-%" PRIu64, sequence);
-        (void)snprintf(record.schema, sizeof record.schema, "%s",
-                       "json.value.v1");
         record.context_epoch = 0u;
         record.payload_length = length;
 
@@ -422,8 +422,6 @@ static int import_json_document(const char *input_path,
         (void)snprintf(record.kind, sizeof record.kind, "%s", "doc");
         (void)snprintf(record.channel, sizeof record.channel, "%s", "json");
         (void)snprintf(record.id, sizeof record.id, "%s", "json-doc-1");
-        (void)snprintf(record.schema, sizeof record.schema, "%s",
-                       "json.value.v1");
         record.payload_length = source_length;
         if (!reaper_harw_writer_append(&writer, &record, source,
                                        &frame_error) ||
@@ -639,6 +637,7 @@ static int export_jsonl(const char *input_path, const char *output_path)
         ++exported;
     }
 
+    reaper_harw_context_free(&context);
     free(payload);
     if (fclose(input) != 0 && result == 0) result = 2;
 
