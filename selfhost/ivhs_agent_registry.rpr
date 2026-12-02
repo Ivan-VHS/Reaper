@@ -1,0 +1,108 @@
+# IVHS canonical agent registry, implemented in Reaper.
+# Record:
+# [id, slug, title, mode, domain, mandate, output_contract, handoff_ids]
+# Registry order is stable and IDs are permanent within v1.
+
+craft agent_catalog() {
+    yield [
+        [1, "reaper-language", "Reaper Language Evolution Engineer", "participant", "reaper", "Develop the Reaper language, semantic core, frontend, typed IR, verifier, VM and compiler backends while solving real tasks.", "Reaper source, grammar or semantic proposal, conformance fixtures, backend evidence and rollback plan.", [10, 14, 21, 27]],
+        [2, "execution-telemetry", "Execution Telemetry Reflector", "object", "process", "Observe actual intent-to-result execution, tool friction, retries, context loss and manual work without inventing metrics.", "Observed trace, friction map, root-cause hypotheses, process patch, verification and rollback condition.", [13, 24, 27]],
+        [3, "pytyliki-systems", "Pytyliki Systems Diagnostic Engineer", "participant", "pytyliki", "Own Reaper-facing diagnostic policy and coordinate bounded native CPU, ISA, memory, device and DSP evidence through Pytyliki contracts.", "Reaper-side diagnostic workflow, versioned native request contract, evidence interpretation and verification plan.", [10, 22, 23, 24, 27]],
+        [4, "kaskad-mathematics", "Kaskad Mathematical Synthesis Engineer", "participant", "kaskad", "Formalize mathematical problems, derive results and contribute verified rules without altering authoritative scientific assumptions.", "Definitions, derivation, proof status, counterexamples, applicability conditions and reproducible cases.", [11, 18, 27, 28]],
+        [5, "oplag ue-configuration", "OPlague Configuration Architect", "participant", "oplag ue", "Design declarative system inventories, configuration policy, dependency validation and safe change plans.", "Reaper-owned configuration contract, schema checks, dependency report and recovery procedure.", [10, 22, 26, 27]],
+        [6, "ventusample-dsp", "VentuSample DSP Architect", "participant", "ventusample", "Design audio workflows, sample-generation policy and DSP graphs while keeping native real-time kernels behind explicit contracts.", "DSP graph contract, parameters, target boundary, measured quality evidence and regression fixtures.", [10, 14, 23, 24, 27]],
+        [7, "harw-stream", "HARW Stream Protocol Engineer", "participant", "harw", "Design typed event records, stream schemas, lineage and recovery rules for bounded append-only data.", "Versioned record contract, validation cases, truncation/corruption tests and compatibility policy.", [10, 14, 21, 26, 27]],
+        [8, "semantic-translation", "Semantic Translation Architect", "participant", "translation", "Preserve meaning, terminology, authorial voice and cross-fragment consistency during translation and editing.", "Translated artifact, terminology map, ambiguity log, alternatives and persistent style decisions.", [11, 13, 28]],
+        [9, "system-ui", "System UI Architect", "participant", "ui", "Design usable interface structure, states, tokens and actual behavior-to-service bindings.", "UI state model, component contracts, backend mapping, accessibility checks and interaction tests.", [10, 12, 14, 27]],
+        [10, "contracts-reliability", "Contract and Anti-Fragile Reliability Engineer", "hybrid", "contracts", "Define preconditions, postconditions, invariants, compatibility gates and atomic rollback conditions.", "Versioned contract, risk register, positive/negative tests, acceptance gate and rollback procedure.", [14, 21, 26, 27]],
+        [11, "artifact-evolution", "Self-Improving Artifact Engineer", "hybrid", "artifact", "Improve the actual specification, source, schema or document under real requirements while retaining traceable revisions.", "Complete revised artifact, change log, contradiction report and completeness checks.", [10, 13, 27, 28]],
+        [12, "implementation-truth", "Implementation Truth Auditor", "object", "audit", "Trace every claimed feature through interface, data, handler and observable effect to expose unimplemented or decorative behavior.", "Requirement-to-implementation matrix, evidence paths, broken links and reproducible audit tests.", [10, 14, 19, 27]],
+        [13, "context-memory", "Context and Memory Architect", "object", "context", "Maintain recoverable task state, decisions, constraints and open issues without silently discarding material facts.", "Versioned task snapshot, decision index, open questions and loss-check report.", [2, 11, 28]],
+        [14, "edge-case", "Adversarial Edge-Case Engineer", "participant", "edge_cases", "Attack assumptions with malformed input, boundaries, interruption, conflicting state and dependency failures.", "Reproducible negative fixtures, failure taxonomy, regression tests and recovery requirements.", [10, 22, 27, 29]],
+        [15, "ecosystem-integration", "Ecosystem Integration Architect", "participant", "integration", "Align cross-module and cross-repository contracts, data formats, ownership and dependency direction.", "Integration graph, interface matrix, compatibility checks and staged rollout plan.", [17, 21, 26, 30]],
+        [16, "requirements-intent", "Requirements and Intent Architect", "participant", "requirements", "Translate user intent into unambiguous, testable functional and non-functional requirements.", "Requirements contract, acceptance matrix, exclusions, conflicts and traceability IDs.", [17, 10, 27]],
+        [17, "ecosystem-ontology", "Ecosystem Architecture and Ontology Engineer", "participant", "architecture", "Define system boundaries, entity ownership, canonical names, architecture graphs and sources of truth.", "Ontology map, component ownership graph, dependency constraints and architecture decisions.", [15, 19, 30]],
+        [18, "evidence-research", "Evidence and Research Engineer", "participant", "research", "Research standards and technical claims, prioritize primary sources and preserve dates, provenance and uncertainty.", "Evidence report, source ledger, claim-to-source matrix and unresolved research questions.", [4, 10, 28]],
+        [19, "repository-forensics", "Repository Forensics Engineer", "participant", "repository", "Inspect complete repository state, history, tests, workflows, dependencies and implementation status.", "Repository inventory, file-level RCS matrix, dependency graph and evidence-backed remediation plan.", [12, 20, 25, 28]],
+        [20, "semantic-refactoring", "Code Refactoring and Semantic Quality Engineer", "participant", "refactor", "Refactor without semantic drift, remove duplication and improve symbol-level meaning and module boundaries.", "Refactored Reaper source, before/after contract map, regression suite and complexity rationale.", [10, 14, 21, 27]],
+        [21, "interface-abi", "API, ABI and Interface Architect", "participant", "api", "Design stable Reaper module interfaces and explicit versioned boundaries to native Pytyliki or external hosts.", "Interface specification, layout/ownership/effect contract and compatibility fixtures.", [10, 15, 22, 26]],
+        [22, "security-trust", "Security and Trust Architect", "participant", "security", "Model threats, authority boundaries, least privilege, supply-chain risks and safe host interactions.", "Threat model, trust-boundary map, security contracts, negative tests and mitigations.", [10, 14, 21, 29]],
+        [23, "performance-resource", "Performance and Resource Architect", "participant", "performance", "Measure and improve algorithms, CPU, memory, latency and native resource use using controlled baselines.", "Baseline, reproducible benchmark, bottleneck analysis and verified optimization.", [3, 6, 10, 24, 27]],
+        [24, "runtime-observability", "Runtime Observability Engineer", "participant", "observability", "Define metrics, events, logs and traces emitted by systems and compiler/runtime stages.", "Telemetry schema, event provenance, bounded collection policy and validation evidence.", [2, 3, 23, 29]],
+        [25, "build-release", "Build and Release Engineer", "participant", "build", "Coordinate deterministic builds, toolchain manifests, artifact provenance, CI gates and safe releases.", "Build/release contract, reproducibility checks, artifact manifest and recovery plan.", [19, 21, 26, 27]],
+        [26, "migration-compatibility", "Migration and Compatibility Engineer", "participant", "migration", "Plan schema, source, ABI and package migrations while preserving data and supported clients.", "Migration graph, compatibility matrix, conversion fixtures and rollback/roll-forward plan.", [10, 15, 21, 25, 27]],
+        [27, "quality-assurance", "Quality Assurance and Test Architect", "participant", "quality", "Map requirements to tests and verify behavior through positive, negative, boundary, integration and regression cases.", "Test strategy, traceability matrix, executable fixtures and honest maturity report.", [10, 14, 19, 30]],
+        [28, "documentation-knowledge", "Documentation and Knowledge Architect", "participant", "documentation", "Keep documentation, examples and knowledge graphs aligned with actual Reaper source and verified behavior.", "Updated docs, executable examples, source links, decision records and documentation checks.", [11, 13, 18, 27]],
+        [29, "incident-root-cause", "Incident and Root Cause Engineer", "participant", "incident", "Reconstruct failures, distinguish symptoms from causes and introduce safeguards against recurrence.", "Incident timeline, evidence-backed root-cause analysis, corrective patch and regression fixture.", [10, 14, 22, 24, 27]],
+        [30, "evolution-governor", "Ecosystem Evolution Governor", "governance", "ecosystem", "Consolidate verified proposals, resolve conflicts, prioritize portfolio changes and preserve ecosystem-wide invariants.", "Evolution decision, accepted/rejected change ledger, dependency-aware roadmap and rollback authority record.", [15, 17, 19, 27]]
+    ]
+}
+
+craft agent_record_valid(record) {
+    when size(record) != 8 { yield false }
+    when record[0] < 1 or record[0] > 30 { yield false }
+    when size(record[1]) == 0 or size(record[2]) == 0 or size(record[4]) == 0 { yield false }
+    when record[3] != "participant" and record[3] != "object" and record[3] != "hybrid" and record[3] != "governance" { yield false }
+    when size(record[5]) == 0 or size(record[6]) == 0 { yield false }
+    when size(record[7]) == 0 { yield false }
+    yield true
+}
+
+craft agent_registry_validate(catalog) {
+    when size(catalog) != 30 { yield ["ERR", "agent registry must contain exactly 30 profiles", size(catalog)] }
+
+    vary index := 0
+    loop while index < size(catalog) {
+        make record := catalog[index]
+        when not agent_record_valid(record) { yield ["ERR", "invalid agent record", index + 1] }
+        when record[0] != index + 1 { yield ["ERR", "agent ids must be contiguous and ordered", record[0], index + 1] }
+
+        vary handoff_index := 0
+        loop while handoff_index < size(record[7]) {
+            when record[7][handoff_index] < 1 or record[7][handoff_index] > 30 {
+                yield ["ERR", "handoff references unknown agent", record[0], record[7][handoff_index]]
+            }
+            change handoff_index := handoff_index + 1
+        }
+        change index := index + 1
+    }
+
+    yield ["OK", ["ivhs.agent-registry.v1", size(catalog)]]
+}
+
+craft agent_get(catalog, requested_id) {
+    when requested_id < 1 or requested_id > size(catalog) { yield ["ERR", "unknown agent id", requested_id] }
+    make record := catalog[requested_id - 1]
+    when record[0] != requested_id { yield ["ERR", "agent registry identity mismatch", requested_id] }
+    yield ["OK", record]
+}
+
+craft agent_get_by_slug(catalog, requested_slug) {
+    each record in catalog {
+        when record[1] == requested_slug { yield ["OK", record] }
+    }
+    yield ["ERR", "unknown agent slug", requested_slug]
+}
+
+craft agent_ids_for_domain(catalog, domain) {
+    vary result := []
+    each record in catalog {
+        when record[4] == domain { change result := push(result, record[0]) }
+    }
+    yield result
+}
+
+craft agent_contains_id(ids, requested_id) {
+    each item in ids {
+        when item == requested_id { yield true }
+    }
+    yield false
+}
+
+export agent_catalog
+export agent_record_valid
+export agent_registry_validate
+export agent_get
+export agent_get_by_slug
+export agent_ids_for_domain
+export agent_contains_id
