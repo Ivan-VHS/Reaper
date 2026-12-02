@@ -50,7 +50,7 @@ Allowed dependence declarations:
 - joint-normal: both inputs must be normal and the 2×2 covariance matrix must satisfy the nonnegative determinant bound;
 - declared-covariance: only the first two output moments are claimed; result family is moment_only.
 
-Independence is an explicit assumption and is not inferred from covariance = 0. Addition requires identical unit identifiers; no implicit unit conversion or temperature-kind conversion exists.
+Independence is an explicit assumption and is not inferred from covariance = 0. Reaper does not materialize a general convolution law in v1, so non-normal inputs remain moment_only even when independent. A zero-variance quantity uses the degenerate family rather than normal. Addition requires identical unit identifiers; no implicit unit conversion or temperature-kind conversion exists.
 
 ### 2.3. Affine scaling
 

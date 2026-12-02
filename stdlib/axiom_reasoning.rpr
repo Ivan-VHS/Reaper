@@ -18,7 +18,7 @@ export craft axiom_value_valid(value) {
     when value[3] != nothing and kind(value[3]) != "number" { yield false }
     when value[4] != nothing and kind(value[4]) != "number" { yield false }
     when value[4] != nothing and value[4] < 0 { yield false }
-    when value[2] == "normal" and (value[3] == nothing or value[4] == nothing) { yield false }
+    when value[2] == "normal" and (value[3] == nothing or value[4] == nothing or value[4] <= 0) { yield false }
     when kind(value[5]) != "text" or size(value[5]) == 0 { yield false }
     when kind(value[6]) != "list" or size(value[6]) != 5 { yield false }
     when kind(value[6][0]) != "text" or size(value[6][0]) == 0 { yield false }
@@ -54,11 +54,8 @@ export craft axiom_add(left, right, covariance, dependence, value_id, provenance
     when dependence == "joint-normal" and (left[2] != "normal" or right[2] != "normal") { yield nothing }
 
     make family := "moment_only"
-    when dependence == "independent" {
-        change family := "convolution"
-        when left[2] == "normal" and right[2] == "normal" {
-            change family := "normal"
-        }
+    when dependence == "independent" and left[2] == "normal" and right[2] == "normal" {
+        change family := "normal"
     }
     when dependence == "joint-normal" {
         change family := "normal"
