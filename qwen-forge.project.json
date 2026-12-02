@@ -1,0 +1,67 @@
+{
+  "schema": "qwen-forge.project.v1",
+  "schema_version": 1,
+  "project": {
+    "id": "reaper",
+    "name": "Reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "role": "Flow-first programming language, semantic core, compiler/runtime and local developer tooling."
+  },
+  "engineering": {
+    "primary_languages": [
+      "Reaper (.rpr)",
+      "Python reference tooling",
+      "C17 native implementation"
+    ],
+    "build_systems": [
+      "Python unittest",
+      "CMake",
+      "C17 toolchain"
+    ],
+    "authoritative_sources": [
+      "project-contract.json",
+      "docs/ARCHITECTURE.md",
+      "docs/FEATURES.md",
+      "docs/DEPENDENCY_FIRST_FLOW_V1.md",
+      "CONTRIBUTING.md",
+      "reaper-semantics (when present)",
+      "docs/QWEN_FORGE_INTEGRATION_V1.md",
+      "tools/qwen-forge/README.md"
+    ],
+    "validation_commands": [
+      "python -m unittest discover -s tests -v",
+      "python -m reaper --explain RPR-E0013",
+      "Configure and run CMake/CTest when native components are changed."
+    ],
+    "evidence_expectations": [
+      "Keep grammar, canonical IR, Span/SourceMap, runtime and native compiler claims aligned with tests.",
+      "A Python reference-runtime test is not proof of native implementation parity."
+    ]
+  },
+  "policy": {
+    "enforcement_boundary": "advisory-context-only; core-enforcement-and-github-rules-remain-authoritative",
+    "execution_default": "plan-only",
+    "application": "isolated-git-worktree-only",
+    "publishing": "explicit-confirmation-only",
+    "protected_branches": [
+      "main",
+      "master",
+      "production",
+      "release",
+      "develop"
+    ],
+    "cross_repository_changes": "separate-reviewable-pull-request-per-repository",
+    "cloud_context": "Send selected repository context to a provider only when repository policy permits that transfer. Never include credentials, secret files, private keys, or unrelated local data. This profile is advisory and is not data-sharing consent.",
+    "forbidden_actions": [
+      "Do not silently redefine language semantics from the Python reference runtime; use the formal semantic specification and conformance tests as authority.",
+      "Do not enable FFI, external processes, network access or filesystem writes by default.",
+      "Do not label roadmap syntax or a partial native feature as implemented.",
+      "Do not mix QWEN FORGE into the Reaper language runtime, compiler, VM, LSP or DAP."
+    ]
+  },
+  "agent_guidance": [
+    "Preserve the flow-first language direction and canonical typed IR with source spans.",
+    "Keep Python reference tooling, semantic specification and native compiler as distinct implementations with conformance evidence.",
+    "QWEN FORGE is a separate local-first developer utility, not a language dependency."
+  ]
+}

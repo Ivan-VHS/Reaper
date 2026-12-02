@@ -1,0 +1,113 @@
+# End-to-end conformance checks for the Reaper-authored compiler pipeline.
+import "compiler.rpr" as compiler
+
+make arithmetic := compiler["compile_source"](
+    "make answer := 2 + 3 * 4\nemit answer\n",
+    "memory:compiler-arithmetic"
+)
+assert(arithmetic[0] == "OK", "arithmetic program did not compile")
+assert(arithmetic[1][0] == "reaper.compiler-pipeline.v1", "pipeline schema mismatch")
+assert(arithmetic[1][4][0] == "reaper.typed-ast.v1", "Typed AST stage missing")
+assert(arithmetic[1][5][0] == "reaper.hir.v1", "HIR stage missing")
+assert(arithmetic[1][6][0] == "reaper.ir.v1", "MIR stage missing")
+assert(arithmetic[1][7][0] == "reaper.cfg.v1", "CFG projection missing")
+assert(arithmetic[1][8][0] == "reaper.ir.v1", "optimized IR schema mismatch")
+make arithmetic_code := arithmetic[1][8][3][0][1]
+assert(size(arithmetic_code) == 3, "DCE did not remove unused arithmetic values")
+assert(arithmetic_code[0][0] == "const", "folded result is not a constant")
+assert(arithmetic_code[0][2][0] == 14, "constant folding produced the wrong value")
+assert(arithmetic_code[1][0] == "emit", "observable emit instruction was removed")
+assert(arithmetic_code[2][0] == "return", "IR block terminator is missing")
+assert(arithmetic[1][9][2] == 2, "arithmetic constant folding count mismatch")
+assert(size(arithmetic[1][10]) == 1, "semantic symbol table was not returned")
+assert(arithmetic[1][10][0][1] == "answer", "semantic symbol name mismatch")
+assert(arithmetic[1][10][0][2] == "i64", "semantic symbol inferred type mismatch")
+assert(not arithmetic[1][10][0][3], "make binding was not marked immutable")
+
+
+make reassignment := compiler["compile_source"](
+    "vary count := 1\nchange count := count + 2\nemit count\n",
+    "memory:compiler-reassignment"
+)
+assert(reassignment[0] == "OK", "mutable reassignment did not compile")
+make reassignment_code := reassignment[1][8][3][0][1]
+assert(reassignment_code[0][0] == "const", "reassigned value was not propagated")
+assert(reassignment_code[0][2][0] == 3, "reassignment constant propagation mismatch")
+
+make unresolved := compiler["compile_source"](
+    "emit missing\n",
+    "memory:compiler-unresolved"
+)
+assert(unresolved[0] == "ERR" and unresolved[1] == "RPR-E3101", "unresolved identifier was accepted")
+
+make immutable := compiler["compile_source"](
+    "make fixed := 1\nchange fixed := 2\n",
+    "memory:compiler-immutable"
+)
+assert(immutable[0] == "ERR" and immutable[1] == "RPR-E3103", "immutable binding was reassigned")
+
+make mismatch := compiler["compile_source"](
+    "vary fixed := 1\nchange fixed := \"x\"\n",
+    "memory:compiler-type-mismatch"
+)
+assert(mismatch[0] == "ERR" and mismatch[1] == "RPR-E3104", "assignment type mismatch was accepted")
+
+make unsupported := compiler["compile_source"](
+    "when true { emit 1\n}\n",
+    "memory:compiler-unsupported"
+)
+assert(unsupported[0] == "ERR" and unsupported[1] == "RPR-E3105", "unsupported control flow was silently accepted")
+
+make malformed := compiler["compile_source"](
+    "make value 1\n",
+    "memory:compiler-malformed"
+)
+assert(malformed[0] == "ERR" and malformed[1] == "RPR-E2001", "malformed declaration was accepted")
+
+make duplicate := compiler["compile_source"](
+    "make item := 1\nmake item := 2\n",
+    "memory:compiler-duplicate"
+)
+assert(duplicate[0] == "ERR" and duplicate[1] == "RPR-E3102", "same-scope duplicate declaration was accepted")
+
+make arithmetic_type_error := compiler["compile_source"](
+    "emit 1 + \"x\"\n",
+    "memory:compiler-arithmetic-type-error"
+)
+assert(arithmetic_type_error[0] == "ERR" and arithmetic_type_error[1] == "RPR-E3107", "mixed-type arithmetic was accepted")
+
+make integer_overflow := compiler["compile_source"](
+    "emit 9223372036854775808\n",
+    "memory:compiler-integer-overflow"
+)
+assert(integer_overflow[0] == "ERR" and integer_overflow[1] == "RPR-E3106", "out-of-range integer literal was accepted")
+
+make lexical_error := compiler["compile_source"](
+    "emit @\n",
+    "memory:compiler-lexical-error"
+)
+assert(lexical_error[0] == "ERR" and lexical_error[1] == "RPR-E1001", "invalid character was not diagnosed")
+
+make module_yield := compiler["compile_source"](
+    "yield 1\nemit 2\n",
+    "memory:compiler-module-yield"
+)
+assert(module_yield[0] == "ERR" and module_yield[1] == "RPR-E3108", "module-scope yield was accepted")
+
+make trapping := compiler["compile_source"](
+    "make unused := 1 // 0\nemit 7\n",
+    "memory:compiler-trapping-arithmetic"
+)
+assert(trapping[0] == "OK", "program containing a runtime arithmetic trap did not lower")
+make trapping_code := trapping[1][8][3][0][1]
+vary trapping_index := 0
+vary division_preserved := false
+loop while trapping_index < size(trapping_code) {
+    when trapping_code[trapping_index][0] == "div" {
+        change division_preserved := true
+    }
+    change trapping_index := trapping_index + 1
+}
+assert(division_preserved, "DCE removed a potentially trapping unused division")
+
+emit "SELFHOST_COMPILER_PIPELINE_OK"

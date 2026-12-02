@@ -11,12 +11,12 @@ A PR is eligible only when all of these conditions hold:
 - Every Actions workflow run on the exact head SHA is complete and successful. A whole workflow skipped by its own path filter is tolerated only when it is not on the required-workflow list.
 - Every commit check-run and commit status on that SHA is complete and successful.
 - Every repository-specific required workflow listed in `auto-merge-omega-policy.v1.json` has a successful `pull_request` or `push` run for that exact head. Path-filtered workflows are mandatory whenever they are triggered; workflows that are not triggered by the changed paths are not falsely treated as failed.
-- A non-author human reviewer, not a bot, approved the exact current head SHA.
-- No latest human review is `CHANGES_REQUESTED`.
+- GitHub Copilot reviewer (`copilot-pull-request-reviewer[bot]`) submitted an `APPROVED` review for the exact current head SHA. Copilot approvals must be enabled to count toward merge requirements.
+- No latest human or Copilot review is `CHANGES_REQUESTED`.
 - All review threads are resolved.
-- The PR head, mergeability and independent approval are rechecked immediately before requesting merge.
+- The PR head, mergeability, exact-head Copilot approval, review threads and machine-assurance results are rechecked immediately before requesting merge.
 
-The controller requests native GitHub squash auto-merge with a head-SHA match. It never approves a PR, never uses administrator bypass, and never runs code from a fork. If a previously enabled auto-merge request no longer meets policy, the controller attempts to disable that request.
+A least-privilege workflow requests Copilot review when a same-repository PR is opened, reopened, marked ready or receives a new push. The controller itself never fabricates or submits an approval; it requests native GitHub squash auto-merge with a head-SHA match only after Copilot has approved the exact head and every gate passes. It never uses administrator bypass and never runs code from a fork. If a previously enabled auto-merge request no longer meets policy, the controller attempts to disable that request.
 
 ## Operation
 
