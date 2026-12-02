@@ -31,6 +31,7 @@ jobs:
       - name: Checkout pull request merge result
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || format('refs/pull/{0}/merge', github.event.pull_request.number) }}
           persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -56,6 +57,7 @@ jobs:
       - name: Checkout pull request merge result
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || format('refs/pull/{0}/merge', github.event.pull_request.number) }}
           persist-credentials: false
       - name: Install C and Python toolchains
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake python3
@@ -109,7 +111,7 @@ jobs:
             | length
           ')"
           if ! [[ "${approvals}" =~ ^[0-9]+$ ]] || [ "${approvals}" -lt 1 ]; then
-            echo "Auto-merge blocked: an approval from someone other than the PR author is required for this exact head."
+            echo "Auto-merge blocked: approval from someone other than the PR author is required for this exact head."
             exit 1
           fi
       - name: Enable GitHub native auto-merge

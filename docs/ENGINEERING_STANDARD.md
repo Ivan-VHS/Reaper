@@ -1,7 +1,7 @@
 # Engineering Standard
 
 Status: repository-wide development contract  
-Applies to: language syntax, interpreter, CLI, tests, CI, documentation and future UI work
+Applies to: MOST syntax, Python interpreter, experimental native C17 core, CLI, tests, CI, documentation and future UI work
 
 ## 1. Natural, coherent language design
 
@@ -9,6 +9,7 @@ Applies to: language syntax, interpreter, CLI, tests, CI, documentation and futu
 - Keep the left-to-right flow operator (~>) predictable. A function should compose naturally when its input and output contracts agree.
 - Add a language feature only when it solves a distinct problem and has a documented semantic contract. Do not inflate the language with aliases or placeholder functions.
 - Preserve immutability-by-default, explicit mutation and bounded execution. Errors should remain understandable and source-aware.
+- Keep the Python compatibility interpreter and native C17 workstream clearly separated until full conformance parity is demonstrated.
 
 ## 2. Function composition and interaction coverage
 
@@ -21,12 +22,13 @@ Applies to: language syntax, interpreter, CLI, tests, CI, documentation and futu
 5. Use exhaustive combinations only for small finite domains; use pairwise or risk-based coverage for larger spaces.
 6. Document intentionally unsupported combinations instead of silently coercing values.
 
-A feature is implemented only when the runtime behavior and conformance tests exist. Roadmap entries and system-track labels are not runtime capabilities.
+A feature is implemented only when the runtime behavior and conformance tests exist. Roadmap entries, system-track labels and partial native IR support are not proof of a complete language feature.
 
 ## 3. Tests and automatic execution
 
 - Run syntax compilation and the complete standard-library unittest suite.
 - Validate checked-in examples in check-only mode and run the designated executable examples.
+- Preserve the separate native C17 build, native tests and CLI smoke tests.
 - Test all supported Python versions in the CI matrix.
 - CI may start automatically on feature-branch pushes and pull requests; manual dispatch remains available for controlled diagnostics.
 - Workflows must be bounded and least-privilege (contents: read unless a narrowly scoped write is essential).
@@ -42,9 +44,9 @@ A feature is implemented only when the runtime behavior and conformance tests ex
 
 ## 5. Native and desktop application boundary
 
-The current Reaper 0.1 product is a Python interpreter with a CLI. It does not currently provide a native-code compiler or a desktop GUI.
+The current product has a Python 3.10+ interpreter/CLI and an experimental native C17 workstream. The native workstream includes an early lexer, expression parser/AST, limited IR/lowering and bring-up CLI; it is not yet a full native interpreter/compiler with complete language parity.
 
-The white–red–blue design vocabulary is the default for future first-party UI work:
+There is no desktop GUI at this milestone. The white–red–blue design vocabulary is the default for future first-party UI work:
 
 - White surfaces: #FFFFFF.
 - Blue primary actions and focus: #1D4ED8.
