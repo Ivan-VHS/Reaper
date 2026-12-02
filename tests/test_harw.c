@@ -178,6 +178,7 @@ static void sequence_and_utf8_rejection_test(void)
 {
     static const char good[] = "null";
     static const unsigned char bad_utf8[] = {0xc0u, 0xafu};
+    static const unsigned char raw_nul[] = {'a', 0u, 'b'};
     FILE *stream = tmpfile();
     assert(stream != NULL);
     ReaperHarwWriter writer;
@@ -185,12 +186,37 @@ static void sequence_and_utf8_rejection_test(void)
     ReaperHarwRecord first = make_record(3u, "event", "e3", "", 0u, good);
     ReaperHarwRecord duplicate = make_record(3u, "event", "e3b", "", 0u, good);
     ReaperHarwRecord invalid = make_record(4u, "event", "e4", "", 0u, good);
+    ReaperHarwRecord invalid_nul = make_record(5u, "event", "e5", "", 0u, good);
     invalid.payload_length = sizeof bad_utf8;
+    invalid_nul.payload_length = sizeof raw_nul;
 
     assert(reaper_harw_writer_open(&writer, stream, 0u, 0u, 1, &error));
     assert(reaper_harw_writer_append(&writer, &first, good, &error));
     assert(!reaper_harw_writer_append(&writer, &duplicate, good, &error));
     assert(!reaper_harw_writer_append(&writer, &invalid, bad_utf8, &error));
+    assert(!reaper_harw_writer_append(&writer, &invalid_nul, raw_nul, &error));
+    fclose(stream);
+}
+
+static void configured_limit_test(void)
+{
+    static const char body[] = "{value: 42}";
+    FILE *stream = tmpfile();
+    assert(stream != NULL);
+    ReaperHarwWriter writer;
+    ReaperHarwError error;
+    ReaperHarwRecord record = make_record(1u, "doc", "doc-1", "", 0u, body);
+    assert(reaper_harw_writer_open(&writer, stream, 0u, 0u, 1, &error));
+    assert(reaper_harw_writer_append(&writer, &record, body, &error));
+    rewind(stream);
+
+    ReaperHarwReader reader;
+    ReaperHarwRecord parsed;
+    unsigned char payload[64];
+    assert(reaper_harw_reader_open(&reader, stream, 4u, &error));
+    assert(reaper_harw_reader_next(&reader, &parsed, payload,
+                                   sizeof payload, &error) ==
+           REAPER_HARW_READ_LIMIT);
     fclose(stream);
 }
 
@@ -202,6 +228,7 @@ int main(void)
     truncation_test();
     small_buffer_test();
     sequence_and_utf8_rejection_test();
-    puts("native HARW tests: 6 groups passed");
+    configured_limit_test();
+    puts("native HARW tests: 7 groups passed");
     return 0;
 }
