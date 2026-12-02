@@ -26,6 +26,7 @@
 | [STRUCTURED_ERROR_HANDLING.md](STRUCTURED_ERROR_HANDLING.md) | executable `attempt/recover/finally` grammar, semantics and limits |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | runtime and compiler stages |
 | [ENGINEERING.md](ENGINEERING.md) | quality, effect and release gates |
+| [REAPER_BACKEND_66_IMPLEMENTATION.md](REAPER_BACKEND_66_IMPLEMENTATION.md) | Reaper-specific adaptation of 66 backend/runtime engineering rules, implementation stages and acceptance gates |
 | [DIVISION_ENGINE.md](DIVISION_ENGINE.md) | checked division and workload allocation |
 | [REAPER_813_FEATURE_ARCHITECTURE.md](REAPER_813_FEATURE_ARCHITECTURE.md) | proposal ID ranges and registry boundaries |
 | [REAPER_PARSER_M1.md](REAPER_PARSER_M1.md) | native parser acceptance |
