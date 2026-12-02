@@ -28,7 +28,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Conformance corpus](../conformance/README.md) — versioned golden and differential seed suite.
 - [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — evidence-based status for the fifteen workstreams and staged acceptance gates.
 - [Early Mathematics Semantics v1](EARLY_MATHEMATICS_SEMANTICS_V1.md) — exact quantity, counting, part–whole, rational, measurement, geometry, pattern and time semantics; specified only.
-- [Reaper System Features v1](REAPER_SYSTEM_FEATURES_V1.md) — ten bounded systems-language contracts and their implementation maturity.
+- [Reaper Backend Foundations v1](REAPER_BACKEND_FOUNDATIONS_V1.md) — executable backend registry for memory lifetimes, SIMD, interrupt/DMA/MMIO, DABI64, replay, formatting, dispatch, panic policy and capabilities.\n- [Reaper System Features v1](REAPER_SYSTEM_FEATURES_V1.md) — ten bounded systems-language contracts and their implementation maturity.
 - [System Features ADR](ADR_SYSTEM_FEATURES_V1.md) — native ABI decisions and language integration gates.
 - [Snapshot integrity audit capability](SNAPSHOT_INTEGRITY_CAPABILITY.md) — bounded, read-only aggregate snapshot checks and transient no-persist comparison.
 - [Snapshot integrity ADR](ADR_SNAPSHOT_INTEGRITY.md) — implementation scope and language-integration boundary.
