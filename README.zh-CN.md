@@ -15,7 +15,11 @@
 <p align="center"><img src="assets/reaper-hero.svg" alt="Reaper 系统语言与开发工作台概览" width="100%"></p>
 <p align="center"><a href="assets/screenshots/reaper-studio.png"><img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio 截图" width="100%"></a></p>
 
-## 项目用途与范围
+## HARVEST 创意与研究框架包
+
+HARVEST 为 Reaper 提供 16 个版本化能力模块，涵盖语音特征配置、创作周期、时间线、语言指标、冲突记录、文化背景、证据追踪、音频注释、韵律与押韵指标、专辑结构以及协作与影响关系图。共享核心模块提供契约验证、诊断、快照存储、事务状态转换和同步依赖 DAG。详见 [HARVEST Reaper 集成说明](docs/HARVEST_REAPER_INTEGRATION.md)。在运行时与 CI 证据确认符合性之前，该软件包仍标记为 `authored_unverified`。
+
+## 组件
 
 - Processor Engineering Platform v1：项目/目标清单、Typed Registry 校验、Pytyliki 只读 CPU/ISA 证据，以及当前 scalar C17 主机 AOT 工作流切片。不宣称已实现特定 ISA 代码生成或特权处理器操作。
 - 处理器后端原型 v1：五个相互独立、受限的 C17 实现——RV32I 指令编码器、flat-image 链接器、ISA 子集模拟器、组合逻辑 SystemVerilog 发射器和布尔等价性检查器。尚未声明目标处理器或真实硬件资格。

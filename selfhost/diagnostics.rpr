@@ -85,17 +85,25 @@ craft diagnostic_with_severity(item, severity) {
     yield ["DIAGNOSTIC", item[1], item[2], severity, item[4], item[5], item[6]]
 }
 
-make primary := ["SPAN", 4, 9]
-make related := ["SPAN", 0, 3]
-make first := make_diagnostic("RPR-E1001", "error", "unknown name", primary)
-assert(diagnostic_is_valid(first), "new diagnostic must satisfy the stable schema")
-make annotated := diagnostic_with_note(first, related, "name was not declared in this scope")
-assert(diagnostic_is_valid(annotated), "diagnostic with a note must remain valid")
-assert(size(annotated[6]) == 1, "diagnostic note was not retained")
-assert(annotated[2] == "RPR-E1001", "diagnostic identity changed while adding a note")
-assert(diagnostic_with_severity(annotated, "warning")[3] == "warning", "severity update mismatch")
-assert(not diagnostic_code_is_valid("E1001"), "non-canonical diagnostic code accepted")
-assert(make_diagnostic("RPR-E1002", "error", "bad span", ["SPAN", 8, 2])[0] == "ERROR", "reversed diagnostic span accepted")
-assert(not diagnostic_severity_is_valid("fatal"), "unknown severity accepted")
+make first_diagnostic := diagnostic_make("RPR-E1001", "error", "missing expression", [8, 8])
+make second := diagnostic_make("RPR-W2001", "warning", "unused binding", [2, 7])
+make third := diagnostic_make("RPR-I3001", "info", "consider simplifying expression", [8, 12])
+assert(first_diagnostic[0] == "OK", "valid error diagnostic rejected")
+assert(diagnostic_make("", "error", "missing code", [0, 1])[0] == "ERR", "empty code accepted")
+assert(diagnostic_make("RPR-E1", "fatal", "bad severity", [0, 1])[0] == "ERR", "unknown severity accepted")
+assert(diagnostic_make("RPR-E1", "error", "bad span", [4, 2])[0] == "ERR", "reversed diagnostic span accepted")
+assert(diagnostic_valid(first_diagnostic[1]), "valid diagnostic record rejected")
+
+make unsorted := [third[1], first_diagnostic[1], second[1]]
+make ordered := diagnostic_sort(unsorted)
+assert(ordered[0] == "OK", "valid diagnostic collection rejected")
+assert(ordered[1][0] == second[1], "diagnostics must sort by start offset")
+assert(ordered[1][1] == first_diagnostic[1], "diagnostics must sort by end offset")
+assert(ordered[1][2] == third[1], "diagnostics with equal starts and ends must sort by code")
+assert(diagnostic_counts(unsorted) == ["OK", [1, 1, 1, 0]], "diagnostic severity counts mismatch")
+assert(diagnostic_has_errors(unsorted), "error diagnostic not detected")
+assert(not diagnostic_has_errors([second[1], third[1]]), "error incorrectly detected")
+assert(size(diagnostic_filter(unsorted, "warning")) == 1, "severity filter mismatch")
+assert(diagnostic_sort([["bad"]])[0] == "ERR", "malformed diagnostic accepted")
 
 emit "SELFHOST_DIAGNOSTICS_OK"

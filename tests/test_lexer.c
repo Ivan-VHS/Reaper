@@ -156,6 +156,33 @@ static void test_most_operator_family(void)
     reaper_tokens_free(&tokens);
 }
 
+static void test_nested_brackets_precede_catalogue_operators(void)
+{
+    const char *source = "emit [[7]][0][0]\n";
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+    size_t open_brackets = 0u;
+    size_t close_brackets = 0u;
+
+    assert(reaper_lex(source, &tokens, &error));
+    for (size_t index = 0u; index < tokens.length; ++index) {
+        const ReaperToken *token = &tokens.items[index];
+        assert(token->kind != REAPER_TOK_CATALOG_OPERATOR);
+        if (token->kind == REAPER_TOK_PUNCTUATION &&
+            strcmp(token->text, "[") == 0) {
+            ++open_brackets;
+        }
+        if (token->kind == REAPER_TOK_PUNCTUATION &&
+            strcmp(token->text, "]") == 0) {
+            ++close_brackets;
+        }
+    }
+    assert(open_brackets == 4u);
+    assert(close_brackets == 4u);
+
+    reaper_tokens_free(&tokens);
+}
+
 static void test_program(void)
 {
     const char *source =
@@ -492,6 +519,7 @@ static void test_utf8_token_byte_offsets(void)
 
 int main(void)
 {
+    test_nested_brackets_precede_catalogue_operators();
     test_program();
     test_escape();
     test_bad_escape();
@@ -507,7 +535,7 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: 13 groups passed");
+    puts("native lexer tests: 14 groups passed");
     return 0;
 }
 int main(void){test_program();test_escape();test_bad_escape();test_unterminated();test_most_surface();test_most_operator_family();test_most_russian_vocabulary();test_most_extended_aliases();test_source_offsets_are_utf8_bytes();test_utf8_columns_count_codepoints();puts("native lexer tests: 9 groups passed");return 0;}
