@@ -2,7 +2,12 @@
 
 [UI/UX Atlas 2026](docs/UI_UX_ATLAS_2026.md) · Dawn / Sunset / Night appearance profiles · accessibility-first native interaction
 
-[CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) · [Windows Studio build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml) · Python 3.10+ full-language reference · native C17 expression runtime/ABI v1 · Windows Studio · Apache-2.0
+<p align="center"><img src="assets/readme/dashboard.svg" alt="Reaper 2026 project visual overview" width="100%"></p>
+<sub>Project visual overview · README refreshed 2026-11-22 · project palette · accessible data-dense diagrams</sub>
+
+
+
+[CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) · [Windows Studio build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml) · Python 3.10+ reference runtime · C17 native track · Windows Studio · Apache-2.0
 **Developer:** [Ivan-VHS](https://github.com/Ivan-VHS)
 
 Reaper is an expression-oriented language: `::` passes a value into the next operation. The Python runtime remains the full-language compatibility reference. The C17 runtime now independently executes the documented signed-i64 expression subset through a native parser, verified IR, optimizer and evaluator; it is not yet full-language parity or a closed self-hosting compiler.
@@ -26,7 +31,10 @@ flowchart TD
     C --> F[DAP debugging service]
     G[JavaScript project] --> H[Official Node.js distribution]
     H --> I[V8, Node APIs, npm and Inspector]
-    J[C17 native runtime] --> K[Parse → checked IR → optimize → execute i64]
+    J[C17 native track] --> K[Partial parser and lowering]
+  classDef readmeNode fill:#211936,stroke:#B58AFF,color:#F8F5FF,stroke-width:1.5px;
+  class A,B,C,D,E,F,G,H,I,J,K readmeNode;
+  linkStyle default stroke:#B58AFF,stroke-width:1.8px;
 ```
 
 ## Runtime and output paths
@@ -35,14 +43,15 @@ This second view separates execution paths and supported outputs from catalogue-
 
 ```mermaid
 flowchart LR
-    A[Full Reaper program] --> B[Python reference runtime]
-    B --> C[Full-language execution]
-    D[Native integer expression] --> E[C17 evaluator]
-    E --> F[Checked i64 result]
-    G[Open source document] --> H[LSP requests]
-    H --> I[Diagnostics, completion and symbols]
-    J[Debug request] --> K[DAP]
-    K --> L[Breakpoints, stack and locals]
+    A[Reaper program] --> B[Python runtime]
+    B --> C[Execution result]
+    D[Open source document] --> E[LSP requests]
+    E --> F[Diagnostics, completion and symbols]
+    G[Debug request] --> H[DAP]
+    H --> I[Breakpoints, stack and locals]
+  classDef readmeNode fill:#211936,stroke:#B58AFF,color:#F8F5FF,stroke-width:1.5px;
+  class A,B,C,D,E,F,G,H,I readmeNode;
+  linkStyle default stroke:#B58AFF,stroke-width:1.8px;
 ```
 
 <sub>Actual application capture · 1920×1080 source image · original pixels retained; no artificial upscaling.</sub>

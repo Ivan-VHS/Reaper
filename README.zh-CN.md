@@ -1,5 +1,12 @@
 # Reaper — 流式组合编程语言
 
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+
+<p align="center"><img src="assets/readme/dashboard.svg" alt="Reaper 2026 项目视觉概览" width="100%"></p>
+<sub>项目视觉概览 · README 更新于 2026-11-22 · 项目配色 · 清晰的数据图表</sub>
+
+
+
 [CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) · [Windows Studio 构建](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml) · Python 3.10+ 参考运行时 · C17 原生开发线 · Windows Studio · Apache-2.0
 **开发者：** [Ivan-VHS](https://github.com/Ivan-VHS)
 
@@ -8,7 +15,44 @@ Reaper 是表达式导向的数据流语言；操作符 `::` 将值传递给下�
 ## Reaper Studio 实际运行截图
 
 <p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Windows 11 中运行的 Reaper Studio" width="100%"></p>
-<sub>启用 Node.js 的 Studio 构建在 Windows 11 上的真实截图，1920×1080。</sub>
+
+## 功能数据流
+
+该图概述项目输入来源、处理阶段和生成结果之间已经实现的数据流转。
+
+```mermaid
+flowchart TD
+    A[Reaper 源代码] --> B[词法分析与解析]
+    B --> C[Python 参考运行时]
+    C --> D[CLI 和 REPL]
+    B --> E[LSP 语言服务]
+    C --> F[DAP 调试服务]
+    G[JavaScript 项目] --> H[官方 Node.js 发行版]
+    H --> I[V8、Node API、npm 和 Inspector]
+    J[C17 原生分支] --> K[部分解析与 lowering]
+  classDef readmeNode fill:#211936,stroke:#B58AFF,color:#F8F5FF,stroke-width:1.5px;
+  class A,B,C,D,E,F,G,H,I,J,K readmeNode;
+  linkStyle default stroke:#B58AFF,stroke-width:1.8px;
+```
+
+## 执行路径与输出
+
+第二张图将当前可执行路径和受支持输出与仅登记在目录中或尚不可用的行为区分开。
+
+```mermaid
+flowchart LR
+    A[Reaper 程序] --> B[Python 运行时]
+    B --> C[执行结果]
+    D[已打开的源文件] --> E[LSP 请求]
+    E --> F[诊断、补全和符号]
+    G[调试请求] --> H[DAP]
+    H --> I[断点、调用栈和局部变量]
+  classDef readmeNode fill:#211936,stroke:#B58AFF,color:#F8F5FF,stroke-width:1.5px;
+  class A,B,C,D,E,F,G,H,I readmeNode;
+  linkStyle default stroke:#B58AFF,stroke-width:1.8px;
+```
+
+<sub>应用实际截屏 · 原始图像为 1920×1080 · 保留原始像素，不进行人为放大。</sub>
 
 ## 当前能力矩阵
 

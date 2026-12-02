@@ -1,5 +1,12 @@
 # Reaper — мова програмування з потоковою композицією
 
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+
+<p align="center"><img src="assets/readme/dashboard.svg" alt="Візуальний огляд Reaper 2026" width="100%"></p>
+<sub>Візуальний огляд проєкту · README оновлено 22.11.2026 · палітра проєкту · читабельні схеми даних</sub>
+
+
+
 [CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) · [Збирання Windows Studio](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml) · Python 3.10+ reference runtime · нативний напрям C17 · Windows Studio · Apache-2.0
 **Розробник:** [Ivan-VHS](https://github.com/Ivan-VHS)
 
@@ -8,7 +15,44 @@ Reaper — мова виразів із явним потоком даних: о
 ## Реальний знімок Reaper Studio
 
 <p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio у Windows 11" width="100%"></p>
-<sub>Справжній знімок Windows 11 зі збірки Studio з Node.js, 1920×1080.</sub>
+
+## Потік функціональних даних
+
+Схема показує реалізований рух даних між джерелами, етапами обробки та сформованими результатами проєкту.
+
+```mermaid
+flowchart TD
+    A[Вихідний код Reaper] --> B[Lexer і parser]
+    B --> C[Еталонне середовище Python]
+    C --> D[CLI та REPL]
+    B --> E[Мовний сервіс LSP]
+    C --> F[Сервіс налагодження DAP]
+    G[Проєкт JavaScript] --> H[Офіційний дистрибутив Node.js]
+    H --> I[V8, API Node.js, npm та Inspector]
+    J[Нативний напрям C17] --> K[Частковий parser і lowering]
+  classDef readmeNode fill:#211936,stroke:#B58AFF,color:#F8F5FF,stroke-width:1.5px;
+  class A,B,C,D,E,F,G,H,I,J,K readmeNode;
+  linkStyle default stroke:#B58AFF,stroke-width:1.8px;
+```
+
+## Шляхи виконання та результатів
+
+Друга схема відокремлює чинні шляхи виконання й підтримувані результати від каталожних або недоступних функцій.
+
+```mermaid
+flowchart LR
+    A[Програма Reaper] --> B[Середовище Python]
+    B --> C[Результат виконання]
+    D[Відкритий вихідний документ] --> E[Запити LSP]
+    E --> F[Діагностика, completion і symbols]
+    G[Запит налагодження] --> H[DAP]
+    H --> I[Точки зупинки, стек і локальні змінні]
+  classDef readmeNode fill:#211936,stroke:#B58AFF,color:#F8F5FF,stroke-width:1.5px;
+  class A,B,C,D,E,F,G,H,I readmeNode;
+  linkStyle default stroke:#B58AFF,stroke-width:1.8px;
+```
+
+<sub>Фактичний знімок програми · вихідне зображення 1920×1080 · початкові пікселі збережено, штучне збільшення не застосовується.</sub>
 
 ## Актуальна матриця можливостей
 
