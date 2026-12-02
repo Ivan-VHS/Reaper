@@ -2,11 +2,23 @@
 import "ivhs_agent_registry.rpr" as agents
 import "ivhs_task_router.rpr" as router
 import "ivhs_evolution_core.rpr" as evolution
+import "ivhs_agent_specs.rpr" as specs
 
 # 1. Registry identity, profile shape and handoff integrity.
 make catalog := agents["agent_catalog"]()
 assert(size(catalog) == 30, "the canonical registry must contain 30 profiles")
 assert(agents["agent_registry_validate"](catalog)[0] == "OK", "canonical registry validation failed")
+make spec_catalog := specs["agent_spec_catalog"]()
+assert(size(spec_catalog) == 30, "the detailed execution specification count must be 30")
+assert(specs["agent_spec_catalog_validate"](spec_catalog)[0] == "OK", "detailed execution specification validation failed")
+each spec_record in spec_catalog {
+    assert(specs["agent_spec_record_valid"](spec_record), "invalid detailed specialist execution specification")
+    make runtime_contract := specs["agent_runtime_contract"](spec_record[0])
+    assert(runtime_contract[0] == "OK", "runtime contract could not be resolved")
+    assert(specs["agent_runtime_contract_validate"](runtime_contract[1])[0] == "OK", "runtime contract failed validation")
+    assert(size(runtime_contract[1][3]) == 8, "common execution protocol must have eight stages")
+    assert(size(runtime_contract[1][4]) >= 7, "common invariants are incomplete")
+}
 assert(agents["agent_get"](catalog, 1)[1][1] == "reaper-language", "Reaper profile identity mismatch")
 assert(agents["agent_get_by_slug"](catalog, "oplague-configuration")[1][4] == "oplague", "OPlague profile identity mismatch")
 assert(agents["agent_get"](catalog, 31)[0] == "ERR", "unknown profile ID was accepted")
@@ -115,6 +127,8 @@ assert(evolution["task_state_valid"](task_complete[1]), "completed task state fa
 # 6. Unified facade: one Reaper API composes route, evidence, evolution and agent handoff.
 import "ivhs_orchestrator.rpr" as orchestrator
 assert(orchestrator["ivhs_system_preflight"]()[0] == "OK", "orchestrator preflight failed")
+make reaper_runtime_contract := orchestrator["ivhs_agent_runtime_contract"](1)
+assert(reaper_runtime_contract[0] == "OK", "orchestrator did not expose the detailed Reaper profile contract")
 
 make integrated_request := ["ivhs.task-request.v1", "task-pytyliki-001", "pytyliki", ["performance", "runtime", "security"]]
 assert(orchestrator["ivhs_handoff_validate"](42)[0] == "ERR", "non-list handoff was accepted")
