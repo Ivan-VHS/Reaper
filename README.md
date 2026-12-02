@@ -14,7 +14,7 @@ Reaper is a systems-programming language and local developer environment for wri
 - Explore reference execution, the bytecode VM and editor workflows; native AOT remains a partial track.
 - Connect tools through explicit, versioned contracts instead of implicit effects.
 
-[Language features](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
+[Language features](docs/FEATURES.md) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) (specified proposal) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 

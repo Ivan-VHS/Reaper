@@ -14,7 +14,7 @@ Reaper 是一款系统编程语言与本地开发环境，面向需要在运行�
 - 探索参考执行、字节码虚拟机和编辑器工作流；原生 AOT 仍处于部分实现阶段。
 - 通过显式、版本化契约连接工具，而不是依赖隐式副作用。
 
-[语言功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Studio 与 IDE](docs/REAPER_IDE.md)
+[语言功能](docs/FEATURES.md) · [流处理配置文件](docs/REAPER_STREAM_PROCESSING_V1.md)（提案）· [完整语言规范](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [架构](docs/ARCHITECTURE.md) · [Studio 与 IDE](docs/REAPER_IDE.md)
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
