@@ -23,6 +23,8 @@ Reaper is a flow-first systems programming language with a Python reference runt
 
 ## Core technical references
 
+- [Psychoporter 666 coding and human-layer standard](PSYCHOPORTER_666.md)
+
 - [Documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md)
 - [Engineering evolution framework](ENGINEERING_EVOLUTION_FRAMEWORK.md)
 - [Repository evolution directives](REPOSITORY_EVOLUTION_DIRECTIVES.md)
