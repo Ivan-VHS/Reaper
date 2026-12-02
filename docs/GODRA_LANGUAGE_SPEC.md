@@ -12,7 +12,7 @@ GodRa is a source language for mathematical models and explicit proof obligation
 2. Identifiers match [A-Za-z_][A-Za-z0-9_]*.
 3. Canonical keywords are lower-case English words: section, make, check, repeat.
 4. Bindings use make; proof obligations use check; bounded blocks use repeat.
-5. Operator lambdas use braces and the ASCII arrow ->.
+5. Operator lambdas use braces and the ASCII word maps_to.
 6. Use ordinary operators: +, -, *, /, %, **, ==, !=, <= and >=.
 7. Use named calls for operations that would otherwise need special glyphs: compose(a, b), tensor_product(a, b), direct_sum(a, b), compatible(a, b).
 8. UTF-8 is allowed inside quoted strings and comments; non-ASCII source syntax is rejected.
@@ -22,7 +22,7 @@ GodRa is a source language for mathematical models and explicit proof obligation
 
     section nijenhuis.geometry
     make M : SmoothManifold := manifold(4)
-    make N : End(T(M)) := op{ X -> A * X }
+    make N : End(T(M)) := op{ X maps_to A * X }
     check torsion(N) == 0
     make P(lambda) := N - lambda * I
     make Ldot := comm(P(lambda), L)
@@ -43,7 +43,7 @@ This is syntax only. The names do not prove that the corresponding mathematical 
     block          = "{", { separator }, [ statement, { separator, statement }, { separator } ], "}" ;
     qualified_name = identifier, { ".", identifier } ;
     identifier     = ( "A"..."Z" | "a"..."z" | "_" ), { "A"..."Z" | "a"..."z" | "0"..."9" | "_" } ;
-    operator_lambda= "{", identifier, "->", expr, "}" ;
+    operator_lambda= "{", identifier, "maps_to", expr, "}" ;
 
 Newlines terminate statements. Unknown forms are rejected, not guessed.
 
