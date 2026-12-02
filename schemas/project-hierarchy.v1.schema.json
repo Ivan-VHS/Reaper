@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ivan-VHS Project Hierarchy, Identity and Reference Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "schema_ref",
+    "project",
+    "coverage",
+    "identity",
+    "directoryRoots",
+    "pathTypes",
+    "identifierNamespaces",
+    "referenceTypes",
+    "resolution",
+    "invariants"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivan-vhs.project-hierarchy.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "schema_ref": {
+      "const": "schemas/project-hierarchy.v1.schema.json"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "repository",
+        "domain"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 20
+        },
+        "relatedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "coverage": {
+      "const": "top-level-roots-and-declared-patterns"
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pathEncoding",
+        "pathSeparator",
+        "pathBase",
+        "unicodeNormalization",
+        "collisionPolicy",
+        "directoryNaming",
+        "fileNaming",
+        "symbolNaming",
+        "idsImmutable",
+        "aliasesResolveToCanonical",
+        "noImplicitRename"
+      ],
+      "properties": {
+        "pathEncoding": {
+          "const": "UTF-8"
+        },
+        "pathSeparator": {
+          "const": "/"
+        },
+        "pathBase": {
+          "const": "repository-root"
+        },
+        "unicodeNormalization": {
+          "const": "NFC"
+        },
+        "collisionPolicy": {
+          "const": "reject-NFC-casefold-collisions"
+        },
+        "directoryNaming": {
+          "const": "preserve-existing; lowercase-kebab-case-for-new-neutral-directories"
+        },
+        "fileNaming": {
+          "const": "preserve-language-conventions; lowercase-kebab-case-for-new-neutral-files"
+        },
+        "symbolNaming": {
+          "const": "follow-language-or-domain-style; never derive-from-path"
+        },
+        "idsImmutable": {
+          "const": true
+        },
+        "aliasesResolveToCanonical": {
+          "const": true
+        },
+        "noImplicitRename": {
+          "const": true
+        }
+      }
+    },
+    "directoryRoots": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "type",
+          "owner",
+          "purpose"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\\\\\)[^\\\\u0000-\\\\u001F]+$"
+          },
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "owner": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 12
+          }
+        }
+      }
+    },
+    "pathTypes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "glob",
+          "nodeType",
+          "owner"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "glob": {
+            "type": "string",
+            "minLength": 2
+          },
+          "nodeType": {
+            "enum": [
+              "directory-content",
+              "file-set",
+              "mixed-content"
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
+      }
+    },
+    "identifierNamespaces": {
+      "type": "array",
+      "minItems": 6,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prefix",
+          "subject",
+          "uniqueness",
+          "stability",
+          "example"
+        ],
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*:$"
+          },
+          "subject": {
+            "enum": [
+              "project",
+              "directory",
+              "file",
+              "module",
+              "symbol",
+              "resource",
+              "schema",
+              "dependency",
+              "workflow",
+              "test",
+              "document"
+            ]
+          },
+          "uniqueness": {
+            "enum": [
+              "organization-global",
+              "repository-global",
+              "namespace-global"
+            ]
+          },
+          "stability": {
+            "enum": [
+              "immutable",
+              "semantic-stable",
+              "path-derived; aliases-required-on-move"
+            ]
+          },
+          "example": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    },
+    "referenceTypes": {
+      "type": "array",
+      "minItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source",
+          "target",
+          "resolver",
+          "strict"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 2
+          },
+          "target": {
+            "type": "string",
+            "minLength": 2
+          },
+          "resolver": {
+            "type": "string",
+            "minLength": 3
+          },
+          "strict": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pathResolutionBase",
+        "internalPathFormat",
+        "allowAbsolutePaths",
+        "allowParentTraversal",
+        "allowBackslashSeparators",
+        "symlinkPolicy",
+        "unresolvedInternalReference",
+        "externalUrlSchemes",
+        "gitRevisionPolicy",
+        "digestAlgorithm",
+        "caseComparison"
+      ],
+      "properties": {
+        "pathResolutionBase": {
+          "const": "repository-root"
+        },
+        "internalPathFormat": {
+          "const": "relative-posix"
+        },
+        "allowAbsolutePaths": {
+          "const": false
+        },
+        "allowParentTraversal": {
+          "const": false
+        },
+        "allowBackslashSeparators": {
+          "const": false
+        },
+        "symlinkPolicy": {
+          "const": "reject-escape-from-repository-root"
+        },
+        "unresolvedInternalReference": {
+          "const": "error"
+        },
+        "externalUrlSchemes": {
+          "type": "array",
+          "items": {
+            "const": "https"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "gitRevisionPolicy": {
+          "const": "pin-commit-sha-for-reproducible-dependencies"
+        },
+        "digestAlgorithm": {
+          "const": "sha-256"
+        },
+        "caseComparison": {
+          "const": "unicode-nfc-casefold"
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 20
+      }
+    }
+  }
+}
