@@ -28,6 +28,9 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Computation Models v1](COMPUTATION_MODELS_V1.md) — maps fifteen flow, graph, state, effect, provenance, capability and DSP model families onto canonical Reaper semantics without creating competing syntax.
 - [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
 - [Architecture](ARCHITECTURE.md)
+- [Reaper Spec v1 / Plan IR](SPEC_REAPER_V1.md)
+- [Plan IR v1 quick start](PLAN_IR_V1_QUICKSTART.md) — run the bootstrap validator and extend the valid/invalid corpus. — deterministic policy plans, compatibility gates, diagnostics and versioning.
+- [RFC template](RFC_TEMPLATE.md) — normative language and cross-repository contract change process.
 - [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative language behavior, implementation authority, Typed AST / IR boundaries and conformance gates.
 - [Reaper .rpr Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — exact EBNF and lexer profile for currently accepted source syntax.
 - [Repository OS Integration v1](REAPER_REPOSITORY_OS_V1.md) — canonical engineering/package ontology, evidence contracts, KnowledgeIR, PlanIR, lifecycle policy and gated auto-promotion.

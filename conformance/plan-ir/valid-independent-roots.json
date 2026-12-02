@@ -1,0 +1,16 @@
+{
+  "schema": "reaper.plan-ir/v1",
+  "plan_id": "evidence.merge",
+  "version": 1,
+  "deterministic": true,
+  "budgets": { "max_steps": 8, "max_memory_bytes": 16 },
+  "declared_effects": [],
+  "granted_effects": [],
+  "compatibility": { "requires": [] },
+  "nodes": [
+    { "id": "collect-b", "kind": "source", "depends_on": [], "effects": [], "cost": { "steps": 1, "memory_bytes": 4 } },
+    { "id": "collect-a", "kind": "source", "depends_on": [], "effects": [], "cost": { "steps": 1, "memory_bytes": 4 } },
+    { "id": "combine", "kind": "transform", "depends_on": ["collect-a", "collect-b"], "effects": [], "cost": { "steps": 3, "memory_bytes": 8 } },
+    { "id": "report", "kind": "sink", "depends_on": ["combine"], "effects": [], "cost": { "steps": 1, "memory_bytes": 0 } }
+  ]
+}
