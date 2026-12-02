@@ -34,9 +34,13 @@ Reaper — язык системного программирования и л�
 
 Python tree-walk runtime — совместимая/reference-реализация и differential oracle, а не определение семантики Reaper. VM и нативный компилятор — отдельные пути исполнения. Успешный seed corpus не подтверждает полноту языка или эквивалентность backend. См. [план миграции](docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md).
 
-## Запуск Reaper
+## Запуск сохранённого reference harness
 
-Требования reference runtime: Python 3.10–3.12. Для нативного compiler track: CMake 3.16+ и компилятор C17. Дополнительные compatibility-инструменты: Node.js 22/24. Основа Windows Studio требует Tkinter.
+Команды ниже запускают сохранённую Python tree-walk compatibility-реализацию поддерживаемого среза языка. Это временный differential oracle, а не семантический авторитет, production runtime или основа новых функций Reaper. Путь native C17 AOT пока частичный, поэтому репозиторий не заявляет о готовом production-ready native runtime.
+
+Семантика языка определяется версионируемым Semantic Core и conformance corpus. Новая работа над runtime/compiler должна развивать нативную реализацию Reaper и её проверяемые интерфейсы, а не расширять Python reference harness.
+
+Требования к сохранённому harness: Python 3.10–3.12. Для нативного compiler track: CMake 3.16+ и компилятор C17. Дополнительные compatibility-инструменты: Node.js 22/24. Основа Windows Studio требует Tkinter.
 
 ```sh
 python -m venv .venv
