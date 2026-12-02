@@ -27,7 +27,7 @@ add_executable(reaper-harw-value-tests "\${REAPER_TESTS}/test_harw_value.c")
 target_link_libraries(reaper-harw-value-tests PRIVATE reaper_harw)
 
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    foreach(target reaper_harw reaper-harw reaper-harw-tests reaper-harw-value-tests)
+    foreach(target reaper_harw reaper-harw reaper-harw-tests reaper-harw-value-tests reaper-harw-context-tests)
         target_compile_options(\${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
 
@@ -43,6 +43,7 @@ endif()
 enable_testing()
 add_test(NAME native-harw-stream COMMAND reaper-harw-tests)
 add_test(NAME native-harw-values COMMAND reaper-harw-value-tests)
+add_test(NAME native-harw-context COMMAND reaper-harw-context-tests)
 add_test(NAME native-harw-example
     COMMAND reaper-harw verify "\${REAPER_EXAMPLES}/cpu_telemetry.harw")
 add_test(NAME native-harw-example-values
