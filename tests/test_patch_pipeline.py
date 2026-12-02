@@ -19,6 +19,8 @@ class PatchPipelineTests(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.email", "tests@example.invalid")
         self.git("config", "user.name", "REAPER tests")
+        # Keep byte-exact fixture content independent from the host Git configuration.
+        self.git("config", "core.autocrlf", "false")
         (self.root / "sample.txt").write_bytes(b"before\n")
         self.git("add", "sample.txt")
         self.git("commit", "-qm", "base")
