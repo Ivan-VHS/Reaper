@@ -78,7 +78,11 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for tests and review expectations and 
 | [../LANGUAGE.md](../LANGUAGE.md) | syntax quick reference |\n| [POLYGLOT_CAPABILITY_LAYER.md](POLYGLOT_CAPABILITY_LAYER.md) | capability mapping inspired by 15 industrial languages, implementation status and migration gates |
 | [../editors/vscode/README.md](../editors/vscode/README.md) | editor grammar and external protocol-service notes |
 
-Only tested behavior is labelled implemented. Registry counts are catalogued items, not feature-completion claims. Python remains the current compatibility reference; C17 parity requires separate conformance evidence.
+## Security policy contract
+
+[BAV policy runtime contract](BAV_POLICY_RUNTIME_CONTRACT.md) specifies Reaper's future deterministic/native policy-evaluation boundary for DuckOS BAV. It is a specification, not a shipped runtime.
+
+## Start with the owning contract
 
 
 ## Motion and embedded graphics
