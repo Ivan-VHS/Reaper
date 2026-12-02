@@ -147,9 +147,13 @@ static void invalid_syntax_test(void)
         "bytes(\"a=\")",
         "uuid(\"not-a-uuid\")",
         "time(\"not-time\")",
+        "time(\"2025-02-29T12:00:00Z\")",
+        "time(\"2024-02-29T12:00:00+25:00\")",
         "duration(\"42fortnights\")",
         "unknown(1)",
         "$01",
+        "$4294967296",
+        "{$4294967296: 1}",
         "true false"
     };
     ReaperHarwValue value;
@@ -226,6 +230,24 @@ static void resource_and_utf8_limits_test(void)
     deep[total] = '\0';
     assert(!parse_value(deep, &value, &error));
     free(deep);
+
+    const size_t object_capacity =
+        REAPER_HARW_VALUE_MAX_OBJECT_FIELDS * 12u + 3u;
+    char *wide = (char *)malloc(object_capacity);
+    assert(wide != NULL);
+    size_t used = 0u;
+    wide[used++] = '{';
+    for (unsigned i = 0u; i <= REAPER_HARW_VALUE_MAX_OBJECT_FIELDS; ++i) {
+        if (i != 0u) wide[used++] = ',';
+        const int written = snprintf(wide + used, object_capacity - used,
+                                     "k%u:0", i);
+        assert(written > 0);
+        used += (size_t)written;
+    }
+    wide[used++] = '}';
+    wide[used] = '\0';
+    assert(!parse_value(wide, &value, &error));
+    free(wide);
 }
 
 int main(void)
