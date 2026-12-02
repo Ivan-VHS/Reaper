@@ -25,6 +25,7 @@ from reaper.errors import ReaperError
 from reaper.parser import parse
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
+from reaper.products import list_products
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries
 from reaper.ui_motion import MotionController
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
@@ -119,11 +120,39 @@ class ReaperStudio(tk.Tk):
         embedded_menu.add_command(label="Собрать прошивку…", command=self.embedded_build)
         menu.add_cascade(label="Встроенная C", menu=embedded_menu)
 
+        product_menu = tk.Menu(menu, tearoff=False)
+        product_menu.add_command(label="Обзор внутренних продуктов…", command=self.show_internal_products)
+        menu.add_cascade(label="Внутренние продукты", menu=product_menu)
         view_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная")):
             view_menu.add_radiobutton(label=label, variable=self._theme_mode, value=mode, command=self.apply_visual_theme)
         menu.add_cascade(label="Вид", menu=view_menu)
         self.configure(menu=menu)
+
+    def show_internal_products(self) -> None:
+        """Show the integrated product registry inside Reaper Studio."""
+        window = tk.Toplevel(self)
+        window.title("REAPER — внутренние продукты")
+        window.geometry("820x560")
+        window.minsize(640, 420)
+        window.transient(self)
+        frame = ttk.Frame(window, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Внутренние продукты REAPER", style="PaneTitle.TLabel").pack(anchor="w")
+        ttk.Label(frame, text="Единая среда · общие API · отдельные зоны ответственности").pack(anchor="w", pady=(2, 10))
+        table = ttk.Treeview(frame, columns=("domain", "purpose", "service"), show="tree headings")
+        table.heading("#0", text="Продукт")
+        table.heading("domain", text="Направление")
+        table.heading("purpose", text="Назначение")
+        table.heading("service", text="Основная операция")
+        table.column("#0", width=130, stretch=False)
+        table.column("domain", width=150, stretch=False)
+        table.column("purpose", width=330, stretch=True)
+        table.column("service", width=170, stretch=False)
+        for item in list_products():
+            table.insert("", "end", text=item["name"], values=(item["domain"], item["purpose"], item["primary_service"]))
+        table.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Сервисы работают в Python reference runtime; нативная C17-паритетность не заявляется.").pack(anchor="w", pady=(8, 0))
 
     def _build_toolbar(self) -> None:
         bar = ttk.Frame(self, padding=(10, 8))
@@ -233,31 +262,6 @@ class ReaperStudio(tk.Tk):
         self._refresh_title()
         self._schedule_highlight()
         self._redraw_line_numbers()
-
-    def show_internal_products(self) -> None:
-        """Show the integrated product registry inside Reaper Studio."""
-        window = tk.Toplevel(self)
-        window.title("REAPER — внутренние продукты")
-        window.geometry("820x560")
-        window.minsize(640, 420)
-        window.transient(self)
-        frame = ttk.Frame(window, padding=12)
-        frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="Внутренние продукты REAPER", style="Section.TLabel").pack(anchor="w")
-        ttk.Label(frame, text="Единая среда · общие API · отдельные зоны ответственности", style="Muted.TLabel").pack(anchor="w", pady=(2, 10))
-        table = ttk.Treeview(frame, columns=("domain", "purpose", "service"), show="tree headings")
-        table.heading("#0", text="Продукт")
-        table.heading("domain", text="Направление")
-        table.heading("purpose", text="Назначение")
-        table.heading("service", text="Основная операция")
-        table.column("#0", width=130, stretch=False)
-        table.column("domain", width=150, stretch=False)
-        table.column("purpose", width=330, stretch=True)
-        table.column("service", width=170, stretch=False)
-        for item in list_products():
-            table.insert("", "end", text=item["name"], values=(item["domain"], item["purpose"], item["primary_service"]))
-        table.pack(fill="both", expand=True)
-        ttk.Label(frame, text="Сервисы работают в Python reference runtime; нативная C17-паритетность не заявляется.", style="Muted.TLabel").pack(anchor="w", pady=(8, 0))
 
     def apply_visual_theme(self) -> None:
         mode = self._theme_mode.get()
@@ -382,12 +386,14 @@ class ReaperStudio(tk.Tk):
         if self.project_root is None:
             return
         root_id = self.project_tree.insert("", "end", text=self.project_root.name, values=(str(self.project_root),), open=True)
+        self._project_entries_remaining = 2000
         self._add_project_children(root_id, self.project_root, 0)
 
     def _add_project_children(self, parent: str, folder: Path, depth: int) -> None:
-        if depth >= 4:
+        if depth >= 4 or self._project_entries_remaining <= 0:
             return
-        for entry in iter_project_entries(folder, max_depth=1):
+        for entry in iter_project_entries(folder, max_depth=1, max_entries=self._project_entries_remaining):
+            self._project_entries_remaining -= 1
             item = self.project_tree.insert(
                 parent, "end",
                 text=("▸ " if entry.is_directory else "  ") + entry.path.name,
