@@ -34,6 +34,7 @@ typedef struct {
     uint32_t child_count;
     char *key;
     size_t key_length;
+    int key_is_dictionary_ref;
     char *text;
     size_t text_length;
     int boolean_value;
