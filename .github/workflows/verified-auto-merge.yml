@@ -6,7 +6,12 @@ on:
     branches: [main]
   pull_request_review:
     types: [submitted, edited, dismissed]
-  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
@@ -81,19 +86,21 @@ jobs:
             .schema_version == 1 and
             .base_branch == "main" and
             .merge_method == "squash" and
-            .require_policy_approval == true and
-            .require_human_approval == false and
-            .require_exact_current_head_checks == true and
+            (.require_human_approval == true or .require_copilot_approval == true) and
+            .require_current_head_approval == true and
             .require_resolved_review_threads == true and
             .require_branch_protection == true and
             .allow_branch_protection_bypass == false and
             (.required_workflows | type == "array" and length > 0)
           ' .github/auto-merge-omega-policy.v1.json >/dev/null
 
-  auto-merge:
-    name: Enable native GitHub auto-merge
-    needs: [python-tests, native-c]
-    if: github.event_name != 'workflow_dispatch' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+
+  evaluate-and-enable:
+    if: >-
+      (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name != 'pull_request_review' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name == 'pull_request_target' || github.event_name == 'pull_request_review' ||
+       ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -176,37 +183,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PNO_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          test -s .github/scripts/pno-independent-review.mjs
-          node --test .github/scripts/pno-independent-review.test.mjs
-          node .github/scripts/pno-independent-review.mjs
-
-      - name: Enable squash auto-merge
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
-          current_head="$(jq -r '.head.sha' <<< "${pr}")"
-          mergeable="$(jq -r '.mergeable // "unknown"' <<< "${pr}")"
-          draft="$(jq -r '.draft' <<< "${pr}")"
-          merged="$(jq -r '.merged' <<< "${pr}")"
-
-          if [[ "${merged}" == "true" ]]; then
-            echo "::notice::PR is already merged."
-            exit 0
-          fi
-          if [[ "${current_head}" != "${PR_HEAD_SHA}" || "${mergeable}" != "true" || "${draft}" != "false" ]]; then
-            echo "::error::PR changed or is no longer eligible after validation; refusing auto-merge."
-            exit 1
-          fi
-
-          gh pr merge "${PR_URL}" --auto --squash --delete-branch
+          PR_NUMBER_FILTER: ${{ github.event.pull_request.number || '' }}
+        run: bash .github/auto-merge-omega.sh

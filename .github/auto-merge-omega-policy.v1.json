@@ -2,7 +2,8 @@
   "schema_version": 1,
   "base_branch": "main",
   "merge_method": "squash",
-  "require_human_approval": false,
+  "require_human_approval": true,
+  "require_current_head_approval": true,
   "require_resolved_review_threads": true,
   "include_all_current_head_actions_runs": true,
   "include_all_current_head_check_runs": true,
@@ -18,8 +19,5 @@
     "Repository quality",
     "Secret history scan"
   ],
-  "require_policy_approval": true,
-  "require_exact_current_head_checks": true,
-  "require_branch_protection": true,
-  "allow_branch_protection_bypass": false
+  "require_copilot_approval": false
 }

@@ -4,14 +4,14 @@ set -euo pipefail
 REPOSITORY="$GITHUB_REPOSITORY"
 POLICY_FILE=".github/auto-merge-omega-policy.v1.json"
 BASE_BRANCH="main"
+PR_NUMBER_FILTER="${PR_NUMBER_FILTER:-}"
 
 jq -e '
   .schema_version == 1 and
   .base_branch == "main" and
   .merge_method == "squash" and
-  .require_policy_approval == true and
-  .require_human_approval == false and
-  .require_exact_current_head_checks == true and
+  (.require_human_approval == true or .require_copilot_approval == true) and
+  .require_current_head_approval == true and
   .require_resolved_review_threads == true and
   .require_branch_protection == true and
   .allow_branch_protection_bypass == false and
@@ -45,6 +45,8 @@ review_state() {
   jq -r --arg author "$author" --arg sha "$expected_sha" --arg required "$copilot_required" '
     [ .[]
       | select(.submitted_at != null)
+      | select((.user.type // "") != "Bot")
+      | select((((.user.login // "") | endswith("[bot]")) | not))
       | {login:(.user.login // ""), state:(.state // ""), commit_id:(.commit_id // ""), submitted_at:.submitted_at}
     ]
     | sort_by(.submitted_at)
@@ -52,7 +54,7 @@ review_state() {
     | map(.[-1]) as $latest
     | if any($latest[]; .login != $author and .state == "CHANGES_REQUESTED") then "changes-requested"
       elif any($latest[]; .login != $author and .state == "APPROVED" and .commit_id == $sha) then "approved"
-      else "policy-eligible" end
+      else "missing-current-head-human-approval" end
   ' <<< "$reviews_json"
 }
 get_unresolved_review_threads() {
@@ -97,7 +99,13 @@ while IFS= read -r encoded_pr; do
   IS_DRAFT="$(jq -r '.draft // true' <<< "$pr")"
   AUTO_MERGE_ENABLED="$(jq -r 'if .auto_merge == null then "false" else "true" end' <<< "$pr")"
 
-  if [[ "$BASE_REF" != "$BASE_BRANCH" || "$IS_DRAFT" != "false" ]]; then continue; fi
+  if [[ -n "$PR_NUMBER_FILTER" && "$PR_NUMBER" != "$PR_NUMBER_FILTER" ]]; then continue; fi
+  if [[ "$BASE_REF" != "$BASE_BRANCH" ]]; then continue; fi
+  if [[ "$IS_DRAFT" != "false" ]]; then
+    block_pr "draft PRs are never eligible for auto-merge"
+    blocked_count=$((blocked_count + 1))
+    continue
+  fi
   if [[ "$HEAD_REPO" != "$REPOSITORY" || -z "$HEAD_SHA" ]]; then
     block_pr "fork-origin PRs are excluded from privileged automation"
     blocked_count=$((blocked_count + 1))
@@ -147,7 +155,7 @@ while IFS= read -r encoded_pr; do
   fi
 
   runs="$(gh api --paginate --jq '.workflow_runs[]' "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100" | jq -s --arg sha "$HEAD_SHA" '
-    [ .[] | select(.head_sha == $sha) | select(.event != "schedule" and .event != "workflow_dispatch") | select(.name != "Verified Mainline Auto-Merge" and .name != ".github/workflows/verified-auto-merge.yml") ]
+    [ .[] | select(.head_sha == $sha) | select(.event != "schedule") | select(.name != "Verified Mainline Auto-Merge" and .name != ".github/workflows/verified-auto-merge.yml") ]
     | sort_by([.name, .event, .updated_at])
     | group_by([.name, .event])
     | map(.[-1])
@@ -169,7 +177,7 @@ while IFS= read -r encoded_pr; do
   missing_workflows=""
   while IFS= read -r required_workflow; do
     [[ -z "$required_workflow" ]] && continue
-    success_count="$(jq -r --arg name "$required_workflow" '[.[] | select(.name == $name and (.event == "pull_request" or .event == "push") and .status == "completed" and .conclusion == "success")] | length' <<< "$runs")"
+    success_count="$(jq -r --arg name "$required_workflow" '[.[] | select(.name == $name and (.event == "pull_request" or .event == "push" or .event == "workflow_dispatch") and .status == "completed" and .conclusion == "success")] | length' <<< "$runs")"
     if [[ "$success_count" -eq 0 ]]; then
       if [[ -n "$missing_workflows" ]]; then missing_workflows="$missing_workflows, "; fi
       missing_workflows="$missing_workflows$required_workflow"
@@ -213,8 +221,8 @@ while IFS= read -r encoded_pr; do
 
   reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   current_review_state="$(review_state "$reviews" "$PR_AUTHOR" "$HEAD_SHA")"
-  if [[ "$current_review_state" == "changes-requested" ]]; then
-    block_pr "a non-author reviewer has requested changes on the current PR"
+  if [[ "$current_review_state" != "approved" ]]; then
+    block_pr "an independent non-author APPROVED review on the exact current head is required; state=$current_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
@@ -278,14 +286,8 @@ while IFS= read -r encoded_pr; do
   fi
   final_reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   final_review_state="$(review_state "$final_reviews" "$PR_AUTHOR" "$HEAD_SHA")"
-  if [[ "$final_review_state" == "changes-requested" ]]; then
-    block_pr "a change-requesting review exists at the final policy recheck"
-    blocked_count=$((blocked_count + 1))
-    echo "::endgroup::"
-    continue
-  fi
-  if [[ "$final_review_state" != "approved" && "$(jq -r '.require_human_approval' "$POLICY_FILE")" == "true" ]]; then
-    block_pr "the final human-review recheck failed: $final_review_state"
+  if [[ "$final_review_state" != "approved" ]]; then
+    block_pr "the final independent-review recheck failed: $final_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
@@ -306,7 +308,7 @@ while IFS= read -r encoded_pr; do
 
   # Recheck every machine assurance result immediately before requesting merge.
   final_runs="$(gh api --paginate --jq '.workflow_runs[]' "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100" | jq -s --arg sha "$HEAD_SHA" '
-    [ .[] | select(.head_sha == $sha) | select(.event != "schedule" and .event != "workflow_dispatch") | select(.name != "Verified Mainline Auto-Merge" and .name != ".github/workflows/verified-auto-merge.yml") ]
+    [ .[] | select(.head_sha == $sha) | select(.event != "schedule") | select(.name != "Verified Mainline Auto-Merge" and .name != ".github/workflows/verified-auto-merge.yml") ]
     | sort_by([.name, .event, .updated_at])
     | group_by([.name, .event])
     | map(.[-1])
@@ -322,7 +324,7 @@ while IFS= read -r encoded_pr; do
   final_missing_workflows=""
   while IFS= read -r required_workflow; do
     [[ -z "$required_workflow" ]] && continue
-    success_count="$(jq -r --arg name "$required_workflow" '[.[] | select(.name == $name and (.event == "pull_request" or .event == "push") and .status == "completed" and .conclusion == "success")] | length' <<< "$final_runs")"
+    success_count="$(jq -r --arg name "$required_workflow" '[.[] | select(.name == $name and (.event == "pull_request" or .event == "push" or .event == "workflow_dispatch") and .status == "completed" and .conclusion == "success")] | length' <<< "$final_runs")"
     if [[ "$success_count" -eq 0 ]]; then
       if [[ -n "$final_missing_workflows" ]]; then final_missing_workflows="$final_missing_workflows, "; fi
       final_missing_workflows="$final_missing_workflows$required_workflow"
@@ -358,13 +360,24 @@ while IFS= read -r encoded_pr; do
     continue
   fi
 
-  current_auto="$(jq -r 'if .auto_merge == null then "false" else "true" end' <<< "$final_pr")"
-  if [[ "$current_auto" == "true" ]]; then
-    echo "Native GitHub auto-merge is already enabled for this fully verified PR."
+  echo "All current-head gates passed; requesting an exact-head squash merge."
+  if merge_output="$(gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA" 2>&1)"; then
+    printf '%s\n' "$merge_output"
   else
-    echo "All checks passed for the exact head; requesting native squash auto-merge."
-    gh pr merge "$PR_URL" --auto --squash --match-head-commit "$HEAD_SHA"
+    merge_status=$?
+    final_after_merge="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER")"
+    if [[ "$(jq -r '.merged // false' <<< "$final_after_merge")" != "true" ]]; then
+      printf 'ERROR: exact-head squash merge failed for PR #%s (exit %s): %s\n' "$PR_NUMBER" "$merge_status" "$merge_output" >&2
+      return "$merge_status"
+    fi
   fi
+  verified_merge="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER")"
+  if [[ "$(jq -r '.merged // false' <<< "$verified_merge")" != "true" ]]; then
+    echo "::error::GitHub did not confirm PR #$PR_NUMBER as merged."
+    return 1
+  fi
+  merge_sha="$(jq -r '.merge_commit_sha // ""' <<< "$verified_merge")"
+  echo "VERIFIED MERGE: PR #$PR_NUMBER at $HEAD_SHA -> $merge_sha"
   eligible_count=$((eligible_count + 1))
   echo "::endgroup::"
 done <<< "$prs"

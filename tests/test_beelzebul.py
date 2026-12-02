@@ -103,6 +103,23 @@ class BeelzebulTests(unittest.TestCase):
         self.report()
         self.assertEqual((self.root / "src/plain.py").read_bytes(), before)
 
+    def test_plain_c_loop_is_not_misclassified_as_regex(self):
+        self.write("src/parser.c", "void release(AST *ast) { for (size_t i = 0; i < ast->length; ++i) free(ast->items[i]); }\n")
+        report = self.report()
+        self.assertNotIn("A-07", {item["rule_id"] for item in report["findings"]})
+
+    def test_arithmetic_parentheses_are_not_misclassified_as_regex(self):
+        self.write("src/math.py", "value = (x + 1) * 2\n")
+        report = self.report()
+        self.assertNotIn("A-07", {item["rule_id"] for item in report["findings"]})
+
+    def test_nested_regex_quantifier_in_regex_context_is_reported(self):
+        nested = "(a" + "+)+"
+        source = "import re\\np = re." + "compile(r'" + nested + "')\\n"
+        self.write("src/regex_fixture.py", source)
+        report = self.report()
+        self.assertIn("A-07", {item["rule_id"] for item in report["findings"]})
+
     def test_metadata_only_pull_request_target_is_review_not_code_execution(self):
         self.write(".github/workflows/update.yml", """name: updater
 on:
