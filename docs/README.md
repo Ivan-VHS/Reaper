@@ -22,6 +22,7 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Architecture](ARCHITECTURE.md)
 - [Architecture foundation: 66 concepts](REAPER_ARCHITECTURE_FOUNDATION_66.md) — native C17 registry, nine architectural layers, dependency graph validation and deterministic ordering.
 - [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
+- [Foundational frameworks 6–10](FOUNDATIONAL_FRAMEWORKS_6_10.md) — Basis, Base, Foundation, Skeleton and Backbone contracts.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [Canonical IR execution](NATIVE_IR_EXECUTION.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
