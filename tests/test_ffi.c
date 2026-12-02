@@ -50,6 +50,12 @@ int main(void) {
                               diagnostic, sizeof diagnostic) == REAPER_ABI_SYNTAX_ERROR);
     assert(reaper_v1_eval_i64("1 + 2.5", 7u, &result,
                               diagnostic, sizeof diagnostic) == REAPER_ABI_UNSUPPORTED_EXPRESSION);
+    assert(reaper_v1_eval_i64("1 + true", 8u, &result,
+                              diagnostic, sizeof diagnostic) == REAPER_ABI_UNSUPPORTED_EXPRESSION);
+    assert(strstr(diagnostic, "type error") != NULL);
+    assert(reaper_v1_eval_i64("unknown_name", 12u, &result,
+                              diagnostic, sizeof diagnostic) == REAPER_ABI_UNSUPPORTED_EXPRESSION);
+    assert(strstr(diagnostic, "symbol environment") != NULL);
     assert(reaper_v1_eval_i64("1\0+2", 4u, &result,
                               diagnostic, sizeof diagnostic) == REAPER_ABI_INVALID_ARGUMENT);
     assert(reaper_v1_eval_i64("", 0u, &result,

@@ -300,6 +300,8 @@ static int append_token(
     ReaperTokenKind kind,
     const char *source,
     size_t text_length,
+    size_t byte_start,
+    size_t byte_end,
     size_t line,
     size_t column,
     size_t start_offset,
@@ -345,6 +347,11 @@ static int append_token(
         return 0;
     }
 
+    if (byte_end < byte_start) {
+        free(text);
+        return 0;
+    }
+
     memcpy(text, source, text_length);
     text[text_length] = '\0';
 
@@ -353,8 +360,8 @@ static int append_token(
         .text = text,
         .line = line,
         .column = column,
-        .start_offset = start_offset,
-        .end_offset = end_offset
+        .byte_start = byte_start,
+        .byte_end = byte_end
     };
 
     return 1;
@@ -585,6 +592,8 @@ int reaper_lex(
                     REAPER_TOK_NEWLINE,
                     cursor,
                     1u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
                     line,
                     column,
                     (size_t)(cursor - source),
@@ -608,6 +617,7 @@ int reaper_lex(
         }
 
         if (byte == '"') {
+            const char *string_start = cursor;
             const size_t string_line = line;
             const size_t string_column = column;
             const size_t string_start_offset = (size_t)(cursor - source);
@@ -706,6 +716,8 @@ int reaper_lex(
                     REAPER_TOK_STRING,
                     decoded,
                     decoded_length,
+                    (size_t)(string_start - source),
+                    (size_t)(cursor - source),
                     string_line,
                     string_column,
                     string_start_offset,
@@ -744,6 +756,8 @@ int reaper_lex(
                     REAPER_TOK_NUMBER,
                     number_start,
                     (size_t)(cursor - number_start),
+                    (size_t)(number_start - source),
+                    (size_t)(cursor - source),
                     line,
                     number_column,
                     (size_t)(number_start - source),
@@ -786,6 +800,8 @@ int reaper_lex(
                     kind,
                     identifier_start,
                     identifier_length,
+                    (size_t)(identifier_start - source),
+                    (size_t)(cursor - source),
                     line,
                     identifier_column,
                     (size_t)(identifier_start - source),
@@ -816,6 +832,8 @@ int reaper_lex(
                         REAPER_TOK_CATALOG_OPERATOR,
                         cursor,
                         3u,
+                        (size_t)(cursor - source),
+                        (size_t)(cursor - source) + 3u,
                         line,
                         operator_column,
                         (size_t)(cursor - source),
@@ -856,6 +874,8 @@ int reaper_lex(
                     REAPER_TOK_OPERATOR,
                     cursor,
                     2u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 2u,
                     line,
                     operator_column,
                     (size_t)(cursor - source),
@@ -880,6 +900,8 @@ int reaper_lex(
                     kind,
                     cursor,
                     1u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
                     line,
                     operator_column,
                     (size_t)(cursor - source),
@@ -902,6 +924,8 @@ int reaper_lex(
             REAPER_TOK_EOF,
             "",
             0u,
+            source_bytes,
+            source_bytes,
             line,
             column,
             source_bytes,

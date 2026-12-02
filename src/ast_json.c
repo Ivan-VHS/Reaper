@@ -27,8 +27,8 @@ static int write_string(FILE *output, const char *value) {
 
 static int valid_node(const ReaperAst *ast, size_t i) {
     const ReaperAstNode *n = &ast->items[i];
-    if (!n->text || n->source_end_byte < n->source_start_byte ||
-        strcmp(reaper_ast_kind_name(n->kind), "invalid") == 0) return 0;
+    if (!n->text || strcmp(reaper_ast_kind_name(n->kind), "invalid") == 0) return 0;
+    if (n->byte_start > n->byte_end || n->byte_end > ast->source_bytes) return 0;
     switch (n->kind) {
         case REAPER_AST_INTEGER: case REAPER_AST_DECIMAL:
         case REAPER_AST_STRING: case REAPER_AST_BOOLEAN:
@@ -47,7 +47,7 @@ int reaper_ast_write_json(const ReaperAst *ast, FILE *output) {
         ast->root >= ast->length || ast->length > UINT32_MAX) return 0;
     for (size_t i = 0; i < ast->length; ++i)
         if (!valid_node(ast, i)) return 0;
-    if (fprintf(output, "{\"root\":%u,\"nodes\":[", ast->root) < 0) return 0;
+    if (fprintf(output, "{\"root\":%u,\"source_bytes\":%zu,\"nodes\":[", ast->root, ast->source_bytes) < 0) return 0;
     for (size_t i = 0; i < ast->length; ++i) {
         const ReaperAstNode *n = &ast->items[i];
         if (i && fputc(',', output) == EOF) return 0;
@@ -60,11 +60,8 @@ int reaper_ast_write_json(const ReaperAst *ast, FILE *output) {
         if (n->right == REAPER_AST_NO_NODE) {
             if (fputs(",\"right\":null", output) == EOF) return 0;
         } else if (fprintf(output, ",\"right\":%u", n->right) < 0) return 0;
-        if (fprintf(output,
-                ",\"line\":%zu,\"column\":%zu,"
-                "\"source_start_byte\":%zu,\"source_end_byte\":%zu}",
-                n->line, n->column, n->source_start_byte,
-                n->source_end_byte) < 0) return 0;
+        if (fprintf(output, ",\"line\":%zu,\"column\":%zu,\"byte_start\":%zu,\"byte_end\":%zu}",
+                    n->line, n->column, n->byte_start, n->byte_end) < 0) return 0;
     }
 
     for (size_t i = 0U; i < ast->length; ++i) {

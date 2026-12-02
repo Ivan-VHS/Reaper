@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/module-call.schema.json",
+  "title": "VHS Module Call v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contract_id",
+    "abi_version",
+    "request_id",
+    "function_id",
+    "argument_types",
+    "arguments",
+    "result_type",
+    "ownership",
+    "effects",
+    "budget"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.module-call.v1"
+    },
+    "contract_id": {
+      "type": "string"
+    },
+    "abi_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "function_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "argument_types": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "arguments": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "string",
+          "integer",
+          "number",
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "result_type": {
+      "type": "string"
+    },
+    "ownership": {
+      "enum": [
+        "borrowed",
+        "owned",
+        "shared_read",
+        "transferred",
+        "target_defined"
+      ]
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "capability_token": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "budget": {
+      "type": "object",
+      "required": [
+        "memory_bytes",
+        "steps",
+        "wall_time_ms"
+      ],
+      "properties": {
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "wall_time_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

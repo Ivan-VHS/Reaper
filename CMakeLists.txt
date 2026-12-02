@@ -44,8 +44,13 @@ function(reaper_add_source_module target)
     endif()
 endfunction()
 
-add_library(reaper_architecture STATIC src/architecture.c)
-target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+reaper_add_source_module(reaper_frontend_objects
+    src/lexer.c
+    src/parser.c
+    src/typed_expression.c
+    src/token_catalog.c
+    src/ast_json.c
+)
 
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -224,6 +229,9 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-parser-tests tests/test_parser.c)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_frontend_objects)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
+ add_executable(reaper-typed-expression-tests tests/test_typed_expression.c)
+ target_link_libraries(reaper-typed-expression-tests PRIVATE reaper_core)
+ add_test(NAME native-typed-expression COMMAND reaper-typed-expression-tests)
  add_executable(reaper-optimizer-tests tests/test_optimizer.c)
  target_link_libraries(reaper-optimizer-tests PRIVATE reaper_ir_objects)
  add_test(NAME native-optimizer COMMAND reaper-optimizer-tests)

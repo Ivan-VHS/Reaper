@@ -2,6 +2,7 @@
 
 #include "reaper/ast.h"
 #include "reaper/ir.h"
+#include "reaper/typed_expression.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -25,14 +26,12 @@ static int add_ir_node(ReaperIrNode *nodes, size_t capacity, size_t *length,
                        ReaperIrOpcode opcode, ReaperIrType type,
                        uint32_t lhs, uint32_t rhs, int64_t immediate,
                        uint32_t line, uint32_t column,
-                       uint64_t source_start_byte, uint64_t source_end_byte,
-                       uint32_t *index_out) {
+                       size_t byte_start, size_t byte_end, uint32_t *index_out) {
     if (nodes == NULL || length == NULL || index_out == NULL ||
         *length >= capacity || *length >= UINT32_MAX) return 0;
     *index_out = (uint32_t)*length;
     nodes[*length] = (ReaperIrNode){
-        opcode, type, lhs, rhs, immediate, line, column,
-        source_start_byte, source_end_byte
+        opcode, type, lhs, rhs, immediate, line, column, byte_start, byte_end
     };
     ++*length;
     return 1;
@@ -157,12 +156,13 @@ static int build_i64_ir(const ReaperAst *ast, ReaperIrNode **nodes_out,
             if (!add_ir_node(nodes, capacity, &length,
                              REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64,
                              REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, -1,
-                             source_line, source_column,
-                             source_start_byte, source_end_byte, &rhs) ||
+                             (uint32_t)node->line, (uint32_t)node->column,
+                             node->byte_start, node->byte_end, &rhs) ||
                 !add_ir_node(nodes, capacity, &length,
                              REAPER_IR_OP_MUL_I64, REAPER_IR_TYPE_I64,
-                             lhs, rhs, 0, source_line, source_column,
-                             source_start_byte, source_end_byte, &output_index)) {
+                             lhs, rhs, 0, (uint32_t)node->line,
+                             (uint32_t)node->column, node->byte_start,
+                             node->byte_end, &output_index)) {
                 diagnostic_write(diagnostic, diagnostic_capacity, "i64 IR capacity exceeded");
                 goto fail;
             }
@@ -195,9 +195,9 @@ static int build_i64_ir(const ReaperAst *ast, ReaperIrNode **nodes_out,
         }
 
         if (!add_ir_node(nodes, capacity, &length, opcode, REAPER_IR_TYPE_I64,
-                         lhs, rhs, immediate, source_line,
-                         source_column, source_start_byte, source_end_byte,
-                         &output_index)) {
+                         lhs, rhs, immediate, (uint32_t)node->line,
+                         (uint32_t)node->column, node->byte_start,
+                         node->byte_end, &output_index)) {
             diagnostic_write(diagnostic, diagnostic_capacity, "i64 IR capacity exceeded");
             goto fail;
         }
@@ -215,11 +215,9 @@ static int build_i64_ir(const ReaperAst *ast, ReaperIrNode **nodes_out,
             root->source_end_byte < root->source_start_byte ||
             !add_ir_node(nodes, capacity, &length, REAPER_IR_OP_RETURN,
                          REAPER_IR_TYPE_UNIT, mapped[ast->root],
-                         REAPER_IR_NO_VALUE, 0, (uint32_t)root->line,
-                         (uint32_t)root->column,
-                         (uint64_t)root->source_start_byte,
-                         (uint64_t)root->source_end_byte,
-                         &ignored_return_index)) {
+                         REAPER_IR_NO_VALUE, 0, 1u, 1u,
+                         ast->items[ast->root].byte_start,
+                         ast->items[ast->root].byte_end, &ignored_return_index)) {
             diagnostic_write(diagnostic, diagnostic_capacity, "i64 IR return node could not be added");
             goto fail;
         }
@@ -247,6 +245,8 @@ int32_t reaper_v1_eval_i64(const char *source, uint64_t source_size,
     ReaperLexError lex_error = {{0}, 0u, 0u};
     ReaperAst ast = {0};
     ReaperParseError parse_error = {{0}, 0u, 0u};
+    ReaperTypedExpression typed_expression = {0};
+    ReaperTypecheckError type_error = {0};
     ReaperIrNode *nodes = NULL;
     size_t ir_length = 0u;
     int64_t *values = NULL;
@@ -294,7 +294,15 @@ int32_t reaper_v1_eval_i64(const char *source, uint64_t source_size,
         status = REAPER_ABI_SYNTAX_ERROR;
         goto cleanup;
     }
-    if (!build_integer_ir(&ast, &nodes, &ir_length, diagnostic, diagnostic_capacity)) {
+    if (!reaper_typecheck_expression(&ast, &typed_expression, &type_error)) {
+        char message[384];
+        (void)snprintf(message, sizeof message, "type error at %zu:%zu: %s",
+                       type_error.line, type_error.column, type_error.message);
+        diagnostic_write(diagnostic, diagnostic_capacity, message);
+        status = REAPER_ABI_UNSUPPORTED_EXPRESSION;
+        goto cleanup;
+    }
+    if (!build_i64_ir(&ast, &nodes, &ir_length, diagnostic, diagnostic_capacity)) {
         status = REAPER_ABI_UNSUPPORTED_EXPRESSION;
         goto cleanup;
     }
@@ -310,7 +318,7 @@ int32_t reaper_v1_eval_i64(const char *source, uint64_t source_size,
         goto cleanup;
     }
     {
-        const ReaperIrModule module = {nodes, ir_length};
+        const ReaperIrModule module = {nodes, ir_length, source_size};
         if (!reaper_ir_verify(&module, &ir_error)) {
             write_diagnostic(diagnostic, diagnostic_capacity, ir_error.message);
             status = REAPER_ABI_UNSUPPORTED_EXPRESSION;
@@ -328,6 +336,7 @@ int32_t reaper_v1_eval_i64(const char *source, uint64_t source_size,
     status = REAPER_ABI_OK;
 
 cleanup:
+    reaper_typed_expression_free(&typed_expression);
     free(values);
     free(nodes);
     reaper_ast_free(&ast);

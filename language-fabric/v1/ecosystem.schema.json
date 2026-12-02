@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/ecosystem.schema.json",
+  "title": "VHS Language Fabric ecosystem registry v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "version",
+    "system",
+    "application",
+    "canonical_model",
+    "repositories",
+    "languages",
+    "support_levels",
+    "execution_policy",
+    "toolchain_catalog"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "const": "vhs.language-fabric-registry.v1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "system": {
+      "type": "object",
+      "required": [
+        "name",
+        "abbreviation",
+        "principle"
+      ],
+      "properties": {
+        "name": {
+          "const": "VHS Language Fabric"
+        },
+        "abbreviation": {
+          "const": "VLF"
+        },
+        "principle": {
+          "type": "string"
+        }
+      }
+    },
+    "application": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "owner",
+        "host",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "const": "vhs.foundry"
+        },
+        "name": {
+          "const": "VHS Foundry"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "specified",
+            "foundation",
+            "partial",
+            "production"
+          ]
+        }
+      }
+    },
+    "canonical_model": {
+      "type": "object",
+      "required": [
+        "control_language",
+        "native_mechanism_language",
+        "interchange_ir",
+        "module_abi",
+        "native_abi_mapping",
+        "rules",
+        "host_contract"
+      ],
+      "properties": {
+        "control_language": {
+          "const": "reaper"
+        },
+        "native_mechanism_language": {
+          "const": "pytyliki"
+        },
+        "interchange_ir": {
+          "const": "vhs.ir.v1"
+        },
+        "module_abi": {
+          "const": "vhs.module-call.v1"
+        },
+        "native_abi_mapping": {
+          "type": "string"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "host_contract": {
+          "const": "vhs.language-host.v1"
+        }
+      }
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "repository",
+          "role",
+          "control",
+          "native"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "control": {
+            "const": "reaper"
+          },
+          "native": {
+            "const": "pytyliki"
+          },
+          "existing_domain_language": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "languages": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "extensions",
+          "class",
+          "adapter",
+          "maturity",
+          "execution_status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "class": {
+            "enum": [
+              "canonical",
+              "foreign",
+              "execution_target"
+            ]
+          },
+          "adapter": {
+            "type": "string"
+          },
+          "maturity": {
+            "enum": [
+              "partial",
+              "catalogued",
+              "profiled",
+              "experimental",
+              "verified"
+            ]
+          },
+          "execution_status": {
+            "enum": [
+              "partial",
+              "adapter_required",
+              "profile_only",
+              "verified"
+            ]
+          }
+        }
+      }
+    },
+    "support_levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 8
+    },
+    "execution_policy": {
+      "type": "object",
+      "required": [
+        "default_mode",
+        "modes",
+        "foreign_execution_requires",
+        "unknown_language",
+        "package_import",
+        "network",
+        "native_loading",
+        "privileged_operations"
+      ],
+      "properties": {
+        "default_mode": {
+          "const": "inspect"
+        },
+        "modes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "inspect",
+              "ingest",
+              "parse",
+              "analyze",
+              "compile",
+              "verify",
+              "simulate",
+              "execute"
+            ]
+          }
+        },
+        "foreign_execution_requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unknown_language": {
+          "const": "register_as_unclassified_data_and_do_not_execute"
+        },
+        "package_import": {
+          "const": "metadata_and_sources_only_no_execution"
+        },
+        "network": {
+          "const": "disabled_by_default"
+        },
+        "native_loading": {
+          "const": "signed_or_explicitly_trusted_adapter_only"
+        },
+        "privileged_operations": {
+          "const": "separate_capability_and_user_confirmation"
+        }
+      }
+    },
+    "toolchain_catalog": {
+      "type": "string",
+      "const": "language-fabric/v1/toolchains.v1.json"
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,108 @@
+import "vhs_lowering_core.rpr" as lowering
+
+make trusted_reaper_adapter := [
+    "verified",
+    "vhs.adapter.reaper.v1",
+    "reaper",
+    "1.0.0",
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    true,
+    true
+]
+
+make checked_add := [
+    "integer.add.checked.i64",
+    "+",
+    ["i64", "i64"],
+    "i64",
+    "left_to_right",
+    "checked",
+    "panic",
+    ["panic"],
+    [0, 5]
+]
+
+make lowered_add := lowering["vhs_lower_checked_i64_binary"](
+    trusted_reaper_adapter,
+    checked_add,
+    "instruction.add.0",
+    "value.sum",
+    ["value.left", "value.right"],
+    "owned",
+    5
+)
+
+assert(lowered_add[0] == "OK", "verified checked-i64 addition did not lower")
+assert(lowered_add[1][1] == "add.i64.checked", "checked addition mapped to the wrong VHS-IR opcode")
+assert(lowered_add[1][4] == ["panic"], "checked addition lost its panic effect")
+assert(lowered_add[1][6] == [0, 5], "lowering did not preserve the source byte span")
+
+make wrapping_add := [
+    "integer.add.checked.i64",
+    "+",
+    ["i64", "i64"],
+    "i64",
+    "left_to_right",
+    "wrapping",
+    "none",
+    [],
+    [0, 5]
+]
+assert(lowering["vhs_lower_checked_i64_binary"](
+    trusted_reaper_adapter, wrapping_add, "i1", "v1",
+    ["left", "right"], "owned", 5
+)[0] == "ERR", "wrapping arithmetic was silently lowered as checked arithmetic")
+
+make reordered_add := [
+    "integer.add.checked.i64",
+    "+",
+    ["i64", "i64"],
+    "i64",
+    "unspecified",
+    "checked",
+    "panic",
+    ["panic"],
+    [0, 5]
+]
+assert(lowering["vhs_lower_checked_i64_binary"](
+    trusted_reaper_adapter, reordered_add, "i2", "v2",
+    ["left", "right"], "owned", 5
+)[0] == "ERR", "unspecified evaluation order was silently accepted")
+
+make python_operator := [
+    "python.integer.add.arbitrary-precision",
+    "+",
+    ["i64", "i64"],
+    "i64",
+    "left_to_right",
+    "arbitrary_precision",
+    "none",
+    [],
+    [0, 5]
+]
+assert(lowering["vhs_lower_checked_i64_binary"](
+    trusted_reaper_adapter, python_operator, "i3", "v3",
+    ["left", "right"], "owned", 5
+)[0] == "ERR", "arbitrary-precision Python addition was lowered to checked i64")
+
+make unsigned_adapter := [
+    "catalogued",
+    "vhs.adapter.python.v1",
+    "python",
+    "3.13",
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    false,
+    false
+]
+assert(lowering["vhs_lower_checked_i64_binary"](
+    unsigned_adapter, checked_add, "i4", "v4",
+    ["left", "right"], "owned", 5
+)[0] == "ERR", "unverified adapter was allowed to lower")
+
+make opaque_result := lowering["vhs_lower_unsupported_semantics"](
+    "python", "python.integer.add.arbitrary-precision", [0, 5]
+)
+assert(opaque_result[0] == "OPAQUE", "unsupported foreign semantics were not preserved as opaque")
+assert(opaque_result[1][7] == false, "opaque foreign semantics were marked executable")
+
+emit "VHS_LOWERING_CONFORMANCE_OK"

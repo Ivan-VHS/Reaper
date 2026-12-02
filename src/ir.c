@@ -26,8 +26,10 @@ int reaper_ir_verify(const ReaperIrModule *module, ReaperIrError *error) {
 
     for (size_t i = 0; i < module->length; ++i) {
         const ReaperIrNode *node = &module->nodes[i];
-        if (node->source_end_offset < node->source_start_offset)
-            return reject(error, i, "source span end precedes start");
+        if (node->source_byte_start > node->source_byte_end ||
+            node->source_byte_end > module->source_bytes) {
+            return reject(error, i, "IR source byte span is outside the original source");
+        }
         switch (node->opcode) {
         case REAPER_IR_OP_CONST_I64:
             if (node->type != REAPER_IR_TYPE_I64)

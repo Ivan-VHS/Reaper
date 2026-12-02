@@ -1,0 +1,81 @@
+# VHS Foundry — deterministic admission and language-state policy.
+# This module evaluates metadata only. It does not load adapters or execute code.
+
+export make FOUNDRY_SCHEMA := "vhs.language-fabric-registry.v1"
+export make FOUNDRY_VERSION := "1.0.0"
+export make DEFAULT_EXECUTION_MODE := "inspect"
+
+export make SUPPORT_LEVELS := [
+    "catalogued",
+    "profiled",
+    "parsed",
+    "semantically_checked",
+    "lowered_to_vhs_ir",
+    "compiled",
+    "sandboxed_execution",
+    "conformance_verified"
+]
+
+export craft language_support_state(pack_valid, frontend_ready, semantic_ready, backend_ready, conformance_passed) {
+    when pack_valid {
+        when frontend_ready {
+            when semantic_ready {
+                when backend_ready {
+                    when conformance_passed {
+                        yield "conformance_verified"
+                    } otherwise {
+                        yield "compiled_unverified"
+                    }
+                } otherwise {
+                    yield "semantically_checked"
+                }
+            } otherwise {
+                yield "parsed"
+            }
+        } otherwise {
+            yield "profiled"
+        }
+    } otherwise {
+        yield "rejected_invalid_pack"
+    }
+}
+
+export craft execution_admission(adapter_verified, runtime_compatible, consented, capability_granted, budget_valid) {
+    when adapter_verified {
+        when runtime_compatible {
+            when consented {
+                when capability_granted {
+                    when budget_valid {
+                        yield "EXECUTION_ELIGIBLE"
+                    } otherwise {
+                        yield "DENY_RESOURCE_BUDGET"
+                    }
+                } otherwise {
+                    yield "DENY_CAPABILITY"
+                }
+            } otherwise {
+                yield "NEEDS_USER_CONSENT"
+            }
+        } otherwise {
+            yield "DENY_RUNTIME_MISMATCH"
+        }
+    } otherwise {
+        yield "DENY_UNVERIFIED_ADAPTER"
+    }
+}
+
+export craft import_admission(metadata_valid, provenance_present, source_within_limit) {
+    when metadata_valid {
+        when provenance_present {
+            when source_within_limit {
+                yield "ACCEPT_METADATA_ONLY"
+            } otherwise {
+                yield "DENY_SOURCE_LIMIT"
+            }
+        } otherwise {
+            yield "DENY_MISSING_PROVENANCE"
+        }
+    } otherwise {
+        yield "DENY_INVALID_METADATA"
+    }
+}

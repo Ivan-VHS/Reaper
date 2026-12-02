@@ -1,0 +1,659 @@
+{
+  "schema": "vhs.toolchain-catalog.v1",
+  "version": "1.0.0",
+  "policy": {
+    "status": "catalogue_only",
+    "discovery": "read_only",
+    "automatic_install": false,
+    "automatic_execution": false,
+    "version_probe": "deferred_until_a_verified_adapter_and_sandbox_exist",
+    "executable_trust": "absolute_path_plus_sha256_rechecked_before_launch",
+    "adapter_requirement": "a toolchain is not runnable without a separately verified language adapter",
+    "user_scope": "local_machine_only"
+  },
+  "toolchains": [
+    {
+      "id": "clang.c",
+      "name": "Clang C compiler",
+      "language_id": "c",
+      "kind": "compiler",
+      "candidates": [
+        "clang",
+        "clang.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".c"
+      ],
+      "output_kinds": [
+        "object",
+        "executable"
+      ],
+      "adapter_id": "vhs.adapter.c.v1"
+    },
+    {
+      "id": "clang.cpp",
+      "name": "Clang C++ compiler",
+      "language_id": "cpp20",
+      "kind": "compiler",
+      "candidates": [
+        "clang++",
+        "clang++.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".cc",
+        ".cpp",
+        ".cxx"
+      ],
+      "output_kinds": [
+        "object",
+        "executable"
+      ],
+      "adapter_id": "vhs.adapter.cpp.v1"
+    },
+    {
+      "id": "gcc.c",
+      "name": "GNU C compiler",
+      "language_id": "c",
+      "kind": "compiler",
+      "candidates": [
+        "gcc",
+        "gcc.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".c"
+      ],
+      "output_kinds": [
+        "object",
+        "executable"
+      ],
+      "adapter_id": "vhs.adapter.c.v1"
+    },
+    {
+      "id": "gcc.cpp",
+      "name": "GNU C++ compiler",
+      "language_id": "cpp20",
+      "kind": "compiler",
+      "candidates": [
+        "g++",
+        "g++.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".cc",
+        ".cpp",
+        ".cxx"
+      ],
+      "output_kinds": [
+        "object",
+        "executable"
+      ],
+      "adapter_id": "vhs.adapter.cpp.v1"
+    },
+    {
+      "id": "msvc.cl",
+      "name": "Microsoft C/C++ compiler",
+      "language_id": "cpp20",
+      "kind": "compiler",
+      "candidates": [
+        "cl.exe"
+      ],
+      "version_args": [
+        "/Bv"
+      ],
+      "source_extensions": [
+        ".c",
+        ".cpp"
+      ],
+      "output_kinds": [
+        "object",
+        "executable"
+      ],
+      "adapter_id": "vhs.adapter.cpp.v1"
+    },
+    {
+      "id": "rustc",
+      "name": "Rust compiler",
+      "language_id": "rust",
+      "kind": "compiler",
+      "candidates": [
+        "rustc",
+        "rustc.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".rs"
+      ],
+      "output_kinds": [
+        "object",
+        "executable",
+        "library"
+      ],
+      "adapter_id": "vhs.adapter.rust.v1"
+    },
+    {
+      "id": "python",
+      "name": "CPython interpreter",
+      "language_id": "python",
+      "kind": "interpreter",
+      "candidates": [
+        "python3",
+        "python3.exe",
+        "python",
+        "python.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".py"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.python.v1"
+    },
+    {
+      "id": "node",
+      "name": "Node.js runtime",
+      "language_id": "javascript",
+      "kind": "runtime",
+      "candidates": [
+        "node",
+        "node.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".js",
+        ".mjs",
+        ".cjs"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.javascript.v1"
+    },
+    {
+      "id": "go",
+      "name": "Go toolchain",
+      "language_id": "go",
+      "kind": "compiler_toolchain",
+      "candidates": [
+        "go",
+        "go.exe"
+      ],
+      "version_args": [
+        "version"
+      ],
+      "source_extensions": [
+        ".go"
+      ],
+      "output_kinds": [
+        "executable",
+        "test_process"
+      ],
+      "adapter_id": "vhs.adapter.go.v1"
+    },
+    {
+      "id": "javac",
+      "name": "Java compiler",
+      "language_id": "java",
+      "kind": "compiler",
+      "candidates": [
+        "javac",
+        "javac.exe"
+      ],
+      "version_args": [
+        "-version"
+      ],
+      "source_extensions": [
+        ".java"
+      ],
+      "output_kinds": [
+        "class_files"
+      ],
+      "adapter_id": "vhs.adapter.java.v1"
+    },
+    {
+      "id": "java",
+      "name": "Java runtime",
+      "language_id": "java",
+      "kind": "runtime",
+      "candidates": [
+        "java",
+        "java.exe"
+      ],
+      "version_args": [
+        "-version"
+      ],
+      "source_extensions": [
+        ".class",
+        ".jar"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.java.v1"
+    },
+    {
+      "id": "dotnet",
+      "name": ".NET SDK/runtime",
+      "language_id": "csharp",
+      "kind": "compiler_toolchain",
+      "candidates": [
+        "dotnet",
+        "dotnet.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".cs"
+      ],
+      "output_kinds": [
+        "assembly",
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.csharp.v1"
+    },
+    {
+      "id": "swift",
+      "name": "Swift compiler/runtime",
+      "language_id": "swift",
+      "kind": "compiler_toolchain",
+      "candidates": [
+        "swiftc",
+        "swiftc.exe",
+        "swift",
+        "swift.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".swift"
+      ],
+      "output_kinds": [
+        "executable",
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.swift.v1"
+    },
+    {
+      "id": "lua",
+      "name": "Lua interpreter",
+      "language_id": "lua",
+      "kind": "interpreter",
+      "candidates": [
+        "lua",
+        "lua.exe"
+      ],
+      "version_args": [
+        "-v"
+      ],
+      "source_extensions": [
+        ".lua"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.lua.v1"
+    },
+    {
+      "id": "ruby",
+      "name": "Ruby interpreter",
+      "language_id": "ruby",
+      "kind": "interpreter",
+      "candidates": [
+        "ruby",
+        "ruby.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".rb"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.ruby.v1"
+    },
+    {
+      "id": "php",
+      "name": "PHP CLI",
+      "language_id": "php",
+      "kind": "interpreter",
+      "candidates": [
+        "php",
+        "php.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".php"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.php.v1"
+    },
+    {
+      "id": "gfortran",
+      "name": "GNU Fortran compiler",
+      "language_id": "fortran",
+      "kind": "compiler",
+      "candidates": [
+        "gfortran",
+        "gfortran.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".f",
+        ".f90",
+        ".f95"
+      ],
+      "output_kinds": [
+        "object",
+        "executable"
+      ],
+      "adapter_id": "vhs.adapter.fortran.v1"
+    },
+    {
+      "id": "julia",
+      "name": "Julia runtime/compiler",
+      "language_id": "julia",
+      "kind": "runtime",
+      "candidates": [
+        "julia",
+        "julia.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".jl"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.julia.v1"
+    },
+    {
+      "id": "ghc",
+      "name": "Glasgow Haskell Compiler",
+      "language_id": "haskell",
+      "kind": "compiler",
+      "candidates": [
+        "ghc",
+        "ghc.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".hs"
+      ],
+      "output_kinds": [
+        "executable",
+        "object"
+      ],
+      "adapter_id": "vhs.adapter.haskell.v1"
+    },
+    {
+      "id": "ocamlc",
+      "name": "OCaml bytecode/native compiler",
+      "language_id": "ocaml",
+      "kind": "compiler",
+      "candidates": [
+        "ocamlc",
+        "ocamlc.exe",
+        "ocamlopt",
+        "ocamlopt.exe"
+      ],
+      "version_args": [
+        "-version"
+      ],
+      "source_extensions": [
+        ".ml",
+        ".mli"
+      ],
+      "output_kinds": [
+        "bytecode",
+        "executable"
+      ],
+      "adapter_id": "vhs.adapter.ocaml.v1"
+    },
+    {
+      "id": "erlc",
+      "name": "Erlang compiler",
+      "language_id": "erlang",
+      "kind": "compiler",
+      "candidates": [
+        "erlc",
+        "erlc.exe"
+      ],
+      "version_args": [
+        "-version"
+      ],
+      "source_extensions": [
+        ".erl",
+        ".hrl"
+      ],
+      "output_kinds": [
+        "beam"
+      ],
+      "adapter_id": "vhs.adapter.erlang.v1"
+    },
+    {
+      "id": "elixir",
+      "name": "Elixir runtime/compiler",
+      "language_id": "elixir",
+      "kind": "runtime",
+      "candidates": [
+        "elixir",
+        "elixir.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".ex",
+        ".exs"
+      ],
+      "output_kinds": [
+        "process",
+        "beam"
+      ],
+      "adapter_id": "vhs.adapter.elixir.v1"
+    },
+    {
+      "id": "dart",
+      "name": "Dart SDK",
+      "language_id": "dart",
+      "kind": "compiler_toolchain",
+      "candidates": [
+        "dart",
+        "dart.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".dart"
+      ],
+      "output_kinds": [
+        "process",
+        "executable"
+      ],
+      "adapter_id": "vhs.adapter.dart.v1"
+    },
+    {
+      "id": "scala",
+      "name": "Scala compiler/runtime",
+      "language_id": "scala",
+      "kind": "compiler_toolchain",
+      "candidates": [
+        "scala",
+        "scala.exe",
+        "scalac",
+        "scalac.exe"
+      ],
+      "version_args": [
+        "-version"
+      ],
+      "source_extensions": [
+        ".scala",
+        ".sc"
+      ],
+      "output_kinds": [
+        "class_files",
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.scala.v1"
+    },
+    {
+      "id": "bash",
+      "name": "Bash interpreter",
+      "language_id": "bash",
+      "kind": "interpreter",
+      "candidates": [
+        "bash",
+        "bash.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".sh",
+        ".bash"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.bash.v1"
+    },
+    {
+      "id": "powershell",
+      "name": "PowerShell runtime",
+      "language_id": "powershell",
+      "kind": "runtime",
+      "candidates": [
+        "pwsh",
+        "pwsh.exe"
+      ],
+      "version_args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-Version"
+      ],
+      "source_extensions": [
+        ".ps1",
+        ".psm1"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.adapter.powershell.v1"
+    },
+    {
+      "id": "sqlite3",
+      "name": "SQLite command-line engine",
+      "language_id": "sql",
+      "kind": "database_engine",
+      "candidates": [
+        "sqlite3",
+        "sqlite3.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".sql"
+      ],
+      "output_kinds": [
+        "database",
+        "query_result"
+      ],
+      "adapter_id": "vhs.adapter.sql.v1"
+    },
+    {
+      "id": "wasmtime",
+      "name": "Wasmtime WebAssembly runtime",
+      "language_id": "wasm",
+      "kind": "runtime",
+      "candidates": [
+        "wasmtime",
+        "wasmtime.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".wasm"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.target.wasm.v1"
+    },
+    {
+      "id": "wasmer",
+      "name": "Wasmer WebAssembly runtime",
+      "language_id": "wasm",
+      "kind": "runtime",
+      "candidates": [
+        "wasmer",
+        "wasmer.exe"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "source_extensions": [
+        ".wasm"
+      ],
+      "output_kinds": [
+        "process"
+      ],
+      "adapter_id": "vhs.target.wasm.v1"
+    },
+    {
+      "id": "zig",
+      "name": "Zig compiler",
+      "language_id": "zig",
+      "kind": "compiler",
+      "candidates": [
+        "zig",
+        "zig.exe"
+      ],
+      "version_args": [
+        "version"
+      ],
+      "source_extensions": [
+        ".zig"
+      ],
+      "output_kinds": [
+        "object",
+        "executable"
+      ],
+      "adapter_id": "vhs.adapter.zig.v1"
+    }
+  ]
+}

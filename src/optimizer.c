@@ -146,7 +146,7 @@ int reaper_ir_fold_constants(
         output[i] = node;
     }
 
-    ReaperIrModule folded = { output, input->length };
+    ReaperIrModule folded = { output, input->length, input->source_bytes };
     if (!reaper_ir_verify(&folded, error)) return 0;
     *output_length = input->length;
     return 1;
@@ -158,8 +158,8 @@ static int same_node(const ReaperIrNode *a, const ReaperIrNode *b) {
         a->immediate == b->immediate &&
         a->source_line == b->source_line &&
         a->source_column == b->source_column &&
-        a->source_start_byte == b->source_start_byte &&
-        a->source_end_byte == b->source_end_byte;
+        a->source_byte_start == b->source_byte_start &&
+        a->source_byte_end == b->source_byte_end;
 }
 
 int reaper_ir_optimize_fixed_point(
@@ -212,7 +212,7 @@ int reaper_ir_optimize_fixed_point(
 
     int success = 0;
     for (size_t iteration = 0U; iteration < max_iterations; ++iteration) {
-        ReaperIrModule current_module = { current, input->length };
+        ReaperIrModule current_module = { current, input->length, input->source_bytes };
         size_t next_length = 0U;
         if (!reaper_ir_fold_constants(&current_module, next,
                 input->length, &next_length, error)) {

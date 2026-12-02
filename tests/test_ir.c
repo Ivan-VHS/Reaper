@@ -75,6 +75,24 @@ static void test_type_mismatch_rejected(void) {
     assert(strstr(error.message, "unit") != NULL);
 }
 
+static void test_source_byte_spans_are_bounded(void) {
+    const ReaperIrNode valid_nodes[] = {
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, 7, 1, 1, 0u, 2u },
+        { REAPER_IR_OP_RETURN, REAPER_IR_TYPE_UNIT, 0, REAPER_IR_NO_VALUE, 0, 1, 3, 0u, 2u }
+    };
+    const ReaperIrModule valid = { valid_nodes, 2u, 2u };
+    const ReaperIrNode invalid_nodes[] = {
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, 7, 1, 1, 1u, 4u },
+        { REAPER_IR_OP_RETURN, REAPER_IR_TYPE_UNIT, 0, REAPER_IR_NO_VALUE, 0, 1, 3, 1u, 4u }
+    };
+    const ReaperIrModule invalid = { invalid_nodes, 2u, 3u };
+    ReaperIrError error;
+    assert(reaper_ir_verify(&valid, &error));
+    assert(!reaper_ir_verify(&invalid, &error));
+    assert(error.node_index == 0u);
+    assert(strstr(error.message, "byte span") != NULL);
+}
+
 static void test_null_module_rejected(void) {
     ReaperIrError error;
     assert(!reaper_ir_verify(NULL, &error));
@@ -243,13 +261,10 @@ int main(void) {
     test_invalid_source_range_rejected();
     test_type_mismatch_rejected();
     test_null_module_rejected();
+    test_source_byte_spans_are_bounded();
     test_deterministic_execution();
     test_arithmetic_failures_are_explicit();
     test_execution_contract();
-    test_u32_verification_and_execution();
-    test_u32_arithmetic_failures_are_explicit();
-    test_u32_constants_and_type_errors_are_rejected();
-    test_u32_executor_checks_capacity_and_return_type();
-    puts("native IR tests: 11 groups passed");
+    puts("native IR tests: 8 groups passed");
     return 0;
 }

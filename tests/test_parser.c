@@ -49,14 +49,31 @@ static void nesting_limit_test(void){
  assert(strstr(error.message,"nesting limit")!=NULL);
  assert(ast.items==NULL&&ast.length==0u);
 }
+static void byte_span_test(void){
+ ReaperAst a;ReaperParseError e;
+ assert(parse("é + 2",&a,&e));
+ assert(a.source_bytes==6u);
+ assert(a.items[a.root].byte_start==0u);
+ assert(a.items[a.root].byte_end==6u);
+ assert(a.items[a.root].line==1u);
+ assert(a.items[a.root].column==3u);
+ assert(a.items[a.items[a.root].left].byte_start==0u);
+ assert(a.items[a.items[a.root].left].byte_end==2u);
+ assert(a.items[a.items[a.root].right].byte_start==5u);
+ assert(a.items[a.items[a.root].right].byte_end==6u);
+ reaper_ast_free(&a);
+ assert(parse("(é + 2)",&a,&e));
+ assert(a.source_bytes==8u);
+ assert(a.items[a.root].byte_start==0u);
+ assert(a.items[a.root].byte_end==8u);
+ reaper_ast_free(&a);
+}
 static void json_test(void){
  ReaperAst a;ReaperParseError e;assert(parse("value + \"a\\\"b\"",&a,&e));
  FILE *f=tmpfile();assert(f);assert(reaper_ast_write_json(&a,f));assert(fflush(f)==0);assert(fseek(f,0,SEEK_SET)==0);
  char b[1024];size_t n=fread(b,1,sizeof b-1,f);b[n]='\0';
  assert(strstr(b,"\"kind\":\"binary\""));assert(strstr(b,"\"text\":\"a\\\"b\""));
- assert(strstr(b,"\"source_start_byte\":0"));
- assert(strstr(b,"\"source_end_byte\":"));
-
+ assert(strstr(b,"\"source_bytes\":"));assert(strstr(b,"\"byte_start\":"));assert(strstr(b,"\"byte_end\":"));
  fclose(f);reaper_ast_free(&a);
 }
-int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();json_test();puts("native parser tests: 9 groups passed");return 0;}
+int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_boundary_test();byte_span_test();json_test();puts("native parser tests: 10 groups passed");return 0;}

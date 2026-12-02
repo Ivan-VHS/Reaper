@@ -15,4 +15,28 @@ Write code that reads like careful, idiomatic work maintained by a person.
 - Make focused changes, review the complete diff, and run the narrowest relevant tests plus the project test suite when practical.
 - Format changed files with the repository's formatter; apply repository-wide formatting only in reviewed batches with a clean baseline and test coverage.
 
-See `docs/HUMAN_CODE_STYLE.md` for the repository's full style and safety rules.
+## Verification and delivery
+
+- Add positive, negative, malformed-input, boundary and deterministic replay tests for each behavior change.
+- Prefer Reaper-native test fixtures; use Pytyliki for native mechanism and ABI tests.
+- During migration, compare replacement behavior against the legacy baseline; do not treat legacy-only tests as migration evidence.
+- Run the narrowest affected checks, the repository suite and cross-repository contract checks when available. Report commands and results exactly.
+- Keep changes small and reviewable. Do not mass-rename, bulk-format or change generated files without updating their source of truth.
+- Never claim self-hosting, backend parity, real hardware access or completion without fresh build/test evidence.
+- Keep main protected. Use focused branches and reviewable pull requests; do not bypass required checks or approvals.
+
+## Architectural naming
+
+Apply [Infernal Style naming standard](docs/INFERNAL_NAMING_STANDARD.md) to code and repository structure. For every candidate rename, record the A/B/C alternatives, selected name, rationale, compatibility impact and verification. Preserve established language conventions, public contracts and repository-specific boundaries; do not rename for decoration.
+
+## VHS Language Fabric v1
+
+The authoritative ecosystem language contract is [VHS Language Fabric](https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_FABRIC_V1.md); this repository's exact ownership and compatibility inventory is `.vhs/language-profile.v1.json`.
+
+- Reaper is the canonical language for new general product logic, domain policy, applications, workflow orchestration and canonical tests.
+- Pytyliki is the canonical language for bounded native mechanisms, target-specific operations, native host supervision and low-level execution services.
+- Reaper owns language semantics, compiler policy, typed IR, application/domain logic and orchestration. Delegate bounded native mechanisms and target-specific host services to Pytyliki through explicit versioned contracts.
+- Existing bootstrap and compatibility sources may remain only under the repository's declared migration boundary. Do not add new third-language product logic or retire existing implementations without parity evidence.
+- Imported or newly registered foreign-language code is inspect-only until a versioned adapter, compatible runtime, source-map/diagnostic bridge, conformance suite, sandbox and explicit capability policy are verified.
+- A language catalogue entry, syntax parser, installed compiler or successful metadata validation does not by itself establish executable support.
+- Preserve public interfaces, ABI, file formats, numeric semantics, resource bounds, provenance and existing evidence. Any migration must be incremental and independently verifiable.

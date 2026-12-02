@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/repository-profile.schema.json",
+  "title": "VHS repository language profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "repository",
+    "role",
+    "authority",
+    "language_ownership",
+    "execution_policy",
+    "preservation"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.repository-language-profile.v1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1
+    },
+    "authority": {
+      "type": "string",
+      "format": "uri"
+    },
+    "language_ownership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control_language",
+        "native_mechanism_language",
+        "existing_domain_languages",
+        "bootstrap_compatibility_languages",
+        "new_general_product_logic"
+      ],
+      "properties": {
+        "control_language": {
+          "const": "reaper"
+        },
+        "native_mechanism_language": {
+          "const": "pytyliki"
+        },
+        "existing_domain_languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "bootstrap_compatibility_languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "new_general_product_logic": {
+          "const": "reaper"
+        }
+      }
+    },
+    "routing": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "execution_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_mode",
+        "unknown_adapter",
+        "foreign_code"
+      ],
+      "properties": {
+        "default_mode": {
+          "const": "inspect"
+        },
+        "unknown_adapter": {
+          "const": "deny_execution"
+        },
+        "foreign_code": {
+          "enum": [
+            "adapter_required",
+            "adapter_required_with_existing_domain_exception"
+          ]
+        }
+      }
+    },
+    "preservation": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    }
+  }
+}

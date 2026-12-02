@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/adapter.schema.json",
+  "title": "VHS language adapter v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "version",
+    "language_id",
+    "status",
+    "frontend",
+    "semantic_bridge",
+    "lowering",
+    "runtime",
+    "sandbox",
+    "capabilities",
+    "limits",
+    "conformance",
+    "provenance"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.language-adapter.v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]+$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "language_id": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "specified",
+        "experimental",
+        "verified",
+        "disabled"
+      ]
+    },
+    "frontend": {
+      "enum": [
+        "native_parser",
+        "external_compiler",
+        "external_interpreter",
+        "wasm_module",
+        "data_only"
+      ]
+    },
+    "semantic_bridge": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lowering": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtime": {
+      "type": "object",
+      "required": [
+        "kind",
+        "discovery",
+        "version_policy"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "reaper_vm",
+            "pytyliki_host",
+            "external_process",
+            "wasm_runtime",
+            "none"
+          ]
+        },
+        "discovery": {
+          "type": "string"
+        },
+        "version_policy": {
+          "type": "string"
+        }
+      }
+    },
+    "sandbox": {
+      "type": "object",
+      "required": [
+        "required",
+        "network_default",
+        "filesystem_default",
+        "process_policy"
+      ],
+      "properties": {
+        "required": {
+          "const": true
+        },
+        "network_default": {
+          "const": "deny"
+        },
+        "filesystem_default": {
+          "const": "workspace_only"
+        },
+        "process_policy": {
+          "enum": [
+            "deny",
+            "allowlisted_children_only"
+          ]
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "source_bytes",
+        "memory_bytes",
+        "steps",
+        "wall_time_ms"
+      ],
+      "properties": {
+        "source_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "wall_time_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "conformance": {
+      "type": "object",
+      "required": [
+        "suite",
+        "status"
+      ],
+      "properties": {
+        "suite": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "missing",
+            "partial",
+            "passing"
+          ]
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "source",
+        "license",
+        "sha256",
+        "signature"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "format": "uri"
+        },
+        "license": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "signature": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
