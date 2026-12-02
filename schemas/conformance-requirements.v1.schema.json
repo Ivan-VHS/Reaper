@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/conformance-requirements.v1.schema.json",
+  "title": "Reaper conformance requirement traceability v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "semantic_core",
+    "suite_version",
+    "coverage_scope",
+    "requirements"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.conformance-requirements/v1"
+    },
+    "semantic_core": {
+      "const": "reaper.semantic-core/v1"
+    },
+    "suite_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "coverage_scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "spec",
+          "implementation",
+          "positive_cases",
+          "negative_cases",
+          "negative_required",
+          "tests",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^RPR-[A-Z]+-[0-9]{3}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spec": {
+            "type": "object",
+            "required": [
+              "file",
+              "section"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "section": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "implementation": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "positive_cases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "negative_cases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "negative_required": {
+            "type": "boolean"
+          },
+          "tests": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "function"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "function": {
+                  "type": "string",
+                  "pattern": "^test_[A-Za-z0-9_]+$"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "status": {
+            "enum": [
+              "mapped",
+              "partial",
+              "planned",
+              "verified",
+              "blocked"
+            ]
+          },
+          "limitation": {
+            "type": "string"
+          },
+          "run_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "commit_sha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
