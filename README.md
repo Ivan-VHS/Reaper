@@ -26,7 +26,7 @@ make answer := numbers ~> map(double) ~> sum()
 emit "answer = " ++ text(answer)
 ```
 
----
+Requirements: Python 3.10+. The interpreter uses only the Python standard library.
 
 Requirements: Python 3.10+. The interpreter uses only the Python standard library.
 
@@ -81,7 +81,7 @@ Defaults: 1,000,000 execution steps, 256 nested function calls, 100,000 collecti
 
 These limits bound workloads; they are **not a security sandbox**. Do not assume Reaper isolates untrusted programs from the host process.
 
-## Language and architecture
+## Resource limits
 
 Static type checking, effect types, safe FFI boundaries, bytecode/native backends, structured concurrency, semantic graph tooling, package management and self-hosting are future milestones. GPU and distributed execution will only be claimed after real backends and conformance tests exist.
 
