@@ -10,7 +10,7 @@ Reaper — язык системного программирования и л�
 
 **Основной цикл:** `Писать → Проверять → Исполнять → Подтверждать`
 
-[Возможности языка](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Корпус соответствия](conformance/README.md) · [Архитектура](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md)
+[Возможности языка](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Корпус соответствия](conformance/README.md) · [Архитектура](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Целевая архитектура языка и Studio](docs/REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md)
 
 [English](README.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh-CN.md)
 
