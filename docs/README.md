@@ -68,6 +68,8 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for tests and review expectations and 
 | [REAPER_UNIFIED_ARCHITECTURE.md](REAPER_UNIFIED_ARCHITECTURE.md) | native destination and language invariants |
 | [MOST_LANGUAGE_SPEC.md](MOST_LANGUAGE_SPEC.md) | exact Russian aliases |
 | [PROJECT_FEDERATION_MATRIX.md](PROJECT_FEDERATION_MATRIX.md) | peer-project boundaries and integrations |
+| [FEDERATED_INTEGRATION.md](FEDERATED_INTEGRATION.md) | OCTA-8 specialist mesh versus DuckOS host integration boundaries |
+| [DUCKOS_HARDWARE_AUDIT.md](DUCKOS_HARDWARE_AUDIT.md) | read-only DuckOS hardware snapshot validation and diagnostic report contract |
 | [THREADS_AND_FEDERATION.md](THREADS_AND_FEDERATION.md) | implementation and integration evidence |
 | [DUCKOS_RITUAL_TRAP_WORKFLOW.md](DUCKOS_RITUAL_TRAP_WORKFLOW.md) | DuckOS Concrete Thump timing worksheet; no audio runtime integration |
 | [ATOMIC_QUANTUM_133.md](ATOMIC_QUANTUM_133.md) | 133 stable operation IDs, eight tested classical simulation kernels and hardware boundary |
