@@ -29,6 +29,8 @@ assert(agents["agent_contains_id"](routed[1][4], 30), "evolution governor not se
 assert(router["route_validate"](routed[1])[0] == "OK", "resolved route failed validation")
 assert(not router["route_request_valid"](["ivhs.task-request.v1", "bad-domain", "unknown", []]), "unknown task domain was accepted")
 assert(not router["route_request_valid"](["ivhs.task-request.v1", "bad-flag", "reaper", ["magic"]]), "unknown routing flag was accepted")
+assert(not router["route_request_valid"](["ivhs.task-request.v1", "duplicate-flag", "reaper", ["performance", "performance"]]), "duplicate routing flag was accepted")
+assert(router["route_validate"](["ivhs.route.v1", "tampered", "reaper", ["performance"], [16, 2, 10, 27, 30]])[0] == "ERR", "route with altered specialist selection was accepted")
 assert(router["route_validate"](["ivhs.route.v1", "bad", "reaper", [], [16, 2, 10, 27, 27, 30]])[0] == "ERR", "duplicate routed profile was accepted")
 
 # 3. Evidence ledger: provenance, class and append-only identity.
