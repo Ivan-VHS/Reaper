@@ -1,0 +1,50 @@
+{
+  "schema": "ivan-vhs.repository-migration-profile.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "role": "semantic-and-application-language",
+  "responsibilities": [
+    "Own Reaper language semantics, grammar, diagnostics, Typed IR, verifier, VM and conformance contracts.",
+    "Own application and workflow logic within explicit effects, capabilities and resource bounds.",
+    "Consume mathematical evidence by stable references without importing a Kaskad runtime."
+  ],
+  "incoming": [
+    {
+      "from": "Ivan-VHS/Kaskad",
+      "contract": "kaskad.reaper.math-evidence.v1",
+      "maturity": "documentation-reference-only"
+    },
+    {
+      "from": "Ivan-VHS/Pytyliki",
+      "contract": "pytyliki.c-abi.v1",
+      "maturity": "implemented-interoperability"
+    },
+    {
+      "from": "Ivan-VHS/OPlague",
+      "contract": "oplage.device-snapshot.v1",
+      "maturity": "implemented-interoperability"
+    },
+    {
+      "from": "Ivan-VHS/VentuSample",
+      "contract": "ventusample.pack.v1",
+      "maturity": "specified-only"
+    }
+  ],
+  "outgoing": [
+    {
+      "to": "Ivan-VHS/DAK",
+      "contract": "reaper.dak-system-contract.v1",
+      "maturity": "specified-only"
+    },
+    {
+      "to": "Ivan-VHS/DAK",
+      "contract": "mora.reaper-workbench.v1",
+      "maturity": "specified-only"
+    }
+  ],
+  "constraints": [
+    "Keep Python tree-walk and partial native compiler status accurately labelled; do not claim complete native parity.",
+    "Use explicit versioned ABIs and bounded JSON envelopes.",
+    "Do not execute or load peer code implicitly."
+  ]
+}
