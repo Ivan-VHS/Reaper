@@ -85,6 +85,10 @@ static void test_formula_contract(void) {
     assert(!reaper_quality_formula_matches(&formula, INFINITY, 1.0, NULL));
     formula.absolute_tolerance = -1.0;
     assert(!reaper_quality_formula_matches(&formula, 1.0, 1.0, NULL));
+    formula.precision = REAPER_FORMULA_BINARY32;
+    assert(!reaper_quality_formula_matches(&formula, 0.1, 0.1, NULL));
+    formula.precision = REAPER_FORMULA_DECIMAL128;
+    assert(!reaper_quality_formula_matches(&formula, 1.0, 1.0, NULL));
     formula = (ReaperFormulaContract) {
         "language.integer.v1", "count", REAPER_FORMULA_EXACT_INTEGER,
         REAPER_ROUND_NEAREST_EVEN, 0.0, 0.0, 1
