@@ -2,7 +2,7 @@ name: Verified Mainline Auto-Merge
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "17,47 * * * *"
   workflow_dispatch:
   pull_request_review:
     types: [submitted, edited, dismissed]
@@ -15,12 +15,22 @@ on:
       - ".github/workflows/verified-auto-merge.yml"
       - ".github/workflows/copilot-auto-review.yml"
 
+  workflow_run:
+    workflows:
+      - "Reaper CI"
+      - "Reaper Native C"
+      - "Architecture Contract"
+      - "Beelzebul security gate"
+      - "CodeQL"
+      - "Quality, Repeatability and Native Contract"
+    types: [completed]
+
 permissions:
   contents: read
 
 concurrency:
-  group: verified-mainline-auto-merge-omega
-  cancel-in-progress: false
+  group: verified-mainline-auto-merge-${{ github.event.pull_request.number || github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate-policy:
@@ -48,7 +58,7 @@ jobs:
           ' .github/auto-merge-omega-policy.v1.json >/dev/null
 
   evaluate-and-enable:
-    if: github.event_name == 'pull_request_review' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
+    if: github.event_name == 'pull_request_review' || github.event_name == 'workflow_run' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -71,4 +81,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          TARGET_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+          TARGET_HEAD_SHA: ${{ github.event.workflow_run.head_sha || '' }}
         run: bash .github/auto-merge-omega.sh
