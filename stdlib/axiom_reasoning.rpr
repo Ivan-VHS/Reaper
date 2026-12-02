@@ -148,6 +148,20 @@ craft axiom_find_value(values, wanted) {
     yield nothing
 }
 
+craft axiom_named_values_valid(values) {
+    when kind(values) != "list" { yield false }
+    vary names := []
+    each item in values {
+        when kind(item) != "list" or size(item) != 3 { yield false }
+        when kind(item[0]) != "text" or size(item[0]) == 0 { yield false }
+        when kind(item[1]) != "number" { yield false }
+        when kind(item[2]) != "text" or size(item[2]) == 0 { yield false }
+        when contains(names, item[0]) { yield false }
+        change names := push(names, item[0])
+    }
+    yield true
+}
+
 craft axiom_constraints_valid(constraints) {
     when kind(constraints) != "list" { yield false }
     vary names := []
@@ -164,7 +178,7 @@ craft axiom_constraints_valid(constraints) {
 }
 
 export craft axiom_constraints_satisfied(values, constraints) {
-    when kind(values) != "list" or not axiom_constraints_valid(constraints) { yield false }
+    when not axiom_named_values_valid(values) or not axiom_constraints_valid(constraints) { yield false }
     each constraint in constraints {
         make value := axiom_find_value(values, constraint[0])
         when value == nothing { yield false }
@@ -235,7 +249,13 @@ export craft axiom_pareto_front(points, directions) {
 # Bounds = [name, lower, upper, unit]; observations = [name, value, unit].
 # Screening produces a candidate, never a statistical diagnosis.
 export craft axiom_drift_check(bounds, observations) {
-    when kind(bounds) != "list" or kind(observations) != "list" { yield nothing }
+    when kind(bounds) != "list" or not axiom_named_values_valid(observations) { yield nothing }
+    vary bound_names := []
+    each candidate_bound in bounds {
+        when kind(candidate_bound) != "list" or size(candidate_bound) != 4 { yield nothing }
+        when kind(candidate_bound[0]) != "text" or size(candidate_bound[0]) == 0 or contains(bound_names, candidate_bound[0]) { yield nothing }
+        change bound_names := push(bound_names, candidate_bound[0])
+    }
     vary report := []
     each bound in bounds {
         when kind(bound) != "list" or size(bound) != 4 { yield nothing }
@@ -272,6 +292,9 @@ export craft axiom_scenario_valid(scenario) {
     each name in scenario[3] {
         when kind(name) != "text" or size(name) == 0 or contains(varied_names, name) or contains(frozen_names, name) { yield false }
         change varied_names := push(varied_names, name)
+    }
+    each constraint in scenario[4] {
+        when not contains(frozen_names, constraint[0]) and not contains(varied_names, constraint[0]) { yield false }
     }
     yield size(varied_names) > 0
 }

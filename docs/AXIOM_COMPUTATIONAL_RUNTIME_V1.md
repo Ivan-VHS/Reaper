@@ -93,7 +93,7 @@ The module does not estimate quantiles or generate confidence/credible/predictio
 
 ### 3.1. Constraints
 
-A constraint is [name, relation, numeric_threshold, unit]. A value is [name, numeric_value, unit]. Relation is lt, le, eq, ne, ge or gt. Unit identifiers must match exactly; there is no hidden tolerance or conversion. Unknown names, malformed constraints and missing values fail closed.
+A constraint is [name, relation, numeric_threshold, unit]. A value is [name, numeric_value, unit]. Relation is lt, le, eq, ne, ge or gt. Unit identifiers must match exactly; there is no hidden tolerance or conversion. Unknown names, duplicate value identifiers, malformed constraints and missing values fail closed.
 
 ### 3.2. Pareto front
 
@@ -101,11 +101,11 @@ Each candidate is [stable_id, objective_vector]. Directions are min or max for e
 
 ### 3.3. What-If scenarios
 
-A scenario stores [schema, id, frozen_values, varied_names, constraints, model_id, model_revision, status]. A frozen value is [name, numeric_value, unit]. Its status is always prepared-not-solved. Preparing a scenario does not imply a solver exists, that a feasible point exists, or that an optimum was found.
+A scenario stores [schema, id, frozen_values, varied_names, constraints, model_id, model_revision, status]. A frozen value is [name, numeric_value, unit]. Its constraints must reference a declared frozen or varied name. Its status is always prepared-not-solved. Preparing a scenario does not imply a solver exists, that a feasible point exists, or that an optimum was found.
 
 ## 4. Drift and precision policy
 
-Drift bounds are [name, lower, upper, unit]; observations are [name, value, unit]. axiom_drift_check returns within-bound or drift-candidate. A candidate is a screening signal, not proof of drift cause, statistical change or a faulty model.
+Drift bounds are [name, lower, upper, unit]; observations are [name, value, unit]. Duplicate bound or observation IDs fail closed. axiom_drift_check returns within-bound or drift-candidate. A candidate is a screening signal, not proof of drift cause, statistical change or a faulty model.
 
 axiom_precision_decision accepts dimensionless/normalized error values and returns a deterministic tier decision. It moves rough → standard → critical when the declared error exceeds target or the decision is near a boundary. A critical-tier breach is blocked for review; the function does not launch more iterations or silently spend resources.
 
