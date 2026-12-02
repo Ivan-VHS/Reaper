@@ -6,6 +6,7 @@
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | broad compatibility implementation; temporary oracle, not normative authority |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
+| Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
 | Allocation | partition/split, distribute, weighted allocation | implemented |
 | Audit/governance | explicit grants, HMAC scope, TTL/revocation | reference runtime |
