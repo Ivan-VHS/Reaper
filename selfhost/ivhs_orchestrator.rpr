@@ -37,7 +37,7 @@ craft ivhs_plan_validate(plan) {
         }
     }
 
-    yield ["OK", ["ivhs.task-plan.v1", plan[1][1], plan[1][2], size(route[3])]]
+    yield ["OK", ["ivhs.task-plan.v1", plan[1][1], plan[1][2], size(route[4])]]
 }
 
 craft ivhs_plan_new(request) {
@@ -158,7 +158,7 @@ craft ivhs_plan_snapshot(plan) {
             "ivhs.task-snapshot.v1",
             plan[1][1],
             plan[1][2],
-            plan[1][3][3],
+            plan[1][3][4],
             size(plan[2][1]),
             size(plan[3][1]),
             plan[1][6],
@@ -170,7 +170,7 @@ craft ivhs_plan_snapshot(plan) {
 
 craft ivhs_handoff_make(plan, profile_id, goal, constraints, evidence_ids, open_questions) {
     when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot hand off invalid plan"] }
-    when not agents["agent_contains_id"](plan[1][3][3], profile_id) {
+    when not agents["agent_contains_id"](plan[1][3][4], profile_id) {
         yield ["ERR", "profile is not part of the resolved route", profile_id]
     }
     when not (goal != nothing and size(goal) > 0) { yield ["ERR", "handoff goal is empty"] }
