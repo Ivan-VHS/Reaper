@@ -89,8 +89,17 @@ typedef enum {
 } ReaperQualityStatus;
 
 typedef struct {
+    const char *id;
+    const char *statement;
+    const char *const *evidence_refs;
+    size_t evidence_count;
+} ReaperMarketingClaim;
+
+typedef struct {
     const char *specialization_id;
+    const char *const *scope_ids;
     size_t scope_count;
+    const char *const *exclusion_ids;
     size_t exclusion_count;
     ReaperQualityAudience audience;
     ReaperQualityTone tone;
@@ -100,8 +109,8 @@ typedef struct {
     const char *brand_name;
     const char *name_slug;
     const char *value_proposition;
-    size_t marketing_claim_count;
-    size_t claim_evidence_count;
+    const ReaperMarketingClaim *claims;
+    size_t claim_count;
     ReaperRecognitionStatus recognition;
     size_t recognition_sample_count;
     const char *recognition_source_id;
@@ -122,6 +131,7 @@ size_t reaper_quality_alias_lookup(
 int reaper_quality_concept_validate(void);
 
 int reaper_quality_slug_valid(const char *slug);
+int reaper_quality_slug_registry_validate(const char *const *slugs, size_t count);
 ReaperQualityStatus reaper_quality_profile_validate(
     const ReaperProjectQualityProfile *profile
 );
