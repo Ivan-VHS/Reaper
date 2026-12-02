@@ -79,7 +79,7 @@ python -m unittest discover -s tests -v
 
 ## Исследуйте язык
 
-[Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Аппаратный язык](docs/HARDWARE_LANGUAGE.md) · [Studio и IDE](docs/REAPER_IDE.md) · [Стандартная библиотека Kora](docs/KORA.md) · [Мост NOO TAH](docs/NOO_TAH.md) · [Индекс документации](docs/README.md)
+[Фабрика движков](docs/ENGINE_FOUNDRY_V1.md) · [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Аппаратный язык](docs/HARDWARE_LANGUAGE.md) · [Studio и IDE](docs/REAPER_IDE.md) · [Стандартная библиотека Kora](docs/KORA.md) · [Мост NOO TAH](docs/NOO_TAH.md) · [Индекс документации](docs/README.md)
 
 Инструменты Jora и исследовательские расширения описаны в [фабрике приложений Jora](docs/JORA_APPLICATION_FACTORY.md) и [интеграции HARVEST](docs/HARVEST_REAPER_INTEGRATION.md).
 
