@@ -20,9 +20,9 @@ MAX_TOKEN_COUNT = 1_000_000
 
 
 KEYWORDS = {
-    "make", "vary", "change", "craft", "yield", "emit", "when",
-    "otherwise", "each", "in", "loop", "while", "true", "false",
-    "nothing", "and", "or", "not", "import", "export", "as", "maza",
+    "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
+    "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
+    "nothing", "and", "or", "not", "import", "export", "as",
 }
 
 # Ukrainian-only words are activated by the explicit Ukrainian source
@@ -94,25 +94,13 @@ KEYWORD_ALIASES = {
     "прервать": "break",
     "продолжить": "continue",
     "отложить": "defer",
-    # Ukrainian profile
-    "нехай": "make",
-    "змінна": "vary",
-    "змінити": "change",
-    "функція": "craft",
+    "сценарий": "scenario",
+    "регистр": "reg",
+    "регистрировать": "reg",
+    "сценарій": "scenario",
+    "регістр": "reg",
+    "продовжити": "continue",
     "повернути": "yield",
-    "вивести": "emit",
-    "якщо": "when",
-    "інакше": "otherwise",
-    "кожен": "each",
-    "у": "in",
-    "поки": "while",
-    "істина": "true",
-    "хиба": "false",
-    "нічого": "nothing",
-    "і": "and",
-    "або": "or",
-    "імпорт": "import",
-    "експорт": "export",
 }
 
 
@@ -155,8 +143,8 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "->"}
-    _ONE_CHAR = set("+-*/%<>(){}[],:&")
+    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
+    _ONE_CHAR = set("+-*/%<>(){}[],;")
 
     def __init__(self, source: str, filename: str = "<memory>") -> None:
         self.original_source = source
@@ -356,10 +344,10 @@ class Lexer:
     def _operator_or_punctuation(self) -> None:
         start_line, start_column, start = self.line, self.column, self.index
         triplet = self.source[self.index:self.index + 3]
-        if triplet in self._THREE_CHAR:
+        if triplet == "...":
             for _ in range(3):
                 self._advance()
-            self.tokens.append(Token(triplet, triplet, start_line, start_column))
+            self._append_token(Token("..", "...", start_line, start_column))
             return
         if token_is_reserved(triplet):
             for _ in range(3):

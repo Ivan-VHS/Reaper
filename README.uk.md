@@ -23,8 +23,11 @@
 
 **Відомості про проєкт:** Alpha · доступне еталонне середовище Python · нативна гілка компілятора C17 часткова · Python package 0.1.0 · CMake track 0.2.0 · Apache-2.0 · **Документацію перевірено:** 2026-11-27 UTC
 
-<p align="center"><img src="assets/reaper-hero.svg" alt="Огляд системної мови та робочого середовища Reaper" width="100%"></p>
-<p align="center"><a href="assets/screenshots/reaper-studio.png"><img src="assets/screenshots/reaper-studio.png" alt="Знімок Reaper Studio" width="100%"></a></p>
+- Мова Reaper, lexer/parser, еталонне середовище та діагностика, зокрема Scenario Flow v1, SEAM Core v1 і модель RFS-01 BlockPulse (лише еталонне середовище; нативний паритет не заявлено).
+- CLI, REPL, основа Windows Studio, служби LSP і DAP.
+- Експериментальна реалізація на C17; вона ще не має повного паритету з еталонним середовищем.
+- NOO TAH делегує виконання JavaScript офіційному Node.js.
+- Генерація каркасів Jora та композиція можливостей; пакети каталогу поки є специфікаціями, а не встановлюваними редакторами.
 
 ## Призначення та межі
 

@@ -42,11 +42,19 @@ from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 
 
+def _is_register_number(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and (not isinstance(value, float) or math.isfinite(value))
+    )
+
+
 @dataclass(slots=True)
 class Binding:
     value: Any
     mutable: bool
-    type_name: str | None = None
+    register: bool = False
 
 
 class Environment:
@@ -56,18 +64,13 @@ class Environment:
         self.exports: set[str] = set()
 
     def define(
-        self, name: str, value: Any, mutable: bool = False, type_name: str | None = None
+        self, name: str, value: Any, mutable: bool = False, register: bool = False
     ) -> None:
         if name in self.values:
             raise ReaperRuntimeError(f"'{name}' is already defined in this scope")
-        if type_name is not None:
-            if not is_fixed_integer_type(type_name):
-                raise ReaperRuntimeError(f"unsupported fixed-width integer type '{type_name}'")
-            if not fixed_integer_fits(value, type_name):
-                raise ReaperRuntimeError(f"value is outside the {type_name} range")
-        if type_name is not None:
-            value = FixedInteger(value, type_name)
-        self.values[name] = Binding(value, mutable, type_name)
+        if register and not _is_register_number(value):
+            raise ReaperRuntimeError("'reg' requires a finite numeric value")
+        self.values[name] = Binding(value, mutable, register)
 
     def get(self, name: str) -> Any:
         if name in self.values:
@@ -76,19 +79,18 @@ class Environment:
             return self.parent.get(name)
         raise ReaperRuntimeError(f"unknown name '{name}'")
 
-    def change(self, name: str, value: Any) -> None:
+    def change(self, name: str, value: Any, token: Token | None = None, filename: str = "<memory>") -> None:
         if name in self.values:
             binding = self.values[name]
             if not binding.mutable:
                 raise ReaperRuntimeError(f"'{name}' was declared with 'make' and cannot be changed; use 'vary'")
-            if binding.type_name is not None:
-                if not fixed_integer_fits(value, binding.type_name):
-                    raise ReaperRuntimeError(f"assigned value is outside the {binding.type_name} range")
-                value = FixedInteger(value, binding.type_name)
+            if binding.register and not _is_register_number(value):
+                location = f"{filename}:{token.line}:{token.column}: " if token is not None else ""
+                raise ReaperRuntimeError(f"{location}register '{name}' only accepts finite numeric values")
             binding.value = value
             return
         if self.parent is not None:
-            self.parent.change(name, value)
+            self.parent.change(name, value, token, filename)
             return
         raise ReaperRuntimeError(f"unknown name '{name}'")
 
@@ -191,12 +193,8 @@ class _ReturnSignal(Exception):
         self.value = value
 
 
-class _BreakSignal(Exception):
-    """Internal non-local control transfer for the nearest enclosing loop."""
-
-
 class _ContinueSignal(Exception):
-    """Internal non-local control transfer to the nearest loop header."""
+    """Internal control-flow signal consumed by the nearest loop."""
 
 
 class Interpreter:
@@ -376,38 +374,17 @@ class Interpreter:
                 raise self._error(node.token, f"cannot export undefined local name '{name}'")
             environment.exports.add(name)
         elif node.kind == "declare":
-            name, mutable = node.value[:2]
-            declared_type = node.value[2] if len(node.value) > 2 else None
+            name, mutable = node.value
+            environment.define(name, self._evaluate(children[0], environment), mutable)
+        elif node.kind == "register":
             value = self._evaluate(children[0], environment)
-            environment.define(name, value, mutable, declared_type)
+            if not _is_register_number(value):
+                raise self._error(node.token, "'reg' requires a finite numeric value")
+            environment.define(node.value, value, mutable=True, register=True)
         elif node.kind == "change":
-            environment.change(node.value, self._evaluate(children[0], environment))
-        elif node.kind == "coalesce_change":
-            current = environment.get(node.value)
-            if current is None:
-                environment.change(node.value, self._evaluate(children[0], environment))
-        elif node.kind == "let_else":
-            value = self._evaluate(children[0], environment)
-            bindings = self._match_pattern(value, node.value)
-            if bindings is _NO_MATCH:
-                self._execute_block(children[1], environment)
-                raise self._error(node.token, "let-else recovery block must leave the current scope")
-            for name, item in bindings.items():
-                environment.define(name, item)
-        elif node.kind == "match":
-            subject = self._evaluate(children[0], environment)
-            for arm in children[1:]:
-                bindings = self._match_pattern(subject, arm.value)
-                if bindings is _NO_MATCH:
-                    continue
-                arm_scope = Environment(environment)
-                for name, item in bindings.items():
-                    arm_scope.define(name, item)
-                has_guard = len(arm.children or []) == 2
-                body = arm.children[1] if has_guard else arm.children[0]
-                if has_guard and not self._truthy(self._evaluate(arm.children[0], arm_scope)):
-                    continue
-                return self._execute_block(body, arm_scope)
+            environment.change(node.value, self._evaluate(children[0], environment), node.token, self.filename)
+        elif node.kind == "continue":
+            raise _ContinueSignal()
         elif node.kind == "emit":
             self.output(self._display(self._evaluate(children[0], environment)))
         elif node.kind == "yield":
@@ -465,8 +442,6 @@ class Interpreter:
                     result = self._execute_block(children[1], scope)
                 except _ContinueSignal:
                     continue
-                except _BreakSignal:
-                    break
             return result
         elif node.kind == "while":
             result = None
@@ -476,8 +451,6 @@ class Interpreter:
                     result = self._execute_block(children[1], environment)
                 except _ContinueSignal:
                     continue
-                except _BreakSignal:
-                    break
             return result
         elif node.kind == "expression":
             return self._evaluate(children[0], environment)
@@ -584,20 +557,13 @@ class Interpreter:
         raise self._error(token, "unary '-' expects a number")
 
     def _binary(self, operator: str, left: Any, right: Any, token: Token) -> Any:
-        left_fixed = left.type_name if isinstance(left, FixedInteger) else None
-        right_fixed = right.type_name if isinstance(right, FixedInteger) else None
-        fixed_type = left_fixed or right_fixed
-        if fixed_type is not None:
-            if left_fixed is not None and right_fixed is not None and left_fixed != right_fixed:
-                raise self._error(token, f"fixed-width operation requires matching types, got {left_fixed} and {right_fixed}")
-            if left_fixed is None:
-                if not fixed_integer_fits(left, fixed_type):
-                    raise self._error(token, f"left operand is outside the {fixed_type} range")
-                left = FixedInteger(left, fixed_type)
-            if right_fixed is None:
-                if not fixed_integer_fits(right, fixed_type):
-                    raise self._error(token, f"right operand is outside the {fixed_type} range")
-                right = FixedInteger(right, fixed_type)
+        if operator == "..":
+            if type(left) is not int or type(right) is not int:
+                raise self._error(token, "'...' inclusive ranges require whole-number bounds")
+            item_count = abs(right - left) + 1
+            if item_count > self.max_collection_items:
+                raise self._error(token, f"range item limit ({self.max_collection_items}) exceeded")
+            return range(left, right + 1) if left <= right else range(left, right - 1, -1)
         if operator == "==":
             return self._equal(left, right)
         if operator == "!=":

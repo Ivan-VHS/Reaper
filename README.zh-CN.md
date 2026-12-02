@@ -13,7 +13,11 @@
 
 ## 项目用途与范围
 
-Reaper 是一款系统编程语言和本地开发工作台。当前实现分为两个独立方向：Python 参考运行时和实验性的原生 C17 实现。原生路线尚未达到参考运行时的功能对等。Windows Studio、LSP/DAP 服务和外部适配器属于独立的开发工具接口。
+- Reaper 源语言、词法/语法分析器、参考运行时和诊断，包括 Scenario Flow v1、SEAM Core v1 与 RFS-01 BlockPulse 模型（仅参考运行时；尚未声明原生实现对等）。
+- CLI、REPL、Windows Studio 基础、LSP 与 DAP 服务。
+- 实验性 C17 原生实现；当前尚未与参考运行时功能对等。
+- NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时。
+- Jora 项目脚手架和能力组合；目录中的应用包仍是规范，不是可安装的编辑器。
 
 ## 语言示例
 

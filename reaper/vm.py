@@ -5,16 +5,16 @@ from dataclasses import dataclass
 from typing import Any
 
 from .debugger import DebuggerStopped
-from .errors import ExecutionLimitError, ReaperRuntimeError
-from .ir import CanonicalIR, IRAttempt, IRFunction, IRInstruction, verify
-from .runtime import Builtin, Environment
+from .errors import ReaperRuntimeError
+from .ir import CanonicalIR, IRFunction, IRInstruction, verify
+from .runtime import Builtin, Environment, _is_register_number
 from .lexer import Token
 from .ir import SourceMapEntry
 
 
 _OPCODES = {
     name: index for index, name in enumerate((
-        "CONST", "LOAD", "DEFINE", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
+        "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
         "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
         "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
@@ -136,13 +136,20 @@ class VirtualMachine:
                 stack.append(environment.get(instruction.argument))
             elif name == "DEFINE":
                 value = stack.pop()
-                variable, mutable = instruction.argument[:2]
-                declared_type = instruction.argument[2] if len(instruction.argument) > 2 else None
-                environment.define(
-                    variable, self.interpreter.memory.track(value), mutable, declared_type
-                )
+                variable, mutable = instruction.argument
+                environment.define(variable, self.interpreter.memory.track(value), mutable)
+            elif name == "DEFINE_REGISTER":
+                value = stack.pop()
+                if not _is_register_number(value):
+                    raise self.interpreter._error(token, "'reg' requires a finite numeric value")
+                environment.define(instruction.argument, self.interpreter.memory.track(value), mutable=True, register=True)
             elif name == "ASSIGN":
-                environment.change(instruction.argument, self.interpreter.memory.track(stack.pop()))
+                environment.change(
+                    instruction.argument,
+                    self.interpreter.memory.track(stack.pop()),
+                    token,
+                    self.interpreter.filename,
+                )
             elif name == "EMIT":
                 result = stack.pop()
                 self.interpreter.output(self.interpreter._display(result))

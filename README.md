@@ -17,7 +17,11 @@ Reaper is a systems-programming language and local development workbench. Its cu
 
 ## Language example
 
-The `.rpr` language uses flow-first expressions and the `::` operator to pass the left-hand value as the first argument:
+- Reaper source language, lexer/parser, reference runtime and diagnostics, including Scenario Flow v1, SEAM Core v1 and the RFS-01 BlockPulse model (reference-runtime scope; native parity is not claimed).
+- CLI, REPL, Windows Studio foundation, LSP and DAP services.
+- Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
+- NOO TAH delegates JavaScript execution to the official Node.js runtime.
+- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
 
 ~~~reaper
 craft double(value) {

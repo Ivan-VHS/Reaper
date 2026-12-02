@@ -23,19 +23,10 @@ _PRECEDENCE = {
     "::": 1, "->": 1,
     "OR": 2,
     "AND": 3,
-    "==": 4,
-    "!=": 4,
-    "<": 4,
-    "<=": 4,
-    ">": 4,
-    ">=": 4,
-    "++": 5,
-    "+": 6,
-    "-": 6,
-    "*": 7,
-    "/": 7,
-    "//": 7,
-    "%": 7,
+    "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
+    "++": 5, "..": 5,
+    "+": 6, "-": 6,
+    "*": 7, "/": 7, "//": 7, "%": 7,
     "**": 8,
 }
 
@@ -54,6 +45,7 @@ class Parser:
         self.flow_arrows = flow_arrows
         self.source_buffer = source_buffer
         self.current = 0
+        self.loop_depth = 0
 
     def parse(self) -> Node:
         statements = self._parse_statements("EOF")
@@ -143,12 +135,12 @@ class Parser:
                 declared_type = self._consume("IDENT", "expected a fixed-width type after ':'").value
             self._consume(":=", "expected ':=' after the name or type annotation")
             value = self._expression()
-            return Node(
-                "declare",
-                declaration,
-                value=(name.value, declaration.kind == "VARY", declared_type),
-                children=[value],
-            )
+            return Node("declare", declaration, value=(name.value, declaration.kind == "VARY"), children=[value])
+        if self._match("REG"):
+            declaration = self._previous()
+            name = self._consume("IDENT", "expected a register name after 'reg'")
+            self._consume(":=", "expected ':=' after the register name")
+            return Node("register", declaration, value=name.value, children=[self._expression()])
         if self._match("CHANGE"):
             token = self._previous()
             name = self._consume("IDENT", "expected a mutable name after 'change'")
@@ -163,17 +155,16 @@ class Parser:
 
         if self._match("YIELD"):
             token = self._previous()
-            if self._check("NEWLINE") or self._check("}") or self._check("EOF"):
+            if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
                 return Node("yield", token)
             return Node("yield", token, children=[self._expression()])
-        if self._match("THROW"):
-            token = self._previous()
-            if self._check("NEWLINE") or self._check("}") or self._check("EOF"):
-                raise self._error(token, "expected a value after 'throw'")
-            return Node("throw", token, children=[self._expression()])
-        if self._match("CRAFT"):
+        if self._match("CRAFT", "SCENARIO"):
             return self._function_declaration(self._previous())
-
+        if self._match("CONTINUE"):
+            token = self._previous()
+            if self.loop_depth == 0:
+                raise self._error(token, "'continue' can only be used inside a loop")
+            return Node("continue", token)
         if self._match("WHEN"):
             return self._when(self._previous())
 
@@ -184,7 +175,11 @@ class Parser:
             token = self._previous()
             self._consume("WHILE", "expected 'while' after 'loop'")
             condition = self._expression()
-            body = self._block()
+            self.loop_depth += 1
+            try:
+                body = self._block()
+            finally:
+                self.loop_depth -= 1
             return Node("while", token, children=[condition, body])
         if self._match("ATTEMPT"):
             return self._attempt(self._previous())
@@ -360,15 +355,17 @@ class Parser:
             while True:
                 arguments.append(self._type_expression())
                 self._skip_newlines()
-                if not self._match(","):
+                if not self._match(",", ";"):
                     break
                 self._skip_newlines()
-            self._consume(">", "expected '>' after generic type arguments")
-            type_name = f"{type_name}<{', '.join(arguments)}>"
-
-        if borrowed:
-            type_name = ("&mut " if mutable_borrow else "&") + type_name
-        return type_name
+        self._consume(")", "expected ')' after parameters")
+        previous_loop_depth = self.loop_depth
+        self.loop_depth = 0
+        try:
+            body = self._block()
+        finally:
+            self.loop_depth = previous_loop_depth
+        return Node("function", token, value=(name.value, params), children=[body])
 
     def _when(self, token: Token) -> Node:
         condition = self._expression()
@@ -394,8 +391,11 @@ class Parser:
         self._consume("IN", "expected 'in' after iteration variable")
 
         iterable = self._expression()
-        body = self._block()
-
+        self.loop_depth += 1
+        try:
+            body = self._block()
+        finally:
+            self.loop_depth -= 1
         return Node("each", token, value=name.value, children=[iterable, body])
 
     def _attempt(self, token: Token) -> Node:
@@ -510,8 +510,7 @@ class Parser:
             while True:
                 arguments.append(self._expression())
                 self._skip_newlines()
-
-                if not self._match(","):
+                if not self._match(",", ";"):
                     break
 
                 self._skip_newlines()
@@ -592,7 +591,7 @@ class Parser:
                     value = self._expression()
                     entries.extend((key, value))
                     self._skip_newlines()
-                    if not self._match(","):
+                    if not self._match(",", ";"):
                         break
                     self._skip_newlines()
             closing = self._consume("]", "expected ']' after list")
@@ -603,14 +602,14 @@ class Parser:
         raise self._error(self._peek(), "expected an expression")
 
     def _statement_end(self) -> None:
-        if self._match("NEWLINE"):
-            self._skip_newlines()
+        if self._match("NEWLINE", ";"):
+            while self._match("NEWLINE", ";"):
+                pass
             return
 
         if self._check("}") or self._check("EOF"):
             return
-
-        raise self._error(self._peek(), "expected a new line after this statement")
+        raise self._error(self._peek(), "expected a new line or ';' after this statement")
 
     def _skip_newlines(self) -> None:
         while self._match("NEWLINE"):

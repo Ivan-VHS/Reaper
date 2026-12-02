@@ -60,7 +60,7 @@ class _Lowerer:
         self.source_name = source_name
         self.code: list[IRInstruction] = []
         self.scope_depth = 0
-        self.loop_stack: list[dict[str, Any]] = []
+        self.loop_stack: list[tuple[int, int]] = []
 
     def emit(self, op: str, argument: Any, source: Any) -> int:
         if isinstance(source, Node):
@@ -97,9 +97,11 @@ class _Lowerer:
             self.statement(node)
 
     def scoped_block(self, block: Node) -> None:
-        self.emit("ENTER_SCOPE", None, block.start_token or block)
+        self.emit("ENTER_SCOPE", None, block.token)
+        self.scope_depth += 1
         self.statements(block.children)
-        self.emit("EXIT_SCOPE", None, block.token, block.span)
+        self.scope_depth -= 1
+        self.emit("EXIT_SCOPE", None, block.token)
 
     def statement(self, node: Node) -> None:
         children = node.children or []
@@ -107,7 +109,10 @@ class _Lowerer:
             self.emit("EXEC_AST", node, node.token)
         elif node.kind == "declare":
             self.expression(children[0])
-            self.emit("DEFINE", node.value, node)
+            self.emit("DEFINE", node.value, node.token)
+        elif node.kind == "register":
+            self.expression(children[0])
+            self.emit("DEFINE_REGISTER", node.value, node.token)
         elif node.kind == "change":
             self.expression(children[0])
             self.emit("ASSIGN", node.value, node)
@@ -144,19 +149,33 @@ class _Lowerer:
             self.expression(children[0])
             self.emit("ITER_INIT", node.value, node)
             loop_start = len(self.code)
-            next_index = self.emit("ITER_NEXT", (node.value, None), node)
+            next_index = self.emit("ITER_NEXT", (node.value, None), node.token)
+            base_scope_depth = self.scope_depth
+            self.scope_depth += 1
+            self.loop_stack.append((loop_start, base_scope_depth))
             self.statements(children[1].children)
-            self.emit("EXIT_SCOPE", None, node)
-            self.emit("JUMP", loop_start, node)
+            self.loop_stack.pop()
+            self.scope_depth -= 1
+            self.emit("EXIT_SCOPE", None, node.token)
+            self.emit("JUMP", loop_start, node.token)
             self.patch(next_index, (node.value, len(self.code)))
             self.emit("ITER_END", None, node)
         elif node.kind == "while":
             loop_start = len(self.code)
             self.expression(children[0])
-            exit_jump = self.emit("JUMP_IF_FALSE", None, node)
+            exit_jump = self.emit("JUMP_IF_FALSE", None, node.token)
+            self.loop_stack.append((loop_start, self.scope_depth))
             self.scoped_block(children[1])
-            self.emit("JUMP", loop_start, node)
+            self.loop_stack.pop()
+            self.emit("JUMP", loop_start, node.token)
             self.patch(exit_jump, len(self.code))
+        elif node.kind == "continue":
+            if not self.loop_stack:
+                raise IRVerificationError("'continue' has no enclosing loop")
+            target, base_scope_depth = self.loop_stack[-1]
+            for _ in range(self.scope_depth - base_scope_depth):
+                self.emit("EXIT_SCOPE", None, node.token)
+            self.emit("JUMP", target, node.token)
         elif node.kind == "expression":
             self.expression(children[0])
             self.emit("POP", None, node)
@@ -236,7 +255,7 @@ class _Lowerer:
 
 
 _ALLOWED = {
-    "CONST", "LOAD", "DEFINE", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
+    "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
     "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
@@ -281,7 +300,7 @@ def verify(module: CanonicalIR) -> None:
 
     binary_operators = {
         "==", "!=", "<", "<=", ">", ">=", "++",
-        "+", "-", "*", "/", "//", "%", "**",
+        "+", "-", "*", "/", "//", "%", "**", "..",
     }
 
     def require_name(value: Any, label: str) -> None:
@@ -349,6 +368,9 @@ def verify(module: CanonicalIR) -> None:
                     raise IRVerificationError(f"{where}: DEFINE mutable flag must be boolean")
                 if len(argument) == 3 and argument[2] is not None and not is_fixed_integer_type(argument[2]):
                     raise IRVerificationError(f"{where}: DEFINE fixed type must be a supported integer type")
+
+            elif op == "DEFINE_REGISTER":
+                require_name(argument, where)
 
             elif op in {"LOAD", "ASSIGN", "EXPORT", "ITER_INIT"}:
                 require_name(argument, where)
