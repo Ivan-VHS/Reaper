@@ -60,7 +60,7 @@ run_stage() {
     record_stage "$name" "FAIL (exit $code)" "$duration" "$log"
     say "FAIL $name (exit $code, ${duration}s)"
     tail -n 40 "$log" 2>/dev/null || true
-    return 0
+    return "$code"
   fi
 }
 
@@ -83,7 +83,7 @@ run_function_stage() {
     record_stage "$name" "FAIL (exit $code)" "$duration" "$log"
     say "FAIL $name (exit $code, ${duration}s)"
     tail -n 40 "$log" 2>/dev/null || true
-    return 0
+    return "$code"
   fi
 }
 
@@ -213,6 +213,9 @@ else
       record_skip "native-build" "native configure failed"
       record_skip "native-ctest" "native configure failed"
     fi
+  else
+    record_skip "native-build" "native configure failed"
+    record_skip "native-ctest" "native configure failed"
   fi
 
   run_stage "semantic-core-conformance" "$PYTHON" -m unittest tests.test_conformance -v
