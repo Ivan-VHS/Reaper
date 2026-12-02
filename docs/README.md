@@ -25,8 +25,8 @@ Start with the [project README](../README.md) for installation, first commands a
 - [Psychoporter Engineering Code function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md)
 - [Architecture](ARCHITECTURE.md)
 - [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative language behavior, implementation authority, Typed AST / IR boundaries and conformance gates.
-- [Reaper .rpr Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md)
-- [Music Genre Language v1](MUSIC_GENRE_LANGUAGE_V1.md) — native genre descriptor grammar, deterministic blend, semantic distance and implementation boundaries. — exact EBNF and lexer profile for currently accepted source syntax.
+- [Reaper .rpr Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — exact EBNF and lexer profile for currently accepted source syntax.
+- [Repository OS Integration v1](REAPER_REPOSITORY_OS_V1.md) — canonical engineering/package ontology, evidence contracts, KnowledgeIR, PlanIR, lifecycle policy and gated auto-promotion.
 - [Reaper IR v1](REAPER_IR_V1.md) — existing Reaper-native basic-block record, CFG verifier invariants and migration limits.
 - [Conformance corpus](../conformance/README.md) — versioned golden and differential seed suite.
 - [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — evidence-based status for the fifteen workstreams and staged acceptance gates.

@@ -426,6 +426,17 @@
         "examples/music/neo_dipset.genre.rpr",
         "schemas/music-genre-profile.v1.schema.json"
       ]
+    },
+    {
+      "id": "repository-os.semantic-ontology.v1",
+      "status": "partial",
+      "summary": "Reaper-native Repository OS ontology and policy contract with executable validation for evidence-backed contracts/history, architecture and package dependency graphs, KnowledgeIR, PlanIR, package repository metadata, artifact provenance references, snapshot ancestry, lifecycle transitions and gated auto-promotion; persistent inventory, cryptographic verification, package/recovery services and provider adapters remain peer/runtime work.",
+      "evidence": [
+        "language/repository_os.v1.json",
+        "selfhost/repository_os.rpr",
+        "docs/REAPER_REPOSITORY_OS_V1.md",
+        "tests/test_self_hosting.py"
+      ]
     }
   ],
   "interfaces": [
@@ -582,6 +593,17 @@
         "include/reaper/music_genre.h",
         "docs/MUSIC_GENRE_LANGUAGE_V1.md"
       ]
+    },
+    {
+      "id": "reaper.repository-os.v1",
+      "format": "Versioned repository ontology, KnowledgeIR, PlanIR and explicit .rpr policy-validation records",
+      "direction": "provides",
+      "status": "partial",
+      "evidence": [
+        "language/repository_os.v1.json",
+        "selfhost/repository_os.rpr",
+        "docs/REAPER_REPOSITORY_OS_V1.md"
+      ]
     }
   ],
   "integrations": [
@@ -652,7 +674,7 @@
     "The arena-slot API limits tracked reference-runtime allocations and rejects escaped region allocations; it is not a zero-allocation host arena.",
     "Ephemeral comparison overwrites only its owned mutable working buffers and cannot erase caller-owned or immutable copies.",
     "Contract graph, lease, local-only and rollback checks are runtime preflight functions until the native compiler gains compile-time evaluation, type-level leases and effect-checked module headers.",
-    "Reaper Processor Intelligence is a reference-language state and reporting model. Slow-motion scales logical replay ticks, system-tray output is a host-renderable status record, and hardware write requests are simulation-plan-only; no physical CPU or device settings are changed."
+    "Repository OS validates supplied records and declarative plans; it does not scan filesystems, write Git repositories, cryptographically verify signatures, persist snapshots, publish packages, install updates or execute recovery."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -662,6 +684,6 @@
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
-    "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts."
+    "Versioned Repository OS ontology with evidence-backed KnowledgeIR and deterministic PlanIR, implemented as a sidecar to the language IR."
   ]
 }
