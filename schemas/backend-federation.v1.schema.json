@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/backend-federation.v1.schema.json",
+  "title": "Reaper Backend Federation v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "owner",
+    "defaults",
+    "envelope",
+    "shared_invariants",
+    "projects"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.backend-federation/v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project",
+        "repository",
+        "source",
+        "documentation"
+      ],
+      "properties": {
+        "project": {
+          "const": "Reaper"
+        },
+        "repository": {
+          "const": "Ivan-VHS/Reaper"
+        },
+        "source": {
+          "const": "backend/federation.v1.rpr"
+        },
+        "documentation": {
+          "const": "docs/REAPER_BACKEND_FEDERATION_V1.md"
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "execution_mode",
+        "network_mode",
+        "network_requires_explicit_opt_in",
+        "required_transport",
+        "shared_database",
+        "remote_control_plane",
+        "policy"
+      ],
+      "properties": {
+        "execution_mode": {
+          "const": "local-first"
+        },
+        "network_mode": {
+          "const": "disabled"
+        },
+        "network_requires_explicit_opt_in": {
+          "const": true
+        },
+        "required_transport": {
+          "const": "none"
+        },
+        "shared_database": {
+          "const": "none"
+        },
+        "remote_control_plane": {
+          "const": "none"
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "version",
+        "request_fields",
+        "response_fields",
+        "mutation_fields",
+        "budget_fields",
+        "deadline_clock",
+        "errors"
+      ],
+      "properties": {
+        "schema": {
+          "const": "reaper.backend-envelope/v1"
+        },
+        "version": {
+          "const": 1
+        },
+        "request_fields": {
+          "type": "array",
+          "minItems": 11,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "response_fields": {
+          "type": "array",
+          "minItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "mutation_fields": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "budget_fields": {
+          "type": "array",
+          "minItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "deadline_clock": {
+          "const": "monotonic"
+        },
+        "errors": {
+          "type": "array",
+          "minItems": 9,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "shared_invariants": {
+      "type": "array",
+      "minItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "projects": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "binding_id",
+          "repository",
+          "role",
+          "domain",
+          "adapter",
+          "transports",
+          "status",
+          "capabilities",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "binding_id": {
+            "type": "string",
+            "pattern": "^RPR-FED-[0-9]{3}$"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "contract_owner",
+              "native_provider",
+              "os_runtime",
+              "diagnostics_workbench",
+              "audio_workbench",
+              "research_support"
+            ]
+          },
+          "domain": {
+            "type": "string"
+          },
+          "adapter": {
+            "type": "string"
+          },
+          "transports": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "in_process",
+                "DABI64",
+                "C_ABI",
+                "local_IPC",
+                "versioned_file"
+              ]
+            }
+          },
+          "status": {
+            "enum": [
+              "canonical",
+              "delegated",
+              "consumer",
+              "optional"
+            ]
+          },
+          "capabilities": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

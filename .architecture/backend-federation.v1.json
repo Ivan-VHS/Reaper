@@ -1,0 +1,238 @@
+{
+  "schema": "reaper.backend-federation/v1",
+  "version": 1,
+  "owner": {
+    "project": "Reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "source": "backend/federation.v1.rpr",
+    "documentation": "docs/REAPER_BACKEND_FEDERATION_V1.md"
+  },
+  "defaults": {
+    "execution_mode": "local-first",
+    "network_mode": "disabled",
+    "network_requires_explicit_opt_in": true,
+    "required_transport": "none",
+    "shared_database": "none",
+    "remote_control_plane": "none",
+    "policy": "A project exposes only the local interfaces required by its product boundary. The federation contract does not turn local tools into hosted services."
+  },
+  "envelope": {
+    "schema": "reaper.backend-envelope/v1",
+    "version": 1,
+    "request_fields": [
+      "request_id",
+      "contract_id",
+      "contract_version",
+      "caller",
+      "operation",
+      "target",
+      "effects",
+      "capabilities",
+      "budget",
+      "deadline_monotonic_ns",
+      "payload"
+    ],
+    "response_fields": [
+      "request_id",
+      "status",
+      "result",
+      "error_code",
+      "generation",
+      "trace_id"
+    ],
+    "mutation_fields": [
+      "operation_id",
+      "expected_generation"
+    ],
+    "budget_fields": [
+      "memory_bytes",
+      "steps",
+      "queue_slots",
+      "payload_bytes"
+    ],
+    "deadline_clock": "monotonic",
+    "errors": [
+      "invalid_request",
+      "unsupported_version",
+      "capability_denied",
+      "resource_exhausted",
+      "deadline_exceeded",
+      "cancelled",
+      "conflict",
+      "unavailable",
+      "unsupported_operation",
+      "internal_error"
+    ]
+  },
+  "shared_invariants": [
+    "Reaper owns canonical domain-facing types, effect declarations, capability admission, backend selection and diagnostics.",
+    "Pytyliki owns explicitly delegated native mechanisms and target-specific execution; it cannot silently grant host authority.",
+    "Every adapter has a stable ID, contract version, owner, transport, resource limits and explicit error mapping.",
+    "No implicit filesystem, process, network, clock, device, shell or native-library access.",
+    "Mutating operations define idempotency or optimistic generation semantics; pure operations do not acquire artificial transaction machinery.",
+    "All queues, payloads, recursion, allocations, worker counts and execution steps are bounded.",
+    "Cancellation, deadline expiry, shutdown and resource release have explicit outcomes.",
+    "Local state remains the source of truth unless a separately reviewed product contract says otherwise.",
+    "Real-time audio work is isolated from storage, network, blocking locks, unbounded allocation and control-plane work.",
+    "Research evidence and computational output never change mathematical proof status without an independent proof review."
+  ],
+  "projects": [
+    {
+      "id": "reaper",
+      "binding_id": "RPR-FED-001",
+      "repository": "Ivan-VHS/Reaper",
+      "role": "contract_owner",
+      "domain": "compiler-runtime-backend",
+      "adapter": "reaper.backend",
+      "transports": [
+        "in_process",
+        "DABI64"
+      ],
+      "status": "canonical",
+      "capabilities": [
+        "typed_ir",
+        "effect_validation",
+        "capability_admission",
+        "backend_dispatch",
+        "deterministic_diagnostics",
+        "execution_replay"
+      ],
+      "evidence": [
+        "backend/foundations.rpr",
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
+        "docs/SYSTEM_INTRINSICS_BACKEND_V1.md"
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "binding_id": "RPR-FED-002",
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native_provider",
+      "domain": "native-mechanisms",
+      "adapter": "pytyliki.native",
+      "transports": [
+        "C_ABI",
+        "DABI64"
+      ],
+      "status": "delegated",
+      "capabilities": [
+        "bounded_memory",
+        "native_numeric_kernels",
+        "target_intrinsics",
+        "native_interop",
+        "platform_measurement"
+      ],
+      "evidence": [
+        "src/interop.c",
+        "src/interop.h",
+        "tests/test_interop.c",
+        ".architecture/backend-engineering.v1.json"
+      ]
+    },
+    {
+      "id": "dak",
+      "binding_id": "RPR-FED-003",
+      "repository": "Ivan-VHS/DAK",
+      "role": "os_runtime",
+      "domain": "duckos-services",
+      "adapter": "dak.os-services",
+      "transports": [
+        "local_IPC",
+        "DABI64",
+        "versioned_file"
+      ],
+      "status": "consumer",
+      "capabilities": [
+        "service_supervision",
+        "bounded_IPC",
+        "storage_journal",
+        "VFS_contracts",
+        "capability_gated_services"
+      ],
+      "evidence": [
+        "duckos/services/ipc_contract.rpr",
+        "duckos/services/supervisor.rpr",
+        "duckos/storage/journal.rpr",
+        ".github/workflows/reaper-contracts.yml"
+      ]
+    },
+    {
+      "id": "oplague",
+      "binding_id": "RPR-FED-004",
+      "repository": "Ivan-VHS/OPlague",
+      "role": "diagnostics_workbench",
+      "domain": "device-evidence-and-local-transactions",
+      "adapter": "oplague.local",
+      "transports": [
+        "in_process",
+        "C_ABI",
+        "versioned_file"
+      ],
+      "status": "consumer",
+      "capabilities": [
+        "read_only_device_evidence",
+        "bounded_package_inspection",
+        "evidence_snapshots",
+        "reversible_profile_transactions"
+      ],
+      "evidence": [
+        "tools/reaper_ffi.py",
+        "integrations/reaper/device_policy.rpr",
+        "oplague/transactions.py",
+        "tests/test_reaper_ffi.py"
+      ]
+    },
+    {
+      "id": "ventusample",
+      "binding_id": "RPR-FED-005",
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "audio_workbench",
+      "domain": "offline-audio-processing",
+      "adapter": "ventusample.audio",
+      "transports": [
+        "in_process",
+        "C_ABI",
+        "versioned_file"
+      ],
+      "status": "consumer",
+      "capabilities": [
+        "offline_DSP",
+        "audio_graph_contracts",
+        "preset_storage",
+        "bounded_render_jobs",
+        "audio_error_contracts"
+      ],
+      "evidence": [
+        "integrations/reaper/audio_contract.rpr",
+        "integrations/reaper/neural_audio_contract.rpr",
+        "src/preset_store.cpp",
+        "src/runtime_transaction.cpp"
+      ]
+    },
+    {
+      "id": "kaskad",
+      "binding_id": "RPR-FED-006",
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "research_support",
+      "domain": "mathematical-research-evidence",
+      "adapter": "kaskad.research",
+      "transports": [
+        "in_process",
+        "versioned_file"
+      ],
+      "status": "optional",
+      "capabilities": [
+        "typed_claim_records",
+        "exact_calculation_support",
+        "finite_verification",
+        "reproducible_evidence_reports"
+      ],
+      "evidence": [
+        "project-contract.json",
+        "quality-computation.json",
+        "quality-mathematics.json",
+        "docs/SCIENTIFIC_QUALITY_TAXONOMY_AND_EVIDENCE_STANDARD.md"
+      ]
+    }
+  ]
+}

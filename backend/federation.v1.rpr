@@ -1,0 +1,106 @@
+# Reaper Backend Federation v1
+# Reaper is the canonical owner of domain-facing backend contracts and dispatch policy.
+
+export make BACKEND_FEDERATION_SCHEMA := "reaper.backend-federation/v1"
+export make BACKEND_FEDERATION_VERSION := 1
+export make BACKEND_FEDERATION_COUNT := 6
+
+export make BACKEND_FEDERATION_ROLES := [
+    "contract_owner",
+    "native_provider",
+    "os_runtime",
+    "diagnostics_workbench",
+    "audio_workbench",
+    "research_support"
+]
+
+export make BACKEND_FEDERATION_STATES := [
+    "canonical",
+    "delegated",
+    "consumer",
+    "optional"
+]
+
+# [binding_id, project_id, repository, role, adapter_id, transport, state, domain]
+export craft backend_federation_catalog() {
+    yield [
+        ["RPR-FED-001", "reaper", "Ivan-VHS/Reaper", "contract_owner", "reaper.backend", "in_process+DABI64", "canonical", "compiler-runtime-backend"],
+        ["RPR-FED-002", "pytyliki", "Ivan-VHS/Pytyliki", "native_provider", "pytyliki.native", "C_ABI+DABI64", "delegated", "native-mechanisms"],
+        ["RPR-FED-003", "dak", "Ivan-VHS/DAK", "os_runtime", "dak.os-services", "local_IPC+DABI64+versioned_file", "consumer", "duckos-services"],
+        ["RPR-FED-004", "oplague", "Ivan-VHS/OPlague", "diagnostics_workbench", "oplague.local", "in_process+C_ABI+versioned_file", "consumer", "device-evidence-and-local-transactions"],
+        ["RPR-FED-005", "ventusample", "Ivan-VHS/VentuSample", "audio_workbench", "ventusample.audio", "in_process+C_ABI+versioned_file", "consumer", "offline-audio-processing"],
+        ["RPR-FED-006", "kaskad", "Ivan-VHS/Kaskad", "research_support", "kaskad.research", "in_process+versioned_file", "optional", "mathematical-research-evidence"]
+    ]
+}
+
+export craft backend_federation_find(key) {
+    each row in backend_federation_catalog() {
+        when row[0] == key or row[1] == key or row[4] == key {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+export craft backend_federation_validate() {
+    make rows := backend_federation_catalog()
+    vary ids := []
+    vary binding_ids := []
+    vary repositories := []
+    vary valid := size(rows) == BACKEND_FEDERATION_COUNT
+
+    each row in rows {
+        when kind(row) != "list" {
+            change valid := false
+        }
+        when kind(row) == "list" {
+            when size(row) != 8 {
+                change valid := false
+            }
+            when size(row) == 8 {
+                each index in range(0, 8) {
+                    when kind(row[index]) != "text" or size(row[index]) == 0 {
+                        change valid := false
+                    }
+                }
+                when not contains(BACKEND_FEDERATION_ROLES, row[3]) {
+                    change valid := false
+                }
+                when not contains(BACKEND_FEDERATION_STATES, row[6]) {
+                    change valid := false
+                }
+                when row[2] == "Ivan-VHS/Reaper" and row[1] != "reaper" {
+                    change valid := false
+                }
+                when row[2] != "Ivan-VHS/Reaper" and row[1] == "reaper" {
+                    change valid := false
+                }
+                change ids := push(ids, row[1])
+                change binding_ids := push(binding_ids, row[0])
+                change repositories := push(repositories, row[2])
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) {
+        change valid := false
+    }
+    when size(unique(binding_ids)) != size(binding_ids) {
+        change valid := false
+    }
+    when size(unique(repositories)) != size(repositories) {
+        change valid := false
+    }
+    when backend_federation_find("reaper") == nothing or backend_federation_find("pytyliki") == nothing {
+        change valid := false
+    }
+    when backend_federation_find("unknown-project") != nothing {
+        change valid := false
+    }
+    yield valid
+}
+
+assert(backend_federation_validate(), "backend federation must have six unique, well-formed bindings")
+assert(backend_federation_find("RPR-FED-003")[1] == "dak", "DAK binding must resolve by stable ID")
+assert(backend_federation_find("ventusample")[4] == "ventusample.audio", "VentuSample adapter must resolve")
+emit "REAPER_BACKEND_FEDERATION_V1:PASS"
