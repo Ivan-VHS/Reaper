@@ -29,11 +29,8 @@ jobs:
           mkdir -p dist/kora-reascripts
           cp reaper_scripts/kora/*.lua dist/kora-reascripts/
           cp docs/KORA_REAPER.md dist/kora-reascripts/README.md
-          mkdir -p dist/clife-reascripts
-          cp reaper_scripts/clife/*.lua dist/clife-reascripts/
-          cp docs/CLIFE.md dist/clife-reascripts/README.md
-          cd dist && zip -r kora-reascripts.zip kora-reascripts && zip -r clife-reascripts.zip clife-reascripts
-      - uses: actions/upload-artifact@v4
+          cd dist && zip -r kora-reascripts.zip kora-reascripts
+      - uses: actions/upload-artifact@v7
         with:
           name: kora-reaper-builds
           path: |
