@@ -1,0 +1,172 @@
+{
+  "schema": "reaper.native-module-boundaries.v2",
+  "version": 2,
+  "repository": "Ivan-VHS/Reaper",
+  "status": "static-leaves-and-object-groups-staged",
+  "authority": {
+    "semantics": "docs/REAPER_SEMANTIC_CORE_V1.md + language/semantic_core.v1.json + conformance/",
+    "native_backend": "Pytyliki through explicit versioned ABI",
+    "aggregate": "reaper_core"
+  },
+  "static_libraries": [
+    {
+      "target": "reaper_division",
+      "source": "modules/division/src/division.c",
+      "tests": [
+        "tests/test_division.c"
+      ],
+      "dependency": []
+    },
+    {
+      "target": "reaper_locale_tag",
+      "source": "src/locale_tag.c",
+      "tests": [
+        "tests/test_locale_tag.c"
+      ],
+      "dependency": []
+    },
+    {
+      "target": "reaper_capability_suite",
+      "source": "src/capability_suite.c",
+      "tests": [
+        "tests/test_capability_suite.c"
+      ],
+      "dependency": [
+        "m on UNIX"
+      ]
+    },
+    {
+      "target": "reaper_hardware",
+      "source": "src/hardware.c",
+      "tests": [
+        "tests/test_hardware.c"
+      ],
+      "dependency": []
+    },
+    {
+      "target": "reaper_system_features",
+      "source": "src/system_features.c",
+      "tests": [
+        "tests/test_system_features.c"
+      ],
+      "dependency": []
+    },
+    {
+      "target": "reaper_evolution",
+      "source": "src/evolution.c",
+      "tests": [
+        "tests/test_evolution.c"
+      ],
+      "dependency": []
+    },
+    {
+      "target": "reaper_lineage",
+      "source": "src/lineage.c",
+      "tests": [
+        "tests/test_lineage.c"
+      ],
+      "dependency": []
+    },
+    {
+      "target": "reaper_architecture",
+      "source": "src/architecture.c",
+      "tests": [
+        "tests/test_architecture.c"
+      ],
+      "dependency": []
+    },
+    {
+      "target": "reaper_snapshot_audit",
+      "source": "src/snapshot_audit.c",
+      "tests": [
+        "tests/test_snapshot_audit.c"
+      ],
+      "dependency": []
+    }
+  ],
+  "object_groups": [
+    {
+      "target": "reaper_frontend_objects",
+      "sources": [
+        "src/lexer.c",
+        "src/parser.c",
+        "src/token_catalog.c",
+        "src/ast_json.c"
+      ],
+      "focused_tests": [
+        "tests/test_lexer.c",
+        "tests/test_parser.c",
+        "tests/test_token_catalog.c"
+      ]
+    },
+    {
+      "target": "reaper_ir_objects",
+      "sources": [
+        "src/ir.c",
+        "src/optimizer.c",
+        "src/lower.c"
+      ],
+      "focused_tests": [
+        "tests/test_ir.c",
+        "tests/test_optimizer.c",
+        "tests/test_lower.c"
+      ]
+    },
+    {
+      "target": "reaper_language_services_objects",
+      "sources": [
+        "src/godra.c",
+        "src/music_genre.c",
+        "src/linguistic_system.c"
+      ],
+      "focused_tests": [
+        "tests/test_godra.c",
+        "tests/test_linguistic_system.c",
+        "tests/test_music_genre.c"
+      ]
+    },
+    {
+      "target": "reaper_architecture_services_objects",
+      "sources": [
+        "src/command_palette.c"
+      ],
+      "focused_tests": [
+        "tests/test_command_palette.c"
+      ]
+    }
+  ],
+  "aggregate_public_dependencies": [
+    "reaper_division",
+    "reaper_locale_tag",
+    "reaper_capability_suite",
+    "reaper_hardware",
+    "reaper_system_features",
+    "reaper_evolution",
+    "reaper_lineage",
+    "reaper_architecture",
+    "reaper_snapshot_audit"
+  ],
+  "integration_tests": [
+    "tests/test_token_catalog.c (frontend integration: token catalogue + lexer)",
+    "tests/test_music_genre.c (frontend/language-services integration)"
+  ],
+  "separate_targets": [
+    "reaper_system",
+    "reaper_intrinsics",
+    "reaper_dabi64_desktop",
+    "reaper_ffi",
+    "reaper_ffi_shared"
+  ],
+  "forbidden_edges": [
+    "leaf -> reaper_core",
+    "parser -> VM runtime internals",
+    "semantic rules -> backend layout",
+    "backend -> unverified IR"
+  ],
+  "remaining_hotspots": [
+    "frontend token/source-map and canonical AST stage boundary",
+    "IR serialization and shared verifier",
+    "compiler optimization/lowering integration",
+    "Python reference runtime replacement and Pytyliki backend parity"
+  ]
+}
