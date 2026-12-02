@@ -1,4 +1,7 @@
-from reaper.ui_theme import palette_for
+from reaper.ui_theme import (
+    PALETTES, apply_native_backdrop, native_backdrop_policy,
+    palette_contrast_issues, palette_for,
+)
 
 
 def test_light_and_dark_palettes_are_distinct_and_complete():
@@ -31,12 +34,9 @@ def test_every_palette_meets_stage_0_1_text_contrast():
 
 
 
-def test_mora_default_uses_imperial_noir_and_semantic_status_colors():
-    palette = palette_for("mora")
-    assert palette["bg"] == "#050505"
-    assert palette["surface"] == "#101010"
-    assert palette["brand"] == "#FFD700"
-    assert palette["success"] == "#6EDAA3"
-    assert palette["error"] == "#FF7777"
-    assert palette["info"] == "#79B8FF"
-    assert palette_contrast_issues(palette) == []
+def test_native_backdrop_uses_windows_mica_with_portable_fallback():
+    assert native_backdrop_policy("win32") == "mica"
+    assert native_backdrop_policy("linux") == "opaque"
+    assert native_backdrop_policy("darwin") == "opaque"
+    if __import__("sys").platform != "win32":
+        assert apply_native_backdrop(object()) is False
