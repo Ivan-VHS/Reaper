@@ -175,7 +175,7 @@ def normalize_editorial_decisions(decisions: Any) -> list[dict[str, Any]]:
                 raise ValueError(f"Editorial decision {index+1} field '{key}' is invalid or too long.")
             row[key]=value.strip()
         if not row["rule"]:raise ValueError(f"Editorial decision {index+1} requires a rule.")
-        if not isinstance(item.get("approved",True),bool) or not item.get("approved",True):
+        if item.get("approved") is not True:
             raise ValueError("Only explicitly approved decisions may enter the resonance contract.")
         row["approved"]=True
         identity=tuple(row[k].casefold() for k in ("scope","source_anchor","target_anchor","rule"))

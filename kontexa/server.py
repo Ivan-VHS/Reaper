@@ -265,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         if path == "/api/health":
-            self._json(200, {"ok": True, "app": "Kontexa", "version": "0.1.0", "max_chars": 60000})
+            self._json(200, {"ok": True, "app": "Kontexa", "version": "0.2.0", "max_chars": 60000})
             return
         if path == "/api/cache":
             self._json(200, {"entries": self.server.jobs.cache.count()})

@@ -6,6 +6,7 @@ on:
       - "kontexa/**"
       - "tests/test_kontexa*.py"
       - "docs/KONTEXA.md"
+      - "docs/KONTEXA_COGNITIVE_LAYER_V1.md"
       - "pyproject.toml"
       - ".github/workflows/kontexa.yml"
   push:
@@ -14,6 +15,7 @@ on:
       - "kontexa/**"
       - "tests/test_kontexa*.py"
       - "docs/KONTEXA.md"
+      - "docs/KONTEXA_COGNITIVE_LAYER_V1.md"
       - "pyproject.toml"
       - ".github/workflows/kontexa.yml"
   workflow_dispatch:
@@ -45,6 +47,9 @@ jobs:
       - name: Run Kontexa tests
         run: python -m unittest discover -s tests -p "test_kontexa*.py" -v
 
+      - name: Check browser modules
+        run: node --check kontexa/web/app.js && node --check kontexa/web/cognition.js
+
       - name: Build standalone wheel
         run: python -m pip wheel --no-deps ./kontexa --wheel-dir dist
 
@@ -55,5 +60,5 @@ jobs:
         env:
           PYTHONPATH: wheel-smoke
         run: |
-          python -c "from pathlib import Path; import kontexa; from kontexa.server import WEB_DIR; assert kontexa.__version__ == '0.1.0'; assert (WEB_DIR / 'index.html').is_file(); assert (WEB_DIR / 'app.js').is_file(); print('wheel import and browser assets verified')"
+          python -c "from pathlib import Path; import kontexa; from kontexa.server import WEB_DIR; assert kontexa.__version__ == '0.2.0'; assert (WEB_DIR / 'index.html').is_file(); assert (WEB_DIR / 'app.js').is_file(); assert (WEB_DIR / 'cognition.js').is_file(); assert (WEB_DIR / 'cognition.css').is_file(); print('wheel import and browser assets verified')"
           python -m kontexa --help

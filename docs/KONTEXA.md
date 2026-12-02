@@ -75,3 +75,8 @@ The `.github/workflows/kontexa.yml` workflow performs the test, Python compilati
 ## Release maturity boundary
 
 The implemented application, local API, package build and deterministic safety checks are testable locally. Translation quality still depends on a user-configured model and human review. A green local test suite or successful provider call does not certify semantic accuracy. PDF/DOCX ingestion, OCR, standards-complete HTML/RST AST transformations and multi-document batch processing are explicitly outside this release contract.
+
+
+## Cognitive layer v1
+
+The cognitive analysis profile, score heuristics, counterfactual branch schema and editorial resonance contract are specified in [KONTEXA_COGNITIVE_LAYER_V1.md](KONTEXA_COGNITIVE_LAYER_V1.md). All content interpretation remains explicitly reviewable; motif recurrence and acoustic metrics are not semantic proofs. The UI never applies a model-produced branch without a selected target range and explicit confirmation.
