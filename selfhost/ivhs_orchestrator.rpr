@@ -213,6 +213,16 @@ craft ivhs_handoff_validate(handoff) {
     when handoff[2] < 1 or handoff[2] > 30 { yield ["ERR", "handoff profile ID is outside registry"] }
     when not (handoff[3] != nothing and size(handoff[3]) > 0) { yield ["ERR", "handoff profile slug is empty"] }
     when size(handoff[5]) != 6 or handoff[5][0] != "ivhs.agent-context.v1" { yield ["ERR", "invalid handoff context"] }
+    when not (handoff[5][1] != nothing and size(handoff[5][1]) > 0) { yield ["ERR", "handoff context goal is empty"] }
+    when size(handoff[5][2]) < 0 or size(handoff[5][3]) < 0 or size(handoff[5][4]) < 0 { yield ["ERR", "handoff context collections are invalid"] }
+    when not (handoff[5][5] != nothing and size(handoff[5][5]) > 0) { yield ["ERR", "handoff task phase is empty"] }
+
+    make catalog := agents["agent_catalog"]()
+    make profile := agents["agent_get"](catalog, handoff[2])
+    when profile[0] != "OK" { yield ["ERR", "handoff references unknown profile"] }
+    when profile[1][1] != handoff[3] or profile[1][2] != handoff[4] or profile[1][6] != handoff[6] {
+        yield ["ERR", "handoff profile metadata does not match canonical registry"]
+    }
     yield ["OK", ["ivhs.agent-handoff.v1", handoff[1], handoff[2]]]
 }
 
