@@ -18,18 +18,53 @@ _MAX_DECISIONS = 100
 
 
 def _mask(text: str) -> str:
-    def blank(m):
-        return "".join(c if c in "\r\n" else " " for c in m.group(0))
-    for pattern in (
-        r"(?s)<!--.*?(?:-->|\Z)",
-        r"(?m)^ {0,3?}(`{s,3}).*$",
-        r"(?m)^ {4,}.*$", r"`+[^`\n]*`+", r"https?://\S+|mailto:\S+",
-        r"<[^>]+~>", r"\]\([^)]*\)", r"(?m)^ {0,3}#{1,6}\s*",
-        r"(?m)^\s*(?:[-+*]|\d+[])\s+", r"[*_~]{1,3}",
-    ):
-        text = re.sub(pattern, blank, text)
-    return text
+    """Mask non-prose syntax while preserving exact newline positions."""
+    def blank(value: str) -> str:
+        return "".join(char if char in "\r\n" else " " for char in value)
 
+    lines = text.splitlines(keepends=True)
+    output: list[str] = []
+    in_fence = False
+    fence_char = ""
+    fence_size = 0
+    for line in lines:
+        if not in_fence:
+            opening = re.match(r"^ {0,3}(\x60{3,}|~{3,})", line)
+            if opening:
+                marker = opening.group(1)
+                in_fence = True
+                fence_char = marker[0]
+                fence_size = len(marker)
+                output.append(blank(line))
+                continue
+        else:
+            closing = re.match(r"^ {0,3}(\x60+|~+)[ \t]*(?:\r?\n)?$", line)
+            output.append(blank(line))
+            if closing and closing.group(1)[0] == fence_char and len(closing.group(1)) >= fence_size:
+                in_fence = False
+                fence_char = ""
+                fence_size = 0
+            continue
+        output.append(line)
+    text = "".join(output)
+
+    def replace(pattern: str) -> None:
+        nonlocal text
+        text = re.sub(pattern, lambda match: blank(match.group(0)), text)
+
+    for pattern in (
+        r"(?s)<!--.*?(?:-->|$)",
+        r"(?m)^(?: {4}|\t).*$",
+        r"\x60+[^\x60\n]*\x60+",
+        r"https?://[^\s)>]+|mailto:[^\s)>]+",
+        r"<[^>]+>",
+        r"\]\([^)]*\)",
+        r"(?m)^ {0,3}#{1,6}[ \t]*",
+        r"(?m)^\s*(?:[-+*]|\d+[.)])\s+",
+        r"[*_~]{1,3}",
+    ):
+        replace(pattern)
+    return text
 
 def _sections(text: str) -> list[dict[str, Any]]:
     matches = list(_HEADING.finditer(text))
@@ -71,12 +106,12 @@ def _timeline(sections: list[dict[str, Any]]) -> dict[str, Any]:
             for i in range(max(0, len(words)-size+1)):
                 row = words[i:i+size]
                 if any(w in _STOP for w,_,_ in row): continue
-                phrase = " ".join(w for w__ in row)
+                phrase = " ".join(word for word, _, _ in row)
                 if len(phrase) < 5: continue
                 counts[phrase][section["id"]] += 1
                 a,b = row[0][1],row[-1][2]
                 found[phrase].append({"section_id":section["id"],"section":section["label"],
-                    "position":section["start"]+a,"excerpt":visible[max(0,a-48):min(len(visible),b+64)].strip()[150]})
+                    "position":section["start"]+a,"excerpt":visible[max(0,a-48):min(len(visible),b+64)].strip()[:150]})
     motifs=[]
     order={s["id"]:s["start"] for s in sections}
     for phrase, events in found.items():
