@@ -12,7 +12,7 @@ on:
       - ".github/auto-merge-omega*"
       - ".github/AUTO_MERGE_OMEGA.md"
       - ".github/dependabot.yml"
-      - ".github/scripts/validate_automation_contract.py"
+      - ".github/scripts/validate_automation_contract.sh"
       - ".github/workflows/**"
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
           ' .github/auto-merge-omega-policy.v1.json >/dev/null
 
       - name: Validate complete automation contract
-        run: python3 .github/scripts/validate_automation_contract.py
+        run: bash .github/scripts/validate_automation_contract.sh
 
   evaluate-and-enable:
     if: github.event_name == 'pull_request_review' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
