@@ -42,10 +42,8 @@ jobs:
           python -m json.tool schemas/framework-portfolio.v1.schema.json > /dev/null
       - name: Validate engineering evolution contract
         run: python tools/validate_engineering_evolution.py
-      - name: Validate Psychoporter 666 constitution and profile
-        run: python tools/validate_psychoporter.py
-      - name: Test Psychoporter 666 validator
-        run: python -m unittest discover -s tests -p "test_psychoporter.py" -v
+      - name: Run framework programme contracts
+        run: python -m unittest tests.test_framework_programme -v
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate example
