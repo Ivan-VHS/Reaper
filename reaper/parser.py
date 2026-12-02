@@ -10,6 +10,10 @@ from .lexer import Token, tokenize
 from .source_profile import localize_parse_message, span_for_token
 
 
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 128
+
+
 @dataclass(slots=True)
 class Node:
     kind: str
@@ -45,7 +49,8 @@ class Parser:
         self.flow_arrows = flow_arrows
         self.source_buffer = source_buffer
         self.current = 0
-        self.loop_depth = 0
+        self._expression_depth = 0
+        self._block_depth = 0
 
     def parse(self) -> Node:
         statements = self._parse_statements("EOF")
@@ -395,13 +400,18 @@ class Parser:
             self.loop_depth -= 1
         return Node("each", token, value=name.value, children=[iterable, body])
 
-    def _attempt(self, token: Token) -> Node:
-        body = self._block()
-        recover_name = None
-        recover = None
-        final_block = None
+    def _block(self) -> Node:
+        if self._block_depth >= MAX_BLOCK_DEPTH:
+            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
+        self._block_depth += 1
+        try:
+            return self._block_inner()
+        finally:
+            self._block_depth -= 1
 
-        boundary = self.current
+    def _block_inner(self) -> Node:
+        self._consume("{", "expected '{' to start a block")
+        statements: list[Node] = []
         self._skip_newlines()
         if self._match("RECOVER"):
             recover_name = self._consume(
@@ -449,6 +459,17 @@ class Parser:
         )
 
     def _expression(self, minimum: int = 1) -> Node:
+        if self._expression_depth >= MAX_EXPRESSION_DEPTH:
+            raise self._error(
+                self._peek(), f"expression nesting limit ({MAX_EXPRESSION_DEPTH}) exceeded"
+            )
+        self._expression_depth += 1
+        try:
+            return self._expression_inner(minimum)
+        finally:
+            self._expression_depth -= 1
+
+    def _expression_inner(self, minimum: int = 1) -> Node:
         left = self._prefix()
 
         while True:
