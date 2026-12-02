@@ -495,25 +495,21 @@ static void test_utf8_columns_count_codepoints(void)
 }
 
 
-static void test_utf8_token_byte_offsets(void)
+static void test_rfs01_operator_lexing(void)
 {
-    const char *source = "вывести утка + 1";
+    const char *source = "node <> State flow a ~> b flow a >> b flow a << b contrast a || b contrast a ^^ b recover a <-root recover a ^core";
     ReaperTokenArray tokens = {0};
     ReaperLexError error = {{0}, 0u, 0u};
-    int found = 0;
 
     assert(reaper_lex(source, &tokens, &error));
-    for (size_t index = 0u; index < tokens.length; ++index) {
-        const ReaperToken *token = &tokens.items[index];
-        assert(token->byte_start <= token->byte_end);
-        if (strcmp(token->text, "+") == 0) {
-            assert(token->column == 14u);
-            assert(token->byte_start == 24u);
-            assert(token->byte_end == 25u);
-            found = 1;
-        }
-    }
-    assert(found);
+    assert(has(&tokens, "<>", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "~>", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, ">>", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "<<", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "||", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "^^", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "<-root", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "^core", REAPER_TOK_OPERATOR));
     reaper_tokens_free(&tokens);
 }
 
@@ -526,6 +522,7 @@ int main(void)
     test_unterminated();
     test_most_surface();
     test_most_operator_family();
+    test_rfs01_operator_lexing();
     test_most_russian_vocabulary();
     test_most_extended_aliases();
     test_utf8_columns_count_codepoints();

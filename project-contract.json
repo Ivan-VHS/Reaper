@@ -663,6 +663,36 @@
         "schemas/reaper.processor-backend-registry.v1.schema.json",
         "examples/processor-backends/processor-backend-prototypes.v1.json"
       ]
+    },
+    {
+      "id": "language.rfs-01-reference.v1",
+      "status": "implemented",
+      "summary": "Separate v1.0 Rhythm-Field Syntax compiler/parser, bounded typed source model, deterministic graph-flow execution, phase gates, contrast operators, root/core recovery, stable diagnostics and resource limits.",
+      "evidence": [
+        "docs/RFS_01.md",
+        "reaper/rfs01.py",
+        "examples/block-pulse.rfs",
+        "tests/test_rfs01.py"
+      ]
+    },
+    {
+      "id": "language.rfs-01-native-lexer",
+      "status": "partial",
+      "summary": "Native C17 lexer recognizes RFS-01 state, flow, contrast and recovery operators. A complete native RFS module parser, typed-IR lowering and native execution backend are not yet implemented.",
+      "evidence": [
+        "src/lexer.c",
+        "tests/test_lexer.c"
+      ]
+    },
+    {
+      "id": "interop.pytyliki-rfs01-cabi.v1",
+      "status": "implemented",
+      "summary": "Explicit-path Reaper host bridge for Pytyliki's opt-in RFS-01 C11 extension; typed fixed-size records, reserve metrics, pressure/signal transition proposals and distinct root/core restoration.",
+      "evidence": [
+        "reaper/rfs01_ffi.py",
+        "tests/test_rfs01_ffi.py",
+        "docs/RFS_01.md"
+      ]
     }
   ],
   "interfaces": [
@@ -797,6 +827,26 @@
         "reaper/processor_fabric.py",
         "schemas/reaper.processor-fabric-import.v1.schema.json"
       ]
+    },
+    {
+      "id": "rfs-01.reaper-runtime.v1",
+      "format": "RFS-01 v1.0 source unit and deterministic runtime-result JSON",
+      "direction": "provides",
+      "status": "implemented",
+      "evidence": [
+        "docs/RFS_01.md",
+        "reaper/rfs01.py"
+      ]
+    },
+    {
+      "id": "rfs-01.pytyliki-c-abi.v1",
+      "format": "Fixed-size C11 v1 records with caller-owned output structs",
+      "direction": "consumes",
+      "status": "implemented",
+      "evidence": [
+        "reaper/rfs01_ffi.py",
+        "tests/test_rfs01_ffi.py"
+      ]
     }
   ],
   "integrations": [
@@ -841,12 +891,22 @@
       "summary": "Records membership in the shared four-project OCTA-8 topology without introducing a runtime dependency."
     },
     {
-      "project": "pytyliki",
-      "interface": "pytyliki.processor-report.v1",
-      "mode": "json-file",
-      "status": "planned",
+      "project": "duck",
+      "repository": "Ivan-VHS/DAK",
+      "interface": "rfs-01.duckos.v1",
+      "mode": "reaper-native-contract-adapter",
+      "status": "implemented",
       "opt_in": true,
-      "summary": "Reaper's Processor Engineering Workbench consumes a caller-selected pytyliki.report.v1 file for read-only host CPU/usable-ISA/memory and bounded benchmark evidence. The matching Pytyliki producer contract is proposed separately; this integration is not yet merged or declared delivered."
+      "summary": "Duck OS consumes the canonical node/link/signal and recovery contract through a Reaper-native policy module; no RFS privilege or hardware access is implied."
+    },
+    {
+      "project": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "interface": "rfs-01.pytyliki-c-abi.v1",
+      "mode": "native-ffi",
+      "status": "implemented",
+      "opt_in": true,
+      "summary": "Reaper can use the optional versioned Pytyliki C11 adapter through an explicitly supplied trusted library path; no implicit loading or mandatory runtime dependency."
     }
   ],
   "safety_boundaries": [
@@ -871,6 +931,6 @@
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
-    "Processor project manifests, Pytyliki host evidence ingestion, target/ABI resource admission, scalar host AOT validation and versioned processor workbench reports; future ISA-specific native backends remain separate contracts."
+    "RFS-01 native C17 frontend completion: standalone module parsing, canonical typed-IR lowering, native runtime backend and differential conformance against the reference implementation."
   ]
 }

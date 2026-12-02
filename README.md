@@ -7,7 +7,7 @@
 
 **How do I use it?** Start with **Quick start** above. The current reference runtime is Python; the native C17 track is still partial and experimental.
 
-**Remember:** A planned feature is not automatically ready. The native compiler is not yet equal to the reference runtime, so check the status before relying on a feature.
+**Status:** the Python reference runtime, CLI/REPL, Windows Studio foundation, stdio LSP/DAP services and a partial native C17 track are present. RFS-01 has a separate bounded v1.0 reference compiler/runtime and native lexer operator coverage; the full native C17 RFS parser and typed-IR lowering remain incomplete. Privileged hardware services are not complete.
 
 **Little dictionary:** compiler = a translator; parser = a grammar checker; runtime = the engine that follows the instructions.
 
@@ -16,7 +16,7 @@ Reaper brings a programming language and a local developer workbench into one ev
 The project combines a source language, diagnostics, a reference runtime and familiar developer surfaces. A single workspace can move from writing a program to checking its syntax, exploring its behavior and connecting language tooling.
 
 
-## A language, not just another tool
+See [RFS-01](docs/RFS_01.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
 - **A distinct source language.** Reaper includes its own lexer, parser, source diagnostics and reference runtime for .rpr programs.
 - **A practical developer loop.** Use the CLI, REPL and Windows Studio foundation to write, inspect and iterate locally.
