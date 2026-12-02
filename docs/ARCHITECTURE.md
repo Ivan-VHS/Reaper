@@ -1,5 +1,12 @@
 # Architecture
 
+## Engineering governance
+
+- [Engineering governance v1](ENGINEERING_GOVERNANCE_V1.md) — source-of-truth map, verification commands, release and file policy.
+- [Architecture Decision Records](adr/README.md) — accepted compiler and semantic architecture choices.
+- [Mathematical traceability](../math/README.md) — selective algorithm/semantic references.
+- [Architectural restructuring program](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — staged module isolation and dependency reduction.
+
 | Layer | Responsibility |
 |---|---|
 | CLI / Studio | source input, run/check/debug, reports |

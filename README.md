@@ -78,8 +78,16 @@ python -m unittest discover -s tests -v
 
 ## Explore the language
 
-[Engine Foundry](docs/ENGINE_FOUNDRY_V1.md) · [Features](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Dependency-first flow](docs/DEPENDENCY_FIRST_FLOW_V1.md) · [Hardware language](docs/HARDWARE_LANGUAGE.md) · [Studio and IDE](docs/REAPER_IDE.md) · [Kora standard library](docs/KORA.md) · [NOO TAH runtime bridge](docs/NOO_TAH.md) · [Documentation index](docs/README.md)
+Run the combined local verification entry point (reference-runtime tests plus native CTest):
 
-For Jora and the research extensions, see [Jora application factory](docs/JORA_APPLICATION_FACTORY.md) and [HARVEST integration](docs/HARVEST_REAPER_INTEGRATION.md).
+```sh
+make verify
+```
+
+The authoritative native targets and build directory are defined by `Makefile` and `CMakeLists.txt`; the Python package/runtime metadata is in `pyproject.toml`.
+
+## Language and architecture
+
+Start with the [feature map](docs/FEATURES.md), then read the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) and [conformance corpus](conformance/README.md). The [engineering governance](docs/ENGINEERING_GOVERNANCE_V1.md), [ADRs](docs/adr/README.md) and [mathematical traceability index](math/README.md) explain source-of-truth and change-control rules. The [compiler pipeline](docs/COMPILER_PIPELINE_V1.md), [dependency-first flow](docs/DEPENDENCY_FIRST_FLOW_V1.md), [hardware language](docs/HARDWARE_LANGUAGE.md) and [documentation index](docs/README.md) explain the wider architecture.
 
 [Project maturity](docs/PROJECT_LADDER.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Apache-2.0](LICENSE)
