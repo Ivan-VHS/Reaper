@@ -1,167 +1,161 @@
-"""Narrow C ABI declarations and explicit foreign-object lifetime wrappers.
+# SPDX-License-Identifier: Apache-2.0
+"""Metadata-only interoperability catalogue for external low-level ecosystems.
 
-Header parsing intentionally handles simple scalar prototypes only. It does not
-run a preprocessor or infer layouts for structs, unions, macros or variadic calls.
+This module discovers optional executables on PATH. It never invokes toolchains,
+loads foreign code, compiles source or claims that Reaper implements a backend.
 """
 from __future__ import annotations
 
-import ctypes
-import re
-from dataclasses import dataclass
-from typing import Any, Protocol
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+from typing import Any, Callable
 
-from .security import CapabilityAuthority, CapabilityToken
-
-
-_C_TYPES: dict[str, Any] = {
-    "void": None,
-    "int": ctypes.c_int,
-    "int32_t": ctypes.c_int32,
-    "int64_t": ctypes.c_int64,
-    "size_t": ctypes.c_size_t,
-    "float": ctypes.c_float,
-    "double": ctypes.c_double,
-    "char*": ctypes.c_char_p,
-    "const char*": ctypes.c_char_p,
-    "void*": ctypes.c_void_p,
+SCHEMA = "reaper-interop-matrix/v1"
+EXPECTED_COUNT = 40
+EXPECTED_GROUP_COUNTS = {
+    "isa": 7,
+    "systems-language": 9,
+    "hdl": 5,
+    "bytecode-vm": 9,
+    "specialized": 10,
 }
 
 
-@dataclass(frozen=True, slots=True)
-class CFunctionSignature:
-    name: str
-    return_type: str
-    argument_types: tuple[str, ...]
+def load_matrix(path: str | Path | None = None) -> dict[str, Any]:
+    source = Path(path) if path is not None else Path(__file__).with_name("interop_matrix.json")
+    try:
+        data = json.loads(source.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"cannot read interoperability matrix: {error}") from error
+    validate_matrix(data)
+    return data
 
 
-_PROTOTYPE = re.compile(
-    r"(?m)^\s*(?P<return>void|int32_t|int64_t|size_t|int|float|double|const\s+char\s*\*|char\s*\*|void\s*\*)"
-    r"\s*(?P<name>[A-Za-z_]\w*)\s*\((?P<args>[^;{}]*)\)\s*;"
-)
-
-
-def _normalize_c_type(raw: str) -> str:
-    value = re.sub(r"\b(volatile|restrict)\b", "", raw)
-    value = re.sub(r"\s+", " ", value).strip()
-    value = value.replace(" *", "*").replace("* ", "*")
-    if value not in _C_TYPES:
-        raise ValueError(f"unsupported C ABI type: {raw.strip()}")
-    return value
-
-
-def _argument_type(declaration: str) -> str:
-    text = declaration.strip()
-    if not text or text == "void":
-        return "void"
-    text = re.sub(r"\s+[A-Za-z_]\w*$", "", text)
-    return _normalize_c_type(text)
-
-
-def parse_c_header(header: str) -> tuple[CFunctionSignature, ...]:
-    """Read plain function prototypes from a deliberately limited C header subset."""
-    cleaned = re.sub(r"/\*.*?\*/|//[^\n]*", "", header, flags=re.S)
-    signatures: list[CFunctionSignature] = []
-    for match in _PROTOTYPE.finditer(cleaned):
-        result = _normalize_c_type(match.group("return"))
-        arguments_text = match.group("args").strip()
-        if arguments_text in {"", "void"}:
-            arguments: tuple[str, ...] = ()
-        else:
-            if "..." in arguments_text:
-                raise ValueError("variadic C functions are not supported")
-            arguments = tuple(_argument_type(item) for item in arguments_text.split(","))
-            if "void" in arguments:
-                raise ValueError("'void' may only appear as the sole argument marker")
-        signatures.append(CFunctionSignature(match.group("name"), result, arguments))
-    return tuple(signatures)
-
-
-class NativeLibrary:
-    """Explicit ctypes loader; callers must supply a valid native.load capability."""
-
-    def __init__(self, library: Any, path: str) -> None:
-        self._library = library
-        self.path = path
-
-    @classmethod
-    def load(
-        cls, path: str, authority: CapabilityAuthority, token: CapabilityToken
-    ) -> "NativeLibrary":
-        if not authority.verify(token, "native.load", path):
-            raise PermissionError("a matching native.load capability is required")
-        return cls(ctypes.CDLL(path), path)
-
-    def bind(self, signature: CFunctionSignature) -> Any:
-        if signature.return_type not in _C_TYPES or any(
-            item not in _C_TYPES or item == "void" for item in signature.argument_types
+def validate_matrix(data: Any) -> int:
+    if not isinstance(data, dict) or data.get("schema") != SCHEMA:
+        raise ValueError(f"expected schema {SCHEMA}")
+    entries = data.get("entries")
+    groups = data.get("groups")
+    if not isinstance(entries, list) or len(entries) != EXPECTED_COUNT:
+        raise ValueError(f"catalogue must contain exactly {EXPECTED_COUNT} entries")
+    if not isinstance(groups, dict) or set(groups) != set(EXPECTED_GROUP_COUNTS):
+        raise ValueError("catalogue groups do not match the supported group set")
+    ids: set[str] = set()
+    names: set[str] = set()
+    counts = {group: 0 for group in EXPECTED_GROUP_COUNTS}
+    for item in entries:
+        if not isinstance(item, dict):
+            raise ValueError("interoperability entries must be objects")
+        identifier, name, group = item.get("id"), item.get("name"), item.get("group")
+        if not isinstance(identifier, str) or not identifier or identifier in ids:
+            raise ValueError(f"missing or duplicate entry id: {identifier!r}")
+        if not isinstance(name, str) or not name or name.casefold() in names:
+            raise ValueError(f"missing or duplicate entry name: {name!r}")
+        if group not in EXPECTED_GROUP_COUNTS:
+            raise ValueError(f"{name}: unknown group {group!r}")
+        if not isinstance(item.get("kind"), str) or not item["kind"]:
+            raise ValueError(f"{name}: missing kind")
+        if not isinstance(item.get("description"), str) or not item["description"]:
+            raise ValueError(f"{name}: missing description")
+        commands = item.get("commands")
+        if not isinstance(commands, list) or not all(
+            isinstance(command, str) and command and "/" not in command and chr(92) not in command
+            for command in commands
         ):
-            raise ValueError("C function signature contains an unsupported ABI type")
-        function = getattr(self._library, signature.name)
-        function.argtypes = [_C_TYPES[item] for item in signature.argument_types]
-        function.restype = _C_TYPES[signature.return_type]
-        return function
+            raise ValueError(f"{name}: invalid command candidates")
+        ids.add(identifier)
+        names.add(name.casefold())
+        counts[group] += 1
+    if counts != EXPECTED_GROUP_COUNTS:
+        raise ValueError(f"unexpected group distribution: {counts}")
+    if data.get("count") != EXPECTED_COUNT:
+        raise ValueError("matrix count field does not match entries")
+    return len(entries)
 
 
-class ForeignAdapter(Protocol):
-    def import_value(self, value: Any) -> Any: ...
-    def export_value(self, value: Any) -> Any: ...
+def inspect_toolchains(
+    entry: dict[str, Any],
+    which: Callable[[str], str | None] = shutil.which,
+) -> dict[str, Any]:
+    found = {
+        command: path
+        for command in entry["commands"]
+        if (path := which(command)) is not None
+    }
+    state = "available" if found else "not-found" if entry["commands"] else "metadata-only"
+    return {**entry, "toolchain_state": state, "toolchains_found": found}
 
 
-class AdapterRegistry:
-    """Named adapter registry; only adapters explicitly registered by the host work."""
-
-    def __init__(self) -> None:
-        self._adapters: dict[str, ForeignAdapter] = {}
-
-    def register(self, name: str, adapter: ForeignAdapter) -> None:
-        if not name or name in self._adapters:
-            raise ValueError("adapter name must be non-empty and unique")
-        self._adapters[name] = adapter
-
-    def convert(self, value: Any, source: str, target: str) -> Any:
-        if source not in self._adapters or target not in self._adapters:
-            raise LookupError("source and target adapters must both be registered")
-        host_value = self._adapters[source].export_value(value)
-        return self._adapters[target].import_value(host_value)
-
-
-class PythonAdapter:
-    def import_value(self, value: Any) -> Any:
-        return value
-
-    def export_value(self, value: Any) -> Any:
-        return value
+def select_entries(
+    data: dict[str, Any],
+    group: str | None = None,
+    available_only: bool = False,
+    which: Callable[[str], str | None] = shutil.which,
+) -> list[dict[str, Any]]:
+    if group is not None and group not in EXPECTED_GROUP_COUNTS:
+        raise ValueError(f"unknown interoperability group: {group}")
+    result = []
+    for entry in data["entries"]:
+        if group and entry["group"] != group:
+            continue
+        inspected = inspect_toolchains(entry, which)
+        if available_only and inspected["toolchain_state"] != "available":
+            continue
+        result.append(inspected)
+    return result
 
 
-class ForeignHandle:
-    """A revocable handle with one explicit release callback."""
+def render_text(items: list[dict[str, Any]]) -> str:
+    lines = [f"Reaper interoperability catalogue: {len(items)} result(s)", "-" * 104]
+    for item in items:
+        found = ", ".join(f"{name}={path}" for name, path in item["toolchains_found"].items())
+        state = found or item["toolchain_state"]
+        lines.append(
+            f"{item['name']} [{item['group']}/{item['kind']}] | toolchain: {state}\n"
+            f"    {item['description']}"
+        )
+    lines.extend([
+        "",
+        "Discovery only: Reaper checks executable names on PATH; it does not run, install,",
+        "compile, emulate or dynamically load these external tools.",
+        "A discovered command is not proof of a supported backend, target ABI or code generation.",
+    ])
+    return "\n".join(lines)
 
-    def __init__(self, value: Any, owner: str, release: Any = None) -> None:
-        if not owner:
-            raise ValueError("foreign handle owner must be non-empty")
-        self._value = value
-        self.owner = owner
-        self._release = release
-        self._closed = False
 
-    @property
-    def value(self) -> Any:
-        if self._closed:
-            raise RuntimeError("foreign handle has been released")
-        return self._value
+def main(argv: list[str] | None = None, matrix_path: str | Path | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="reaper interop",
+        description="Inspect low-level ecosystem metadata and PATH-visible toolchain candidates.",
+    )
+    parser.add_argument("action", nargs="?", choices=("list", "verify"), default="list")
+    parser.add_argument("--group", choices=tuple(EXPECTED_GROUP_COUNTS))
+    parser.add_argument("--available-only", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        data = load_matrix(matrix_path)
+        if args.action == "verify":
+            print(f"Interoperability catalogue: PASS ({validate_matrix(data)} entries)")
+            return 0
+        items = select_entries(data, args.group, args.available_only)
+        if args.json:
+            print(json.dumps({
+                "schema": SCHEMA,
+                "support_level": data["support_level"],
+                "group": args.group,
+                "results": items,
+            }, ensure_ascii=False, indent=2))
+        else:
+            print(render_text(items))
+        return 0
+    except (OSError, ValueError) as error:
+        print(f"reaper-interop: FAIL: {error}", file=sys.stderr)
+        return 1
 
-    def close(self) -> None:
-        if self._closed:
-            return
-        self._closed = True
-        value, self._value = self._value, None
-        if self._release is not None:
-            self._release(value)
 
-    def __enter__(self) -> "ForeignHandle":
-        if self._closed:
-            raise RuntimeError("foreign handle has been released")
-        return self
-
-    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
-        self.close()
+if __name__ == "__main__":
+    raise SystemExit(main())
