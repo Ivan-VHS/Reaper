@@ -14,6 +14,11 @@
 
 Start with the [project README](../README.md) for installation, first commands and current implementation status. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
 
+## Repository OS semantics
+
+- [Repository OS semantics v1](REPOSITORY_OS_SEMANTICS_V1.md) — Package Knowledge IR, Engineering/Package verification profiles, plan verification and effect boundaries.
+- [Repository plan schema v1](../schemas/reaper.repository-plan.v1.schema.json) — declarative verify-only Plan IR; schema validity does not execute a plan.
+
 ## Key pages
 - [NEXUS system-service boundaries](NEXUS_SYSTEM_SERVICE_BOUNDARIES_V1.md) — service ownership and evidence limits.
 - [Platform evidence contract](PLATFORM_EVIDENCE_CONTRACT.md) — versioned WHEA/EDAC event envelopes and trust boundaries.
