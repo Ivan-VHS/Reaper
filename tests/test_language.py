@@ -9,7 +9,7 @@ from reaper.parser import parse
 
 class LexerTests(unittest.TestCase):
     def test_keywords_and_identifiers_use_ascii_source_spelling(self) -> None:
-        tokens = tokenize("make value0 := true\\nwhen not false and value0 { emit value0 }")
+        tokens = tokenize("make value0 := true\nwhen not false and value0 { emit value0 }")
         self.assertEqual(
             [token.kind for token in tokens[:-1]],
             ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "WHEN", "NOT", "FALSE",
@@ -23,14 +23,14 @@ class LexerTests(unittest.TestCase):
                     tokenize(source)
 
     def test_utf8_is_allowed_inside_strings_and_comments(self) -> None:
-        tokens = tokenize('# комментарий\\nemit "Привіт 🌍"')
+        tokens = tokenize('# комментарий\nemit "Привіт 🌍"')
         self.assertEqual(tokens[0].kind, "NEWLINE")
         self.assertEqual(tokens[1].kind, "EMIT")
         self.assertEqual(tokens[2].kind, "STRING")
         self.assertEqual(tokens[2].value, "Привіт 🌍")
 
     def test_string_escapes(self) -> None:
-        self.assertEqual(tokenize('emit "a\\nb"')[1].value, "a\\nb".replace("\\n", "\\n"))
+        self.assertEqual(tokenize('emit "a\\nb"')[1].value, "a\nb")
 
     def test_unterminated_string_is_reported(self) -> None:
         with self.assertRaises(LexError):

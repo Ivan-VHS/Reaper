@@ -12,7 +12,7 @@ from .parser import parse
 
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 DECLARATIONS = {"make","vary","craft","fn","let","const","struct","enum","type"}
-DECL = re.compile(r"\\b(" + "|".join(map(re.escape, sorted(DECLARATIONS))) + r")\\s+([A-Za-z_][A-Za-z0-9_]*)")
+DECL = re.compile(r"\b(" + "|".join(map(re.escape, sorted(DECLARATIONS))) + r")\s+([A-Za-z_][A-Za-z0-9_]*)")
 KEYWORDS = set(LEXER_KEYWORDS) | {"module","pub","fn","struct","enum","trait","impl","type","const","let","mut","return","if","else","match","region","raw","arena","signal","async","await","test","comptime","requires","ensures","unsafe","extern","drop","where","for","break","continue","defer"}
 BUILTINS = {"text","number","length","range","map","keep","fold","sum","min","max","sort","reverse","unique","join","split"}
 
