@@ -6,7 +6,29 @@
 
 [Quick start](#quick-start) · [Revival](#documentation-revival) · [Visuals](#visual-overview) · [Architecture](#architecture) · [Docs](docs/README.md)
 
-[Source](https://github.com/Ivan-VHS/Reaper) · [Python CI](.github/workflows/ci.yml) · [Windows Studio build](.github/workflows/desktop-build.yml) · [Node.js compatibility](.github/workflows/noo-tah.yml) · [Docs index](docs/README.md) · [Repository adoption standard](docs/REAPER_REPOSITORY_ADOPTION_STANDARD.md) · [Source spans](docs/SOURCE_SPANS.md) · [Apache-2.0](LICENSE)
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg"><img src="assets/readme/dashboard-light.svg" alt="Reaper language and developer tools" width="100%"></picture>
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper?style=flat-square)](LICENSE)
+
+**Status:** the Python reference runtime, CLI/REPL, Windows Studio foundation, stdio LSP/DAP services and a partial native C17 track are present. Native compiler parity and privileged hardware services are not complete.
+
+## Project constitution and code style
+
+- [REAPER CONSTITUTION — 666 Rules of Evolution](CONSTITUTION.md) defines the language's principles, style direction, systems targets, tooling goals, authorial craft, ethics and governance.
+- [Ivan-VHS Code Style](docs/IVAN_VHS_CODE_STYLE.md) defines the active implementation and review style.
+- [Psychoporter Code Style](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md) is the shared reader-centred cognitive-ergonomics profile.
+
+The Constitution is not a claim that all listed compiler, runtime, hardware or ecosystem capabilities are implemented. Current source, tests, CI and the maturity notes below remain authoritative.
+
+## What is included
+
+- Reaper source language, lexer/parser, reference runtime and diagnostics.
+- CLI, REPL, Windows Studio foundation, LSP and DAP services.
+- Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
+- NOO TAH delegates JavaScript execution to the official Node.js runtime.
+- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
+
+See [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
 ## Quick start
 
