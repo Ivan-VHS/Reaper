@@ -15,8 +15,8 @@ typedef struct {
     char *text;
     size_t line;
     size_t column;
-    size_t byte_start;
-    size_t byte_end;
+    size_t source_start_byte;
+    size_t source_end_byte;
 } ReaperToken;
 typedef struct { ReaperToken *items; size_t length; size_t capacity; } ReaperTokenArray;
 typedef struct { char message[256]; size_t line; size_t column; } ReaperLexError;

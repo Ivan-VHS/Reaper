@@ -302,8 +302,8 @@ static int append_token(
     size_t text_length,
     size_t line,
     size_t column,
-    size_t byte_start,
-    size_t byte_end,
+    size_t source_start_byte,
+    size_t source_end_byte,
     int *limit_exceeded
 )
 {
@@ -353,8 +353,8 @@ static int append_token(
         .text = text,
         .line = line,
         .column = column,
-        .byte_start = byte_start,
-        .byte_end = byte_end
+        .source_start_byte = source_start_byte,
+        .source_end_byte = source_end_byte
     };
 
     return 1;
@@ -589,7 +589,8 @@ int reaper_lex(
         if (byte == '"') {
             const size_t string_line = line;
             const size_t string_column = column;
-            const size_t string_byte_start = (size_t)(cursor - source);
+            const char *string_start = cursor;
+            const char *string_end = NULL;
             char *decoded;
             size_t decoded_length = 0u;
             int closed = 0;
@@ -606,6 +607,7 @@ int reaper_lex(
                 if (*cursor == '"') {
                     ++cursor;
                     ++column;
+                    string_end = cursor;
                     closed = 1;
                     break;
                 }
@@ -685,8 +687,8 @@ int reaper_lex(
                     decoded_length,
                     string_line,
                     string_column,
-                    string_byte_start,
-                    (size_t)(cursor - source),
+                    (size_t)(string_start - source),
+                    (size_t)(string_end - source),
                     &token_limit_exceeded)) {
                 free(decoded);
                 goto out_of_memory;
