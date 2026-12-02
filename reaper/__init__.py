@@ -9,12 +9,12 @@ from .errors import ExecutionLimitError, LexError, ParseError, ReaperError, Reap
 from .evolution import EvolutionEngine, EvolutionReport
 from .atlas import ARCHITECTURES, LANGUAGES, format_atlas, search_atlas
 from .runtime import Interpreter, run
-from .glyphs import GLYPHS, GlyphSpec
-from .memory import MemoryArena, MemoryBuffer, MemoryFrame, MemoryPool, MemoryView
+from .polyglot import PolyglotError, PolyglotWorkspace, detect_script
 
 __version__ = "0.1.0"
 __all__ = [
-    "ARCHITECTURES", "LANGUAGES", "DivisionResult", "ExecutionLimitError", "EvolutionEngine", "EvolutionReport",
+    "DivisionResult", "ExecutionLimitError", "EvolutionEngine", "EvolutionReport",
+    "PolyglotError", "PolyglotWorkspace", "detect_script",
     "compose", "concat", "concat_text", "merge_mappings", "pipe",
     "Interpreter", "LexError", "ParseError", "ReaperError", "ReaperRuntimeError",
     "GLYPHS", "GlyphSpec", "MemoryArena", "MemoryBuffer", "MemoryFrame", "MemoryPool", "MemoryView",

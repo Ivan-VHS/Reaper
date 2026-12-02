@@ -1,730 +1,790 @@
-"""Local-first polyglot immersion toolkit for Reaper.
+"""Local-first language immersion workspace for Reaper.
 
-No network, media playback, speech-recognition or translation side effects are
-performed by this module. Learners import material they may use and practise
-with contextual phrase cards.
+The module combines contextual vocabulary, an approximate comprehensible-input
+estimator, deterministic spaced repetition, four-pillar study plans, and
+session analytics. It deliberately does not claim to assess pronunciation:
+speech confidence and correction notes are learner-reported until an ASR
+provider is explicitly integrated.
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
-import sqlite3
 import sys
+import tempfile
 import unicodedata
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any
 
 SCHEMA_VERSION = 1
-CEFR_LEVELS = ("A0", "A1", "A2", "B1", "B2", "C1", "C2")
-CONTENT_KINDS = ("text", "dialogue", "story", "article", "audio", "video")
-SESSION_MODES = ("listening", "reading", "speaking", "writing", "shadowing", "conversation", "review")
-WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
-CJK_RANGES = ((0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF),
-              (0x3040, 0x30FF), (0x31F0, 0x31FF), (0xAC00, 0xD7AF))
+DEFAULT_STORE = Path.home() / ".reaper" / "polyglot.json"
+MAX_STORE_BYTES = 8 * 1024 * 1024
+MAX_TEXT_LENGTH = 100_000
+MAX_DAILY_MINUTES = 240
+
+PILLARS = {
+    "audio_visual": {
+        "label": "Audio and visual input",
+        "weight": 30,
+        "task": "Listen to a short clip with transcript, captions, or visual context.",
+    },
+    "contextual_reading": {
+        "label": "Contextual reading",
+        "weight": 25,
+        "task": "Read a short passage; save useful phrases, not isolated word lists.",
+    },
+    "spaced_repetition": {
+        "label": "Contextual retention",
+        "weight": 20,
+        "task": "Review due phrase cards, then create one personal example.",
+    },
+    "speaking_feedback": {
+        "label": "Speaking and feedback",
+        "weight": 25,
+        "task": "Retell the content or record a short monologue; note one correction.",
+    },
+}
+
+RATINGS = {"again", "hard", "good", "easy"}
+LEVELS = {"A0", "A1", "A2", "B1", "B2", "C1", "C2"}
+SCRIPT_CHOICES = {
+    "auto", "latin", "cyrillic", "arabic", "devanagari", "han",
+    "japanese", "hangul", "thai", "other",
+}
+TONAL_LANGUAGE_CODES = {"zh", "yue", "vi", "th"}
+COMPACT_SCRIPTS = {"han", "japanese", "hangul", "thai"}
+
+LANGUAGE_SCRIPTS = {
+    "zh": "han", "cmn": "han", "yue": "han",
+    "ja": "japanese", "jpn": "japanese",
+    "ko": "hangul", "kor": "hangul",
+    "ar": "arabic", "ara": "arabic", "fa": "arabic", "ur": "arabic",
+    "hi": "devanagari", "hin": "devanagari", "mr": "devanagari",
+    "th": "thai", "tha": "thai",
+    "ru": "cyrillic", "uk": "cyrillic", "bg": "cyrillic",
+    "sr": "cyrillic", "mk": "cyrillic", "be": "cyrillic",
+}
+LANGUAGE_NAMES = {
+    "chinese": "han", "mandarin": "han", "cantonese": "han",
+    "japanese": "japanese", "korean": "hangul", "arabic": "arabic",
+    "hindi": "devanagari", "thai": "thai", "russian": "cyrillic",
+    "ukrainian": "cyrillic", "bulgarian": "cyrillic", "serbian": "cyrillic",
+}
+
+class PolyglotError(ValueError):
+    """Invalid profile, workspace, phrase, or study operation."""
 
 
-class PolyglotError(Exception):
-    """A user-facing error from the polyglot subsystem."""
+def _today(value: date | str | None = None) -> date:
+    if value is None:
+        return date.today()
+    if isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError) as error:
+        raise PolyglotError("date must use YYYY-MM-DD format") from error
 
 
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+def _bounded_text(value: str, label: str, maximum: int = MAX_TEXT_LENGTH) -> str:
+    if not isinstance(value, str):
+        raise PolyglotError(f"{label} must be text")
+    value = value.strip()
+    if not value:
+        raise PolyglotError(f"{label} cannot be empty")
+    if len(value) > maximum:
+        raise PolyglotError(f"{label} exceeds {maximum} characters")
+    return value
 
 
-def default_database_path() -> Path:
-    configured = os.environ.get("REAPER_POLYGLOT_HOME")
-    base = Path(configured).expanduser() if configured else Path.home() / ".reaper"
-    return base / "polyglot.sqlite3"
+def _language_script(code: str, name: str) -> str:
+    key = code.strip().lower().split("-")[0]
+    if key in LANGUAGE_SCRIPTS:
+        return LANGUAGE_SCRIPTS[key]
+    return LANGUAGE_NAMES.get(name.strip().lower(), "latin")
 
 
-def normalize_text(value: str) -> str:
-    return unicodedata.normalize("NFKC", value).strip()
+def detect_script(text: str) -> str:
+    """Return the dominant script family in a sample, not a language identity."""
+    counts = {key: 0 for key in (
+        "han", "japanese", "hangul", "arabic", "devanagari",
+        "cyrillic", "thai", "latin",
+    )}
+    for char in text[:20_000]:
+        code = ord(char)
+        if 0x3040 <= code <= 0x30FF:
+            counts["japanese"] += 1
+        elif 0x4E00 <= code <= 0x9FFF or 0x3400 <= code <= 0x4DBF:
+            counts["han"] += 1
+        elif 0xAC00 <= code <= 0xD7AF:
+            counts["hangul"] += 1
+        elif 0x0600 <= code <= 0x06FF or 0x0750 <= code <= 0x077F:
+            counts["arabic"] += 1
+        elif 0x0900 <= code <= 0x097F:
+            counts["devanagari"] += 1
+        elif 0x0400 <= code <= 0x052F:
+            counts["cyrillic"] += 1
+        elif 0x0E00 <= code <= 0x0E7F:
+            counts["thai"] += 1
+        elif "LATIN" in unicodedata.name(char, ""):
+            counts["latin"] += 1
+    if counts["japanese"] and counts["han"]:
+        return "japanese"
+    return max(counts, key=counts.get) if any(counts.values()) else "other"
 
 
-def _is_cjk(character: str) -> bool:
-    point = ord(character)
-    return any(start <= point <= end for start, end in CJK_RANGES)
+def _letters(text: str) -> str:
+    return "".join(
+        char.casefold()
+        for char in unicodedata.normalize("NFKC", text)
+        if unicodedata.category(char).startswith("L")
+    )
 
 
-def tokenize(text: str) -> list[str]:
-    """Tokenize whitespace languages; use a documented character estimate for CJK.
-
-    Accurate Chinese/Japanese morphology requires a language-specific tokenizer.
-    Character-level CJK coverage is a rough signal, not a comprehension score.
-    """
-    normalized = unicodedata.normalize("NFKC", text).casefold()
-    tokens: list[str] = []
-    for match in WORD_RE.finditer(normalized):
-        token = match.group(0)
-        if any(_is_cjk(character) for character in token):
-            tokens.extend(character for character in token if not character.isspace())
-        else:
-            tokens.append(token)
-    captured = "".join(tokens)
-    for character in normalized:
-        if _is_cjk(character) and character not in captured:
-            tokens.append(character)
-    return tokens
+def _word_units(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+(?:['’][^\W_]+)*", unicodedata.normalize("NFKC", text).casefold())
 
 
-def clean_subtitles(text: str) -> str:
-    """Remove common SRT/VTT numbering and timestamp lines."""
-    output: list[str] = []
-    timestamp = re.compile(r"^\s*(?:\d{1,2}:)?\d{2}:\d{2}[,.]\d{3}\s*-->")
-    for line in text.replace("\ufeff", "").splitlines():
-        value = line.strip()
-        if not value or value.upper() == "WEBVTT" or value.isdigit():
-            continue
-        if timestamp.match(value) or value.startswith(("NOTE ", "STYLE", "REGION")):
-            continue
-        output.append(value)
-    return "\n".join(output)
+def _script_advice(script: str, tonal: bool) -> list[str]:
+    advice: list[str] = []
+    if script in COMPACT_SCRIPTS:
+        advice.append("Use native-script text with audio; whitespace word counts are not reliable for this script.")
+    if script == "japanese":
+        advice.append("Learn kana alongside listening; add kanji in recurring words and phrases.")
+    elif script == "han":
+        advice.append("Attach pronunciation and tone information to each new spoken word or phrase.")
+    elif script == "hangul":
+        advice.append("Pair Hangul syllable blocks with natural audio; watch sound changes across word boundaries.")
+    elif script == "arabic":
+        advice.append("Use fully vowelled examples at the beginning, then gradually remove reading aids.")
+    elif script == "devanagari":
+        advice.append("Learn the native script alongside sound; use transliteration only as a temporary bridge.")
+    elif script == "cyrillic":
+        advice.append("Pair spelling with stress marks and audio when stress is unpredictable.")
+    if tonal:
+        advice.append("Treat tone as part of the syllable: store and review pronunciation with every new phrase.")
+    return advice
 
 
-class PolyglotStore:
-    """SQLite-backed language profiles, material, phrase cards and practice."""
-
-    def __init__(self, database: str | Path | None = None) -> None:
-        self.path = Path(database).expanduser() if database else default_database_path()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(str(self.path))
-        self.connection.row_factory = sqlite3.Row
-        self.connection.execute("PRAGMA foreign_keys = ON")
-        self.connection.execute("PRAGMA journal_mode = WAL")
-        self._initialize()
-
-    def close(self) -> None:
-        self.connection.close()
-
-    def __enter__(self) -> "PolyglotStore":
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        self.close()
-
-    def _initialize(self) -> None:
-        self.connection.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS metadata (
-                key TEXT PRIMARY KEY, value TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS profiles (
-                id INTEGER PRIMARY KEY,
-                target_language TEXT NOT NULL COLLATE NOCASE UNIQUE,
-                native_language TEXT NOT NULL,
-                current_level TEXT NOT NULL DEFAULT 'A0',
-                goal TEXT NOT NULL DEFAULT '',
-                daily_minutes INTEGER NOT NULL DEFAULT 45,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS content (
-                id INTEGER PRIMARY KEY,
-                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-                title TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL,
-                translation TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
-                media_path TEXT NOT NULL DEFAULT '', level TEXT NOT NULL DEFAULT '',
-                word_count INTEGER NOT NULL DEFAULT 0, fingerprint TEXT NOT NULL,
-                created_at TEXT NOT NULL, UNIQUE(profile_id, fingerprint)
-            );
-            CREATE TABLE IF NOT EXISTS phrases (
-                id INTEGER PRIMARY KEY,
-                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-                content_id INTEGER REFERENCES content(id) ON DELETE SET NULL,
-                phrase TEXT NOT NULL, translation TEXT NOT NULL,
-                context TEXT NOT NULL DEFAULT '', pronunciation TEXT NOT NULL DEFAULT '',
-                source TEXT NOT NULL DEFAULT '', tags_json TEXT NOT NULL DEFAULT '[]',
-                ease REAL NOT NULL DEFAULT 2.5, interval_days INTEGER NOT NULL DEFAULT 0,
-                repetitions INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0,
-                due_on TEXT NOT NULL, last_reviewed_at TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-                UNIQUE(profile_id, phrase, context)
-            );
-            CREATE TABLE IF NOT EXISTS review_events (
-                id INTEGER PRIMARY KEY,
-                phrase_id INTEGER NOT NULL REFERENCES phrases(id) ON DELETE CASCADE,
-                rating INTEGER NOT NULL CHECK(rating BETWEEN 0 AND 5),
-                previous_interval INTEGER NOT NULL, next_interval INTEGER NOT NULL,
-                due_on TEXT NOT NULL, created_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS sessions (
-                id INTEGER PRIMARY KEY,
-                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-                mode TEXT NOT NULL, minutes INTEGER NOT NULL,
-                notes TEXT NOT NULL DEFAULT '', score INTEGER,
-                created_at TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_phrases_due
-                ON phrases(profile_id, due_on, created_at);
-            CREATE INDEX IF NOT EXISTS idx_content_profile
-                ON content(profile_id, created_at);
-            CREATE INDEX IF NOT EXISTS idx_sessions_profile
-                ON sessions(profile_id, created_at);
-            """
+def _lexical_coverage(text: str, known_phrases: list[str], target_script: str) -> tuple[float, int, int, str]:
+    observed_script = detect_script(text)
+    compact = observed_script in COMPACT_SCRIPTS or target_script in COMPACT_SCRIPTS
+    if compact:
+        sample = _letters(text)
+        if not sample:
+            return 0.0, 0, 0, observed_script
+        vocabulary = sorted(
+            {_letters(item) for item in known_phrases if _letters(item)},
+            key=lambda item: (-len(item), item),
         )
-        row = self.connection.execute(
-            "SELECT value FROM metadata WHERE key='schema_version'"
-        ).fetchone()
-        if row is None:
-            self.connection.execute(
-                "INSERT INTO metadata(key,value) VALUES('schema_version',?)",
-                (str(SCHEMA_VERSION),),
-            )
-        elif int(row["value"]) > SCHEMA_VERSION:
-            raise PolyglotError(
-                f"database schema {row['value']} is newer than supported {SCHEMA_VERSION}"
-            )
-        self.connection.commit()
+        covered = [False] * len(sample)
+        for term in vocabulary:
+            start = 0
+            while True:
+                index = sample.find(term, start)
+                if index < 0:
+                    break
+                for position in range(index, index + len(term)):
+                    covered[position] = True
+                start = index + max(1, len(term))
+        total = len(sample)
+        known = sum(covered)
+    else:
+        units = _word_units(text)
+        if not units:
+            return 0.0, 0, 0, observed_script
+        vocabulary: set[str] = set()
+        for phrase in known_phrases:
+            vocabulary.update(_word_units(phrase))
+        total = len(units)
+        known = sum(unit in vocabulary for unit in units)
+    return known / total if total else 0.0, known, total, observed_script
 
-    def create_profile(
-        self, target_language: str, native_language: str, level: str = "A0",
-        goal: str = "", daily_minutes: int = 45,
-    ) -> dict[str, Any]:
-        target_language = normalize_text(target_language)
-        native_language = normalize_text(native_language)
-        level = level.upper()
-        if not target_language or not native_language:
-            raise PolyglotError("target and native language names cannot be empty")
-        if level not in CEFR_LEVELS:
-            raise PolyglotError(f"level must be one of: {', '.join(CEFR_LEVELS)}")
-        if not 5 <= daily_minutes <= 240:
-            raise PolyglotError("daily minutes must be between 5 and 240")
-        now = utc_now()
-        self.connection.execute(
-            """
-            INSERT INTO profiles(target_language,native_language,current_level,goal,
-                                 daily_minutes,created_at,updated_at)
-            VALUES(?,?,?,?,?,?,?)
-            ON CONFLICT(target_language) DO UPDATE SET
-              native_language=excluded.native_language,
-              current_level=excluded.current_level, goal=excluded.goal,
-              daily_minutes=excluded.daily_minutes, updated_at=excluded.updated_at
-            """,
-            (target_language, native_language, level, goal, daily_minutes, now, now),
-        )
-        self.connection.commit()
-        return self.get_profile(target_language)
 
-    def list_profiles(self) -> list[dict[str, Any]]:
-        return [dict(row) for row in self.connection.execute(
-            "SELECT * FROM profiles ORDER BY target_language COLLATE NOCASE"
-        ).fetchall()]
+class PolyglotWorkspace:
+    """Persistent, local-first workspace for one target language."""
 
-    def get_profile(self, target_language: str | None = None) -> dict[str, Any]:
-        profiles = self.list_profiles()
-        if not profiles:
-            raise PolyglotError("no language profile exists; run 'reaper polyglot init' first")
-        if target_language:
-            for profile in profiles:
-                if profile["target_language"].casefold() == target_language.casefold():
-                    return profile
-            raise PolyglotError(f"language profile not found: {target_language}")
-        if len(profiles) != 1:
-            names = ", ".join(item["target_language"] for item in profiles)
-            raise PolyglotError(f"choose a target with --target; configured languages: {names}")
-        return profiles[0]
+    def __init__(self, path: Path, data: dict[str, Any]) -> None:
+        self.path = Path(path)
+        self.data = data
 
-    def add_content(
-        self, profile: dict[str, Any], title: str, body: str, kind: str = "text",
-        translation: str = "", source: str = "", media_path: str = "", level: str = "",
-    ) -> int:
-        if kind not in CONTENT_KINDS:
-            raise PolyglotError(f"content kind must be one of: {', '.join(CONTENT_KINDS)}")
-        level = level.upper()
-        if level and level not in CEFR_LEVELS:
-            raise PolyglotError(f"content level must be one of: {', '.join(CEFR_LEVELS)}")
-        if Path(source or title).suffix.casefold() in (".srt", ".vtt"):
-            body = clean_subtitles(body)
-        else:
-            body = body.strip()
-        if not body:
-            raise PolyglotError("content body is empty")
-        title = title.strip() or "Untitled content"
-        fingerprint = hashlib.sha256((title + "\0" + body).encode("utf-8")).hexdigest()
+    @classmethod
+    def create(
+        cls,
+        path: str | Path = DEFAULT_STORE,
+        *,
+        target_language: str,
+        language_code: str = "",
+        support_language: str = "Russian",
+        level: str = "A0",
+        goal: str = "Everyday conversation",
+        daily_minutes: int = 45,
+        script: str = "auto",
+        comprehension_target: float = 0.8,
+        phonetic_focus: str = "",
+        on_date: date | str | None = None,
+    ) -> "PolyglotWorkspace":
+        destination = Path(path).expanduser()
+        if destination.exists():
+            raise PolyglotError(f"workspace already exists: {destination}; refusing to overwrite it")
+        target_language = _bounded_text(target_language, "target language", 120)
+        support_language = _bounded_text(support_language, "support language", 120)
+        if level not in LEVELS:
+            raise PolyglotError(f"level must be one of {', '.join(sorted(LEVELS))}")
+        if isinstance(daily_minutes, bool) or not isinstance(daily_minutes, int) or not 15 <= daily_minutes <= MAX_DAILY_MINUTES:
+            raise PolyglotError("daily minutes must be an integer from 15 to 240")
+        if script not in SCRIPT_CHOICES:
+            raise PolyglotError(f"script must be one of {', '.join(sorted(SCRIPT_CHOICES))}")
+        if not isinstance(comprehension_target, (int, float)) or not 0.7 <= comprehension_target <= 0.9:
+            raise PolyglotError("comprehension target must be between 0.70 and 0.90")
+        language_code = language_code.strip().lower()
+        actual_script = _language_script(language_code, target_language) if script == "auto" else script
+        tonal = language_code.split("-")[0] in TONAL_LANGUAGE_CODES or target_language.lower() in {"mandarin", "chinese", "vietnamese", "thai", "cantonese"}
+        today = _today(on_date)
+        data = {
+            "schema_version": SCHEMA_VERSION,
+            "profile": {
+                "target_language": target_language,
+                "language_code": language_code,
+                "support_language": support_language,
+                "level": level,
+                "goal": _bounded_text(goal, "goal", 500),
+                "daily_minutes": daily_minutes,
+                "script_family": actual_script,
+                "romanization_bridge": actual_script in COMPACT_SCRIPTS or actual_script in {"arabic", "devanagari"},
+                "phonetic_focus": phonetic_focus.strip() or ("tones and syllable-level pronunciation" if tonal else "sound contrasts, stress, and connected speech"),
+                "tonal_language": tonal,
+                "comprehension_target": float(comprehension_target),
+                "created_on": today.isoformat(),
+            },
+            "phrases": [],
+            "content": [],
+            "sessions": [],
+        }
+        workspace = cls(destination, data)
+        workspace.save()
+        return workspace
+
+    @classmethod
+    def load(cls, path: str | Path = DEFAULT_STORE) -> "PolyglotWorkspace":
+        source = Path(path).expanduser()
         try:
-            cursor = self.connection.execute(
-                """
-                INSERT INTO content(profile_id,title,kind,body,translation,source,
-                                    media_path,level,word_count,fingerprint,created_at)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                """,
-                (profile["id"], title, kind, body, translation, source, media_path,
-                 level, len(tokenize(body)), fingerprint, utc_now()),
-            )
-        except sqlite3.IntegrityError as error:
-            raise PolyglotError("this content is already imported for the selected language") from error
-        self.connection.commit()
-        return int(cursor.lastrowid)
+            size = source.stat().st_size
+            if size > MAX_STORE_BYTES:
+                raise PolyglotError(f"workspace exceeds {MAX_STORE_BYTES} bytes")
+            raw = source.read_text(encoding="utf-8")
+            data = json.loads(raw)
+        except OSError:
+            raise
+        except (UnicodeError, json.JSONDecodeError) as error:
+            raise PolyglotError(f"cannot read workspace JSON: {error}") from error
+        if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
+            raise PolyglotError("unsupported or malformed polyglot workspace schema")
+        if not isinstance(data.get("profile"), dict):
+            raise PolyglotError("workspace profile is missing")
+        required_profile = {"target_language", "language_code", "support_language", "level", "goal", "daily_minutes", "script_family", "romanization_bridge", "phonetic_focus", "tonal_language", "comprehension_target", "created_on"}
+        if not required_profile.issubset(data["profile"]):
+            raise PolyglotError("workspace profile is incomplete")
+        for key in ("phrases", "content", "sessions"):
+            if not isinstance(data.get(key), list):
+                raise PolyglotError(f"workspace {key} collection is malformed")
+        return cls(source, data)
 
-    def _known_terms(self, profile_id: int) -> set[str]:
-        rows = self.connection.execute(
-            "SELECT phrase FROM phrases WHERE profile_id=? AND repetitions>0",
-            (profile_id,),
-        ).fetchall()
-        return {token for row in rows for token in tokenize(row["phrase"])}
+    def save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(self.data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        if len(payload.encode("utf-8")) > MAX_STORE_BYTES:
+            raise PolyglotError(f"workspace would exceed {MAX_STORE_BYTES} bytes")
+        temp_name: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", newline="\n",
+                dir=self.path.parent, prefix=self.path.name + ".", suffix=".tmp",
+                delete=False,
+            ) as temporary:
+                temp_name = temporary.name
+                temporary.write(payload)
+                temporary.flush()
+                os.fsync(temporary.fileno())
+            Path(temp_name).replace(self.path)
+        finally:
+            if temp_name and Path(temp_name).exists():
+                Path(temp_name).unlink()
 
-    def _content_summary(self, profile: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]:
-        terms = tokenize(item["body"])
-        unique = set(terms)
-        known = self._known_terms(profile["id"])
-        ratio = sum(token in known for token in terms) / len(terms) if terms else 0.0
-        item["coverage"] = round(ratio, 3)
-        item["unique_terms"] = len(unique)
-        item["unknown_terms"] = sorted(unique - known)[:30]
-        item["in_comprehensible_band"] = 0.70 <= ratio <= 0.90
-        item["coverage_note"] = (
-            "rough character-level estimate for CJK"
-            if any(_is_cjk(char) for char in item["body"])
-            else "rough token estimate based on reviewed phrase cards"
-        )
-        return item
+    @property
+    def profile(self) -> dict[str, Any]:
+        return self.data["profile"]
 
-    def list_content(self, profile: dict[str, Any]) -> list[dict[str, Any]]:
-        rows = self.connection.execute(
-            "SELECT * FROM content WHERE profile_id=? ORDER BY created_at DESC",
-            (profile["id"],),
-        ).fetchall()
-        return [self._content_summary(profile, dict(row)) for row in rows]
+    def configure(
+        self,
+        *,
+        level: str | None = None,
+        goal: str | None = None,
+        daily_minutes: int | None = None,
+        comprehension_target: float | None = None,
+        romanization_bridge: bool | None = None,
+        phonetic_focus: str | None = None,
+    ) -> dict[str, Any]:
+        if level is not None:
+            if level not in LEVELS:
+                raise PolyglotError(f"level must be one of {', '.join(sorted(LEVELS))}")
+            self.profile["level"] = level
+        if goal is not None:
+            self.profile["goal"] = _bounded_text(goal, "goal", 500)
+        if daily_minutes is not None:
+            if isinstance(daily_minutes, bool) or not isinstance(daily_minutes, int) or not 15 <= daily_minutes <= MAX_DAILY_MINUTES:
+                raise PolyglotError("daily minutes must be an integer from 15 to 240")
+            self.profile["daily_minutes"] = daily_minutes
+        if comprehension_target is not None:
+            if not isinstance(comprehension_target, (int, float)) or not 0.7 <= comprehension_target <= 0.9:
+                raise PolyglotError("comprehension target must be between 0.70 and 0.90")
+            self.profile["comprehension_target"] = float(comprehension_target)
+        if romanization_bridge is not None:
+            if not isinstance(romanization_bridge, bool):
+                raise PolyglotError("romanization bridge must be a boolean")
+            self.profile["romanization_bridge"] = romanization_bridge
+        if phonetic_focus is not None:
+            self.profile["phonetic_focus"] = phonetic_focus.strip()
+        return dict(self.profile)
 
-    def get_content(self, profile: dict[str, Any], content_id: int) -> dict[str, Any]:
-        row = self.connection.execute(
-            "SELECT * FROM content WHERE profile_id=? AND id=?",
-            (profile["id"], content_id),
-        ).fetchone()
-        if row is None:
-            raise PolyglotError(f"content item not found: {content_id}")
-        return self._content_summary(profile, dict(row))
-
-    def recommend_content(self, profile: dict[str, Any], limit: int = 10) -> list[dict[str, Any]]:
-        items = self.list_content(profile)
-        items.sort(key=lambda item: (
-            0 if item["in_comprehensible_band"] else 1,
-            abs(item["coverage"] - 0.80), item["created_at"],
-        ))
-        return items[:max(1, min(limit, 100))]
+    def _next_id(self, collection: str, prefix: str) -> str:
+        return f"{prefix}-{len(self.data[collection]) + 1:06d}"
 
     def add_phrase(
-        self, profile: dict[str, Any], phrase: str, translation: str,
-        context: str = "", pronunciation: str = "", source: str = "",
-        tags: Iterable[str] = (), content_id: int | None = None,
-    ) -> int:
-        phrase, translation = normalize_text(phrase), normalize_text(translation)
-        if not phrase or not translation:
-            raise PolyglotError("phrase and translation are required")
-        if content_id is not None:
-            self.get_content(profile, content_id)
-        now = utc_now()
-        try:
-            cursor = self.connection.execute(
-                """
-                INSERT INTO phrases(profile_id,content_id,phrase,translation,context,
-                    pronunciation,source,tags_json,due_on,created_at,updated_at)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                """,
-                (profile["id"], content_id, phrase, translation, context,
-                 pronunciation, source, json.dumps(list(tags), ensure_ascii=False),
-                 date.today().isoformat(), now, now),
-            )
-        except sqlite3.IntegrityError as error:
-            raise PolyglotError("this phrase and context already exist for the selected language") from error
-        self.connection.commit()
-        return int(cursor.lastrowid)
+        self,
+        text: str,
+        meaning: str,
+        *,
+        context: str = "",
+        source: str = "",
+        audio_ref: str = "",
+        pronunciation: str = "",
+        personal_example: str = "",
+        tags: list[str] | None = None,
+        frequency_rank: int | None = None,
+        on_date: date | str | None = None,
+    ) -> dict[str, Any]:
+        target_text = _bounded_text(text, "phrase")
+        for item in self.data["phrases"]:
+            if _letters(item["text"]) == _letters(target_text):
+                raise PolyglotError(f"phrase already exists as {item['id']}")
+        if frequency_rank is not None and (isinstance(frequency_rank, bool) or not isinstance(frequency_rank, int) or not 1 <= frequency_rank <= 1_000_000):
+            raise PolyglotError("frequency rank must be between 1 and 1000000")
+        record = {
+            "id": self._next_id("phrases", "phrase"),
+            "text": target_text,
+            "meaning": _bounded_text(meaning, "meaning"),
+            "context": context.strip(),
+            "source": source.strip(),
+            "audio_ref": audio_ref.strip(),
+            "pronunciation": pronunciation.strip(),
+            "personal_example": personal_example.strip(),
+            "tags": sorted({tag.strip() for tag in (tags or []) if tag.strip()}),
+            "frequency_rank": frequency_rank,
+            "ease_factor": 2.5,
+            "interval_days": 0,
+            "repetitions": 0,
+            "review_count": 0,
+            "last_reviewed": None,
+            "due_on": _today(on_date).isoformat(),
+        }
+        self.data["phrases"].append(record)
+        return record
 
-    def list_phrases(
-        self, profile: dict[str, Any], due_only: bool = False, limit: int = 100,
-    ) -> list[dict[str, Any]]:
-        query, params = "SELECT * FROM phrases WHERE profile_id=?", [profile["id"]]
-        if due_only:
-            query += " AND due_on<=?"
-            params.append(date.today().isoformat())
-        query += " ORDER BY due_on,created_at LIMIT ?"
-        params.append(max(1, min(limit, 500)))
-        rows = self.connection.execute(query, params).fetchall()
-        result = []
-        for row in rows:
-            item = dict(row)
-            item["tags"] = json.loads(item.pop("tags_json"))
-            result.append(item)
-        return result
+    def add_content(
+        self,
+        title: str,
+        text: str,
+        *,
+        source: str = "",
+        audio_ref: str = "",
+        notes: str = "",
+        on_date: date | str | None = None,
+    ) -> dict[str, Any]:
+        sample = _bounded_text(text, "content")
+        coverage = self.analyze_text(sample)
+        record = {
+            "id": self._next_id("content", "content"),
+            "title": _bounded_text(title, "content title", 300),
+            "text": sample,
+            "source": source.strip(),
+            "audio_ref": audio_ref.strip(),
+            "notes": notes.strip(),
+            "added_on": _today(on_date).isoformat(),
+            "comprehension": coverage["coverage"],
+            "comprehension_band": coverage["band"],
+            "script_family": coverage["script_family"],
+        }
+        self.data["content"].append(record)
+        return record
 
-    def record_review(self, phrase_id: int, rating: int) -> dict[str, Any]:
-        if isinstance(rating, bool) or not isinstance(rating, int) or not 0 <= rating <= 5:
-            raise PolyglotError("review rating must be an integer from 0 to 5")
-        row = self.connection.execute("SELECT * FROM phrases WHERE id=?", (phrase_id,)).fetchone()
-        if row is None:
-            raise PolyglotError(f"phrase card not found: {phrase_id}")
-        old_interval = int(row["interval_days"])
-        repetitions, ease, lapses = int(row["repetitions"]), float(row["ease"]), int(row["lapses"])
-        if rating < 3:
-            repetitions, interval, lapses = 0, 1, lapses + 1
-            ease = max(1.3, ease - (0.20 if rating <= 1 else 0.15))
+    def analyze_text(self, text: str) -> dict[str, Any]:
+        sample = _bounded_text(text, "text to analyze")
+        coverage, known, total, observed_script = _lexical_coverage(
+            sample,
+            [item["text"] for item in self.data["phrases"]],
+            self.profile["script_family"],
+        )
+        target = float(self.profile["comprehension_target"])
+        if total == 0:
+            band = "insufficient_text"
+            recommendation = "Add a longer text sample before estimating comprehension."
+        elif coverage < target - 0.1:
+            band = "too_hard"
+            recommendation = "Choose a shorter or easier item, replay it with transcript and visual context, and ignore nonessential unknown words."
+        elif coverage > target + 0.1:
+            band = "too_easy"
+            recommendation = "Increase difficulty gradually: use a longer passage, faster natural audio, or fewer support cues."
         else:
-            interval = 1 if repetitions == 0 else 3 if repetitions == 1 else max(
-                1, int(round(old_interval * ease * (1.15 if rating == 5 else 1.0)))
-            )
-            repetitions += 1
-            if rating == 3:
-                ease = max(1.3, ease - 0.05)
-            elif rating == 5:
-                ease = min(3.0, ease + 0.10)
-        due = (date.today() + timedelta(days=interval)).isoformat()
-        now = utc_now()
-        self.connection.execute(
-            """UPDATE phrases SET ease=?,interval_days=?,repetitions=?,lapses=?,
-               due_on=?,last_reviewed_at=?,updated_at=? WHERE id=?""",
-            (ease, interval, repetitions, lapses, due, now, now, phrase_id),
-        )
-        self.connection.execute(
-            """INSERT INTO review_events(phrase_id,rating,previous_interval,next_interval,due_on,created_at)
-               VALUES(?,?,?,?,?,?)""",
-            (phrase_id, rating, old_interval, interval, due, now),
-        )
-        self.connection.commit()
+            band = "comprehensible"
+            recommendation = "Good working range. Listen and read together, then retell the main idea."
         return {
-            "phrase_id": phrase_id, "rating": rating, "interval_days": interval,
-            "repetitions": repetitions, "lapses": lapses, "ease": round(ease, 2),
-            "due_on": due, "status": "learning" if repetitions < 2 else "reviewed",
+            "coverage": round(coverage, 4),
+            "known_units": known,
+            "total_units": total,
+            "target": target,
+            "band": band,
+            "script_family": observed_script,
+            "is_heuristic": True,
+            "recommendation": recommendation,
         }
 
-    def due_count(self, profile: dict[str, Any]) -> int:
-        row = self.connection.execute(
-            "SELECT COUNT(*) AS count FROM phrases WHERE profile_id=? AND due_on<=?",
-            (profile["id"], date.today().isoformat()),
-        ).fetchone()
-        return int(row["count"])
+    def due_phrases(self, on_date: date | str | None = None) -> list[dict[str, Any]]:
+        today = _today(on_date)
+        due = [item for item in self.data["phrases"] if date.fromisoformat(item["due_on"]) <= today]
+        return sorted(due, key=lambda item: (item["due_on"], item["frequency_rank"] or 1_000_001, item["id"]))
+
+    def review_phrase(
+        self,
+        phrase_id: str,
+        rating: str,
+        *,
+        on_date: date | str | None = None,
+    ) -> dict[str, Any]:
+        if rating not in RATINGS:
+            raise PolyglotError(f"rating must be one of {', '.join(sorted(RATINGS))}")
+        phrase = next((item for item in self.data["phrases"] if item["id"] == phrase_id), None)
+        if phrase is None:
+            raise PolyglotError(f"unknown phrase id: {phrase_id}")
+        today = _today(on_date)
+        ease = float(phrase["ease_factor"])
+        previous = int(phrase["interval_days"])
+        repetitions = int(phrase["repetitions"])
+        if rating == "again":
+            ease = max(1.3, ease - 0.2)
+            interval = 1
+            repetitions = 0
+        elif rating == "hard":
+            ease = max(1.3, ease - 0.15)
+            interval = max(1, round(previous * 1.2)) if repetitions else 1
+            repetitions += 1
+        elif rating == "good":
+            interval = 1 if repetitions == 0 else 6 if repetitions == 1 else max(1, round(previous * ease))
+            repetitions += 1
+        else:
+            ease += 0.15
+            interval = 2 if repetitions == 0 else 8 if repetitions == 1 else max(2, round(previous * ease * 1.3))
+            repetitions += 1
+        phrase.update({
+            "ease_factor": round(ease, 3),
+            "interval_days": interval,
+            "repetitions": repetitions,
+            "review_count": int(phrase["review_count"]) + 1,
+            "last_reviewed": today.isoformat(),
+            "due_on": (today + timedelta(days=interval)).isoformat(),
+            "last_rating": rating,
+        })
+        return phrase
 
     def log_session(
-        self, profile: dict[str, Any], minutes: int, mode: str,
-        notes: str = "", score: int | None = None,
-    ) -> int:
-        if mode not in SESSION_MODES:
-            raise PolyglotError(f"session mode must be one of: {', '.join(SESSION_MODES)}")
-        if isinstance(minutes, bool) or not 1 <= minutes <= 1440:
-            raise PolyglotError("session minutes must be between 1 and 1440")
-        if score is not None and (isinstance(score, bool) or not 0 <= score <= 5):
-            raise PolyglotError("session score must be an integer from 0 to 5")
-        cursor = self.connection.execute(
-            """INSERT INTO sessions(profile_id,mode,minutes,notes,score,created_at)
-               VALUES(?,?,?,?,?,?)""",
-            (profile["id"], mode, minutes, notes, score, utc_now()),
-        )
-        self.connection.commit()
-        return int(cursor.lastrowid)
+        self,
+        pillar: str,
+        minutes: int,
+        *,
+        comprehension: float | None = None,
+        oral_confidence: int | None = None,
+        notes: str = "",
+        on_date: date | str | None = None,
+    ) -> dict[str, Any]:
+        if pillar not in PILLARS:
+            raise PolyglotError(f"pillar must be one of {', '.join(PILLARS)}")
+        if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= 720:
+            raise PolyglotError("session minutes must be an integer from 1 to 720")
+        if comprehension is not None and (isinstance(comprehension, bool) or not isinstance(comprehension, (int, float)) or not 0 <= comprehension <= 1):
+            raise PolyglotError("comprehension must be between 0 and 1")
+        if oral_confidence is not None and (isinstance(oral_confidence, bool) or not isinstance(oral_confidence, int) or not 1 <= oral_confidence <= 5):
+            raise PolyglotError("oral confidence must be an integer from 1 to 5")
+        record = {
+            "id": self._next_id("sessions", "session"),
+            "date": _today(on_date).isoformat(),
+            "pillar": pillar,
+            "minutes": minutes,
+            "comprehension": round(float(comprehension), 4) if comprehension is not None else None,
+            "oral_confidence": oral_confidence,
+            "notes": notes.strip(),
+        }
+        self.data["sessions"].append(record)
+        return record
 
-    def session_plan(self, profile: dict[str, Any]) -> list[dict[str, Any]]:
-        total, due = int(profile["daily_minutes"]), self.due_count(profile)
-        beginner = profile["current_level"] in ("A0", "A1", "A2")
-        review_weight = min(0.35, 0.15 + due * 0.005)
-        weights = (
-            [0.40, 0.25, review_weight, 0.10, 0.05]
-            if beginner else [0.30, 0.20, review_weight, 0.25, 0.05]
-        )
-        remainder_weight = 1.0 - sum(weights)
-        weights[0] += remainder_weight * (0.60 if beginner else 0.45)
-        weights[3] += remainder_weight * (0.40 if beginner else 0.55)
-        raw = [total * weight for weight in weights]
-        minutes = [int(value) for value in raw]
-        remainder = total - sum(minutes)
-        order = sorted(range(len(raw)), key=lambda i: raw[i] - minutes[i], reverse=True)
-        for index in order[:remainder]:
-            minutes[index] += 1
-        tasks = [
-            ("listening", "Понятное аудио/видео с опорой на контекст"),
-            ("reading", "Прочитать текст и сохранить 2–5 полезных фраз"),
-            ("review", f"Повторить карточки с учётом контекста ({due} ожидают)"),
-            ("speaking", "Пересказ, shadowing или короткий монолог"),
-            ("reflection", "Отметить, что стало легче и что мешало пониманию"),
-        ]
-        return [
-            {"mode": mode, "minutes": amount, "task": task}
-            for (mode, task), amount in zip(tasks, minutes) if amount > 0
-        ]
-
-    def report(self, profile: dict[str, Any]) -> dict[str, Any]:
-        counts = self.connection.execute(
-            """SELECT COUNT(*) AS total,
-                SUM(CASE WHEN repetitions>0 THEN 1 ELSE 0 END) AS reviewed,
-                SUM(CASE WHEN repetitions>=2 THEN 1 ELSE 0 END) AS consolidated
-               FROM phrases WHERE profile_id=?""",
-            (profile["id"],),
-        ).fetchone()
-        cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
-        sessions = self.connection.execute(
-            """SELECT COALESCE(SUM(minutes),0) AS minutes,COUNT(*) AS count
-               FROM sessions WHERE profile_id=? AND created_at>=?""",
-            (profile["id"], cutoff),
-        ).fetchone()
-        content_count = self.connection.execute(
-            "SELECT COUNT(*) AS count FROM content WHERE profile_id=?", (profile["id"],)
-        ).fetchone()["count"]
+    def daily_plan(self, on_date: date | str | None = None) -> dict[str, Any]:
+        today = _today(on_date)
+        total = int(self.profile["daily_minutes"])
+        due_count = len(self.due_phrases(today))
+        # Largest-remainder allocation guarantees an exact total and at least
+        # one minute for each pillar in the supported 15-minute minimum plan.
+        raw = {key: total * item["weight"] / 100 for key, item in PILLARS.items()}
+        minutes = {key: int(value) for key, value in raw.items()}
+        remaining = total - sum(minutes.values())
+        for key in sorted(raw, key=lambda item: (-(raw[item] - minutes[item]), item))[:remaining]:
+            minutes[key] += 1
+        tasks = []
+        for key, details in PILLARS.items():
+            task = details["task"]
+            if key == "spaced_repetition":
+                task = f"Review {due_count} due phrase card(s); add a personal example for one card."
+            elif key == "audio_visual" and self.profile["tonal_language"]:
+                task += " Keep tone and syllable pronunciation attached to each phrase."
+            elif key == "contextual_reading" and self.profile["romanization_bridge"]:
+                task += " Prefer native script; use transliteration only as a temporary bridge."
+            elif key == "speaking_feedback":
+                task += " Self-rate clarity from 1 to 5 and write down one correction; this is not automated speech scoring."
+            tasks.append({
+                "pillar": key,
+                "label": details["label"],
+                "minutes": minutes[key],
+                "task": task,
+            })
         return {
-            "profile": profile, "content_items": int(content_count),
-            "phrase_cards": int(counts["total"] or 0),
-            "reviewed_cards": int(counts["reviewed"] or 0),
-            "consolidated_cards": int(counts["consolidated"] or 0),
-            "due_cards": self.due_count(profile), "known_terms": len(self._known_terms(profile["id"])),
-            "last_7_days_minutes": int(sessions["minutes"] or 0),
-            "last_7_days_sessions": int(sessions["count"] or 0),
+            "date": today.isoformat(),
+            "target_language": self.profile["target_language"],
+            "level": self.profile["level"],
+            "total_minutes": total,
+            "due_phrase_count": due_count,
+            "comprehension_target": self.profile["comprehension_target"],
+            "tasks": tasks,
         }
 
-    def export_profile(self, profile: dict[str, Any]) -> dict[str, Any]:
-        def rows(table: str) -> list[dict[str, Any]]:
-            return [dict(row) for row in self.connection.execute(
-                f"SELECT * FROM {table} WHERE profile_id=? ORDER BY id", (profile["id"],)
-            )]
+    def status(self, on_date: date | str | None = None) -> dict[str, Any]:
+        total_minutes = sum(int(item["minutes"]) for item in self.data["sessions"])
+        observations = [item["comprehension"] for item in self.data["sessions"] if item["comprehension"] is not None]
+        average = sum(observations) / len(observations) if observations else None
+        hours = total_minutes / 60
+        if total_minutes == 0:
+            phase = "setup"
+        elif hours < 10:
+            phase = "sound_foundation"
+        elif hours < 40:
+            phase = "comprehensible_input"
+        elif hours < 100:
+            phase = "guided_output"
+        elif hours < 300:
+            phase = "authentic_content"
+        else:
+            phase = "automation"
+        today = _today(on_date)
         return {
-            "schema_version": SCHEMA_VERSION, "exported_at": utc_now(),
-            "profile": profile, "content": rows("content"),
-            "phrases": rows("phrases"), "sessions": rows("sessions"),
+            "profile": dict(self.profile),
+            "phase": phase,
+            "study_minutes": total_minutes,
+            "study_hours": round(hours, 2),
+            "phrase_count": len(self.data["phrases"]),
+            "content_count": len(self.data["content"]),
+            "session_count": len(self.data["sessions"]),
+            "due_phrase_count": len(self.due_phrases(today)),
+            "average_session_comprehension": round(average, 4) if average is not None else None,
+            "script_guidance": _script_advice(
+                self.profile["script_family"],
+                bool(self.profile["tonal_language"]),
+            ),
+            "progress_model": "Exposure-hour phases are planning heuristics, not proficiency predictions.",
         }
 
 
-def run_review(
-    store: PolyglotStore, profile: dict[str, Any], limit: int = 10,
-    fixed_rating: int | None = None, input_fn: Callable[[str], str] = input,
-    output_fn: Callable[[str], None] = print,
-) -> int:
-    queue = store.list_phrases(profile, due_only=True, limit=limit)
-    if not queue:
-        output_fn("Карточек к повторению нет. Добавьте фразы из понятного материала.")
-        return 0
-    reviewed = 0
-    for card in queue:
-        output_fn("")
-        output_fn(f"ВСПОМНИ: {card['translation']}")
-        if card["context"]:
-            output_fn(f"Контекст: {card['context']}")
-        if fixed_rating is None:
-            input_fn("Произнесите или запишите ответ, затем нажмите Enter… ")
-        output_fn(f"Ответ: {card['phrase']}")
-        if card["pronunciation"]:
-            output_fn(f"Произношение: {card['pronunciation']}")
-        rating = fixed_rating
-        if rating is None:
-            while True:
-                raw = input_fn("Оценка 0–5 (0 = не вспомнил, 5 = легко): ").strip()
-                try:
-                    parsed = int(raw)
-                    if 0 <= parsed <= 5:
-                        rating = parsed
-                        break
-                except ValueError:
-                    pass
-                output_fn("Введите целое число от 0 до 5.")
-        result = store.record_review(int(card["id"]), int(rating))
-        output_fn(f"Следующее повторение: {result['due_on']} (интервал {result['interval_days']} дн.)")
-        reviewed += 1
-    return reviewed
+def _json_default(value: Any) -> Any:
+    if isinstance(value, Path):
+        return str(value)
+    raise TypeError(f"cannot encode {type(value).__name__}")
 
 
-def _read_content_file(path: Path) -> str:
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeError) as error:
-        raise PolyglotError(f"cannot read content file {path}: {error}") from error
-    return clean_subtitles(text) if path.suffix.casefold() in (".srt", ".vtt") else text
+def _add_store(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--store", type=Path, default=DEFAULT_STORE, help=f"workspace JSON path (default: {DEFAULT_STORE})")
+    parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
 
-def build_parser() -> argparse.ArgumentParser:
+def _emit(payload: Any, as_json: bool, message: str = "") -> None:
+    if as_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2, default=_json_default))
+    elif message:
+        print(message)
+    else:
+        print(json.dumps(payload, ensure_ascii=False, indent=2, default=_json_default))
+
+
+def build_polyglot_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="reaper polyglot",
-        description="Local-first immersion, contextual phrase memory and adaptive planning.",
+        description="Build a local, context-first language immersion workspace.",
     )
-    parser.add_argument("--db", help="SQLite database path (default: ~/.reaper/polyglot.sqlite3)")
-    parser.add_argument("--target", help="target profile when several languages are configured")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    init = commands.add_parser("init", help="create or update a language profile")
-    init.add_argument("language", help="target language, e.g. English, Japanese or Français")
-    init.add_argument("--native", required=True)
-    init.add_argument("--level", default="A0", choices=CEFR_LEVELS)
-    init.add_argument("--goal", default="")
-    init.add_argument("--minutes", type=int, default=45)
-    commands.add_parser("profile", help="list configured language profiles")
+    init = commands.add_parser("init", help="create a target-language learning profile")
+    _add_store(init)
+    init.add_argument("--target-language", required=True)
+    init.add_argument("--code", default="", help="optional ISO language code, e.g. es, ja, zh")
+    init.add_argument("--support-language", default="Russian")
+    init.add_argument("--level", choices=sorted(LEVELS), default="A0")
+    init.add_argument("--goal", default="Everyday conversation")
+    init.add_argument("--daily-minutes", type=int, default=45)
+    init.add_argument("--script", choices=sorted(SCRIPT_CHOICES), default="auto")
+    init.add_argument("--comprehension-target", type=float, default=0.8)
+    init.add_argument("--phonetic-focus", default="")
 
-    content = commands.add_parser("content", help="manage contextual learning material")
-    content_commands = content.add_subparsers(dest="content_command", required=True)
-    add_content = content_commands.add_parser("add", help="import UTF-8 TXT, Markdown, SRT or VTT")
-    add_content.add_argument("file", type=Path)
-    add_content.add_argument("--title", default="")
-    add_content.add_argument("--kind", choices=CONTENT_KINDS, default="text")
-    add_content.add_argument("--level", default="", choices=("",) + CEFR_LEVELS)
-    add_content.add_argument("--translation", default="")
-    add_content.add_argument("--source", default="")
-    add_content.add_argument("--media", default="", help="optional local audio/video path")
-    content_commands.add_parser("list", help="list imported material")
+    configure = commands.add_parser("configure", help="adjust level, goals, input target, or writing bridge")
+    _add_store(configure)
+    configure.add_argument("--level", choices=sorted(LEVELS), default=None)
+    configure.add_argument("--goal", default=None)
+    configure.add_argument("--daily-minutes", type=int, default=None)
+    configure.add_argument("--comprehension-target", type=float, default=None)
+    configure.add_argument("--romanization-bridge", choices=("on", "off"), default=None)
+    configure.add_argument("--phonetic-focus", default=None)
 
-    phrase = commands.add_parser("phrase", help="manage phrase cards")
-    phrase_commands = phrase.add_subparsers(dest="phrase_command", required=True)
-    add_phrase = phrase_commands.add_parser("add", help="add phrase, translation and context")
-    add_phrase.add_argument("phrase")
-    add_phrase.add_argument("--translation", required=True)
-    add_phrase.add_argument("--context", default="")
-    add_phrase.add_argument("--pronunciation", default="")
-    add_phrase.add_argument("--source", default="")
-    add_phrase.add_argument("--content-id", type=int)
-    add_phrase.add_argument("--tag", action="append", default=[])
-    list_phrase = phrase_commands.add_parser("list", help="list phrase cards")
-    list_phrase.add_argument("--due", action="store_true")
-    list_phrase.add_argument("--limit", type=int, default=100)
+    status = commands.add_parser("status", help="show learning progress and script guidance")
+    _add_store(status)
+    status.add_argument("--date", default=None)
 
-    plan = commands.add_parser("plan", help="build the daily adaptive study plan")
-    plan.add_argument("--minutes", type=int, help="temporary override of daily minutes")
-    suggest = commands.add_parser("suggest", help="rank content by estimated comprehensibility")
-    suggest.add_argument("--limit", type=int, default=10)
-    review = commands.add_parser("review", help="run an interactive spaced-repetition session")
-    review.add_argument("--limit", type=int, default=10)
-    review.add_argument("--rating", type=int, help="apply a fixed rating to each due card")
-    session = commands.add_parser("session", help="record a completed practice session")
-    session.add_argument("--minutes", type=int, required=True)
-    session.add_argument("--mode", choices=SESSION_MODES, required=True)
-    session.add_argument("--notes", default="")
-    session.add_argument("--score", type=int, choices=range(0, 6))
-    practice = commands.add_parser("practice", help="record a speaking or writing attempt")
-    practice.add_argument("--mode", choices=("speaking", "writing", "shadowing", "conversation"), default="speaking")
-    practice.add_argument("--minutes", type=int, default=5)
-    practice.add_argument("--score", type=int, choices=range(0, 6))
-    practice.add_argument("--notes", default="")
-    commands.add_parser("report", help="show progress and pending reviews")
-    export = commands.add_parser("export", help="export a profile as JSON")
-    export.add_argument("--output", type=Path)
+    plan = commands.add_parser("plan", help="generate the four-pillar daily routine")
+    _add_store(plan)
+    plan.add_argument("--date", default=None)
+
+    due = commands.add_parser("due", help="list phrase cards due for review")
+    _add_store(due)
+    due.add_argument("--date", default=None)
+
+    phrase = commands.add_parser("add-phrase", help="save a contextual phrase card")
+    _add_store(phrase)
+    phrase.add_argument("--text", required=True)
+    phrase.add_argument("--meaning", required=True)
+    phrase.add_argument("--context", default="")
+    phrase.add_argument("--source", default="")
+    phrase.add_argument("--audio-ref", default="")
+    phrase.add_argument("--pronunciation", default="")
+    phrase.add_argument("--personal-example", default="")
+    phrase.add_argument("--tags", nargs="*", default=[])
+    phrase.add_argument("--frequency-rank", type=int, default=None)
+
+    content = commands.add_parser("add-content", help="store a text/audio item and estimate its comprehensibility")
+    _add_store(content)
+    content.add_argument("--title", required=True)
+    content.add_argument("--text", required=True)
+    content.add_argument("--source", default="")
+    content.add_argument("--audio-ref", default="")
+    content.add_argument("--notes", default="")
+
+    analyze = commands.add_parser("analyze", help="estimate known-vocabulary coverage in a passage")
+    _add_store(analyze)
+    source_group = analyze.add_mutually_exclusive_group(required=True)
+    source_group.add_argument("--text")
+    source_group.add_argument("--file", type=Path)
+
+    review = commands.add_parser("review", help="grade one due phrase card")
+    _add_store(review)
+    review.add_argument("--id", required=True)
+    review.add_argument("--rating", required=True, choices=sorted(RATINGS))
+    review.add_argument("--date", default=None)
+
+    log = commands.add_parser("log", help="record a study session")
+    _add_store(log)
+    log.add_argument("--pillar", required=True, choices=list(PILLARS))
+    log.add_argument("--minutes", type=int, required=True)
+    log.add_argument("--comprehension", type=float, default=None)
+    log.add_argument("--oral-confidence", type=int, default=None)
+    log.add_argument("--notes", default="")
+    log.add_argument("--date", default=None)
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+def polyglot_main(argv: list[str] | None = None) -> int:
+    parser = build_polyglot_parser()
+    args = parser.parse_args(argv)
     try:
-        with PolyglotStore(args.db) as store:
-            if args.command == "init":
-                profile = store.create_profile(
-                    args.language, args.native, args.level, args.goal, args.minutes
-                )
-                print(
-                    f"Профиль настроен: {profile['target_language']} ({profile['current_level']}), "
-                    f"цель: {profile['goal'] or 'не задана'}"
-                )
-                return 0
-            if args.command == "profile":
-                profiles = store.list_profiles()
-                if not profiles:
-                    print("Профилей пока нет. Создайте первый: reaper polyglot init English --native Russian")
-                for profile in profiles:
-                    print(
-                        f"{profile['target_language']} ← {profile['native_language']} | "
-                        f"{profile['current_level']} | {profile['daily_minutes']} мин/день | "
-                        f"{profile['goal'] or 'цель не задана'}"
-                    )
-                return 0
+        if args.command == "init":
+            workspace = PolyglotWorkspace.create(
+                args.store,
+                target_language=args.target_language,
+                language_code=args.code,
+                support_language=args.support_language,
+                level=args.level,
+                goal=args.goal,
+                daily_minutes=args.daily_minutes,
+                script=args.script,
+                comprehension_target=args.comprehension_target,
+                phonetic_focus=args.phonetic_focus,
+            )
+            payload = {"created": True, "store": str(workspace.path), "profile": workspace.profile}
+            _emit(payload, args.json, f"Polyglot workspace created: {workspace.path}")
+            return 0
 
-            profile = store.get_profile(args.target)
-            if args.command == "content":
-                if args.content_command == "add":
-                    body = _read_content_file(args.file)
-                    content_id = store.add_content(
-                        profile, args.title or args.file.stem, body, args.kind,
-                        args.translation, args.source or str(args.file), args.media, args.level,
-                    )
-                    print(f"Материал импортирован: id={content_id}, токенов={len(tokenize(body))}")
-                else:
-                    items = store.list_content(profile)
-                    if not items:
-                        print("Материалов нет. Импортируйте .txt, .md, .srt или .vtt файл.")
-                    for item in items:
-                        print(
-                            f"#{item['id']} [{item['kind']}] {item['title']} | {item['word_count']} токенов | "
-                            f"покрытие ~{item['coverage']:.0%} | {item['level'] or 'уровень не указан'}"
-                        )
-                return 0
-            if args.command == "phrase":
-                if args.phrase_command == "add":
-                    card_id = store.add_phrase(
-                        profile, args.phrase, args.translation, args.context, args.pronunciation,
-                        args.source, args.tag, args.content_id,
-                    )
-                    print(f"Фраза добавлена: id={card_id}; первое повторение назначено на сегодня.")
-                else:
-                    cards = store.list_phrases(profile, args.due, args.limit)
-                    if not cards:
-                        print("Нет карточек к повторению." if args.due else "Карточек пока нет.")
-                    for card in cards:
-                        print(
-                            f"#{card['id']} {card['phrase']} — {card['translation']} | "
-                            f"повторений: {card['repetitions']} | следующее: {card['due_on']}"
-                        )
-                return 0
-            if args.command == "plan":
-                if args.minutes is not None:
-                    if not 5 <= args.minutes <= 240:
-                        raise PolyglotError("plan minutes must be between 5 and 240")
-                    profile = dict(profile)
-                    profile["daily_minutes"] = args.minutes
-                tasks = store.session_plan(profile)
-                print(f"План на день: {profile['target_language']} · {profile['daily_minutes']} минут")
-                for task in tasks:
-                    print(f"  {task['minutes']:>3} мин · {task['mode']:<12} {task['task']}")
-                return 0
-            if args.command == "suggest":
-                items = store.recommend_content(profile, args.limit)
-                if not items:
-                    print("Сначала импортируйте понятный текст, диалог или субтитры.")
-                for item in items:
-                    label = "подходит 70–90%" if item["in_comprehensible_band"] else "вне целевого диапазона"
-                    print(
-                        f"#{item['id']} {item['title']} — ~{item['coverage']:.0%} ({label}); "
-                        f"{item['coverage_note']}"
-                    )
-                return 0
-            if args.command == "review":
-                if args.limit < 1:
-                    raise PolyglotError("review limit must be positive")
-                if args.rating is not None and not 0 <= args.rating <= 5:
-                    raise PolyglotError("review rating must be from 0 to 5")
-                count = run_review(store, profile, args.limit, args.rating)
-                print(f"Повторено карточек: {count}")
-                return 0
-            if args.command == "session":
-                session_id = store.log_session(profile, args.minutes, args.mode, args.notes, args.score)
-                print(f"Сессия сохранена: #{session_id} · {args.minutes} мин · {args.mode}")
-                return 0
-            if args.command == "practice":
-                notes = args.notes or input(
-                    f"Коротко зафиксируйте, что вы сказали/написали на {profile['target_language']}: "
-                ).strip()
-                session_id = store.log_session(profile, args.minutes, args.mode, notes, args.score)
-                print(f"Практика сохранена: #{session_id} · {args.minutes} мин · {args.mode}")
-                return 0
-            if args.command == "report":
-                data = store.report(profile)
-                print(f"Язык: {profile['target_language']} ({profile['current_level']})")
-                print(f"Материалы: {data['content_items']}")
-                print(
-                    f"Карточки: {data['phrase_cards']} · повторялись: {data['reviewed_cards']} · "
-                    f"закреплены (2+ повторения): {data['consolidated_cards']}"
-                )
-                print(f"Ожидают повторения: {data['due_cards']} · известных токенов: {data['known_terms']}")
-                print(
-                    f"За 7 дней: {data['last_7_days_sessions']} сессий · "
-                    f"{data['last_7_days_minutes']} минут практики"
-                )
-                return 0
-            if args.command == "export":
-                payload = json.dumps(store.export_profile(profile), ensure_ascii=False, indent=2)
-                if args.output:
-                    args.output.parent.mkdir(parents=True, exist_ok=True)
-                    args.output.write_text(payload + "\n", encoding="utf-8")
-                    print(f"Экспортировано: {args.output}")
-                else:
-                    print(payload)
-                return 0
-    except (PolyglotError, OSError, sqlite3.Error) as error:
+        workspace = PolyglotWorkspace.load(args.store)
+        if args.command == "configure":
+            payload = workspace.configure(
+                level=args.level,
+                goal=args.goal,
+                daily_minutes=args.daily_minutes,
+                comprehension_target=args.comprehension_target,
+                romanization_bridge=(
+                    None if args.romanization_bridge is None
+                    else args.romanization_bridge == "on"
+                ),
+                phonetic_focus=args.phonetic_focus,
+            )
+            workspace.save()
+            _emit(payload, args.json, "Polyglot profile updated.")
+        elif args.command == "status":
+            payload = workspace.status(args.date)
+            _emit(payload, args.json, f"{payload['profile']['target_language']}: {payload['phase']}; {payload['phrase_count']} phrase(s), {payload['due_phrase_count']} due, {payload['study_minutes']} study minute(s)")
+        elif args.command == "plan":
+            payload = workspace.daily_plan(args.date)
+            _emit(payload, args.json, "\n".join(f"{item['minutes']:>3} min  {item['label']}: {item['task']}" for item in payload["tasks"]) + f"\nTotal: {payload['total_minutes']} min")
+        elif args.command == "due":
+            payload = workspace.due_phrases(args.date)
+            _emit(payload, args.json, "\n".join(f"{item['id']}  {item['text']} — {item['meaning']} (due {item['due_on']})" for item in payload) or "No phrase cards due.")
+        elif args.command == "add-phrase":
+            payload = workspace.add_phrase(
+                args.text, args.meaning, context=args.context, source=args.source,
+                audio_ref=args.audio_ref, pronunciation=args.pronunciation,
+                personal_example=args.personal_example, tags=args.tags,
+                frequency_rank=args.frequency_rank,
+            )
+            workspace.save()
+            _emit(payload, args.json, f"Saved {payload['id']}: {payload['text']} — {payload['meaning']}")
+        elif args.command == "add-content":
+            payload = workspace.add_content(
+                args.title, args.text, source=args.source,
+                audio_ref=args.audio_ref, notes=args.notes,
+            )
+            workspace.save()
+            _emit(payload, args.json, f"Saved {payload['id']}: {payload['title']} ({payload['comprehension_band']}, {payload['comprehension']:.0%} estimated known coverage)")
+        elif args.command == "analyze":
+            text = args.text if args.text is not None else args.file.read_text(encoding="utf-8")
+            payload = workspace.analyze_text(text)
+            _emit(payload, args.json, f"{payload['band']}: {payload['coverage']:.0%} estimated known coverage. {payload['recommendation']}")
+        elif args.command == "review":
+            payload = workspace.review_phrase(args.id, args.rating, on_date=args.date)
+            workspace.save()
+            _emit(payload, args.json, f"{payload['id']} reviewed as {args.rating}; next review: {payload['due_on']}")
+        elif args.command == "log":
+            payload = workspace.log_session(
+                args.pillar, args.minutes, comprehension=args.comprehension,
+                oral_confidence=args.oral_confidence, notes=args.notes, on_date=args.date,
+            )
+            workspace.save()
+            _emit(payload, args.json, f"Logged {payload['minutes']} min in {payload['pillar']}.")
+        else:
+            parser.error("unknown polyglot command")
+        return 0
+    except (PolyglotError, OSError) as error:
         print(f"reaper polyglot: {error}", file=sys.stderr)
         return 1
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

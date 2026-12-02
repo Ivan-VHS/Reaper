@@ -1,130 +1,165 @@
-# Reaper Polyglot Immersion
+# Reaper Polyglot — language immersion workspace
 
 ## Purpose
 
-Polyglot is a local-first learning subsystem inside Reaper. It turns the immersion workflow into persistent, inspectable data rather than a collection of reminders:
+reaper polyglot adds a local-first learning workspace to Reaper. The learning loop is built around understandable input and contextual phrases rather than isolated vocabulary lists:
 
-- separate profiles for any number of target languages, each with a native/explanation language, an approximate CEFR level, a goal and a daily time budget;
-- an offline content library for texts, dialogues, stories, articles and references to audio/video files;
-- phrase cards that preserve translation, context, pronunciation hints, source and tags;
-- due-date scheduling with a compact ease/interval model and a review history;
-- a daily plan that shifts time between input, reading, review and output according to level and due-card pressure;
-- a content queue ranked around the requested 70–90% known-token band;
-- session logging, seven-day progress reporting and JSON export.
+1. Hear and see a short item with transcript, captions, or visual context.
+2. Estimate whether its known-vocabulary coverage is near the learner's chosen 70–90% working range.
+3. Save useful phrases with meaning, scene/context, pronunciation, audio reference, and a personal example.
+4. Revisit those phrases through deterministic spaced repetition.
+5. Retell, record, or discuss the material and log learner-reported confidence and corrections.
 
-This is an executable first implementation, not a claim that a desktop language tutor, speech AI or automatic translator already exists.
+The system can create a profile for any target-language name. Language codes and Unicode script detection provide better defaults for common writing systems; an explicit script setting is available when automatic detection is insufficient.
 
-## Storage and privacy
+## Install and create a workspace
 
-The default SQLite database is:
+The feature ships inside the existing Python package and has no third-party runtime dependency.
 
-- Windows: %USERPROFILE%\.reaper\polyglot.sqlite3
-- Linux/macOS: ~/.reaper/polyglot.sqlite3
-
-Set REAPER_POLYGLOT_HOME to choose another directory, or pass --db PATH after reaper polyglot.
-
-The subsystem performs no network requests, web scraping, telemetry or automatic uploads. Imported content remains in the local database. A media path is stored as a reference; audio/video is not copied or played by the current implementation. Keep copyright and source permissions in mind when importing material.
-
-## Quick start
-
-~~~sh
-# Create a target-language profile
-reaper polyglot init English --native Russian --level A0 \
-  --goal "comfortable everyday conversation" --minutes 45
-
-# Add a transcript, article, dialogue or subtitle file
-reaper polyglot content add ./lesson-one.srt --kind dialogue --level A1 \
-  --media ./lesson-one.mp3 --source "course lesson 1"
-
-# Add useful phrases in context
-reaper polyglot phrase add "Could you say that again?" \
-  --translation "Не могли бы вы повторить?" \
-  --context "A polite request when you did not catch a sentence" \
-  --pronunciation "kəd juː seɪ ðæt əˈɡen" --tag conversation
-
-# See today's balanced routine and available material
-reaper polyglot plan
-reaper polyglot suggest
-reaper polyglot content list
-
-# Review due phrases, then record speaking/writing practice
-reaper polyglot review
-reaper polyglot practice --mode speaking --minutes 8
-reaper polyglot report
-
-# Add another language without replacing the first
-reaper polyglot init 日本語 --native Russian --level A0 --minutes 30
-reaper polyglot --target 日本語 plan
-
-# Back up one profile as portable JSON
-reaper polyglot --target English export --output english-study.json
+~~~bash
+python -m reaper polyglot init \
+  --target-language Spanish \
+  --code es \
+  --support-language Russian \
+  --level A0 \
+  --goal "Everyday conversation" \
+  --daily-minutes 45 \
+  --comprehension-target 0.80
 ~~~
 
-Without --target, commands work when exactly one profile exists. If several languages are configured, select one explicitly.
+By default the workspace is stored at ~/.reaper/polyglot.json. Use --store PATH on any command to choose another file. Initialization refuses to overwrite an existing workspace.
 
-## Daily learning loop
+The --code option accepts an ISO-style language code such as es, ja, zh, ko, ar, hi, th, ru, or uk. Script can be set explicitly with --script latin|cyrillic|arabic|devanagari|han|japanese|hangul|thai|other. With --script auto, the code/name mapping chooses a starting script family.
 
-1. Import a short item that is interesting and mostly understandable. Supported text inputs are UTF-8 .txt, .md, .srt and .vtt; subtitle timestamps and cue numbers are stripped.
-2. Add a small number of reusable phrases, including a translation and the original context. Attach pronunciation hints, source labels and tags where useful.
-3. Run reaper polyglot plan. A0–A2 profiles bias the schedule towards comprehensible listening/reading. B1–C2 profiles reserve more time for output and conversation. Pending reviews increase the review share, within a bounded limit.
-4. Run reaper polyglot review. The native-language meaning is shown first; recall the target phrase aloud or in writing, reveal the answer, then grade recall from 0 to 5.
-5. Record speaking, writing, shadowing or conversation with practice or session. The score is a self-assessment, not an automatic language evaluation.
-6. Use suggest to choose imported material and report to check whether practice is regular.
+## Four-pillar daily plan
 
-The generated plan is an allocation of minutes, not a timer or a guarantee of a particular learning outcome.
+~~~bash
+python -m reaper polyglot plan
+python -m reaper polyglot plan --date 2026-11-20
+~~~
 
-## Comprehensibility estimate
+The requested daily budget is split deterministically between:
 
-A reviewed phrase contributes its tokens to the profile's known-term set. For every imported item the engine calculates the share of body tokens present in that set and flags items between 70% and 90%. This is a transparent heuristic:
+| Pillar | Default share | Practice |
+|---|---:|---|
+| Audio and visual input | 30% | Short audio/video with transcript, captions, or scene context |
+| Contextual reading | 25% | Read a short passage and capture recurring constructions |
+| Contextual retention | 20% | Review due phrase cards and create a personal example |
+| Speaking and feedback | 25% | Retell, monologue, role-play, and record one correction |
 
-- it is not a CEFR classifier, semantic understanding test or proof that the learner understands 80% of a text;
-- context, inflection, polysemy and cognates are not modelled;
-- Chinese/Japanese/Korean text currently receives a rough character-level estimate because morphological segmentation is not bundled;
-- the estimate improves as phrase cards are reviewed, but should be combined with the learner's own comprehension judgement.
+The allocation always sums to the requested daily-minute budget. The supported budget is 15–240 minutes. The daily plan is a suggested routine, not a timer or a claim that Reaper can observe background activity.
 
-No text is silently translated or sent to an external service.
+## Comprehensible-input estimator
 
-## Spaced repetition
+Add a content sample and Reaper stores an estimated known-unit coverage:
 
-New cards are due immediately. The learner assigns a rating:
+~~~bash
+python -m reaper polyglot analyze --text "Hola, ¿qué tal? Me llamo Ana."
+python -m reaper polyglot add-content \
+  --title "First greetings" \
+  --text "Hola, ¿qué tal? Me llamo Ana." \
+  --source "Beginner dialogue" \
+  --audio-ref "media/greetings.mp3"
+~~~
 
-| Rating | Meaning | Scheduling effect |
-|---:|---|---|
-| 0–2 | Failed or very difficult recall | Reset to one day; lower ease; count a lapse |
-| 3 | Recalled with effort | Continue with a conservative interval |
-| 4 | Correct and reasonably easy | Normal interval growth |
-| 5 | Immediate, confident recall | Slightly increase ease and interval growth |
+The estimator compares text units with saved phrase vocabulary. For spaced writing systems it uses lexical tokens; for compact writing systems such as Han, Japanese, Hangul, and Thai it uses a character-coverage approximation and saved phrase matches. It classifies an item as too_hard, comprehensible, or too_easy relative to the chosen target (default 0.80, configurable from 0.70 to 0.90).
 
-The first successful review is scheduled after one day, the next after three days, then the previous interval is multiplied by the card's ease factor. Ease is bounded to avoid runaway intervals. This is a compact, explainable scheduler rather than a claim of a scientifically optimal memory model.
+**This is a vocabulary-coverage heuristic, not a comprehension test.** It cannot reliably infer a learner's understanding, idiom knowledge, grammar knowledge, or cultural interpretation. Use the result to shortlist material, then confirm the fit by listening/reading and summarizing the meaning. Japanese text is detected as Japanese when kana is present alongside Han characters; kanji-only samples can be indistinguishable from Chinese.
 
-## Command reference
+## Contextual phrase cards
 
-| Command | Purpose |
-|---|---|
-| reaper polyglot init LANGUAGE --native LANGUAGE | Create or update a profile |
-| reaper polyglot profile | List configured profiles |
-| reaper polyglot content add FILE | Import transcript or reading material |
-| reaper polyglot content list | List material and estimated coverage |
-| reaper polyglot phrase add PHRASE --translation TEXT | Create a contextual review card |
-| reaper polyglot phrase list --due | Show cards due now |
-| reaper polyglot plan | Generate the daily routine |
-| reaper polyglot suggest | Rank material by estimated comprehension |
-| reaper polyglot review | Run interactive phrase recall |
-| reaper polyglot practice --mode speaking | Record an output practice session |
-| reaper polyglot session --minutes N --mode reading | Record any completed session |
-| reaper polyglot report | Show progress and recent activity |
-| reaper polyglot export --output FILE | Export profile data as JSON |
+~~~bash
+python -m reaper polyglot add-phrase \
+  --text "¿Qué tal?" \
+  --meaning "How are you? / How's it going?" \
+  --context "Casual greeting between friends" \
+  --pronunciation "keh tal" \
+  --personal-example "¿Qué tal estuvo tu día?" \
+  --source "Dialogue 01" \
+  --tags greeting conversation \
+  --frequency-rank 120
+python -m reaper polyglot due
+python -m reaper polyglot review --id phrase-000001 --rating good
+~~~
 
-Use reaper polyglot COMMAND --help for command-specific options. The global --db and --target options go immediately after polyglot.
+Cards retain the original expression, meaning, context, source, optional audio reference, pronunciation note, learner-written example, tags, and optional frequency rank. The rank is user-supplied; Reaper does not claim to ship a universal frequency corpus.
 
-## Current implementation boundaries
+Review ratings are again, hard, good, and easy. Intervals use a simple SM-2-inspired schedule with a bounded ease factor. The date can be injected for reproducible planning/tests using --date YYYY-MM-DD. Reaper does not force a review when a card is not yet due.
 
-The current Python reference implementation supports persistence, import, contextual phrase review, a basic adaptive plan, reporting and export. The following require later adapters or modules and are intentionally not faked:
+## Study log, progress, and profile tuning
 
-- media playback, subtitle/audio synchronisation and waveform/transcript alignment;
-- speech-to-text, pronunciation scoring and text-to-speech;
-- automatic translation, LLM feedback and dialogue simulation;
-- language-specific morphological tokenizers and validated CEFR placement tests;
-- a native C17 implementation and a dedicated Reaper Studio study interface.
+~~~bash
+python -m reaper polyglot log \
+  --pillar audio_visual \
+  --minutes 20 \
+  --comprehension 0.82 \
+  --notes "Understood the main idea on the second listen"
 
-These boundaries keep the subsystem useful offline and prevent false claims about capabilities that are not implemented.
+python -m reaper polyglot log \
+  --pillar speaking_feedback \
+  --minutes 10 \
+  --oral-confidence 3 \
+  --notes "Retold the scene; review past tense"
+
+python -m reaper polyglot status
+python -m reaper polyglot configure \
+  --level A2 \
+  --daily-minutes 50 \
+  --comprehension-target 0.85 \
+  --romanization-bridge off
+~~~
+
+The phase label (setup, sound_foundation, comprehensible_input, guided_output, authentic_content, automation) is based on cumulative logged exposure hours. It is a planning heuristic only; it does not predict CEFR level or guarantee a learning timeline. The profile's level remains learner-controlled.
+
+All commands support --json for structured output. For example:
+
+~~~bash
+python -m reaper polyglot status --json
+python -m reaper polyglot due --json
+~~~
+
+## Python API
+
+The same engine is available to scripts:
+
+~~~python
+from reaper import PolyglotWorkspace
+
+workspace = PolyglotWorkspace.create(
+    "my-spanish.json",
+    target_language="Spanish",
+    language_code="es",
+    support_language="Russian",
+    daily_minutes=45,
+    comprehension_target=0.80,
+)
+
+workspace.add_phrase(
+    "¿Qué tal?",
+    "How's it going?",
+    context="Casual greeting between friends",
+    pronunciation="keh tal",
+    personal_example="¿Qué tal estuvo tu día?",
+)
+estimate = workspace.analyze_text("Hola, ¿qué tal? Me llamo Ana.")
+plan = workspace.daily_plan()
+workspace.save()
+~~~
+
+PolyglotWorkspace.load(path) opens an existing workspace. configure(...), add_content(...), review_phrase(...), log_session(...), due_phrases(...), and status(...) are also exposed. PolyglotError represents invalid profiles or learning operations.
+
+## Script and pronunciation adaptation
+
+The profile can mark Latin, Cyrillic, Arabic, Devanagari, Han, Japanese, Hangul, Thai, or another script family. Guidance is added for script-specific reading risks (for example, kana/kanji pairing, vowelled Arabic examples, Hangul sound changes, and stress marks). Tonal-language profiles default to tone-aware pronunciation notes and daily-plan reminders.
+
+Romanization is treated as a temporary bridge, represented by a profile setting that the learner can turn off as native-script reading improves. Reaper stores pronunciation notes; it does not currently synthesize speech, fetch media, transcribe audio, identify phonemes, score tones, or recognize spoken output.
+
+## Boundaries and future adapters
+
+- Workspace data is a versioned UTF-8 JSON file, written atomically. It remains local; this feature does not upload a learner's notes or recordings.
+- audio_ref is metadata pointing to a user-managed audio asset. Reaper does not resolve or play that file.
+- Speaking practice is planned and logged through self-assessment and correction notes. Automated pronunciation feedback requires a separately configured ASR/pronunciation provider and is not claimed by this implementation.
+- Content recommendations are heuristic and use saved vocabulary. There is no bundled licensed corpus, frequency database, dictionary, translator, or content downloader.
+- The four pillars and exposure-hour phases are configurable planning guidance, not a medical or cognitive assessment and not a promise of fluency.
+
+The module is deliberately kept separate from the .rpr language grammar. It is a first-party Reaper application/library subsystem accessible through the CLI and Python API; no new language keywords or implicit filesystem/network effects are introduced into ordinary Reaper programs.

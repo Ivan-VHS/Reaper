@@ -22,6 +22,7 @@ emit "answer = " ++ text(answer)
 - **Встроенные операции и диагностика:** конвейеры :: , map/filter/fold/reduce, стабильная сортировка по ключу, chunk/take/drop/flatten/unique, UTF-8-операции над строками, явные преобразования, диагностика с координатами и лимиты исполнения.
 - **Метрическая библиотека:** нормы L1/L2/L∞, нормализация, евклидовы/манхэттенские/чебышёвские расстояния, косинусное сходство, угол, проекция и центроид, а также квадратичные формы и неевклидовы модели.
 - **CLI:** --lint, постоянный построчный --repl, структурированный --json и замеры --profile.
+- **Полиглот-погружение:** локальные профили языка, оценка понятности текста по знакомой лексике, контекстные фразы, интервальные повторы, четырёхопорный дневной план и журнал занятий через `reaper polyglot`; см. [руководство](docs/POLYGLOT_IMMERSION.md).
 - **Нативное направление C17:** lexer, expression parser и AST с управлением памятью, проверенный integer Canonical IR, контролируемое свёртывание констант, ограниченный AST-to-IR lowering, начальный CLI и C-тесты.
 - **Self-hosting, этап 0 + частичный этап 1:** `selfhost/lexer.rpr` реализует токенизацию, а `selfhost/parser.rpr` — Pratt-парсер выражений на самом Reaper. Он учитывает реальный оператор потока `::`, приоритеты, правоассоциативное `**`, списки, вызовы функций и индексацию. Оба модуля проверяются bootstrap-assertions, Python unit-тестами и CTest. У lexer пока есть ограничение ASCII-идентификаторов; parser ещё не покрывает объявления, блоки и грамматику операторов и не заменяет эталонный frontend. См. [план bootstrap](docs/SELF_HOSTING_BOOTSTRAP.md).
 - **MOST:** документированный словарь языка и поэтапный контракт реализации.
@@ -44,6 +45,9 @@ python -m reaper examples/flow.rpr
 python -m reaper --check examples/flow.rpr
 python -m reaper --repl
 python -m reaper --json --profile examples/flow.rpr
+python -m reaper polyglot init --target-language Spanish --code es --support-language Russian
+python -m reaper polyglot plan
+python -m reaper polyglot status
 python -m unittest discover -s tests -v
 ```
 
