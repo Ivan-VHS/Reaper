@@ -79,3 +79,34 @@ The reference runtime remains a migration oracle only while required for parity.
 ## 7. Acceptance criteria
 
 The compiler spine is implemented only when one source fixture traverses every declared stage, the verifier rejects invalid IR, the VM consumes only verified modules, and the same conformance corpus compares all supported backends. Self-hosting remains a separate milestone requiring a Reaper-built compiler to rebuild itself with reproducible output.
+
+## 8. Multi-level compiler and language evolution
+
+Reaper is improved as a complete language ecosystem. Semantic Core and conformance are the authority; a frontend, VM, backend or IDE cannot redefine the language independently.
+
+| Level | Responsibility | Advancement gate |
+|---|---|---|
+| L0 — language identity | supported language profile, grammar version, source compatibility and feature status | one normative profile and an explicit compatibility policy |
+| L1 — source frontend | UTF-8/source loading, lexer, parser, AST, spans and diagnostics | malformed-source, span and diagnostic fixtures |
+| L2 — semantic analysis | name resolution, scopes, types, effects, capabilities and module semantics | positive/negative semantic conformance |
+| L3 — canonical IR | typed HIR/MIR and G_core representation, stable IDs and source maps | schema validation and deterministic lowering |
+| L4 — verification and optimization | type/CFG/dominance/effect/resource verification and semantics-preserving passes | verifier rejects invalid graphs; pass preconditions and postconditions are tested |
+| L5 — execution engines | bytecode format, VM, runtime services and bounded execution | shared conformance corpus and deterministic replay |
+| L6 — native backend and ABI | target lowering, DABI64, FFI ownership, relocation and runtime boundary | target-qualified ABI, layout and differential tests |
+| L7 — standard library and packages | modules, exports, dependency resolution, package identity and provenance | lockfile, cycle, integrity and reproducibility tests |
+| L8 — developer experience | CLI, REPL, formatter, LSP, DAP, Studio, diagnostics and docs | end-to-end editor workflows, stable spans and accessible interaction |
+| L9 — bootstrap and ecosystem | self-hosting, Pytyliki native mechanisms and versioned federation | reproducible bootstrap and contract-level integration evidence |
+
+No backend may consume unverified G_core. Optimization may change representation but not observable semantics, errors, ordering or source provenance. A new syntax feature is incomplete until grammar, parser, formatter, diagnostics, IR lowering and conformance fixtures agree.
+
+### Implementation waves
+
+1. Freeze the normative language slice and establish one source-to-diagnostic baseline.
+2. Complete typed lowering and verifier invariants before expanding backend coverage.
+3. Make the bytecode VM the first complete consumer of verified G_core.
+4. Expand native target coverage only through differential conformance and explicit ABI gates.
+5. Complete packages, standard library, editor tooling and reproducible bootstrap in independently reviewable slices.
+
+### Reaper pull-request taxonomy
+
+Use focused families: grammar, frontend, semantics, IR, verifier, optimizer, VM, backend, ABI, stdlib, packages, formatter, LSP/DAP, Studio, conformance or bootstrap. Every compiler PR states the affected stage, semantic invariant, source-map impact, compatibility change and executable fixtures. Do not combine syntax redesign with backend migration unless the same tests prove the complete path.
