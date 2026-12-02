@@ -1,0 +1,58 @@
+import "../stdlib/uncertainty.rpr" as uncertainty
+
+make temperature := uncertainty["interval"](1495.0, 1505.0, "K")
+assert(temperature[0] == "OK", "valid interval must be constructed")
+assert(uncertainty["interval_valid"](temperature[1]), "interval tag and bounds must be valid")
+
+make second_measurement := uncertainty["interval"](1.0, 2.0, "K")
+make total := uncertainty["interval_add"](temperature[1], second_measurement[1])
+assert(total[0] == "OK", "addition with compatible units must succeed")
+assert(total[1][1] == 1496.0, "addition lower bound must be exact")
+assert(total[1][2] == 1507.0, "addition upper bound must be exact")
+
+make difference := uncertainty["interval_subtract"](temperature[1], second_measurement[1])
+assert(difference[1][1] == 1493.0, "subtraction lower bound must use opposite endpoint")
+assert(difference[1][2] == 1504.0, "subtraction upper bound must use opposite endpoint")
+
+make negative_scale := uncertainty["interval_scale"](temperature[1], -2.0)
+assert(negative_scale[1][1] == -3010.0, "negative scale must reverse endpoints")
+assert(negative_scale[1][2] == -2990.0, "negative scale must preserve enclosure")
+
+make overlap := uncertainty["interval"](1500.0, 1510.0, "K")
+make intersection := uncertainty["interval_intersection"](temperature[1], overlap[1])
+assert(intersection[0] == "OK", "overlapping intervals must intersect")
+assert(intersection[1][1] == 1500.0, "intersection lower bound must be max of lower bounds")
+assert(intersection[1][2] == 1505.0, "intersection upper bound must be min of upper bounds")
+
+make width := uncertainty["interval_width"](temperature[1])
+make midpoint := uncertainty["interval_midpoint"](temperature[1])
+make contains := uncertainty["interval_contains"](temperature[1], 1500.0)
+assert(width[1] == 10.0, "interval width must be endpoint difference")
+assert(midpoint[1] == 1500.0, "interval midpoint must be centered")
+assert(contains[1] == true, "interval containment must include interior values")
+
+make product_left := uncertainty["interval"](2.0, 3.0, "m")
+make product_right := uncertainty["interval"](4.0, 5.0, "s")
+make product := uncertainty["interval_multiply"](product_left[1], product_right[1])
+assert(product[1][1] == 8.0, "interval product must use minimum endpoint product")
+assert(product[1][2] == 15.0, "interval product must use maximum endpoint product")
+assert(product[1][3] == "m*s", "composite unit expression must be preserved")
+
+make incompatible := uncertainty["interval"](1.0, 2.0, "Pa")
+make rejected_sum := uncertainty["interval_add"](temperature[1], incompatible[1])
+assert(rejected_sum[0] == "ERR", "addition across different units must be rejected")
+
+make disjoint := uncertainty["interval"](1510.0, 1520.0, "K")
+make rejected_intersection := uncertainty["interval_intersection"](temperature[1], disjoint[1])
+assert(rejected_intersection[0] == "ERR", "disjoint intervals must not produce an invalid interval")
+
+make zero_crossing := uncertainty["interval"](-1.0, 1.0, "s")
+make rejected_division := uncertainty["interval_divide"](temperature[1], zero_crossing[1])
+assert(rejected_division[0] == "ERR", "division by an interval containing zero must fail")
+
+make reversed := uncertainty["interval"](5.0, 4.0, "K")
+assert(reversed[0] == "ERR", "reversed bounds must be rejected")
+make unitless := uncertainty["interval"](0.0, 1.0, "")
+assert(unitless[0] == "ERR", "empty unit label must be rejected")
+
+emit "UNCERTAINTY_INTERVALS:PASS"
