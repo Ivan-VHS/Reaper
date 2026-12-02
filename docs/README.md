@@ -27,6 +27,7 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Architecture](ARCHITECTURE.md)
 - [ДОМ — Reaper Fundamental Framework](DOM_FRAMEWORK.md) — canonical runtime architecture, subsystem ownership, public contracts and DAK integration gates.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
+- [Hardware Evolution Engine](HARDWARE_EVOLUTION_ENGINE.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [Typed Registry v1](TYPED_REGISTRY_V1.md) — allocation-free typed contracts, capability-gated dispatch, schema validation and registry lifecycle.
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)

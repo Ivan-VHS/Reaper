@@ -17,7 +17,7 @@
 | Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding and limited lowering | partial |
 | Typed layouts and target profiles | Reaper-native descriptor model for fixed-width scalars, arrays, struct, union, enum, distinct and opaque data; Windows/Linux/DAK target profiles | partial; declaration syntax, canonical typed IR and native ABI lowering remain incomplete |
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
-| Native system-runtime contract | 20 operations (111–130), effect/adapter/profile authorization, cron/dependency/log/ACPI/firmware/tensor/container/VM/package/target validators | partial C17 contract layer; no privileged operation dispatcher or OS/AI/package execution |
+| Native hardware graph planner | bounded DAG validation, CPU/GPU queue selection, transfer-cost estimates and conservative memory budgets | implemented C17 planning API; no GPU dispatch or device access |
 | LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
 | МОСТ | 54 aliases: 21 executable, 33 reserved | mixed |
 | QCS | separate lexer/parser/JSON AST | validation tool |
@@ -27,4 +27,4 @@
 | Registries | 813 proposals; 666 API contracts; 666 symbolic lexemes | specification, not completion |
 | PLAGUE | Ten-component Reaper registry, default-deny action policy, bounded profile/proposal evaluator, deterministic risk/benefit selection and versioned evidence contracts | Genesis foundation; repository adapters, autonomous patching and sandboxed checks are not delivered |
 
-Python remains the compatibility reference. Native C17 is not yet a full interpreter or general machine-code backend. The MMIO API is a checked adapter contract, not a complete hardware runtime. PLAGUE evaluates proposals but does not discover or modify repositories; repository grants, path matching, source adapters and side-effect enforcement remain unimplemented. The systems-language migration and maturity gates are documented in [HARDWARE_LANGUAGE.md](HARDWARE_LANGUAGE.md).
+Python remains the compatibility reference. Native C17 is not yet a full interpreter or general machine-code backend. The MMIO API is a checked adapter contract, not a complete hardware runtime. The hardware graph planner is an advisory work planner, not a device dispatcher. The systems-language migration and maturity gates are documented in [HARDWARE_LANGUAGE.md](HARDWARE_LANGUAGE.md).
