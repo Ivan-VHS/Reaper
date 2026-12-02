@@ -1,15 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-fail() {
-  printf '[automation-contract] ERROR: %s\n' "$1" >&2
-  exit 1
-}
-
-require_file() {
-  [[ -f "$1" ]] || fail "missing file: $1"
-}
-
+fail() { printf '[automation-contract] ERROR: %s\n' "$1" >&2; exit 1; }
+require_file() { [[ -f "$1" ]] || fail "missing file: $1"; }
 require_token() {
   local token="$1" file="$2" label="$3"
   grep -Fq -- "$token" "$file" || fail "$file is missing $label"
@@ -23,9 +16,7 @@ DEPENDABOT=".github/dependabot.yml"
 BRANCH_SYNC=".github/workflows/update-behind-pr-branches.yml"
 COPILOT=".github/workflows/copilot-auto-review.yml"
 
-for file in "$POLICY" "$MERGE" "$MERGE_WORKFLOW" "$AUTOMATION_WORKFLOW" "$DEPENDABOT" "$BRANCH_SYNC"; do
-  require_file "$file"
-done
+for file in "$POLICY" "$MERGE" "$MERGE_WORKFLOW" "$AUTOMATION_WORKFLOW" "$DEPENDABOT" "$BRANCH_SYNC"; do require_file "$file"; done
 
 jq -e '
   .schema_version == 1 and
@@ -39,21 +30,15 @@ jq -e '
 ' "$POLICY" >/dev/null || fail "OMEGA policy violates schema or merge-safety invariants"
 
 bash -n "$MERGE" || fail "OMEGA merge script has invalid Bash syntax"
-bash -n .github/scripts/validate_automation_contract.sh || fail "automation validator has invalid Bash syntax"
+bash -n .github/scripts/validate_automation_contract.sh || fail "validator has invalid Bash syntax"
 
 for token in \
-  "current_head" \
-  "final_head" \
-  "reviewThreads" \
-  "check-runs" \
-  "/statuses?per_page=100" \
-  "PR_NUMBER_FILTER=" \
-  "draft PRs are never eligible for auto-merge" \
-  "--squash --match-head-commit" \
-  "VERIFIED MERGE" \
-  ".merged // false"; do
+  "current_head" "final_head" "reviewThreads" "check-runs" "/statuses?per_page=100" \
+  "PR_NUMBER_FILTER=" "draft PRs are never eligible for auto-merge" \
+  "--squash --match-head-commit" "VERIFIED MERGE" ".merged // false"; do
   require_token "$token" "$MERGE" "merge guard: $token"
 done
+if grep -Fq -- "--auto --squash" "$MERGE"; then fail "persistent native auto-merge request is forbidden; use verified exact-head merge"; fi
 
 if jq -e '.require_human_approval == true' "$POLICY" >/dev/null; then
   require_token "missing-current-head-human-approval" "$MERGE" "independent human approval enforcement"
@@ -63,12 +48,11 @@ else
   fail "policy has no enforced independent review gate"
 fi
 
-require_token 'cron: "*/5 * * * *"' "$MERGE_WORKFLOW" "five-minute sweep"
-require_token "pull_request_review:" "$MERGE_WORKFLOW" "review-event trigger"
-require_token "pull_request_target:" "$MERGE_WORKFLOW" "trusted-base evaluator trigger"
-require_token "types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]" "$MERGE_WORKFLOW" "PR head-update events"
-require_token "workflow_dispatch:" "$MERGE_WORKFLOW" "manual recovery trigger"
+require_token 'cron: "*/5 * * * *"' "$MERGE_WORKFLOW" "periodic sweep"
+require_token "pull_request:" "$MERGE_WORKFLOW" "read-only PR validation event"
 require_token "if: github.event_name == 'pull_request'" "$MERGE_WORKFLOW" "read-only PR validator gate"
+require_token "pull_request_target:" "$MERGE_WORKFLOW" "trusted-base evaluator event"
+require_token "types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]" "$MERGE_WORKFLOW" "PR head-update events"
 require_token "github.event_name == 'pull_request_target'" "$MERGE_WORKFLOW" "trusted-base evaluator activation"
 require_token "github.event.pull_request.head.repo.full_name == github.repository" "$MERGE_WORKFLOW" "fork-origin write exclusion"
 require_token "ref: main" "$MERGE_WORKFLOW" "trusted base checkout"
@@ -79,18 +63,16 @@ require_token '".github/workflows/**"' "$MERGE_WORKFLOW" "workflow-change covera
 require_token '".github/dependabot.yml"' "$MERGE_WORKFLOW" "Dependabot-change coverage"
 require_token '".github/scripts/validate_automation_contract.sh"' "$MERGE_WORKFLOW" "validator path coverage"
 
-require_token "bash .github/scripts/validate_automation_contract.sh" "$AUTOMATION_WORKFLOW" "daily automation validator execution"
-require_token 'cron: "20 4 * * *"' "$AUTOMATION_WORKFLOW" "daily automation audit"
-require_token "workflow_dispatch:" "$AUTOMATION_WORKFLOW" "manual automation audit"
+require_token "bash .github/scripts/validate_automation_contract.sh" "$AUTOMATION_WORKFLOW" "daily contract execution"
+require_token 'cron: "20 4 * * *"' "$AUTOMATION_WORKFLOW" "daily schedule"
+require_token "workflow_dispatch:" "$AUTOMATION_WORKFLOW" "manual audit trigger"
 
 if [[ -f "$COPILOT" ]]; then
-  require_token "pull_request:" "$COPILOT" "Copilot advisory review trigger"
-  require_token "copilot-code-review" "$COPILOT" "Copilot review API"
+  require_token "copilot-code-review" "$COPILOT" "Copilot advisory request"
   require_token "PR_HEAD_SHA" "$COPILOT" "Copilot exact-head snapshot"
-  require_token "ACTOR_INELIGIBLE" "$COPILOT" "non-fatal Copilot eligibility handling"
+  require_token "ACTOR_INELIGIBLE" "$COPILOT" "non-fatal unavailable Copilot path"
 fi
 
-# Confirm that every required workflow name exists in the repository.
 workflow_count=0
 while IFS= read -r required_name; do
   [[ -n "$required_name" ]] || continue
@@ -99,36 +81,21 @@ while IFS= read -r required_name; do
   for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
     [[ -f "$workflow" ]] || continue
     declared_name="$(sed -n 's/^name:[[:space:]]*//p' "$workflow" | head -n 1 | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")"
-    if [[ "$declared_name" == "$required_name" ]]; then
-      found=true
-      break
-    fi
+    if [[ "$declared_name" == "$required_name" ]]; then found=true; break; fi
   done
   [[ "$found" == true ]] || fail "required workflow is missing or renamed: $required_name"
 done < <(jq -r '.required_workflows[]' "$POLICY")
-[[ "$workflow_count" -gt 0 ]] || fail "no required workflows were checked"
+[[ "$workflow_count" -gt 0 ]] || fail "no required workflows checked"
 
-# The updater is a metadata-only pull_request_target workflow.
 for token in \
-  "pull_request_target:" \
-  'cron: "17 * * * *"' \
-  "workflow_dispatch:" \
-  "contents: write" \
-  "pull-requests: write" \
-  "head.repo.full_name == github.repository" \
-  '"$base_ref" != "main"' \
-  '"$draft" != "false"' \
-  "PR_HEAD_SHA" \
-  "expected_head_sha=\$current_sha" \
-  "compare/main..." \
-  '"$state" == "dirty"'; do
+  "pull_request_target:" 'cron: "17 * * * *"' "workflow_dispatch:" \
+  "contents: write" "pull-requests: write" \
+  "head.repo.full_name == github.repository" '"$base_ref" != "main"' '"$draft" != "false"' \
+  "PR_HEAD_SHA" "expected_head_sha=\$current_sha" "compare/main..." '"$state" == "dirty"'; do
   require_token "$token" "$BRANCH_SYNC" "safe branch-sync guard: $token"
 done
-if grep -Fq "actions/checkout@" "$BRANCH_SYNC"; then
-  fail "branch updater must not checkout or execute untrusted PR source"
-fi
+if grep -Fq "actions/checkout@" "$BRANCH_SYNC"; then fail "branch updater must not checkout or execute untrusted PR source"; fi
 
-# Validate each Dependabot ecosystem entry independently.
 awk '
 function value_of(line, value) {
   value = line
@@ -147,12 +114,9 @@ function finish_entry() {
 BEGIN { entry = 0; entry_count = 0; bad = 0; in_schedule = 0 }
 {
   if ($0 ~ /^  - package-ecosystem:/) {
-    finish_entry()
-    entry = 1
-    entry_count++
+    finish_entry(); entry = 1; entry_count++
     ecosystem = value_of($0)
-    interval = ""; day = ""; time = ""; timezone = ""; limit = ""
-    in_schedule = 0
+    interval = ""; day = ""; time = ""; timezone = ""; limit = ""; in_schedule = 0
     next
   }
   if (!entry) next
@@ -176,4 +140,4 @@ END {
 }
 ' "$DEPENDABOT" || fail "every Dependabot entry must be weekly Wednesday 06:30 Europe/Kyiv with a three-PR cap"
 
-printf '[automation-contract] PASS: %s required workflows; trusted-base event merge; independent review; exact-head checks; safe PR sync; per-entry Dependabot\n' "$workflow_count"
+printf '[automation-contract] PASS: %s required workflows; trusted-base event merge; exact-head checks; review gate; safe PR synchronization; per-entry Dependabot\n' "$workflow_count"
