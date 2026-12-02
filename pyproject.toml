@@ -43,23 +43,14 @@ reaper-noo-tah = "reaper.noo_tah:main"
 reaper-toolchain = "reaper.toolchain_inventory:main"
 reaper-dak-audit = "reaper.dak_bridge:main"
 reaper-oplage-gpu-audit = "reaper.gpu_telemetry:main"
-reaper-ventusample-pack-compare = "reaper.ventusample:main"
+kontexa = "kontexa.server:main"
 [project.gui-scripts]
 reaper-studio = "reaper.desktop:main"
 
 [tool.setuptools]
-packages = ["reaper", "reaper.kora", "reaper.frameworks", "reaper.frameworks.skeleton"]
+packages = ["reaper", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
 [tool.setuptools.package-data]
 "reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json"]
 "reaper.kora" = ["manifest.json"]
-
-# Consistent, low-noise formatting for maintained Python source.
-[tool.ruff]
-line-length = 100
-target-version = "py310"
-
-[tool.ruff.format]
-quote-style = "double"
-indent-style = "space"
-line-ending = "lf"
-docstring-code-format = true
+"reaper.harvest_bundle" = ["chunk-*.b64"]
+"kontexa" = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]
