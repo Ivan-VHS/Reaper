@@ -15,6 +15,9 @@ MAX_PAYLOAD_BYTES = 64 * 1024 * 1024
 class ClifeError(ValueError):
     """Invalid checkpoint, recovery state, or CLife argument."""
 
+# Preserve the historical public spelling used by reaper.__init__ and clients.
+CLifeError = ClifeError
+
 class FaultType(str, Enum):
     STORAGE_IO = "storage_io"
     ARTIFACT_INTEGRITY = "artifact_integrity"
