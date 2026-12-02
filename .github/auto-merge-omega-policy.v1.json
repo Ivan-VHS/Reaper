@@ -17,5 +17,5 @@
     "CodeQL",
     "Quality, Repeatability and Native Contract"
   ],
-  "require_copilot_approval": true
+  "require_copilot_review": true
 }
