@@ -15,6 +15,14 @@ Reaper brings a programming language and a local developer workbench into one ev
 
 The project combines a source language, diagnostics, a reference runtime and familiar developer surfaces. A single workspace can move from writing a program to checking its syntax, exploring its behavior and connecting language tooling.
 
+- Processor Engineering Platform v1: project/target manifests, Typed Registry checks, read-only Pytyliki CPU/ISA evidence and the current scalar-C17 host AOT workbench slice. Target-specific code generation and privileged processor operations are not claimed.
+- Processor Fabric import v1: local-only Pytyliki evidence import with digest/generation/byte-span checks and a Reaper-verified typed SemanticGraph sidecar. This does not emit legacy stack VM bytecode or perform hardware effects.
+- Processor backends v1: five independently tested bounded C17 prototypes — a structured RV32I encoder, flat-image linker, subset emulator, combinational SystemVerilog emitter and Boolean equivalence checker. They are not full target-qualified toolchains.
+- Reaper source language, lexer/parser, reference runtime and diagnostics.
+- CLI, REPL, Windows Studio foundation, LSP and DAP services.
+- Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
+- NOO TAH delegates JavaScript execution to the official Node.js runtime.
+- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
 
 See [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Processor Intelligence](docs/PROCESSOR_INTELLIGENCE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
