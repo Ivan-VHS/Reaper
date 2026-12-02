@@ -27,7 +27,8 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
 - [Foundational frameworks 6–10](FOUNDATIONAL_FRAMEWORKS_6_10.md) — Basis, Base, Foundation, Skeleton and Backbone contracts.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
-- [Seadlow bit-parallel execution](SEADLOW.md)
+- [Processor Kernel v1](PROCESSOR_KERNEL_V1.md) — Reaper-native lifecycle, cooperative scheduling, event replay, action pulse, target profiles, graph compaction and structured kernel tables.
+- [Typed Registry v1](TYPED_REGISTRY.md) — Reaper-native type, layout, platform, ABI, effect and capability contracts.
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [Typed Registry v1](TYPED_REGISTRY_V1.md) — allocation-free typed contracts, capability-gated dispatch, schema validation and registry lifecycle.
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)

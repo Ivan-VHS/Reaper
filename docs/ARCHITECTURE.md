@@ -6,8 +6,8 @@
 | Reaper self-hosting frontend | Reaper-written tokenization, expression parsing, semantic checks and expression IR/bytecode lowering | partial bootstrap; reference-hosted |
 | Lexer | deterministic tokens and source spans |
 | Python parser/runtime | reference semantics, scopes, values, quotas |
-| Native C17 | token stream, expression AST, checked IR, limited lowering |
-| Reaper self-hosted modules | scalar-field relaxation and deterministic stack-plan synthesis on the reference runtime |
+| Native C17 | token stream, expression AST, checked IR, limited lowering, read-only aggregate snapshot audit |
+| Reaper Processor Kernel v1 | lifecycle/state control, bounded deterministic task scheduling, event replay, pulse counters, target contracts, DAG and table snapshots |
 | MOST | exact keyword canonicalization before the same parser |
 | QCS | independent hardware-domain syntax validation |
 | MAZA live foundations | explicit local .rpr namespaces, bounded fingerprint refresh, last-known-good retention and foreground supervision | Python reference runtime and VM; native C17 AOT unsupported |

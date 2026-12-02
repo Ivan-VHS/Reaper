@@ -29,12 +29,13 @@
 - Reaper source language, lexer/parser, reference runtime and diagnostics.
 - MAZA live local `.rpr` foundation federation in the reference runtime and VM; native AOT support is not yet available.
 - CLI, REPL, Windows Studio foundation, LSP and DAP services.
-- Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime. The native core now includes a shared typed HIR/MIR/LIR contract for bounded scalar and aesthetic nodes, an expression-AST-to-HIR frontend (i64/f64/text/bool and same-type numeric arithmetic), plus deterministic C17 instruction-table emission; full language/backend parity remains incomplete.
+- Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
+- Reaper-native Processor Kernel v1 control-plane sources for lifecycle, bounded cooperative scheduling, deterministic replay, action pulse, target profiles and structured exports; native SMP and privileged hardware execution remain incomplete.
 - NOO TAH delegates JavaScript execution to the official Node.js runtime.
 - Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
 - Rivet's Reaper-native framework and multitool planner; the first increment validates composition plans but does not yet generate project files or packages.
 
-See [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Rivet assembly](docs/RIVET_ASSEMBLY_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
+See [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Processor Kernel v1](docs/PROCESSOR_KERNEL_V1.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
 ## Quick start
 

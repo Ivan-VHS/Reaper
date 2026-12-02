@@ -17,7 +17,8 @@
 | Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding, limited lowering and Seadlow's bounded 64-bit bitset transforms | partial |
 | Seadlow bitset reduction | AND/OR/XOR/NOT, exact-width tails, 256-word tiling and fused transform/popcount | experimental C17 host API; no .rpr bulk builtin, SIMD or offload |
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
-| Native hardware graph planner | bounded DAG validation, CPU/GPU queue selection, transfer-cost estimates and conservative memory budgets | implemented C17 planning API; no GPU dispatch or device access |
+| Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime model, no native SMP scheduler or privileged CPU execution |
+| Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime example, no native SMP scheduler or privileged CPU execution |
 | LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
 | МОСТ | 54 aliases: 21 executable, 33 reserved | mixed |
 | QCS | separate lexer/parser/JSON AST | validation tool |
@@ -25,4 +26,6 @@
 | Pytyliki | optional C ABI metric calls | explicit trusted path |
 | Framework programme | 330 independent Reaper `.rpr` modules across 66 domains; 325 indexed module contracts with positive/negative fixtures | source-complete on `feat/frameworks-skeleton-batch-01`; exact-head CI pending |\n| Registries | 813 proposals; 666 API contracts; 666 symbolic lexemes | specification, not completion |
 
-The framework programme is a separate set of Reaper-language source modules; its validators and algorithms do not imply native compiler parity, a privileged runtime, real service orchestration, driver installation or physical hardware access. The feature branch remains under CI and review until the exact head passes.\n\nPython remains the compatibility reference. Native C17 is not yet a full interpreter or general machine-code backend. The MMIO API is a checked adapter contract, not a complete hardware runtime. The systems-language migration and maturity gates are documented in [HARDWARE_LANGUAGE.md](HARDWARE_LANGUAGE.md).
+Processor Kernel v1 implementation details and the runnable Reaper example are documented in [PROCESSOR_KERNEL_V1.md](PROCESSOR_KERNEL_V1.md). The model is intentionally distinct from a native SMP scheduler or privileged hardware runtime.
+
+Python remains the compatibility reference. Native C17 is not yet a full interpreter or general machine-code backend. The MMIO API is a checked adapter contract, not a complete hardware runtime. The systems-language migration and maturity gates are documented in [HARDWARE_LANGUAGE.md](HARDWARE_LANGUAGE.md).

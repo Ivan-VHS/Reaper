@@ -25,12 +25,13 @@
 
 - Reaper 源语言、词法/语法分析器、参考运行时和诊断。
 - CLI、REPL、Windows Studio 基础、LSP 与 DAP 服务。
-- 实验性 C17 原生实现；当前尚未与参考运行时功能对等。原生核心现在包含一个面向有限标量和美学节点的共享类型化 HIR/MIR/LIR 契约、从表达式 AST 到 HIR 的有限前端（i64、f64、文本、布尔值及不混合数值类型的算术），以及确定性的 C17 指令表生成；完整语言与后端功能对等仍未完成。
+- 实验性 C17 原生实现；当前尚未与参考运行时功能对等。
+- Reaper-native Processor Kernel v1：状态机、受限协作式调度、确定性 replay、action pulse、CPU 目标配置和结构化导出；原生 SMP 与特权硬件执行尚未实现。
 - NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时。
 - Jora 项目脚手架和能力组合；目录中的应用包仍是规范，不是可安装的编辑器。
 - PLAGUE 1.0.0 基础：Reaper 原生的十组件注册表、默认拒绝的操作策略、受限提案评估、确定性的风险/收益排序、版本化契约和 CI 冒烟测试。目前尚不能自主修改仓库。
 
-文档：[功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Jora 工厂](docs/JORA_APPLICATION_FACTORY.md) · [PLAGUE](docs/PLAGUE.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md)。
+文档：[功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Processor Kernel v1](docs/PROCESSOR_KERNEL_V1.md) · [Jora 工厂](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md)。
 
 ## 快速开始
 

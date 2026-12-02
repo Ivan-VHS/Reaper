@@ -36,12 +36,13 @@
 
 - Исходный язык Reaper, lexer/parser, эталонная среда и диагностика.
 - CLI, REPL, основа Windows Studio, службы LSP и DAP.
-- Экспериментальная реализация на C17; она пока не равна по возможностям эталонной среде. В нативном ядре появился общий типизированный HIR/MIR/LIR-контракт, frontend из expression AST в HIR для ограниченного поднабора (i64, f64, text, bool и арифметика без смешения числовых типов), а также детерминированная генерация C17-таблицы инструкций; полный паритет языка и backend ещё не достигнут.
+- Экспериментальная реализация на C17; она пока не равна по возможностям эталонной среде.
+- Reaper-native Processor Kernel v1: автомат состояний, ограниченный кооперативный scheduler, детерминированный replay, action pulse, профили CPU и структурированный экспорт; нативный SMP и привилегированное исполнение на железе ещё не реализованы.
 - NOO TAH передаёт выполнение JavaScript официальному Node.js.
 - Генерация каркасов Jora и композиция возможностей; пакеты каталога пока являются спецификациями, а не устанавливаемыми редакторами.
 - Фундамент PLAGUE 1.0.0: реестр из десяти компонентов на Reaper, политика действий с запретом по умолчанию, ограниченная оценка предложений, детерминированный выбор по риску и выгоде, версионированные контракты и CI smoke-тесты. Он пока не изменяет репозитории автономно.
 
-Документы: [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [PLAGUE](docs/PLAGUE.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документы: [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Processor Kernel v1](docs/PROCESSOR_KERNEL_V1.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 ## Архитектура и поток выполнения
 
