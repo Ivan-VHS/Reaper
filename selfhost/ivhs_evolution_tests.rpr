@@ -1,0 +1,102 @@
+# Reaper-native conformance tests for the IVHS self-evolving agent ecosystem.
+import "ivhs_agent_registry.rpr" as agents
+import "ivhs_task_router.rpr" as router
+import "ivhs_evolution_core.rpr" as evolution
+
+# 1. Registry identity, profile shape and handoff integrity.
+make catalog := agents["agent_catalog"]()
+assert(size(catalog) == 30, "the canonical registry must contain 30 profiles")
+assert(agents["agent_registry_validate"](catalog)[0] == "OK", "canonical registry validation failed")
+assert(agents["agent_get"](catalog, 1)[1][1] == "reaper-language", "Reaper profile identity mismatch")
+assert(agents["agent_get_by_slug"](catalog, "oplague-configuration")[1][4] == "oplague", "OPlague profile identity mismatch")
+assert(agents["agent_get"](catalog, 31)[0] == "ERR", "unknown profile ID was accepted")
+assert(not agents["agent_record_valid"]([1, "broken"],), "malformed profile record was accepted")
+
+# 2. Deterministic profile routing, unique role IDs and governance closure.
+make request := ["ivhs.task-request.v1", "task-demo-001", "reaper", ["performance", "edge_cases", "cross_repo", "context"]]
+assert(router["route_request_valid"](request), "valid task request rejected")
+make routed := router["route_resolve"](request)
+assert(routed[0] == "OK", "valid Reaper task did not route")
+assert(routed[1][0] == "ivhs.route.v1", "route schema mismatch")
+assert(routed[1][1] == "task-demo-001", "route task identity mismatch")
+assert(routed[1][3][0] == 16 and routed[1][3][1] == 2 and routed[1][3][2] == 10 and routed[1][3][3] == 27, "universal profile order mismatch")
+assert(agents["agent_contains_id"](routed[1][3], 1), "Reaper specialist not selected")
+assert(agents["agent_contains_id"](routed[1][3], 21), "interface specialist not selected")
+assert(agents["agent_contains_id"](routed[1][3], 23), "performance specialist not selected")
+assert(agents["agent_contains_id"](routed[1][3], 14), "edge-case specialist not selected")
+assert(agents["agent_contains_id"](routed[1][3], 15), "cross-repository integrator not selected")
+assert(agents["agent_contains_id"](routed[1][3], 30), "evolution governor not selected")
+assert(router["route_validate"](routed[1])[0] == "OK", "resolved route failed validation")
+assert(not router["route_request_valid"](["ivhs.task-request.v1", "bad-domain", "unknown", []]), "unknown task domain was accepted")
+assert(not router["route_request_valid"](["ivhs.task-request.v1", "bad-flag", "reaper", ["magic"]]), "unknown routing flag was accepted")
+assert(router["route_validate"](["ivhs.route.v1", "bad", "reaper", [16, 2, 10, 27, 27, 30]])[0] == "ERR", "duplicate routed profile was accepted")
+
+# 3. Evidence ledger: provenance, class and append-only identity.
+make empty_evidence := evolution["evidence_ledger_empty"]()
+make fact := ["EV-001", "FACT", "Reaper grammar", "The supported grammar is defined by the Semantic Core and grammar profile.", "docs/REAPER_SEMANTIC_CORE_V1.md", "Repository source inspection", []]
+make evidence_one := evolution["evidence_append"](empty_evidence, fact)
+assert(evidence_one[0] == "OK", "valid evidence record rejected")
+make evidence_ledger := evidence_one[1]
+assert(evolution["evidence_ledger_valid"](evidence_ledger), "evidence ledger did not validate")
+assert(evolution["evidence_get"](evidence_ledger, "EV-001")[0] == "OK", "evidence lookup failed")
+assert(evolution["evidence_append"](evidence_ledger, fact)[0] == "ERR", "duplicate evidence ID accepted")
+assert(evolution["evidence_append"](evidence_ledger, ["EV-002", "UNKNOWN", "x", "y", "source", "method", []])[0] == "ERR", "unknown evidence class accepted")
+assert(evolution["evidence_append"](evidence_ledger, ["EV-003", "MEASUREMENT", "latency", "value captured", "trace-1", "", []])[0] == "ERR", "measurement without method accepted")
+
+# 4. Improvement ledger: evidence required, append order and controlled status transitions.
+make empty_improvements := evolution["improvement_ledger_empty"]()
+make improvement := ["IMP-001", ["EV-001"], ["selfhost/ivhs_task_router.rpr"], "Add deterministic profile routing with explicit universal roles.", "Run Reaper-native registry, routing and negative validation fixtures.", "Rollback the feature branch if existing semantic-core or compiler conformance regresses.", "IDENTIFIED", []]
+make improvement_added := evolution["improvement_append"](empty_improvements, evidence_ledger, improvement)
+assert(improvement_added[0] == "OK", "valid improvement proposal rejected")
+make improvement_ledger := improvement_added[1]
+assert(evolution["improvement_append"](improvement_ledger, evidence_ledger, improvement)[0] == "ERR", "duplicate improvement ID accepted")
+assert(evolution["improvement_transition"](improvement_ledger, evidence_ledger, "IMP-001", "VERIFIED")[0] == "ERR", "illegal status skip was accepted")
+make specified := evolution["improvement_transition"](improvement_ledger, evidence_ledger, "IMP-001", "SPECIFIED")
+assert(specified[0] == "OK", "IDENTIFIED to SPECIFIED transition rejected")
+make implemented := evolution["improvement_transition"](specified[1], evidence_ledger, "IMP-001", "IMPLEMENTED")
+assert(implemented[0] == "OK", "SPECIFIED to IMPLEMENTED transition rejected")
+make tested := evolution["improvement_transition"](implemented[1], evidence_ledger, "IMP-001", "TESTED")
+assert(tested[0] == "OK", "IMPLEMENTED to TESTED transition rejected")
+make verified := evolution["improvement_transition"](tested[1], evidence_ledger, "IMP-001", "VERIFIED")
+assert(verified[0] == "OK", "TESTED to VERIFIED transition rejected")
+assert(evolution["improvement_all_terminal"](["IMP-001"], verified[1], evidence_ledger), "verified improvement is not terminal")
+assert(evolution["improvement_transition"](verified[1], evidence_ledger, "IMP-001", "IMPLEMENTED")[0] == "ERR", "terminal improvement state was reopened")
+
+# 5. Task lifecycle: explicit route, observations, review, verification and completion.
+make task_new := evolution["task_state_new"]("task-demo-001")
+assert(task_new[0] == "OK", "valid task state could not be created")
+make task_contract := evolution["task_advance"](task_new[1], empty_improvements, empty_evidence)
+assert(task_contract[0] == "OK" and task_contract[1][2] == "CONTRACT", "INTENT to CONTRACT transition failed")
+make task_routed := evolution["task_bind_route"](task_contract[1], routed[1])
+assert(task_routed[0] == "OK", "task route binding failed")
+make task_execution := evolution["task_advance"](task_routed[1], empty_improvements, empty_evidence)
+assert(task_execution[0] == "OK" and task_execution[1][2] == "EXECUTION", "CONTRACT to EXECUTION transition failed")
+make task_blocked := evolution["task_add_blocker"](task_execution[1], "awaiting fixture verification")
+assert(task_blocked[0] == "OK", "blocker insertion failed")
+make task_unblocked := evolution["task_resolve_blocker"](task_blocked[1], "awaiting fixture verification")
+assert(task_unblocked[0] == "OK" and size(task_unblocked[1][7]) == 0, "blocker resolution failed")
+make task_observation := evolution["task_advance"](task_unblocked[1], empty_improvements, empty_evidence)
+assert(task_observation[0] == "OK" and task_observation[1][2] == "OBSERVATION", "EXECUTION to OBSERVATION transition failed")
+make task_evidence := evolution["task_attach_evidence"](task_observation[1], "EV-001", evidence_ledger)
+assert(task_evidence[0] == "OK", "task evidence attachment failed")
+make task_diagnosis := evolution["task_advance"](task_evidence[1], empty_improvements, evidence_ledger)
+assert(task_diagnosis[0] == "OK" and task_diagnosis[1][2] == "DIAGNOSIS", "OBSERVATION to DIAGNOSIS transition failed")
+make task_reviewed := evolution["task_mark_evolution_reviewed"](task_diagnosis[1])
+assert(task_reviewed[0] == "OK", "evolution review decision could not be recorded")
+make task_improvement_phase := evolution["task_advance"](task_reviewed[1], empty_improvements, evidence_ledger)
+assert(task_improvement_phase[0] == "OK" and task_improvement_phase[1][2] == "IMPROVEMENT", "DIAGNOSIS to IMPROVEMENT transition failed")
+make task_with_improvement := evolution["task_attach_improvement"](task_improvement_phase[1], "IMP-001", verified[1], evidence_ledger)
+assert(task_with_improvement[0] == "OK", "task improvement attachment failed")
+make task_verification := evolution["task_advance"](task_with_improvement[1], verified[1], evidence_ledger)
+assert(task_verification[0] == "OK" and task_verification[1][2] == "VERIFICATION", "IMPROVEMENT to VERIFICATION transition failed")
+make task_integration := evolution["task_advance"](task_verification[1], verified[1], evidence_ledger)
+assert(task_integration[0] == "OK" and task_integration[1][2] == "INTEGRATION", "VERIFICATION to INTEGRATION transition failed")
+make task_with_result := evolution["task_set_result"](task_integration[1], "result:task-demo-001")
+assert(task_with_result[0] == "OK", "result reference binding failed")
+make task_complete := evolution["task_advance"](task_with_result[1], verified[1], evidence_ledger)
+assert(task_complete[0] == "OK" and task_complete[1][2] == "COMPLETE", "INTEGRATION to COMPLETE transition failed")
+assert(evolution["task_advance"](task_complete[1], verified[1], evidence_ledger)[0] == "ERR", "completed task accepted another transition")
+assert(evolution["task_state_new"]("")[0] == "ERR", "empty task identity was accepted")
+assert(evolution["task_state_valid"](task_complete[1]), "completed task state failed validation")
+
+emit "IVHS_SELF_EVOLUTION_V1:PASS"
