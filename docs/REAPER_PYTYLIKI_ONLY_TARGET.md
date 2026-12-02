@@ -7,10 +7,6 @@
 
 The full source-to-runtime language specification is [Reaper Language Complete Specification v1](REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md). It is the consolidated architecture and migration reference; the existing Semantic Core v1, grammar profile and conformance corpus remain normative for the currently implemented source-language slice. This migration target does not upgrade any partial component to implemented status.
 
-## Stream processing extension
-
-The proposed ten-stage stream-processing profile is specified in [Reaper Stream Processing v1](REAPER_STREAM_PROCESSING_V1.md). Reaper owns its syntax, typed flow graph, stage semantics and conformance fixtures. Pytyliki may provide only bounded native primitives through a separately versioned contract; it does not parse `.rpr` or establish language semantics. The companion [Pytyliki native primitive target](https://github.com/Ivan-VHS/Pytyliki/blob/main/docs/REAPER_STREAM_NATIVE_PRIMITIVES_V1.md) remains `specified`, not shipped. Existing `pytyliki.c-abi.v1` and DABI64 boundaries are unchanged.
-
 ## Canonical ownership
 
 Reaper is the sole source language for application and domain behavior: typed business logic, policies, orchestration, compiler semantics, modules, effects, deterministic workflows, contracts, and user-space service decisions.
