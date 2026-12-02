@@ -1,5 +1,5 @@
 HARW/1
-@1 schema - - cpu-schema - - 1 52 cb6844f1
-{name: "cpu.sample", version: 1, fields: {cpu: f64}}
+@1 schema - - cpu-schema - - 1 54 98ca4899
+{name: "cpu.sample", version: 1, fields: {cpu: "f64"}}
 @2 event 1796212800000000000 system.cpu sample-1 - cpu-schema 1 11 7ad3ccb7
 {cpu: 0.42}
