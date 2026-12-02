@@ -577,7 +577,7 @@ static int time_valid(const char *text, size_t length)
     const unsigned hour = two_digits(text, 11u);
     const unsigned minute = two_digits(text, 14u);
     const unsigned second = two_digits(text, 17u);
-    if (month == 0u || month > 12u || hour > 23u ||
+    if (year == 0u || month == 0u || month > 12u || hour > 23u ||
         minute > 59u || second > 60u) return 0;
 
     unsigned maximum_day = month_days[month - 1u];
