@@ -795,6 +795,132 @@
         "counterexample-report",
         "unknown-outside-bound"
       ]
+    },
+    {
+      "id": "RUPTURE-LEX-001",
+      "name": "Rupture profile-local symbolic lexer",
+      "area": "syntax",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "compound-prefix-maximal-munch",
+        "unknown-symbol-negative",
+        "utf8-byte-codepoint-span",
+        "crlf-source-map"
+      ]
+    },
+    {
+      "id": "RUPTURE-PARSE-001",
+      "name": "Rupture lossless parser and CST",
+      "area": "syntax",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "parser-positive",
+        "parser-negative",
+        "token-order-roundtrip",
+        "bounded-recovery"
+      ]
+    },
+    {
+      "id": "RUPTURE-AST-001",
+      "name": "Rupture canonical symbolic AST producer",
+      "area": "compiler",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "ast-schema-validation",
+        "stable-node-ids",
+        "source-provenance",
+        "deterministic-serialization"
+      ]
+    },
+    {
+      "id": "RUPTURE-MATH-001",
+      "name": "Versioned mathematical descriptor registry",
+      "area": "registry",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "known-namespace",
+        "unknown-symbol-negative",
+        "descriptor-maturity-gate"
+      ]
+    },
+    {
+      "id": "RUPTURE-GEO-001",
+      "name": "Typed geometric spaces and transforms",
+      "area": "geometry",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "dimension-check",
+        "unit-check",
+        "finite-coordinate",
+        "metric-validity"
+      ]
+    },
+    {
+      "id": "RUPTURE-OP-001",
+      "name": "Typed operation family registry",
+      "area": "registry",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "signature-check",
+        "effect-denial",
+        "unknown-operation-negative"
+      ]
+    },
+    {
+      "id": "RUPTURE-ACT-001",
+      "name": "Ordered typed action-chain composer",
+      "area": "compiler",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "action-order",
+        "adjacent-type-continuity",
+        "resource-budget",
+        "cancellation"
+      ]
+    },
+    {
+      "id": "RUPTURE-ASM-001",
+      "name": "Deterministic symbolic assembly manifests",
+      "area": "assembly",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "manifest-schema",
+        "dependency-closure",
+        "cycle-negative",
+        "canonical-digest"
+      ]
+    },
+    {
+      "id": "RUPTURE-LOW-001",
+      "name": "Rupture verified lowering adapter",
+      "area": "compiler",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "typed-ir-verification",
+        "source-map-preservation",
+        "unsupported-backend-rejection"
+      ]
+    },
+    {
+      "id": "RUPTURE-CONF-001",
+      "name": "Deterministic Rupture conformance generator",
+      "area": "testing",
+      "status": "specified",
+      "depends_on": [],
+      "acceptance": [
+        "stable-case-id",
+        "seed-reproducibility",
+        "positive-negative-boundary-coverage"
+      ]
     }
   ],
   "profile": "МОСТ — exact Russian keyword aliases; no separate parser, semantics, runtime or backend"

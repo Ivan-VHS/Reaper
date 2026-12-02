@@ -48,6 +48,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Полная спецификация языка Reaper v1](REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) — язык от исходного текста до runtime/backend, типы, эффекты, память, IR, безопасность, тестирование и межрепозиторные границы.
 - [HARW v1](HARW_V1.md) — Reaper-native JSON-complete typed value and append-only event stream format, framing, CRC32C, schema/dictionary epochs, graph links, indexes, checkpoints and migration gates.
 - [Reaper Stream Processing v1](REAPER_STREAM_PROCESSING_V1.md) — proposed `|>`/`stage`/`let`/`->` profile, ten typed stages, symbolic descriptor registry and Lyapunov/projection contracts; not part of Semantic Core v1 yet.
+- [Rupture Symbolic Backend v1](REAPER_RUPTURE_BACKEND_V1.md) — isolated symbolic frontend, lossless token/source contract, mathematical and operation registries, typed action composition, manifests and verified-lowering gates; parser admission remains specified.
 - [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative language behavior, implementation authority, Typed AST / IR boundaries and conformance gates.
 - [Reaper .rpr Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — exact EBNF and lexer profile for currently accepted source syntax.
 - [Repository OS Integration v1](REAPER_REPOSITORY_OS_V1.md) — canonical engineering/package ontology, evidence contracts, KnowledgeIR, PlanIR, lifecycle policy and gated auto-promotion.

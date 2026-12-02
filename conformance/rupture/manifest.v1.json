@@ -1,0 +1,169 @@
+{
+  "schema": "reaper.rupture-conformance.v1",
+  "profile_id": "reaper-rupture",
+  "contract": "reaper.rupture.v1",
+  "suite_version": "0.1.0",
+  "status": "specified",
+  "description": "Deterministic conformance acceptance plan; these are requirements, not passing tests until an admitted frontend consumes them.",
+  "source_fixture": "fixtures/symbolic-core.rrpt",
+  "generator": {
+    "schema": "reaper.rupture-case-generator.v1",
+    "status": "specified",
+    "case_id": "sha256(profile+suite+generator+seed+canonical-case)",
+    "default_seed": "reaper-rupture-v1",
+    "deterministic": true,
+    "limits": {
+      "max_generated_cases": 100000,
+      "max_source_bytes": 16777216,
+      "max_tokens_per_case": 1000000,
+      "max_shrink_steps": 256
+    }
+  },
+  "groups": [
+    {
+      "id": "lexer-prefix-maximal-munch",
+      "stage": "lexer",
+      "required_cases": [
+        "::: vs ::",
+        "-> vs -",
+        "=> vs =",
+        "~> vs ~",
+        "compound prefix vs single punctuation"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "lexer-utf8-source-map",
+      "stage": "lexer",
+      "required_cases": [
+        "UTF-8 multibyte payload",
+        "CRLF/LF/CR",
+        "byte/codepoint round-trip",
+        "EOF zero-width span"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "identifier-and-number-types",
+      "stage": "lexer-resolver",
+      "required_cases": [
+        "qualified identifiers",
+        "hyphen outside productions rejected",
+        "core numeric types",
+        "q9/f166/i888 candidates",
+        "width digit overflow",
+        "width bit ceiling"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "parser-order-and-recovery",
+      "stage": "parser",
+      "required_cases": [
+        "unequal frame lengths",
+        "nested delimiters",
+        "ordered action chain",
+        "ambiguous relation rejected",
+        "truncated prefix"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "canonical-ast",
+      "stage": "ast",
+      "required_cases": [
+        "stable node IDs",
+        "token ranges",
+        "byte/codepoint spans",
+        "deterministic serialization",
+        "duplicate node ID"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "mathematical-registry",
+      "stage": "resolver",
+      "required_cases": [
+        "known namespace/symbol",
+        "unknown namespace",
+        "unknown symbol",
+        "descriptor is not executable"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "geometric-contracts",
+      "stage": "geometry",
+      "required_cases": [
+        "dimension mismatch",
+        "non-finite coordinate",
+        "unit mismatch",
+        "invalid metric",
+        "singular transform",
+        "explicit Decart L descriptor"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "operation-registry",
+      "stage": "resolver",
+      "required_cases": [
+        "known operation",
+        "unknown operation",
+        "signature mismatch",
+        "undeclared effect",
+        "capability denial"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "action-composer",
+      "stage": "action",
+      "required_cases": [
+        "valid typed chain",
+        "input/output mismatch",
+        "unknown action",
+        "exclusive ownership",
+        "budget overflow",
+        "cancellation"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "assembly-engine",
+      "stage": "assembly",
+      "required_cases": [
+        "valid manifest",
+        "duplicate ID",
+        "dangling reference",
+        "dependency cycle",
+        "undeclared effect",
+        "digest stability"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "verified-lowering",
+      "stage": "lowering",
+      "required_cases": [
+        "supported mapping",
+        "unsupported math descriptor",
+        "unsupported target width",
+        "source provenance",
+        "verifier rejection"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "generator-determinism",
+      "stage": "conformance",
+      "required_cases": [
+        "same seed gives same IDs",
+        "case ordering",
+        "bounded shrinking",
+        "positive/negative/boundary coverage"
+      ],
+      "status": "specified"
+    }
+  ]
+}

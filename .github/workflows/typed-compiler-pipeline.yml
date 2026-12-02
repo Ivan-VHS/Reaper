@@ -9,6 +9,11 @@ on:
       - "selfhost/typed_lowering.rpr"
       - "selfhost/native_abi.rpr"
       - "selfhost/object_pipeline_contract.rpr"
+      - "selfhost/rupture_backend_contract.rpr"
+      - "selfhost/rupture_backend_contract_tests.rpr"
+      - "language/rupture_*.json"
+      - "conformance/rupture/**"
+      - "docs/REAPER_RUPTURE_BACKEND_V1.md"
       - "selfhost/*_tests.rpr"
       - "examples/native_target_runtime_smoke.rpr"
       - ".github/workflows/typed-compiler-pipeline.yml"
@@ -19,6 +24,11 @@ on:
       - "selfhost/typed_lowering.rpr"
       - "selfhost/native_abi.rpr"
       - "selfhost/object_pipeline_contract.rpr"
+      - "selfhost/rupture_backend_contract.rpr"
+      - "selfhost/rupture_backend_contract_tests.rpr"
+      - "language/rupture_*.json"
+      - "conformance/rupture/**"
+      - "docs/REAPER_RUPTURE_BACKEND_V1.md"
       - "selfhost/*_tests.rpr"
       - "examples/native_target_runtime_smoke.rpr"
       - ".github/workflows/typed-compiler-pipeline.yml"
@@ -42,6 +52,8 @@ jobs:
         run: python -m reaper selfhost/generic_types_tests.rpr
       - name: Execute HIR, MIR and LIR lowering checks
         run: python -m reaper selfhost/typed_lowering_tests.rpr
+      - name: Execute Rupture symbolic backend registry contract checks
+        run: python -m reaper selfhost/rupture_backend_contract_tests.rpr
       - name: Execute aggregate ABI classification checks
         run: python -m reaper selfhost/native_abi_tests.rpr
       - name: Execute fail-closed ELF/PE/linker/loader boundary checks
