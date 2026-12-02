@@ -90,7 +90,7 @@ A reader distinguishes clean EOF between records, a truncated header, a truncate
 
 A truncated final record is an incomplete tail. The reader preserves every earlier complete record and reports the exact byte offset where the tail failed. A writer that encounters a partial write becomes poisoned and MUST NOT append another record until the incomplete tail has been truncated or repaired.
 
-A checksum mismatch consumes a complete frame because its declared length remains trustworthy. The reader reports the damaged record and may continue at the next frame. An invalid header is terminal: without a trustworthy payload length, searching for an `@` byte inside arbitrary payload data is not safe recovery.
+A checksum mismatch consumes a complete frame because its declared length remains trustworthy. The reader reports the damaged record and may continue at the next frame. An invalid header is terminal: without a trustworthy payload length, searching for an `@` byte inside arbitrary payload data is not safe recovery. A configured payload-size violation is also terminal and is rejected before reading the body, so a tiny reader limit cannot be bypassed by forcing it to scan an enormous frame.
 
 ## 4. Record kinds
 
@@ -119,7 +119,7 @@ HARW represents all six JSON value categories: `null`, booleans, decimal number 
 
 Arrays preserve order. Objects have string keys. Bare identifier keys are a compact spelling for valid ASCII identifiers; quoted keys preserve arbitrary Unicode text. Duplicate keys are invalid after dictionary references are resolved. Object insertion order is preserved for presentation, while canonical encoding orders keys by their UTF-8 byte sequence.
 
-Strings use JSON-compatible escapes for quotes, backslash and control characters, plus a Reaper Unicode scalar escape written as backslash-u followed by braces and a hexadecimal scalar. Raw payload text must be valid UTF-8. Unicode normalization is never silently applied: distinct scalar sequences remain distinct strings and keys.
+Strings use JSON-compatible escapes for quotes, backslash and control characters, plus a Reaper Unicode scalar escape written as backslash-u followed by braces and a hexadecimal scalar. Raw payload text must be valid UTF-8 and cannot contain an unescaped NUL byte. Unicode normalization is never silently applied: distinct scalar sequences remain distinct strings and keys.
 
 Number literals preserve their exact decimal value and source lexeme. An implementation MUST NOT silently round a large integer through binary floating point. Exact decimal conversion is required when importing or exporting JSON.
 
