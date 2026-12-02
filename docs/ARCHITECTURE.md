@@ -14,7 +14,7 @@
 | Native architecture registry | 66 stable concepts, nine layers, bounded dependency-graph validation and deterministic ordering |
 | Tests | syntax, semantics, bounds, negative cases and integrations |
 
-Reaper is an independent, flow-first programming language. Its 0.1 implementation includes a Python 3.10+ tree-walking interpreter and an additive static compiler front end that emits portable source-mapped IR. It is not a native-code compiler, operating system, package registry, plugin host or autonomous agent.
+Reaper is an independent, flow-first programming language. Its 0.1 implementation is a Python 3.10+ tree-walking interpreter with a lexer, parser, runtime, CLI, examples and standard-library tests. It is not a compiler, operating system, package registry, plugin host or autonomous agent.
 
 A bounded Reaper-authored pipeline now connects the existing lexer and statement parser to top-level name/type checks, Typed AST v1, HIR v1, verified basic-block MIR, CFG projection, constant folding and dead-code elimination for a straight-line integer-oriented source subset. The pipeline preserves the current bootstrap code-point spans and does not yet lower branches, loops or functions. The experimental C17 scalar AOT compiler remains separate and still consumes the parsed AST directly; this change does not add a machine-code or object-file backend. See [Compiler pipeline v1](COMPILER_PIPELINE_V1.md), [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) and the [conformance corpus](../conformance/README.md).
 
@@ -51,10 +51,3 @@ The experimental actor API also bounds mailbox length; the snapshot codec bounds
 - Keep I/O effects explicit; never silently grant filesystem, network or process access.
 - Keep Python as the implementation host for the current milestone; native compilation and self-hosting are future work.
 - Keep optional tooling outside the interpreter's required runtime dependency set.
-
-
-## Nine-system architecture
-
-The compiler and runtime foundations are composed into nine independently testable host subsystems: typed local routing (`reaper.citadel`), epoch-managed regions (`reaper.resources`), revocable capabilities (`reaper.security`), measured profiling and IR optimization (`reaper.profiling`, `reaper.compiler`), portable semantic IR (`reaper.compiler`), capability-gated C ABI integration (`reaper.interop`), checksummed application-state snapshots (`reaper.checkpoint`), bounded cooperative actors (`reaper.concurrency`) and explicit health supervision (`reaper.vanguard`).
-
-Full contracts, examples, limitations and acceptance gates are maintained in [REAPER_SYSTEMS.md](REAPER_SYSTEMS.md). These APIs do not add implicit network access, background recovery or new .rpr syntax.

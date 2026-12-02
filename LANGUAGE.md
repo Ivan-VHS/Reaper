@@ -1,12 +1,12 @@
 # Reaper systems language — quick reference
 
-Reaper is an independent, text-first, expression-oriented language with an explicit data-flow operator. Version 0.1 is an interpreter with an additive compiler front end; it is not yet a native-code compiler.
+Reaper is an independent, text-first, expression-oriented language with an explicit data-flow operator. Version 0.1 is an interpreter, not a native-code compiler. It defines a deliberately small core that can grow behind stable, testable semantics.
 
 ## Design rules
 
 1. **Calm surface, visible effects.** Console I/O is explicit through emit, say, and ask. Ordinary expressions do not access files, networks, or clocks.
 2. **Immutability by default.** make binds an immutable name. vary explicitly permits reassignment; change is the reassignment statement.
-3. **Flow as composition.** value ~> transform(args) passes the value on the left as the first argument to the next call. Flow chains associate left to right.
+3. **Flow as composition.** value ~> transform(args) passes value as the first argument to the next call. Flow chains associate left to right.
 4. **Structural composition.** Functions are values and can be passed to map, keep, and fold. No class hierarchy is needed.
 5. **Bounded execution.** A configurable step budget and call-depth limit stop runaway programs.
 6. **No silent coercion.** Arithmetic is numeric. ++ joins text only. Convert explicitly with text() or number().
@@ -120,7 +120,7 @@ python -m reaper --items 50000 --text-length 500000 examples/flow.rpr
 python -m reaper --architecture
 ~~~
 
-The default limits are 1,000,000 execution steps, 256 nested function calls, 100,000 collection items and 1,000,000 characters produced by text concatenation. The CLI exposes --steps, --items and --text-length; the Python API exposes the same collection and text limits through Interpreter and run().
+The default limits are 1,000,000 execution steps, 256 nested function calls, 100,000 collection items and 1,000,000 characters produced by text concatenation. The CLI exposes `--steps`, `--items` and `--text-length`; the Python API exposes the same collection and text limits through `Interpreter` and `run()`.
 
 ## Linguistic System v1
 
@@ -144,9 +144,9 @@ The optional Python host module reaper.reaper_systems prototypes nine Reapers-in
 
 These APIs are experimental host-side prototypes, not native .rpr language features. They do not provide hard-real-time memory reclamation, network-level zero-copy, a machine-code JIT, automatic safe C/C++ translation, microsecond wake-up, distributed consensus or cloud orchestration. Full contracts and usage examples are in [docs/REAPERS_ARCHITECTURE.md](docs/REAPERS_ARCHITECTURE.md).
 
-## Compiler and runtime foundations
+## Optional compiler front end
 
-Install the package in editable mode, then use the additional compiler front end:
+The `reaperc` developer command is an additive compiler-front-end prototype. It parses the existing `.rpr` language, performs conservative static checks, emits source-mapped deterministic Quarry IR, verifies the IR structure, and can fold safe literal expressions:
 
 ~~~sh
 python -m pip install -e .
@@ -154,27 +154,10 @@ reaperc examples/flow.rpr
 reaperc examples/flow.rpr --optimize
 ~~~
 
-The reaperc command parses the same .rpr source, runs a conservative static checker, lowers the syntax tree to source-mapped Quarry IR, verifies IR structure and emits canonical JSON with source and IR SHA-256 digests. The --optimize option enables side-effect-free literal constant folding. Invalid types stop compilation by default; --allow-type-errors emits IR with diagnostics for analysis. This is a portable IR front end, not a native-code, bytecode or JIT backend.
-
-Python host APIs provide the first runtime foundations:
-
-- reaper.resources: bounded logical regions, move-invalidated handles, scoped borrows and epoch-delayed reclamation. Python still owns the actual objects; this is not a deterministic native allocator.
-- reaper.concurrency: typed bounded channels, asynchronous actors, backpressure and scoped actor shutdown with restart supervision.
-- reaper.security: process-local HMAC capability tokens, revocation and context-scoped permission checks. This is an API boundary, not an operating-system sandbox.
-- reaper.checkpoint: checksummed atomic JSON snapshots and copy-on-write transactions for application state. It does not serialize a live Python stack or transparently resume an executing actor.
-- reaper.profiling: call counts, timing records and hot-function detection. It does not generate machine code or perform JIT compilation.
-- reaper.citadel: a bounded, thread-safe in-process router with optional payload-type checks. It does not transport messages over a network.
-- reaper.vanguard: explicit health probes, ActorSystem status inspection and bounded local recovery callbacks. It does not run a background watchdog or orchestrate cloud instances.
-- reaper.interop: a limited scalar C prototype reader, capability-gated ctypes loading, foreign-handle lifetime and an adapter registry. The only included adapter is Python; JavaScript, JVM, .NET and WebAssembly bridges are not shipped.
-
-See docs/PLATFORM_ARCHITECTURE.md for subsystem implementation evidence and [docs/REAPER_SYSTEMS.md](docs/REAPER_SYSTEMS.md) for the nine-system mapping, limitations and acceptance gates.
+This front end is separate from the reference tree-walk interpreter. Quarry IR is a portable interchange representation; native machine-code generation, bytecode execution, GPU lowering, and a production optimizer are not implemented. Static analysis remains conservative where the language has no declared type annotations.
 
 ## Implementation boundary
 
-Implemented: lexer, parser, AST interpreter, lexical closures, lists, functions, flow composition, console I/O, source diagnostics and execution quotas; plus the additive typed IR front end, conservative static checks, constant folding, explicit logical regions, actor/channel runtime, capability API, application-state snapshots, profiler and limited C ABI/adapter primitives.
+Implemented in 0.1: lexer, parser, tree-walk interpreter, lexical closures, lists, functions, flow composition, console I/O, source diagnostics, bounded execution and resource limits. An additive developer compiler front end also emits and verifies deterministic source-mapped Quarry IR.
 
-Not implemented yet: language-level static type checking, algebraic effect handlers, a unified semantic graph, bytecode/native compilation, GPU execution, distributed scheduling, FFI, formal verification, package registry, or self-hosting compiler. These are roadmap goals, not current guarantees.
-
-## Host runtime architecture APIs
-
-The Python package also exposes opt-in host-side primitives described in [the Reaper Cyclic Runtime Architecture](docs/REAPERS_ARCHITECTURE.md): bounded epoch reference groups (`reaper.epoch`), task-local effect contexts (`reaper.effects`), typed in-process relays (`reaper.relays`), advisory hot-path counters (`reaper.profiling`), JSON-state actors and integrity-checked snapshots (`reaper.actors`), and a health-policy observer (`reaper.sentinel`). These are Python integration APIs, not new `.rpr` syntax and not capabilities implicitly available to Reaper programs. The epoch arena is reference tracking rather than a native allocator; snapshots do not freeze processes; the profiler does not JIT-compile code; and the sentinel does not actuate restarts or scaling.
+Not implemented yet: a complete sound static type system, language-level algebraic effect handlers, persistent semantic-graph storage, native machine-code generation, GPU execution, distributed scheduling, formal verification, package registry, or self-hosting compiler. These remain roadmap goals, not current guarantees.

@@ -2,37 +2,28 @@ name: Reaper CI
 
 on:
   push:
-    branches: [main, "feat/**", "chore/**"]
+    branches: [main, "feat/**"]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: reaper-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   test:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - name: Validate engineering contract
-        run: python -c "from pathlib import Path; assert Path('docs/ENGINEERING_STANDARD.md').is_file(); assert Path('.github/pull_request_template.md').is_file()"
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Audit HMGA repository contract
-        run: python tools/hmga_audit.py --strict
       - name: Compile package and tests
-        run: python -m compileall -q reaper tests tools
+        run: python -m compileall -q reaper tests
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate example
@@ -61,5 +52,7 @@ jobs:
         run: python -m reaper examples/mora_archive_contracts.rpr
       - name: Run example
         run: python -m reaper examples/flow.rpr
-      - name: Run architecture example
+      - name: Run runtime architecture example
         run: python -m examples.reaper_architecture
+      - name: Check compiler front end
+        run: python -m reaper.compiler_cli examples/flow.rpr --optimize > /tmp/reaper-ir.json

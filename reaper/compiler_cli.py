@@ -1,4 +1,5 @@
-"""Command-line entry point for the portable Reaper compiler front end."""
+"""Command-line entry point for the portable Reaper compiler front end.
+"""
 from __future__ import annotations
 
 import argparse

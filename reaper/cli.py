@@ -28,7 +28,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version="Reaper 0.1.0")
     parser.add_argument("--check", action="store_true", help="tokenize and parse without running the program")
     parser.add_argument("--systems", action="store_true", help="list the 20 engineering system contracts")
-    parser.add_argument("--architecture", action="store_true", help="list the nine experimental Reapers runtime systems")
+    parser.add_argument("--target-info", action="store_true", help="show host architecture metadata and backend availability")
+    parser.add_argument("--evolve", action="store_true", help="run bounded syntax, test and improvement-proposal cycles")
+    parser.add_argument("--iterations", type=int, default=1, help="number of evolution quality cycles (1-20)")
     return parser
 
 
@@ -74,19 +76,24 @@ def main(argv: list[str] | None = None) -> int:
         return polyglot_code_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.target_info:
-        if args.source:
-            parser.error("--target-info cannot be combined with a source path")
-        print(json.dumps(asdict(detect_target()), ensure_ascii=False, sort_keys=True))
+    if args.systems:
+        print(format_tracks())
         return 0
     if args.target_info:
         if args.source:
             parser.error("--target-info cannot be combined with a source path")
         print(json.dumps(asdict(detect_target()), ensure_ascii=False, sort_keys=True))
         return 0
-    if args.architecture:
-        print(architecture_summary())
-        return 0
+    if args.evolve:
+        root = Path(args.source) if args.source else Path.cwd()
+        if not root.is_dir():
+            parser.error("--evolve expects a project directory, or no source argument")
+        try:
+            report = EvolutionEngine(root).run(args.iterations)
+        except ValueError as error:
+            parser.error(str(error))
+        print(report.to_json())
+        return 0 if report.passed else 1
     if not args.source:
         parser.print_help()
         return 2
