@@ -121,3 +121,57 @@ The machine-readable `invariants` array is normative. In particular:
 This v1 contract defines structural types and resolution rules. It does not rename files, rewrite imports, claim symbol-level coverage, or change runtime behavior. Future inventory expansion must add exact paths and identities from inspected source, preserve ownership, and update the schema/manifest together.
 
 A schema or identifier-format change requires a new contract version or a compatibility-preserving migration. Consumers must reject unknown major versions rather than guessing their meaning.
+
+
+## 10. Reaper compiler and runtime topology
+
+Reaper is a language/compiler repository. The dependency direction runs from normative language meaning to verified representations and only then to execution backends.
+
+~~~text
+language/ + docs/ + schemas/
+        │ normative semantics, grammar and versioned formats
+        ▼
+conformance/ ───── golden, negative, boundary and replay evidence
+        │
+selfhost/ + stdlib/ + frameworks/
+        │ canonical Reaper-authored modules and compiler/runtime logic
+        ▼
+typed front end → canonical G_core IR → verifier → verified transforms
+                                                   │
+                           ┌───────────────────────┴─────────────────────┐
+                           ▼                                             ▼
+                     bytecode VM                              Pytyliki ABI adapters
+                           │                                             │
+                           └────────── editors/ applications/ ───────────┘
+
+reaper/           Python compatibility/reference material; not semantic authority
+src/ + include/   C17 bootstrap/native subset; migration evidence, not assumed parity
+backend/          backend contracts and implementation boundaries
+tools/            bounded repository/build/conformance utilities
+~~~
+
+The semantic authority is the language contract plus its schemas and conformance vectors. Implementations must conform to that authority; they do not define it. Preserve source identity, UTF-8/byte offsets, spans and SourceMap through every pass. Optimization and code generation accept only verified IR. The VM is the execution authority until a native backend independently demonstrates conformance. Do not present the existing C17 bootstrap or Python reference as a completed production backend.
+
+### Reaper dependency rules
+
+- Parser code must not depend on VM execution internals.
+- Semantic analysis must not depend on private backend layouts.
+- Optimizers must consume verified IR and emit IR that is verified again.
+- Editors and applications depend on public diagnostics/language-service/runtime interfaces, never compiler globals.
+- Native calls remain explicit, versioned, opt-in and capability checked; Pytyliki owns target-specific mechanisms.
+
+## 11. Reaper pull-request anatomy
+
+A Reaper PR is a compiler change packet, classified by its earliest changed contract:
+
+| PR class | Required review packet |
+|---|---|
+| Language/grammar | grammar delta, semantic rule, ambiguity/rejection vectors, compatibility note |
+| Front end | token/AST/Typed-AST invariants, Unicode/span/SourceMap evidence, malformed-input and resource-limit tests |
+| G_core/IR | schema/version delta, verifier rules, before/after IR vectors, invalid-IR rejection and determinism |
+| Optimization | precondition, verified input/output, semantic equivalence evidence, resource budget |
+| VM/backend | conformance subset, execution trace, error semantics, backend-specific limits and parity status |
+| ABI/FFI | version/size checks, ownership/lifetime, effects, capability admission and negative tests |
+| Editor/tooling | public protocol contract, diagnostics/source positions, compatibility matrix and user workflow |
+
+Do not stack a backend PR above an unverified IR contract. Prefer the order: semantic rule → conformance vectors → representation/verifier → implementation → backend integration → editor exposure. The canonical form is [.github/pull_request_template.md](../.github/pull_request_template.md).
