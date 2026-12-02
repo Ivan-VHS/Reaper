@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/polyglot-toolchain-catalog.v1.schema.json",
+  "title": "Reaper Polyglot Toolchain Catalog v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "catalog_version",
+    "count",
+    "policy",
+    "domain_order",
+    "technologies"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.polyglot-toolchain-catalog.v1"
+    },
+    "catalog_version": {
+      "type": "string",
+      "pattern": "^1\\.0\\.0$"
+    },
+    "count": {
+      "const": 55
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "purpose",
+        "execution_default",
+        "discovery",
+        "automatic_install",
+        "automatic_execution",
+        "shell_string_interpolation",
+        "native_interop",
+        "canonical_language",
+        "native_mechanism_language"
+      ],
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "minLength": 20
+        },
+        "execution_default": {
+          "const": "disabled"
+        },
+        "discovery": {
+          "const": "read-only"
+        },
+        "automatic_install": {
+          "const": false
+        },
+        "automatic_execution": {
+          "const": false
+        },
+        "shell_string_interpolation": {
+          "const": false
+        },
+        "native_interop": {
+          "const": "versioned ABI only"
+        },
+        "canonical_language": {
+          "const": "Reaper"
+        },
+        "native_mechanism_language": {
+          "const": "Pytyliki"
+        }
+      }
+    },
+    "domain_order": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "system_memory",
+          "flow_dsp",
+          "formal_math",
+          "ui_visuals",
+          "scripting_automation",
+          "specialized"
+        ]
+      }
+    },
+    "technologies": {
+      "type": "array",
+      "minItems": 55,
+      "maxItems": 55,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "id",
+          "name",
+          "domain",
+          "technology_kind",
+          "integration_mode",
+          "reaper_role",
+          "pytyliki_role",
+          "status",
+          "execution",
+          "enabled_by_default",
+          "capabilities",
+          "security"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 55
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain": {
+            "enum": [
+              "system_memory",
+              "flow_dsp",
+              "formal_math",
+              "ui_visuals",
+              "scripting_automation",
+              "specialized"
+            ]
+          },
+          "technology_kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "integration_mode": {
+            "enum": [
+              "offline_native_artifact",
+              "isolated_host",
+              "reaper_native",
+              "proof_evidence",
+              "ui_artifact",
+              "native_ui_bridge",
+              "offline_tooling_only",
+              "explicit_build_step",
+              "bounded_query",
+              "explicit_network_query",
+              "bounded_pattern_match"
+            ]
+          },
+          "reaper_role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pytyliki_role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "const": "catalogued"
+          },
+          "execution": {
+            "const": "disabled"
+          },
+          "enabled_by_default": {
+            "const": false
+          },
+          "capabilities": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          },
+          "security": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "filesystem",
+              "network",
+              "process_spawn",
+              "hardware",
+              "realtime_eligible",
+              "automatic_install"
+            ],
+            "properties": {
+              "filesystem": {
+                "const": "denied-by-default"
+              },
+              "network": {
+                "const": "denied-by-default"
+              },
+              "process_spawn": {
+                "const": "denied-by-default"
+              },
+              "hardware": {
+                "const": "denied-by-default"
+              },
+              "realtime_eligible": {
+                "const": false
+              },
+              "automatic_install": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
