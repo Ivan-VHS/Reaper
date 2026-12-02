@@ -27,17 +27,25 @@ The Python unit suite executes both Reaper programs through the reference interp
 
 This proves that the lexer and expression-parser slices execute as Reaper code. It does **not** prove full frontend parity, a self-hosting compiler or native runtime equivalence.
 
+### Stage 1: Pratt expression parser (partial)
+
+`selfhost/parser.rpr` now implements a Pratt parser in Reaper source. It consumes the same token-array shape emitted by the bootstrap lexer and builds compact array-form expression nodes. Implemented forms are literals, names, unary expressions, grouping, list literals, function calls, indexing and infix operators. The precedence table matches the reference parser, including the actual `::` flow operator and right-associative `**`.
+
+The bootstrap assertions cover arithmetic precedence, exponentiation associativity, source-located unary nodes, flow composition, nested call/list/index expressions, missing delimiters and trailing-token errors. The Python test suite executes both `selfhost/lexer.rpr` and `selfhost/parser.rpr`; the same tests are registered with CTest when Python is available.
+
+This is deliberately **not** a complete parser replacement: declarations, function definitions, control-flow statements, block grammar and parity with the Python `Node` AST are not yet implemented. The parser output is a stage-local representation, not the canonical AST contract. The Python parser remains the reference frontend.
+
 ## Bootstrap stages
 
-| Stage | Reaper-written component | Current status | Acceptance gate |
-|---|---|---|---|
-| 0 | Lexer | Partial | Token-by-token parity for supported syntax, including Unicode and error locations |
-| 1 | Parser and AST builder | Partial Pratt expression parser | Calls, indexes, literals, statements, AST parity and malformed-source diagnostics |
-| 2 | Semantic analysis and runtime support | Planned | Differential conformance against the reference interpreter |
-| 3 | Canonical IR construction and verifier | Native C17 slice exists; Reaper implementation planned | Deterministic IR plus rejection of malformed or unsafe IR |
-| 4 | Optimizer passes | Native C17 slice exists; Reaper implementation planned | Differential semantics, fixed-point budget and reproducible output |
-| 5 | Native code-generation frontend | Planned | Generated output builds and passes the complete conformance suite |
-| 6 | Bootstrap closure | Planned | Stage-1 rebuilds Stage-1 reproducibly; clean-room bootstrap builds agree |
+| Stage | Reaper-written component | Acceptance gate |
+|---|---|---|
+| 0 | Lexer | Token-by-token parity for the supported language, Unicode and error locations included |
+| 1 | Pratt expression parser (partial); statement parser and canonical AST still pending | Calls, indexes, lists and operators are covered; complete AST parity and statement grammar remain the acceptance gate |
+| 2 | Semantic analysis and runtime support | Differential conformance against the reference interpreter |
+| 3 | Canonical IR construction and verifier | Deterministic IR plus rejection of malformed or unsafe IR |
+| 4 | Optimizer passes | Differential semantics, fixed-point budget and reproducible output |
+| 5 | Native code-generation frontend | Generated output builds and passes the complete conformance suite |
+| 6 | Bootstrap closure | Stage-1 rebuilds Stage-1 reproducibly; clean-room Stage-0/Stage-1/Stage-2 builds agree |
 
 ## Non-negotiable rules
 
@@ -51,9 +59,9 @@ This proves that the lexer and expression-parser slices execute as Reaper code. 
 
 ## Immediate next work
 
-- Close Unicode identifier parity in the self-hosted lexer and extend the token golden corpus.
-- Extend the Reaper-written parser with calls, indexing, list literals and statement grammar.
-- Define a canonical, versioned AST serialization format and compare parser output against the Python AST over a shared golden corpus.
-- Add malformed-source, resource-limit and source-location tests before marking Stage 1 complete.
-- Implement semantic analysis and ownership/type checks as Reaper modules before moving more compiler stages.
-- Move the CLI, diagnostics and compiler pipeline into Reaper in dependency order.
+- Close Unicode identifier parity in the self-hosted lexer.
+- Expand token conformance to every keyword, operator, escape, whitespace and malformed-source case.
+- Extend the Reaper-written frontend with declarations, function definitions, blocks, conditionals, iteration and loop statements.
+- Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
+- Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
+- Move the CLI, diagnostics, semantic analysis and compiler pipeline into Reaper in dependency order.
