@@ -63,6 +63,11 @@ done
 
 require_token 'cron: "*/5 * * * *"' "$MERGE_WORKFLOW" "five-minute verification schedule"
 require_token "pull_request_review:" "$MERGE_WORKFLOW" "review-event reevaluation"
+require_token "types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]" "$MERGE_WORKFLOW" "PR head-update event coverage"
+require_token "PR_NUMBER_FILTER:" "$MERGE_WORKFLOW" "single-PR event filtering"
+require_token 'github.event_name == "pull_request"' "$MERGE_WORKFLOW" "PR head-update evaluator activation"
+require_token "PR_NUMBER_FILTER=" "$MERGE_SCRIPT" "single-PR evaluator filter"
+require_token "draft PRs are never eligible for auto-merge" "$MERGE_SCRIPT" "draft PR exclusion"
 require_token "workflow_dispatch:" "$MERGE_WORKFLOW" "manual recovery trigger"
 require_token "bash .github/auto-merge-omega.sh" "$MERGE_WORKFLOW" "guarded merge evaluator"
 require_token '".github/workflows/**"' "$MERGE_WORKFLOW" "workflow-change trigger coverage"
