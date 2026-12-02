@@ -64,6 +64,15 @@ python -m unittest discover -s tests -v
 
 These commands exercise the current reference workflow; they do not imply native AOT parity.
 
+Run the full sequential repository verification, native build, IDE protocol checks, conformance suite, examples and package validation:
+
+```sh
+bash scripts/verify-all.sh
+# or: make verify-all
+```
+
+The report, stage logs, native build and wheel are written to `build/verify-all/`. The current verification still runs the retained Python/Node compatibility tools; this is a migration-era test harness, not the target Reaper runtime.
+
 ## Language and architecture
 
 Start with the [feature map](docs/FEATURES.md), then read the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) and [conformance corpus](conformance/README.md). The [compiler pipeline](docs/COMPILER_PIPELINE_V1.md), [dependency-first flow](docs/DEPENDENCY_FIRST_FLOW_V1.md), [hardware language](docs/HARDWARE_LANGUAGE.md) and [documentation index](docs/README.md) explain the wider architecture.
