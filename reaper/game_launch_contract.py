@@ -1,8 +1,8 @@
-"""Reaper adapter for Dak game-launch manifests.
+"""Reaper adapter for DAKOS game-launch manifests.
 
 A task is data, not permission to execute. Reaper validates the launch contract
 and returns an argv/cwd/environment description for a trusted host such as
-Dak; this module never creates a process or invokes a shell.
+DAKOS; this module never creates a process or invokes a shell.
 """
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ def load_game_launch_task(path: str | Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="reaper-game-contract", description="Validate a Dak game profile and emit a non-executing Reaper task.")
+    parser = argparse.ArgumentParser(prog="reaper-game-contract", description="Validate a DAKOS game profile and emit a non-executing Reaper task.")
     parser.add_argument("profile", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)

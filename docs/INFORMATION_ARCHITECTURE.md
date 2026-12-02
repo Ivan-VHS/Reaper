@@ -228,7 +228,7 @@ Every maintained Markdown file under `docs/` is listed below. Topic hubs supply 
 ### Planning, governance and reference material
 
 - [CONTRIBUTING](../CONTRIBUTING.md)
-- [DAK DESIGN CANON](DAK_DESIGN_CANON.md)
+- [DAK SOVEREIGN CANON](DAK_SOVEREIGN_CANON.md)
 - [EMBEDDED C WORKBENCH](EMBEDDED_C_WORKBENCH.md)
 - [FEATURES](FEATURES.md)
 - [HUMAN FIRST GOVERNANCE](HUMAN_FIRST_GOVERNANCE.md)

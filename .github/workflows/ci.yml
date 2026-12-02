@@ -71,7 +71,7 @@ jobs:
         run: python tools/validate_markdown_inventory.py
       - name: Test Markdown integrity validator
         run: python -m unittest discover -s tests -p "test_markdown_inventory.py" -v
-      - name: Validate Dak Design Canon palette
+      - name: Validate DAK Sovereign Canon palette
         run: python tools/validate_visual_canon.py reaper/ui_theme.py
       - name: Validate MOST Function Atlas — Stage 0.2
         run: python tools/validate_most_functions.py
