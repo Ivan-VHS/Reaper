@@ -426,7 +426,11 @@ def scan_repository(root: Path, policy_path: Path, base_ref: str | None = None) 
                     word in context for word in ("token", "secret", "key", "password", "credential")
                 ):
                     add("A-03", name, line_no, "high-entropy credential-like string; value redacted")
-            if suspicious_regex.search(line) and rel.suffix.lower() not in {".pyc"}:
+            regex_context = bool(re.search(
+                r"(?i)\b(?:re\.(?:compile|search|match|fullmatch|sub|findall)|regex|regexp|pattern)\b",
+                line,
+            ))
+            if regex_context and suspicious_regex.search(line) and rel.suffix.lower() not in {".pyc"}:
                 add("A-07", name, line_no, "nested regex quantifier may cause excessive backtracking")
 
         if name.startswith(".github/workflows/") and rel.suffix.lower() in {".yml", ".yaml"}:
@@ -474,10 +478,17 @@ def scan_repository(root: Path, policy_path: Path, base_ref: str | None = None) 
             # Metadata-only use of PR fields is not the same as executing PR code.
             # Flag only a checkout explicitly pinned to the contributor's head, or a
             # run expression that directly interpolates a PR-controlled head value.
-            checkout_of_head = bool(re.search(
-                r"(?is)uses\s*:\s*actions/checkout@[^\n]+\n(?:(?:[ \t]+[^\n]*\n){0,12})[ \t]+ref\s*:\s*[^\n#]*(?:pull_request\.head|head\.sha)",
-                text,
-            ))
+            checkout_of_head = False
+            workflow_lines = text.splitlines()
+            for workflow_index, workflow_line in enumerate(workflow_lines):
+                if not re.search(r"(?i)^\s*uses\s*:\s*actions/checkout@", workflow_line):
+                    continue
+                for checkout_option in workflow_lines[workflow_index + 1:workflow_index + 13]:
+                    if re.search(r"(?i)^\s*ref\s*:\s*.*(?:pull_request\.head|head\.sha)", checkout_option):
+                        checkout_of_head = True
+                        break
+                if checkout_of_head:
+                    break
             run_interpolation = bool(re.search(
                 r"(?im)^\s*run\s*:\s*.*\$\{\{\s*github\.event\.pull_request\.head\.",
                 text,
