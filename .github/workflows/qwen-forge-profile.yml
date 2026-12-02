@@ -1,0 +1,57 @@
+name: QWEN FORGE profile validation
+
+on:
+  pull_request:
+    paths:
+      - qwen-forge.project.json
+      - schemas/qwen-forge.project.v1.schema.json
+      - .github/workflows/qwen-forge-profile.yml
+  push:
+    branches: [main]
+    paths:
+      - qwen-forge.project.json
+      - schemas/qwen-forge.project.v1.schema.json
+      - .github/workflows/qwen-forge-profile.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate-profile:
+    name: Validate advisory repository profile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate profile invariants
+        env:
+          EXPECTED_REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          data = json.loads(Path("qwen-forge.project.json").read_text(encoding="utf-8"))
+          assert data.get("schema") == "qwen-forge.project.v1"
+          assert data.get("schema_version") == 1
+          project = data.get("project") or {}
+          assert project.get("repository") == os.environ["EXPECTED_REPOSITORY"]
+          assert all(project.get(key) for key in ("id", "name", "role"))
+
+          engineering = data.get("engineering") or {}
+          for key in ("primary_languages", "build_systems", "authoritative_sources", "validation_commands"):
+              value = engineering.get(key)
+              assert isinstance(value, list) and value and all(isinstance(item, str) and item for item in value), key
+
+          policy = data.get("policy") or {}
+          assert policy.get("enforcement_boundary") == "advisory-context-only; core-enforcement-and-github-rules-remain-authoritative"
+          assert policy.get("execution_default") == "plan-only"
+          assert policy.get("application") == "isolated-git-worktree-only"
+          assert policy.get("publishing") == "explicit-confirmation-only"
+          assert "main" in policy.get("protected_branches", [])
+          assert "master" in policy.get("protected_branches", [])
+          assert policy.get("cross_repository_changes") == "separate-reviewable-pull-request-per-repository"
+          assert policy.get("forbidden_actions")
+          assert data.get("agent_guidance")
+          print("QWEN FORGE profile valid for " + project["repository"])
+          PY

@@ -15,7 +15,7 @@ A registry entry is not an implemented function. Use `language/function_registry
 
 The registry now assigns every stable function ID to exactly one of seven architecture categories. The original 13 MOST groups, their order ranges and their names remain unchanged.
 
-See [Psychoporter Engineering Code — function categories](FUNCTION_CATEGORIES_666.md) for the complete grouped list of all 666 entries.
+See [Psychoporter Engineering Code — function categories](FUNCTION_ARCHITECTURE_CATEGORIES.md) for the complete grouped list of all 666 entries.
 
 | Category | Count |
 |---|---:|

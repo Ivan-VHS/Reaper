@@ -23,8 +23,13 @@ Module: reaper/semantic_graph.py. Tests: tests/test_semantic_graph.py.
 - Duplicate IDs, forged hashes, dangling references, invalid ports, type mismatch and cycles are rejected.
 - Optional completeness checking verifies that every input port is connected.
 - to_dict() emits a deterministic, sorted, versioned JSON projection.
+- Each typed edge exposes a stable dependency identity derived from its source, target and target port.
+- topological_order() provides deterministic dependency-first ordering.
+- execution_layers() exposes deterministic graph-readiness layers without running work or asserting that effects may execute concurrently.
+- dependents() finds transitive downstream consumers for invalidation analysis.
+- explain() emits a target-specific provenance subgraph with typed relationships and stable edge IDs.
 
-This module does not execute graphs, schedule CPU/GPU/remote workers, prove arbitrary program termination, infer full dependent types or persist a binary graph database. It is a typed graph substrate and validation API.
+This module does not evaluate operations, recompute values, schedule CPU/GPU/remote workers, create runtime subscriptions, prove arbitrary program termination, infer full dependent types or persist a binary graph database. Its analysis methods expose dependency order, readiness layers, downstream impact and provenance; they are not an executor. See [Dependency-First Flow v1](DEPENDENCY_FIRST_FLOW_V1.md) for compiler and runtime boundaries.
 
 ## 3. Ten renunciations mapped to Reaper
 

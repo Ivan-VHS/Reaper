@@ -1,0 +1,44 @@
+import "../stdlib/theory_claim_dag_v1.rpr" as theory_dag
+
+make valid_graph := {
+    "schema": "reaper.theory-claim-dag.v1",
+    "version": 1,
+    "nodes": ["claim.a", "claim.b", "claim.c", "claim.d"],
+    "edges": [["claim.a", "claim.b"], ["claim.b", "claim.c"], ["claim.d", "claim.c"]]
+}
+assert(theory_dag.graph_valid(valid_graph), "valid topological graph rejected")
+
+make cycle_graph := {
+    "schema": "reaper.theory-claim-dag.v1",
+    "version": 1,
+    "nodes": ["claim.a", "claim.b", "claim.c"],
+    "edges": [["claim.a", "claim.b"], ["claim.b", "claim.c"], ["claim.c", "claim.a"]]
+}
+assert(not theory_dag.graph_valid(cycle_graph), "cycle must violate canonical topological order")
+
+make missing_node_graph := {
+    "schema": "reaper.theory-claim-dag.v1",
+    "version": 1,
+    "nodes": ["claim.a", "claim.b"],
+    "edges": [["claim.a", "claim.missing"]]
+}
+assert(not theory_dag.graph_valid(missing_node_graph), "missing dependency must be rejected")
+
+make duplicate_edge_graph := {
+    "schema": "reaper.theory-claim-dag.v1",
+    "version": 1,
+    "nodes": ["claim.a", "claim.b"],
+    "edges": [["claim.a", "claim.b"], ["claim.a", "claim.b"]]
+}
+assert(not theory_dag.graph_valid(duplicate_edge_graph), "duplicate edge must be rejected")
+
+make closure := theory_dag.invalidation_set(valid_graph, "claim.a")
+assert(closure[0] == "ready", "valid graph should produce an invalidation closure")
+assert("claim.a" in closure[1] and "claim.b" in closure[1] and "claim.c" in closure[1], "downstream claims must be invalidated")
+assert(not ("claim.d" in closure[1]), "unrelated claim must remain reusable")
+
+assert(theory_dag.cache_identity_valid("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1, 1, "reaper-native-v1"), "complete cache identity rejected")
+assert(not theory_dag.cache_identity_valid("short", 1, 1, "reaper-native-v1"), "malformed source hash must be rejected")
+assert(theory_dag.cache_reusable(["hash", 1, 2, "toolchain-a"], ["hash", 1, 2, "toolchain-a"]), "identical cache identity should be reusable")
+assert(not theory_dag.cache_reusable(["hash", 1, 2, "toolchain-a"], ["hash", 2, 2, "toolchain-a"]), "IR version change must invalidate cache")
+emit "REAPER_THEORY_CLAIM_DAG_V1:PASS"
