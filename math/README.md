@@ -13,7 +13,7 @@ Mathematical records in Reaper describe compiler semantics, graph algorithms, re
 
 Use `@math-ref MATH-REAPER-<DOMAIN>-<NNN>` only for non-trivial algorithms or semantic invariants. Each record must identify assumptions, preconditions, postconditions, complexity/resource bounds, implementation location and conformance fixtures. UI glue, simple adapters and accessors do not require theorem links.
 
-For a typed acyclic dependency graph (G=(V,E)), a valid dependency-first order is a permutation (pi) of (V) such that every edge (u\to v) has (pi(u)<\pi(v)). Cycle detection is therefore a validity precondition, not a display option. The graph contract separately defines node/edge identity and the supported operations; an ordering routine does not execute operations or prove arbitrary program correctness.
+For a typed acyclic dependency graph \(G=(V,E)\), a valid dependency-first order is a permutation \(\pi\) of \(V\) such that every edge \(u\to v\) has \(\pi(u)<\pi(v)\). Cycle detection is therefore a validity precondition, not a display option. The graph contract separately defines node/edge identity and the supported operations; an ordering routine does not execute operations or prove arbitrary program correctness.
 
 Compiler transformations must preserve the observable semantics declared by the Semantic Core for the supported subset. Property-style tests should generate bounded valid/invalid graphs and source cases with deterministic seeds, then check invariants, rejection behavior and differential conformance. They remain finite executable evidence, not a universal proof.
 
