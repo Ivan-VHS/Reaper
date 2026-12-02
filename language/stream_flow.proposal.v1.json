@@ -100,7 +100,7 @@
     },
     {
       "ordinal": 9,
-      "key": "(:+ U */",
+      "key": ":(+ U */",
       "operation": "stream.op.weighted_projection.v1",
       "canonical": "weighted_projection"
     },
