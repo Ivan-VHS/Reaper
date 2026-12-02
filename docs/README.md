@@ -25,16 +25,7 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Ten-module Reaper smoke program](../examples/frameworks_portfolio_smoke.rpr)
 - [Psychoporter 666 function categories](FUNCTION_CATEGORIES_666.md)
 - [Architecture](ARCHITECTURE.md)
-- [Foundational frameworks v1](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Scaffold, Platform, Environment, Infrastructure and Architecture contracts.
-- [Foundational frameworks 6–10](FOUNDATIONAL_FRAMEWORKS_6_10.md) — Basis, Foundation, Root, Skeleton and Backbone contracts with Reaper execution tests.
-- [Foundational frameworks 11–15](FOUNDATIONAL_FRAMEWORKS_11_15.md) — typed aggregates, construction plans, peer federation, extensions and shell-boundary contracts.
-- [Foundational frameworks 16–20](FOUNDATIONAL_FRAMEWORKS_16_20.md) — runtime lifecycle, execution context, engine routes, kernel ABI and library compatibility.
-- [Foundational frameworks 21–25](FOUNDATIONAL_FRAMEWORKS_21_25.md) — toolset, tooling probes, toolkit bundles, package graphs and stack profiles.
-- [Foundational frameworks 26–30](FOUNDATIONAL_FRAMEWORKS_26_30.md) — technology stacks, templates, Skeleton alias, boilerplate and base language layer.
-- [Foundational frameworks 31–35](FOUNDATIONAL_FRAMEWORKS_31_35.md) — subsystem layers, middleware, integration envelopes, containers and host boundaries.
-- [Foundational frameworks 36–40](FOUNDATIONAL_FRAMEWORKS_36_40.md) — source context, typed value models, patterns, paradigms and concept graph.
-- [Foundational frameworks 41–45](FOUNDATIONAL_FRAMEWORKS_41_45.md) — engineering methodology, approaches, system manifests, subsystems and .rpr module contracts.
-- [Foundational frameworks 46–50](FOUNDATIONAL_FRAMEWORKS_46_50.md) — components, blocks, graph nodes, interfaces and transport protocols.
+- [ДОМ — Reaper Fundamental Framework](DOM_FRAMEWORK.md) — canonical runtime architecture, subsystem ownership, public contracts and DAK integration gates.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [Typed Registry v1](TYPED_REGISTRY_V1.md) — allocation-free typed contracts, capability-gated dispatch, schema validation and registry lifecycle.
