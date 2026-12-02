@@ -78,6 +78,9 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 **Status: Partial for capability contracts and bounded validators; execution adapters remain Planned.**
 
+- The approved downstream DuckOS integration is tracked as a separate host-call contract in `docs/DUCKOS_SYSTEM_SERVICE_CONTRACTS.md` and `language/duckos_system_services.v1.json`. The manifest is contract-only; it does not make Reaper or DuckOS operations callable.
+- Keep kernel/HAL primitives, user-mode service orchestration, compute runtimes and build tools in separate ownership and privilege domains.
+
 - Define allocator ownership, lifetime, overflow, failure and cleanup semantics before implementing memory arenas.
 - Maintain the versioned system-runtime operation registry and preflight authorization contract; do not mark registry entries as executable handlers.
 - Extend only bounded, host-independent validators in the native core; keep process, power, device, firmware mutation, NPU, ONNX, HE, container, hypervisor and package effects behind explicit adapters.
@@ -146,7 +149,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 ## Not a Reaper workstream
 
-A public hosted API, cloud deployment, kernel driver, privileged device manager and production control plane are not current Reaper product targets. They must not be marked Planned as if they were missing parts of the language unless a separately approved product decision establishes ownership and a concrete target.
+A public hosted API, cloud deployment and production hosted control plane are not current Reaper product targets. Kernel drivers, privileged device services and production system orchestration are downstream DuckOS responsibilities under an explicitly approved integration contract; they are not implicit features of the default Reaper runtime.
 
 ## Change protocol
 
