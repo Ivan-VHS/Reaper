@@ -65,6 +65,6 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 
 - [System Functions v1](SYSTEM_FUNCTIONS.md) — bounded runtime APIs, guarantees and implementation limits.
 
-## Related mathematical research
+## Repository structure
 
-- [Vyunenko Theory K3 v0.4.0 — external research reference](VYUNENKO_K3_RESEARCH_REFERENCE.md) — a mathematical note on the radix-1000 completion; no Reaper runtime or ABI dependency.
+- [Repository structure profile](REPOSITORY_STRUCTURE_PROFILE.md) — maps the shared standard to Reaper language sources, runtime/compiler, native interfaces, registries and tests.
