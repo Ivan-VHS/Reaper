@@ -11,7 +11,7 @@
 
 [Language features](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md)
 
-[Project quality contract](docs/PROJECT_QUALITY_V1.md) · [Language features](docs/FEATURES.md) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) (specified proposal) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
+[Project quality contract](docs/PROJECT_QUALITY_V1.md) · [Language features](docs/FEATURES.md) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) (specified proposal) · [Intent Acquisition Framework v1](docs/INTENT_ACQUISITION_FRAMEWORK_V1.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
 
 The project combines a source language, diagnostics, a reference runtime and familiar developer surfaces. A single workspace can move from writing a program to checking its syntax, exploring its behavior and connecting language tooling.
 
@@ -107,6 +107,8 @@ Start with the [feature map](docs/FEATURES.md), then read the [Semantic Core](do
 [HARW v1](docs/HARW_V1.md) defines Reaper's JSON-complete typed value and append-only stream format. Native C17 now provides bounded stream framing, CRC32C verification, a JSON-complete base-value parser, typed scalar constructors, deterministic HARW serialization, guarded JSON export, and transactional JSON/JSONL import/export commands. The C17 stream context now loads dictionary and schema declarations in sequence, resolves references, validates schema-bound events and enforces additive schema evolution. Graph/window/transaction semantics, checkpoints, indexes and compression remain in progress.
 
 The [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) is a specified proposal; it must not be read as a claim that every proposed primitive is shipped.
+
+The [Intent Acquisition Framework v1](docs/INTENT_ACQUISITION_FRAMEWORK_V1.md) documents bounded retrieval, independent stem/steam/stream channels, Cartesian expansion, completeness and effect-free function contracts, with a matching C17 API.
 
 ## FAQ
 

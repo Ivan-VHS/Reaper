@@ -1,0 +1,70 @@
+{
+  "schema": "reaper.intent-framework/v1",
+  "source_contract": "selfhost/intent_framework.rpr",
+  "native_api": {
+    "header": "include/reaper/intent.h",
+    "implementation": "src/intent.c",
+    "abi_version": 1,
+    "allocation": "none",
+    "input_ownership": "borrowed-for-call",
+    "output_ownership": "caller-owned"
+  },
+  "retrieval": {
+    "index_origin": 0,
+    "null_value": "explicit",
+    "statuses": ["found", "missing", "explicit-null", "invalid"],
+    "pointer_dereference": false,
+    "implicit_coercion": false
+  },
+  "channels": {
+    "stem": "stable semantic roots and source identity fragments",
+    "steam": "initiative and activation metadata; not execution authority",
+    "stream": "ordered values or events",
+    "initiative": "explicit request and goal records"
+  },
+  "de-cart": {
+    "maximum_dimensions": 64,
+    "maximum_combinations": 65536,
+    "ordering": "rightmost-dimension-fastest",
+    "zero_dimensions": "one-empty-tuple",
+    "empty_dimension": "zero-tuples",
+    "overflow": "reject-before-write",
+    "capacity": "validate-before-write",
+    "truncation": false
+  },
+  "completeness": {
+    "dimensions": ["operations", "includes"],
+    "matching": "exact-case-sensitive",
+    "required_names_unique": true,
+    "missing_order": "required-declaration-order"
+  },
+  "method_example": {
+    "rule": "observed-value-equals-expected-value",
+    "general_theorem_proof": false
+  },
+  "function_sanctuary": {
+    "allowed_effect_mask": 0,
+    "effect_names": ["io", "state", "allocate", "process", "network", "device", "clock", "panic"],
+    "unknown_bits": "reject"
+  },
+  "framework": {
+    "null_policy": "explicit-null",
+    "maximum_dimensions": 64,
+    "maximum_combinations": 65536,
+    "permitted_effects": [],
+    "deterministic_order": true,
+    "transactional_output": true
+  },
+  "grammar": {
+    "new_productions": false,
+    "pipeline_operator": "::",
+    "pointer_syntax": false,
+    "triple_colon_operator": false
+  },
+  "backend_status": {
+    "native_c17_api": "implemented",
+    "reaper_source_contract": "implemented",
+    "native_parser_lowering": "not-yet-integrated",
+    "typed_ir_host_binding": "not-yet-integrated"
+  }
+}
