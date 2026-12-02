@@ -4,13 +4,13 @@ Reaper is a flow-first systems programming language with a Python reference runt
 
 ## Start here
 
-- [Root README](../README.md) — purpose, quick start, maturity boundaries and architecture overview.
-- [Architecture](ARCHITECTURE.md) — actual runtime layers and native-track boundary.
-- [Feature matrix](FEATURES.md) — available, partial and specified components.
-- [Information architecture](INFORMATION_ARCHITECTURE.md) — complete documentation catalogue.
-- [README visual standard](README_VISUAL_STANDARD.md) — hero, screenshots, diagrams, localization and publishing checks.
-- [Documentation control](DOCUMENTATION_CONTROL.md) — evidence and navigation acceptance.
-- [Unified documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md) — shared maturity and evidence terminology.
+- [Features and maturity](FEATURES.md)
+- [Architecture](ARCHITECTURE.md)
+- [Hardware language track](HARDWARE_LANGUAGE.md)
+- [Declarative file formats and extension registry](FILE_FORMATS_AND_EXTENSIONS_V1.md) — eleven Reaper-owned format specifications, their invariants, dependencies and implementation sequence; the DuckOS-owned .bav bundle remains external.
+- [Selfhost migration and repository audit](SELFHOST_AND_REPOSITORY_AUDIT_V1.md) — safe audit requirements, defects in the proposed ring-buffer/self-rewriter samples and staged semantic-preserving migration gates.
+- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
+- [Studio and IDE](REAPER_IDE.md)
 
 ## Topic hubs
 
@@ -23,12 +23,10 @@ Reaper is a flow-first systems programming language with a Python reference runt
 
 ## Core technical references
 
-- [Hardware language migration](HARDWARE_LANGUAGE.md)
-- [Reaper IDE](REAPER_IDE.md)
-- [Native C17 compiler](NATIVE_COMPILER.md)
-- [Native IR execution](NATIVE_IR_EXECUTION.md)
-- [Diagnostics catalogue](errors/DIAGNOSTICS.md)
-- [Unified engineering standard](UNIFIED_ENGINEERING_STANDARD.md)
+- [Documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md)
+- [Engineering evolution framework](ENGINEERING_EVOLUTION_FRAMEWORK.md)
+- [Repository evolution directives](REPOSITORY_EVOLUTION_DIRECTIVES.md)
+- [Defensive security doctrine and BAV context taxonomy](DEFENSIVE_SECURITY_DOCTRINE.md) — read-only repository assurance, context-only labels and the DuckOS .bav bundle boundary.
 
 ## Contribution and security
 
