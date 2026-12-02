@@ -63,6 +63,8 @@ Run the reference-runtime tests:
 - docs/ARCHITECTURE_66.md — 66 enforceable autonomy, modularity and safety requirements.
 - docs/AETHER_ANAS_ROADMAP.md — staged AETHER-ANAS integration plan with explicit implementation status and acceptance gates.
 - docs/CONSTITUTION_666_PROFILE.md — project-specific application of all six sections and 666 constitutional rules, with conformance states and staged implementation.
+- docs/ANATIDAE_CONSTITUTION.md — the Constitution of the Ducks, ten renunciations, twelve commandments, all 66 engineering laws, and the twelve supplemental models (Russian).
+- docs/AETHER_ANAS_ROADMAP.md — staged architecture, validation gates and implementation milestones.
 - examples/ — runnable programs.
 - tests/ — conformance, boundary and runtime tests.
 
@@ -72,7 +74,9 @@ These commands exercise the current reference workflow; they do not imply native
 
 Reaper starts with a small, executable core. Static type checking, explicit effect types, safe foreign-function boundaries, bytecode/native backends, structured concurrency, semantic graph tooling, package management, and self-hosting are future milestones. GPU and distributed execution will only be claimed after actual backends and conformance tests exist. See the [AETHER-ANAS integration roadmap](docs/AETHER_ANAS_ROADMAP.md) for the staged design and acceptance gates.
 
-The [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) is a specified proposal; it must not be read as a claim that every proposed primitive is shipped.
+The [Constitution of the Ducks and Absolute Novelty Manifesto](docs/ANATIDAE_CONSTITUTION.md) defines the target principles and their current conformance status. The [AETHER-ANAS roadmap](docs/AETHER_ANAS_ROADMAP.md) records the staged implementation path. Neither document turns planned features into current runtime guarantees.
+
+## License
 
 ## FAQ
 

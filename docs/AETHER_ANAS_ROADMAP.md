@@ -1,23 +1,22 @@
 # AETHER-ANAS — Reaper Integration Roadmap
 
-**Status:** architecture proposal; documentation-only change  
-**Target:** Reaper language 0.1 and later Editions  
-**Normative boundary:** this document does not claim that proposed AETHER-ANAS facilities are implemented.
+**Status:** architecture proposal; this document does not claim that proposed facilities are implemented.  
+**Target:** Reaper language 0.1 and later Editions.
 
 ## 1. Purpose
 
-AETHER-ANAS is the long-range synthesis for a language built around semantic structure, strong type guarantees, explicit effects, predictable resource use, structured concurrency and open governance. Reaper already has a small executable core. The integration strategy is therefore evolutionary: preserve the working language and make each larger capability a separately testable milestone.
+AETHER-ANAS is the long-range synthesis for a language built around semantic structure, strong type guarantees, explicit effects, predictable resource use, structured concurrency and open governance. Reaper already has a small executable core. The integration strategy is evolutionary: preserve the working language and make each larger capability a separately testable milestone.
 
-The goal is not to replace Reaper with a collection of services. Reaper remains one independently installable language product with separable compiler/runtime modules.
+Reaper remains one independently installable language product with separable compiler/runtime modules.
 
 ## 2. Current implementation baseline
 
-The following is supported by the current Reaper 0.1 implementation and its tests:
+The current Reaper 0.1 implementation and tests support:
 
 - UTF-8 source processing through a lexer, parser and tree-walking interpreter.
-- Immutable `make` bindings and explicit reassignment through `vary` / `change`.
-- Functions, lexical closures, recursion, lists and the `~>` flow operator.
-- Explicit console operations (`emit`, `say`, `ask`).
+- Immutable make bindings and explicit reassignment through vary / change.
+- Functions, lexical closures, recursion, lists and the ~> flow operator.
+- Explicit console operations (emit, say, ask).
 - Instruction, call-depth, collection-item and text-length limits.
 - A Python 3.10+ standard-library implementation, CLI, examples and unittest suite.
 
@@ -28,12 +27,12 @@ These are the current baseline, not evidence that the future AETHER-ANAS runtime
 | AETHER-ANAS principle | Reaper 0.1 state | Integration direction |
 |---|---|---|
 | One coherent, standalone language product | Implemented | Preserve the single package, CLI and runtime |
-| Explicit data flow and composable functions | Implemented | Preserve `~>` semantics and test associativity |
+| Explicit data flow and composable functions | Implemented | Preserve ~> semantics and test associativity |
 | Immutability as the default binding mode | Partial | Keep mutation explicit; specify collection/value semantics |
 | Bounded execution and resource guardrails | Partial | Extend quotas only with pre-allocation checks and boundary tests |
 | Semantic IR / content-addressed hypergraph | Not implemented | Introduce a canonical intermediate representation before considering graph storage |
 | Static strong typing and type inference | Not implemented | Add a checker as a distinct compiler stage |
-| ADTs and exhaustive pattern matching | Not implemented | Specify `Option` / `Result`, variants and exhaustiveness together |
+| ADTs and exhaustive pattern matching | Not implemented | Specify Option / Result, variants and exhaustiveness together |
 | Refinement types and physical dimensions | Not implemented | Start with a small decidable subset; make solver use bounded and optional |
 | Algebraic effect types and handlers | Not implemented | Model console I/O as an explicit effect before adding new capabilities |
 | Arena allocation and FBIP | Not implemented | Requires a runtime/backend with an allocator under Reaper's control |
@@ -45,15 +44,15 @@ These are the current baseline, not evidence that the future AETHER-ANAS runtime
 
 The proposed compiler pipeline is:
 
-`source → tokens → syntax tree → canonical semantic IR → typed IR → execution backend`
+source → tokens → syntax tree → canonical semantic IR → typed IR → execution backend
 
 ### 4.1 Source and semantic graph
 
-Keep `.rpr` as the readable authoring and interchange format for the initial milestones. Parse it into an immutable semantic representation with explicit source maps. Derive stable node identities from a versioned, canonical serialization of node meaning; do not derive identity from user-facing names.
+Keep .rpr as the readable authoring and interchange format for the initial milestones. Parse it into an immutable semantic representation with explicit source maps. Derive stable node identities from a versioned, canonical serialization of node meaning; do not derive identity from user-facing names.
 
 The first implementation should be an in-memory IR, not a mandatory graph database. Add content-addressed caching only after canonicalization, invalidation and dependency semantics are specified. Retain source locations so diagnostics and editor actions can point back to the original program.
 
-A future graph editor or graph-native persistence layer must preserve deterministic export, reviewable diffs, reproducible builds and a migration path for existing `.rpr` files. Do not remove ordinary source control before those properties are demonstrated.
+A future graph editor or graph-native persistence layer must preserve deterministic export, reviewable diffs, reproducible builds and a migration path for existing .rpr files. Do not remove ordinary source control before those properties are demonstrated.
 
 ### 4.2 Type system
 
@@ -61,7 +60,7 @@ Introduce a separate static-checking stage without silently changing 0.1 runtime
 
 1. Primitive types and function types.
 2. Type inference for local bindings and functions.
-3. Explicit sum/product data types, including `Option<T>` and `Result<T, E>`.
+3. Explicit sum/product data types, including Option and Result.
 4. Exhaustive pattern matching and unreachable-branch diagnostics.
 5. Explicit conversion rules; no implicit coercion between unrelated types.
 6. A clearly marked dynamic boundary for gradual adoption and foreign input.
@@ -98,7 +97,7 @@ The first milestone should be a deterministic single-process scheduler. Distribu
 
 Keep the interpreter as the reference implementation while new semantics mature. A bytecode or native backend must pass the same language conformance suite. GPU and distributed targets require their own supported-feature matrices and cross-target tests.
 
-“Zero-cost”, SIMD, cache-locality and energy-efficiency claims must be supported by generated-code inspection or reproducible benchmarks against named baselines. Do not promise a fixed editor latency such as 16 ms as a universal language guarantee; measure incremental compilation on documented hardware and representative projects.
+Zero-cost, SIMD, cache-locality and energy-efficiency claims must be supported by generated-code inspection or reproducible benchmarks against named baselines. Do not promise a fixed editor latency such as 16 ms as a universal language guarantee; measure incremental compilation on documented hardware and representative projects.
 
 ## 5. Scientific and mathematical review gate
 
@@ -112,7 +111,7 @@ Before any of the twelve specialized formulas becomes normative compiler or runt
 - A derivation connecting the equation to a measurable software property.
 - A reproducible experiment or test that could falsify the proposed rule.
 
-Attributions and custom indices for which the master document supplies no derivation or source remain **unverified proposals**; they must not be presented as established scientific laws. In particular, the standard Little's Law is `L = λW`. The additional factor in the supplied queue expression needs an explicit queueing-model derivation and definitions for `W` and `ρ` before it can be used.
+Attributions and custom indices for which the master document supplies no derivation or source remain unverified proposals; they must not be presented as established scientific laws. In particular, the standard Little's Law is L = λW. The additional factor in the supplied queue expression needs an explicit queueing-model derivation and definitions for W and ρ before it can be used.
 
 ## 6. Compatibility and Editions
 
@@ -124,7 +123,7 @@ The canonical IR format, hash algorithm, normalization rules and cache schema mu
 
 The current Reaper repository contains the Apache License 2.0. The AETHER-ANAS master document proposes CC0 / public-domain dedication and an anti-patent covenant. These are different licensing positions.
 
-This roadmap does **not** replace the existing LICENSE file or change the licensing of Reaper. A license change, dual-license proposal or patent covenant requires a separate explicit decision, provenance review and legal review. Documentation must not describe the current implementation as CC0 while Apache-2.0 remains in the repository.
+This roadmap does not replace the existing LICENSE file or change the licensing of Reaper. A license change, dual-license proposal or patent covenant requires a separate explicit decision, provenance review and legal review. Documentation must not describe the current implementation as CC0 while Apache-2.0 remains in the repository.
 
 ## 8. Implementation sequence and acceptance gates
 
@@ -137,7 +136,7 @@ This roadmap does **not** replace the existing LICENSE file or change the licens
 ### Stage B — Canonical semantic IR
 - Define immutable IR node types, canonical serialization and source maps.
 - Add stable, versioned semantic hashes and collision-safe equality checks.
-- Keep `.rpr` parsing and source export intact.
+- Keep .rpr parsing and source export intact.
 - Acceptance: deterministic IR across repeated runs and supported Python versions; golden tests cover normalization and invalidation.
 
 ### Stage C — Static types and ADTs
@@ -170,4 +169,4 @@ No stage is complete merely because its documentation exists. Code, tests, CI ev
 
 ## 9. Pull request scope
 
-This document is a planning artifact. It does not add runtime features, alter Reaper syntax, change the license, or claim the unimplemented stages are complete. Implementation work should follow in small pull requests, each with one architectural decision, testable acceptance criteria and a rollback path.
+This is a planning artifact. It does not add runtime features, alter Reaper syntax, change the license, or claim the unimplemented stages are complete. Implementation work should follow in small pull requests, each with one architectural decision, testable acceptance criteria and a rollback path.
