@@ -61,6 +61,7 @@ craft ivhs_repository_append_all(values, additions) {
 }
 
 craft ivhs_domain_repositories(domain) {
+    when domain == "dak" { yield ["reaper", "dak"] }
     when domain == "pytyliki" { yield ["reaper", "pytyliki"] }
     when domain == "kaskad" { yield ["reaper", "kaskad"] }
     when domain == "oplague" { yield ["reaper", "oplague"] }
