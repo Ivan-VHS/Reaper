@@ -61,4 +61,23 @@ Only tested behavior is labelled implemented. Registry counts are catalogued ite
 
 This is an illustrative personal-budgeting reference, not a claim that the host project manages payments or live retail prices.
 
-| [FEDERATED_SELF_HOSTING.md](FEDERATED_SELF_HOSTING.md) | staged self-hosting and safe adoption across sibling repositories |
+
+## Language quality
+
+[Language and editorial quality](LANGUAGE_QUALITY.md) — orthography, punctuation, lexical precision, syntax, multilingual review and conservative prose checks.
+
+
+## Project-specific engineering profile
+
+[IVAN_VHS_ENGINEERING_PROFILE.md](IVAN_VHS_ENGINEERING_PROFILE.md) translates the project's direction into concrete architecture boundaries, implementation priorities, human-readable code conventions and acceptance tests. It is a development contract; it does not mark planned work as implemented.
+
+
+## Additional desktop profile
+
+[Mora Amber design system](MORA_AMBER_DESIGN_SYSTEM.md) describes the shared warm palette and its contrast, material and motion constraints for the Reaper Studio workbench.
+
+
+## Cross-project engineering
+
+- [Engineering Evolution Framework](ENGINEERING_EVOLUTION_FRAMEWORK.md) — shared machine-readable 20-domain contract, 40 practices and 20 execution directives.
+- [Repository-wide implementation directives](REPOSITORY_EVOLUTION_DIRECTIVES.md) — the 20 requested directions, their engineering meaning and acceptance rules.
