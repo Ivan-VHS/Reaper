@@ -153,3 +153,7 @@ This design does not call for lyric-like keywords, phonetic parsing, fuzzy alias
 3. Prefer named reusable functions and documented combinators over syntax expansion for repeated patterns.
 4. Close Unicode, source-span, parser and toolchain parity gaps before accepting further lexical sugar.
 5. Evaluate each proposed extension with real utilities and measured cost, not showcase snippets alone.
+
+## Mobile-first source spelling
+
+All canonical Reaper source constructs must be directly enterable from a standard phone keyboard. Use lower-case ASCII keywords, ASCII identifiers, ordinary operators, and named operations where a mathematical glyph or typographic arrow would otherwise be required. UTF-8 remains permitted in comments and quoted text. The shared rules are defined in [Mobile-Keyboard Source Standard v1](MOBILE_KEYBOARD_SOURCE_STANDARD_V1.md).

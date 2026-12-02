@@ -10,7 +10,15 @@ GodRa is a compact notation language for typed mathematical models, operator exp
 
 The language is inspired by mathematical structures studied in the work of A. Yu. Konyaev and collaborators. It does not claim to reproduce their results or to prove a mathematical statement merely because that statement parses.
 
-## 1. Design rules
+1. Keywords, identifiers and syntax tokens use ASCII only.
+2. Identifiers match [A-Za-z_][A-Za-z0-9_]*.
+3. Canonical keywords are lower-case English words: section, make, check, repeat.
+4. Bindings use make; proof obligations use check; bounded blocks use repeat.
+5. Operator lambdas use braces and the ASCII word maps_to.
+6. Use ordinary operators: +, -, *, /, %, **, ==, !=, <= and >=.
+7. Use named calls for operations that would otherwise need special glyphs: compose(a, b), tensor_product(a, b), direct_sum(a, b), compatible(a, b).
+8. UTF-8 is allowed inside quoted strings and comments; non-ASCII source syntax is rejected.
+9. There are no transliteration aliases, Unicode identifiers, visual sigils or alternate spellings.
 
 1. **One language, two surfaces.** The symbolic and ASCII spellings denote the same syntax tree.
 2. **Meaning before ornament.** A glyph is admitted only when its role and precedence are specified.
@@ -35,8 +43,8 @@ A compact Nijenhuis/Lax sketch:
 An ASCII mirror:
 
     section nijenhuis.geometry
-    $M : SmoothManifold := manifold(4)
-    $N : End(T(M)) := op{ X -> A * X }
+    make M : SmoothManifold := manifold(4)
+    make N : End(T(M)) := op{ X maps_to A * X }
     check torsion(N) == 0
     $P(lambda) := N - lambda * I
     $Ldot := comm(P(lambda), L)
@@ -76,15 +84,8 @@ The grammar below is intentionally small and exact. Unsupported syntax must be r
     repeat         = ("⟲" | "repeat"), integer, block ;
     block          = "{", { separator }, [ statement, { separator, statement }, { separator } ], "}" ;
     qualified_name = identifier, { ".", identifier } ;
-    type_expr      = expr ;
-    expr           = prefix, { postfix | infix, expr } ;
-    prefix         = literal | identifier | "(", expr, ")" | unary, prefix | operator_lambda ;
-    operator_lambda= "⟦", identifier, "↦", expr, "⟧"
-                   | "{", identifier, "->", expr, "}" ;
-    postfix        = call | index | member | operator_lambda ;
-    call           = "(", [ expr, { ",", expr } ], ")" ;
-    index          = "[", expr, "]" ;
-    member         = ".", identifier ;
+    identifier     = ( "A"..."Z" | "a"..."z" | "_" ), { "A"..."Z" | "a"..."z" | "0"..."9" | "_" } ;
+    operator_lambda= "{", identifier, "maps_to", expr, "}" ;
 
 Newlines terminate statements in v0.1. Multi-line expressions and implicit statement continuation are intentionally not inferred.
 

@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 
-#define GODRA_VERSION "0.1.0"
+#define GODRA_VERSION "0.2.0"
 #define GODRA_MAX_SOURCE_BYTES (2u * 1024u * 1024u)
 #define GODRA_MAX_TOKENS 65536u
 #define GODRA_MAX_NESTING 128u

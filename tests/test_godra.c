@@ -2,29 +2,10 @@
 
 #include <stdio.h>
 #include <string.h>
-
-#define REQUIRE(condition) \
-    do { \
-        if (!(condition)) { \
-            fprintf(stderr, "%s:%d: check failed: %s\n", \
-                    __FILE__, __LINE__, #condition); \
-            return 0; \
-        } \
-    } while (0)
-
-static int test_symbolic_surface(void)
-{
-    static const char source[] =
-        "§ nijenhuis.geometry\n"
-        "¤ M : SmoothManifold := manifold(4)\n"
-        "¤ N : End(T(M)) := op⟦X ↦ A · X⟧\n"
-        "⊢ torsion(N) ≡ 0\n"
-        "¤ P(λ) := N − λ · I\n"
-        "¤ Ldot := comm(P(λ), L)\n"
-        "⊢ compatible(P, π)\n";
-    GodRaError error = {0};
-    REQUIRE(godra_check(source, &error) == 1);
-    return 1;
+#define REQUIRE(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); return 0; } } while (0)
+static int test_ascii_surface(void) {
+ static const char source[] = "section nijenhuis.geometry\nmake M : SmoothManifold := manifold(4)\nmake N : End(T(M)) := op{ X maps_to A * X }\ncheck torsion(N) == 0\nmake P(lambda) := N - lambda * I\nmake Ldot := comm(P(lambda), L)\ncheck compatible(P, pi)\nrepeat 2 { make step := update(step + 1) }\n";
+ GodRaError e={0}; REQUIRE(godra_check(source,&e)==1); return 1;
 }
 
 static int test_ascii_surface(void)
