@@ -1,5 +1,4 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schema": "vhs.language-fabric-registry.v1",
   "version": "1.0.0",
   "system": {
@@ -445,5 +444,6 @@
     "network": "disabled_by_default",
     "native_loading": "signed_or_explicitly_trusted_adapter_only",
     "privileged_operations": "separate_capability_and_user_confirmation"
-  }
+  },
+  "$schema": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/ecosystem.schema.json"
 }
