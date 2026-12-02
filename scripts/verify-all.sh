@@ -139,6 +139,10 @@ verify_examples() {
   "$PYTHON" -m reaper "$EXAMPLES_DIR/selfhost/ivhs_evolution_tests.rpr" | tee ivhs-evolution.out
   grep -qx "IVHS_SELF_EVOLUTION_V1:PASS" ivhs-evolution.out
 
+  "$PYTHON" -m reaper --check "$ROOT/examples/ivhs_self_evolving.rpr"
+  "$PYTHON" -m reaper "$ROOT/examples/ivhs_self_evolving.rpr" | tee ivhs-example.out
+  grep -qx "IVHS_REAPER_ORCHESTRATOR_EXAMPLE:PASS" ivhs-example.out
+
   "$PYTHON" -m reaper "$ROOT/examples/flow.rpr" > flow.out
   "$PYTHON" -m reaper "$ROOT/examples/typed_registry.rpr" > typed-registry.out
   "$PYTHON" -m reaper "$ROOT/examples/framework_registry.rpr" | tee framework-registry.out
