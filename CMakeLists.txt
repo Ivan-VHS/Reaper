@@ -199,7 +199,7 @@ target_link_libraries(reaper-godra PRIVATE reaper_core)
 if(REAPER_BUILD_TESTS)
  enable_testing()
  function(reaper_enable_native_test_assertions target)
-  # Release toolchains define NDEBUG; tests must retain assertions and their checks.
+  # Release toolchains define NDEBUG; native tests must retain all checks.
   if(MSVC)
    target_compile_options(${target} PRIVATE /UNDEBUG)
   else()
