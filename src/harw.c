@@ -582,17 +582,17 @@ ReaperHarwReadStatus reaper_harw_reader_next(
                   "HARW payload exceeds the configured record limit");
         return REAPER_HARW_READ_LIMIT;
     }
-    if (capacity_short) {
-        set_error(error, REAPER_HARW_READ_BUFFER_TOO_SMALL,
-                  reader->byte_offset,
-                  "payload buffer is smaller than the record");
-        return REAPER_HARW_READ_BUFFER_TOO_SMALL;
-    }
     if (!payload_utf8_valid || !utf8_finished(&utf8_state)) {
         reader->failed = 1;
         set_error(error, REAPER_HARW_READ_INVALID, reader->byte_offset,
                   "HARW text payload is not valid UTF-8");
         return REAPER_HARW_READ_INVALID;
+    }
+    if (capacity_short) {
+        set_error(error, REAPER_HARW_READ_BUFFER_TOO_SMALL,
+                  reader->byte_offset,
+                  "payload buffer is smaller than the record");
+        return REAPER_HARW_READ_BUFFER_TOO_SMALL;
     }
     return REAPER_HARW_READ_RECORD;
 }
