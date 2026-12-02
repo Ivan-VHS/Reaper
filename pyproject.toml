@@ -15,6 +15,9 @@ classifiers = ["Development Status :: 3 - Alpha","Environment :: Console","Inten
 reaper = "reaper.cli:main"
 reaperc = "reaper.compiler_cli:main"
 
+[project.gui-scripts]
+reaper-studio = "reaper.desktop:main"
+
 [tool.setuptools]
 packages = ["reaper", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
 [tool.setuptools.package-data]
