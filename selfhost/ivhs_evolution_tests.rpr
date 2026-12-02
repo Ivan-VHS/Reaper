@@ -156,6 +156,18 @@ make all_repo_ids := orchestrator["ivhs_plan_repositories"](all_repo_plan[1])
 assert(all_repo_ids[0] == "OK" and size(all_repo_ids[1][4]) == 6, "cross-repository task did not include all six repositories")
 assert(all_repo_ids[1][5] == "reaper", "Reaper must remain the canonical contract owner")
 
+make dak_request := ["ivhs.task-request.v1", "task-dak-kernel-001", "dak", ["security", "performance"]]
+make dak_plan := orchestrator["ivhs_plan_new"](dak_request)
+assert(dak_plan[0] == "OK", "DAK task plan creation failed")
+make dak_repositories := orchestrator["ivhs_plan_repositories"](dak_plan[1])
+assert(dak_repositories[0] == "OK" and size(dak_repositories[1][4]) == 2, "DAK task must touch Reaper and DAK only")
+assert(dak_repositories[1][4][0] == "reaper" and dak_repositories[1][4][1] == "dak", "DAK ownership route mismatch")
+assert(agents["agent_contains_id"](dak_plan[1][1][3][4], 17), "DAK system architecture profile was not selected")
+assert(agents["agent_contains_id"](dak_plan[1][1][3][4], 21), "DAK interface/ABI profile was not selected")
+assert(agents["agent_contains_id"](dak_plan[1][1][3][4], 25), "DAK build/release profile was not selected")
+assert(orchestrator["ivhs_repo_action_allowed"]("dak", "os_kernel_or_boot"), "DAK kernel ownership was rejected")
+assert(not orchestrator["ivhs_repo_action_allowed"]("reaper", "os_kernel_or_boot"), "Reaper improperly claimed DAK kernel ownership")
+
 
 make handoff := orchestrator["ivhs_handoff_make"](
     integrated_plan,
