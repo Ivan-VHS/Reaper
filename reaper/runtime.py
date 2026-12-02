@@ -16,15 +16,51 @@ from .lexer import Token
 from .parser import Node, parse
 from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
 from . import arithmetic, metric_space
-from .token_catalog import token_catalog, token_info, token_is_reserved
+from pathlib import Path
 
 from .debugger import RuntimeDebugger
 from .ffi import CAbiLibrary, NativeFunction, PytylikiBridge
 from .memory import HeapLimitError, MemoryManager, RegionError
-from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
 from .modules import ModuleError, ModuleLoader
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
+
+
+@dataclass(slots=True)
+class Binding:
+    value: Any
+    mutable: bool
+
+
+class Environment:
+    def __init__(self, parent: Environment | None = None) -> None:
+        self.parent = parent
+        self.values: dict[str, Binding] = {}
+        self.exports: set[str] = set()
+
+    def define(self, name: str, value: Any, mutable: bool = False) -> None:
+        if name in self.values:
+            raise ReaperRuntimeError(f"'{name}' is already defined in this scope")
+        self.values[name] = Binding(value, mutable)
+
+    def get(self, name: str) -> Any:
+        if name in self.values:
+            return self.values[name].value
+        if self.parent is not None:
+            return self.parent.get(name)
+        raise ReaperRuntimeError(f"unknown name '{name}'")
+
+    def change(self, name: str, value: Any) -> None:
+        if name in self.values:
+            binding = self.values[name]
+            if not binding.mutable:
+                raise ReaperRuntimeError(f"'{name}' was declared with 'make' and cannot be changed; use 'vary'")
+            binding.value = value
+            return
+        if self.parent is not None:
+            self.parent.change(name, value)
+            return
+        raise ReaperRuntimeError(f"unknown name '{name}'")
 
 
 @dataclass(slots=True)
@@ -52,8 +88,6 @@ class Interpreter:
         max_heap_bytes: int = 64 * 1024 * 1024,
         max_open_resources: int = 64,
         debugger: RuntimeDebugger | None = None,
-        consent_authority: ConsentAuthority | None = None,
-        override_authority: OverrideAuthority | None = None,
     ) -> None:
         if (
             max_steps < 1
@@ -76,9 +110,6 @@ class Interpreter:
         self.resources = ResourceManager(max_open=max_open_resources)
         self.module_loader = ModuleLoader(self)
         self.debugger = debugger
-        self.consent_authority = consent_authority
-        self.system_functions = ReaperSystemFunctions(self, override_authority)
-        self._worker_budgets: list[dict[str, int]] = []
         self.call_stack: list[str] = []
         self._active_vm: Any = None
         self._current_environment: Environment | None = None
@@ -606,6 +637,74 @@ class Interpreter:
         register("token_catalog", lambda *group: token_catalog(group[0] if group else None), 0, 1)
         register("token_info", token_info, 1, 1)
         register("token_is_reserved", token_is_reserved, 1, 1)
+
+        def script_directory() -> Path:
+            if self.filename.startswith("<") and self.filename.endswith(">"):
+                return Path.cwd()
+            return Path(self.filename).resolve().parent
+
+        def open_file(path: Any, mode: Any = "r") -> ResourceHandle:
+            if not isinstance(path, str) or not isinstance(mode, str):
+                raise TypeError("file_open expects text path and mode")
+            return self.resources.open_text(path, mode, script_directory())
+
+        def with_file(path: Any, mode: Any, function: Any) -> Any:
+            callback(function)
+            handle = open_file(path, mode)
+            try:
+                return self._call(function, [handle], Token("BUILTIN", "with_file", 1, 1))
+            finally:
+                self.resources.close(handle)
+
+        def ffi_open(path: Any) -> CAbiLibrary:
+            if not self.allow_native_ffi:
+                raise ValueError("native FFI is disabled; run with --allow-native-ffi")
+            if not isinstance(path, str):
+                raise TypeError("ffi_open expects a native library path")
+            library = CAbiLibrary(path)
+            self._ffi_libraries.append(library)
+            return library
+
+        def ffi_bind(library: Any, symbol: Any, result_type: Any, argument_types: Any = "") -> NativeFunction:
+            if not isinstance(library, CAbiLibrary):
+                raise TypeError("ffi_bind expects a library returned by ffi_open")
+            if not all(isinstance(value, str) for value in (symbol, result_type, argument_types)):
+                raise TypeError("ffi_bind symbol and type signatures must be text")
+            return library.bind(symbol, result_type, argument_types)
+
+        def pytyliki_open(path: Any) -> PytylikiBridge:
+            if not self.allow_native_ffi:
+                raise ValueError("native FFI is disabled; run with --allow-native-ffi")
+            if not isinstance(path, str):
+                raise TypeError("pytyliki_open expects a native library path")
+            bridge = PytylikiBridge(path)
+            self._ffi_libraries.append(bridge)
+            return bridge
+
+        def ffi_close(library: Any) -> None:
+            if not isinstance(library, (CAbiLibrary, PytylikiBridge)):
+                raise TypeError("ffi_close expects a handle returned by ffi_open or pytyliki_open")
+            library.close()
+
+        register("file_open", open_file, 1, 2)
+        register("file_read", self.resources.read, 1, 1)
+        register("file_write", self.resources.write, 2, 2)
+        register("file_close", self.resources.close, 1, 1)
+        register("with_file", with_file, 3, 3)
+        register("resource_stats", self.resources.stats, 0, 0)
+        register("heap_stats", self.memory.stats, 0, 0)
+        register("heap_collect", lambda: self.memory.collect(self._memory_roots()), 0, 0)
+        register("region_begin", self.memory.begin_region, 0, 0)
+        register("region_end", lambda token: self.memory.end_region(token, self._memory_roots()), 1, 1)
+        register("ffi_open", ffi_open, 1, 1)
+        register("ffi_bind", ffi_bind, 3, 4)
+        register("ffi_close", ffi_close, 1, 1)
+        register("pytyliki_open", pytyliki_open, 1, 1)
+        register("pytyliki_cpu_profile", lambda bridge: self._require_pytyliki(bridge).cpu_profile(), 1, 1)
+        register("pytyliki_benchmark", lambda bridge, count: self._require_pytyliki(bridge).benchmark(count), 2, 2)
+        register("pytyliki_analyze_file", lambda bridge, path: self._require_pytyliki(bridge).analyze_file(path), 2, 2)
+        register("pytyliki_write_json", lambda bridge, path: self._require_pytyliki(bridge).write_json(path), 2, 2)
+
         register("impact_catalog", impact_catalog, 0, 0)
         register("impact_profile", impact_profile, 1, 1)
         register("impact_search", impact_search, 1, 1)
@@ -642,7 +741,7 @@ class Interpreter:
         ), 1, 1)
         register("reciprocal_altitude", metric_space.reciprocal_altitude, 2, 2)
 
-        # Bounded automatic compute and sequence-composition primitives.
+        # Bounded arithmetic and sequence-composition primitives.
         register("multiply", arithmetic.multiply, 2, 2)
         register("product", lambda values: arithmetic.product(sequence(values)), 1, 1)
         register("compute", arithmetic.compute, 2, 3)
@@ -673,6 +772,12 @@ class Interpreter:
         register("pytyliki_dot", pytyliki_dot, 3, 3)
         register("pytyliki_distance", pytyliki_distance, 3, 3)
         register("pytyliki_orthogonal", pytyliki_orthogonal, 4, 4)
+
+    @staticmethod
+    def _require_pytyliki(value: Any) -> PytylikiBridge:
+        if not isinstance(value, PytylikiBridge):
+            raise TypeError("expected a Pytyliki bridge returned by pytyliki_open")
+        return value
 
     @staticmethod
     def _require_text(value: Any) -> str:
@@ -861,18 +966,8 @@ class Interpreter:
             return "map"
         if isinstance(value, (UserFunction, Builtin, NativeFunction)) or getattr(value, "__reaper_bytecode__", False):
             return "craft"
-        if isinstance(value, MemoryBuffer):
-            return "memory_buffer"
-        if isinstance(value, MemoryView):
-            return "memory_view"
-        if isinstance(value, MemoryArena):
-            return "memory_arena"
-        if isinstance(value, MemoryFrame):
-            return "memory_frame"
-        if isinstance(value, MemoryPool):
-            return "memory_pool"
-        if isinstance(value, bytes):
-            return "bytes"
+        if isinstance(value, ResourceHandle):
+            return "resource"
         return "unknown"
 
     def _assert(self, condition: Any, message: Any = "assertion failed") -> None:

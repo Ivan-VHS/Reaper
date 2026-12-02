@@ -7,7 +7,7 @@ from typing import Any
 from .debugger import DebuggerStopped
 from .errors import ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
-from .runtime_scope import Builtin, Environment
+from .runtime import Builtin, Environment
 from .lexer import Token
 
 

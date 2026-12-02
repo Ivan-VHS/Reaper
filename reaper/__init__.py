@@ -14,6 +14,13 @@ from .errors import ExecutionLimitError, LexError, ParseError, ReaperError, Reap
 from .evolution import EvolutionEngine, EvolutionReport
 from .atlas import ARCHITECTURES, LANGUAGES, format_atlas, search_atlas
 from .runtime import Interpreter, run
+from .ir import CanonicalIR, IRVerificationError, lower as lower_to_ir
+from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
+from .modules import ModuleCycleError, ModuleError, ModuleLoader
+from .memory import MemoryManager, HeapLimitError, RegionError
+from .resources import ResourceManager, ResourceHandle
+from .ffi import CAbiLibrary, NativeFunction, PytylikiBridge, FfiError
+from .debugger import RuntimeDebugger, DebugSnapshot, DebuggerStopped
 from .token_catalog import TOKEN_CATALOG_SIZE, token_catalog, token_info, token_is_reserved
 
 __version__ = "0.1.0"
@@ -28,7 +35,12 @@ __all__ = [
     "decompose_sequence", "distribute_weighted", "divide_fraction",
     "euclidean_divmod", "factor_pairs", "recombine", "run", "split_evenly",
     "TOKEN_CATALOG_SIZE", "token_catalog", "token_info", "token_is_reserved",
-    "__version__",
+    "CanonicalIR", "IRVerificationError", "lower_to_ir", "BytecodeProgram",
+    "VirtualMachine", "assemble_bytecode", "ModuleCycleError", "ModuleError",
+    "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
+    "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
+    "PytylikiBridge", "FfiError", "RuntimeDebugger", "DebugSnapshot",
+    "DebuggerStopped", "__version__",
 ]
 
 
