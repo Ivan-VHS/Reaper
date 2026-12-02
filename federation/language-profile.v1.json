@@ -85,6 +85,15 @@
       "status": "specified_only",
       "contract": "ventu.quantum-audio-chain.v1",
       "evidence": "docs/POLYGLOT_ADAPTER_FEDERATION_V1.md"
+    },
+    {
+      "id": "reaper-export-native-expression-oplage",
+      "peer_project": "oplague",
+      "direction": "export",
+      "transport": "c-abi",
+      "status": "implemented",
+      "contract": "reaper.native-expression.abi.v1",
+      "evidence": "docs/OPLAGE_GPU_TELEMETRY.md"
     }
   ],
   "safety": {
