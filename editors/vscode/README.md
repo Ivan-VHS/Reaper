@@ -1,34 +1,34 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="../../assets/readme/hero-banner-light.svg"><img src="../../assets/readme/hero-banner-light.svg" alt="Reaper language tooling" width="720"></picture></p>
 
-# Reaper / МОСТ — VS Code syntax support
+> **Documentation review:** 2026-11-27 UTC · syntax-only editor package
+
+[Main Reaper README](../../README.md) · [IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md)
+
+**Scope:** syntax-only editor presentation for `.rpr` and `.most` files. This folder registers the languages and provides bracket matching, comments, strings, indentation and TextMate syntax coloring. It does not ship a parser or runtime.
 
 This folder contains the syntax-only VS Code language package for .rpr and .most files: language registration, bracket matching, comments, strings, indentation and TextMate syntax coloring.
 
-## What this package does not include
+Open this folder as an extension-development folder in VS Code. Review the checked-in `package.json` and grammar configuration before packaging. No Marketplace publication is claimed.
 
-- No packaged LSP client or automatic LSP activation.
-- No semantic completion, cross-file type inference, AST/IR refactoring or project indexing.
-- No DAP client, debugger UI, profiler UI or native compiler integration.
-- No additional runtime, grammar implementation or hardware permissions.
+## Feature boundary
 
-## Optional Reaper language services
+| Surface | Available here | Not included here |
+|---|---|---|
+| Language registration | `.rpr` and `.most` | Runtime execution |
+| Syntax presentation | Comments, strings, brackets, indentation and TextMate grammar | Semantic AST or project-wide type analysis |
+| Runtime language tools | Separate Reaper stdio services | Automatically activated extension client |
 
-The main Reaper repository provides local stdio services, which are separate runtime processes and are not activated by this syntax package:
+## Related Reaper services
 
-~~~sh
-python -m reaper lsp
-python -m reaper dap
-~~~
+The main Reaper package exposes local stdio services:
 
-LSP capabilities and document-local limits are defined in the [Reaper IDE contract](../../docs/REAPER_IDE.md). DAP supports only the documented runtime subset.
+- `reaper-lsp` — document-local diagnostics, completion, hover, symbols, lexical navigation and formatting in the implemented subset.
+- `reaper-dap` — the implemented line-breakpoint and statement-step subset.
 
-## Validation
+These services are not packaged as a VS Code client in this folder and are not activated automatically by this syntax package. Do not claim cross-file type inference, AST refactoring, conditional breakpoints, expression evaluation, profiling or full native C17 parity.
 
-Keep TextMate grammar aligned with the canonical language contract. Test comments, strings, brackets, indentation and syntax highlighting in both light and dark editor themes. Do not use color as the only signal.
+## Security and accessibility
 
-## Documentation
+Syntax highlighting grants no runtime, hardware or driver permissions. Keep grammar rules aligned with the canonical language contract, preserve keyboard and theme accessibility, and do not execute project files as part of syntax presentation.
 
-- [Main Reaper README](../../README.md)
-- [Language and toolchain hub](../../docs/clusters/language-toolchain.md)
-- [IDE architecture](../../docs/REAPER_IDE.md)
-- [Contributing guide](../../CONTRIBUTING.md)
+**Maintainer rule:** source, extension manifest and tests define the actual extension surface; roadmap entries do not expand it.

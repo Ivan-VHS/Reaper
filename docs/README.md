@@ -1,60 +1,41 @@
 # Reaper documentation
 
-**Documentation baseline:** 2026-11-26 · **Project status:** alpha / multiple implementation tracks.
+> **Documentation review:** 2026-11-27 UTC · **Reference runtime:** available · **Native C17 track:** partial
 
-## Key pages
-- [NEXUS system-service boundaries](NEXUS_SYSTEM_SERVICE_BOUNDARIES_V1.md) — service ownership and evidence limits.
+[English README](../README.md) · [Українська](../README.uk.md) · [Русский](../README.ru.md) · [简体中文](../README.zh-CN.md) · [Source](https://github.com/Ivan-VHS/Reaper) · [Issues](https://github.com/Ivan-VHS/Reaper/issues)
 
-## Core references
+Start with a language-specific project README for the `.rpr` language, installation, validation-before-run workflow and current maturity boundaries.
 
-- [Reaper Language Canon v1](LANGUAGE_CANON.md) — normative syntax, semantics, profiles, compiler boundaries and conformance rules.
-- [Language quick reference](../LANGUAGE.md) — concise syntax and examples.
-- [Machine-readable language contract](../language/language-canon.v1.json) — versioned contract projection and implementation status.
-- [МОСТ language profile](MOST_LANGUAGE_SPEC.md) — exact Russian aliases over canonical Reaper tokens.
+## Key technical references
 
-The language canon is authoritative for syntax and semantics. Other documents may explain implementation or propose future work, but MUST NOT define competing keywords, operators or runtime meaning.
-
-## Start here
-
-- [Psychoporter 666 coding and human-layer standard](PSYCHOPORTER_666.md)
-- [Ivan-VHS Code Style](IVAN_VHS_CODE_STYLE.md)
-- [Shared Psychoporter cognitive-ergonomics profile](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md)
-- [Features and maturity](FEATURES.md)
-- [MAZA live foundation federation](MAZA.md)
-- [Psychoporter 666 function categories](FUNCTION_CATEGORIES_666.md)
-- [Architecture](ARCHITECTURE.md)
-- [Architecture foundation: 66 concepts](REAPER_ARCHITECTURE_FOUNDATION_66.md) — native C17 registry, nine architectural layers, dependency graph validation and deterministic ordering.
-- [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
-- [Foundational frameworks 6–10](FOUNDATIONAL_FRAMEWORKS_6_10.md) — Basis, Base, Foundation, Skeleton and Backbone contracts.
-- [Hardware language track](HARDWARE_LANGUAGE.md)
-- [Processor Kernel v1](PROCESSOR_KERNEL_V1.md) — Reaper-native lifecycle, cooperative scheduling, event replay, action pulse, target profiles, graph compaction and structured kernel tables.
-- [Typed Registry v1](TYPED_REGISTRY.md) — Reaper-native type, layout, platform, ABI, effect and capability contracts.
-- [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
-- [Typed Registry v1](TYPED_REGISTRY_V1.md) — allocation-free typed contracts, capability-gated dispatch, schema validation and registry lifecycle.
-- [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
-- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
-- [Self-hosting bootstrap](SELF_HOSTING_BOOTSTRAP.md) — Reaper-written compiler frontend stages and their acceptance gates.
-- [Studio and IDE](REAPER_IDE.md)
-- [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
+- [Features and maturity](FEATURES.md) — reference runtime versus native track.
+- [Architecture](ARCHITECTURE.md) — compiler, runtime and service boundaries.
+- [Native compiler](NATIVE_COMPILER.md) — partial C17 compiler and limited scalar AOT subset.
+- [Hardware language track](HARDWARE_LANGUAGE.md) — checked hardware contracts and open work.
+- [Runtime platform](RUNTIME_PLATFORM.md) — quotas, execution bounds and host effects.
+- [Studio and IDE](REAPER_IDE.md) — editor and language-service boundaries.
+- [Kora helpers](KORA.md) · [NOO TAH JavaScript boundary](NOO_TAH.md)
+- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) — evidence-led gates.
+- [Architecture 66](ARCHITECTURE_66.md) — architecture concept registry.
 
 ## Browse by topic
 
-- [Language and toolchain](clusters/language-toolchain.md)
-- [Studio, IDE and UI](clusters/studio-ide-ui.md)
-- [Architecture and system contracts](clusters/architecture-systems.md)
-- [Quality and evidence](clusters/quality-evidence.md)
-- [Federation and integration](clusters/federation-integration.md)
-- [Planning and governance](clusters/planning-governance.md)
+- [Language toolchain](clusters/language-toolchain.md) · [Architecture systems](clusters/architecture-systems.md)
+- [Studio IDE and UI](clusters/studio-ide-ui.md) · [Quality evidence](clusters/quality-evidence.md)
+- [Federation integration](clusters/federation-integration.md) · [Planning and governance](clusters/planning-governance.md)
 
-## Shared standards
+## Shared engineering rules
 
-- [Canonical documentation and publication standard](UNIFIED_DOCUMENTATION_STANDARD.md)
-- [Unified engineering standard](UNIFIED_ENGINEERING_STANDARD.md)
+- [Unified documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md)
 - [Engineering evolution framework](ENGINEERING_EVOLUTION_FRAMEWORK.md)
 - [Repository evolution directives](REPOSITORY_EVOLUTION_DIRECTIVES.md)
 - [Contribution guide](../CONTRIBUTING.md)
 - [Security policy](../SECURITY.md)
 
-## Evidence rule
+## Evidence and maturity
 
-The Python reference runtime, native C17 implementation, hardware adapter contracts and self-hosting frontend are separate maturity levels. Source and tests prove only the paths they exercise. Resource quotas are not a sandbox, an MMIO descriptor is not a physical mapping, and a feature registry is not compiler completeness.
+The Python reference runtime is the current behavioral baseline. Canonical IR and the selectable bytecode VM are implemented in that reference track; native C17 is partial and is not feature-equivalent. Runtime quotas are guardrails, not a security sandbox. Hardware descriptions do not automatically grant physical device access.
+
+Describe behavior from source, build configuration, schemas, tests and CI evidence. Mark proposals and roadmap items as planned; do not infer compiler parity from a passing reference-runtime test.
+
+**The index is navigation, not proof of implementation.**

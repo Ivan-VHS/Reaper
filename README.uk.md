@@ -1,6 +1,4 @@
-# Reaper — flow-first мова системного програмування
-
-[Швидкий старт](#швидкий-старт) · [Revival](#оновлення-документації-revival) · [Візуальний огляд](#візуальний-огляд) · [Архітектура](#архітектура) · [Документація](docs/README.md)
+# Reaper — системна мова та робоче середовище
 
 > Мова `.rpr` із потоковою моделлю, еталонне середовище виконання та native-компілятор/toolchain C17, що розвивається, для системного й апаратно-орієнтованого програмування.
 
@@ -19,100 +17,99 @@
 | Кодекс поведінки | Окремий `CODE_OF_CONDUCT.md` не опубліковано |
 | Перевірка документації | 2026-11-26 |
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg"><img src="assets/readme/dashboard-light.svg" alt="Мова Reaper та інструменти розробника" width="100%"></picture>
+[![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) [![Native C17](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/native-c.yml?branch=main&label=Native%20C17)](https://github.com/Ivan-VHS/Reaper/actions/workflows/native-c.yml) [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper)](LICENSE)
 
-## Зміст
+> **Flow-first-синтаксис. Явні контракти. Діагностика зі збереженням контексту вихідного коду.**
 
-- [Призначення та межі](#призначення-та-межі-проєкту)
-- [Архітектура](#архітектура-та-потік-виконання)
-- [Швидкий старт](#швидкий-старт)
-- [Нативна лінія C17](#нативна-лінія-c17)
-- [Інтерфейси й екосистема](#інтерфейси-й-екосистема)
-- [Обмеження та безпека](#обмеження-та-межі-безпеки)
-- [Документація та внесок](#документація-та-внесок)
-- [Версії та історія](#версії-та-історія)
+**Відомості про проєкт:** Alpha · доступне еталонне середовище Python · нативна гілка компілятора C17 часткова · Python package 0.1.0 · CMake track 0.2.0 · Apache-2.0 · **Документацію перевірено:** 2026-11-27 UTC
 
-## Призначення та межі проєкту
+<p align="center"><img src="assets/reaper-hero.svg" alt="Огляд системної мови та робочого середовища Reaper" width="100%"></p>
+<p align="center"><a href="assets/screenshots/reaper-studio.png"><img src="assets/screenshots/reaper-studio.png" alt="Знімок Reaper Studio" width="100%"></a></p>
 
-- Мова Reaper, lexer/parser, еталонне середовище та діагностика.
-- CLI, REPL, основа Windows Studio, служби LSP і DAP.
-- Експериментальна реалізація на C17; вона ще не має повного паритету з еталонним середовищем.
-- Reaper-native Processor Kernel v1: автомат станів, обмежений кооперативний scheduler, детермінований replay, action pulse, профілі CPU і структурований експорт; нативний SMP та привілейоване виконання на обладнанні ще не реалізовані.
-- NOO TAH делегує виконання JavaScript офіційному Node.js.
-- Генерація каркасів Jora та композиція можливостей; пакети каталогу поки є специфікаціями, а не встановлюваними редакторами.
-- Фундамент PLAGUE 1.0.0: реєстр із десяти компонентів на Reaper, політика дій із забороною за замовчуванням, обмежене оцінювання пропозицій, детермінований вибір за ризиком і користю, версійовані контракти та CI smoke-тести. Він поки не змінює репозиторії автономно.
+## Призначення та межі
 
-Документи: [Можливості](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Processor Kernel v1](docs/PROCESSOR_KERNEL_V1.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Reaper — мова системного програмування та локальне середовище розробки. Поточна реалізація розділена на два окремі напрями: еталонне середовище Python та експериментальна нативна реалізація C17. Нативна гілка ще не має повного паритету з еталонним середовищем. Windows Studio, служби LSP/DAP і зовнішні адаптери є окремими інструментальними компонентами.
 
-## Швидкий старт
+## Приклад мови
 
-Потрібен Python 3.10+; Git рекомендовано. Встановіть пакет в editable-режимі:
+Мова `.rpr` використовує flow-first-вирази й оператор `::`: значення ліворуч передається першим аргументом функції праворуч.
 
-    python -m venv .venv
-    python -m pip install -e .
-    python -m reaper --check examples/flow.rpr
-    python -m reaper examples/flow.rpr
+~~~reaper
+craft double(value) {
+    yield value * 2
+}
 
-Запуск REPL або Studio:
+make values := [1, 2, 3]
+make result := values :: map(double) :: sum()
+emit "result = " ++ text(result)
+~~~
 
-    python -m venv .venv
-    python -m pip install -e .
-    python -m reaper --check examples/flow.rpr
-    python -m reaper examples/flow.rpr
+Після встановлення еталонного середовища запустіть приклад із репозиторію:
 
-Studio та REPL:
+~~~sh
+python -m venv .venv
+python -m pip install -e .
+python -m reaper --check examples/flow.rpr
+python -m reaper examples/flow.rpr
+~~~
 
-    python reaper_desktop.py
-    python -m reaper --repl
+## Реалізовані компоненти
 
-Тести еталонного runtime:
+- **Еталонне середовище мови:** lexer, parser, AST-інтерпретатор, CLI/REPL, структурована діагностика та обмежене виконання.
+- **Canonical IR і VM:** доступна для вибору Python bytecode VM поверх Canonical IR; обхід дерева залишається режимом сумісності за замовчуванням.
+- **Модулі:** версіоновані імпорти/експорти `.rpr`, ізольовані області видимості, кеш експортів, граф залежностей і діагностика циклів.
+- **Статичний аналіз:** консервативне виведення типів для підтримуваних конструкцій AST. Невідомі значення на межах модулів і хоста залишаються `Any`; це ще не повна sound type system.
+- **Облік ресурсів:** квоти heap і відкритих файлів, обмеження виконання та детерміноване очищення. Це запобіжники runtime, а не security sandbox для недовірених програм.
+- **Нативна гілка C17:** часткові lexer/parser, власний AST, перевірюваний IR, оптимізатор і обмежене lowering. Scalar AOT-підмножина генерує C17 для встановленого toolchain GCC/Clang; повного паритету з reference runtime немає.
+- **Реєстр архітектури:** 66 стабільних архітектурних концепцій у дев’яти шарах, точний пошук і обмежена перевірка графа залежностей.
+- **Інструменти розробника:** основа Windows Studio, служби LSP/DAP через stdio, помічники Kora та необов’язкова інтеграція NOO TAH. NOO TAH делегує виконання JavaScript офіційному середовищу Node.js.
+- **Композиція продуктів:** еталонне середовище надає 18 внутрішньопроцесних продуктових сервісів. Записи каталогу Jora й описи framework не стають автоматично встановлюваними застосунками.
 
-    python -m unittest discover -s tests -v
+Embedded workbench створює та перевіряє довідкові MCU-проєкти й може викликати встановлені користувачем toolchain. Вбудованого прошивання пристроїв і live hardware debugging немає. MMIO-дескриптори перевіряються через bus, наданий хостом; фізична пам’ять не відображається.
 
-Опції CLI та обмеження визначаються довідкою командного рядка й документом [Runtime Platform](docs/RUNTIME_PLATFORM.md).
+## Збирання та тести
 
-## Нативна лінія C17
+Вимоги: Python 3.10+ для еталонного середовища; CMake 3.16+ і компілятор C17 для нативної гілки; Node.js 22/24 для необов’язкових compatibility-перевірок; Tkinter для Windows Studio.
 
-Потрібні CMake 3.16+ та компілятор C17.
+~~~sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+~~~
 
-    python -m unittest discover -s tests -v
+CTest запускає нативні тести C і, якщо знайдено інтерпретатор Python, додаткові перевірки еталонного середовища та репозиторію.
 
-Нативна лінія містить lexer/parser, Canonical IR, optimizer/lowering і перевірені ABI/tooling-компоненти. Це часткова реалізація компілятора; вона не означає повного покриття мови, універсальної генерації машинного коду або freestanding-компіляції ядра.
+Запуск REPL або встановленої Studio:
 
-## Інтерфейси й екосистема
+~~~sh
+python -m reaper --repl
+reaper-studio
+~~~
 
-- [План реалізації](docs/IMPLEMENTATION_ROADMAP.md)
-- [Бібліотека Kora](docs/KORA.md)
-- [Індекс документації](docs/README.md)
-- [Спільні стандарти екосистеми](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
+## Інтеграції та межі довіри
 
-Див. [Federated Integration](docs/FEDERATED_INTEGRATION.md), [System Runtime ABI v1](docs/SYSTEM_RUNTIME_ABI_V1.md) та [NEXUS federation profile](docs/NEXUS_FEDERATION_PROFILE_V1.md). Суміжні проєкти мають власні ліцензії та цикли випуску.
+- Знімки пристроїв OPlague імпортуються як версіонований JSON і порівнюються offline.
+- Виклики C ABI Pytyliki потребують явного ввімкнення та вибору довіреної ABI-сумісної бібліотеки стороною-викликом.
+- Обмін із VentuSample використовує manifest: Reaper читає оголошені метадані й не змінює WAV-файли.
+- Федерація OCTA-8 фіксує peer-контракти; вона не створює центрального середовища виконання й не надає привілеїв.
 
-## Обмеження та межі безпеки
+Ефекти файлової системи, процесів, мережі, годинника, shell і native-бібліотек мають залишатися явними або opt-in. Native FFI виконує код усередині процесу й повинен завантажувати лише довірені бібліотеки.
 
-> Квоти виконання обмежують ресурси, але не є sandbox для довільних недовірених програм.
+## Документація
 
-Еталонний Python runtime залишається реалізацією сумісності за замовчуванням. Native C17 реалізовано частково; self-hosting охоплює перевірену підмножину frontend, а не повний self-hosted-компілятор. Статична перевірка типів консервативна та залишає невідомі значення на межах модулів і host невизначеними. C API MMIO перевіряє дескриптори й capabilities через адаптер хоста; він сам не відображає фізичну пам’ять і не керує обладнанням.
+- [Можливості](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md)
+- [Нативний компілятор](docs/NATIVE_COMPILER.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md)
+- [Ліміти runtime](docs/RUNTIME_PLATFORM.md) · [Бібліотека Kora](docs/KORA.md)
+- [Studio та IDE](docs/REAPER_IDE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md)
+- [План реалізації](docs/IMPLEMENTATION_ROADMAP.md) · [Індекс документації](docs/README.md)
+- [NOO TAH JavaScript boundary](docs/NOO_TAH.md)
+- [Shared ecosystem standards](https://github.com/Ivan-VHS/DAK/blob/main/docs/UNIFIED_DOCUMENTATION_STANDARD.md)
 
-Native FFI виконує довірений нативний код усередині процесу. Завантажуйте лише явно вибрані ABI-сумісні бібліотеки. Файлова система, процеси, мережа, годинник і shell залишаються окремими межами ефектів. Документація embedded/hardware описує також еталонні та симуляційні поверхні; це не прошивання пристроїв і не live hardware debugging.
+## Участь і ліцензія
 
-Версії Python-пакета та CMake-проєкту стосуються різних артефактів. Єдиний випуск Reaper не оголошено.
+Перед зміною семантики мови, стадій компілятора або публічних контрактів прочитайте [CONTRIBUTING.md](CONTRIBUTING.md). Зберігайте зміни перевірюваними й додавайте детерміновані тести. Інформація про безпеку — у [SECURITY.md](SECURITY.md).
 
-## Документація та внесок
+Ліцензія проєкту — [Apache-2.0](LICENSE). Назви зовнішніх проєктів і торговельні марки належать їхнім правовласникам.
 
-Почніть з [індексу документації](docs/README.md) та [інформаційної архітектури](docs/INFORMATION_ARCHITECTURE.md).
-
-- [Матриця функцій](docs/FEATURES.md)
-- [Архітектура](docs/ARCHITECTURE.md)
-- [Runtime platform і квоти](docs/RUNTIME_PLATFORM.md)
-- [Нативний компілятор](docs/NATIVE_COMPILER.md)
-- [Hardware language](docs/HARDWARE_LANGUAGE.md)
-- [Studio та IDE](docs/REAPER_IDE.md)
-- [Діагностика](docs/errors/DIAGNOSTICS.md)
-- [Спільний стандарт документації](docs/UNIFIED_DOCUMENTATION_STANDARD.md)
-
-Перед змінами синтаксису, runtime або публічних контрактів прочитайте [CONTRIBUTING.md](CONTRIBUTING.md). Повідомлення про вразливості обробляються за [SECURITY.md](SECURITY.md). Ліцензія — [Apache-2.0](LICENSE); зберігайте сторонню атрибуцію та повідомлення.
-
-## Версії та історія
-
-Python-дистрибутив зараз декларує версію `0.1.0`, а native CMake-проєкт — `0.2.0`. Це різні компоненти постачання, а не єдина версія мови. Проєкт перебуває на alpha-етапі. Історія випусків і переходи сумісності мають посилатися на реальні Git-теги, релізні артефакти та документи міграції; версія пакета сама по собі не підтверджує стабільність API.
+---
+<p align="center"><sub>Reaper · перевірка README 2026-11-27 UTC</sub></p>
