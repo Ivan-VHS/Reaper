@@ -16,7 +16,8 @@
     "Beelzebul security gate",
     "CodeQL",
     "Quality, Repeatability and Native Contract",
-    "Workflow Static Analysis"
+    "Workflow Static Analysis",
+    "Automatic Copilot code review"
   ],
-  "require_copilot_review": true
+  "require_copilot_review": false
 }
