@@ -117,7 +117,49 @@ This is a documentation refresh, **not a new Reaper language version or release*
 
 ## Current implementation
 
-| Component | Available behavior | Boundary |
+### Optional NOO TAH / Node.js checks
+
+Install Node.js from the official distribution and make `node` available on `PATH`, then run:
+
+```sh
+reaper-noo-tah version
+reaper-noo-tah doctor
+reaper-noo-tah check app.mjs
+reaper-noo-tah run app.mjs
+reaper-noo-tah npm run build
+```
+
+These commands operate on the selected local Node project. If the project starts its own HTTP server, its port is controlled by that project; Reaper itself does not expose a web preview URL.
+
+## Reproducible workflows, examples and data
+
+The checked-in examples are local source programs, not responses from a live API:
+
+- `examples/flow.rpr` is the basic language smoke example.
+- `examples/duckos_ritual_trap_grid.rpr` is a DuckOS Concrete Thump companion that calculates swing timing markers; it does not render audio or create MIDI.
+- `examples/device_audit.rpr` demonstrates a read-only audit path and produces a versioned JSON report when run.
+- `tests/` contains parser, runtime, language-service, debugger, registry and integration tests.
+- The NOO TAH conformance suite tests Node built-ins, ESM/CommonJS, streams, workers, child processes and loopback HTTP/TCP. It does not rely on a public test service.
+
+Try the core scenarios:
+
+1. **Syntax only:** `python -m reaper --check examples/flow.rpr`; expect diagnostics or a successful parse without program execution.
+2. **Run the example:** `python -m reaper examples/flow.rpr`; inspect the emitted result.
+3. **Alternative execution engine:** `python -m reaper --engine vm examples/flow.rpr`; compare with the default tree-walk engine.
+4. **Interactive prompt:** `python -m reaper --repl`; exit the prompt to end that in-memory session.
+5. **LSP service:** `python -m reaper lsp`; it reads framed JSON-RPC from stdin and writes protocol messages to stdout.
+6. **DAP service:** `python -m reaper dap`; use a trusted local program for launch and statement-boundary debugging.
+7. **Node compatibility:** `node --test tests/noo_tah/conformance.test.mjs`; tests use local loopback networking and Node built-ins.
+
+The CLI applies explicit resource limits: by default, one million execution steps, 100,000 collection items, one million characters of text, a 64 MiB managed heap and 64 simultaneously open managed files. The values can be changed through documented CLI options. A limit is an interpreter guardrail, not an OS-level sandbox.
+
+Runtime state lives in the process and in files the operator chooses. An optional `--audit-log PATH` appends a local hash-chained execution journal; `--verify-audit-log PATH` checks it. Closing the process ends the active memory session but does not delete source files or journals. There is no browser localStorage, sessionStorage, IndexedDB or cookie state.
+
+## Configuration, environment and trust
+
+There is no root `.env.example`, Docker Compose web stack, hosted account system, demo login, CORS policy or application HTTPS setup. The Python runtime works without Node.js. NOO TAH has three documented environment overrides:
+
+| Variable | Purpose | Default / behavior |
 |---|---|---|
 | Python reference runtime | Lexer, parser, interpreter, scopes, values, quotas and CLI/REPL | Compatibility reference |
 | Static analysis | Conservative AST/type diagnostics in check, Studio and LSP | Static-only; does not execute source |
