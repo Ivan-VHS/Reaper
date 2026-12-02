@@ -18,7 +18,6 @@ on:
       - "examples/native_target_runtime_smoke.rpr"
       - ".github/workflows/typed-compiler-pipeline.yml"
   pull_request:
-  pull_request:
     paths:
       - "selfhost/typed_ir.rpr"
       - "selfhost/generic_types.rpr"
