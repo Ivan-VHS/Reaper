@@ -76,3 +76,13 @@ Run the native syntax checker with:
     reaper-godra examples/godra_nijenhuis.gdr
 
 The v0.1 checker validates syntax and bounded source structure only. It does not execute programs, lower GodRa into Reaper IR, or prove torsion/Poisson/Lax identities. See docs/GODRA_LANGUAGE_SPEC.md for the grammar, limits, operator precedence and staged mathematical semantics.
+
+## System intrinsic backend v1
+
+The native C17 backend now exposes a versioned catalogue and resolver for fifty
+compiler/system intrinsic contracts. It validates value/type arity, target
+profiles, effects and explicit capability grants, then returns a backend plan.
+The catalogue routes filesystem/process/clock/thread operations to the existing
+ReaperSystemHost ABI and low-level memory operations to the Pytyliki boundary.
+It does not claim full source-level lowering or machine-code emission. See
+[System Intrinsic Backend v1](docs/SYSTEM_INTRINSICS_BACKEND_V1.md).
