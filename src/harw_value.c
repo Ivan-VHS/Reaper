@@ -16,12 +16,6 @@ typedef struct {
     int failed;
 } HarwValueParser;
 
-typedef struct {
-    uint32_t codepoint;
-    uint32_t minimum;
-    unsigned remaining;
-} HarwValueUtf8State;
-
 static void value_error(HarwValueParser *parser, const char *message)
 {
     if (parser->failed) return;
@@ -580,6 +574,7 @@ static int time_valid(const char *text, size_t length)
         text[i + 3u] == ':' &&
         text[i + 1u] >= '0' && text[i + 1u] <= '2' &&
         text[i + 2u] >= '0' && text[i + 2u] <= '9' &&
+        !(text[i + 1u] == '2' && text[i + 2u] > '3') &&
         text[i + 4u] >= '0' && text[i + 4u] <= '5' &&
         text[i + 5u] >= '0' && text[i + 5u] <= '9') return 1;
     return 0;
@@ -1176,7 +1171,8 @@ static int write_value(const ReaperHarwValue *value, uint32_t index,
                 free(children);
                 return 0;
             }
-            qsort(children, count, sizeof *children, compare_child_keys);
+            if (count > 1u)
+                qsort(children, count, sizeof *children, compare_child_keys);
             for (size_t i = 0u; i < count; ++i) {
                 if (i != 0u && fputs(",", output) == EOF) {
                     free(children);
