@@ -6,18 +6,21 @@
 import "ivhs_agent_registry.rpr" as agents
 
 craft route_domain_valid(domain) {
+    when kind(domain) != "text" { yield false }
     yield domain == "general" or domain == "reaper" or domain == "pytyliki" or domain == "kaskad" or domain == "oplague" or domain == "ventusample" or domain == "harw" or domain == "translation" or domain == "ui" or domain == "contracts" or domain == "artifact" or domain == "audit" or domain == "context" or domain == "edge_cases" or domain == "integration" or domain == "requirements" or domain == "architecture" or domain == "research" or domain == "repository" or domain == "refactor" or domain == "api" or domain == "security" or domain == "performance" or domain == "observability" or domain == "build" or domain == "migration" or domain == "quality" or domain == "documentation" or domain == "incident" or domain == "ecosystem"
 }
 
 craft route_flag_valid(flag) {
+    when kind(flag) != "text" { yield false }
     yield flag == "security" or flag == "performance" or flag == "compatibility" or flag == "edge_cases" or flag == "integration" or flag == "architecture" or flag == "repository" or flag == "refactor" or flag == "api" or flag == "research" or flag == "observability" or flag == "build" or flag == "migration" or flag == "quality" or flag == "documentation" or flag == "incident" or flag == "context" or flag == "artifact" or flag == "ui" or flag == "cross_repo" or flag == "requirements" or flag == "audit" or flag == "runtime"
 }
 
 craft route_request_valid(request) {
-    when size(request) != 4 { yield false }
-    when request[0] != "ivhs.task-request.v1" { yield false }
-    when size(request[1]) == 0 { yield false }
+    when kind(request) != "list" or size(request) != 4 { yield false }
+    when kind(request[0]) != "text" or request[0] != "ivhs.task-request.v1" { yield false }
+    when kind(request[1]) != "text" or size(request[1]) == 0 { yield false }
     when not route_domain_valid(request[2]) { yield false }
+    when kind(request[3]) != "list" { yield false }
 
     vary index := 0
     loop while index < size(request[3]) {
@@ -142,9 +145,10 @@ craft route_resolve(request) {
 }
 
 craft route_validate(route) {
-    when size(route) != 5 { yield ["ERR", "route must contain five fields"] }
-    when route[0] != "ivhs.route.v1" { yield ["ERR", "unsupported route schema"] }
-    when size(route[1]) == 0 or not route_domain_valid(route[2]) { yield ["ERR", "invalid route identity"] }
+    when kind(route) != "list" or size(route) != 5 { yield ["ERR", "route must contain five fields"] }
+    when kind(route[0]) != "text" or route[0] != "ivhs.route.v1" { yield ["ERR", "unsupported route schema"] }
+    when kind(route[1]) != "text" or size(route[1]) == 0 or not route_domain_valid(route[2]) { yield ["ERR", "invalid route identity"] }
+    when kind(route[3]) != "list" or kind(route[4]) != "list" { yield ["ERR", "route flags and selected profiles must be lists"] }
 
     make reconstructed := route_resolve(["ivhs.task-request.v1", route[1], route[2], route[3]])
     when reconstructed[0] != "OK" { yield ["ERR", "route request cannot be reconstructed"] }
