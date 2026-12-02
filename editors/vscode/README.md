@@ -1,6 +1,18 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="../../assets/readme/hero-banner-light.svg"><img src="../../assets/readme/hero-banner-light.svg" alt="Reaper language tooling" width="720"></picture></p>
 
-> **Documentation review:** 2026-11-27 UTC · syntax-only editor package
+
+## 🧸 Kids’ Corner
+
+**What is this?** This folder adds syntax colouring and editing support for Reaper files in VS Code. It helps you read program text.
+
+**How do I use it?** Open the extension folder and inspect its settings first. Use Reaper’s separate tools to check or run a program.
+
+**Remember:** Colouring does not run a program or prove that it is correct. It only makes the text easier to read.
+
+**Little dictionary:** syntax = writing rules; highlighting = helpful colours; compiler = a separate checking tool.
+
+
+This directory contains syntax-only VS Code language support for `.most` and `.rpr` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax coloring.
 
 [Main Reaper README](../../README.md) · [IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md)
 

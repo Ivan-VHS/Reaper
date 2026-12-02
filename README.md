@@ -1,6 +1,15 @@
 # Reaper — Systems Language & Workbench
 
-**Systems programming with a language of its own.**
+
+## 🧸 Kids’ Corner
+
+**What is this?** Reaper is a programming language: you write clear instructions, and its tools check or run them.
+
+**How do I use it?** Start with **Quick start** above. The current reference runtime is Python; the native C17 track is still partial and experimental.
+
+**Remember:** A planned feature is not automatically ready. The native compiler is not yet equal to the reference runtime, so check the status before relying on a feature.
+
+**Little dictionary:** compiler = a translator; parser = a grammar checker; runtime = the engine that follows the instructions.
 
 Reaper brings a programming language and a local developer workbench into one evolving environment for compiler engineering, embedded software and hardware-adjacent development. Its goal is simple: make low-level intent easier to express, inspect and evolve—without hiding what the machine is actually being asked to do.
 
