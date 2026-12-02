@@ -1,7 +1,7 @@
-# Reaper DAK System Language Profile v1
+# Reaper DAK Type, Effect and Determinism Profile v1
 
-**Contract:** `reaper.dak-system-profile/v1`  
-**Status:** proposed normative profile; grammar and compiler support are not yet shipped  
+**Contract:** `reaper.dak-type-effect-profile/v1`  
+**Status:** technical annex to [Reaper DAK Systems Language Profile v1](DAK_SYSTEMS_LANGUAGE_PROFILE_V1.md); grammar and compiler support are not yet shipped  
 **Owner:** Reaper  
 **Target:** DAK kernel policy, system services, process contracts, security, storage, networking, graphics, audio admission and application orchestration  
 **Compatibility:** extends the direction of Semantic Core v1 without silently changing it
@@ -281,3 +281,6 @@ The default policy is strict rejection of unsupported constructs. No silent fall
 ## 14. Current status
 
 This document specifies the DAK-oriented Reaper profile. It does not claim that the complete type/effect system, ownership analysis, target ABI or privileged DAK runtime is currently implemented. Existing Reaper policy contracts remain reference decisions until native enforcement exists.
+
+
+**Parent profile:** [Reaper DAK Systems Language Profile v1](DAK_SYSTEMS_LANGUAGE_PROFILE_V1.md). This annex supplies deeper type, effect, ownership, determinism and IR requirements; it does not replace Semantic Core v1 or define a competing DAK profile.
