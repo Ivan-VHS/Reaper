@@ -29,23 +29,25 @@ static void most_boolean_operator_test(void){
 }
 static void trailing_test(void){ReaperAst a;ReaperParseError e;assert(!parse("1 2",&a,&e));assert(strstr(e.message,"unexpected token"));}
 static void paren_test(void){ReaperAst a;ReaperParseError e;assert(!parse("(1 + 2",&a,&e));assert(strstr(e.message,"expected ')'"));}
-static void nesting_boundary_test(void){
- enum { MAX_PARSE_DEPTH = 256, ACCEPTED_PARENS = MAX_PARSE_DEPTH - 1 };
- char accepted[2 * ACCEPTED_PARENS + 2];
- char rejected[2 * MAX_PARSE_DEPTH + 2];
- ReaperAst a; ReaperParseError e;
- memset(accepted,'(',ACCEPTED_PARENS);
- accepted[ACCEPTED_PARENS]='1';
- memset(accepted+ACCEPTED_PARENS+1,')',ACCEPTED_PARENS);
- accepted[2*ACCEPTED_PARENS+1]='\0';
- assert(parse(accepted,&a,&e));
- reaper_ast_free(&a);
- memset(rejected,'(',MAX_PARSE_DEPTH);
- rejected[MAX_PARSE_DEPTH]='1';
- memset(rejected+MAX_PARSE_DEPTH+1,')',MAX_PARSE_DEPTH);
- rejected[2*MAX_PARSE_DEPTH+1]='\0';
- assert(!parse(rejected,&a,&e));
- assert(strstr(e.message,"expression nesting limit exceeded"));
+static void nesting_limit_test(void){
+ char accepted[2u*255u+2u];
+ char rejected[2u*256u+2u];
+ size_t accepted_size=255u,rejected_size=256u;
+ ReaperAst ast;ReaperParseError error;
+ for(size_t i=0u;i<accepted_size;i++)accepted[i]='(';
+ accepted[accepted_size]='1';
+ for(size_t i=0u;i<accepted_size;i++)accepted[accepted_size+1u+i]=')';
+ accepted[2u*accepted_size+1u]='\0';
+ assert(parse(accepted,&ast,&error));
+ reaper_ast_free(&ast);
+
+ for(size_t i=0u;i<rejected_size;i++)rejected[i]='(';
+ rejected[rejected_size]='1';
+ for(size_t i=0u;i<rejected_size;i++)rejected[rejected_size+1u+i]=')';
+ rejected[2u*rejected_size+1u]='\0';
+ assert(!parse(rejected,&ast,&error));
+ assert(strstr(error.message,"nesting limit")!=NULL);
+ assert(ast.items==NULL&&ast.length==0u);
 }
 static void json_test(void){
  ReaperAst a;ReaperParseError e;assert(parse("value + \"a\\\"b\"",&a,&e));
@@ -57,4 +59,4 @@ static void json_test(void){
 
  fclose(f);reaper_ast_free(&a);
 }
-int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_boundary_test();json_test();puts("native parser tests: 9 groups passed");return 0;}
+int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();json_test();puts("native parser tests: 9 groups passed");return 0;}
