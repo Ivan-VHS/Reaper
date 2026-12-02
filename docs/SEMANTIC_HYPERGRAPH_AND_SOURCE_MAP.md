@@ -29,7 +29,7 @@ Module: reaper/semantic_graph.py. Tests: tests/test_semantic_graph.py.
 - dependents() finds transitive downstream consumers for invalidation analysis.
 - explain() emits a target-specific provenance subgraph with typed relationships and stable edge IDs.
 
-This module does not evaluate operations, recompute values, schedule CPU/GPU/remote workers, create runtime subscriptions, prove arbitrary program termination, infer full dependent types or persist a binary graph database. Its analysis methods expose dependency order, readiness layers, downstream impact and provenance; they are not an executor. See [Dependency-First Flow v1](DEPENDENCY_FIRST_FLOW_V1.md) for compiler and runtime boundaries.
+This module does not evaluate operations, recompute values, schedule CPU/GPU/remote workers, create runtime subscriptions, prove arbitrary program termination, infer full dependent types or persist a binary graph database. Its analysis methods expose dependency order, readiness layers, downstream impact and provenance; they are not an executor. See [Dependency-First Flow v1](DEPENDENCY_FIRST_FLOW_V1.md) for the compiler and runtime boundaries.
 
 ## 3. Ten renunciations mapped to Reaper
 

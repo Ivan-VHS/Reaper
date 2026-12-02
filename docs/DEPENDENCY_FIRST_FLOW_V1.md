@@ -1,6 +1,6 @@
 # Dependency-First Flow — Reaper language contract v1
 
-**Status:** architecture addendum to `reaper.semantic-core/v1`; dependency-graph analysis primitives are implemented in the reference graph module, while compiler lowering and runtime evaluation remain future gates.  
+**Status:** architecture contract; graph-planning primitives implemented in the reference repository branch, source-to-graph lowering and runtime evaluation remain future gates.  
 **Owner:** Reaper language and compiler.  
 **Compatibility:** preserves the established `.rpr` grammar, `::` flow operator, Python reference behavior, canonical IR, Span/SourceMap and DABI contracts.
 
@@ -16,9 +16,7 @@ These are complementary, not competing, foundations:
 - **Effect and capability** declarations constrain what an operation may observe or change.
 - **Resource ownership** determines who may retain, mutate, transfer or release a resource.
 
-The source language is not replaced by a graph editor or a second declarative grammar. The graph is intended to be a structured semantic view derived from canonical language representations; automatic source-to-graph lowering is not implemented yet.
-
-This document is subordinate to [Reaper Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md), [the implemented grammar profile](REAPER_LANGUAGE_GRAMMAR_V1.md) and [Reaper IR v1](REAPER_IR_V1.md). It does not amend `reaper.semantic-core/v1`, add accepted grammar productions or change any existing `.rpr` program's meaning. Reaper's normative semantic contract remains the authority.
+The source language is not replaced by a graph editor or a second declarative grammar. The graph is a structured semantic view derived from canonical language representations.
 
 ## 2. What dependency means
 
@@ -114,31 +112,30 @@ The graph-analysis algorithms operate on the graph supplied by the caller. Their
 
 ## 6. Compiler placement
 
-The intended compiler relationship is shown below. The right-hand graph projection is a future compiler integration, not a claim that today's parser or IR producer emits it:
+The intended compiler relationship is:
 
 ```text
 .rpr source
-  -> implemented lexer / parser / AST
-  -> Semantic Core analysis (currently partial)
-  -> future Typed AST producer + structural verifier
-  -> future verified Reaper IR producer / verifier
+  -> lexer / parser / AST + Span
+  -> name, type and effect analysis
+  -> canonical typed IR + SourceMap
        |                         |
-       | control flow            | data-dependency projection
+       | control flow            | pure/dataflow projection
        v                         v
-  basic-block CFG          SemanticGraph (analysis view)
+     MIR / CFG              SemanticGraph
        |                         |
-       +---- compiler validation+
+       +------ verifier ---------+
                   |
-        deterministic graph plan
+          deterministic plan
                   |
        effect-aware executor (future)
 ```
 
-The Semantic Core and its future canonical Typed AST / IR remain the semantic authority. The repository currently has a Python stack IR and a separate Reaper-authored basic-block IR verifier; they are not yet one producer/consumer pipeline. SemanticGraph is an inspectable analysis projection and must not become a competing source of language meaning or replace the basic-block CFG.
+The canonical typed IR remains the semantic authority. SemanticGraph is a derived, inspectable graph projection; it must not become a competing source of language meaning.
 
-Control flow, loops, early returns, function returns, resource drops and effect sequencing must retain their defined semantics in the canonical IR/MIR path. The present `reaper.ir.v1` is a Reaper-authored basic-block record and CFG verifier, not yet a typed dataflow IR producer or the input to every backend. A plain DAG is not a replacement for CFG/MIR. Graph projection may represent eligible data dependencies while control-flow and observable effect order remain in the canonical execution representation.
+Control flow, loops, early returns, exceptions-as-values, resource drops and effect sequencing must retain their defined semantics in canonical IR/MIR. A plain DAG is not a replacement for CFG/MIR. Graph projection may represent pure data dependencies while control-flow and effect order remain in the canonical execution representation.
 
-Source provenance must ultimately be mapped through canonical `Span` and `SourceMap` records. The Semantic Core migration still needs portable UTF-8 byte spans and editor-specific UTF-16 projections; do not claim the current graph has this mapping. Do not add a second incompatible source-location system to graph nodes. The current explanation API returns semantic graph provenance only; source-span enrichment is a compiler-integration milestone.
+Source provenance must be mapped through canonical `Span` and `SourceMap` records. Do not add a second incompatible source-location system to graph nodes. The current explanation API returns semantic graph provenance; source-span enrichment is a compiler-integration milestone, not an existing capability.
 
 ## 7. Parallelism and effects
 
@@ -188,24 +185,11 @@ Effects and capabilities remain separate:
 
 A declaration cannot grant device, process, filesystem or network authority. Trusted adapters remain responsible for permission checks and platform enforcement.
 
-## 9. Relationship to XENOLITH and the Pytyliki flow-plan contract
-
-The repository also defines **XENOLITH Flow Contract v1**, whose native descriptor is `reaper.flow-plan.v1` and whose bounded C11 validator is owned by Pytyliki.
-
-These graph models have different jobs:
-
-- **SemanticGraph** is an internal Reaper semantic-analysis/provenance structure. Its node operations, typed ports and edge identities support validation, dependency ordering, invalidation analysis and explanation.
-- **XENOLITH / `reaper.flow-plan.v1`** is a versioned cross-repository plan envelope. Its stage records carry additional ownership, effect, capability, source-span and resource-budget facts for bounded native validation in Pytyliki.
-
-They are not interchangeable schemas, and there is no automatic converter today. A future Reaper-owned lowering pass may emit a flow-plan descriptor from verified canonical IR. That bridge must preserve semantics and explicitly validate types, ownership, effects, granted capabilities, budgets, source spans and termination. A valid Pytyliki flow plan means the descriptor passed structural/contract validation; it does not mean the plan was executed.
-
-The SemanticGraph API does not replace XENOLITH, Pytyliki's native validator or the Reaper-to-Pytyliki ABI boundary.
-
 ## 10. PFL and Pytyliki boundary
 
 PFL is a separate Pytyliki measurement-domain language proposal. Its focus is engineering measurements, sensor-derived values, benchmark provenance, hardware snapshots and explainable diagnostic models.
 
-Do not transplant PFL's proposed `:=`, `<-`, `=>`, `watch` or `explain` surface into Reaper without a separate language-design decision. Do not assume PFL is an alias for XENOLITH or for `reaper.flow-plan.v1`; these names currently describe separate proposals/contracts. Reaper may consume a future versioned, typed measurement envelope from Pytyliki, but it must not fork PFL semantics or make Reaper responsible for Pytyliki's hardware measurement policy.
+Do not transplant PFL's proposed `:=`, `<-`, `=>`, `watch` or `explain` surface into Reaper without a separate language-design decision. Reaper may consume a future versioned, typed measurement envelope from Pytyliki, but it must not fork PFL semantics or make Reaper responsible for Pytyliki's hardware measurement policy.
 
 Reaper owns source-language semantics, typed IR, effects, package contracts and orchestration. Pytyliki owns bounded native measurements and hardware-facing primitives. Any shared graph exchange format requires an explicit schema, version negotiation, source provenance, numeric/unit rules and conformance fixtures across both repositories.
 
@@ -249,6 +233,6 @@ Reaper owns source-language semantics, typed IR, effects, package contracts and 
 
 ## 12. Non-goals
 
-This change does not amend Semantic Core v1 or add a second pipeline operator, reactive source syntax, a new VM, JIT compilation, a garbage collector, a general async runtime, automatic hardware polling, XENOLITH/PFL syntax, distributed graph execution or a promise of lock-free parallelism. The Python graph implementation is a reference/bootstrap component; Reaper-authored compiler stages and Pytyliki native execution remain the long-term direction.
+This change does not add a second pipeline operator, reactive source syntax, a new VM, JIT compilation, a garbage collector, a general async runtime, automatic hardware polling, distributed graph execution or a promise of lock-free parallelism.
 
 The governing rule is simple: **make every dependency inspectable first; execute it only when types, effects, ownership, resources and failure behavior are explicit.**

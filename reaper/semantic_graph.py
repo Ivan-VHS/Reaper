@@ -287,7 +287,7 @@ class SemanticGraph:
         )
 
     def explain(self, target_id: str) -> dict[str, Any]:
-        """Return the target's provenance subgraph as a deterministic projection."""
+        """Return the target's bounded-by-input provenance subgraph as JSON data."""
         self.validate()
         by_id = {node.content_id: node for node in self.nodes}
         if target_id not in by_id:
