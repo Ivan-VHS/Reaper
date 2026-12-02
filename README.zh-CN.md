@@ -112,4 +112,18 @@ emit "result = " ++ text(result)
 
 ## 文档体系与视觉素材
 
-Markdown/MDX、图表、截图、SVG 与栅格素材、无障碍、语言同步和链接检查统一遵循 [README 与视觉文档规范](docs/README_VISUAL_STANDARD.md)。
+![Reaper 架构图：源代码、Python 兼容运行时、IDE 服务和仍在开发中的 C17 路线](assets/visual-documentation-map.svg)
+
+此图为静态架构示意，并非 Studio 截图，也不代表 C17 已完全兼容。上方真实 Windows 截图才是当前桌面界面的依据。请参阅[视觉文档规范](docs/VISUAL_DOCUMENTATION.md)。
+<!-- VISUAL-DOCS:END -->
+
+
+## Motion Constitution v2026
+
+跨项目界面规范见 [Motion Constitution v2026](docs/MOTION_CONSTITUTION_V2026.md)。它统一弹簧/快速缓动、0.4×–2.2× 动效缩放范围、Reduce Motion 优先级、主题一致性、2×2/焦点场景展示及真实 SVG/Canvas 遥测规则。[原生界面动效规范](docs/UI_MOTION.md)说明 Reaper Studio 当前提供的功能：有界 Tk 弹簧过渡、持久化无障碍偏好，以及本地 IDE/LSP/DAP 工具。CODEX-66 和本地语言服务不是云端 AI Agent，也不提供流式 AI Diff；规划中的展示面板不得描述为已交付功能。
+
+## 统一动效架构图
+
+<p align="center"><img src="assets/motion-constitution-v2026.svg" alt="Motion Constitution v2026 四领域架构图" width="100%"></p>
+
+这是共享的 2×2 架构示意图，并非应用运行截图。图中明确区分各产品已交付的功能与不可用/规划中的能力。
