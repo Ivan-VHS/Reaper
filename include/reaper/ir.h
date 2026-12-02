@@ -35,11 +35,14 @@ typedef struct {
     int64_t immediate;
     uint32_t source_line;
     uint32_t source_column;
+    size_t source_byte_start;
+    size_t source_byte_end;
 } ReaperIrNode;
 
 typedef struct {
     const ReaperIrNode *nodes;
     size_t length;
+    size_t source_bytes;
 } ReaperIrModule;
 
 typedef struct {
