@@ -36,22 +36,22 @@ reaper --systems-json
 
 Toolchain checks are PATH-only: they do not run or install compilers. The matrix is included in Python package data and its tests are registered with CTest.
 
-## 40 low-level interoperability ecosystems
+## 66 low-level reference ecosystems
 
-Reaper includes an original metadata catalogue for the requested 40 ISA, systems-language, HDL, bytecode/VM and specialized environments. It can identify optional external toolchain commands on PATH without running them:
+A second, separate registry preserves the 66 low-level and specialized entries supplied for Reaper: CPU assembly targets, systems languages, stack/register VMs, HDL, GPU/parallel toolchains and esoteric machines. It complements the existing systems-language capability matrix rather than replacing it.
 
-~~~sh
-reaper interop verify
-reaper interop list
-reaper interop list --group isa --available-only
-reaper interop list --group hdl --json
-~~~
+```sh
+reaper compat verify
+reaper compat list
+reaper compat list --profile reaper
+reaper compat list --profile embedded
+reaper compat list --category hdl
+reaper compat list --profile gpu
+reaper compat show "RISC-V"
+reaper compat show "LLVM IR" --json
+```
 
-This is **toolchain discovery, not 40 implemented compilers or backends**. No foreign compiler or proprietary implementation is copied or bundled. See the interoperability and copyright inventory guide at docs/INTEROP_AND_COPYRIGHT.md.
-
-## Copyright and attribution inventory
-
-Run reaper copyright-scan PATH to inventory source-file SPDX identifiers and root-level LICENSE/NOTICE files. Use --json for machine-readable output or --require-spdx as a strict per-file header gate. The scanner is a bounded compliance aid; it does not detect plagiarism, prove rights or replace legal review. See docs/INTEROP_AND_COPYRIGHT.md.
+The registry maps each ecosystem to Reaper compiler layers and capability tags, and performs PATH-only discovery of candidate toolchain executables. It does not invoke external tools, translate all 66 syntaxes, or claim that 66 backends are implemented. All entries are currently **catalogued-only**. See [the reference ecosystem bridge](docs/REFERENCE_ECOSYSTEM_BRIDGE.md) and [the machine-readable registry](reaper/reference_ecosystems.json).
 
 ## Systems architecture matrix
 
