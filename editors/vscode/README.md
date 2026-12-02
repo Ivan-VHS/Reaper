@@ -6,23 +6,18 @@ This directory contains syntax-only VS Code language support for `.most` and `.r
 
 ## Install and inspect
 
-Open `editors/vscode/` as an extension-development folder in VS Code and inspect its checked-in `package.json` and grammar configuration before packaging or publishing. This repository does not currently document a Marketplace publication.
+This is syntax support, not yet a language server or full IDE. Semantic
+completion, diagnostics, rename, AST/IR visualization, debugger, profiler,
+project explorer and integrated terminal require compiler protocols and
+debug/runtime APIs that are not yet implemented. They are not advertised as
+working features.
 
-## Related language services
+## Anatidae editor contract
 
-The Reaper runtime separately provides stdio services:
+- This package is syntax support only: `.most` / `.rpr` registration, bracket matching, comments, strings, indentation and TextMate coloring. It is not a language server or full IDE.
+- Keep editor grammar aligned with the canonical REAPER / МОСТ language contract; the extension must not introduce separate language semantics.
+- Do not advertise semantic completion, diagnostics, rename, AST/IR views, debugging, profiling or project navigation until their protocols are implemented and tested.
+- Keep syntax cues readable and do not make color the only carrier of meaning. Respect editor keyboard, focus, theme and reduced-motion settings.
+- The extension contributes editor presentation only; it does not grant runtime, hardware or driver permissions.
 
-- `python -m reaper lsp` — JSON-RPC language service with local diagnostics, completion, hover, symbols, lexical navigation and formatting.
-- `python -m reaper dap` — debugger adapter with the implemented line-breakpoint and statement-step subset.
-
-These are runtime services, not a packaged VS Code client in this syntax folder. They are not automatically activated by this grammar package. LSP analysis is document-local; it does not claim cross-file type inference or AST refactoring. DAP supports only the documented debugging subset.
-
-## Extension boundary
-
-- This folder owns editor presentation only; it does not provide another parser or runtime.
-- Do not advertise semantic completion, diagnostics, debugging, profiling or project navigation as features of the syntax package itself.
-- Do not imply cross-file semantic indexing, AST refactoring, conditional breakpoints, expression evaluation or full native C17 parity.
-- Keep grammar rules aligned with the canonical language contract and preserve keyboard/theme accessibility.
-- Editor syntax highlighting grants no runtime, hardware or driver permissions.
-
-See the [main Reaper README](../../README.md), [IDE contract](../../docs/REAPER_IDE.md) and [documentation index](../../docs/README.md).
+See the [main Reaper documentation](../../README.md), [Anatidae design system](../../docs/ANATIDAE_DESKTOP_DESIGN_SYSTEM.md), [UI/UX architecture](../../docs/UI_UX_ARCHITECTURE.md) and [human-first governance](../../docs/HUMAN_FIRST_GOVERNANCE.md).
