@@ -24,6 +24,50 @@
   },
   "capabilities": [
     {
+      "id": "foundations.third-five-frameworks",
+      "status": "partial",
+      "summary": "Adds executable Reaper contracts for typed aggregate schemas and fixed-width scalar validation, deterministic dependency-order construction plans, the canonical four-project OCTA-8 peer inventory, capability-declared extension manifests and host-shell lifecycle/request validation; compiler-native layout, extension loading and host dispatch remain partial.",
+      "evidence": [
+        "frameworks/foundation_11_15.rpr",
+        "frameworks/foundation_6_10.rpr",
+        "frameworks/foundation.rpr",
+        "docs/FOUNDATIONAL_FRAMEWORKS_11_15.md",
+        "examples/foundations_11_15.rpr",
+        "tests/test_foundational_frameworks_11_15.py",
+        "federation/octa-pyramid.v1.json",
+        "include/reaper/system.h",
+        "docs/SYSTEM_RUNTIME_ABI_V1.md"
+      ]
+    },
+    {
+      "id": "foundations.second-five-frameworks",
+      "status": "partial",
+      "summary": "Adds executable Reaper contracts for semantic invariants, versioned compatibility descriptors, project/module roots, application composition and compiler/runtime backbone flow; complete static effect/ownership checking and native integration remain partial.",
+      "evidence": [
+        "frameworks/foundation_6_10.rpr",
+        "frameworks/foundation.rpr",
+        "docs/FOUNDATIONAL_FRAMEWORKS_6_10.md",
+        "examples/foundations_6_10.rpr",
+        "tests/test_foundational_frameworks_6_10.py",
+        "reaper/modules.py",
+        "docs/HARDWARE_LANGUAGE.md"
+      ]
+    },
+    {
+      "id": "foundations.first-five-frameworks",
+      "status": "partial",
+      "summary": "Executable Reaper module defining Scaffold, Platform, Environment, Infrastructure and Architecture contracts with validation for repository areas, profile maturity, positive resource budgets and canonical layer ordering; native target integration remains partial.",
+      "evidence": [
+        "frameworks/foundation.rpr",
+        "docs/FOUNDATIONAL_FRAMEWORKS_V1.md",
+        "examples/foundations.rpr",
+        "tests/test_foundational_frameworks.py",
+        "docs/HARDWARE_LANGUAGE.md",
+        "docs/RUNTIME_PLATFORM.md",
+        "docs/SYSTEM_RUNTIME_ABI_V1.md"
+      ]
+    },
+    {
       "id": "language.python-reference-runtime",
       "status": "implemented",
       "summary": "Reference lexer, parser, AST interpreter, CLI and bounded execution semantics.",
