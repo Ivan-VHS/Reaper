@@ -227,6 +227,8 @@ static int append_token(
     ReaperTokenKind kind,
     const char *source,
     size_t text_length,
+    size_t byte_start,
+    size_t byte_end,
     size_t line,
     size_t column,
     int *limit_exceeded
@@ -270,6 +272,11 @@ static int append_token(
         return 0;
     }
 
+    if (byte_end < byte_start) {
+        free(text);
+        return 0;
+    }
+
     memcpy(text, source, text_length);
     text[text_length] = '\0';
 
@@ -277,7 +284,9 @@ static int append_token(
         .kind = kind,
         .text = text,
         .line = line,
-        .column = column
+        .column = column,
+        .byte_start = byte_start,
+        .byte_end = byte_end
     };
 
     return 1;
@@ -482,6 +491,8 @@ int reaper_lex(
                     REAPER_TOK_NEWLINE,
                     cursor,
                     1u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
                     line,
                     column,
                     &token_limit_exceeded)) {
@@ -503,6 +514,7 @@ int reaper_lex(
         }
 
         if (byte == '"') {
+            const char *string_start = cursor;
             const size_t string_line = line;
             const size_t string_column = column;
             char *decoded;
@@ -598,6 +610,8 @@ int reaper_lex(
                     REAPER_TOK_STRING,
                     decoded,
                     decoded_length,
+                    (size_t)(string_start - source),
+                    (size_t)(cursor - source),
                     string_line,
                     string_column,
                     &token_limit_exceeded)) {
@@ -634,6 +648,8 @@ int reaper_lex(
                     REAPER_TOK_NUMBER,
                     number_start,
                     (size_t)(cursor - number_start),
+                    (size_t)(number_start - source),
+                    (size_t)(cursor - source),
                     line,
                     number_column,
                     &token_limit_exceeded)) {
@@ -674,6 +690,8 @@ int reaper_lex(
                     kind,
                     identifier_start,
                     identifier_length,
+                    (size_t)(identifier_start - source),
+                    (size_t)(cursor - source),
                     line,
                     identifier_column,
                     &token_limit_exceeded)) {
@@ -701,6 +719,8 @@ int reaper_lex(
                         REAPER_TOK_CATALOG_OPERATOR,
                         cursor,
                         3u,
+                        (size_t)(cursor - source),
+                        (size_t)(cursor - source) + 3u,
                         line,
                         operator_column,
                         &token_limit_exceeded)) {
@@ -719,6 +739,8 @@ int reaper_lex(
                     REAPER_TOK_OPERATOR,
                     cursor,
                     2u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 2u,
                     line,
                     operator_column,
                     &token_limit_exceeded)) {
@@ -741,6 +763,8 @@ int reaper_lex(
                     kind,
                     cursor,
                     1u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
                     line,
                     operator_column,
                     &token_limit_exceeded)) {
@@ -761,6 +785,8 @@ int reaper_lex(
             REAPER_TOK_EOF,
             "",
             0u,
+            source_bytes,
+            source_bytes,
             line,
             column,
             &token_limit_exceeded)) {
