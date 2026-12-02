@@ -1,3 +1,16 @@
-# Repository ownership.
-# All repository changes require review from the maintainer.
+# Verified module ownership. All current paths have the same confirmed maintainer.
+/language/ @Ivan-VHS
+/conformance/ @Ivan-VHS
+/reaper/ @Ivan-VHS
+/stdlib/ @Ivan-VHS
+/backend/ @Ivan-VHS
+/src/ @Ivan-VHS
+/include/ @Ivan-VHS
+/frameworks/ @Ivan-VHS
+/editors/ @Ivan-VHS
+/applications/ @Ivan-VHS
+/schemas/ @Ivan-VHS
+/docs/ @Ivan-VHS
+/tests/ @Ivan-VHS
+/.github/ @Ivan-VHS
 * @Ivan-VHS
