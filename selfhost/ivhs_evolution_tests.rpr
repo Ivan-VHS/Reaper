@@ -111,6 +111,22 @@ assert(integrated_new[0] == "OK", "orchestrator could not create task plan")
 make integrated_plan := integrated_new[1]
 assert(integrated_plan[1][2] == "CONTRACT", "new plan did not enter CONTRACT")
 assert(orchestrator["ivhs_plan_validate"](integrated_plan)[0] == "OK", "new plan failed validation")
+make integrated_repositories := orchestrator["ivhs_plan_repositories"](integrated_plan)
+assert(integrated_repositories[0] == "OK", "repository ownership plan lookup failed")
+assert(size(integrated_repositories[1][4]) == 2, "Pytyliki task must touch Reaper and Pytyliki only")
+assert(integrated_repositories[1][4][0] == "reaper" and integrated_repositories[1][4][1] == "pytyliki", "Pytyliki repository ownership route mismatch")
+assert(orchestrator["ivhs_repo_action_allowed"]("pytyliki", "native_hardware_measurement"), "Pytyliki native measurement ownership was rejected")
+assert(not orchestrator["ivhs_repo_action_allowed"]("pytyliki", "reaper_language_semantics"), "peer repository claimed Reaper language authority")
+assert(not orchestrator["ivhs_repo_action_allowed"]("oplague", "driver_install"), "unsafe driver installation was admitted")
+assert(orchestrator["ivhs_repo_action_allowed"]("kaskad", "mathematical_proof_or_axiom_change"), "Kaskad mathematical ownership was rejected")
+
+make all_repo_request := ["ivhs.task-request.v1", "task-all-repos-001", "repository", ["cross_repo"]]
+make all_repo_plan := orchestrator["ivhs_plan_new"](all_repo_request)
+assert(all_repo_plan[0] == "OK", "cross-repository plan creation failed")
+make all_repo_ids := orchestrator["ivhs_plan_repositories"](all_repo_plan[1])
+assert(all_repo_ids[0] == "OK" and size(all_repo_ids[1][4]) == 6, "cross-repository task did not include all six repositories")
+assert(all_repo_ids[1][5] == "reaper", "Reaper must remain the canonical contract owner")
+
 
 make handoff := orchestrator["ivhs_handoff_make"](
     integrated_plan,
