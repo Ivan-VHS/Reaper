@@ -2,6 +2,16 @@
 
 Reaper is a flow-first programming language with a Python reference runtime and native tooling. Keep the grammar, interpreter, native implementation, LSP and DAP contracts aligned.
 
+## Source of truth
+
+- Language behavior: the Semantic Core, grammar profile and conformance corpus.
+- Native targets: `CMakeLists.txt`; native shortcuts: `Makefile`.
+- Python compatibility package metadata: `pyproject.toml`.
+- Versioned interfaces: schemas and public headers in `include/`.
+- Architecture decisions: [docs/adr/](docs/adr/README.md); mathematical references: [math/](math/README.md).
+
+Use [engineering governance v1](docs/ENGINEERING_GOVERNANCE_V1.md) for the complete SSOT, file-hygiene, evidence and release policy. Update the owning source first and synchronize its README/CONTRIBUTING/CI consumers in the same PR.
+
 ## Before opening a pull request
 
 1. File a focused issue with a minimal `.rpr` example and the exact command or editor action.
@@ -18,6 +28,10 @@ python -m reaper --explain RPR-E0013
 ```
 
 If native components change, also configure and run the repository's CMake test targets.
+
+## Architecture decisions and mathematical traceability
+
+Add or update an ADR when changing semantic authority, compiler-stage ownership, canonical IR, backend boundaries, public ABI or dependency direction. Use `@math-ref MATH-REAPER-<DOMAIN>-<NNN>` only for non-trivial algorithms and invariants; every reference must resolve to assumptions, pre/postconditions, resource bounds, owning code and tests. Tests are finite evidence, not universal proofs.
 
 ## Pull request expectations
 
