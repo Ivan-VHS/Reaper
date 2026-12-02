@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
-from dataclasses import asdict
+import time
 from pathlib import Path
 
 from .audit import AuditLog, AuditLogError, verify_audit_log
@@ -28,7 +29,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version="Reaper 0.1.0")
     parser.add_argument("--audit-log", metavar="PATH", help="append a hash-chained local execution journal")
     parser.add_argument("--verify-audit-log", metavar="PATH", help="verify a journal and exit")
-    parser.add_argument("--check", action="store_true", help="tokenize and parse without running the program")
+    parser.add_argument("--check", "--lint", dest="check", action="store_true", help="tokenize and parse without running the program")
+    parser.add_argument("--repl", action="store_true", help="start the interactive Reaper prompt")
+    parser.add_argument("--json", action="store_true", help="emit the run result and diagnostics as JSON")
+    parser.add_argument("--profile", action="store_true", help="report elapsed time and interpreter step count")
     parser.add_argument("--systems", action="store_true", help="list the 20 engineering system contracts")
     parser.add_argument("--atlas", action="store_true", help="list the 66 low-level language and architecture reference profiles")
     parser.add_argument("--atlas-kind", choices=("all", "languages", "architectures"), default="all", help="select systems atlas entries")
@@ -80,6 +84,12 @@ def main(argv: list[str] | None = None) -> int:
         return polyglot_code_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.repl:
+        if args.source or args.check or args.evolve:
+            parser.error("--repl cannot be combined with a source, --check or --evolve")
+        if args.json:
+            parser.error("--repl does not support --json")
+        return _repl()
     if args.verify_audit_log:
         if args.source or args.audit_log:
             parser.error("--verify-audit-log cannot be combined with a source or --audit-log")
@@ -144,35 +154,59 @@ def main(argv: list[str] | None = None) -> int:
                 raise
             if audit:
                 audit.record("syntax_check_passed")
-            print(f"Reaper: {path} is valid")
+            if args.json:
+                print(json.dumps({"ok": True, "mode": "check", "file": str(path)}, ensure_ascii=False))
+            else:
+                print(f"Reaper: {path} is valid")
             return 0
-        output_lines = 0
 
         def emit(line: str) -> None:
-            nonlocal output_lines
-            print(line)
-            output_lines += 1
+            output_lines.append(str(line))
+            if not args.json:
+                print(line)
 
         if audit:
             audit.record("execution_started", steps_limit=args.steps,
                          collection_limit=args.items, text_length_limit=args.text_length)
+        started = time.perf_counter()
+        interpreter = Interpreter(
+            output=emit,
+            max_steps=args.steps,
+            max_collection_items=args.items,
+            max_text_length=args.text_length,
+        )
         try:
-            Interpreter(
-                output=emit,
-                max_steps=args.steps,
-                max_collection_items=args.items,
-                max_text_length=args.text_length,
-            ).run(source, str(path))
+            interpreter.run(source, str(path))
+            profile_data = {
+                "elapsed_seconds": round(time.perf_counter() - started, 9),
+                "steps": interpreter.steps,
+            }
         except ReaperError as error:
             if audit:
                 audit.record("execution_failed", error_type=type(error).__name__,
-                             output_lines=output_lines)
+                             output_lines=len(output_lines))
             raise
         if audit:
-            audit.record("execution_completed", output_lines=output_lines)
+            audit.record("execution_completed", output_lines=len(output_lines))
+        if args.json:
+            print(json.dumps({
+                "ok": True,
+                "file": str(path),
+                "output": output_lines,
+                "profile": profile_data if args.profile else None,
+            }, ensure_ascii=False))
+        elif args.profile and profile_data is not None:
+            print(
+                f"Reaper profile: {profile_data['elapsed_seconds']:.9f}s; "
+                f"{profile_data['steps']} execution steps",
+                file=sys.stderr,
+            )
         return 0
     except AuditLogError as error:
-        print(f"reaper: audit log failure: {error}", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"ok": False, "error": {"type": type(error).__name__, "message": str(error)}}))
+        else:
+            print(f"reaper: audit log failure: {error}", file=sys.stderr)
         return 2
     except (OSError, UnicodeError) as error:
         if args.json:
@@ -187,7 +221,6 @@ def main(argv: list[str] | None = None) -> int:
                 "file": str(path),
                 "output": output_lines,
                 "error": {"type": type(error).__name__, "message": str(error)},
-                "diagnostic": diagnose_exception(error, str(path)).to_dict(),
             }, ensure_ascii=False))
         else:
             print(f"reaper: {error}", file=sys.stderr)
