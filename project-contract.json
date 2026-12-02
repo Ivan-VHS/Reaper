@@ -448,6 +448,22 @@
         "docs/ENGINE_FOUNDRY_V1.md",
         "tests/test_self_hosting.py"
       ]
+    },
+    {
+      "id": "compiler.rupture-symbolic-backend.v1",
+      "status": "partial",
+      "summary": "Rupture profile contract, lexical/AST/type/conformance descriptors and a Reaper-authored registry/record validator are added. The symbolic lexer, parser/CST producer, AST producer, executable mathematical/geometric/operation registries, action execution, manifest builder, source-to-canonical-IR lowering and automatic conformance generator remain specified; .rrpt is not registered for compilation.",
+      "evidence": [
+        "docs/REAPER_RUPTURE_BACKEND_V1.md",
+        "docs/adr/0004-isolated-rupture-frontend.md",
+        "language/rupture_profile.v1.json",
+        "language/rupture_symbolic_ast.v1.schema.json",
+        "language/rupture_type_families.v1.json",
+        "conformance/rupture/manifest.v1.json",
+        "conformance/rupture/fixtures/symbolic-core.rrpt",
+        "selfhost/rupture_backend_contract.rpr",
+        "selfhost/rupture_backend_contract_tests.rpr"
+      ]
     }
   ],
   "interfaces": [
