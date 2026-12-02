@@ -1,8 +1,8 @@
-# Reaper Iron Syntax AST bridge v1 - legacy
+# Reaper Iron Syntax AST bridge v1
 
 **Canonical syntax owner:** Pytyliki  
 **Consumer:** Reaper compiler/tooling  
-**Status:** DEPRECATED; v1 envelopes are rejected by the current consumer. Use [Iron Syntax AST bridge v2](IRON_SYNTAX_BRIDGE_V2.md).
+**Status:** immutable AST envelope validation; no execution or lowering
 
 Reaper accepts the versioned `pytyliki.iron-syntax-ast.v1` interchange document produced by Pytyliki. It verifies the exact twenty-record catalogue, schema/version, canonical owner, record identifiers, field spellings, order and source locations. The adapter returns immutable `IronSyntaxAst` and `IronRecord` values so later compiler work can retain source provenance.
 

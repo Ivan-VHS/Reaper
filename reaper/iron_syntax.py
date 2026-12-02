@@ -1,4 +1,4 @@
-"""Validated interchange bridge for Pytyliki Iron Syntax v2.
+"""Validated interchange bridge for Pytyliki Iron Syntax v1.
 
 This module consumes Pytyliki's syntax-only AST. It does not parse Iron source,
 assign runtime effects, lower records to executable IR, or access hardware.
@@ -11,34 +11,34 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-IRON_SYNTAX_SCHEMA = "pytyliki.iron-syntax-ast.v2"
-IRON_SYNTAX_VERSION = "2.0.0"
+IRON_SYNTAX_SCHEMA = "pytyliki.iron-syntax-ast.v1"
+IRON_SYNTAX_VERSION = "1.0.0"
 IRON_SYNTAX_OWNER = "Pytyliki"
 MAX_IRON_RECORDS = 4096
 
 # The canonical vocabulary is owned by Pytyliki. This mirror is an allowlist
 # for verifying the interchange envelope, not a second lexer or grammar.
 _IRON_RECORDS: tuple[tuple[str, str, str, str, str, int], ...] = (
-    ("begin_iron", "begin iron", "iron", "none", "boundary", 0),
-    ("core", "core", "core", "none", "section", 1),
-    ("system", "system", "system", "none", "section", 2),
-    ("stop_option", "stop option", "option", "none", "control", 3),
-    ("level", "level", "level", "none", "control", 4),
-    ("selective", "selective", "selective", "none", "control", 5),
-    ("operation", "operation", "operation", "none", "control", 6),
-    ("massive", "massive", "massive", "none", "modifier", 7),
-    ("start", "start", "start", "none", "boundary", 8),
-    ("new_work", "new work", "new work", "none", "modifier", 9),
-    ("concrete", "concrete", "concrete", "none", "modifier", 10),
-    ("utility", "utility", "utility", "none", "directive", 11),
-    ("unify", "unify", "unify", "none", "directive", 12),
-    ("setup_branch_pass", "setup branch pass", "branch pass", "none", "directive", 13),
-    ("hyper_tournament", "hyper tournament", "hyper tournament", "none", "modifier", 14),
-    ("based_rules", "based rules", "based rules", "none", "directive", 15),
-    ("level_jump_to_run", "level jump to run", "jump to run", "none", "control", 16),
-    ("true_connective", "true connective", "connective", "none", "operator", 17),
-    ("version", "version", "version", "none", "metadata", 18),
-    ("verified", "verified", "verified", "none", "metadata", 19),
+    ("begin_iron", "begin iron )", "iron", ")", "boundary", 0),
+    ("core", "() core --", "core", "--", "section", 1),
+    ("system", "[ system ]-", "system", "]-", "section", 2),
+    ("stop_option", "stop option ;", "option", ";", "control", 3),
+    ("level", "] level .", "level", ".", "control", 4),
+    ("selective", "{ selective /", "selective", "/", "control", 5),
+    ("operation", "} operation P)-", "operation", "P)-", "control", 6),
+    ("massive", "?? massive <>", "massive", "<>", "modifier", 7),
+    ("start", "< start >?", "start", ">?", "boundary", 8),
+    ("new_work", "grown new-work >/", "new-work", ">/", "modifier", 9),
+    ("concrete", "> concrete //*", "concrete", "//*", "modifier", 10),
+    ("utility", "## utility _", "utility", "_", "directive", 11),
+    ("unify", "# unify TAB", "unify", "TAB", "directive", 12),
+    ("setup_brachpass", "setup brachpass ^^", "brachpass", "^^", "directive", 13),
+    ("hyper_tournament", "!+ hyper tournament ^", "hyper tournament", "^", "modifier", 14),
+    ("based_rules", "CC based rules ^^^", "based rules", "^^^", "directive", 15),
+    ("level_jump_to_run", "level jump to run *(", "jump to run", "*(", "control", 16),
+    ("true_connective", "TRUE connective *+", "connective", "*+", "operator", 17),
+    ("verison", "verison ///. *", "///.", "*", "metadata", 18),
+    ("verificated", "verificated /// !!", "///", "!!", "metadata", 19),
 )
 
 _TOP_LEVEL_KEYS = frozenset(
@@ -53,7 +53,7 @@ _RECORD_KEYS = frozenset(
 
 
 class IronSyntaxError(ValueError):
-    """Raised when a Pytyliki Iron AST violates its published v2 contract."""
+    """Raised when a Pytyliki Iron AST violates its published v1 contract."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +132,7 @@ def decode_iron_ast(payload: Mapping[str, Any] | str | bytes) -> IronSyntaxAst:
         _require_exact_keys(item, _RECORD_KEYS, f"records[{index}]")
         record_id = _require_int(item["record_id"], f"records[{index}].record_id", 0)
         if record_id >= len(_IRON_RECORDS):
-            raise IronSyntaxError(f"records[{index}].record_id is outside the v2 catalogue")
+            raise IronSyntaxError(f"records[{index}].record_id is outside the v1 catalogue")
         kind, phrase, concept, marker, family, expected_id = _IRON_RECORDS[record_id]
         expected_values = {
             "kind": kind,
