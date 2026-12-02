@@ -5,19 +5,15 @@
 | CLI / Studio | source input, run/check/debug, reports |
 | Lexer | deterministic tokens and source spans |
 | Python parser/runtime | reference semantics, scopes, values, quotas |
-| Native C17 | complete-program Pratt/statement AST, HIR name/scope/mutability and basic type checks, checked i64 IR/lowering, System V and DuckOS DABI64 expression assembly targets |
+| Semantic IR | versioned typed expression graph, source provenance, contracts and diagnostics |
+| Execution IR | verified stack instructions consumed by the VM; kept separate from semantic IR |
+| Native C17 | token stream, expression AST, checked scalar IR, limited lowering |
 | MOST | exact keyword canonicalization before the same parser |
 | QCS | independent hardware-domain syntax validation |
 | Adapters | versioned JSON and explicitly selected native ABI |
 | Tests | syntax, semantics, bounds, negative cases and integrations |
 
-Reaper source → tokens → AST → bounded Python reference runtime → explicit output. The C17 path now parses full program structure and performs HIR name/scope/mutability/basic-type checks, while native machine-code lowering remains limited to checked i64 expressions. Two explicit assembly targets exist: x86-64 System V and the separate DuckOS DABI64 v1 ABI. MIR/CFG, general LIR, whole-program codegen, object writing/linking and the DuckOS loader/kernel/runtime are still pending. Studio is Windows-only.
-
-The expressive Python reference slice includes match/pattern guards, let-else, conditional and null-coalescing operators, optional map/sequence access, ranges, list comprehensions, bounded functional adapters, transducers and tagged Result values. New high-level AST forms are currently delegated by the VM to the same reference evaluator; native C17 parity is not claimed. See [the 66-construct maturity map](EXPRESSIVE_CONSTRUCTS_66.md).
-
-## Optional local backend
-
-The opt-in `reaper-backend` host is an adapter around the Python reference runtime. It is not started by the normal CLI or Studio. The host binds to loopback only, uses bounded asyncio socket I/O and a fixed worker pool, persists idempotency responses in SQLite, and exposes health/readiness, source checking, optional restricted execution and bounded metrics. See [LOCAL_BACKEND.md](LOCAL_BACKEND.md) for the v1 transport contract and exact limitations.
+Reaper source → UTF-8 source spans → tokens → AST → semantic IR → analysis/contracts → execution IR → bounded reference runtime. The semantic graph is versioned and source-aware; the existing stack `CanonicalIR` remains the VM execution format. The C17 track is separate until full language conformance. Studio is Windows-only.
 
 ## Integrated product layer
 

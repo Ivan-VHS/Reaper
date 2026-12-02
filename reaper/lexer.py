@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .errors import LexError
+from .source import SourceSpan
 from .token_catalog import token_is_reserved
 from .source import SourceBuffer, Span
 
@@ -115,22 +116,19 @@ class Token:
     value: str
     line: int
     column: int
-    start_offset: int = 0
-    end_offset: int = 0
+    start_byte: int = 0
+    end_byte: int = 0
     end_line: int | None = None
     end_column: int | None = None
-    source_name: str = "<memory>"
+    source_id: str = "<memory>"
 
     @property
-    def span(self) -> Span:
-        return Span(
-            self.source_name,
-            self.start_offset,
-            self.end_offset,
-            self.line,
-            self.column,
-            self.end_line if self.end_line is not None else self.line,
-            self.end_column if self.end_column is not None else self.column,
+    def span(self) -> SourceSpan:
+        end_line = self.end_line if self.end_line is not None else self.line
+        end_column = self.end_column if self.end_column is not None else self.column + max(1, len(self.value))
+        return SourceSpan(
+            self.source_id, self.start_byte, self.end_byte,
+            self.line, self.column, end_line, end_column,
         )
 
 
@@ -154,7 +152,7 @@ class Lexer:
         self.filename = self.buffer.source_id
         self.keyword_aliases = KEYWORD_ALIASES if keyword_aliases is None else keyword_aliases
         self.index = 0
-        self.byte_offset = 0
+        self.byte_index = 0
         self.line = 1
         self.column = 1
         self.tokens: list[Token] = []
@@ -166,14 +164,19 @@ class Lexer:
             )
         while not self._at_end():
             char = self._peek()
-            if char in " \t\r":
+            if char == "\r" and self._peek(1) == "\n":
+                start_line, start_column, start_byte = self.line, self.column, self.byte_index
+                self.index += 2
+                self.byte_index += 2
+                self.line += 1
+                self.column = 1
+                self._emit_token("NEWLINE", "\r\n", start_line, start_column, start_byte)
+            elif char in " \t\r":
                 self._advance()
             elif char == "\n":
-                start_offset, start_line, start_column = self.byte_offset, self.line, self.column
+                start_line, start_column, start_byte = self.line, self.column, self.byte_index
                 self._advance()
-                self._append_token(self._make_token(
-                    "NEWLINE", "\n", start_offset, start_line, start_column
-                ))
+                self._emit_token("NEWLINE", "\n", start_line, start_column, start_byte)
             elif char == "#":
                 self._skip_comment()
             elif (glyph := match_glyph(self.source, self.index)) is not None:
@@ -191,8 +194,9 @@ class Lexer:
                 self._glyph_operator()
             else:
                 self._operator_or_punctuation()
-        self._append_token(self._make_token(
-            "EOF", "", self.byte_offset, self.line, self.column
+        self._append_token(Token(
+            "EOF", "", self.line, self.column,
+            self.byte_index, self.byte_index, self.line, self.column, self.filename,
         ))
         return self.tokens
 
@@ -206,7 +210,7 @@ class Lexer:
     def _advance(self) -> str:
         char = self.source[self.index]
         self.index += 1
-        self.byte_offset += len(char.encode("utf-8"))
+        self.byte_index += len(char.encode("utf-8"))
         if char == "\n":
             self.line += 1
             self.column = 1
@@ -231,22 +235,25 @@ class Lexer:
             raise self._lex_error(f"token limit ({MAX_TOKEN_COUNT}) exceeded")
         self.tokens.append(token)
 
-    def _make_token(
-        self, kind: str, value: str,
-        start_offset: int, start_line: int, start_column: int,
-    ) -> Token:
-        return Token(
+    def _emit_token(
+        self,
+        kind: str,
+        value: str,
+        start_line: int,
+        start_column: int,
+        start_byte: int,
+    ) -> None:
+        self._append_token(Token(
             kind, value, start_line, start_column,
-            start_offset, self.byte_offset, self.line, self.column, self.filename,
-        )
+            start_byte, self.byte_index, self.line, self.column, self.filename,
+        ))
 
     def _skip_comment(self) -> None:
         while not self._at_end() and self._peek() != "\n":
             self._advance()
 
     def _string(self) -> None:
-        start_offset = self.byte_offset
-        start_line, start_column = self.line, self.column
+        start_line, start_column, start_byte = self.line, self.column, self.byte_index
         self._advance()
         value: list[str] = []
         escapes = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\"}
@@ -274,42 +281,33 @@ class Lexer:
                 "unterminated string literal", start_offset, self.index
             )
         self._advance()
-        self._append_token(self._make_token(
-            "STRING", "".join(value), start_offset, start_line, start_column
-        ))
+        self._emit_token("STRING", "".join(value), start_line, start_column, start_byte)
 
     def _number(self) -> None:
         start = self.index
-        start_offset = self.byte_offset
-        start_line, start_column = self.line, self.column
-        while self._peek().isascii() and self._peek().isdigit():
+        start_line, start_column, start_byte = self.line, self.column, self.byte_index
+        while self._peek().isdigit():
             self._advance()
         if self._peek() == "." and self._peek(1).isascii() and self._peek(1).isdigit():
             self._advance()
             while self._peek().isdigit():
                 self._advance()
-        self._append_token(self._make_token(
-            "NUMBER", self.source[start:self.index], start_offset, start_line, start_column
-        ))
+        self._emit_token("NUMBER", self.source[start:self.index], start_line, start_column, start_byte)
 
     def _identifier(self) -> None:
         start = self.index
-        start_offset = self.byte_offset
-        start_line, start_column = self.line, self.column
-        while self._peek().isascii() and (self._peek().isalnum() or self._peek() == "_"):
+        start_line, start_column, start_byte = self.line, self.column, self.byte_index
+        while self._peek().isalnum() or self._peek() == "_":
             self._advance()
         value = self.source[start:self.index]
         canonical = self.keyword_aliases.get(value)
         kind = canonical.upper() if canonical is not None else (
             value.upper() if value in KEYWORDS else "IDENT"
         )
-        self._append_token(self._make_token(
-            kind, value, start_offset, start_line, start_column
-        ))
+        self._emit_token(kind, value, start_line, start_column, start_byte)
 
     def _operator_or_punctuation(self) -> None:
-        start_offset = self.byte_offset
-        start_line, start_column = self.line, self.column
+        start_line, start_column, start_byte = self.line, self.column, self.byte_index
         triplet = self.source[self.index:self.index + 3]
         if triplet in self._THREE_CHAR:
             for _ in range(3):
@@ -319,24 +317,18 @@ class Lexer:
         if token_is_reserved(triplet):
             for _ in range(3):
                 self._advance()
-            self._append_token(self._make_token(
-                "CATALOG_OPERATOR", triplet, start_offset, start_line, start_column
-            ))
+            self._emit_token("CATALOG_OPERATOR", triplet, start_line, start_column, start_byte)
             return
         pair = self._peek() + self._peek(1)
         if pair in self._TWO_CHAR:
             self._advance()
             self._advance()
-            self._append_token(self._make_token(
-                pair, pair, start_offset, start_line, start_column
-            ))
+            self._emit_token(pair, pair, start_line, start_column, start_byte)
             return
         char = self._peek()
         if char in self._ONE_CHAR:
             self._advance()
-            self._append_token(self._make_token(
-                char, char, start_offset, start_line, start_column
-            ))
+            self._emit_token(char, char, start_line, start_column, start_byte)
             return
         raise self._lex_error(f"unexpected character {char!r}", start_offset, start_offset + 1)
 
