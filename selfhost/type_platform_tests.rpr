@@ -19,6 +19,22 @@ make bad_data_model := platform_profile(
 make bad_data_model_result := platform_validate(bad_data_model)
 assert(not bad_data_model_result[0] and bad_data_model_result[1] == "RPR-PLATFORM-0018", "inconsistent ILP32 profile must fail")
 
+make partial_c_long_profile := platform_profile(
+    "PARTIAL_C_LONG", "x86_64", "DAK", "unfinalized",
+    8, 8, "little", "unfinalized", "unfinalized", "DABI64_DESKTOP_HOST_V1", 16,
+    0, 4, [8, 16, 32, 64], ["sse2"], "profile_only"
+)
+make partial_c_long_result := platform_validate(partial_c_long_profile)
+assert(not partial_c_long_result[0] and partial_c_long_result[1] == "RPR-PLATFORM-0009", "unknown C long layout must have zero size and alignment")
+
+make oversized_c_long_profile := platform_profile(
+    "OVERSIZED_C_LONG", "x86_64", "linux", "LP64",
+    8, 8, "little", "ELF", "SYSV_X86_64", "none", 16,
+    16, 8, [8, 16, 32, 64], ["sse2"], "declared"
+)
+make oversized_c_long_result := platform_validate(oversized_c_long_profile)
+assert(not oversized_c_long_result[0] and oversized_c_long_result[1] == "RPR-PLATFORM-0008", "unsupported C long size must be rejected")
+
 make duplicate_atomics := platform_profile(
     "DUPLICATE_ATOMICS", "x86_64", "linux", "LP64",
     8, 8, "little", "ELF", "SYSV_X86_64", "none", 16,
@@ -182,6 +198,8 @@ assert(not bad_array[0] and bad_array[1] == "RPR-LAYOUT-0007", "array size overf
 
 make duplicate_types := type_definitions_validate([vec3, vec3])
 assert(not duplicate_types[0] and duplicate_types[1] == "RPR-TYPE-0002", "duplicate nominal definitions must be rejected")
+make duplicate_type_layout := type_layout_with_metadata(type_named("Vec3"), linux, [vec3, vec3])
+assert(not duplicate_type_layout[0] and duplicate_type_layout[1] == "RPR-TYPE-0002", "layout entrypoint must reject ambiguous nominal type registries")
 
 make invalid_definition := type_definitions_validate([type_primitive("u8")])
 assert(not invalid_definition[0] and invalid_definition[1] == "RPR-TYPE-0004", "type registry must reject non-nominal descriptors")

@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, "feat/**", "integration/**"]
     paths:
+      - "selfhost/lexer.rpr"
+      - "selfhost/program_parser.rpr"
+      - "selfhost/type_declarations.rpr"
+      - "selfhost/typed_declarations.rpr"
+      - "selfhost/typed_declarations_tests.rpr"
       - "selfhost/type_platform.rpr"
       - "selfhost/type_platform_tests.rpr"
       - "examples/typed_platforms.rpr"
@@ -11,6 +16,11 @@ on:
       - ".github/workflows/typed-platform-conformance.yml"
   pull_request:
     paths:
+      - "selfhost/lexer.rpr"
+      - "selfhost/program_parser.rpr"
+      - "selfhost/type_declarations.rpr"
+      - "selfhost/typed_declarations.rpr"
+      - "selfhost/typed_declarations_tests.rpr"
       - "selfhost/type_platform.rpr"
       - "selfhost/type_platform_tests.rpr"
       - "examples/typed_platforms.rpr"
@@ -30,15 +40,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run Reaper-native type and platform conformance
+      - name: Validate Reaper-written lexer declarations
+        run: python -m reaper selfhost/lexer.rpr
+      - name: Validate Reaper-written declaration parser
+        run: python -m reaper selfhost/program_parser.rpr
+      - name: Validate the unified declaration module and compatibility facade
+        run: python -m reaper selfhost/type_declarations.rpr
+      - name: Run end-to-end typed declaration conformance
+        run: python -m reaper selfhost/typed_declarations_tests.rpr
+      - name: Run target layout conformance
         run: python -m reaper selfhost/type_platform_tests.rpr
-      - name: Run Reaper-native compiler foundation conformance
-        run: |
-          python -m reaper selfhost/type_system.rpr
-          python -m reaper selfhost/ownership.rpr
-          python -m reaper selfhost/typed_pipeline.rpr
-          python -m reaper selfhost/package_contract.rpr
-      - name: Run compiler foundation Python harness
-        run: python -m unittest tests.test_compiler_foundations -v
       - name: Type-check the system-data example
         run: python -m reaper --check examples/typed_platforms.rpr

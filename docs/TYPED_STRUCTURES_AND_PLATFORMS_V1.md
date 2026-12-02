@@ -1,12 +1,12 @@
 # Typed Structures and Target Platforms v1
 
-**Status:** implemented Reaper-native descriptor and layout core; source declaration syntax, canonical compiler IR integration and native aggregate ABI lowering remain separate milestones.
+**Status:** partial implementation. The Reaper-written lexer/parser support `struct`, `union`, `enum` and `platform` declarations; a Reaper-native bridge lowers declaration AST nodes to checked descriptors, and a target-specific layout engine computes sizes, alignments and offsets. Main parser/typechecker integration, canonical compiler IR and native aggregate ABI lowering remain separate milestones.
 
 ## Scope
 
 This milestone adds a deterministic, versioned type descriptor model and target-platform profile model implemented in Reaper source. It is intentionally narrower than a full type checker or native ABI implementation.
 
-The source of truth is `selfhost/type_platform.rpr`. The executable conformance suite is `selfhost/type_platform_tests.rpr`.
+The public declaration entrypoint is `selfhost/type_declarations.rpr`, which preserves the existing validation/layout API and delegates to the shared typed model. The declaration frontend is `selfhost/lexer.rpr` plus `selfhost/program_parser.rpr`; `selfhost/typed_declarations.rpr` converts its source-aware AST to versioned descriptors. The layout source of truth is `selfhost/type_platform.rpr`. End-to-end tests are in `selfhost/typed_declarations_tests.rpr` and layout-specific tests are in `selfhost/type_platform_tests.rpr`.
 
 ## Design rules
 
@@ -105,9 +105,16 @@ A larger system-data example lives in `examples/typed_platforms.rpr`.
 
 ## Explicit non-goals of v1
 
-The following are not yet implemented by this milestone:
+The Reaper-written bootstrap parser supports a bounded declaration grammar, exposed through `selfhost/type_declarations.rpr`:
 
-- Literal `struct { ... }`, `enum { ... }`, `platform { ... }` source declarations in the main Reaper parser.
+- `struct Name repr(native|C|packed) align(N) { field: Type }` (attributes are optional).
+- `union Name { field: Type }`.
+- `enum Name: IntegerType { Variant := integer_literal }` (the base defaults to `i32`).
+- `platform Name { property := literal_or_literal_list }`.
+
+The AST-to-descriptor bridge validates aggregate names, fields, enum discriminants and the complete set of target-profile properties. The following broader compiler integrations are not yet implemented:
+
+- Integration of these declarations into the main compatibility parser and whole-program typechecker.
 - Nominal type checking in the reference checker or native C parser.
 - Generics, traits/interfaces, methods, visibility/derives or field-level invariants.
 - C aggregate argument/return classification, register assignment or stack frame lowering.
@@ -116,13 +123,17 @@ The following are not yet implemented by this milestone:
 - Target-specific LLVM/assembler integration or execution tests on every target.
 - Actual CPU feature probing or runtime capability grants.
 
-These features must consume this versioned descriptor model rather than invent parallel metadata formats. The next compiler work is to add typed declaration nodes to the Reaper-written statement parser, normalize them into canonical typed IR with source spans, then connect target-specific layout and calling ABI classification to native lowering.
+These features must consume this versioned descriptor model rather than invent parallel metadata formats. The Reaper-written bootstrap parser and AST-to-descriptor bridge are now present. The next compiler work is to connect this public declaration module to the main compatibility parser and whole-program typechecker, normalize declarations into canonical typed IR while preserving each field's `Span` and SourceMap provenance, then connect target-specific layout and calling ABI classification to native lowering.
 
 ## Acceptance
 
 Run from the repository root:
 
 ```sh
+python -m reaper selfhost/lexer.rpr
+python -m reaper selfhost/program_parser.rpr
+python -m reaper selfhost/type_declarations.rpr
+python -m reaper selfhost/typed_declarations_tests.rpr
 python -m reaper selfhost/type_platform_tests.rpr
 python -m reaper --check examples/typed_platforms.rpr
 ```

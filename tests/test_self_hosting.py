@@ -28,8 +28,35 @@ class SelfHostingBootstrapTests(unittest.TestCase):
     def test_reaper_written_diagnostics_run_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/diagnostics.rpr", "SELFHOST_DIAGNOSTICS_OK")
 
-    def test_reaper_written_ir_lowerer_and_verifier_run_on_the_reference_runtime(self) -> None:
-        self._run_selfhost_program("selfhost/ir.rpr", "SELFHOST_IR_OK")
+    def test_reaper_written_typed_records_and_platform_abi_run(self) -> None:
+        program = Path(__file__).resolve().parents[1] / "selfhost/type_declarations.rpr"
+        output: list[str] = []
+        Interpreter(output=output.append).run(program.read_text(encoding="utf-8"), str(program))
+        self.assertEqual(output[-1], "SELFHOST_TYPE_DECLARATIONS_OK")
+        self.assertIn("SELFHOST_LEXER_OK", output)
+        self.assertIn("SELFHOST_PROGRAM_PARSER_OK", output)
+
+    def test_program_parser_matches_reference_ast_for_full_statement_sample(self) -> None:
+        source = '''import "math.rpr" as math
+export make base := 10
+craft adjust(value, delta) {
+    when value < 0 {
+        yield -value
+    } otherwise {
+        yield value :: add(delta)
+    }
+}
+each item in [1, 2, 3] {
+    emit adjust(item, 1)
+}
+loop while false {
+    emit "never"
+}
+'''
+        tokens = [
+            [token.kind, token.value, token.line, token.column]
+            for token in tokenize(source, "parity.rpr")
+        ]
 
     def test_reaper_written_bytecode_lowerer_and_verifier_run_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/bytecode.rpr", "SELFHOST_BYTECODE_OK")

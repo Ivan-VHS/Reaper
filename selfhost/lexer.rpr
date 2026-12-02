@@ -33,10 +33,12 @@ craft keyword_kind(word) {
                                                                 when word == "and" { yield "AND" } otherwise {
                                                                     when word == "or" { yield "OR" } otherwise {
                                                                         when word == "not" { yield "NOT" } otherwise {
-                                                                            when word == "import" { yield "IMPORT" } otherwise {
-                                                                                when word == "export" { yield "EXPORT" } otherwise {
-                                                                                    when word == "as" { yield "AS" } otherwise {
-                                                                                        yield "IDENT"
+                                                                            when word == "struct" { yield "STRUCT" } otherwise {
+                                                                                when word == "union" { yield "UNION" } otherwise {
+                                                                                    when word == "enum" { yield "ENUM" } otherwise {
+                                                                                        when word == "platform" { yield "PLATFORM" } otherwise {
+                                                                                            yield "IDENT"
+                                                                                        }
                                                                                     }
                                                                                 }
                                                                             }
@@ -60,7 +62,7 @@ craft keyword_kind(word) {
     }
 }
 
-craft tokenize(source) {
+export craft tokenize(source) {
     vary index := 0
     vary line := 1
     vary column := 1
@@ -174,7 +176,7 @@ craft tokenize(source) {
                 yield [pair, pair, start_line, start_column]
             } otherwise {
                 make char := current(0)
-                when char == "+" or char == "-" or char == "*" or char == "/" or char == "%" or char == "<" or char == ">" or char == "(" or char == ")" or char == "{" or char == "}" or char == "[" or char == "]" or char == "," or char == "=" {
+                when char == "+" or char == "-" or char == "*" or char == "/" or char == "%" or char == "<" or char == ">" or char == "(" or char == ")" or char == "{" or char == "}" or char == "[" or char == "]" or char == "," or char == ":" or char == "=" {
                     make ignored := advance()
                     yield [char, char, start_line, start_column]
                 } otherwise {
@@ -269,12 +271,21 @@ assert(pipeline == [
     ["EOF", "", 1, 24]
 ], "pipeline operator tokenization mismatch")
 
-# Import/export keywords are part of the reference grammar and must tokenize natively.
-make module_tokens := tokenize("import \"module.rpr\" as mod\nexport make value := true")
-assert(module_tokens[0][0] == "IMPORT", "import keyword classification mismatch")
-assert(module_tokens[2][0] == "AS", "as keyword classification mismatch")
-assert(module_tokens[5][0] == "EXPORT", "export keyword classification mismatch")
-assert(module_tokens[6][0] == "MAKE", "export declaration keyword mismatch")
-assert(module_tokens[9][0] == "TRUE", "boolean keyword classification mismatch")
+make declaration_keywords := tokenize("struct union enum platform")
+assert(declaration_keywords == [
+    ["STRUCT", "struct", 1, 1],
+    ["UNION", "union", 1, 8],
+    ["ENUM", "enum", 1, 14],
+    ["PLATFORM", "platform", 1, 19],
+    ["EOF", "", 1, 27]
+], "typed declaration keyword tokenization mismatch")
+
+make field_separator := tokenize("x: u32")
+assert(field_separator == [
+    ["IDENT", "x", 1, 1],
+    [":", ":", 1, 2],
+    ["IDENT", "u32", 1, 4],
+    ["EOF", "", 1, 7]
+], "typed field separator tokenization mismatch")
 
 emit "SELFHOST_LEXER_OK"

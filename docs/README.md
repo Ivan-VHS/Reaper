@@ -39,14 +39,10 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [Typed Registry v1](TYPED_REGISTRY_V1.md) — allocation-free typed contracts, capability-gated dispatch, schema validation and registry lifecycle.
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
+- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
+- [Typed structures and target platforms v1](TYPED_STRUCTURES_AND_PLATFORMS_V1.md)
 - [Studio and IDE](REAPER_IDE.md)
-- [Diagnostics](errors/DIAGNOSTICS.md)
-- [Federated integration](FEDERATED_INTEGRATION.md)
-- [Unified project contract](UNIFIED_PROJECT_CONTRACT.md)
-
-## Framework discovery
-
-Start with [frameworks/README.md](../frameworks/README.md) for the short module index. The portfolio JSON is the single machine-readable inventory for ДОМ, standalone modules, Federation namespaces, language/runtime subsystems and adjacent integration surfaces. Open and draft PRs remain labelled as such.
+- [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
 
 ## Browse by topic
 

@@ -72,9 +72,33 @@ This is still a stage-local AST, not the canonical Python `Node` contract. It do
 
 - Close Unicode identifier and normalization parity in the self-hosted lexer.
 - Expand token conformance to every keyword, operator, escape, whitespace and malformed-source case.
-- Complete Reaper-written declaration, function, block and control-flow parsing.
-- Define a canonical AST shared by the lexer/parser, IR lowerer and all hosts.
-- Add end-to-end lexer → parser → semantic analysis → IR → bytecode tests using a single Reaper program as the fixture.
-- Extend IR to multiple blocks, explicit control-flow edges, effects, regions and ownership verification.
-- Add typed bytecode verification, serialization, execution and differential tests.
-- Move name/type resolution, optimizer passes and compiler driver logic into Reaper in dependency order.
+- Close Unicode identifier parity and complete token-by-token lexer conformance.
+- Compare the Reaper-written statement AST against the Python `Node` AST over the same golden source corpus.
+- Add semantic analysis and canonical IR construction in Reaper after AST parity is demonstrated.
+- Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
+- Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
+- Move the CLI, diagnostics, semantic analysis and compiler pipeline into Reaper in dependency order.
+
+
+## Typed records and explicit platform declarations — partial bootstrap
+
+The Reaper-written statement frontend now parses:
+
+- struct declarations of the form: struct Name { field: Type }, with source-aware field nodes;
+- platform declarations of the form: platform Name { property := literal };
+- inline exports of structure and platform declarations.
+
+selfhost/type_declarations.rpr validates unique record fields and supported scalar field types, validates a platform descriptor against a deliberately small target profile set, and calculates deterministic scalar C-ABI field offsets, record alignment, and final size. The initial layout subset covers fixed-width integers, f32/f64, bool, ptr, usize, and isize.
+
+The initial target descriptor profiles are:
+
+| Target triple | Object format | Calling convention |
+|---|---|---|
+| x86_64-unknown-linux-gnu | ELF | System V |
+| x86_64-pc-windows-msvc | PE/COFF | Win64 |
+| aarch64-apple-darwin | Mach-O | AAPCS64 |
+| wasm32-unknown-wasi | WebAssembly | wasm32 |
+| x86_64-unknown-none-elf | ELF | System V |
+
+This is declaration and scalar-layout validation only. It does not provide cross-compilation, nested-record or array layout, ownership/borrowing, a production type checker, target object emission, or a freestanding runtime. The production reference parser and native AOT backend remain separate compatibility gates.
+

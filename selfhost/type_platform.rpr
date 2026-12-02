@@ -203,11 +203,14 @@ export craft platform_validate(platform) {
     when not layout_is_power_of_two(platform[11]) {
         yield layout_error("RPR-PLATFORM-0007", "maximum alignment must be a power of two")
     }
-    when platform[12] != 0 and (not layout_is_power_of_two(platform[12]) or not layout_is_power_of_two(platform[13]) or platform[13] > platform[12]) {
+    when platform[12] != 0 and (platform[12] != 4 and platform[12] != 8) {
+        yield layout_error("RPR-PLATFORM-0008", "v1 C long size must be four or eight bytes")
+    }
+    when platform[12] != 0 and (not layout_is_power_of_two(platform[13]) or platform[13] > platform[12]) {
         yield layout_error("RPR-PLATFORM-0008", "C long size and alignment are inconsistent")
     }
-    when platform[12] == 0 and platform[16] != "profile_only" {
-        yield layout_error("RPR-PLATFORM-0009", "unknown C long layout requires a profile-only target")
+    when platform[12] == 0 and (platform[13] != 0 or platform[16] != "profile_only") {
+        yield layout_error("RPR-PLATFORM-0009", "unknown C long layout requires zero size/alignment and a profile-only target")
     }
     when size(platform[14]) == 0 {
         yield layout_error("RPR-PLATFORM-0010", "atomic width catalogue cannot be empty")
@@ -552,22 +555,6 @@ export craft layout_record(definition, is_union, platform, definitions, stack) {
     yield layout_value(final_size, aggregate_align, offsets)
 }
 
-export craft type_layout_with_metadata(type_descriptor, platform, definitions) {
-    make result := type_layout(type_descriptor, platform, definitions, [])
-    when not result[0] {
-        yield result
-    }
-    yield [
-        true,
-        [
-            "LAYOUT_V1", platform[1], result[1][0], result[1][1],
-            result[1][2], platform[7], platform[8], platform[9],
-            platform[10], platform[16]
-        ],
-        ""
-    ]
-}
-
 export craft type_definitions_validate(definitions) {
     vary names := []
     each definition in definitions {
@@ -586,6 +573,26 @@ export craft type_definitions_validate(definitions) {
         change names := push(names, definition[1])
     }
     yield [true, names, ""]
+}
+
+export craft type_layout_with_metadata(type_descriptor, platform, definitions) {
+    make registry := type_definitions_validate(definitions)
+    when not registry[0] {
+        yield registry
+    }
+    make result := type_layout(type_descriptor, platform, definitions, [])
+    when not result[0] {
+        yield result
+    }
+    yield [
+        true,
+        [
+            "LAYOUT_V1", platform[1], result[1][0], result[1][1],
+            result[1][2], platform[7], platform[8], platform[9],
+            platform[10], platform[16]
+        ],
+        ""
+    ]
 }
 
 export craft platform_registry_validate(platforms) {

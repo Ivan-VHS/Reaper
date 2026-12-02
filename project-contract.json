@@ -383,20 +383,13 @@
     {
       "id": "selfhosting.frontend-bootstrap",
       "status": "partial",
-      "summary": "Reaper-written tokenizer and Pratt expression parser cover a tested subset; new Reaper-native compiler foundations extend source mapping, diagnostics, module ordering, expression IR and bytecode verification, and conservative constant folding without claiming a complete self-hosting compiler.",
+      "summary": "Reaper-written tokenizer and statement/expression frontend include partial typed-structure and platform-declaration parsing, explicit target-profile validation and scalar C-ABI record layout; the bootstrap is not yet a complete self-hosting compiler.",
       "evidence": [
         "selfhost/lexer.rpr",
         "selfhost/parser.rpr",
-        "selfhost/source_map.rpr",
-        "selfhost/diagnostics.rpr",
-        "selfhost/module_graph.rpr",
-        "selfhost/ir.rpr",
-        "selfhost/bytecode.rpr",
-        "selfhost/optimizer.rpr",
-        "tests/test_self_hosting.py",
-        "docs/SELF_HOSTING_BOOTSTRAP.md",
-        "selfhost/semantic.rpr",
-        "selfhost/effects.rpr"
+        "selfhost/program_parser.rpr",
+        "selfhost/type_declarations.rpr",
+        "tests/test_self_hosting.py"
       ]
     },
     {
@@ -421,14 +414,19 @@
       ]
     },
     {
-      "id": "abi.dabi64-process-syscall-frame.v1",
+      "id": "types.platform-layout-v1",
       "status": "partial",
-      "summary": "Defines the fixed-width x86-64 syscall register frame, operation catalogue binding, user return-state validation and overflow-safe lower-canonical user range checks. Kernel entry, SYSRET and process isolation remain DuckOS implementation work.",
+      "summary": "The unified Reaper-written declaration module parses struct, union, enum and platform declarations, bridges AST nodes to versioned typed descriptors, and computes checked layouts for explicit targets. Main compatibility parser/typechecker integration, canonical typed IR and native aggregate ABI lowering remain incomplete.",
       "evidence": [
-        "include/reaper/dabi64_process.h",
-        "src/dabi64_process.c",
-        "tests/test_dabi64_process.c",
-        "docs/DABI64_PROCESS_ABI_V1.md"
+        "selfhost/type_declarations.rpr",
+        "selfhost/lexer.rpr",
+        "selfhost/program_parser.rpr",
+        "selfhost/typed_declarations.rpr",
+        "selfhost/type_platform.rpr",
+        "selfhost/type_platform_tests.rpr",
+        "selfhost/typed_declarations_tests.rpr",
+        "examples/typed_platforms.rpr",
+        "docs/TYPED_STRUCTURES_AND_PLATFORMS_V1.md"
       ]
     }
   ],
@@ -539,8 +537,8 @@
     "Filesystem, process, network, clock, shell and native-library effects remain explicit or opt-in rather than ambient expression behavior.",
     "Native FFI executes in-process native code and must only load trusted ABI-compatible libraries.",
     "The native C17 implementation and self-hosting frontend remain partial; Python is the compatibility reference.",
-    "Reaper-native bootstrap IR and bytecode modules cover a verified expression subset; they are not a production VM, full type/effect verifier, or native compiler backend.",
-    "The Reaper-native semantic analyzer covers a conservative expression subset; calls and host-defined values remain Any until complete name, module, function and built-in contracts are available."
+    "Target platform profiles are compile-time descriptors, not runtime CPU probes, capability grants, driver installation or proof of backend support.",
+    "DABI64 Desktop Host is a pointer-free service wire ABI and is not interchangeable with a process calling convention."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -548,6 +546,6 @@
     "Opt-in C ABI adapters and validated versioned JSON interchange.",
     "Native C17 frontend stages with Python reference behavior as the compatibility oracle.",
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
-    "Reaper-native staged frontend and compiler foundations with explicit parity gates before replacing compatibility implementations."
+    "Versioned Reaper-native typed declarations, target platform profiles and deterministic aggregate data-layout calculation."
   ]
 }
