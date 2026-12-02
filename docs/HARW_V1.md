@@ -142,7 +142,7 @@ The constructor is part of the value type, not a normal function call. Its argum
 
 ### 5.3. Dictionaries and schemas
 
-A `dict` payload declares a dictionary namespace and stable integer-to-string entries. A reference such as `$17` resolves to the dictionary entry with ID 17 in the active context epoch. Dictionary references are legal as object keys and values. An unresolved reference is a validation error, not a literal string.
+A `dict` payload declares a dictionary namespace and stable integer-to-string entries. A reference such as `$17` resolves to the dictionary entry with ID 17 in the active context epoch. Dictionary IDs are canonical unsigned 32-bit decimal integers. Dictionary references are legal as object keys and values. An unresolved reference is a validation error, not a literal string.
 
 A `schema` payload declares a stable schema ID, version, field set, types, optionality, defaults and constraints. Schema evolution is additive by default. A breaking change requires a new major schema identity or an explicit migration descriptor. Readers preserve unknown fields when the schema policy permits them; they do not reinterpret an unknown field as a known field based on position.
 
@@ -264,11 +264,11 @@ The .rpr integration direction is:
 | Full framed JSON/JSONL import/export adapters | Specified; not yet implemented |
 | Reaper stdlib bindings and typed-IR lowering | Specified; not yet implemented |
 
-The C17 reader/writer validates framing, metadata ordering, UTF-8 payload bytes and checksums. The C17 value parser now handles JSON base values, bare identifier keys, comments, Unicode escapes, exact decimal lexemes, bounded nesting, supported typed scalar constructors and dictionary-reference values. Its canonical writer emits deterministic key order, while the JSON writer refuses HARW-only values before producing output. The parser does **not** yet resolve dictionary references, enforce declared schemas, validate graph/window/transaction semantics or provide full framed JSON/JSONL conversion. The feature therefore remains `PARTIAL` until those components and their conformance suites are implemented.
+The C17 reader/writer validates framing, metadata ordering, UTF-8 payload bytes and checksums. The C17 value parser now handles JSON base values, bare identifier keys, line comments, quoted Unicode strings and escapes, exact decimal lexemes, bounded nesting and object width, supported typed scalar constructors, and dictionary-reference notation in both object keys and values. Its canonical writer emits deterministic key order, while the JSON writer refuses HARW-only values before producing output. The parser does **not** yet resolve dictionary references, enforce declared schemas, validate graph/window/transaction semantics or provide full framed JSON/JSONL conversion. The feature therefore remains `PARTIAL` until those components and their conformance suites are implemented.
 
 ## 12. Security and resource contract
 
-- Bound header bytes, token bytes, record bytes, nesting depth, object entries, dictionary size and schema size.
+- Bound header bytes, token bytes, record bytes, nesting depth, object entries, dictionary size and schema size. The current value parser enforces 16 MiB source bytes, 262,144 nodes, depth 128, 512 fields per object and unsigned 32-bit dictionary IDs.
 - Reject integer overflow before allocation, pointer arithmetic or file-offset calculation.
 - Treat CRC mismatch, malformed UTF-8, unresolved dictionary references and invalid schema transitions as explicit errors.
 - Never execute payload content, schema defaults or extension handlers as code.
