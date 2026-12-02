@@ -722,6 +722,7 @@ static int parse_array(HarwValueParser *parser, uint32_t parent,
     if (!append_node(parser, REAPER_HARW_VALUE_ARRAY, parent,
                      key, key_length, NULL, 0u, 0, &array)) return 0;
     skip_trivia(parser);
+    if (parser->failed) return 0;
     if (parser->offset < parser->length &&
         parser->source[parser->offset] == ']') {
         ++parser->offset;
@@ -734,7 +735,7 @@ static int parse_array(HarwValueParser *parser, uint32_t parent,
         if (!parse_value_node(parser, array, NULL, 0u,
                               depth + 1u, &child)) return 0;
         skip_trivia(parser);
-        if (parser->offset >= parser->length) {
+        if (parser->failed || parser->offset >= parser->length) {
             value_error(parser, "unterminated HARW array");
             return 0;
         }
@@ -745,6 +746,7 @@ static int parse_array(HarwValueParser *parser, uint32_t parent,
             return 0;
         }
         skip_trivia(parser);
+        if (parser->failed) return 0;
         if (parser->offset < parser->length &&
             parser->source[parser->offset] == ']') {
             value_error(parser, "trailing commas are not allowed in HARW arrays");
@@ -764,6 +766,7 @@ static int parse_object(HarwValueParser *parser, uint32_t parent,
     if (!append_node(parser, REAPER_HARW_VALUE_OBJECT, parent,
                      key, key_length, NULL, 0u, 0, &object)) return 0;
     skip_trivia(parser);
+    if (parser->failed) return 0;
     if (parser->offset < parser->length &&
         parser->source[parser->offset] == '}') {
         ++parser->offset;
@@ -780,17 +783,77 @@ static int parse_object(HarwValueParser *parser, uint32_t parent,
         char *decoded_key = NULL;
         size_t decoded_length = 0u;
         int key_is_dictionary_ref = 0;
+
         if (parser->offset < parser->length &&
             parser->source[parser->offset] == '"') {
             if (!parse_string(parser, &decoded_key, &decoded_length)) return 0;
         } else if (parser->offset < parser->length &&
-                   parser->source[parser->offset] == '
+                   parser->source[parser->offset] == '$') {
+            if (parser->strict_json) {
+                value_error(parser, "dictionary references are not part of JSON");
+                return 0;
+            }
+            ++parser->offset;
+            const size_t start = parser->offset;
+            uint32_t dictionary_id = 0u;
+            while (parser->offset < parser->length &&
+                   parser->source[parser->offset] >= '0' &&
+                   parser->source[parser->offset] <= '9') {
+                const uint32_t digit =
+                    (uint32_t)(parser->source[parser->offset] - '0');
+                if (dictionary_id > (UINT32_MAX - digit) / 10u) {
+                    value_error(parser, "dictionary object key ID exceeds 32 bits");
+                    return 0;
+                }
+                dictionary_id = dictionary_id * 10u + digit;
+                ++parser->offset;
+            }
+            decoded_length = parser->offset - start;
+            if (decoded_length == 0u ||
+                (decoded_length > 1u && parser->source[start] == '0')) {
+                value_error(parser, "dictionary object key requires a canonical numeric ID");
+                return 0;
+            }
+            decoded_key = copy_bytes(
+                (const char *)parser->source + start, decoded_length);
+            key_is_dictionary_ref = 1;
+            if (decoded_key == NULL) {
+                value_error(parser, "out of memory while decoding dictionary key");
+                return 0;
+            }
+        } else {
+            if (parser->strict_json) {
+                value_error(parser, "JSON object keys must be quoted strings");
+                return 0;
+            }
+            const size_t start = parser->offset;
+            if (start >= parser->length ||
+                !ascii_ident_start(parser->source[start])) {
+                value_error(parser, "object key must be quoted, a bare identifier or a dictionary reference");
+                return 0;
+            }
+            ++parser->offset;
+            while (parser->offset < parser->length &&
+                   ascii_ident_more(parser->source[parser->offset]))
+                ++parser->offset;
+            decoded_length = parser->offset - start;
+            decoded_key = copy_bytes(
+                (const char *)parser->source + start, decoded_length);
+            if (decoded_key == NULL) {
+                value_error(parser, "out of memory while decoding object key");
+                return 0;
+            }
+        }
+
+        if (object_has_key(parser->value, object, decoded_key,
+                           decoded_length, key_is_dictionary_ref)) {
             free(decoded_key);
             value_error(parser, "duplicate object key in HARW value");
             return 0;
         }
+
         skip_trivia(parser);
-        if (parser->offset >= parser->length ||
+        if (parser->failed || parser->offset >= parser->length ||
             parser->source[parser->offset] != ':') {
             free(decoded_key);
             value_error(parser, "expected ':' after HARW object key");
@@ -807,7 +870,7 @@ static int parse_object(HarwValueParser *parser, uint32_t parent,
             key_is_dictionary_ref;
 
         skip_trivia(parser);
-        if (parser->offset >= parser->length) {
+        if (parser->failed || parser->offset >= parser->length) {
             value_error(parser, "unterminated HARW object");
             return 0;
         }
@@ -818,6 +881,7 @@ static int parse_object(HarwValueParser *parser, uint32_t parent,
             return 0;
         }
         skip_trivia(parser);
+        if (parser->failed) return 0;
         if (parser->offset < parser->length &&
             parser->source[parser->offset] == '}') {
             value_error(parser, "trailing commas are not allowed in HARW objects");
@@ -941,7 +1005,7 @@ static int parse_value_node(HarwValueParser *parser, uint32_t parent,
         return 0;
     }
     skip_trivia(parser);
-    if (parser->offset >= parser->length) {
+    if (parser->failed || parser->offset >= parser->length) {
         value_error(parser, "expected a HARW value");
         return 0;
     }
@@ -960,7 +1024,13 @@ static int parse_value_node(HarwValueParser *parser, uint32_t parent,
         free(text);
         return result;
     }
-    if (first == '
+    if (first == '$') {
+        if (parser->strict_json) {
+            value_error(parser, "dictionary references are not part of JSON");
+            return 0;
+        }
+        return parse_dictionary_ref(parser, parent, key, key_length, out_index);
+    }
     if (first == '-' || (first >= '0' && first <= '9')) {
         size_t start;
         size_t length;
@@ -1041,7 +1111,7 @@ static int parse_value_mode(const void *source, size_t source_length,
         return 0;
     }
     skip_trivia(&parser);
-    if (parser.offset != parser.length) {
+    if (parser.failed || parser.offset != parser.length) {
         value_error(&parser, "trailing data after HARW value");
         reaper_harw_value_free(out);
         return 0;
