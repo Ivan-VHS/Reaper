@@ -1,0 +1,19 @@
+name: Identity map contract
+on:
+  pull_request:
+    paths: ["docs/brand-system.v1.json","docs/design-map.v1.json","docs/BRAND_IDENTITY_V1.md","docs/DESIGN_MAP_V1.md","assets/identity/**","tools/validate_identity_map.py",".github/workflows/identity-map.yml"]
+  push:
+    branches: [main]
+    paths: ["docs/brand-system.v1.json","docs/design-map.v1.json","assets/identity/**","tools/validate_identity_map.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: python tools/validate_identity_map.py
