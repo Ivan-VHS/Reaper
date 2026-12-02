@@ -250,6 +250,33 @@ static void resource_and_utf8_limits_test(void)
     free(wide);
 }
 
+static void strict_json_grammar_test(void)
+{
+    static const char valid[] =
+        "{\"key\":\"value\",\"items\":[null,true,false,-12.5e+2],"
+        "\"escaped\":\"\\uD83D\\uDE00\"}";
+    ReaperHarwValue value;
+    ReaperHarwValueError error;
+    assert(reaper_harw_value_parse_json(valid, sizeof valid - 1u,
+                                        &value, &error));
+    reaper_harw_value_free(&value);
+
+    static const char *const invalid[] = {
+        "{bare: 1}",
+        "# comments are HARW-only\nnull",
+        "i32(7)",
+        "$17",
+        "{\"key\":\"\\u{1F600}\"}",
+        "{\"key\": 1,}"
+    };
+    for (size_t i = 0u; i < sizeof invalid / sizeof invalid[0]; ++i) {
+        assert(!reaper_harw_value_parse_json(
+            invalid[i], strlen(invalid[i]), &value, &error));
+        assert(value.nodes == NULL);
+        assert(error.message[0] != '\0');
+    }
+}
+
 int main(void)
 {
     json_base_value_test();
@@ -260,6 +287,7 @@ int main(void)
     json_export_refusal_test();
     comments_and_bare_keys_test();
     resource_and_utf8_limits_test();
-    puts("native HARW value tests: 8 groups passed");
+    strict_json_grammar_test();
+    puts("native HARW value tests: 9 groups passed");
     return 0;
 }
