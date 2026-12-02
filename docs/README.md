@@ -14,7 +14,8 @@
 | [UI_MOTION.md](UI_MOTION.md) | accessible, persisted motion preferences and reduced-motion limits |
 | [PLUGINS.md](PLUGINS.md) | internal plugin host and extension lifecycle |
 | [INTERNAL_PRODUCTS.md](INTERNAL_PRODUCTS.md) | integrated product catalogue and service contracts |
-| [CODE_MENTAL_HEALTH.md](CODE_MENTAL_HEALTH.md) | Code Mental Health / Codebase Wellbeing charter and scanner boundaries |\n| [FEATURES.md](FEATURES.md) | shipped, reference and proposed capability matrix |
+| [FEATURES.md](FEATURES.md) | shipped, reference and proposed capability matrix |
+| [CLIFE.md](CLIFE.md) | guarded repository checkpoints, reflash plans, rollback and local federation registry |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | runtime and compiler stages |
 | [ENGINEERING.md](ENGINEERING.md) | quality, effect and release gates |
 | [DIVISION_ENGINE.md](DIVISION_ENGINE.md) | checked division and workload allocation |

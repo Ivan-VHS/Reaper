@@ -1,103 +1,162 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
-import zipfile
+from pathlib import Path
 
-from tools.clife import ClifeError, restore, snapshot, verify
+from reaper.clife import (
+    CLifeError,
+    RepositoryNetwork,
+    ReflashPlan,
+    apply_reflash_plan,
+    create_checkpoint,
+    plan_reflash,
+    restore_checkpoint,
+    verify_checkpoint,
+)
 
 
-class ClifeSnapshotTests(unittest.TestCase):
-    def test_snapshot_verify_and_restore_to_new_directory(self):
+class CLifeCheckpointTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name) / "project"
+        self.root.mkdir()
+        (self.root / "src").mkdir()
+        (self.root / "src" / "main.py").write_text("value = 1\n", encoding="utf-8")
+        (self.root / "README.md").write_text("project\n", encoding="utf-8")
+        (self.root / ".git").mkdir()
+        (self.root / ".git" / "private-index").write_text("excluded\n", encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def test_checkpoint_verify_and_restore_to_new_directory(self) -> None:
+        checkpoint = create_checkpoint(self.root)
+        verification = verify_checkpoint(checkpoint.path)
+
+        self.assertTrue(verification.valid, verification.errors)
+        self.assertEqual(verification.files, 2)
+        (self.root / "src" / "main.py").write_text("value = 99\n", encoding="utf-8")
+
+        restored = restore_checkpoint(
+            checkpoint.path, Path(self.temporary.name) / "recovered" / "project"
+        )
+        self.assertEqual(
+            (restored / "src" / "main.py").read_text(encoding="utf-8"), "value = 1\n"
+        )
+        self.assertFalse((restored / ".git").exists())
+
+    def test_checkpoint_detects_modified_content(self) -> None:
+        checkpoint = create_checkpoint(self.root)
+        snapshot_file = Path(checkpoint.path) / "files" / "README.md"
+        snapshot_file.write_text("tampered\n", encoding="utf-8")
+
+        verification = verify_checkpoint(checkpoint.path)
+        self.assertFalse(verification.valid)
+        self.assertTrue(any("verification failed" in item for item in verification.errors))
+
+    def test_restore_refuses_to_overwrite_nonempty_destination(self) -> None:
+        checkpoint = create_checkpoint(self.root)
+        destination = Path(self.temporary.name) / "existing"
+        destination.mkdir()
+        (destination / "keep.txt").write_text("keep\n", encoding="utf-8")
+
+        with self.assertRaises(CLifeError):
+            restore_checkpoint(checkpoint.path, destination)
+        self.assertEqual((destination / "keep.txt").read_text(encoding="utf-8"), "keep\n")
+
+
+class CLifeReflashTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name) / "project"
+        self.root.mkdir()
+        (self.root / "app.rpr").write_text('emit "old"\n', encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def test_plan_is_non_mutating_and_apply_creates_rollback_point(self) -> None:
+        plan = plan_reflash(self.root, {
+            "app.rpr": 'emit "new"\n',
+            "config/settings.json": '{"enabled": true}\n',
+        })
+        self.assertEqual(
+            (self.root / "app.rpr").read_text(encoding="utf-8"), 'emit "old"\n'
+        )
+
+        decoded = ReflashPlan.from_json(plan.to_json())
+        result = apply_reflash_plan(self.root, decoded)
+
+        self.assertEqual((self.root / "app.rpr").read_text(encoding="utf-8"), 'emit "new"\n')
+        self.assertEqual(
+            (self.root / "config" / "settings.json").read_text(encoding="utf-8"),
+            '{"enabled": true}\n',
+        )
+        self.assertTrue(verify_checkpoint(result.checkpoint).valid)
+
+        rollback = Path(self.temporary.name) / "rollback-copy"
+        restore_checkpoint(result.checkpoint, rollback)
+        self.assertEqual((rollback / "app.rpr").read_text(encoding="utf-8"), 'emit "old"\n')
+        self.assertFalse((rollback / "config" / "settings.json").exists())
+
+    def test_stale_plan_is_rejected_before_any_change(self) -> None:
+        plan = plan_reflash(self.root, {"app.rpr": 'emit "planned"\n'})
+        (self.root / "app.rpr").write_text('emit "concurrent"\n', encoding="utf-8")
+
+        with self.assertRaisesRegex(CLifeError, "stale reflash plan"):
+            apply_reflash_plan(self.root, plan)
+        self.assertEqual(
+            (self.root / "app.rpr").read_text(encoding="utf-8"), 'emit "concurrent"\n'
+        )
+
+    def test_path_traversal_is_rejected(self) -> None:
+        with self.assertRaises(CLifeError):
+            plan_reflash(self.root, {"../outside.txt": "nope"})
+
+    def test_case_insensitive_path_collision_is_rejected(self) -> None:
+        with self.assertRaisesRegex(CLifeError, "colliding reflash path"):
+            plan_reflash(self.root, {"Config.json": "one", "config.json": "two"})
+
+    def test_plan_rejects_tampered_embedded_content(self) -> None:
+        payload = json.loads(plan_reflash(self.root, {"app.rpr": "next"}).to_json())
+        payload["changes"][0]["content_base64"] = "bm90LXRoZS1wbGFubmVkLWNvbnRlbnQ="
+        with self.assertRaisesRegex(CLifeError, "content size or checksum is invalid"):
+            ReflashPlan.from_json(json.dumps(payload))
+
+
+class CLifeNetworkTests(unittest.TestCase):
+    def test_selected_file_propagation_is_a_reviewable_plan(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "project"
-            root.mkdir()
-            (root / "src").mkdir()
-            (root / "src" / "main.txt").write_bytes(b"stable source\n")
-            (root / "notes.txt").write_bytes(b"project notes\n")
-            (root / ".git").mkdir()
-            (root / ".git" / "secret").write_text("excluded", encoding="utf-8")
+            source = Path(temporary) / "source"
+            destination = Path(temporary) / "destination"
+            source.mkdir()
+            destination.mkdir()
+            (source / "shared.rpr").write_text('emit "source"\n', encoding="utf-8")
+            (destination / "shared.rpr").write_text('emit "destination"\n', encoding="utf-8")
 
-            archive = Path(temporary) / "checkpoint.clife"
-            created = snapshot(root, archive)
-            self.assertEqual(created["file_count"], 2)
-            checked = verify(archive)
-            self.assertTrue(checked["verified"])
-            self.assertEqual(checked["total_bytes"], len(b"stable source\n") + len(b"project notes\n"))
+            network = RepositoryNetwork()
+            network.register("source", source)
+            network.register("destination", destination)
+            plan = network.plan_propagation("source", "destination", ["shared.rpr"])
 
-            target = Path(temporary) / "recovered"
-            result = restore(archive, target)
-            self.assertFalse(result["overwrote_existing_files"])
-            self.assertEqual((target / "src" / "main.txt").read_bytes(), b"stable source\n")
-            self.assertEqual((target / "notes.txt").read_bytes(), b"project notes\n")
-            self.assertFalse((target / ".git").exists())
-
-    def test_refuses_to_overwrite_existing_restore_directory(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "project"
-            root.mkdir()
-            (root / "file.txt").write_text("safe", encoding="utf-8")
-            archive = Path(temporary) / "checkpoint.clife"
-            snapshot(root, archive)
-            target = Path(temporary) / "existing"
-            target.mkdir()
-            (target / "keep.txt").write_text("keep", encoding="utf-8")
-            with self.assertRaises(ClifeError):
-                restore(archive, target)
-            self.assertEqual((target / "keep.txt").read_text(encoding="utf-8"), "keep")
-
-    def test_detects_modified_archive_member(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "project"
-            root.mkdir()
-            (root / "file.txt").write_text("original", encoding="utf-8")
-            archive = Path(temporary) / "checkpoint.clife"
-            snapshot(root, archive)
-            changed = Path(temporary) / "changed.clife"
-            with zipfile.ZipFile(archive, "r") as source, zipfile.ZipFile(changed, "w") as output:
-                for name in source.namelist():
-                    data = source.read(name)
-                    if name == "files/file.txt":
-                        data = b"tampered"
-                    output.writestr(name, data)
-            with self.assertRaises(ClifeError):
-                verify(changed)
-
-    def test_rejects_path_traversal_manifest(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            archive = Path(temporary) / "malicious.clife"
-            manifest = {
-                "schema": "clife.snapshot.v1",
-                "created_at": "2026-01-01T00:00:00+00:00",
-                "root_name": "bad",
-                "file_count": 1,
-                "total_bytes": 1,
-                "entries": [{
-                    "path": "../outside.txt", "size": 1,
-                    "sha256": "0" * 64, "mode": 420
-                }],
+            self.assertEqual(
+                (destination / "shared.rpr").read_text(encoding="utf-8"),
+                'emit "destination"\n',
+            )
+            result = apply_reflash_plan(destination, plan)
+            self.assertEqual(
+                (destination / "shared.rpr").read_text(encoding="utf-8"),
+                'emit "source"\n',
+            )
+            self.assertEqual(result.changed_paths, ("shared.rpr",))
+            statuses = {
+                item["name"]: item["changed_since_registration"]
+                for item in network.audit_all()["repositories"]
             }
-            with zipfile.ZipFile(archive, "w") as output:
-                output.writestr("manifest.json", json.dumps(manifest))
-                output.writestr("files/../outside.txt", b"x")
-            with self.assertRaises(ClifeError):
-                verify(archive)
-
-    def test_excludes_clife_output_and_generated_directories(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "project"
-            (root / ".clife").mkdir(parents=True)
-            (root / "build").mkdir()
-            (root / "src").mkdir()
-            (root / ".clife" / "old.clife").write_bytes(b"old")
-            (root / "build" / "generated.bin").write_bytes(b"generated")
-            (root / "src" / "code.txt").write_text("code", encoding="utf-8")
-            archive = Path(temporary) / "checkpoint.clife"
-            result = snapshot(root, archive)
-            self.assertEqual(result["file_count"], 1)
-            self.assertTrue(verify(archive)["verified"])
+            self.assertTrue(statuses["destination"])
+            self.assertFalse(statuses["source"])
 
 
 if __name__ == "__main__":

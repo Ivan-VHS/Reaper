@@ -1,44 +1,114 @@
-# CLife — REAPER savepoints and recovery
+# CLife — repository checkpoints, guarded reflash and local federation
 
-CLife adapts the supplied stasis / snapshot / awakening model to real project lifecycle operations. It does not claim to preserve a human mind or perform physical cryogenics.
+CLife is a Python reference-runtime utility layer for repository lifecycle work.
+It is not a new Reaper language keyword set, a native C17 implementation, a
+distributed coordinator, or an automatic code-rewriting agent.
 
-## Python project archive
+## Safety contract
 
-The portable tool snapshots a source tree into a compressed archive with a SHA-256 manifest:
+- Checkpoint creation reads regular files and writes a separate snapshot.
+- Checkpoints exclude `.git`, virtual environments, dependency folders, Python
+  caches and the CLife checkpoint store itself.
+- Symbolic links are rejected rather than followed.
+- Each copied file has a SHA-256 digest, size and portable permission mode.
+  `manifest.sha256` detects accidental manifest corruption; it is not a
+  cryptographic signature or proof of who created the snapshot.
+- Restore first verifies the complete checkpoint and writes into a new or
+  empty destination. It never overlays a populated working tree.
+- Reflash plans contain proposed file contents and the SHA-256 digest of the
+  exact base content. Applying a plan rejects stale files before writing,
+  creates a checkpoint, and rolls back files already written if a later write
+  fails. File replacement is atomic per file, not a global filesystem
+  transaction; do not edit the same working tree concurrently during apply.
+- Repository registration and audit are local and read-only. Propagation
+  requires an explicit list of paths and produces an ordinary reflash plan.
+  There is no background synchronization and no execution of repository code.
 
-```sh
-python tools/clife.py snapshot .
-python tools/clife.py verify .clife/snapshots/<snapshot>.clife
-python tools/clife.py restore .clife/snapshots/<snapshot>.clife --to ../reaper-recovered
-python -m unittest discover -s tests -p "test_clife.py" -v
+Default limits are 100,000 files, 16 MiB per file, 512 MiB per checkpoint and
+64 MiB of new content per reflash plan.
+
+## Python API
+
+```python
+from reaper.clife import (
+    apply_reflash_plan,
+    create_checkpoint,
+    plan_reflash,
+    restore_checkpoint,
+    verify_checkpoint,
+)
+
+snapshot = create_checkpoint("./my-project")
+assert verify_checkpoint(snapshot.path).valid
+
+plan = plan_reflash("./my-project", {
+    "src/app.rpr": 'emit "updated"',
+    "config/clife.json": '{"enabled": true}',
+})
+
+# Inspect and persist the plan before applying it.
+print(plan.to_json())
+result = apply_reflash_plan("./my-project", plan)
+
+# Recovery always targets a separate directory.
+restore_checkpoint(result.checkpoint, "./my-project-recovered")
 ```
 
-Restore always creates a new directory; it never overwrites the source tree.
+Plans can be serialized with `ReflashPlan.to_json()` and loaded with
+`ReflashPlan.from_json()`. The loader checks the schema, paths, size limits and
+embedded content hashes before the plan can be applied.
 
-## Cockos REAPER actions
+## CLI
 
-Load the scripts from **Actions → Show action list → ReaScript → Load**. They are in reaper_scripts/clife/.
+Create and verify a checkpoint:
 
-| Action | Behavior |
+```sh
+reaper clife checkpoint ./my-project
+reaper clife verify ./.reaper/checkpoints/CHECKPOINT_ID
+reaper clife restore ./.reaper/checkpoints/CHECKPOINT_ID ./recovered-copy
+```
+
+Prepare an explicit set of changed files. The input JSON is a mapping from
+repository-relative paths to UTF-8 text:
+
+```json
+{
+  "src/app.rpr": "emit 7",
+  "config/clife.txt": "enabled=true"
+}
+```
+
+Create the plan, review it, then apply it deliberately:
+
+```sh
+reaper clife plan ./my-project updates.json --output change.plan.json
+reaper clife apply ./my-project change.plan.json
+```
+
+Fingerprint multiple local repositories without modifying them:
+
+```sh
+reaper clife audit ./repo-a ./repo-b ./repo-c
+```
+
+The Python `RepositoryNetwork` API additionally supports registering two or
+more local repositories and building a guarded propagation plan for selected
+files. It does not automatically copy or apply that plan.
+
+## Current implementation boundary
+
+| Capability | Status |
 |---|---|
-| CLife_Snapshot_Project.lua | Saves the active project and copies its .RPP file to .clife/snapshots/ with a manifest |
-| CLife_Verify_Latest.lua | Verifies the newest manifest-backed .RPP snapshot |
-| CLife_Restore_Latest.lua | Creates a verified *_CLife_Restored_*.rpp copy after explicit confirmation |
+| Checkpoint creation and per-file integrity verification | implemented in Python |
+| Restore to a new or empty directory | implemented in Python |
+| Reflash plan generation and JSON round-trip | implemented in Python |
+| Stale-base rejection and rollback after a write failure | implemented in Python |
+| Read-only local repository registry and fingerprints | implemented in Python |
+| Selected-file propagation as a reviewable plan | implemented in Python |
+| New Reaper source-language statements such as `checkpoint {}` or `reflash {}` | not implemented |
+| Native C17 parity | not implemented |
+| Remote synchronization, automatic patch approval, background repair | intentionally not implemented |
 
-The restore action deliberately does **not** overwrite the active project, replace an open file, or automatically reload the recovered copy. Open the new .RPP manually after reviewing it.
-
-The native ReaScripts copy the .RPP project file only. Referenced audio, video and other media are not copied; keep media in a managed project folder or use the Python CLife archive on the complete project directory.
-
-### REAPER checksum boundary
-
-The self-contained Lua scripts use Adler-32 to detect accidental file corruption without an external crypto dependency. Adler-32 is **not** a cryptographic authenticity mechanism. Use the Python CLife tool's SHA-256 manifest when cryptographic content fingerprints are required.
-
-## Fault and recovery policy
-
-- Missing/unsaved project: stop and ask the operator to save first.
-- Manifest or size/checksum mismatch: refuse verification and recovery.
-- Snapshot restore: create a new project copy; never silently overwrite.
-- The scripts do not execute shell commands, launch external processes, load third-party plugins or run in the audio callback.
-- File copies are explicit user-triggered actions. The active session remains under REAPER's normal save/undo model.
-
-The proposed 666,666,666-character generator is intentionally not run. A giant pseudocode stream is not a useful or safe substitute for a bounded, verifiable project savepoint.
+The existing evolution engine remains proposal- and evidence-driven. CLife
+does not bypass its human-review requirements, repository branch protection,
+security checks or CI gates.
