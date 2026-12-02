@@ -4,16 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: monday
-    open-pull-requests-limit: 10
-    commit-message:
-      prefix: chore(actions)
-
+    open-pull-requests-limit: 5
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
-      day: monday
-    open-pull-requests-limit: 10
-    commit-message:
-      prefix: chore(python)
+    open-pull-requests-limit: 5
