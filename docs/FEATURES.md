@@ -15,8 +15,8 @@
 | Rivet composition | Reaper-native catalogue, dependency closure, deterministic ordering, profile/capability/conflict checks and permission inventory | partial; planning only, no project source emission or package backend |
 | Studio | Windows editor/debugger, command palette, MCU profile and hardware-boundary overview | desktop app; no live device inspector |
 | CODEX-66 | searchable 66-item native feature catalogue with JSON export and maturity labels | implemented metadata/UI; feature statuses remain evidence-based |
-| Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding, limited lowering and Seadlow's bounded 64-bit bitset transforms | partial |
-| Seadlow bitset reduction | AND/OR/XOR/NOT, exact-width tails, 256-word tiling and fused transform/popcount | experimental C17 host API; no .rpr bulk builtin, SIMD or offload |
+| Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding and limited lowering | partial |
+| Programming Code Engine | PCE-001…PCE-020 capability registry, shared compiler-stage vocabulary and cross-repo ownership map | registry implemented; compiler/backend parity remains partial; no general machine-code backend |
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime model, no native SMP scheduler or privileged CPU execution |
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime example, no native SMP scheduler or privileged CPU execution |
