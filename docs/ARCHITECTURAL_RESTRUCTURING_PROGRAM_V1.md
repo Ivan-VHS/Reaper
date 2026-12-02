@@ -1,6 +1,6 @@
 # Reaper Architectural Restructuring Program v1
 
-**Status:** design baseline; implementation not yet claimed  
+**Status:** native C17 source decomposition is partially implemented; semantic/IR/runtime decomposition remains staged.  
 **Review basis:** repository tree, Semantic Core and architecture/dependency-flow documentation inspected on 2026-12-02
 
 ## Mission
@@ -18,7 +18,11 @@ Make the compiler, semantic model, canonical IR, execution engines, native backe
 
 ## Observed structural baseline
 
-The repository has separate `language/`, `reaper/`, `stdlib/`, `backend/`, `include/`, `src/`, `conformance/` and extensive `tests/` areas. The native `src/` tree currently contains many compiler, IR, system, desktop and integration translation units at one level. The `backend/foundations.rpr` registry and dependency-first semantic graph provide existing ownership anchors.
+The repository has separate `language/`, `reaper/`, `stdlib/`, `backend/`, `include/`, `src/`, `conformance/` and extensive `tests/` areas. The native `src/` tree has been partitioned into compiler object groups and independently linkable static leaves. The public `reaper_core` aggregate remains for compatibility. The `backend/foundations.rpr` registry and dependency-first semantic graph provide existing ownership anchors.
+
+## Current source decomposition
+
+See [Native source decomposition v2](SOURCE_DECOMPOSITION_V1.md) for the extracted static libraries, remaining object groups, direct test ownership and boundaries deliberately retained in the aggregate.
 
 ## Target component boundaries
 
