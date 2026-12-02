@@ -217,8 +217,10 @@ class PytylikiBridgeHandleTests(unittest.TestCase):
             path.touch()
             output: list[str] = []
             with patch("reaper.native.ctypes.CDLL", return_value=FakeLibrary()):
+                # Forward slashes are accepted by Windows paths and avoid
+                # injecting backslash escapes into Reaper string literals.
                 Interpreter(output=output.append, allow_native_ffi=True).run(
-                    source_template.format(library=path)
+                    source_template.format(library=path.as_posix())
                 )
         self.assertEqual(output, ["5.0", "8.0", "5.0", "true"])
 
