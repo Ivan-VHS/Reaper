@@ -32,13 +32,39 @@ make duplicate_edge_graph := {
 }
 assert(not theory_dag.graph_valid(duplicate_edge_graph), "duplicate edge must be rejected")
 
+make invalid_delimiter_node_graph := {
+    "schema": "reaper.theory-claim-dag.v1",
+    "version": 1,
+    "nodes": ["claim->a", "claim.b"],
+    "edges": []
+}
+assert(not theory_dag.graph_valid(invalid_delimiter_node_graph), "edge-key delimiter must be excluded from stable node IDs")
+
+make distinct_edge_graph := {
+    "schema": "reaper.theory-claim-dag.v1",
+    "version": 1,
+    "nodes": ["claim.a", "claim.b", "claim.c"],
+    "edges": [["claim.a", "claim.c"], ["claim.b", "claim.c"]]
+}
+assert(theory_dag.graph_valid(distinct_edge_graph), "distinct incoming edges must not collide")
+
 make closure := theory_dag.invalidation_set(valid_graph, "claim.a")
 assert(closure[0] == "ready", "valid graph should produce an invalidation closure")
 assert("claim.a" in closure[1] and "claim.b" in closure[1] and "claim.c" in closure[1], "downstream claims must be invalidated")
 assert(not ("claim.d" in closure[1]), "unrelated claim must remain reusable")
+make bad_changed_node := theory_dag.invalidation_set(valid_graph, 42)
+assert(bad_changed_node[0] == "invalid", "non-text changed node must be rejected")
 
-assert(theory_dag.cache_identity_valid("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1, 1, "reaper-native-v1"), "complete cache identity rejected")
+make valid_sha := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make upper_sha := "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789"
+make invalid_sha := "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
+assert(theory_dag.sha256_valid(valid_sha), "lowercase SHA-256 must be accepted")
+assert(theory_dag.sha256_valid(upper_sha), "uppercase hexadecimal SHA-256 must be accepted")
+assert(not theory_dag.sha256_valid(invalid_sha), "non-hex digest must be rejected")
+assert(theory_dag.cache_identity_valid(valid_sha, 1, 1, "reaper-native-v1"), "complete cache identity rejected")
 assert(not theory_dag.cache_identity_valid("short", 1, 1, "reaper-native-v1"), "malformed source hash must be rejected")
-assert(theory_dag.cache_reusable(["hash", 1, 2, "toolchain-a"], ["hash", 1, 2, "toolchain-a"]), "identical cache identity should be reusable")
-assert(not theory_dag.cache_reusable(["hash", 1, 2, "toolchain-a"], ["hash", 2, 2, "toolchain-a"]), "IR version change must invalidate cache")
+assert(not theory_dag.cache_identity_valid(invalid_sha, 1, 1, "reaper-native-v1"), "non-hex source hash must be rejected")
+assert(theory_dag.cache_reusable([valid_sha, 1, 2, "toolchain-a"], [valid_sha, 1, 2, "toolchain-a"]), "identical valid cache identity should be reusable")
+assert(not theory_dag.cache_reusable([valid_sha, 1, 2, "toolchain-a"], [valid_sha, 2, 2, "toolchain-a"]), "IR version change must invalidate cache")
+assert(not theory_dag.cache_reusable([invalid_sha, 1, 1, "toolchain-a"], [invalid_sha, 1, 1, "toolchain-a"]), "malformed cache identity must never be reusable")
 emit "REAPER_THEORY_CLAIM_DAG_V1:PASS"
