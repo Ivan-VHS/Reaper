@@ -159,11 +159,14 @@ A release may claim ecosystem integration only when each repository profile vali
 
 ## 12. Versioned source of truth
 
-- Registry: `language-fabric/v1/ecosystem.v1.json`
+- Registry: `language-fabric/v1/ecosystem.v1.json` + `language-fabric/v1/ecosystem.schema.json`
 - Repository profile schema: `language-fabric/v1/repository-profile.schema.json`
 - Language pack schema: `language-fabric/v1/language-pack.schema.json`
 - Adapter schema: `language-fabric/v1/adapter.schema.json`
-- Project schema: `language-fabric/v1/project.schema.json`
+- Polyglot project schema: `language-fabric/v1/project.schema.json`
+- Typed interchange schema: `language-fabric/v1/ir.schema.json`
+- Cross-module call schema: `language-fabric/v1/module-call.schema.json`
+- Native host contract: `language-fabric/v1/host-contract.v1.json` + `language-fabric/v1/host-contract.schema.json`
 - Foundry application: `applications/vhs_foundry/`
 
 All consuming repositories reference this canonical source. They must not copy and independently redefine the registry.
