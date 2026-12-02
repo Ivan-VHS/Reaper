@@ -28,6 +28,10 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "::notice::COPILOT_REVIEW_TOKEN is not configured. No Copilot approval was produced; independent human approval remains mandatory."
+            exit 0
+          fi
           current_head="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha')"
           if [[ "$current_head" != "$PR_HEAD_SHA" ]]; then
             echo "::notice::The PR head changed before review dispatch; the latest synchronize event will request the current review."
