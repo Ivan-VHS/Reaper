@@ -84,7 +84,8 @@
         "interchange_ir",
         "module_abi",
         "native_abi_mapping",
-        "rules"
+        "rules",
+        "host_contract"
       ],
       "properties": {
         "control_language": {
@@ -108,6 +109,9 @@
             "type": "string"
           },
           "minItems": 1
+        },
+        "host_contract": {
+          "const": "vhs.language-host.v1"
         }
       }
     },
