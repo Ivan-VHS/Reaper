@@ -131,11 +131,22 @@ craft agent_runtime_contract(profile_id) {
 craft agent_runtime_contract_validate(contract) {
     when kind(contract) != "list" or size(contract) != 5 { yield ["ERR", "invalid specialist runtime contract"] }
     when kind(contract[0]) != "text" or contract[0] != "ivhs.agent-runtime-contract.v1" { yield ["ERR", "unsupported specialist runtime contract"] }
-    when kind(contract[1]) != "list" or kind(contract[2]) != "list" { yield ["ERR", "specialist profile and specification must be lists"] }
+    when kind(contract[1]) != "list" or size(contract[1]) != 8 { yield ["ERR", "specialist profile must be a canonical eight-field record"] }
+    when kind(contract[2]) != "list" { yield ["ERR", "specialist specification must be a list"] }
+    when kind(contract[1][0]) != "number" or contract[1][0] % 1 != 0 or contract[1][0] < 1 or contract[1][0] > 30 {
+        yield ["ERR", "specialist profile ID is invalid"]
+    }
     when contract[1][0] != contract[2][0] { yield ["ERR", "specialist profile and specification IDs differ"] }
     when agent_spec_record_valid(contract[2]) == false { yield ["ERR", "specialist execution specification is invalid"] }
     when kind(contract[3]) != "list" or size(contract[3]) != 8 { yield ["ERR", "common execution protocol must contain eight stages"] }
     when kind(contract[4]) != "list" or size(contract[4]) < 7 { yield ["ERR", "common invariants are incomplete"] }
+
+    make catalog := agents["agent_catalog"]()
+    make registry_status := agents["agent_registry_validate"](catalog)
+    when registry_status[0] != "OK" { yield ["ERR", "canonical agent registry is invalid"] }
+    make canonical_profile := agents["agent_get"](catalog, contract[1][0])
+    when canonical_profile[0] != "OK" { yield ["ERR", "canonical specialist profile is unavailable"] }
+    when canonical_profile[1] != contract[1] { yield ["ERR", "specialist profile differs from canonical registry"] }
 
     make canonical := agent_runtime_contract(contract[1][0])
     when canonical[0] != "OK" { yield ["ERR", "canonical specialist runtime contract is unavailable"] }
