@@ -1,15 +1,15 @@
 # Polyglot Adapter Federation v1
 
-**Catalog:** \`language/polyglot-toolchain-catalog.v1.json\`  
-**Catalog schema:** \`schemas/polyglot-toolchain-catalog.v1.schema.json\`  
-**Artifact contract:** \`reaper.polyglot-artifact.v1\`  
+**Catalog:** `language/polyglot-toolchain-catalog.v1.json`  
+**Catalog schema:** `schemas/polyglot-toolchain-catalog.v1.schema.json`  
+**Artifact contract:** `reaper.polyglot-artifact.v1`  
 **Status:** catalog and design contract; no third-party runtime is enabled by this document.
 
 ## 1. Purpose and terminology
 
 The 55 entries are a technology landscape, not 55 bundled compilers or language runtimes. The set deliberately includes programming languages, DSLs, visual environments, UI frameworks, proof assistants, query languages and build systems. A catalog entry identifies a capability reference and a possible integration boundary; it is not evidence that a tool is installed, licensed, supported, safe or executable.
 
-The labels \`Rustic\`, \`Ziggy\` and \`VoidScript\` are preserved as user-defined capability concepts. They must not be treated as executable compiler identities or silently resolved to Rust, Zig or another tool. Likewise, React, SwiftUI, Jetpack Compose, ImGui, SQL, GraphQL, Regex, Make and CMake are classified by their actual architectural role rather than described as general-purpose programming languages.
+The labels `Rustic`, `Ziggy` and `VoidScript` are preserved as user-defined capability concepts. They must not be treated as executable compiler identities or silently resolved to Rust, Zig or another tool. Likewise, React, SwiftUI, Jetpack Compose, ImGui, SQL, GraphQL, Regex, Make and CMake are classified by their actual architectural role rather than described as general-purpose programming languages.
 
 ## 2. Ownership
 
@@ -40,20 +40,20 @@ Discovery, validation and artifact verification are distinct from execution. A s
 
 The intended flow is:
 
-\`source -> adapter front end -> contract envelope -> verified IR or opaque artifact -> capability broker -> selected backend\`
+`source -> adapter front end -> contract envelope -> verified IR or opaque artifact -> capability broker -> selected backend`
 
 There are two acceptable integration forms:
 
 - **Semantic import:** an adapter maps a documented subset into a future typed, effect-aware Reaper interchange IR. The mapping must preserve source identity, byte spans, SourceMap, evaluation order, types, effects, ownership and target-independent semantics.
 - **Opaque artifact:** a toolchain produces a separately compiled artifact. Reaper treats it as opaque and calls it only through a reviewed, versioned host ABI.
 
-The current \`reaper.ir.v1\` is a basic-block verifier format. Its documented limitations include string type names, no typed operand algebra, no effect/ownership facts, and bootstrap span coordinates that are not canonical UTF-8 byte offsets. It is therefore **not** a universal foreign-language interchange format. No adapter may claim full semantic import by serializing arbitrary source into v1. A typed successor contract and shared verifier are prerequisites for semantic import.
+The current `reaper.ir.v1` is a basic-block verifier format. Its documented limitations include string type names, no typed operand algebra, no effect/ownership facts, and bootstrap span coordinates that are not canonical UTF-8 byte offsets. It is therefore **not** a universal foreign-language interchange format. No adapter may claim full semantic import by serializing arbitrary source into v1. A typed successor contract and shared verifier are prerequisites for semantic import.
 
 The artifact manifest schema binds an artifact to its technology ID, source digest, source-map digest, target, host ABI, capabilities, effects, resource limits and provenance. The manifest is descriptive evidence, not proof of authenticity: the host must recompute digests and validate signatures/identity independently.
 
 ## 5. Pytyliki boundary
 
-Pytyliki remains a C11 native mechanism layer. Its current \`pytyliki_ffi\` ABI v1 is stable and additive; this federation does not change its layout or symbols.
+Pytyliki remains a C11 native mechanism layer. Its current `pytyliki_ffi` ABI v1 is stable and additive; this federation does not change its layout or symbols.
 
 For the first native integration stage:
 
