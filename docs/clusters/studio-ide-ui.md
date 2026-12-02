@@ -8,7 +8,8 @@ This hub groups related specifications and implementation references. The linked
 
 ## Documents
 
-- [DAK MOTION CONSTITUTION](../DAK_MOTION_CONSTITUTION.md)
+- [REAPER STUDIO EXPERIENCE ENGINE 2026](../REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md)
+- [ANATIDAE MOTION CONSTITUTION](../ANATIDAE_MOTION_CONSTITUTION.md)
 - [CODEX 66 SHOWCASE](../CODEX_66_SHOWCASE.md)
 - [REAPER STUDIO — STAGE 0.4](../REAPER_STUDIO_STAGE_0_4.md)
 - [MOTION CONSTITUTION V2026](../MOTION_CONSTITUTION_V2026.md)
@@ -26,7 +27,6 @@ This hub groups related specifications and implementation references. The linked
 - Follow links within this cluster when a shared compiler, runtime, IDE or quality contract is involved.
 - Use the central map for cross-cluster navigation and project boundaries.
 - Update this hub and the central catalog whenever a page is added, moved or retired.
-
 
 ## Systems workbench direction
 

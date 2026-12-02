@@ -5,7 +5,8 @@
   "ui_stack": [
     "Reaper language and native C17 track",
     "Python/Tkinter Studio reference UI",
-    "C DABI64 desktop wire contract"
+    "C DABI64 desktop wire contract",
+    "Reaper-authored Studio experience and evolution policies"
   ],
   "primary_ui_surfaces": [
     "reaper/ui_theme.py",
@@ -55,7 +56,11 @@
     "src/dabi64_desktop.c",
     "include/reaper/dabi64_desktop.h",
     "tests/",
-    "docs/"
+    "docs/",
+    "applications/studio_experience/",
+    "frameworks/studio_experience.rpr",
+    "frameworks/studio_evolution.rpr",
+    "frameworks/studio_view_model.rpr"
   ],
   "protected_write_paths": [
     "src/lexer.c",
@@ -70,13 +75,16 @@
     "Python reference UI and motion/theme unit tests",
     "Reaper source and examples validation",
     "Visual canon and contrast validation",
-    "DABI64 layout and frame validation for ABI changes"
+    "DABI64 layout and frame validation for ABI changes",
+    "Reaper-native Studio contract and evolution smoke suite",
+    "Reaper semantic shell view-model validation"
   ],
   "success_metrics": [
     "finite and bounded animation state",
     "strict boolean preference decoding",
     "theme contrast requirements pass",
-    "no ABI wire-format drift from GUI-only work"
+    "no ABI wire-format drift from GUI-only work",
+    "all source proposals carry evidence, regression tests and rollback"
   ],
-  "implementation_boundary": "Reaper is a systems-programming language and workbench. UI automation must not change compiler semantics, parser/lexer contracts or DABI64 wire compatibility without a separately scoped implementation and ABI tests."
+  "implementation_boundary": "Reaper owns executable experience contracts and governed evolution policy; native toolkits render UI and trusted host adapters own privileged desktop operations. UI automation must not change compiler semantics, parser/lexer contracts or DABI64 wire compatibility without a separately scoped implementation and ABI tests."
 }
