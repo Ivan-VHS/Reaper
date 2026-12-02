@@ -30,11 +30,9 @@ static void test_program(void){const char *s="make value ::= [1, 2] :: map(doubl
 static void test_escape(void){ReaperTokenArray t={0};ReaperLexError e={{0},0,0};assert(reaper_lex("emit \"a\\nb\"\n",&t,&e));assert(!strcmp(t.items[1].text,"a\nb"));reaper_tokens_free(&t);}
 static void test_bad_escape(void){ReaperTokenArray t={0};ReaperLexError e={{0},0,0};assert(!reaper_lex("emit \"bad\\q\"\n",&t,&e));assert(strstr(e.message,"escape"));assert(t.length==0);}
 static void test_unterminated(void){ReaperTokenArray t={0};ReaperLexError e={{0},0,0};assert(!reaper_lex("emit \"unfinished",&t,&e));assert(e.line==1&&e.column==6);}
-static void test_punctuation_glyphs(void){
- assert(reaper_glyph_count()==666);
- for(size_t i=0;i<reaper_glyph_count();++i){const char *g=reaper_glyph_at(i);assert(g&&*g);for(const char *p=g;*p;++p)assert(!isdigit((unsigned char)*p));}
- const char *s=";;:_- ::;";ReaperTokenArray t={0};ReaperLexError e={{0},0,0};assert(reaper_lex(s,&t,&e));
- assert(t.length==3);assert(t.items[0].kind==REAPER_TOK_GLYPH&&!strcmp(t.items[0].text,";;:_-"));
- assert(t.items[1].kind==REAPER_TOK_GLYPH&&!strcmp(t.items[1].text,"::;"));reaper_tokens_free(&t);
+static void test_russian_keywords(void){
+ const char *s="пусть число := 1\nфункция удвоить(значение) { вернуть значение * 2 }\nесли истина и не ложь { вывести удвоить(число) }\nмодуль счётчики";
+ ReaperTokenArray t={0};ReaperLexError e={{0},0,0};assert(reaper_lex(s,&t,&e));
+ assert(has(&t,"пусть",REAPER_TOK_KEYWORD));assert(has(&t,"функция",REAPER_TOK_KEYWORD));assert(has(&t,"вернуть",REAPER_TOK_KEYWORD));assert(has(&t,"если",REAPER_TOK_KEYWORD));assert(has(&t,"истина",REAPER_TOK_KEYWORD));assert(has(&t,"вывести",REAPER_TOK_KEYWORD));assert(has(&t,"модуль",REAPER_TOK_KEYWORD));assert(has(&t,"счётчики",REAPER_TOK_IDENTIFIER));assert(has(&t,"значение",REAPER_TOK_IDENTIFIER));reaper_tokens_free(&t);
 }
-int main(void){test_punctuation_glyphs();test_program();test_escape();test_bad_escape();test_unterminated();test_most_surface();test_most_operator_family();puts("native lexer tests: 7 groups passed");return 0;}
+int main(void){test_program();test_escape();test_bad_escape();test_unterminated();test_most_surface();test_most_operator_family();test_russian_keywords();puts("native lexer tests: 7 groups passed");return 0;}

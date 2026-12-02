@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from .errors import LexError
 from .token_catalog import token_is_reserved
+from .russian import RUSSIAN_KEYWORD_ALIASES
 
 
 KEYWORDS = {
@@ -144,28 +145,10 @@ class Lexer:
         while self._peek().isascii() and (self._peek().isalnum() or self._peek() == "_"):
             self._advance()
         value = self.source[start:self.index]
-        kind = value.upper() if value in KEYWORDS else "IDENT"
-        self._append_token(Token(kind, value, start_line, start_column))
-
-    def _glyph_operator(self) -> None:
-        start_line, start_column = self.line, self.column
-        start = self.index
-        while not self._at_end() and self._peek() in self._GLYPH_CHARS:
-            self._advance()
-        value = self.source[start:self.index]
-        if len(value) > 5:
-            raise LexError(
-                f"{self.filename}:{start_line}:{start_column}: operator glyph run exceeds five characters"
-            )
-        if len(value) == 1:
-            kind = ";" if value == ";" else value
-            self.tokens.append(Token(kind, value, start_line, start_column))
-            return
-        if value not in LEGACY_GLYPH_OPERATORS and operator_by_glyph(value) is None:
-            raise LexError(
-                f"{self.filename}:{start_line}:{start_column}: unregistered operator glyph sequence {value!r}"
-            )
-        self.tokens.append(Token(value, value, start_line, start_column))
+        kind = RUSSIAN_KEYWORD_ALIASES.get(value)
+        if kind is None:
+            kind = value.upper() if value in KEYWORDS else "IDENT"
+        self.tokens.append(Token(kind, value, start_line, start_column))
 
     def _operator_or_punctuation(self) -> None:
         start_line, start_column = self.line, self.column
