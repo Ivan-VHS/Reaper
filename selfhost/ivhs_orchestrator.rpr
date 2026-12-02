@@ -153,7 +153,7 @@ craft ivhs_plan_resolve_blocker(plan, blocker) {
     when ivhs_plan_validate(plan)[0] != "OK" { yield ["ERR", "cannot resolve blocker in invalid plan"] }
     make updated := evolution["task_resolve_blocker"](plan[1], blocker)
     when updated[0] != "OK" { yield updated }
-    yield ["OK", [plan[0], updated[1], plan[2], plan[3]]]
+    yield ["OK", [plan[0], updated[1], plan[2], plan[3], plan[4]]]
 }
 
 craft ivhs_plan_snapshot(plan) {
