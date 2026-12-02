@@ -84,6 +84,11 @@ The seven-app **Mora** suite (Cockos, Kavun, Ka-bon, Gloverty, Po, Illidia and U
 
 The built-in product host now supports bounded input/output, per-plugin concurrency admission, observed deadlines and local readiness/metrics. See [Plugin execution policy](docs/PLUGIN_EXECUTION_POLICY.md). The Python deadline is observational, not forced cancellation.
 
+
+### DuckOS systems-language target
+
+The checked Reaper source target for DuckOS's boot handoff v1 contract is documented in [DuckOS target: boot-info v1](docs/DUCKOS_TARGET.md). It provides split-u64 range helpers, memory-region ordering, framebuffer validation and a two-region conformance model. The DuckOS CTest integration compares reference and native Reaper output with the C contract. This is an executable specification and migration gate, not a freestanding kernel replacement.
+
 ## Quick Start
 
 ### Requirements
