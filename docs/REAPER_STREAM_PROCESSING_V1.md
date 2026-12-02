@@ -179,12 +179,11 @@ field_init          = identifier, [":", expression] ;
 dotted_identifier   = identifier, {"." , identifier} ;
 type_expr           = identifier, ["<", type_expr, {",", type_expr}, ">"] ;
 
-identifier          = (letter | "_"), {letter | digit | "_"} ;
-literal             = number | string | "true" | "false" | "nothing" ;
-number              = digit, {digit}, ["." , digit, {digit}] ;
-string              = '"', {string_char}, '"' ;
-letter              = "A"-"Z" | "a"-"z" ;
-digit               = "0"-"9" ;
+identifier          = IDENT ;
+literal             = NUMBER | STRING | "true" | "false" | "nothing" ;
+
+(* IDENT, NUMBER, STRING, NEWLINE and EOF are lexer terminals.
+   Their byte-level rules are inherited from the declared Reaper lexer profile. *)
 ```
 
 Эта EBNF задаёт каркас, а не окончательную grammar. До включения в parser необходимо закрепить приоритет `->` относительно выражений; допустимые места `route_block`; синтаксис пустых/вложенных target lists; правила переноса строк; область видимости `let`; тип `$name`; значение `skip`/`break` при вложенных циклах; восстановление parser-а; комментарии и source spans. Неоднозначность устраняется grammar rule и тестом, а не эвристикой parser-а.
