@@ -18,12 +18,18 @@ on:
       - "examples/native_target_runtime_smoke.rpr"
       - ".github/workflows/typed-compiler-pipeline.yml"
   pull_request:
+  pull_request:
     paths:
       - "selfhost/typed_ir.rpr"
       - "selfhost/generic_types.rpr"
       - "selfhost/typed_lowering.rpr"
       - "selfhost/native_abi.rpr"
       - "selfhost/object_pipeline_contract.rpr"
+      - "selfhost/rupture_backend_contract.rpr"
+      - "selfhost/rupture_backend_contract_tests.rpr"
+      - "language/rupture_*.json"
+      - "conformance/rupture/**"
+      - "docs/REAPER_RUPTURE_BACKEND_V1.md"
       - "selfhost/*_tests.rpr"
       - "examples/native_target_runtime_smoke.rpr"
       - ".github/workflows/typed-compiler-pipeline.yml"
