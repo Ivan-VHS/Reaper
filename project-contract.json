@@ -4,7 +4,7 @@
     "id": "reaper",
     "name": "Reaper",
     "repository": "Ivan-VHS/Reaper",
-    "summary": "Flow-first programming language with a Python reference runtime, developing native C17 core and explicit integrations in a four-project desktop/tooling federation.",
+    "summary": "Flow-first programming language with a Python reference runtime, developing native C17 core and explicit tooling integrations in a four-project desktop federation.",
     "documentation": "docs/UNIFIED_PROJECT_CONTRACT.md"
   },
   "implementation": {
@@ -122,26 +122,6 @@
         "tests/test_octa_pyramid.py",
         "docs/OCTA_PYRAMID_FEDERATION.md"
       ]
-    },
-    {
-      "id": "interop.ventusample-pack-audit",
-      "status": "implemented",
-      "summary": "Validates bounded VentuSample pack v1 manifests, derives reproducible parameter/audio-measurement metrics and produces read-only comparisons; optional Pytyliki ABI v1 supplies the distance cross-check.",
-      "evidence": [
-        "reaper/ventusample.py",
-        "tests/test_ventusample_federation.py",
-        "examples/ventusample_pack_audit.rpr"
-      ]
-    },
-    {
-      "id": "lsp.workspace-symbols",
-      "status": "implemented",
-      "summary": "Provides deterministic, bounded workspace/symbol search over currently open editor documents without crawling unopened files or executing project code.",
-      "evidence": [
-        "reaper/language_service.py",
-        "reaper/lsp.py",
-        "tests/test_language_service.py"
-      ]
     }
   ],
   "interfaces": [
@@ -208,14 +188,6 @@
       "status": "implemented",
       "opt_in": false,
       "summary": "Participates in the OCTA-8 peer mesh through explicit synchronous Pytyliki ABI request/response."
-    },
-    {
-      "project": "ventusample",
-      "interface": "ventusample.pack.v1",
-      "mode": "json-file",
-      "status": "planned",
-      "opt_in": true,
-      "summary": "VentuSample exports WAV assets and a v1 pack manifest; a Reaper-side pack consumer and round-trip adapter remain planned."
     },
     {
       "project": "ventusample",
