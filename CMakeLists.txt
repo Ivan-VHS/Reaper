@@ -245,6 +245,7 @@ if(REAPER_BUILD_TESTS)
      COMMAND ${CMAKE_COMMAND}
          -DREAPER_HARW=$<TARGET_FILE:reaper-harw>
          -DHARW_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/sample.jsonl
+         -DHARW_JSON_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/sample.json
          -DHARW_WORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/harw-jsonl-test
          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/harw_jsonl_roundtrip.cmake)
  add_executable(reaper-harw-value-tests tests/test_harw_value.c)
