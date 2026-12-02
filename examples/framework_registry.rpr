@@ -1,0 +1,14 @@
+import "../frameworks/catalog.rpr" as catalog
+
+assert(size(catalog["framework_registry_catalog"]()) == 24, "framework registry must combine five foundations and nineteen domain frameworks")
+assert(size(catalog["framework_registry_foundations"]()) == 5, "the foundational catalog must remain unchanged")
+assert(size(catalog["framework_registry_governance"]()) == 19, "the governance domain catalog must contain nineteen frameworks")
+assert(size(catalog["framework_registry_workframe_kinds"]()) == 60, "workframe kinds must remain a separate sixty-entry catalog")
+assert(catalog["framework_registry_validate"](), "all framework IDs, slugs and dependency references must be valid")
+
+make govlex := catalog["framework_registry_find"]("govlex")
+assert(govlex != nothing, "GovLex must be discoverable by slug")
+assert(govlex[0] == "governance.govlex.v1", "GovLex must expose its stable versioned ID")
+assert(size(catalog["framework_registry_by_layer"]("public-interface")) == 2, "the public interface layer must expose Civis and CivicText")
+
+emit "REAPER_FRAMEWORK_REGISTRY_V1:PASS"

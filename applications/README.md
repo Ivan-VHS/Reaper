@@ -33,3 +33,8 @@ System effects must be introduced through versioned DOM/DAK host contracts with 
 ## Validation status
 
 The checks.rpr files are smoke-check scenarios written in Reaper. They have not been executed by the Reaper parser/runtime in this delivery environment. A successful source upload is not compiler, test or product-completeness evidence.
+
+
+## Status vocabulary
+
+`DONE` requires shipped behavior and relevant passing verification. `PARTIAL` means a bounded slice or contract is delivered while the application backend remains incomplete. `STUB` is placeholder behavior, `MISSING` is not present, and `DEPRECATED` is superseded. A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.

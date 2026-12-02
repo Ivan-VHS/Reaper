@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="420" viewBox="0 0 1600 420" role="img" aria-labelledby="title desc">
+<title id="title">Ivan-VHS — Reaper</title>
+<desc id="desc">Shared Ivan-VHS brand lockup with a connected language-flow symbol for Reaper.</desc>
+<rect width="1600" height="420" rx="28" fill="#090A0C"/>
+<path d="M0 0H1600M0 419H1600" stroke="#FFD400" stroke-width="2" opacity=".55"/>
+<path d="M970 0V420M1030 0V420M1090 0V420M1150 0V420M1210 0V420M1270 0V420M1330 0V420M1390 0V420M1450 0V420M1510 0V420" stroke="#FFFFFF" stroke-width="1" opacity=".045"/>
+<g transform="translate(66 112)" fill="none" stroke="#FFD400" stroke-width="10" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M0 92L66 26L132 92L66 158"/><path d="M34 92L66 124L98 92"/><path d="M66 26V0M132 92H158"/>
+</g>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="270" y="90" fill="#FFD400" font-size="24" font-weight="700" letter-spacing="7">IVAN-VHS / ENGINEERING PORTFOLIO</text>
+<text x="266" y="190" fill="#F5F2E9" font-size="76" font-weight="700" letter-spacing="1">Reaper</text>
+<text x="270" y="252" fill="#F5F2E9" font-size="29" font-weight="600" letter-spacing="1">MAKE SYSTEMS INTENT LEGIBLE.</text>
+<text x="270" y="310" fill="#A6A6A6" font-size="19" letter-spacing="4">BUILT WITH INTENT. PROVEN WITH EVIDENCE.</text>
+</g>
+<g transform="translate(1370 210)" fill="none" stroke="#FFD400" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-82 -60H-35L-4 -4H45L78 48"/>
+<path d="M-35 -60L-4 -4L-35 52H14"/>
+<circle cx="-82" cy="-60" r="13" fill="#090A0C"/><circle cx="-4" cy="-4" r="13" fill="#090A0C"/><circle cx="78" cy="48" r="13" fill="#090A0C"/>
+<path d="M56 48H78V26"/>
+</g>
+</svg>

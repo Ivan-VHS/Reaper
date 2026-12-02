@@ -1,0 +1,18 @@
+genre neo_dipset {
+    bpm_min: 86
+    bpm_max: 104
+    meter_numerator: 4
+    meter_denominator: 4
+    swing_min: 0.56
+    swing_max: 0.63
+    density_min: 0.45
+    density_max: 0.78
+    energy_min: 0.65
+    energy_max: 0.92
+    aggression: 0.72
+    brightness: 0.38
+    sample_affinity: 0.94
+    required_roles: 27
+    optional_roles: 100
+    seed: 40918
+}
