@@ -18,8 +18,13 @@ Start with the [project README](../README.md) for installation, first commands a
 
 For the currently supported `.rpr` slice, the normative sources are [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md), `language/semantic_core.v1.json`, the grammar profile and the [versioned conformance corpus](../conformance/README.md). The Python tree-walk runtime is a temporary compatibility implementation and differential oracle, not the language authority. The native C17 AOT path, Typed AST/IR pipeline, self-hosting frontend and editor semantic integration have separate, incomplete acceptance gates. Read the [migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) before treating a proposed compiler milestone as delivered.
 
-- [PulseDSL v1](PULSE_DSL_SPEC_V1.md) — control/audio domain-language profile, effect budgets, driver capability lifecycle, RT rules and cross-repository ownership.
-- [Recent ecosystem work matrix v1](ECOSYSTEM_RECENT_WORK_MATRIX_V1.md) — links and status boundaries for coordinated Reaper, Pytyliki, VentuSample and OPlague work.
+## Spec and Plan IR conformance
+
+- [Reaper Spec v1.0](SPEC-REAPER-v1.0.md) — language boundary, frozen/experimental scope, target/ABI model and Plan IR contract.
+- [Plan IR v1 schema](../spec/reaper-plan-ir.v1.schema.json) — normative machine-readable interchange shape.
+- [Plan IR conformance suite](../spec/conformance/plan-ir/index.v1.json) — valid/invalid fixtures, stable diagnostics and deterministic ordering.
+- [RFC template](RFC_TEMPLATE.md) — required evidence and compatibility sections for language/IR changes.
+- [Changelog](../CHANGELOG.md) — candidate and published release history.
 
 ## Key pages
 - [NEXUS system-service boundaries](NEXUS_SYSTEM_SERVICE_BOUNDARIES_V1.md) — service ownership and evidence limits.

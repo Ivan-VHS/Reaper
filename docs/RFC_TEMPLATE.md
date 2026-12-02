@@ -1,72 +1,58 @@
-# RFC-NNNN: <short title>
+# RFC-XXXX: <concise title>
 
-- **Status:** Draft | Proposed | Accepted | Rejected | Superseded
-- **Author:** <GitHub handle>
+- **Status:** Draft | Proposed | Accepted | Rejected | Deferred | Superseded
+- **Owner:** <maintainer or domain>
 - **Created:** YYYY-MM-DD
 - **Target release:** <SemVer or none>
-- **Affected contracts:** <schema / ABI / IR identifiers>
-- **Supersedes:** <RFC IDs or none>
+- **Affected contracts:** <IDs and versions>
+- **Compatibility:** Patch | Minor | Major | New contract
 
 ## Summary
 
-One paragraph describing the change and the intended user-visible or compiler-visible result.
+One-paragraph description of the change and the behavior it standardizes.
 
-## Motivation
+## Motivation and problem
 
-Describe the concrete defect, interoperability gap, safety boundary or new requirement. Link reproducible examples and current behavior.
+Describe the concrete defect, missing capability, interoperability issue or requirement. Include evidence and affected users/components.
 
-## Scope and non-goals
+## Scope
 
 ### In scope
-- <specific language, semantic, IR, runtime or toolchain change>
+
+- <explicit behavior>
 
 ### Out of scope
-- <explicitly excluded behavior>
 
-## Normative proposal
+- <behavior not changed or not claimed>
 
-Specify exact syntax, types, state transitions, graph rules, diagnostics, binary effects and compatibility behavior. Include EBNF or schema excerpts where needed. Examples are not normative semantics.
+## Normative design
 
-## Ownership and affected repositories
+Describe the grammar/EBNF, typing, evaluation order, IR/schema fields, lifecycle transitions, resource limits and failure semantics affected by this RFC. Identify the normative source of truth; do not duplicate an existing grammar without updating its authority.
 
-| Repository | Owned responsibility | Required change |
-|---|---|---|
-| Reaper | Semantic Core, typed IR, Plan IR and policy | <change or none> |
-| Pytyliki | C11 native validation, .ptl/KREMNIY, target/layout/object contracts | <change or none> |
-| DAK | Kernel, driver, privilege and platform adapters | <change or none> |
-| Repository OS | Ontology, lifecycle, provenance and package/artifact evidence | <change or none> |
+## Diagnostics and determinism
+
+List stable diagnostic identifiers, triggering conditions and required paths. Define ordering, canonical serialization, hash inputs and any platform-dependent behavior.
 
 ## Compatibility and migration
 
-State whether this is patch-, minor- or major-compatible. Define version bumps independently for language semantics, schema, ABI, object format profile and toolchain. Give a migration path and rejection policy for unknown versions.
+Describe source, IR, schema, ABI and toolchain compatibility. Include old/new examples, versioning decision, migration steps and deprecation policy.
 
-## Security and determinism
+## Security and resource model
 
-Document capability effects, allocation, boundedness, privilege transitions, device access, network access, repeatability and deny-by-default behavior.
-
-## Conformance plan
-
-List positive, negative, boundary, fuzz, determinism, ABI/object and cross-repository fixtures. Every negative fixture must assert a stable diagnostic code. Include exact commands and CI workflows.
-
-## Implementation and evidence
-
-List source paths, tests, CI links, artifact hashes and outstanding gates. Distinguish specified, implemented, compiled, tested and released states.
+State capabilities, trust boundaries, effects, allocation behavior, quotas, isolation and failure containment. A declaration or Plan IR request must not itself grant authority.
 
 ## Alternatives considered
 
-List plausible alternatives and why they were rejected.
+Compare viable alternatives and explain the selected design.
+
+## Implementation and conformance
+
+List implementation locations, positive fixtures, negative fixtures, expected diagnostic codes, determinism checks and required CI jobs. Mark unimplemented work as planned/experimental.
+
+## Rollback
+
+Explain how the change can be disabled or reverted without corrupting persisted data or published contracts.
 
 ## Open questions
 
-Only unresolved decisions that block acceptance.
-
-## Acceptance checklist
-
-- [ ] Normative specification and schema updated
-- [ ] Positive and negative corpus updated
-- [ ] Diagnostics and source spans stable
-- [ ] Reaper / Pytyliki / DAK ownership reviewed
-- [ ] ABI, object and target impact reviewed
-- [ ] Cross-repository CI passes
-- [ ] Documentation and migration guidance updated
-- [ ] Release notes and provenance evidence prepared
+- <question, owner and evidence needed>

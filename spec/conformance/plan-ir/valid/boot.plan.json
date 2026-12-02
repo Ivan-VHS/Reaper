@@ -1,0 +1,51 @@
+{
+  "schema": "reaper.plan-ir/v1",
+  "plan_id": "dak.boot.qualification",
+  "plan_version": "1.0.0",
+  "target": {
+    "triple": "x86_64-unknown-dak",
+    "architecture": "x86_64",
+    "abi": "DABI64",
+    "pointer_bits": 64,
+    "byte_order": "little",
+    "memory_model": "freestanding",
+    "allocator": "none"
+  },
+  "compatibility": {
+    "language_spec": "1.0.0",
+    "plan_ir": "1.0.0",
+    "contracts": ["dak.boot-info.v1", "pytyliki.abi-layout/v1"]
+  },
+  "nodes": [
+    {
+      "id": "artifact.elf",
+      "kind": "artifact",
+      "depends_on": ["verify.layout"],
+      "state": "declared",
+      "state_history": ["declared"],
+      "requires": ["artifact.write"],
+      "effects": ["build"],
+      "resource_budget": {"max_steps": 5000, "max_bytes": 1048576, "allocations": 0}
+    },
+    {
+      "id": "verify.layout",
+      "kind": "check",
+      "depends_on": ["validate.target"],
+      "state": "validated",
+      "state_history": ["declared", "validated"],
+      "requires": ["target.profile.read"],
+      "effects": ["policy"],
+      "resource_budget": {"max_steps": 128, "max_bytes": 0, "allocations": 0}
+    },
+    {
+      "id": "validate.target",
+      "kind": "policy",
+      "depends_on": [],
+      "state": "succeeded",
+      "state_history": ["declared", "validated", "admitted", "running", "succeeded"],
+      "requires": ["target.profile.read"],
+      "effects": ["policy"],
+      "resource_budget": {"max_steps": 64, "max_bytes": 0, "allocations": 0}
+    }
+  ]
+}
