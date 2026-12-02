@@ -309,6 +309,8 @@ int reaper_quality_formula_matches(
 ) {
     if (absolute_error != NULL) *absolute_error = 0.0;
     if (!valid_formula_contract(contract) || !isfinite(actual) || !isfinite(expected)) return 0;
+    if (contract->precision == REAPER_FORMULA_DECIMAL128) return 0;
+    if (contract->precision == REAPER_FORMULA_BINARY32 && (double)(float)actual != actual) return 0;
     if (contract->precision == REAPER_FORMULA_EXACT_INTEGER) {
         const double exact_limit = 9007199254740991.0;
         if (trunc(actual) != actual || trunc(expected) != expected ||
