@@ -103,6 +103,6 @@ make opaque_result := lowering["vhs_lower_unsupported_semantics"](
     "python", "python.integer.add.arbitrary-precision", [0, 5]
 )
 assert(opaque_result[0] == "OPAQUE", "unsupported foreign semantics were not preserved as opaque")
-assert(opaque_result[1][9] == false, "opaque foreign semantics were marked executable")
+assert(opaque_result[1][7] == false, "opaque foreign semantics were marked executable")
 
 emit "VHS_LOWERING_CONFORMANCE_OK"
