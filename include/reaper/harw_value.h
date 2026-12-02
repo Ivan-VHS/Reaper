@@ -63,6 +63,26 @@ typedef struct {
 } ReaperHarwDictionary;
 
 typedef struct {
+    char *name;
+    size_t name_length;
+    ReaperHarwValueKind kind;
+    char *typed_name;
+    size_t typed_name_length;
+    int required;
+} ReaperHarwSchemaField;
+
+typedef struct {
+    char *id;
+    size_t id_length;
+    uint32_t version;
+    uint32_t context_epoch;
+    ReaperHarwSchemaField *fields;
+    size_t field_count;
+    size_t field_capacity;
+    int allow_unknown_fields;
+} ReaperHarwSchema;
+
+typedef struct {
     int code;
     size_t byte_offset;
     size_t line;
@@ -102,6 +122,27 @@ int reaper_harw_value_resolve_dictionary(ReaperHarwValue *value,
                                          const ReaperHarwDictionary *dictionary,
                                          uint32_t required_epoch,
                                          ReaperHarwValueError *error);
+
+/* In-memory schema descriptors support bounded object validation and
+ * additive-only evolution. Stream schema-record decoding/registry persistence
+ * is a separate layer. */
+int reaper_harw_schema_init(ReaperHarwSchema *schema, const char *id,
+                            size_t id_length, uint32_t version,
+                            uint32_t context_epoch, int allow_unknown_fields,
+                            ReaperHarwValueError *error);
+void reaper_harw_schema_free(ReaperHarwSchema *schema);
+int reaper_harw_schema_add_field(ReaperHarwSchema *schema,
+                                 const char *name, size_t name_length,
+                                 ReaperHarwValueKind kind,
+                                 const char *typed_name,
+                                 size_t typed_name_length, int required,
+                                 ReaperHarwValueError *error);
+int reaper_harw_schema_validate(const ReaperHarwValue *value,
+                                const ReaperHarwSchema *schema,
+                                ReaperHarwValueError *error);
+int reaper_harw_schema_can_evolve(const ReaperHarwSchema *previous,
+                                  const ReaperHarwSchema *next,
+                                  ReaperHarwValueError *error);
 
 /* Write deterministic compact HARW or JSON. Object keys are emitted in
  * UTF-8 byte order. JSON export rejects typed values and dictionary refs
