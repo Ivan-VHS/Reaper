@@ -37,7 +37,7 @@ A legacy/reference execution path remains in the repository for compatibility an
 Use the repository's combined verification entry point:
 
 ```sh
-make verify
+make verify-all
 ```
 
 It runs the configured reference/compatibility checks and native CTest suite. For the language contract, begin with the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) and run the relevant [conformance corpus](conformance/README.md). A successful test run proves only the tested cases; it does not certify untested backends or privileged effects.
