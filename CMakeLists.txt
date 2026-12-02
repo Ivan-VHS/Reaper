@@ -58,6 +58,7 @@ target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_D
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
+    src/harw_context.c
 )
 
 reaper_add_source_module(reaper_language_services_objects
@@ -447,4 +448,4 @@ install(TARGETS reaper_ffi_shared
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h DESTINATION include/reaper)
