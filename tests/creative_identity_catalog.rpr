@@ -1,0 +1,26 @@
+# Reaper-native regression checks for the creative identity lexicon.
+import "../examples/music/creative_identity_catalog.rpr" as lexicon
+
+make report := lexicon["creative_identity_catalog_report"]()
+assert(report[0], "catalog must validate")
+assert(report[2] == 5, "catalog must expose five groups")
+assert(report[3] == 100, "catalog must expose one hundred phrases")
+
+make mogul := lexicon["creative_identity_entries"]("mogul")
+assert(size(mogul) == 20, "Mogul group cardinality")
+assert(mogul[0][0] == "mogul-01", "Mogul identifiers are stable")
+assert(mogul[0][1] == "Tycoon", "first Mogul phrase is preserved")
+
+make luxury := lexicon["creative_identity_entry"]("luxury_mogul", 20)
+assert(luxury[0] == "luxury_mogul-20", "one-based lookup returns stable identifier")
+assert(luxury[1] == "Supreme Luxury Magnate", "last Luxury Mogul phrase is preserved")
+
+make dipset := lexicon["creative_identity_entries"]("god_level_modern_dipset_anthem")
+assert(size(dipset) == 20, "Dipset phrase group cardinality")
+assert(dipset[0][1] == "God-Tier Modern Dipset Anthem", "Dipset phrase is preserved")
+
+assert(size(lexicon["creative_identity_entries"]("not-a-group")) == 0, "unknown group is empty")
+assert(lexicon["creative_identity_entry"]("mogul", 0) == nothing, "lookup rejects ordinal zero")
+assert(lexicon["creative_identity_entry"]("mogul", 21) == nothing, "lookup rejects ordinal 21")
+
+emit "CREATIVE_IDENTITY_LEXICON_V1_OK"
