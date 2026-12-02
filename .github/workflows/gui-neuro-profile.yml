@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "reaper/**"
+      - "frameworks/studio_experience.rpr"
+      - "frameworks/studio_evolution.rpr"
+      - "applications/studio_experience/**"
       - "src/dabi64_desktop.c"
       - "include/reaper/dabi64_desktop.h"
       - "tests/**"
