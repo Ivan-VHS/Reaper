@@ -38,6 +38,11 @@ def strip_code_blocks(source: str) -> str:
                 marker_length = 0
             output.append("\n" if line.endswith("\n") else "")
             continue
+        # CommonMark indented code blocks are code too; do not parse their
+        # bracketed Reaper examples as Markdown links.
+        if line.startswith(("    ", "\t")):
+            output.append("\n" if line.endswith("\n") else "")
+            continue
         output.append(line)
     return INLINE_CODE.sub("", "".join(output))
 

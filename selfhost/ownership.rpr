@@ -25,8 +25,17 @@ craft ownership_drop(binding, loans) {
     when not ownership_binding_usable(binding) {
         yield ["ERR", "cannot drop a non-live binding"]
     }
+    when kind(loans) != "list" {
+        yield ["ERR", "loan collection must be a list"]
+    }
     vary index := 0
     loop while index < size(loans) {
+        when kind(loans[index]) != "list" {
+            yield ["ERR", "invalid loan record", index]
+        }
+        when size(loans[index]) != 6 {
+            yield ["ERR", "invalid loan record", index]
+        }
         when loans[index][1] == binding[1] and loans[index][5] == "active" {
             yield ["ERR", "cannot drop a binding with active loans", loans[index][0]]
         }

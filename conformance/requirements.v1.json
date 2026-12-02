@@ -1,0 +1,300 @@
+{
+  "schema": "reaper.conformance-requirements/v1",
+  "semantic_core": "reaper.semantic-core/v1",
+  "suite_version": "1.0.0",
+  "coverage_scope": "Only the versioned seed corpus in conformance/manifest.v1.json. This registry is not a whole-language or whole-compiler coverage claim.",
+  "requirements": [
+    {
+      "id": "RPR-SEM-001",
+      "title": "Literal values and observable output",
+      "spec": {
+        "file": "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "section": "## 2. Source and syntax model"
+      },
+      "implementation": [
+        "reaper/parser.py",
+        "reaper/runtime.py",
+        "reaper/ir.py"
+      ],
+      "positive_cases": [
+        "ast-ir-basic-output"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        },
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_ast_and_ir_golden_projections"
+        }
+      ],
+      "status": "mapped"
+    },
+    {
+      "id": "RPR-SEM-002",
+      "title": "Integer arithmetic and floor division",
+      "spec": {
+        "file": "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "section": "## 5. Values, operators and failures"
+      },
+      "implementation": [
+        "reaper/runtime.py",
+        "reaper/ir.py",
+        "reaper/native_compiler.py"
+      ],
+      "positive_cases": [
+        "integer-arithmetic",
+        "floor-division-modulo",
+        "integer-literal-beyond-native-i64",
+        "integer-arithmetic-beyond-native-i64"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        },
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_native_supported_fixtures_match_expected_observables"
+        }
+      ],
+      "status": "partial",
+      "limitation": "Integer width and overflow are not yet standardized across tree-walk/VM and native AOT; the native backend is checked i64 while the reference path is arbitrary precision."
+    },
+    {
+      "id": "RPR-SEM-003",
+      "title": "Function calls and argument evaluation order",
+      "spec": {
+        "file": "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "section": "## 4. Evaluation and control-flow semantics"
+      },
+      "implementation": [
+        "reaper/parser.py",
+        "reaper/runtime.py",
+        "reaper/ir.py",
+        "reaper/native_compiler.py"
+      ],
+      "positive_cases": [
+        "integer-function-call",
+        "argument-evaluation-order"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        },
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_native_supported_fixtures_match_expected_observables"
+        }
+      ],
+      "status": "mapped"
+    },
+    {
+      "id": "RPR-SEM-004",
+      "title": "Lexical scopes and immutable bindings",
+      "spec": {
+        "file": "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "section": "## 3. Binding and scope semantics"
+      },
+      "implementation": [
+        "reaper/runtime.py",
+        "reaper/parser.py"
+      ],
+      "positive_cases": [
+        "lexical-shadowing"
+      ],
+      "negative_cases": [
+        "immutable-reassignment-error"
+      ],
+      "negative_required": true,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "mapped"
+    },
+    {
+      "id": "RPR-SEM-005",
+      "title": "Short-circuit operators preserve operand values",
+      "spec": {
+        "file": "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "section": "## 4. Evaluation and control-flow semantics"
+      },
+      "implementation": [
+        "reaper/runtime.py",
+        "reaper/ir.py"
+      ],
+      "positive_cases": [
+        "short-circuit-operands"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "mapped"
+    },
+    {
+      "id": "RPR-SEM-006",
+      "title": "Pipeline operator and collection built-ins",
+      "spec": {
+        "file": "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "section": "## 2. Source and syntax model"
+      },
+      "implementation": [
+        "reaper/parser.py",
+        "reaper/runtime.py",
+        "reaper/ir.py"
+      ],
+      "positive_cases": [
+        "flow-collection-pipeline"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "mapped"
+    },
+    {
+      "id": "RPR-DIAG-001",
+      "title": "Parser and runtime failures are distinguished",
+      "spec": {
+        "file": "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "section": "## 5. Values, operators and failures"
+      },
+      "implementation": [
+        "reaper/errors.py",
+        "reaper/diagnostic_catalog.py",
+        "reaper/parser.py",
+        "reaper/runtime.py"
+      ],
+      "positive_cases": [],
+      "negative_cases": [
+        "invalid-index-error",
+        "parse-error-missing-expression"
+      ],
+      "negative_required": true,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        },
+        {
+          "file": "tests/test_diagnostics.py",
+          "function": "test_registry_codes_are_unique_and_stable"
+        },
+        {
+          "file": "tests/test_diagnostics.py",
+          "function": "test_parse_diagnostic_preserves_source_range"
+        },
+        {
+          "file": "tests/test_diagnostics.py",
+          "function": "test_lexer_and_budget_errors_have_distinct_codes"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The conformance fixture harness currently asserts exception class and stable message fragment. Structured diagnostic code/span parity is tested separately and is not yet asserted for every negative fixture."
+    },
+    {
+      "id": "RPR-NATIVE-001",
+      "title": "Native AOT conformance for its declared subset",
+      "spec": {
+        "file": "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "section": "## 8. Conformance policy"
+      },
+      "implementation": [
+        "reaper/native_compiler.py",
+        "tests/test_native_compiler.py"
+      ],
+      "positive_cases": [
+        "ast-ir-basic-output",
+        "integer-arithmetic",
+        "integer-function-call",
+        "lexical-shadowing",
+        "floor-division-modulo"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_native_supported_fixtures_match_expected_observables"
+        }
+      ],
+      "status": "partial",
+      "limitation": "Only manifest cases explicitly marked native-supported are compiled and run. Unsupported features remain outside the native subset and do not constitute negative compile tests."
+    },
+    {
+      "id": "RPR-BACKEND-001",
+      "title": "Backend foundation registry, ownership and dependency graph",
+      "spec": {
+        "file": "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
+        "section": "## 4. Canonical subsystem records"
+      },
+      "implementation": [
+        "backend/foundations.rpr",
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
+        "conformance/manifest.v1.json"
+      ],
+      "positive_cases": [
+        "backend-foundations-registry"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper-authored registry and dependency validator are implemented; source-level subsystem bindings, native backend parity and Pytyliki/platform mechanisms remain separate workstreams."
+    },
+    {
+      "id": "RPR-BACKEND-002",
+      "title": "Polyglot toolchain adapter ownership, target and admission boundary",
+      "spec": {
+        "file": "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
+        "section": "## 4. Canonical subsystem records"
+      },
+      "implementation": [
+        "backend/foundations.rpr",
+        "language/polyglot-toolchain-catalog.v1.json",
+        "schemas/polyglot-toolchain-catalog.v1.schema.json",
+        "schemas/polyglot-artifact-manifest.v1.schema.json",
+        "docs/POLYGLOT_ADAPTER_FEDERATION_V1.md",
+        "conformance/manifest.v1.json"
+      ],
+      "positive_cases": [
+        "backend-foundations-registry"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper-native registry validates the adapter foundation and its dependency order. The catalog and manifest remain metadata-only; read-only toolchain discovery, artifact validation, typed semantic import and controlled execution require separate implementations and evidence."
+    }
+  ]
+}

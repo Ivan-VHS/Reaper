@@ -2,6 +2,8 @@
 
 This directory contains syntax-only VS Code language support for `.most` and `.rpr` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax coloring.
 
+> Documentation review: 2026-12-02 · The normative behavior of supported `.rpr` syntax is defined by [Semantic Core v1](../../docs/REAPER_SEMANTIC_CORE_V1.md) and the [grammar profile](../../docs/REAPER_LANGUAGE_GRAMMAR_V1.md). This package remains presentation-only; it does not implement a parser, language server client or native compiler integration.
+
 ## Install and inspect
 
 Open `editors/vscode/` as an extension-development folder in VS Code and inspect its checked-in `package.json` and grammar configuration before packaging or publishing. This repository does not currently document a Marketplace publication.
