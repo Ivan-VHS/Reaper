@@ -16,7 +16,7 @@
 
 Reaper source → tokens → AST → semantic analysis → execution. Semantic Core v1 is normative; the Python tree-walk runtime is a temporary compatibility implementation, not semantic authority. The bytecode VM and native C17 AOT remain separate maturity tracks until their declared feature sets pass conformance. Studio is Windows-only.
 
-The current Python stack IR/verifier, bytecode VM, partial type checker and C17 scalar AOT compiler are existing components, not one shared compiler pipeline yet. The native AOT compiler currently consumes the parsed AST directly; Typed AST v1 and a cross-backend IR envelope remain explicit migration gates. See [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) and the [conformance corpus](../conformance/README.md).
+A bounded Reaper-authored pipeline now connects the existing lexer and statement parser to top-level name/type checks, Typed AST v1, HIR v1, verified basic-block MIR, CFG projection, constant folding and dead-code elimination for a straight-line integer-oriented source subset. The pipeline preserves the current bootstrap code-point spans and does not yet lower branches, loops or functions. The experimental C17 scalar AOT compiler remains separate and still consumes the parsed AST directly; this change does not add a machine-code or object-file backend. See [Compiler pipeline v1](COMPILER_PIPELINE_V1.md), [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) and the [conformance corpus](../conformance/README.md).
 
 ## Reaper System Features v1
 
@@ -34,3 +34,17 @@ Reaper exposes eighteen in-process product services through `reaper.products` an
 ## Architecture foundation registry
 
 The native C17 core exposes a stable 66-concept architecture catalog and nine semantic layers through include/reaper/architecture.h. It provides exact key/Russian-name lookup, bounded dependency graph validation, cycle detection and deterministic dependency-first ordering. The registry is metadata and graph validation only: it does not instantiate runtimes, containers, host services or hardware access. See [REAPER_ARCHITECTURE_FOUNDATION_66.md](REAPER_ARCHITECTURE_FOUNDATION_66.md).
+
+
+## Unified first-party framework registry
+
+The first-party framework system is discoverable through frameworks/catalog.rpr. It composes the five architectural foundations from frameworks/foundation.rpr with nineteen governance-domain descriptors from frameworks/governance.rpr. The catalog normalizes both groups to a versioned registry shape and validates stable IDs, unique slugs and dependency references.
+
+The sixty frame/workframe kinds in frameworks/workframe_autoscaling.rpr remain a separate taxonomy and are exposed separately by the registry. They are not counted as domain frameworks. The governance descriptors are specified metadata, not completed administrative workflows or legal authorities; see GOVERNANCE_FRAMEWORKS_V1.md and the executable fixture examples/framework_registry.rpr.
+
+## Backend foundations v1
+
+The executable Reaper module `backend/foundations.rpr` owns the canonical registry for twelve backend foundations: `memory.arena`, `memory.lifetime`, `target.simd`, `hardware.interrupt`, `hardware.dma`, `hardware.mmio`, `abi.dabi64`, `execution.replay`, `format.write_into`, `target.dispatch`, `runtime.panic` and `security.capability`. It validates stable IDs, contract/mechanism ownership, maturity states, effects, dependency references and deterministic dependency order.
+
+Reaper owns the language-facing contracts and validation. Pytyliki owns target-specific native mechanisms for SIMD, interrupts and DMA; privileged device access and authority issuance remain with trusted platform adapters. Existing arena, MMIO, DABI64 and host-capability implementations are reused rather than duplicated. Registry entries do not imply completed compiler bindings, physical hardware access or backend parity. See [Backend Foundations v1](REAPER_BACKEND_FOUNDATIONS_V1.md).
+

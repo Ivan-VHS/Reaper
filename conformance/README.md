@@ -2,7 +2,18 @@
 
 This directory contains versioned, machine-readable fixtures governed by `reaper.semantic-core/v1`.
 
+The normative rules live in [Semantic Core v1](../docs/REAPER_SEMANTIC_CORE_V1.md) and `language/semantic_core.v1.json`. The corpus verifies only declared fixture support; it is not a whole-language coverage percentage or a claim of full native parity.
+
 ## Run
+
+Validate requirement-to-fixture links and exercise the validator itself:
+
+```sh
+node tools/validate_conformance_traceability.mjs
+node --test tests/conformance-traceability.test.mjs
+```
+
+Run the executable conformance corpus:
 
 ```sh
 python -m unittest tests.test_conformance -v

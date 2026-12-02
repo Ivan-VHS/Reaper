@@ -12,12 +12,12 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 |---:|---|---|---|
 | 1 | Semantic Core | **Baseline added** in `docs/REAPER_SEMANTIC_CORE_V1.md` and `language/semantic_core.v1.json` | Expand formal rules for all syntax, memory, effects, modules and concurrency; version changes |
 | 2 | Python demotion | **Policy corrected**: Python is an executable compatibility oracle, not normative authority | Remove Python from production/build path after Reaper/Pytyliki parity |
-| 3 | Reaper IR | **Partial, better specified**: Python stack IR and Reaper-native `reaper.ir.v1` block/CFG verifier now have separate documented schemas; Typed AST schema/validator also added | Build an AST→Typed AST→IR producer; version source identity, typed operands/effects and adapters; make VM/native consume one verified contract |
+| 3 | Reaper IR | **Partial, pipeline slice added**: `selfhost/compiler.rpr` connects the Reaper lexer/parser to a top-level resolver/type pass, Typed AST v1, HIR v1, verified one-block `reaper.ir.v1`, CFG projection, constant folding and DCE; code-point spans and straight-line lowering only | Expand source identity/spans and typed operand/effect contracts; add multi-block control flow; make VM/native consume the same verified IR |
 | 4 | Golden tests | **Seed expanded**: AST/IR goldens, tree-walk↔VM outputs/errors, call order, short-circuit and native-subset runs | Expand token/span/typed-AST/IR/diagnostic/resource/side-effect vectors across the grammar |
-| 5 | Self-hosting | **Partial**: Reaper-authored lexer/parser and semantic support modules; Typed AST structural validator added | Full statement parser, resolver, typechecker, IR generator and compiler authored in Reaper |
+| 5 | Self-hosting | **Partial, end-to-end subset added**: Reaper-authored lexer/parser, top-level name/type analysis, Typed AST producer, IR lowering/verifier and optimizer are wired by the compiler pipeline fixture | Extend resolver, typechecker and lowering across the full grammar, lexical scopes, functions, effects, CFG and source-map contract |
 | 6 | Bootstrap compiler | **Preflight only**: `scripts/bootstrap_check.py` exists; not a self-hosting bootstrap chain | Reaper 0 → Reaper 1 → Reaper 2 clean, deterministic rebuild and stage agreement |
 | 7 | Reaper VM | **Partial**: bytecode assembler and stack VM exist | Remove Python runtime-host dependency; own execution, memory, error, resource and scheduling contracts |
-| 8 | Type system | **Partial**: conservative typechecker plus Reaper-native Typed AST v1 schema/structural validator | Typechecker must produce Typed AST with binding IDs, inferred types, effects and spans before IR; add soundness tests |
+| 8 | Type system | **Partial**: existing conservative typechecker plus a Reaper-authored Typed AST producer for the straight-line subset, with binding IDs, inferred primitive types, effects and spans | Extend declared/generic/function types, lexical scope rules, effect inference and soundness/conformance vectors across the grammar |
 | 9 | Package system | **Not started**: no `reaper.toml`, lockfile or package-manager module found | Deterministic dependency resolution, lockfile, local cache, registry protocol, signature/provenance and offline mode |
 | 10 | LSP | **Present, partial**: stdio LSP and language service exist | Semantic Core-backed resolution/types, incremental document model, robust completion/rename/definition and UTF-16/byte-span parity |
 | 11 | Pass invariants | **Partial**: the Python stack-IR verifier checks structural constraints | Typed-IR verifier contracts and invariants for every lowering/optimization/backend pass |
@@ -32,9 +32,9 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 
 1. Freeze lexical, name-resolution, evaluation-order, mutability and error-class rules; the implemented grammar and lexer boundary are now recorded in [Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md).
 2. Complete source identity and `Span`: UTF-8 byte offsets as canonical coordinates, explicit UTF-16 editor projection, line-index/source-map fixtures.
-3. Extend the Reaper-native Typed AST v1 validator into a producer. Each expression carries a type; each name carries binding identity; effects and source spans are explicit. The current validator is structural and does not infer or resolve.
-4. Specify a versioned IR envelope with typed operands, blocks/functions, source provenance and target-independent operations.
-5. Make one verifier reject malformed IR before VM execution, optimization or native code generation.
+3. Extend the initial Reaper-native Typed AST producer from the compiler v1 straight-line subset to all supported expressions/statements. Each expression must carry a type; each name a binding identity; effects and source spans remain explicit. Current resolution is top-level only and spans use bootstrap code-point offsets.
+4. Extend the existing `reaper.ir.v1` envelope and one-block compiler output with typed operands, multiple functions/blocks, stable source provenance and target-independent operations.
+5. Use the shared verifier before and after every optimization/lowering pass and before VM or native consumption; broaden it to SSA use-def, dominance, effects and multi-block CFG invariants.
 6. Grow the conformance corpus by semantic feature and edge case. Differential tests compare return/result, stdout, structured diagnostics, deterministic event order and declared side effects.
 
 **Exit gate:** the tree-walk implementation and VM agree on every fixture they claim to support; all IR producers pass the same verifier; native support is explicit per fixture.
@@ -51,7 +51,7 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 
 ### P2 — self-hosting and additional backends
 
-1. Port lexer → parser → resolver → Typed AST → IR → verifier into Reaper modules.
+1. Extend the existing Reaper-authored lexer → parser → top-level resolver/typechecker → Typed AST → one-block IR → verifier path to full grammar and lexical-scope semantics.
 2. Build an independently executable bootstrap compiler and compare consecutive deterministic stages.
 3. Establish the backend contract and qualify the Reaper/Pytyliki native backend first.
 4. Add LLVM or WASM only as separate conforming backends, each with target ABI, feature and runtime contracts.
@@ -79,7 +79,7 @@ This ledger maps the fifteen architecture steps to the actual repository state f
 
 ## 4. Immediate next PRs
 
-1. Typed AST contract and producer: add binding IDs, inferred/declared type, effect set and source span to every supported node; do not lower until the typed tree verifies.
+1. Typed AST expansion: extend the new verified producer from the current straight-line slice to functions, nested scopes, compound types, effects, branches and loops; preserve spans and reject unsupported semantics explicitly.
 2. Canonical IR v1: schema, serializer, verifier, stable diagnostics and golden vectors; keep current Python IR as a legacy adapter during migration.
 3. Native AOT integration: consume canonical Typed AST/IR; add negative conformance for every unsupported/different semantic path.
 4. Reaper bootstrap: complete statement grammar and canonical AST parity, then resolver and typechecker in Reaper source.

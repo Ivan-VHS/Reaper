@@ -25,6 +25,10 @@ Reaper favors concise composition without hidden semantics. The current `::` fir
 
 Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md).\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
 
+## Linguistic System v1
+
+The native C17 core includes a read-only concept catalogue for language systems, natural/constructed/formal languages, spoken/written/signed modalities, dialects and other varieties, expressions, discourse, lexical resources, symbolic codes and communication protocols. See [Linguistic System v1](docs/LINGUISTIC_SYSTEM_V1.md). Its catalogue API is implemented; .rpr built-ins, parsing of natural language, translation and speech processing are not claimed.
+
 ## Integrated product layer
 
 Reaper includes eighteen in-process product services, exposed through `reaper --products`, `reaper --product-info Dropaul`, and the Reaper Studio **Внутренние продукты** menu. The workflow product's canonical name is **Dropaul**. Product services use the Python reference runtime; C17 parity is not claimed.
@@ -72,3 +76,13 @@ Run the native syntax checker with:
     reaper-godra examples/godra_nijenhuis.gdr
 
 The v0.1 checker validates syntax and bounded source structure only. It does not execute programs, lower GodRa into Reaper IR, or prove torsion/Poisson/Lax identities. See docs/GODRA_LANGUAGE_SPEC.md for the grammar, limits, operator precedence and staged mathematical semantics.
+
+## System intrinsic backend v1
+
+The native C17 backend now exposes a versioned catalogue and resolver for fifty
+compiler/system intrinsic contracts. It validates value/type arity, target
+profiles, effects and explicit capability grants, then returns a backend plan.
+The catalogue routes filesystem/process/clock/thread operations to the existing
+ReaperSystemHost ABI and low-level memory operations to the Pytyliki boundary.
+It does not claim full source-level lowering or machine-code emission. See
+[System Intrinsic Backend v1](docs/SYSTEM_INTRINSICS_BACKEND_V1.md).
