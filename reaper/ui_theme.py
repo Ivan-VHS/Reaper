@@ -22,20 +22,20 @@ PALETTES: dict[str, dict[str, str]] = {
         "selection": "#E6E0F7", "selection_fg": "#211F31", "disabled": "#77738B",
     },
     "dark": {
-        "bg": "#10142A", "surface": "#191E39", "elevated": "#252B4B",
-        "fg": "#F5F4FF", "secondary": "#D5D6EB", "muted": "#A8ADC8",
-        "heading": "#F5F4FF", "blue": "#A78BFA", "blue_hover": "#C1AEFF", "on_blue": "#1D1730",
-        "red": "#FF8EAC", "red_hover": "#FFC0CF", "on_red": "#330A1A",
-        "border": "#3B4262", "focus": "#38D4B7",
-        "selection": "#353054", "selection_fg": "#F5F4FF", "disabled": "#8388A3",
+        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
+        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
+        "heading": "#FFFFFF", "blue": "#70A5FF", "blue_hover": "#8AB6FF", "on_blue": "#071A2D",
+        "red": "#FF7B86", "red_hover": "#FF9AA2", "on_red": "#071A2D",
+        "border": "#3A3A3A", "focus": "#8AB6FF",
+        "selection": "#244F82", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
     },
     "mora": {
-        "bg": "#10142A", "surface": "#191E39", "elevated": "#252B4B",
-        "fg": "#F5F4FF", "secondary": "#D5D6EB", "muted": "#A8ADC8",
-        "heading": "#FFFFFF", "blue": "#A78BFA", "blue_hover": "#C1AEFF", "on_blue": "#1D1730",
-        "red": "#FF8EAC", "red_hover": "#FFB0C3", "on_red": "#330A1A",
-        "border": "#3B4262", "focus": "#38D4B7",
-        "selection": "#353054", "selection_fg": "#FFFFFF", "disabled": "#B0B4CC",
+        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
+        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
+        "heading": "#FFFFFF", "blue": "#70A5FF", "blue_hover": "#8AB6FF", "on_blue": "#071A2D",
+        "red": "#FF7B86", "red_hover": "#FF9AA2", "on_red": "#071A2D",
+        "border": "#3A3A3A", "focus": "#8AB6FF",
+        "selection": "#244F82", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
     },
 }
 
@@ -59,12 +59,12 @@ PALETTES.update({
         "selection_fg": "#FFFFFF", "disabled": "#887D74",
     },
     "night": {
-        "bg": "#081522", "surface": "#10263B", "elevated": "#17344D",
-        "fg": "#EDF4FA", "secondary": "#C4D5E4", "muted": "#A9C0D4",
-        "heading": "#EAF3FF", "blue": "#73B7FF", "blue_hover": "#9ACBFF", "on_blue": "#081522",
+        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
+        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
+        "heading": "#FFFFFF", "blue": "#73B7FF", "blue_hover": "#9ACBFF", "on_blue": "#071A2D",
         "red": "#FF7D78", "red_hover": "#FFA39B", "on_red": "#190B0B",
-        "border": "#31536B", "focus": "#FF8E86", "selection": "#174C7D",
-        "selection_fg": "#FFFFFF", "disabled": "#71899B",
+        "border": "#3A3A3A", "focus": "#9ACBFF", "selection": "#174C7D",
+        "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
     },
 })
 
@@ -89,30 +89,30 @@ def contrast_ratio(foreground: str, background: str) -> float:
 
 
 def _install_semantic_status_tokens() -> None:
-    """Use Mora's teal, purple and danger roles for semantic status feedback."""
+    """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
     for theme_name, palette in PALETTES.items():
-        if theme_name == "dark":
+        dark = theme_name in {"dark", "night", "mora"}
+        palette.update({
+            "success": "#2EAD68" if dark else "#187A45",
+            "warning": "#FFD700" if dark else "#8A5A00",
+            "error": "#FF6B72" if dark else "#B5122D",
+            "info": "#6CA8FF" if dark else "#0039A6",
+        })
+        if theme_name == "mora":
             palette.update({
-                "success": "#38D4B7",
-                "warning": "#C1AEFF",
-                "error": "#FF8EAC",
-                "info": "#D5D6EB",
+                "brand": "#70A5FF", "brand_hover": "#8AB6FF",
+                "on_brand": "#071A2D", "brand_secondary": "#6CA8FF",
+                "on_brand_secondary": "#071A2D",
             })
-        elif theme_name == "light":
-            palette.update({
-                "success": "#006F68",
-                "warning": "#5B43B5",
-                "error": "#A91F49",
-                "info": "#4E4B63",
-            })
-        else:
-            dark = theme_name == "night"
-            palette.update({
-                "success": "#73B7FF" if dark else "#0039A6",
-                "warning": "#FF7D78" if dark else "#B51A10",
-                "error": "#FF7D78" if dark else "#B51A10",
-                "info": "#FFFFFF" if dark else "#0A1E46",
-            })
+            continue
+
+        palette.update({
+            "brand": "#A78BFA" if dark else "#5B43B5",
+            "brand_hover": "#C1AEFF" if dark else "#49359D",
+            "on_brand": "#1D1730" if dark else "#FFFFFF",
+            "brand_secondary": "#38D4B7" if dark else "#006F68",
+            "on_brand_secondary": "#09231F" if dark else "#FFFFFF",
+        })
 
 
 def palette_contrast_issues(palette: dict[str, str]) -> list[str]:
