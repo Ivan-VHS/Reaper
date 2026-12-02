@@ -7,11 +7,7 @@ from typing import Any
 
 from .errors import ParseError
 from .lexer import Token, tokenize
-from .source_profile import localize_parse_message, span_for_token
-
-
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 128
+from .source import SourceSpan
 
 
 @dataclass(slots=True)
@@ -21,6 +17,11 @@ class Node:
     value: Any = None
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
+
+    @property
+    def span(self) -> SourceSpan | None:
+        """Return the originating token span when the lexer supplies one."""
+        return getattr(self.token, "span", None)
 
 
 _PRECEDENCE = {
