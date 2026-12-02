@@ -75,7 +75,8 @@ from .token_catalog import (
 )
 from .thesis import ThesisLedger, ThesisLedgerError
 from .embedded import EmbeddedError, McuProfile, RegisterBank, build_project as build_embedded_project, init_project as init_embedded_project
-from .octa8 import Octa8Error, octa8_assert_kind, octa8_digest, octa8_kind, octa8_map, octa8_pack, octa8_unpack, octa8_validate
+from .ventusample import ventusample_metrics, compare_ventusample_packs
+from .gpu_telemetry import normalize_oplage_gpu_snapshot, load_oplage_gpu_snapshot
 
 __version__ = "0.1.0"
 
@@ -106,9 +107,7 @@ __all__ = [
     "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
     "PytylikiBridge", "FfiError", "RuntimeDebugger", "DebugSnapshot",
     "DebuggerStopped", "EmbeddedError", "McuProfile", "RegisterBank",
-    "build_embedded_project", "init_embedded_project",
-    "Octa8Error", "octa8_assert_kind", "octa8_digest", "octa8_kind", "octa8_map",
-    "octa8_pack", "octa8_unpack", "octa8_validate", "__version__",
+    "build_embedded_project", "init_embedded_project", "ventusample_metrics", "compare_ventusample_packs", "normalize_oplage_gpu_snapshot", "load_oplage_gpu_snapshot", "__version__",
 ]
 
 

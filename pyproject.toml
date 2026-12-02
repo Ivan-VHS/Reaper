@@ -43,12 +43,13 @@ reaper-noo-tah = "reaper.noo_tah:main"
 reaper-toolchain = "reaper.toolchain_inventory:main"
 reaper-dak-audit = "reaper.dak_bridge:main"
 reaper-oplage-gpu-audit = "reaper.gpu_telemetry:main"
+reaper-ventusample-pack-compare = "reaper.ventusample:main"
 [project.gui-scripts]
 reaper-studio = "reaper.desktop:main"
 
 [tool.setuptools]
 packages = ["reaper", "reaper.kora", "reaper.frameworks", "reaper.frameworks.skeleton"]
 [tool.setuptools.package-data]
-"reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "frameworks/skeleton/*.rpr", "frameworks/*/*.rpr", "frameworks/framework-index.v1.json"]
+"reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "ventusample_pack.v1.schema.json"]
 "reaper.kora" = ["manifest.json"]
 "reaper.apps" = ["manifest.json"]
