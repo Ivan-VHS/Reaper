@@ -1,0 +1,155 @@
+{
+  "schema": "reaper.uncertainty-contract.v1",
+  "version": "1.0.0",
+  "canonical_owner": "Reaper",
+  "native_kernel_owner": "Pytyliki",
+  "runtime_module": "stdlib/uncertainty.rpr",
+  "runtime_representation": [
+    "reaper.interval.v1",
+    "lower",
+    "upper",
+    "unit"
+  ],
+  "result_convention": [
+    "OK",
+    "value"
+  ],
+  "errors": [
+    "RPR-UNC-001",
+    "RPR-UNC-002",
+    "RPR-UNC-003",
+    "RPR-UNC-004",
+    "RPR-UNC-005",
+    "RPR-UNC-006"
+  ],
+  "implemented_operations": [
+    {
+      "id": "interval.create",
+      "api": "interval",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.validate",
+      "api": "interval_valid",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.add",
+      "api": "interval_add",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.subtract",
+      "api": "interval_subtract",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.scale",
+      "api": "interval_scale",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.multiply",
+      "api": "interval_multiply",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.divide",
+      "api": "interval_divide",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.intersection",
+      "api": "interval_intersection",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.width",
+      "api": "interval_width",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.midpoint",
+      "api": "interval_midpoint",
+      "effect": "pure",
+      "status": "implemented"
+    },
+    {
+      "id": "interval.contains",
+      "api": "interval_contains",
+      "effect": "pure",
+      "status": "implemented"
+    }
+  ],
+  "specified_not_implemented": [
+    {
+      "id": "distribution.construct",
+      "status": "specified"
+    },
+    {
+      "id": "distribution.propagate",
+      "status": "specified"
+    },
+    {
+      "id": "distribution.convolve_independent",
+      "status": "specified"
+    },
+    {
+      "id": "distribution.sample",
+      "status": "specified"
+    },
+    {
+      "id": "statistics.monte_carlo",
+      "status": "specified"
+    },
+    {
+      "id": "statistics.bayesian_update",
+      "status": "specified"
+    },
+    {
+      "id": "sensitivity.global",
+      "status": "specified"
+    },
+    {
+      "id": "constraints.solve",
+      "status": "specified"
+    },
+    {
+      "id": "optimization.pareto_front",
+      "status": "specified"
+    },
+    {
+      "id": "provenance.graph",
+      "status": "specified"
+    },
+    {
+      "id": "model.drift_detection",
+      "status": "specified"
+    }
+  ],
+  "semantic_rules": {
+    "interval_is_not_distribution": true,
+    "independence_must_be_explicit": true,
+    "confidence_credible_prediction_intervals_are_distinct": true,
+    "finite_numbers_required": true,
+    "unit_conversion_not_implemented": true,
+    "outward_rounding_not_certified": true,
+    "computation_does_not_promote_mathematical_claim_status": true
+  },
+  "precision_profiles": {
+    "rough": "Scheduling preset only; no universal error guarantee.",
+    "standard": "Scheduling preset only; error requirements must be supplied.",
+    "critical": "Scheduling preset only; no implied Monte Carlo sample count or certified precision."
+  },
+  "conformance_example": "examples/uncertainty_intervals.rpr",
+  "conformance_case": "uncertainty-interval-arithmetic"
+}
