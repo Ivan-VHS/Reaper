@@ -29,8 +29,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "::error::Missing COPILOT_REVIEW_TOKEN. Configure this repository Actions secret with a fine-grained PAT owned by a Copilot Code Review-eligible account and grant Pull requests: write."
-            exit 1
+            echo "::notice::COPILOT_REVIEW_TOKEN is not configured. No Copilot approval was produced; independent human approval remains mandatory."
+            exit 0
           fi
           current_head="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha')"
           if [[ "$current_head" != "$PR_HEAD_SHA" ]]; then
