@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Verify (Python ${{ matrix.python-version }})
+  genreflow_bootstrap:
+    name: GENREFLOW bootstrap and C17 compiler conformance (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Validate GENREFLOW domain contract
         run: python -m reaper --check domains/genreflow/conformance.rpr
       - name: Execute GENREFLOW contract on reference engine
@@ -70,6 +70,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - name: Validate conformance requirement traceability
@@ -160,3 +163,16 @@ jobs:
         run: |
           python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
           grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
+
+      - name: Validate IVHS self-evolving ecosystem source
+        run: python -m reaper --check selfhost/ivhs_evolution_tests.rpr
+      - name: Execute IVHS self-evolving ecosystem conformance
+        run: |
+          python -m reaper selfhost/ivhs_evolution_tests.rpr | tee ivhs-evolution.txt
+          grep -qx "IVHS_SELF_EVOLUTION_V1:PASS" ivhs-evolution.txt
+      - name: Validate IVHS orchestration example
+        run: python -m reaper --check examples/ivhs_self_evolving.rpr
+      - name: Execute IVHS orchestration example
+        run: |
+          python -m reaper examples/ivhs_self_evolving.rpr | tee ivhs-example.txt
+          grep -qx "IVHS_REAPER_ORCHESTRATOR_EXAMPLE:PASS" ivhs-example.txt

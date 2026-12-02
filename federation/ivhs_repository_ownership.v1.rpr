@@ -1,0 +1,173 @@
+# Reaper-native six-repository ownership and routing contract.
+# Reaper owns ecosystem orchestration and shared contracts.
+# Each peer repository retains its native implementation domain.
+
+import "../selfhost/ivhs_task_router.rpr" as router
+
+craft ivhs_repository_catalog() {
+    yield [
+        ["reaper", "Ivan-VHS/Reaper", "Reaper", "Reaper", "Canonical language, compiler/runtime contracts, orchestration, typed interfaces and diagnostics.", "Does not acquire host, filesystem, process, network, device or kernel authority by declaration."],
+        ["pytyliki", "Ivan-VHS/Pytyliki", "Pytyliki", "C11/Win32", "Native hardware and system measurements, CPU/ISA evidence, memory and bounded low-level kernels.", "Reaper specifies requests and validates evidence; it does not replace native C11 mechanisms."],
+        ["kaskad", "Ivan-VHS/Kaskad", "Kaskad", "Mathematical corpus", "Mathematical definitions, derivations, proofs, counterexamples and reproducible mathematical evidence.", "Reaper may route and package artifacts; it must not invent proofs or change mathematical axioms."],
+        ["oplague", "Ivan-VHS/OPlague", "OPlague", "Native Windows inspection", "Read-only device and driver inventory, environment evidence and bounded configuration contracts.", "Reaper cannot turn inventory into privileged device mutation or driver installation."],
+        ["ventusample", "Ivan-VHS/VentuSample", "VentuSample", "C++20 DSP", "Audio graph generation, offline processing, sample workflows and qualified real-time DSP kernels.", "Reaper owns graph/request contracts; real-time audio cannot depend on blocking general orchestration."],
+        ["dak", "Ivan-VHS/DAK", "DAK", "OS kernel and services", "Kernel, boot, memory, IPC, system services and user-space platform ownership.", "Reaper defines bounded service contracts; it does not replace kernel authority or privileged OS mechanisms."]
+    ]
+}
+
+craft ivhs_repository_catalog_validate(catalog) {
+    when kind(catalog) != "list" { yield ["ERR", "repository catalog must be a list"] }
+    when size(catalog) != 6 { yield ["ERR", "six canonical repositories are required", size(catalog)] }
+    vary index := 0
+    loop while index < size(catalog) {
+        make record := catalog[index]
+        when kind(record) != "list" or size(record) != 6 { yield ["ERR", "invalid repository record", index] }
+        when kind(record[0]) != "text" or size(record[0]) == 0 { yield ["ERR", "repository identity is empty", index] }
+        when kind(record[1]) != "text" or size(record[1]) == 0 { yield ["ERR", "repository full name is empty", index] }
+        when kind(record[2]) != "text" or size(record[2]) == 0 { yield ["ERR", "repository name is empty", index] }
+        when kind(record[3]) != "text" or size(record[3]) == 0 { yield ["ERR", "native implementation domain is empty", index] }
+        when kind(record[4]) != "text" or size(record[4]) == 0 { yield ["ERR", "repository mandate is empty", index] }
+        when kind(record[5]) != "text" or size(record[5]) == 0 { yield ["ERR", "repository boundary is empty", index] }
+        vary prior := 0
+        loop while prior < index {
+            when catalog[prior][0] == record[0] { yield ["ERR", "duplicate repository identity", record[0]] }
+            change prior := prior + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", ["ivhs.repository-catalog.v1", 6]]
+}
+
+craft ivhs_repository_get(catalog, repository_id) {
+    each record in catalog {
+        when record[0] == repository_id { yield ["OK", record] }
+    }
+    yield ["ERR", "unknown repository identity", repository_id]
+}
+
+craft ivhs_repository_append_unique(values, requested) {
+    each value in values {
+        when value == requested { yield values }
+    }
+    yield push(values, requested)
+}
+
+craft ivhs_repository_append_all(values, additions) {
+    vary result := values
+    each repository_id in additions {
+        change result := ivhs_repository_append_unique(result, repository_id)
+    }
+    yield result
+}
+
+craft ivhs_domain_repositories(domain) {
+    when domain == "dak" { yield ["reaper", "dak"] }
+    when domain == "pytyliki" { yield ["reaper", "pytyliki"] }
+    when domain == "kaskad" { yield ["reaper", "kaskad"] }
+    when domain == "oplague" { yield ["reaper", "oplague"] }
+    when domain == "ventusample" { yield ["reaper", "ventusample"] }
+    when domain == "integration" { yield ["reaper", "dak", "pytyliki", "oplague", "ventusample", "kaskad"] }
+    when domain == "ecosystem" { yield ["reaper", "dak", "pytyliki", "oplague", "ventusample", "kaskad"] }
+    when domain == "repository" { yield ["reaper", "dak", "pytyliki", "oplague", "ventusample", "kaskad"] }
+    yield ["reaper"]
+}
+
+craft ivhs_repository_plan_resolve(request) {
+    when not router["route_request_valid"](request) { yield ["ERR", "invalid task request for repository routing"] }
+
+    make catalog := ivhs_repository_catalog()
+    make catalog_status := ivhs_repository_catalog_validate(catalog)
+    when catalog_status[0] != "OK" { yield ["ERR", "repository catalog preflight failed", catalog_status] }
+
+    vary repositories := ivhs_domain_repositories(request[2])
+    each flag in request[3] {
+        when flag == "cross_repo" {
+            change repositories := ivhs_repository_append_all(
+                repositories,
+                ["reaper", "dak", "pytyliki", "oplague", "ventusample", "kaskad"]
+            )
+        }
+        when flag == "repository" {
+            change repositories := ivhs_repository_append_all(
+                repositories,
+                ["reaper", "dak", "pytyliki", "oplague", "ventusample", "kaskad"]
+            )
+        }
+    }
+
+    vary index := 0
+    loop while index < size(repositories) {
+        when ivhs_repository_get(catalog, repositories[index])[0] != "OK" {
+            yield ["ERR", "repository route contains unknown owner", repositories[index]]
+        }
+        change index := index + 1
+    }
+
+    yield [
+        "OK",
+        [
+            "ivhs.repository-plan.v1",
+            request[1],
+            request[2],
+            request[3],
+            repositories,
+            "reaper",
+            "reaper.ownership-contract.v1"
+        ]
+    ]
+}
+
+craft ivhs_repository_plan_validate(plan) {
+    when kind(plan) != "list" or size(plan) != 7 { yield ["ERR", "invalid repository plan envelope"] }
+    when kind(plan[0]) != "text" or plan[0] != "ivhs.repository-plan.v1" { yield ["ERR", "invalid repository plan schema"] }
+    when kind(plan[1]) != "text" or size(plan[1]) == 0 { yield ["ERR", "repository plan task identity is empty"] }
+    when kind(plan[2]) != "text" or not router["route_domain_valid"](plan[2]) { yield ["ERR", "repository plan domain is invalid"] }
+    when kind(plan[3]) != "list" or kind(plan[4]) != "list" { yield ["ERR", "repository plan flags and repository IDs must be lists"] }
+    when plan[5] != "reaper" or plan[6] != "reaper.ownership-contract.v1" {
+        yield ["ERR", "repository plan identity or contract owner is invalid"]
+    }
+
+    make reconstructed := ivhs_repository_plan_resolve(["ivhs.task-request.v1", plan[1], plan[2], plan[3]])
+    when reconstructed[0] != "OK" { yield ["ERR", "repository plan request cannot be reconstructed"] }
+    when reconstructed[1][4] != plan[4] { yield ["ERR", "repository plan differs from deterministic ownership policy"] }
+
+    make catalog := ivhs_repository_catalog()
+    vary index := 0
+    loop while index < size(plan[4]) {
+        when ivhs_repository_get(catalog, plan[4][index])[0] != "OK" {
+            yield ["ERR", "repository plan references unknown owner", plan[4][index]]
+        }
+        change index := index + 1
+    }
+
+    yield ["OK", ["ivhs.repository-plan.v1", plan[1], size(plan[4]), plan[5]]]
+}
+
+craft ivhs_repository_action_allowed(repository_id, action) {
+    when kind(repository_id) != "text" or kind(action) != "text" { yield false }
+    when action == "reaper_language_semantics" { yield repository_id == "reaper" }
+    when action == "agent_orchestration" { yield repository_id == "reaper" }
+    when action == "native_hardware_measurement" { yield repository_id == "pytyliki" }
+    when action == "mathematical_proof_or_axiom_change" { yield repository_id == "kaskad" }
+    when action == "windows_device_driver_inventory" { yield repository_id == "oplague" }
+    when action == "audio_dsp_kernel" { yield repository_id == "ventusample" }
+    when action == "os_kernel_or_boot" { yield repository_id == "dak" }
+    when action == "shared_reaper_contract" { yield repository_id == "reaper" }
+    yield false
+}
+
+craft ivhs_repository_mutation_is_reaper_safe(repository_id, action) {
+    when action == "driver_install" or action == "device_write" or action == "kernel_mutation" or action == "audio_realtime_blocking_call" {
+        yield false
+    }
+    yield ivhs_repository_action_allowed(repository_id, action)
+}
+
+export ivhs_repository_catalog
+export ivhs_repository_catalog_validate
+export ivhs_repository_get
+export ivhs_domain_repositories
+export ivhs_repository_plan_resolve
+export ivhs_repository_plan_validate
+export ivhs_repository_action_allowed
+export ivhs_repository_mutation_is_reaper_safe

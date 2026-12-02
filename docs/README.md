@@ -80,6 +80,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Aesthetic & Architecture Evolution](AESTHETIC_EVOLUTION.md) — typed aesthetic profiles and controlled architecture/design/source evolution.
 - [Native typed compiler IR](NATIVE_IR_EXECUTION.md) — shared HIR/MIR/LIR contracts and C17 emission boundaries.
 - [Programming Code Engine v1](PROGRAMMING_CODE_ENGINE_V1.md) — shared 20-capability code lifecycle registry, ownership and backend maturity boundaries.
+- [IVHS Self-Evolving Ecosystem v1](IVHS_SELF_EVOLVING_ECOSYSTEM_V1.md) — 30 Reaper-native specialist profiles, deterministic routing, evidence/improvement ledgers, task lifecycle and gated handoff envelopes.
 - [Native evolution apply engine](REAPER_AUTONOMOUS_EVOLUTION.md) — signed grant, isolated workspace, topic-branch publication, audit and rollback contract.
 - [PLAGUE — Repository Evolution Framework](PLAGUE.md)
 - [PLAGUE v1 bounded evolution policy](PLAGUE_FOUNDATION_V1.md)
