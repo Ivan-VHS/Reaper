@@ -34,6 +34,7 @@ int reaper_intent_get_stem(const ReaperIntentRecord *,size_t,ReaperIntentRecord 
 int reaper_intent_get_steam(const ReaperIntentRecord *,size_t,ReaperIntentRecord *,size_t,size_t *,ReaperIntentError *);
 int reaper_intent_get_stream(const ReaperIntentRecord *,size_t,ReaperIntentRecord *,size_t,size_t *,ReaperIntentError *);
 int reaper_intent_get_initiative(const ReaperIntentRecord *,size_t,ReaperIntentRecord *,size_t,size_t *,ReaperIntentError *);
+/* Input dimension storage must not overlap the caller-owned output buffer. */
 int reaper_intent_decart_l(const ReaperIntentDimension *,size_t,size_t,ReaperIntentValue *,size_t,ReaperIntentDecartResult *,ReaperIntentError *);
 int reaper_intent_complete_all(ReaperIntentNameSet,ReaperIntentNameSet,ReaperIntentNameSet,ReaperIntentNameSet,ReaperIntentNameBuffer,ReaperIntentNameBuffer,ReaperIntentCompleteness *,ReaperIntentError *);
 int reaper_intent_method_example(const ReaperIntentValue *,const ReaperIntentValue *,int *,ReaperIntentError *);

@@ -48,8 +48,19 @@ export craft get_initiative(records) {
 }
 
 export craft decart_l(dimensions, maximum_combinations) {
+    when kind(dimensions) != "list" {
+        yield ["ERR", "dimensions must be a list"]
+    }
+    when size(dimensions) > 64 {
+        yield ["ERR", "dimension count exceeds 64"]
+    }
     when maximum_combinations < 1 or maximum_combinations > 65536 {
         yield ["ERR", "L must be within 1..65536"]
+    }
+    each dimension in dimensions {
+        when kind(dimension) != "list" or size(dimension) > 65536 {
+            yield ["ERR", "each dimension must be a bounded list"]
+        }
     }
     vary total := 1
     vary dimension_index := 0

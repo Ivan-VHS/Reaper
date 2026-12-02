@@ -88,6 +88,14 @@ static void decart_test(void)
         assert(canary[0].as.i64 == 99);
     }
     {
+        ReaperIntentValue canary[12] = {
+            { .kind = REAPER_INTENT_VALUE_I64, .as.i64 = 77 }
+        };
+        assert(!reaper_intent_decart_l(dims, 2u, 6u, canary, 11u, &result, &error));
+        assert(error.code == REAPER_INTENT_ERROR_BUFFER_TOO_SMALL);
+        assert(canary[0].as.i64 == 77);
+    }
+    {
         ReaperIntentDimension empty = { NULL, 0u };
         assert(reaper_intent_decart_l(&empty, 1u, 4u, NULL, 0u, &result, &error));
         assert(result.tuple_count == 0u);
