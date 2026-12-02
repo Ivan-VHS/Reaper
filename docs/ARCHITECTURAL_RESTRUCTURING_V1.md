@@ -95,19 +95,26 @@ Forbidden dependencies:
 
 ## 5. Native target decomposition
 
-The present `reaper_core` static library combines lexer, parser, IR, lowering, optimizer, hardware, capability, lineage, architecture, language-system and tooling sources. Other system/ABI/FFI targets are already separate. This is the main build-graph coupling hotspot.
+The first two source-level increments have extracted ten independently buildable C17 leaf libraries from the former broad `reaper_core` compilation unit:
 
-Decompose it incrementally, using the actual include and symbol graph rather than guessed directory names:
+| Target | Source | Test ownership |
+|---|---|---|
+| `reaper_division` | `src/division.c` | `test_division.c` |
+| `reaper_hardware` | `src/hardware.c` | `test_hardware.c` |
+| `reaper_locale_tag` | `src/locale_tag.c` | `test_locale_tag.c` |
+| `reaper_evolution` | `src/evolution.c` | `test_evolution.c` |
+| `reaper_token_catalog` | `src/token_catalog.c` | Kept in the aggregate integration test because `test_token_catalog.c` also exercises the lexer |
+| `reaper_capability_suite` | `src/capability_suite.c` | `test_capability_suite.c`; explicitly links `m` on UNIX |
+| `reaper_lineage` | `src/lineage.c` | `test_lineage.c` |
+| `reaper_architecture` | `src/architecture.c` | `test_architecture.c` |
+| `reaper_snapshot_audit` | `src/snapshot_audit.c` | `test_snapshot_audit.c` |
+| `reaper_system_features` | `src/system_features.c` | `test_system_features.c` |
 
-1. Extract leaf modules with no cross-layer dependencies into independently buildable targets.
-2. Separate frontend, semantic/IR, system-contract and optional adapter concerns.
-3. Make public headers reflect stable module boundaries; keep private headers private.
-4. Link executable tools only against the smallest required targets.
-5. Attach native tests to the smallest owning library and preserve aggregate CI entry points.
-6. Reject circular target dependencies; solve them by moving shared contract types downward, not by creating a larger umbrella target.
-7. Centralize compiler flags and remove duplicated build configuration during the target-splitting change.
+`reaper_core` keeps the public aggregate role and links all leaf targets via explicit PUBLIC edges. Existing callers therefore retain a single link target, while each extracted subsystem has its own build and focused test entry point. All native targets remain position-independent for the optional shared FFI bridge. The token-catalog integration test deliberately remains linked to `reaper_core` because it validates the lexer as well as the catalog.
 
-No target split is accepted until a clean CMake configure/build, native CTest, ABI tests and the relevant conformance checks pass on the supported platforms.
+The remaining `reaper_core` owns the lexer, parser, IR, AST JSON, optimizer, lowering, command palette, Godra, music-genre parser (which consumes lexer tokens) and linguistic system. Those are not being split by file-count: the compiler pipeline and shared token/source contracts must be analyzed before defining their next target boundaries. The Python compatibility implementation, Typed AST/IR producer/verifier pipeline and Pytyliki backend remain separate migration work.
+
+Every extracted leaf uses its own public header and standard-library dependencies only, except where declared otherwise. No CMake split changes language semantics or public data layout. A target split is not considered validated until clean configure/build, native CTest, ABI, and relevant conformance gates pass on supported platforms.
 
 ## 6. Migration sequence
 

@@ -26,10 +26,39 @@ target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/in
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
 target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/evolution.c src/token_catalog.c src/capability_suite.c src/command_palette.c src/lineage.c src/architecture.c src/snapshot_audit.c src/system_features.c src/godra.c src/music_genre.c src/linguistic_system.c)
+# Independent native subsystems with public, testable ownership boundaries.
+add_library(reaper_evolution STATIC src/evolution.c)
+target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_token_catalog STATIC src/token_catalog.c)
+target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_capability_suite STATIC src/capability_suite.c)
+target_include_directories(reaper_capability_suite PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+ target_link_libraries(reaper_capability_suite PUBLIC m)
+endif()
+
+add_library(reaper_lineage STATIC src/lineage.c)
+target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_architecture STATIC src/architecture.c)
+target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
+target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_system_features STATIC src/system_features.c)
+target_include_directories(reaper_system_features PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/command_palette.c src/godra.c src/music_genre.c src/linguistic_system.c)
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_division reaper_hardware reaper_locale_tag)
-set_target_properties(reaper_division reaper_hardware reaper_locale_tag reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(reaper_core PUBLIC
+ reaper_division reaper_hardware reaper_locale_tag
+ reaper_evolution reaper_token_catalog reaper_capability_suite
+ reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features
+)
+set_target_properties(reaper_division reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -86,40 +115,21 @@ if(MSVC)
 else()
  target_compile_options(reaper_ffi_shared PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
-
-# Independent processor backend prototypes. Each target owns a narrow input/output contract.
-add_library(reaper_processor_backend_common STATIC src/processor_backend_status.c)
-add_library(reaper_processor_assembler STATIC src/processor_rv32_assembler.c)
-add_library(reaper_processor_linker STATIC src/processor_rv32_linker.c)
-add_library(reaper_processor_emulator STATIC src/processor_rv32_emulator.c)
-add_library(reaper_processor_logic_net STATIC src/processor_logic_net.c)
-add_library(reaper_processor_rtl STATIC src/processor_rtl_backend.c)
-add_library(reaper_processor_formal STATIC src/processor_formal_backend.c)
-
-set(REAPER_PROCESSOR_BACKEND_TARGETS
- reaper_processor_backend_common
- reaper_processor_assembler
- reaper_processor_linker
- reaper_processor_emulator
- reaper_processor_logic_net
- reaper_processor_rtl
- reaper_processor_formal)
-foreach(target IN LISTS REAPER_PROCESSOR_BACKEND_TARGETS)
- target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
-                                      PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
- if(MSVC)
+set(_reaper_native_leaf_targets
+ reaper_division reaper_hardware reaper_locale_tag
+ reaper_evolution reaper_token_catalog reaper_capability_suite
+ reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features
+ reaper_core
+)
+if(MSVC)
+ foreach(target IN LISTS _reaper_native_leaf_targets)
   target_compile_options(${target} PRIVATE /W4)
- else()
+ endforeach()
+else()
+ foreach(target IN LISTS _reaper_native_leaf_targets)
   target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
- endif()
-endforeach()
-target_link_libraries(reaper_processor_assembler PUBLIC reaper_processor_backend_common)
-target_link_libraries(reaper_processor_linker PUBLIC reaper_processor_backend_common)
-target_link_libraries(reaper_processor_emulator PUBLIC reaper_processor_backend_common)
-target_link_libraries(reaper_processor_logic_net PUBLIC reaper_processor_backend_common)
-target_link_libraries(reaper_processor_rtl PUBLIC reaper_processor_logic_net reaper_processor_backend_common)
-target_link_libraries(reaper_processor_formal PUBLIC reaper_processor_logic_net reaper_processor_backend_common)
-
+ endforeach()
+endif()
 add_executable(reaper-c src/main.c)
 target_link_libraries(reaper-c PRIVATE reaper_core)
 add_executable(reaper-godra src/godra_cli.c)
@@ -173,7 +183,7 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-project-quality-tests PRIVATE reaper_core)
  add_test(NAME native-project-quality COMMAND reaper-project-quality-tests)
  add_executable(reaper-evolution-tests tests/test_evolution.c)
- target_link_libraries(reaper-evolution-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-evolution-tests PRIVATE reaper_evolution)
  add_test(NAME native-evolution COMMAND reaper-evolution-tests)
  add_executable(reaper-framework-tests tests/test_frameworks.c)
  target_link_libraries(reaper-framework-tests PRIVATE reaper_core)
@@ -185,7 +195,7 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-typed-registry-tests PRIVATE reaper_typed_registry)
  add_test(NAME native-typed-registry COMMAND reaper-typed-registry-tests)
  add_executable(reaper-capability-tests tests/test_capability_suite.c)
- target_link_libraries(reaper-capability-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-capability-tests PRIVATE reaper_capability_suite)
  add_test(NAME native-capabilities COMMAND reaper-capability-tests)
  add_executable(reaper-import-backend-tests
   tests/test_import_backend.c
@@ -230,7 +240,7 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-command-palette-tests PRIVATE reaper_core)
  add_test(NAME native-command-palette COMMAND reaper-command-palette-tests)
  add_executable(reaper-lineage-tests tests/test_lineage.c)
- target_link_libraries(reaper-lineage-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-lineage-tests PRIVATE reaper_lineage)
  add_test(NAME native-data-lineage COMMAND reaper-lineage-tests)
 
  add_executable(reaper-music-genre-tests tests/test_music_genre.c)
@@ -238,11 +248,11 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-music-genre COMMAND reaper-music-genre-tests)
 
  add_executable(reaper-architecture-tests tests/test_architecture.c)
- target_link_libraries(reaper-architecture-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-architecture-tests PRIVATE reaper_architecture)
  add_test(NAME native-architecture-registry COMMAND reaper-architecture-tests)
 
  add_executable(reaper-snapshot-audit-tests tests/test_snapshot_audit.c)
- target_link_libraries(reaper-snapshot-audit-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-snapshot-audit-tests PRIVATE reaper_snapshot_audit)
  add_test(NAME native-snapshot-audit COMMAND reaper-snapshot-audit-tests)
 
  add_executable(reaper-processor-control-tests tests/test_processor_control.c)
@@ -255,7 +265,7 @@ else()
 endif()
 
  add_executable(reaper-system-feature-tests tests/test_system_features.c)
- target_link_libraries(reaper-system-feature-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-system-feature-tests PRIVATE reaper_system_features)
  add_test(NAME native-system-features COMMAND reaper-system-feature-tests)
 
 

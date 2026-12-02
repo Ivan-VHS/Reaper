@@ -181,11 +181,12 @@
     }
   ],
   "build_decomposition": {
-    "current_hotspot": "reaper_core",
+    "current_hotspot": "reaper_core (frontend, parser/IR/optimizer/lowering, Godra, music genre, linguistic system)",
     "extraction_rule": "Derive target edges from actual includes and symbol references; no speculative source moves.",
     "candidate_concerns": [
       "frontend",
       "semantic-ir",
+      "source-and-token-contracts",
       "system-contracts",
       "optional-adapters",
       "developer-tools"
@@ -196,6 +197,24 @@
       "native-ctest",
       "abi-tests",
       "conformance-parity"
+    ],
+    "extracted_leaf_targets": [
+      "reaper_division",
+      "reaper_hardware",
+      "reaper_locale_tag",
+      "reaper_evolution",
+      "reaper_token_catalog",
+      "reaper_capability_suite",
+      "reaper_lineage",
+      "reaper_architecture",
+      "reaper_snapshot_audit",
+      "reaper_system_features"
+    ],
+    "notes": [
+      "Aggregate reaper_core remains as a public compatibility target with explicit PUBLIC dependencies on extracted leaf libraries.",
+      "Capability suite owns its UNIX libm dependency.",
+      "Token catalog leaf is independent; its current test remains aggregate-linked because it also exercises the lexer.",
+      "Music genre remains in core because it consumes lexer tokens; split only after an explicit shared token/source contract exists."
     ]
   },
   "forbidden_edges": [
