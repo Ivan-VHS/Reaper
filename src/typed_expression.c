@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <inttypes.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -150,6 +151,11 @@ static int build_node(const ReaperAst *ast,
         case REAPER_AST_BOOLEAN:
             target->kind = REAPER_TYPED_BOOL_CONSTANT;
             target->type = REAPER_SEM_TYPE_BOOL;
+            if (source->text == NULL) {
+                set_error(error, REAPER_TYPECHECK_INVALID_LITERAL, index, source,
+                          "boolean literal is missing its spelling");
+                return 0;
+            }
             if (strcmp(source->text, "true") == 0) target->bool_value = 1u;
             else if (strcmp(source->text, "false") == 0) target->bool_value = 0u;
             else {
@@ -160,6 +166,11 @@ static int build_node(const ReaperAst *ast,
             return 1;
 
         case REAPER_AST_NULL:
+            if (source->text == NULL || strcmp(source->text, "null") != 0) {
+                set_error(error, REAPER_TYPECHECK_INVALID_LITERAL, index, source,
+                          "null literal must use its canonical spelling");
+                return 0;
+            }
             target->kind = REAPER_TYPED_NULL_CONSTANT;
             target->type = REAPER_SEM_TYPE_NULL;
             return 1;
