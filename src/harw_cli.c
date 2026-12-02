@@ -637,6 +637,7 @@ static int export_jsonl(const char *input_path, const char *output_path)
         ++exported;
     }
 
+    reaper_harw_context_free(&context);
     free(payload);
     if (fclose(input) != 0 && result == 0) result = 2;
 
