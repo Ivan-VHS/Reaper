@@ -80,7 +80,7 @@ The router always includes four universal roles in fixed order:
 
 It then appends the domain specialists and flag specialists, removing duplicates while preserving first appearance. The Ecosystem Evolution Governor (30) is always the final selected profile.
 
-Domains include Reaper, Pytyliki, Kaskad, OPlague, VentuSample, HARW, translation, UI, repository, security, performance, migration, quality, documentation and ecosystem work. Optional flags add cross-cutting specialists such as security (22), performance (23), edge cases (14), interface/ABI (21), integration (15), repository forensics (19) and migration (26).
+Domains include Reaper, DAK, Pytyliki, Kaskad, OPlague, VentuSample, HARW, translation, UI, repository, security, performance, migration, quality, documentation and ecosystem work. DAK routes to system architecture, ABI, security, performance, build/release and QA profiles, with repository scope limited to Reaper + DAK unless cross-repository work is explicitly requested. Optional flags add cross-cutting specialists such as security (22), performance (23), edge cases (14), interface/ABI (21), integration (15), repository forensics (19) and migration (26).
 
 A route is:
 
