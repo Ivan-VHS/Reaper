@@ -1,0 +1,356 @@
+# Reaper-native evidence, improvement and task-state core.
+# All APIs are deterministic and return new records; caller-owned ledgers are not mutated.
+# Persistent storage is an explicit host/HARW adapter and is outside this in-memory core.
+
+craft evidence_ledger_empty() {
+    yield ["ivhs.evidence-ledger.v1", []]
+}
+
+craft improvement_ledger_empty() {
+    yield ["ivhs.improvement-ledger.v1", []]
+}
+
+craft task_contains(values, requested) {
+    each value in values {
+        when value == requested { yield true }
+    }
+    yield false
+}
+
+craft task_append_unique(values, requested) {
+    when task_contains(values, requested) { yield values }
+    yield push(values, requested)
+}
+
+craft task_record_text(value) {
+    yield value != nothing and size(value) > 0
+}
+
+craft evidence_class_valid(class_name) {
+    yield class_name == "FACT" or class_name == "MEASUREMENT" or class_name == "INFERENCE" or class_name == "HYPOTHESIS"
+}
+
+craft evidence_record_valid(record) {
+    when size(record) != 7 { yield false }
+    when not task_record_text(record[0]) { yield false }
+    when not evidence_class_valid(record[1]) { yield false }
+    when not task_record_text(record[2]) or not task_record_text(record[3]) { yield false }
+    when not task_record_text(record[4]) { yield false }
+    when record[1] == "MEASUREMENT" and not task_record_text(record[5]) { yield false }
+    when size(record[6]) < 0 { yield false }
+    yield true
+}
+
+craft evidence_ledger_valid(ledger) {
+    when size(ledger) != 2 or ledger[0] != "ivhs.evidence-ledger.v1" { yield false }
+    when size(ledger[1]) < 0 { yield false }
+
+    vary index := 0
+    loop while index < size(ledger[1]) {
+        make record := ledger[1][index]
+        when not evidence_record_valid(record) { yield false }
+
+        vary prior := 0
+        loop while prior < index {
+            when ledger[1][prior][0] == record[0] { yield false }
+            change prior := prior + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft evidence_get(ledger, evidence_id) {
+    when not evidence_ledger_valid(ledger) { yield ["ERR", "invalid evidence ledger"] }
+    each record in ledger[1] {
+        when record[0] == evidence_id { yield ["OK", record] }
+    }
+    yield ["ERR", "evidence identifier not found", evidence_id]
+}
+
+craft evidence_append(ledger, record) {
+    when not evidence_ledger_valid(ledger) { yield ["ERR", "invalid evidence ledger"] }
+    when not evidence_record_valid(record) { yield ["ERR", "invalid evidence record"] }
+    make prior := evidence_get(ledger, record[0])
+    when prior[0] == "OK" { yield ["ERR", "duplicate evidence identifier", record[0]] }
+    yield ["OK", ["ivhs.evidence-ledger.v1", push(ledger[1], record)]]
+}
+
+craft evidence_ids_valid(ids, ledger) {
+    when size(ids) == 0 { yield false }
+    vary index := 0
+    loop while index < size(ids) {
+        when not task_record_text(ids[index]) { yield false }
+        make found := evidence_get(ledger, ids[index])
+        when found[0] != "OK" { yield false }
+
+        vary prior := 0
+        loop while prior < index {
+            when ids[prior] == ids[index] { yield false }
+            change prior := prior + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft improvement_status_valid(status) {
+    yield status == "IDENTIFIED" or status == "SPECIFIED" or status == "IMPLEMENTED" or status == "TESTED" or status == "VERIFIED" or status == "REJECTED" or status == "ROLLED_BACK"
+}
+
+craft improvement_record_valid(record, evidence_ledger) {
+    when size(record) != 8 { yield false }
+    when not task_record_text(record[0]) { yield false }
+    when not evidence_ids_valid(record[1], evidence_ledger) { yield false }
+    when size(record[2]) == 0 { yield false }
+    when not task_record_text(record[3]) or not task_record_text(record[4]) or not task_record_text(record[5]) { yield false }
+    when not improvement_status_valid(record[6]) { yield false }
+    when size(record[7]) < 0 { yield false }
+    yield true
+}
+
+craft improvement_ledger_valid(ledger, evidence_ledger) {
+    when size(ledger) != 2 or ledger[0] != "ivhs.improvement-ledger.v1" { yield false }
+    when not evidence_ledger_valid(evidence_ledger) { yield false }
+
+    vary index := 0
+    loop while index < size(ledger[1]) {
+        make record := ledger[1][index]
+        when not improvement_record_valid(record, evidence_ledger) { yield false }
+
+        vary prior := 0
+        loop while prior < index {
+            when ledger[1][prior][0] == record[0] { yield false }
+            change prior := prior + 1
+        }
+
+        # Dependencies must point to an earlier record. This gives v1 an acyclic,
+        # append-only improvement order without a second mutable graph.
+        each dependency_id in record[7] {
+            when not task_record_text(dependency_id) { yield false }
+            when dependency_id == record[0] { yield false }
+            vary found_prior := false
+            vary search := 0
+            loop while search < index {
+                when ledger[1][search][0] == dependency_id {
+                    change found_prior := true
+                }
+                change search := search + 1
+            }
+            when not found_prior { yield false }
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft improvement_get(ledger, evidence_ledger, improvement_id) {
+    when not improvement_ledger_valid(ledger, evidence_ledger) { yield ["ERR", "invalid improvement ledger"] }
+    each record in ledger[1] {
+        when record[0] == improvement_id { yield ["OK", record] }
+    }
+    yield ["ERR", "improvement identifier not found", improvement_id]
+}
+
+craft improvement_append(ledger, evidence_ledger, record) {
+    when not improvement_ledger_valid(ledger, evidence_ledger) { yield ["ERR", "invalid improvement ledger"] }
+    when not improvement_record_valid(record, evidence_ledger) { yield ["ERR", "invalid improvement record"] }
+    when record[6] != "IDENTIFIED" { yield ["ERR", "new improvement must begin at IDENTIFIED"] }
+
+    make duplicate := improvement_get(ledger, evidence_ledger, record[0])
+    when duplicate[0] == "OK" { yield ["ERR", "duplicate improvement identifier", record[0]] }
+
+    each dependency_id in record[7] {
+        make dependency := improvement_get(ledger, evidence_ledger, dependency_id)
+        when dependency[0] != "OK" { yield ["ERR", "improvement dependency must already exist", dependency_id] }
+    }
+
+    yield ["OK", ["ivhs.improvement-ledger.v1", push(ledger[1], record)]]
+}
+
+craft improvement_transition_allowed(current, next) {
+    when current == "IDENTIFIED" { yield next == "SPECIFIED" or next == "REJECTED" }
+    when current == "SPECIFIED" { yield next == "IMPLEMENTED" or next == "REJECTED" }
+    when current == "IMPLEMENTED" { yield next == "TESTED" or next == "ROLLED_BACK" }
+    when current == "TESTED" { yield next == "VERIFIED" or next == "REJECTED" or next == "ROLLED_BACK" }
+    when current == "VERIFIED" { yield next == "ROLLED_BACK" }
+    yield false
+}
+
+craft improvement_replace_status(record, next_status) {
+    yield [record[0], record[1], record[2], record[3], record[4], record[5], next_status, record[7]]
+}
+
+craft improvement_transition(ledger, evidence_ledger, improvement_id, next_status) {
+    when not improvement_ledger_valid(ledger, evidence_ledger) { yield ["ERR", "invalid improvement ledger"] }
+    when not improvement_status_valid(next_status) { yield ["ERR", "unknown improvement status", next_status] }
+
+    vary found := false
+    vary updated := []
+    each record in ledger[1] {
+        when record[0] == improvement_id {
+            when not improvement_transition_allowed(record[6], next_status) {
+                yield ["ERR", "illegal improvement status transition", record[6], next_status]
+            }
+            change updated := push(updated, improvement_replace_status(record, next_status))
+            change found := true
+        } otherwise {
+            change updated := push(updated, record)
+        }
+    }
+
+    when not found { yield ["ERR", "improvement identifier not found", improvement_id] }
+    yield ["OK", ["ivhs.improvement-ledger.v1", updated]]
+}
+
+craft improvement_status_is_terminal(status) {
+    yield status == "VERIFIED" or status == "REJECTED" or status == "ROLLED_BACK"
+}
+
+craft improvement_all_terminal(ids, ledger, evidence_ledger) {
+    each improvement_id in ids {
+        make record := improvement_get(ledger, evidence_ledger, improvement_id)
+        when record[0] != "OK" { yield false }
+        when not improvement_status_is_terminal(record[1][6]) { yield false }
+    }
+    yield true
+}
+
+craft task_phase_valid(phase) {
+    yield phase == "INTENT" or phase == "CONTRACT" or phase == "EXECUTION" or phase == "OBSERVATION" or phase == "DIAGNOSIS" or phase == "IMPROVEMENT" or phase == "VERIFICATION" or phase == "INTEGRATION" or phase == "COMPLETE"
+}
+
+craft task_state_new(task_id) {
+    when not task_record_text(task_id) { yield ["ERR", "task identity is empty"] }
+    yield ["OK", ["ivhs.task-state.v1", task_id, "INTENT", nothing, [], [], nothing, [], false]]
+}
+
+craft task_state_valid(state) {
+    when size(state) != 9 { yield false }
+    when state[0] != "ivhs.task-state.v1" { yield false }
+    when not task_record_text(state[1]) or not task_phase_valid(state[2]) { yield false }
+    when size(state[4]) < 0 or size(state[5]) < 0 or size(state[7]) < 0 { yield false }
+    when state[8] != true and state[8] != false { yield false }
+    yield true
+}
+
+craft task_bind_route(state, route) {
+    when not task_state_valid(state) { yield ["ERR", "invalid task state"] }
+    when state[2] != "CONTRACT" { yield ["ERR", "route can only be bound during CONTRACT"] }
+    when size(route) != 4 or route[0] != "ivhs.route.v1" { yield ["ERR", "invalid route record"] }
+    when route[1] != state[1] { yield ["ERR", "route task identity mismatch"] }
+    yield ["OK", [state[0], state[1], state[2], route, state[4], state[5], state[6], state[7], state[8]]]
+}
+
+craft task_attach_evidence(state, evidence_id, evidence_ledger) {
+    when not task_state_valid(state) { yield ["ERR", "invalid task state"] }
+    when state[2] != "OBSERVATION" and state[2] != "DIAGNOSIS" and state[2] != "IMPROVEMENT" and state[2] != "VERIFICATION" and state[2] != "INTEGRATION" {
+        yield ["ERR", "evidence can only be attached after observation begins"]
+    }
+    make found := evidence_get(evidence_ledger, evidence_id)
+    when found[0] != "OK" { yield ["ERR", "task evidence reference does not exist", evidence_id] }
+    yield ["OK", [state[0], state[1], state[2], state[3], task_append_unique(state[4], evidence_id), state[5], state[6], state[7], state[8]]]
+}
+
+craft task_attach_improvement(state, improvement_id, improvement_ledger, evidence_ledger) {
+    when not task_state_valid(state) { yield ["ERR", "invalid task state"] }
+    when state[2] != "IMPROVEMENT" and state[2] != "VERIFICATION" and state[2] != "INTEGRATION" {
+        yield ["ERR", "improvements can only be attached during evolution stages"]
+    }
+    make found := improvement_get(improvement_ledger, evidence_ledger, improvement_id)
+    when found[0] != "OK" { yield ["ERR", "task improvement reference does not exist", improvement_id] }
+    yield ["OK", [state[0], state[1], state[2], state[3], state[4], task_append_unique(state[5], improvement_id), state[6], state[7], state[8]]]
+}
+
+craft task_mark_evolution_reviewed(state) {
+    when not task_state_valid(state) { yield ["ERR", "invalid task state"] }
+    when state[2] != "DIAGNOSIS" and state[2] != "IMPROVEMENT" { yield ["ERR", "evolution review belongs to DIAGNOSIS or IMPROVEMENT"] }
+    yield ["OK", [state[0], state[1], state[2], state[3], state[4], state[5], state[6], state[7], true]]
+}
+
+craft task_set_result(state, result_ref) {
+    when not task_state_valid(state) { yield ["ERR", "invalid task state"] }
+    when state[2] != "INTEGRATION" { yield ["ERR", "final result can only be bound during INTEGRATION"] }
+    when not task_record_text(result_ref) { yield ["ERR", "result reference is empty"] }
+    yield ["OK", [state[0], state[1], state[2], state[3], state[4], state[5], result_ref, state[7], state[8]]]
+}
+
+craft task_add_blocker(state, blocker) {
+    when not task_state_valid(state) { yield ["ERR", "invalid task state"] }
+    when state[2] == "COMPLETE" { yield ["ERR", "completed task cannot gain blockers"] }
+    when not task_record_text(blocker) { yield ["ERR", "blocker description is empty"] }
+    yield ["OK", [state[0], state[1], state[2], state[3], state[4], state[5], state[6], task_append_unique(state[7], blocker), state[8]]]
+}
+
+craft task_resolve_blocker(state, blocker) {
+    when not task_state_valid(state) { yield ["ERR", "invalid task state"] }
+    vary remaining := []
+    vary found := false
+    each current in state[7] {
+        when current == blocker {
+            change found := true
+        } otherwise {
+            change remaining := push(remaining, current)
+        }
+    }
+    when not found { yield ["ERR", "blocker not found", blocker] }
+    yield ["OK", [state[0], state[1], state[2], state[3], state[4], state[5], state[6], remaining, state[8]]]
+}
+
+craft task_next_phase(current) {
+    when current == "INTENT" { yield "CONTRACT" }
+    when current == "CONTRACT" { yield "EXECUTION" }
+    when current == "EXECUTION" { yield "OBSERVATION" }
+    when current == "OBSERVATION" { yield "DIAGNOSIS" }
+    when current == "DIAGNOSIS" { yield "IMPROVEMENT" }
+    when current == "IMPROVEMENT" { yield "VERIFICATION" }
+    when current == "VERIFICATION" { yield "INTEGRATION" }
+    when current == "INTEGRATION" { yield "COMPLETE" }
+    yield "INVALID"
+}
+
+craft task_advance(state, improvement_ledger, evidence_ledger) {
+    when not task_state_valid(state) { yield ["ERR", "invalid task state"] }
+    when not improvement_ledger_valid(improvement_ledger, evidence_ledger) { yield ["ERR", "invalid improvement/evidence ledgers"] }
+
+    make next_phase := task_next_phase(state[2])
+    when next_phase == "INVALID" { yield ["ERR", "task is already complete"] }
+
+    when state[2] == "CONTRACT" and state[3] == nothing { yield ["ERR", "CONTRACT requires a routed specialist plan"] }
+    when state[2] == "OBSERVATION" and size(state[4]) == 0 { yield ["ERR", "OBSERVATION requires at least one evidence record"] }
+    when state[2] == "IMPROVEMENT" and not state[8] { yield ["ERR", "IMPROVEMENT requires an explicit evolution review decision"] }
+    when state[2] == "VERIFICATION" and size(state[4]) == 0 { yield ["ERR", "VERIFICATION requires attached evidence"] }
+    when state[2] == "VERIFICATION" and not improvement_all_terminal(state[5], improvement_ledger, evidence_ledger) {
+        yield ["ERR", "all task improvements must be VERIFIED, REJECTED or ROLLED_BACK"]
+    }
+    when state[2] == "INTEGRATION" and not task_record_text(state[6]) { yield ["ERR", "INTEGRATION requires a result reference"] }
+    when state[2] == "INTEGRATION" and size(state[7]) != 0 { yield ["ERR", "open blockers prevent task completion", state[7]] }
+    when state[2] == "INTEGRATION" and size(state[4]) == 0 { yield ["ERR", "task completion requires evidence"] }
+    when state[2] == "INTEGRATION" and not state[8] { yield ["ERR", "task completion requires evolution review"] }
+
+    yield ["OK", [state[0], state[1], next_phase, state[3], state[4], state[5], state[6], state[7], state[8]]]
+}
+
+export evidence_ledger_empty
+export evidence_record_valid
+export evidence_ledger_valid
+export evidence_get
+export evidence_append
+export evidence_ids_valid
+export improvement_ledger_empty
+export improvement_record_valid
+export improvement_ledger_valid
+export improvement_get
+export improvement_append
+export improvement_transition
+export improvement_all_terminal
+export task_state_new
+export task_state_valid
+export task_bind_route
+export task_attach_evidence
+export task_attach_improvement
+export task_mark_evolution_reviewed
+export task_set_result
+export task_add_blocker
+export task_resolve_blocker
+export task_advance
