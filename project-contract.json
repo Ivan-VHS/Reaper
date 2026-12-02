@@ -211,6 +211,32 @@
         "examples/framework_registry.rpr",
         ".github/workflows/ci.yml"
       ]
+    },
+    {
+      "id": "compiler.system-intrinsics-backend.v1",
+      "status": "partial",
+      "summary": "Native C17 catalogue and resolver for 50 system/compiler intrinsics with stable identifiers, value/type arity, target, effect and capability checks, explicit lowering routes and status evidence; source-level binding, full native emission, memory adapters, coroutine/serializer runtimes and machine-code verification remain incomplete.",
+      "evidence": [
+        "include/reaper/intrinsics.h",
+        "src/intrinsics.c",
+        "tests/test_intrinsics.c",
+        "docs/SYSTEM_INTRINSICS_BACKEND_V1.md",
+        "CMakeLists.txt"
+      ]
+    },
+    {
+      "id": "backend.polyglot-toolchain-adapter.v1",
+      "status": "partial",
+      "summary": "Reaper-native backend foundation records the 55-technology adapter federation and binds it to lifetime, DABI64, target dispatch and host capability dependencies. Catalog and artifact manifest schemas are specified; external toolchain discovery, artifact admission, semantic import and execution remain disabled.",
+      "evidence": [
+        "backend/foundations.rpr",
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
+        "language/polyglot-toolchain-catalog.v1.json",
+        "schemas/polyglot-toolchain-catalog.v1.schema.json",
+        "schemas/polyglot-artifact-manifest.v1.schema.json",
+        "docs/POLYGLOT_ADAPTER_FEDERATION_V1.md",
+        "conformance/manifest.v1.json"
+      ]
     }
   ],
   "interfaces": [
@@ -275,6 +301,17 @@
         "frameworks/governance.rpr",
         "examples/framework_registry.rpr",
         "docs/GOVERNANCE_FRAMEWORKS_V1.md"
+      ]
+    },
+    {
+      "id": "reaper.system-intrinsics.v1",
+      "format": "Native C17 intrinsic catalogue and checked ReaperIntrinsicPlan",
+      "direction": "provides",
+      "status": "partial",
+      "evidence": [
+        "include/reaper/intrinsics.h",
+        "src/intrinsics.c",
+        "docs/SYSTEM_INTRINSICS_BACKEND_V1.md"
       ]
     }
   ],
@@ -349,6 +386,8 @@
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
     "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts.",
-    "Versioned governance-domain framework APIs built on explicit authority, provenance, result, source-span and effect/capability contracts."
+    "Versioned governance-domain framework APIs built on explicit authority, provenance, result, source-span and effect/capability contracts.",
+    "language.stream-processing.proposal.v1: Reaper Stream Processing v1 defines a proposed ten-stage source-level flow profile and a single typed graph; specified only, not part of Semantic Core v1.",
+    "Versioned system intrinsic catalogue with target/effect/capability validation and explicit lowering routes."
   ]
 }

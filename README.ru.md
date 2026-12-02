@@ -14,7 +14,7 @@ Reaper — язык системного программирования и л�
 - Исследуйте эталонное исполнение, bytecode VM и редакторские сценарии; нативный AOT пока реализован частично.
 - Связывайте инструменты через явные версионируемые контракты, а не скрытые побочные эффекты.
 
-[Возможности языка](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Studio и IDE](docs/REAPER_IDE.md)
+[Возможности языка](docs/FEATURES.md) · [Профиль потоковой обработки](docs/REAPER_STREAM_PROCESSING_V1.md) (предложение) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Архитектура](docs/ARCHITECTURE.md) · [Studio и IDE](docs/REAPER_IDE.md)
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
