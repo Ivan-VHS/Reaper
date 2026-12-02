@@ -36,8 +36,10 @@ jobs:
         run: python tools/validate_visual_canon.py reaper/ui_theme.py
       - name: Validate MOST Function Atlas — Stage 0.2
         run: python tools/validate_most_functions.py
-      - name: Validate framework portfolio JSON
-        run: python -m json.tool frameworks/portfolio.v1.json > /dev/null
+      - name: Validate framework portfolio JSON and schema
+        run: |
+          python -m json.tool frameworks/portfolio.v1.json > /dev/null
+          python -m json.tool schemas/framework-portfolio.v1.schema.json > /dev/null
       - name: Validate engineering evolution contract
         run: python tools/validate_engineering_evolution.py
       - name: Validate Psychoporter 666 constitution and profile
@@ -58,10 +60,14 @@ jobs:
         run: python -m reaper --check examples/aesthetica.rpr
       - name: Run example
         run: python -m reaper examples/flow.rpr
-      - name: Run AESTHETICA acceptance example
-        run: python -m reaper examples/aesthetica.rpr
-      - name: Run AESTHETICA acceptance example
-        run: python -m reaper examples/aesthetica.rpr
+      - name: Validate ДОМ Foundation Reaper program
+        run: python -m reaper --check examples/dom_foundation_smoke.rpr
+      - name: Run ДОМ Foundation Reaper program
+        run: python -m reaper examples/dom_foundation_smoke.rpr
+      - name: Validate ten-framework portfolio Reaper program
+        run: python -m reaper --check examples/frameworks_portfolio_smoke.rpr
+      - name: Run ten-framework portfolio Reaper program
+        run: python -m reaper examples/frameworks_portfolio_smoke.rpr
       - name: Run end-to-end read-only device audit example
         run: |
           python -m reaper examples/device_audit.rpr

@@ -21,6 +21,8 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [ДОМ Foundation implementation](DOM_FOUNDATION_IMPLEMENTATION.md)
 - [Framework portfolio and 50,000-LOC expansion](FRAMEWORK_PORTFOLIO_EXPANSION.md)
 - [Machine-readable framework portfolio](../frameworks/portfolio.v1.json)
+- [Framework portfolio JSON Schema](../schemas/framework-portfolio.v1.schema.json)
+- [Ten-module Reaper smoke program](../examples/frameworks_portfolio_smoke.rpr)
 - [Psychoporter 666 function categories](FUNCTION_CATEGORIES_666.md)
 - [Architecture](ARCHITECTURE.md)
 - [Foundational frameworks v1](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Scaffold, Platform, Environment, Infrastructure and Architecture contracts.
@@ -38,10 +40,11 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Mora archive contracts](MORA_ARCHIVE_CONTRACTS.md) — executable `.rpr` validators, record layouts, provenance rules and offline regression fixture.
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
 
-## Topic hubs
+## Framework discovery
 
-- [RForge framework collection](../frameworks/rforge/README.md) — twenty Reaper source modules, API contracts and maturity boundaries.
-- [RForge framework catalogue](../examples/rforge/frameworks.v1.json) — machine-readable framework inventory.
+Start with [frameworks/README.md](../frameworks/README.md) for the short module index. The portfolio JSON is the single machine-readable inventory for ДОМ, standalone modules, Federation namespaces, language/runtime subsystems and adjacent integration surfaces. Open and draft PRs remain labelled as such.
+
+## Browse by topic
 
 - [Language and toolchain](clusters/language-toolchain.md)
 - [Psychoporter 666 function categories](FUNCTION_CATEGORIES_666.md)
