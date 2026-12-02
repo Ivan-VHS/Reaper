@@ -2,191 +2,128 @@
 #undef NDEBUG
 #endif
 #include "reaper/dabi64.h"
-
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-typedef struct {
-    uint8_t console[2048];
-    uint64_t console_length;
-    uint8_t file[512];
-    uint64_t file_length;
-    uint64_t file_position;
-    int file_open;
-} HostState;
+static size_t release_count = 0u;
 
-static int32_t host_write(void *context, int64_t fd, const uint8_t *buffer,
-                          uint64_t length, uint64_t *written) {
-    HostState *state = (HostState *)context;
-    uint8_t *target = NULL;
-    uint64_t *used = NULL;
-    uint64_t capacity = 0u;
-    if (fd == 1) {
-        target = state->console;
-        used = &state->console_length;
-        capacity = sizeof state->console;
-    } else if (fd == 42 && state->file_open) {
-        target = state->file;
-        used = &state->file_length;
-        capacity = sizeof state->file;
-    } else {
-        return -1;
-    }
-    uint64_t chunk = length > 3u ? 3u : length;
-    if (chunk > capacity - *used) return -1;
-    if (chunk != 0u) memcpy(target + (size_t)*used, buffer, (size_t)chunk);
-    *used += chunk;
-    *written = chunk;
-    return 0;
+static void *host_allocate(void *context, uint64_t size, uint64_t alignment) {
+    (void)context;
+    (void)alignment;
+    return malloc((size_t)size);
 }
 
-static int32_t host_read(void *context, int64_t fd, uint8_t *buffer,
-                         uint64_t capacity, uint64_t *read_count) {
-    HostState *state = (HostState *)context;
-    if (fd != 42 || !state->file_open) return -1;
-    uint64_t remaining = state->file_length - state->file_position;
-    uint64_t count = remaining < capacity ? remaining : capacity;
-    if (count != 0u)
-        memcpy(buffer, state->file + (size_t)state->file_position, (size_t)count);
-    state->file_position += count;
-    *read_count = count;
-    return 0;
+static void host_release(void *context, void *allocation) {
+    (void)context;
+    if (allocation != NULL) ++release_count;
+    free(allocation);
 }
 
-static int32_t host_open(void *context, const uint8_t *path,
-                         uint64_t path_length, uint32_t mode, int64_t *fd_out) {
-    HostState *state = (HostState *)context;
-    if (path_length != 8u || memcmp(path, "file.txt", 8u) != 0) return -1;
-    state->file_open = 1;
-    state->file_position = 0u;
-    if (mode == REAPER_DABI_OPEN_WRITE) state->file_length = 0u;
-    *fd_out = 42;
-    return 0;
+static void host_log(void *context, uint32_t level, const char *message, uint64_t length) {
+    (void)context; (void)level; (void)message; (void)length;
 }
 
-static int32_t host_close(void *context, int64_t fd) {
-    HostState *state = (HostState *)context;
-    if (fd != 42 || !state->file_open) return -1;
-    state->file_open = 0;
-    return 0;
+static ReaperDabi64Status sum_i64(
+    const ReaperDabi64HostV1 *host,
+    const ReaperDabi64Value *arguments,
+    uint64_t argument_count,
+    ReaperDabi64Value *result
+) {
+    (void)host;
+    if (argument_count != 2u) return REAPER_DABI64_ARITY_ERROR;
+    if (arguments[0].kind != REAPER_DABI64_VALUE_I64 ||
+        arguments[1].kind != REAPER_DABI64_VALUE_I64)
+        return REAPER_DABI64_INVALID_VALUE;
+    int64_t left = 0, right = 0;
+    memcpy(&left, &arguments[0].payload, sizeof left);
+    memcpy(&right, &arguments[1].payload, sizeof right);
+    int64_t sum = left + right;
+    result->kind = REAPER_DABI64_VALUE_I64;
+    memcpy(&result->payload, &sum, sizeof sum);
+    return REAPER_DABI64_OK;
 }
 
-static ReaperDabiValue make_string(ReaperDabiRuntime *runtime, const char *text) {
-    ReaperDabiValue value = reaper_dabi_unit();
-    assert(reaper_dabi_string_new(runtime, (const uint8_t *)text,
-                                  (uint64_t)strlen(text), &value) == REAPER_DABI_OK);
-    return value;
+static const ReaperDabi64ModuleV1 sample_module = {
+    REAPER_DABI64_ABI_VERSION, sizeof(ReaperDabi64ModuleV1),
+    "sample.sum", 0u, 0u, NULL, sum_i64, NULL
+};
+
+static void test_version_and_layout(void) {
+    assert(sizeof(ReaperDabi64Value) == 24u);
+    assert(reaper_dabi64_abi_version() == REAPER_DABI64_ABI_VERSION);
+    assert(reaper_dabi64_validate_module(&sample_module) == REAPER_DABI64_OK);
+    ReaperDabi64ModuleV1 wrong = sample_module;
+    wrong.abi_version = 9u;
+    assert(reaper_dabi64_validate_module(&wrong) == REAPER_DABI64_ABI_MISMATCH);
 }
 
-static void test_values_and_collections(ReaperDabiRuntime *runtime) {
-    ReaperDabiValue first = make_string(runtime, "duck");
-    ReaperDabiValue second = make_string(runtime, "OS");
-    ReaperDabiValue joined = reaper_dabi_unit();
-    assert(reaper_dabi_string_concat(runtime, &first, &second, &joined) == REAPER_DABI_OK);
-    const uint8_t *bytes = NULL;
-    uint64_t length = 0u;
-    assert(reaper_dabi_string_view(&joined, &bytes, &length) == REAPER_DABI_OK);
-    assert(length == 6u && memcmp(bytes, "duckOS", 6u) == 0);
-
-    ReaperDabiValue array = reaper_dabi_unit();
-    assert(reaper_dabi_array_new(runtime, &array) == REAPER_DABI_OK);
-    ReaperDabiValue number = reaper_dabi_i64(64);
-    assert(reaper_dabi_array_push(runtime, &array, &first) == REAPER_DABI_OK);
-    assert(reaper_dabi_array_push(runtime, &array, &number) == REAPER_DABI_OK);
-    assert(reaper_dabi_array_push(runtime, &array, &array) == REAPER_DABI_RANGE_ERROR);
-    uint64_t count = 0u;
-    assert(reaper_dabi_array_length(&array, &count) == REAPER_DABI_OK && count == 2u);
-
-    ReaperDabiValue iterator = reaper_dabi_unit();
-    assert(reaper_dabi_iter_begin(runtime, &array, &iterator) == REAPER_DABI_OK);
-    reaper_dabi_value_drop(runtime, &array);
-    int has_value = 0;
-    ReaperDabiValue item = reaper_dabi_unit();
-    assert(reaper_dabi_iter_next(runtime, &iterator, &has_value, &item) == REAPER_DABI_OK);
-    assert(has_value == 1 && item.tag == REAPER_DABI_TAG_STRING);
-    reaper_dabi_value_drop(runtime, &item);
-    assert(reaper_dabi_iter_next(runtime, &iterator, &has_value, &item) == REAPER_DABI_OK);
-    assert(has_value == 1 && item.tag == REAPER_DABI_TAG_I64 && item.payload.i64 == 64);
-    assert(reaper_dabi_iter_next(runtime, &iterator, &has_value, &item) == REAPER_DABI_OK);
-    assert(has_value == 0 && item.tag == REAPER_DABI_TAG_UNIT);
-    reaper_dabi_value_drop(runtime, &iterator);
-
-    ReaperDabiValue parent = reaper_dabi_unit();
-    ReaperDabiValue child = reaper_dabi_unit();
-    ReaperDabiValue parent_iterator = reaper_dabi_unit();
-    assert(reaper_dabi_array_new(runtime, &parent) == REAPER_DABI_OK);
-    assert(reaper_dabi_array_new(runtime, &child) == REAPER_DABI_OK);
-    assert(reaper_dabi_array_push(runtime, &parent, &child) == REAPER_DABI_OK);
-    assert(reaper_dabi_iter_begin(runtime, &parent, &parent_iterator) == REAPER_DABI_OK);
-    assert(reaper_dabi_array_push(runtime, &child, &parent_iterator) == REAPER_DABI_RANGE_ERROR);
-    reaper_dabi_value_drop(runtime, &parent_iterator);
-    reaper_dabi_value_drop(runtime, &parent);
-    reaper_dabi_value_drop(runtime, &child);
-
-    reaper_dabi_value_drop(runtime, &first);
-    reaper_dabi_value_drop(runtime, &second);
-    reaper_dabi_value_drop(runtime, &joined);
+static void test_call_contract(void) {
+    const ReaperDabi64HostV1 host = {
+        REAPER_DABI64_ABI_VERSION, sizeof(ReaperDabi64HostV1),
+        NULL, host_allocate, host_release, host_log
+    };
+    ReaperDabi64Value arguments[2] = {
+        {REAPER_DABI64_VALUE_I64, 0u, 19u, 0u},
+        {REAPER_DABI64_VALUE_I64, 0u, 23u, 0u}
+    };
+    ReaperDabi64Value result = {0};
+    assert(reaper_dabi64_validate_host(&host) == REAPER_DABI64_OK);
+    assert(reaper_dabi64_invoke(&host, &sample_module, arguments, 2u, &result) == REAPER_DABI64_OK);
+    assert(result.kind == REAPER_DABI64_VALUE_I64 && result.payload == 42u);
+    assert(reaper_dabi64_invoke(&host, &sample_module, arguments, 1u, &result) == REAPER_DABI64_ARITY_ERROR);
+    const ReaperDabi64HostV1 wrong_host = {
+        2u, sizeof(ReaperDabi64HostV1), NULL, host_allocate, host_release, host_log
+    };
+    assert(reaper_dabi64_invoke(&wrong_host, &sample_module, arguments, 2u, &result) == REAPER_DABI64_ABI_MISMATCH);
 }
 
-static void test_frame_cleanup(ReaperDabiRuntime *runtime) {
-    ReaperDabiFrame frame;
-    uint64_t slot = REAPER_DABI64_NO_SLOT;
-    ReaperDabiValue string = make_string(runtime, "owned");
-    assert(reaper_dabi_frame_init(&frame, runtime) == REAPER_DABI_OK);
-    assert(reaper_dabi_frame_hold(&frame, &string, &slot) == REAPER_DABI_OK);
-    assert(slot == 0u);
-    reaper_dabi_value_drop(runtime, &string);
-    assert(reaper_dabi_frame_release(&frame, slot) == REAPER_DABI_OK);
-    reaper_dabi_frame_destroy(&frame);
+static void test_owned_value_release(void) {
+    const ReaperDabi64HostV1 host = {
+        REAPER_DABI64_ABI_VERSION, sizeof(ReaperDabi64HostV1),
+        NULL, host_allocate, host_release, host_log
+    };
+    char *memory = (char *)host_allocate(NULL, 8u, 8u);
+    assert(memory != NULL);
+    ReaperDabi64Value value = {
+        REAPER_DABI64_VALUE_UTF8, REAPER_DABI64_VALUE_OWNED,
+        (uint64_t)(uintptr_t)memory, 7u
+    };
+    reaper_dabi64_value_release(&host, &value);
+    assert(release_count == 1u);
+    assert(value.kind == REAPER_DABI64_VALUE_UNIT && value.payload == 0u);
 }
 
-static void test_dispatch_emit_and_io(ReaperDabiRuntime *runtime, HostState *state) {
-    ReaperDabiValue text = make_string(runtime, "hello");
-    ReaperDabiValue fd = reaper_dabi_unit();
-    uint64_t written = 0u;
-    ReaperDabiValue wrong_path = reaper_dabi_i64(7);
-    assert(reaper_dabi_open(runtime, &wrong_path, REAPER_DABI_OPEN_READ, &fd) == REAPER_DABI_TYPE_ERROR);
-    ReaperDabiValue path = make_string(runtime, "file.txt");
-    assert(reaper_dabi_open(runtime, &path, REAPER_DABI_OPEN_WRITE, &fd) == REAPER_DABI_OK);
-    assert(reaper_dabi_file_write(runtime, &fd, &text, &written) == REAPER_DABI_OK);
-    assert(written == 5u);
-    assert(reaper_dabi_close(runtime, &fd) == REAPER_DABI_OK);
-    assert(reaper_dabi_open(runtime, &path, REAPER_DABI_OPEN_READ, &fd) == REAPER_DABI_OK);
-    uint8_t read_buffer[16] = {0};
-    uint64_t read_count = 0u;
-    assert(reaper_dabi_read(runtime, &fd, read_buffer, sizeof read_buffer,
-                            &read_count) == REAPER_DABI_OK);
-    assert(read_count == 5u && memcmp(read_buffer, "hello", 5u) == 0);
-    assert(reaper_dabi_close(runtime, &fd) == REAPER_DABI_OK);
+static void test_rejects_invalid_values(void) {
+    ReaperDabi64Value value = {REAPER_DABI64_VALUE_BOOL, 0u, 2u, 0u};
+    assert(reaper_dabi64_validate_value(&value) == REAPER_DABI64_INVALID_VALUE);
+    value.kind = REAPER_DABI64_VALUE_UTF8;
+    value.payload = 0u;
+    value.length = 4u;
+    assert(reaper_dabi64_validate_value(&value) == REAPER_DABI64_INVALID_VALUE);
 
-    ReaperDabiValue args[1] = {text};
-    ReaperDabiValue result = reaper_dabi_unit();
-    uint64_t table_count = 0u;
-    assert(reaper_dabi_call_table(&table_count) != NULL && table_count >= 9u);
-    assert(reaper_dabi_dispatch(runtime, REAPER_DABI_CALL_EMIT, args, 1u,
-                                &result, NULL) == REAPER_DABI_OK);
-    assert(state->console_length == 6u);
-    assert(memcmp(state->console, "hello\n", 6u) == 0);
-    reaper_dabi_value_drop(runtime, &text);
-    reaper_dabi_value_drop(runtime, &path);
+    static const uint8_t valid_text[] = {0x52u, 0xd0u, 0xb5u, 0xd0u, 0xb0u, 0xd0u, 0xb5u};
+    value.payload = (uint64_t)(uintptr_t)valid_text;
+    value.length = sizeof valid_text;
+    assert(reaper_dabi64_validate_value(&value) == REAPER_DABI64_OK);
+
+    static const uint8_t overlong_utf8[] = {0xc0u, 0xafu};
+    value.payload = (uint64_t)(uintptr_t)overlong_utf8;
+    value.length = sizeof overlong_utf8;
+    assert(reaper_dabi64_validate_value(&value) == REAPER_DABI64_INVALID_VALUE);
+
+    static const uint8_t surrogate_utf8[] = {0xedu, 0xa0u, 0x80u};
+    value.payload = (uint64_t)(uintptr_t)surrogate_utf8;
+    value.length = sizeof surrogate_utf8;
+    assert(reaper_dabi64_validate_value(&value) == REAPER_DABI64_INVALID_VALUE);
 }
 
 int main(void) {
-    assert(reaper_dabi64_layout_is_valid());
-    HostState state = {0};
-    ReaperDabiHostV1 host = {
-        REAPER_DABI64_VERSION, (uint32_t)sizeof(ReaperDabiHostV1), &state,
-        host_write, host_read, host_open, host_close
-    };
-    ReaperDabiRuntime runtime;
-    assert(reaper_dabi_runtime_init(&runtime, &host, NULL) == REAPER_DABI_OK);
-
-    test_values_and_collections(&runtime);
-    test_frame_cleanup(&runtime);
-    test_dispatch_emit_and_io(&runtime, &state);
-    assert(runtime.live_objects == 0u);
-    assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_OK);
-    puts("DABI64 v1 runtime tests passed");
+    test_version_and_layout();
+    test_call_contract();
+    test_owned_value_release();
+    test_rejects_invalid_values();
+    puts("DABI64 ABI tests passed");
     return 0;
 }

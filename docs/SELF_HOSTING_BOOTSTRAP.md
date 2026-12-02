@@ -93,6 +93,10 @@ This is still a stage-local AST, not the canonical Python `Node` contract. It do
 - Extend the Reaper-written frontend with declarations, function definitions, blocks, conditionals, iteration and loop statements.
 - Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
 - Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
-- Introduce typed semantic analysis, immutable bindings by default and explicit effects before expanding machine-code lowering.
-- Extend the IR and add a DuckOS-specific target/runtime contract without silently inheriting the host ABI.
-- Move the CLI, diagnostics and compiler pipeline into Reaper in dependency order.
+- Move the CLI, diagnostics, semantic analysis and compiler pipeline into Reaper in dependency order.
+
+## Stage 2 — Reaper-written typed scalar IR (bootstrap slice)
+
+selfhost/typed_ir.rpr builds a deterministic three-instruction i64 addition program, checks stable IDs, operand dominance and supported operation/type tags, and evaluates that tiny program. tests/test_self_hosting.py runs the Reaper source on both the reference interpreter and bytecode VM and checks rejection of a forward SSA reference.
+
+This is a verified self-hosted language component, not a self-hosting compiler: lexer/parser and the rest of the compiler pipeline are still hosted by Python/C. The compiler reaches the self-hosting milestone only when Reaper source can rebuild its own frontend and compiler stages reproducibly from a clean bootstrap.

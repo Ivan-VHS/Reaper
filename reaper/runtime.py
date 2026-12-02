@@ -410,24 +410,21 @@ class Interpreter:
                 )
             return self.memory.track([self._evaluate(item, environment) for item in children])
         if node.kind == "map":
-            if len(children) // 2 > self.max_collection_items:
-                raise self._error(node.token, f"collection item limit ({self.max_collection_items}) exceeded")
+            item_count = len(children) // 2
+            if item_count > self.max_collection_items:
+                raise self._error(
+                    node.token,
+                    f"collection item limit ({self.max_collection_items}) exceeded",
+                )
             result: dict[Any, Any] = {}
-            for index in range(0, len(children), 2):
-                key = self._evaluate(children[index], environment)
-                value = self._evaluate(children[index + 1], environment)
+            for offset in range(0, len(children), 2):
+                key = self._evaluate(children[offset], environment)
+                value = self._evaluate(children[offset + 1], environment)
                 try:
                     result[key] = value
                 except TypeError as error:
-                    raise self._error(node.token, "map keys must be hashable values") from error
+                    raise self._error(node.token, f"dictionary key is not hashable: {error}") from error
             return self.memory.track(result)
-        if node.kind == "member":
-            target = self._evaluate(children[0], environment)
-            if not isinstance(target, dict):
-                raise self._error(node.token, "field access requires a map value")
-            if node.value not in target:
-                raise self._error(node.token, f"map has no field '{node.value}'")
-            return target[node.value]
         if node.kind == "index":
             collection = self._evaluate(children[0], environment)
             index = self._evaluate(children[1], environment)

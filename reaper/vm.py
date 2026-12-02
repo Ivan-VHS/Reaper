@@ -16,8 +16,7 @@ _OPCODES = {
         "CONST", "LOAD", "DEFINE", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
         "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT",
-        "ATTEMPT", "THROW",
+        "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "BUILD_MAP",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -207,23 +206,13 @@ class VirtualMachine:
                 stack.append(self.interpreter.memory.track(list(values)))
             elif name == "BUILD_MAP":
                 count = instruction.argument
-                values = stack[-(count * 2):] if count else []
+                flattened = stack[-count * 2:] if count else []
                 if count:
-                    del stack[-(count * 2):]
+                    del stack[-count * 2:]
                 result = {}
-                try:
-                    for index in range(0, len(values), 2):
-                        result[values[index]] = values[index + 1]
-                except TypeError as error:
-                    raise self.interpreter._error(token, "map keys must be hashable values") from error
+                for index in range(0, len(flattened), 2):
+                    result[flattened[index]] = flattened[index + 1]
                 stack.append(self.interpreter.memory.track(result))
-            elif name == "GET_MEMBER":
-                target = stack.pop()
-                if not isinstance(target, dict):
-                    raise self.interpreter._error(token, "field access requires a map value")
-                if instruction.argument not in target:
-                    raise self.interpreter._error(token, f"map has no field '{instruction.argument}'")
-                stack.append(target[instruction.argument])
             elif name == "INDEX":
                 index = stack.pop()
                 collection = stack.pop()

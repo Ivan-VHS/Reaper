@@ -1,228 +1,131 @@
 #ifndef REAPER_DABI64_H
 #define REAPER_DABI64_H
-
 #include <stddef.h>
 #include <stdint.h>
-
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#define REAPER_DABI64_VERSION 1u
-#define REAPER_DABI64_MAX_NESTING 256u
-#define REAPER_DABI64_NO_SLOT UINT64_MAX
+#define REAPER_DABI64_ABI_VERSION 1u
+#define REAPER_DABI64_MAX_ARGUMENTS 4096u
+#define REAPER_DABI64_MAX_VALUE_BYTES (1024u * 1024u)
+#define REAPER_DABI64_MAX_ARRAY_ITEMS 100000u
+#if defined(_WIN32) && defined(REAPER_DABI64_BUILD)
+#define REAPER_DABI64_EXPORT __declspec(dllexport)
+#elif defined(_WIN32)
+#define REAPER_DABI64_EXPORT __declspec(dllimport)
+#elif defined(__GNUC__) || defined(__clang__)
+#define REAPER_DABI64_EXPORT __attribute__((visibility("default")))
+#else
+#define REAPER_DABI64_EXPORT
+#endif
+#if defined(_WIN32) && !defined(_WIN64)
+#error "DABI64 requires a 64-bit target"
+#endif
 
 typedef enum {
-    REAPER_DABI_OK = 0,
-    REAPER_DABI_INVALID_ARGUMENT = 1,
-    REAPER_DABI_ABI_MISMATCH = 2,
-    REAPER_DABI_TYPE_ERROR = 3,
-    REAPER_DABI_RANGE_ERROR = 4,
-    REAPER_DABI_OUT_OF_MEMORY = 5,
-    REAPER_DABI_IO_ERROR = 6,
-    REAPER_DABI_UNSUPPORTED = 7,
-    REAPER_DABI_CLOSED = 8
-} ReaperDabiStatus;
+    REAPER_DABI64_OK = 0,
+    REAPER_DABI64_INVALID_ARGUMENT = 1,
+    REAPER_DABI64_ABI_MISMATCH = 2,
+    REAPER_DABI64_INVALID_VALUE = 3,
+    REAPER_DABI64_ARITY_ERROR = 4,
+    REAPER_DABI64_EXECUTION_ERROR = 5,
+    REAPER_DABI64_OUT_OF_MEMORY = 6
+} ReaperDabi64Status;
 
 typedef enum {
-    REAPER_DABI_TAG_UNIT = 0,
-    REAPER_DABI_TAG_BOOL = 1,
-    REAPER_DABI_TAG_I64 = 2,
-    REAPER_DABI_TAG_F64 = 3,
-    REAPER_DABI_TAG_STRING = 4,
-    REAPER_DABI_TAG_ARRAY = 5,
-    REAPER_DABI_TAG_FD = 6,
-    REAPER_DABI_TAG_ITERATOR = 7
-} ReaperDabiTag;
+    REAPER_DABI64_VALUE_UNIT = 0,
+    REAPER_DABI64_VALUE_I64 = 1,
+    REAPER_DABI64_VALUE_BOOL = 2,
+    REAPER_DABI64_VALUE_UTF8 = 3,
+    REAPER_DABI64_VALUE_BYTES = 4,
+    REAPER_DABI64_VALUE_ARRAY_I64 = 5,
+    REAPER_DABI64_VALUE_HANDLE = 6
+} ReaperDabi64ValueKind;
 
-typedef union {
-    int64_t i64;
-    double f64;
-    uint64_t bits;
-    void *object;
-} ReaperDabiPayload;
+typedef enum {
+    REAPER_DABI64_VALUE_BORROWED = 0u,
+    REAPER_DABI64_VALUE_OWNED = 1u,
+    REAPER_DABI64_VALUE_IMMUTABLE = 2u
+} ReaperDabi64ValueFlags;
 
+typedef enum {
+    REAPER_DABI64_LOG_DEBUG = 0,
+    REAPER_DABI64_LOG_INFO = 1,
+    REAPER_DABI64_LOG_WARNING = 2,
+    REAPER_DABI64_LOG_ERROR = 3
+} ReaperDabi64LogLevel;
+
+/*
+ * Stable 24-byte value layout. I64 stores two's-complement bits in payload;
+ * BOOL stores exactly 0 or 1. UTF8/BYTES use payload as a byte pointer and
+ * length in bytes. ARRAY_I64 uses length in elements. HANDLE is opaque.
+ * Pointer-bearing values are valid for the call duration unless marked owned.
+ */
 typedef struct {
-    uint32_t tag;
+    uint32_t kind;
     uint32_t flags;
-    ReaperDabiPayload payload;
-} ReaperDabiValue;
+    uint64_t payload;
+    uint64_t length;
+} ReaperDabi64Value;
 
-typedef void *(*ReaperDabiAllocFn)(void *context, uint64_t size);
-typedef void (*ReaperDabiFreeFn)(void *context, void *pointer);
+typedef struct ReaperDabi64HostV1 ReaperDabi64HostV1;
+typedef struct ReaperDabi64ModuleV1 ReaperDabi64ModuleV1;
 
-typedef struct {
-    void *context;
-    ReaperDabiAllocFn alloc;
-    ReaperDabiFreeFn free;
-} ReaperDabiAllocator;
+typedef void *(*ReaperDabi64AllocateFn)(void *context, uint64_t size, uint64_t alignment);
+typedef void (*ReaperDabi64ReleaseFn)(void *context, void *allocation);
+typedef void (*ReaperDabi64LogFn)(void *context, uint32_t level, const char *message, uint64_t length);
 
-typedef int32_t (*ReaperDabiWriteFn)(void *context, int64_t fd,
-                                     const uint8_t *buffer, uint64_t length,
-                                     uint64_t *written);
-typedef int32_t (*ReaperDabiReadFn)(void *context, int64_t fd,
-                                    uint8_t *buffer, uint64_t capacity,
-                                    uint64_t *read_count);
-typedef int32_t (*ReaperDabiOpenFn)(void *context, const uint8_t *path,
-                                    uint64_t path_length, uint32_t mode,
-                                    int64_t *fd_out);
-typedef int32_t (*ReaperDabiCloseFn)(void *context, int64_t fd);
-
-typedef struct {
+struct ReaperDabi64HostV1 {
     uint32_t abi_version;
     uint32_t struct_size;
     void *context;
-    ReaperDabiWriteFn write;
-    ReaperDabiReadFn read;
-    ReaperDabiOpenFn open;
-    ReaperDabiCloseFn close;
-} ReaperDabiHostV1;
+    ReaperDabi64AllocateFn allocate;
+    ReaperDabi64ReleaseFn release;
+    ReaperDabi64LogFn log;
+};
 
-typedef struct {
-    ReaperDabiHostV1 host;
-    ReaperDabiAllocator allocator;
-    int64_t stdout_fd;
-    uint64_t live_objects;
-    uint32_t initialized;
-    uint32_t reserved;
-} ReaperDabiRuntime;
+typedef ReaperDabi64Status (*ReaperDabi64InvokeFn)(
+    const ReaperDabi64HostV1 *host,
+    const ReaperDabi64Value *arguments,
+    uint64_t argument_count,
+    ReaperDabi64Value *result
+);
+typedef void (*ReaperDabi64DestroyFn)(const ReaperDabi64HostV1 *host, void *module_state);
 
-typedef struct {
-    ReaperDabiRuntime *runtime;
-    ReaperDabiValue *values;
-    uint64_t count;
-    uint64_t capacity;
-} ReaperDabiFrame;
-
-typedef enum {
-    REAPER_DABI_OPEN_READ = 0,
-    REAPER_DABI_OPEN_WRITE = 1,
-    REAPER_DABI_OPEN_APPEND = 2
-} ReaperDabiOpenMode;
-
-typedef enum {
-    REAPER_DABI_CALL_EMIT = 0x0001,
-    REAPER_DABI_CALL_STRING_CONCAT = 0x0101,
-    REAPER_DABI_CALL_STRING_LENGTH = 0x0102,
-    REAPER_DABI_CALL_ARRAY_NEW = 0x0201,
-    REAPER_DABI_CALL_ARRAY_PUSH = 0x0202,
-    REAPER_DABI_CALL_ARRAY_GET = 0x0203,
-    REAPER_DABI_CALL_ARRAY_LENGTH = 0x0204,
-    REAPER_DABI_CALL_ITER_BEGIN = 0x0301,
-    REAPER_DABI_CALL_ITER_NEXT = 0x0302
-} ReaperDabiCallId;
-
-typedef struct {
-    uint32_t id;
-    uint16_t min_arity;
-    uint16_t max_arity;
+struct ReaperDabi64ModuleV1 {
+    uint32_t abi_version;
+    uint32_t struct_size;
     const char *name;
-} ReaperDabiCallDescriptor;
+    uint32_t flags;
+    uint32_t reserved;
+    void *module_state;
+    ReaperDabi64InvokeFn invoke;
+    ReaperDabi64DestroyFn destroy;
+};
 
-/* The public value layout is fixed at 16 bytes on a 64-bit target. */
-int reaper_dabi64_layout_is_valid(void);
-
-ReaperDabiStatus reaper_dabi_runtime_init(
-    ReaperDabiRuntime *runtime,
-    const ReaperDabiHostV1 *host,
-    const ReaperDabiAllocator *allocator
+/* Every DABI64 module exports this one versioned descriptor entry point. */
+REAPER_DABI64_EXPORT const ReaperDabi64ModuleV1 *reaper_dabi64_module_v1(void);
+REAPER_DABI64_EXPORT uint32_t reaper_dabi64_abi_version(void);
+REAPER_DABI64_EXPORT ReaperDabi64Status reaper_dabi64_validate_host(const ReaperDabi64HostV1 *host);
+REAPER_DABI64_EXPORT ReaperDabi64Status reaper_dabi64_validate_module(const ReaperDabi64ModuleV1 *module);
+REAPER_DABI64_EXPORT ReaperDabi64Status reaper_dabi64_validate_value(const ReaperDabi64Value *value);
+REAPER_DABI64_EXPORT ReaperDabi64Status reaper_dabi64_invoke(
+    const ReaperDabi64HostV1 *host, const ReaperDabi64ModuleV1 *module,
+    const ReaperDabi64Value *arguments, uint64_t argument_count,
+    ReaperDabi64Value *result
 );
-ReaperDabiStatus reaper_dabi_runtime_destroy(ReaperDabiRuntime *runtime);
-
-ReaperDabiValue reaper_dabi_unit(void);
-ReaperDabiValue reaper_dabi_bool(int value);
-ReaperDabiValue reaper_dabi_i64(int64_t value);
-ReaperDabiValue reaper_dabi_f64(double value);
-ReaperDabiValue reaper_dabi_fd(int64_t fd);
-ReaperDabiStatus reaper_dabi_string_new(
-    ReaperDabiRuntime *runtime, const uint8_t *bytes, uint64_t length,
-    ReaperDabiValue *out
-);
-ReaperDabiStatus reaper_dabi_array_new(
-    ReaperDabiRuntime *runtime, ReaperDabiValue *out
-);
-ReaperDabiStatus reaper_dabi_value_copy(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *source,
-    ReaperDabiValue *out
-);
-void reaper_dabi_value_drop(ReaperDabiRuntime *runtime, ReaperDabiValue *value);
-
-ReaperDabiStatus reaper_dabi_string_view(
-    const ReaperDabiValue *value, const uint8_t **bytes, uint64_t *length
-);
-ReaperDabiStatus reaper_dabi_string_concat(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *left,
-    const ReaperDabiValue *right, ReaperDabiValue *out
-);
-ReaperDabiStatus reaper_dabi_array_length(
-    const ReaperDabiValue *array, uint64_t *length
-);
-ReaperDabiStatus reaper_dabi_array_push(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *array,
-    const ReaperDabiValue *value
-);
-ReaperDabiStatus reaper_dabi_array_get(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *array,
-    uint64_t index, ReaperDabiValue *out
+REAPER_DABI64_EXPORT void reaper_dabi64_value_release(
+    const ReaperDabi64HostV1 *host, ReaperDabi64Value *value
 );
 
-/* An iterator retains its source array. Each yielded value is an owned copy. */
-ReaperDabiStatus reaper_dabi_iter_begin(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *array,
-    ReaperDabiValue *out
-);
-ReaperDabiStatus reaper_dabi_iter_next(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *iterator,
-    int *has_value, ReaperDabiValue *value_out
-);
-
-/* Code generation places owned temporaries in a frame and drops it on every exit. */
-ReaperDabiStatus reaper_dabi_frame_init(
-    ReaperDabiFrame *frame, ReaperDabiRuntime *runtime
-);
-ReaperDabiStatus reaper_dabi_frame_hold(
-    ReaperDabiFrame *frame, const ReaperDabiValue *value, uint64_t *slot_out
-);
-ReaperDabiStatus reaper_dabi_frame_release(ReaperDabiFrame *frame, uint64_t slot);
-ReaperDabiStatus reaper_dabi_frame_set(ReaperDabiFrame *frame, uint64_t slot,
-                                     const ReaperDabiValue *value);
-void reaper_dabi_frame_drop_all(ReaperDabiFrame *frame);
-void reaper_dabi_frame_destroy(ReaperDabiFrame *frame);
-
-/* I/O is supplied by the host. DuckOS can map these callbacks to syscalls. */
-ReaperDabiStatus reaper_dabi_open(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *path,
-    ReaperDabiOpenMode mode, ReaperDabiValue *fd_out
-);
-ReaperDabiStatus reaper_dabi_read(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *fd,
-    uint8_t *buffer, uint64_t capacity, uint64_t *read_count
-);
-ReaperDabiStatus reaper_dabi_write(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *fd,
-    const uint8_t *buffer, uint64_t length, uint64_t *written
-);
-ReaperDabiStatus reaper_dabi_file_write(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *fd,
-    const ReaperDabiValue *text, uint64_t *written
-);
-ReaperDabiStatus reaper_dabi_close(
-    ReaperDabiRuntime *runtime, ReaperDabiValue *fd
-);
-ReaperDabiStatus reaper_dabi_emit(
-    ReaperDabiRuntime *runtime, const ReaperDabiValue *value
-);
-
-const ReaperDabiCallDescriptor *reaper_dabi_call_table(uint64_t *count);
-ReaperDabiStatus reaper_dabi_dispatch(
-    ReaperDabiRuntime *runtime, uint32_t call_id,
-    const ReaperDabiValue *arguments, uint64_t argument_count,
-    ReaperDabiValue *result, ReaperDabiValue *auxiliary
-);
-const char *reaper_dabi_status_name(ReaperDabiStatus status);
-
+#if defined(__cplusplus)
+static_assert(sizeof(ReaperDabi64Value) == 24u, "DABI64 value layout changed");
+static_assert(sizeof(void *) == 8u, "DABI64 needs 64-bit pointers");
+#else
+_Static_assert(sizeof(ReaperDabi64Value) == 24u, "DABI64 value layout changed");
+_Static_assert(sizeof(void *) == 8u, "DABI64 needs 64-bit pointers");
+#endif
 #ifdef __cplusplus
 }
 #endif
-
 #endif
