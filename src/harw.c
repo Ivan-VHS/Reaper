@@ -62,6 +62,55 @@ static int utf8_valid(const unsigned char *s, size_t length)
     return 1;
 }
 
+typedef struct {
+    uint32_t codepoint;
+    uint32_t minimum;
+    unsigned remaining;
+} ReaperHarwUtf8State;
+
+static int utf8_feed(ReaperHarwUtf8State *state,
+                     const unsigned char *bytes, size_t length)
+{
+    for (size_t i = 0u; i < length; ++i) {
+        const unsigned char byte = bytes[i];
+        if (state->remaining == 0u) {
+            if (byte == 0u) return 0;
+            if (byte <= 0x7fu) continue;
+            if (byte >= 0xc2u && byte <= 0xdfu) {
+                state->codepoint = (uint32_t)(byte & 0x1fu);
+                state->minimum = 0x80u;
+                state->remaining = 1u;
+            } else if (byte >= 0xe0u && byte <= 0xefu) {
+                state->codepoint = (uint32_t)(byte & 0x0fu);
+                state->minimum = 0x800u;
+                state->remaining = 2u;
+            } else if (byte >= 0xf0u && byte <= 0xf4u) {
+                state->codepoint = (uint32_t)(byte & 0x07u);
+                state->minimum = 0x10000u;
+                state->remaining = 3u;
+            } else {
+                return 0;
+            }
+        } else {
+            if ((byte & 0xc0u) != 0x80u) return 0;
+            state->codepoint = (state->codepoint << 6u) |
+                               (uint32_t)(byte & 0x3fu);
+            --state->remaining;
+            if (state->remaining == 0u &&
+                (state->codepoint < state->minimum ||
+                 state->codepoint > 0x10ffffu ||
+                 (state->codepoint >= 0xd800u &&
+                  state->codepoint <= 0xdfffu))) return 0;
+        }
+    }
+    return 1;
+}
+
+static int utf8_finished(const ReaperHarwUtf8State *state)
+{
+    return state->remaining == 0u;
+}
+
 static int token_valid(const char *token, size_t capacity)
 {
     size_t length = 0u;
@@ -493,6 +542,10 @@ ReaperHarwReadStatus reaper_harw_reader_next(
         }
         reader->byte_offset += (uint64_t)got;
         crc = crc32c_update(crc, chunk, got);
+        if (payload_utf8_valid &&
+            !utf8_feed(&utf8_state, chunk, got)) {
+            payload_utf8_valid = 0;
+        }
         if (store_payload) {
             memcpy((unsigned char *)payload + copied, chunk, got);
             copied += got;
@@ -535,7 +588,7 @@ ReaperHarwReadStatus reaper_harw_reader_next(
                   "payload buffer is smaller than the record");
         return REAPER_HARW_READ_BUFFER_TOO_SMALL;
     }
-    if (!utf8_valid((const unsigned char *)payload, copied)) {
+    if (!payload_utf8_valid || !utf8_finished(&utf8_state)) {
         reader->failed = 1;
         set_error(error, REAPER_HARW_READ_INVALID, reader->byte_offset,
                   "HARW text payload is not valid UTF-8");
