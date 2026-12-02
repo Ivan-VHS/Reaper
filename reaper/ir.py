@@ -6,7 +6,7 @@ from typing import Any
 
 from .lexer import Span
 from .parser import Node
-from .source import SourceBuffer, SourceMap, Span
+from .source_profile import SourceSpan, span_for_node, span_for_token
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,18 +14,9 @@ class IRInstruction:
     op: str
     argument: Any
     token: Any
-    span: Span | None = None
-
-    @property
-    def span(self) -> Span | None:
-        span = getattr(self.token, "span", None)
-        return span if isinstance(span, Span) else None
-
-
-@dataclass(frozen=True, slots=True)
-class IRSourceMapEntry:
-    instruction_index: int
-    span: Span
+    span: SourceSpan | None = None
+    syntax_mode: str = "classic"
+    locale: str = "en"
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,31 +57,48 @@ class IRVerificationError(ValueError):
 
 
 class _Lowerer:
-    def __init__(self) -> None:
+    def __init__(self, source_name: str = "<memory>") -> None:
+        self.source_name = source_name
         self.code: list[IRInstruction] = []
         self.scope_depth = 0
         self.loop_stack: list[dict[str, Any]] = []
 
-    def emit(
-        self,
-        op: str,
-        argument: Any,
-        token: Any,
-        span: Span | None = None,
-    ) -> int:
-        self.code.append(IRInstruction(op, argument, token, span))
+    def emit(self, op: str, argument: Any, source: Any) -> int:
+        if isinstance(source, Node):
+            token = source.token
+            span = span_for_node(source, self.source_name)
+        else:
+            token = source
+            span = span_for_token(token, self.source_name)
+        self.code.append(
+            IRInstruction(
+                op,
+                argument,
+                token,
+                span,
+                getattr(token, "syntax_mode", "classic"),
+                getattr(token, "locale", "en"),
+            )
+        )
         return len(self.code) - 1
 
     def patch(self, index: int, argument: Any) -> None:
         old = self.code[index]
-        self.code[index] = IRInstruction(old.op, argument, old.token, old.span)
+        self.code[index] = IRInstruction(
+            old.op,
+            argument,
+            old.token,
+            old.span,
+            old.syntax_mode,
+            old.locale,
+        )
 
     def statements(self, nodes: list[Node] | None) -> None:
         for node in nodes or []:
             self.statement(node)
 
     def scoped_block(self, block: Node) -> None:
-        self.emit("ENTER_SCOPE", None, block.token, block.span)
+        self.emit("ENTER_SCOPE", None, block.start_token or block)
         self.statements(block.children)
         self.emit("EXIT_SCOPE", None, block.token, block.span)
 
@@ -100,34 +108,34 @@ class _Lowerer:
             self.emit("EXEC_AST", node, node.token)
         elif node.kind == "declare":
             self.expression(children[0])
-            self.emit("DEFINE", node.value, node.token, node.span)
+            self.emit("DEFINE", node.value, node)
         elif node.kind == "change":
             self.expression(children[0])
-            self.emit("ASSIGN", node.value, node.token, node.span)
+            self.emit("ASSIGN", node.value, node)
         elif node.kind == "emit":
             self.expression(children[0])
-            self.emit("EMIT", None, node.token, node.span)
+            self.emit("EMIT", None, node)
         elif node.kind == "yield":
             if children:
                 self.expression(children[0])
             else:
-                self.emit("CONST", None, node.token, node.span)
-            self.emit("RETURN", None, node.token, node.span)
+                self.emit("CONST", None, node)
+            self.emit("RETURN", None, node)
         elif node.kind == "function":
             name, parameters = node.value
-            nested = _Lowerer()
+            nested = _Lowerer(self.source_name)
             nested.statements(children[0].children)
-            nested.emit("CONST", None, node.token)
-            nested.emit("RETURN", None, node.token)
-            function = IRFunction(name, tuple(parameters), tuple(nested.code), node.span)
-            self.emit("MAKE_FUNCTION", function, node.token, node.span)
-            self.emit("DEFINE", (name, False), node.token, node.span)
+            nested.emit("CONST", None, node)
+            nested.emit("RETURN", None, node)
+            function = IRFunction(name, tuple(parameters), tuple(nested.code))
+            self.emit("MAKE_FUNCTION", function, node)
+            self.emit("DEFINE", (name, False), node)
         elif node.kind == "when":
             self.expression(children[0])
-            no_jump = self.emit("JUMP_IF_FALSE", None, node.token, node.span)
+            no_jump = self.emit("JUMP_IF_FALSE", None, node)
             self.scoped_block(children[1])
             if len(children) == 3:
-                end_jump = self.emit("JUMP", None, node.token, node.span)
+                end_jump = self.emit("JUMP", None, node)
                 self.patch(no_jump, len(self.code))
                 self.scoped_block(children[2])
                 self.patch(end_jump, len(self.code))
@@ -135,28 +143,28 @@ class _Lowerer:
                 self.patch(no_jump, len(self.code))
         elif node.kind == "each":
             self.expression(children[0])
-            self.emit("ITER_INIT", node.value, node.token, node.span)
+            self.emit("ITER_INIT", node.value, node)
             loop_start = len(self.code)
-            next_index = self.emit("ITER_NEXT", (node.value, None), node.token, node.span)
+            next_index = self.emit("ITER_NEXT", (node.value, None), node)
             self.statements(children[1].children)
-            self.emit("EXIT_SCOPE", None, node.token, node.span)
-            self.emit("JUMP", loop_start, node.token, node.span)
+            self.emit("EXIT_SCOPE", None, node)
+            self.emit("JUMP", loop_start, node)
             self.patch(next_index, (node.value, len(self.code)))
-            self.emit("ITER_END", None, node.token, node.span)
+            self.emit("ITER_END", None, node)
         elif node.kind == "while":
             loop_start = len(self.code)
             self.expression(children[0])
-            exit_jump = self.emit("JUMP_IF_FALSE", None, node.token, node.span)
+            exit_jump = self.emit("JUMP_IF_FALSE", None, node)
             self.scoped_block(children[1])
-            self.emit("JUMP", loop_start, node.token, node.span)
+            self.emit("JUMP", loop_start, node)
             self.patch(exit_jump, len(self.code))
         elif node.kind == "expression":
             self.expression(children[0])
-            self.emit("POP", None, node.token, node.span)
+            self.emit("POP", None, node)
         elif node.kind == "block":
             self.scoped_block(node)
         elif node.kind == "import":
-            self.emit("IMPORT", node.value, node.token, node.span)
+            self.emit("IMPORT", node.value, node)
         elif node.kind == "export":
             if children:
                 child = children[0]
@@ -169,47 +177,42 @@ class _Lowerer:
                     raise IRVerificationError("only declarations and functions can be exported inline")
             else:
                 name = node.value
-            self.emit("EXPORT", name, node.token, node.span)
+            self.emit("EXPORT", name, node)
         else:
             raise IRVerificationError(f"cannot lower statement kind: {node.kind}")
 
     def expression(self, node: Node) -> None:
         children = node.children or []
         if node.kind == "literal":
-            self.emit("CONST", node.value, node.token, node.span)
+            self.emit("CONST", node.value, node)
         elif node.kind == "name":
-            self.emit("LOAD", node.value, node.token, node.span)
+            self.emit("LOAD", node.value, node)
         elif node.kind == "list":
             for item in children:
                 self.expression(item)
-            self.emit("BUILD_LIST", len(children), node.token, node.span)
+            self.emit("BUILD_LIST", len(children), node)
         elif node.kind == "index":
             self.expression(children[0])
             self.expression(children[1])
-            self.emit("INDEX", None, node.token, node.span)
+            self.emit("INDEX", None, node)
         elif node.kind == "unary":
             self.expression(children[0])
-            self.emit("UNARY", node.value, node.token, node.span)
+            self.emit("UNARY", node.value, node)
         elif node.kind == "call":
             self.expression(children[0])
             for argument in children[1:]:
                 self.expression(argument)
-            self.emit("CALL", len(children) - 1, node.token, node.span)
+            self.emit("CALL", len(children) - 1, node)
         elif node.kind == "binary":
             operator = node.value
             if operator == "AND":
                 self.expression(children[0])
-                index = self.emit("AND_JUMP", None, node.token, node.span)
+                index = self.emit("AND_JUMP", None, node)
                 self.expression(children[1])
                 self.patch(index, len(self.code))
             elif operator == "OR":
                 self.expression(children[0])
-                index = self.emit("OR_JUMP", None, node.token, node.span)
-                self.expression(children[1])
-                self.patch(index, len(self.code))
-            elif operator == "??":
-                self.expression(children[0])
-                index = self.emit("COALESCE_JUMP", None, node.token)
+                index = self.emit("OR_JUMP", None, node)
                 self.expression(children[1])
                 self.patch(index, len(self.code))
             elif operator == "::":
@@ -219,14 +222,14 @@ class _Lowerer:
                     self.expression(right.children[0])
                     for argument in right.children[1:]:
                         self.expression(argument)
-                    self.emit("PIPE_CALL", len(right.children) - 1, node.token, node.span)
+                    self.emit("PIPE_CALL", len(right.children) - 1, node)
                 else:
                     self.expression(right)
-                    self.emit("PIPE_CALL", 0, node.token, node.span)
+                    self.emit("PIPE_CALL", 0, node)
             else:
                 self.expression(children[0])
                 self.expression(children[1])
-                self.emit("BINARY", operator, node.token, node.span)
+                self.emit("BINARY", operator, node)
         else:
             raise IRVerificationError(f"cannot lower expression kind: {node.kind}")
 
@@ -240,7 +243,7 @@ _ALLOWED = {
 
 
 def lower(tree: Node, source_name: str = "<memory>") -> CanonicalIR:
-    compiler = _Lowerer()
+    compiler = _Lowerer(source_name)
     compiler.statements(tree.children)
     token_source = getattr(getattr(tree, "token", None), "source_name", None)
     if source_name == "<memory>" and isinstance(token_source, str) and token_source:
@@ -287,6 +290,34 @@ def verify(module: CanonicalIR) -> None:
 
             op = instruction.op
             argument = instruction.argument
+
+            if instruction.span is not None:
+                if not isinstance(instruction.span, SourceSpan):
+                    raise IRVerificationError(f"{where}: invalid source span metadata")
+                span = instruction.span
+                if (
+                    not isinstance(span.file, str)
+                    or not span.file
+                    or type(span.line) is not int
+                    or type(span.col) is not int
+                    or type(span.start) is not int
+                    or type(span.end) is not int
+                    or span.line < 1
+                    or span.col < 1
+                    or span.start < 0
+                    or span.end < span.start
+                ):
+                    raise IRVerificationError(f"{where}: malformed source span metadata")
+                if (
+                    not isinstance(instruction.syntax_mode, str)
+                    or instruction.syntax_mode not in {"classic", "flow"}
+                ):
+                    raise IRVerificationError(f"{where}: unsupported syntax profile metadata")
+                if (
+                    not isinstance(instruction.locale, str)
+                    or instruction.locale not in {"en", "ru", "uk", "most"}
+                ):
+                    raise IRVerificationError(f"{where}: unsupported locale metadata")
 
             if op in {"JUMP", "JUMP_IF_FALSE", "AND_JUMP", "OR_JUMP"}:
                 if type(argument) is not int or argument < 0 or argument > len(code):

@@ -70,18 +70,14 @@ def diagnose_exception(error: ReaperError, fallback_file: str | None = None) -> 
         line = column = 0
         message = raw
 
-    span = getattr(error, "span", None)
-    if span is not None:
-        filename = span.source_id
-        line = span.line - 1
-        column = span.column - 1
-        end_line = (span.end_line or span.line) - 1
-        end_column = (span.end_column or span.column) - 1
-        source_span = span.to_dict()
+    source_span = getattr(error, "span", None)
+    if source_span is not None:
+        filename = source_span.file
+        line = max(0, source_span.line - 1)
+        column = max(0, source_span.col - 1)
+        end_column = max(column, column + source_span.end - source_span.start)
     else:
-        end_line = line
         end_column = column + 1
-        source_span = None
 
     definition = _DEFINITIONS[code]
     return StructuredDiagnostic(
@@ -90,7 +86,7 @@ def diagnose_exception(error: ReaperError, fallback_file: str | None = None) -> 
         message=message,
         file=filename,
         range={"start":{"line":line,"character":column},
-               "end":{"line":end_line,"character":end_column}},
+               "end":{"line":line,"character":end_column}},
         help=definition["help"],
         stage=getattr(error, "stage", None) or (
             "lexer" if isinstance(error, LexError) else
