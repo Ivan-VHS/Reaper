@@ -1,65 +1,51 @@
 {
-  "schema": "reaper.application-contract.v1",
-  "application_id": "vhs.foundry",
-  "display_name": "VHS Foundry",
-  "version": "0.1.0",
-  "owner_repository": "Ivan-VHS/Reaper",
-  "native_host_repository": "Ivan-VHS/Pytyliki",
-  "status": "specified",
+  "schema": "reaper.application.foundation.v1",
+  "id": "vhs.foundry",
+  "name": "VHS Foundry",
   "purpose": "Local-first language intake, adapter registry, polyglot project planning, verification and capability-gated execution.",
-  "source_language": "reaper",
-  "host_language": "pytyliki",
-  "host_contract": "vhs.language-host.v1",
-  "interchange_ir": "vhs.ir.v1",
-  "module_abi": "vhs.module-call.v1",
-  "capabilities": [],
-  "default_mode": "inspect",
-  "execution_claims": false,
-  "backend_status": "not_implemented",
-  "modules": [
-    {
-      "id": "intake",
-      "source": "domain.rpr",
-      "responsibility": "Validate pack metadata and provenance without executing imported content."
-    },
-    {
-      "id": "registry",
-      "source": "domain.rpr",
-      "responsibility": "Resolve stable language and adapter identities and report exact support state."
-    },
-    {
-      "id": "supervisor",
-      "source": "domain.rpr",
-      "responsibility": "Evaluate adapter, runtime, consent, capability and budget admission predicates."
-    },
-    {
-      "id": "console",
-      "source": "main.rpr",
-      "responsibility": "Expose the current read-only foundation state."
-    },
-    {
-      "id": "checks",
-      "source": "checks.rpr",
-      "responsibility": "Provide Reaper-level policy smoke scenarios; execution evidence remains pending."
-    }
+  "source_language": "Reaper",
+  "source_format": ".rpr",
+  "source_files": [
+    "domain.rpr",
+    "main.rpr",
+    "checks.rpr"
   ],
-  "required_host_services": [
-    "workspace.inspect",
-    "language_pack.validate",
-    "adapter.resolve",
-    "toolchain.discover",
-    "ir.verify",
-    "execution.plan",
-    "execution.launch",
-    "execution.cancel",
-    "execution.evidence"
+  "maturity": "foundation",
+  "executable_scope": [
+    "deterministic language and adapter admission policies",
+    "language-pack metadata and provenance model",
+    "polyglot project contract and VHS-IR boundary",
+    "read-only local demonstration entry point",
+    "Reaper-level smoke-check scenarios"
+  ],
+  "pending": [
+    "Pytyliki native language-host supervisor",
+    "verified Reaper frontend and complete runtime",
+    "VHS-IR parser, verifier and lowerings",
+    "language-pack and adapter installation workflow",
+    "toolchain discovery and external process isolation",
+    "native GUI, workspace persistence and diagnostics view",
+    "foreign-language conformance suites and backends",
+    "runtime execution evidence and CI conformance"
   ],
   "safety": {
+    "ambient_filesystem_access": false,
+    "ambient_network_access": false,
+    "ambient_process_launch": false,
+    "ambient_privilege_changes": false,
+    "hardware_control": false,
+    "default_mode": "inspect",
     "imported_code_executes_on_ingest": false,
-    "network_default": "deny",
-    "filesystem_default": "workspace_only",
-    "unknown_adapter": "deny_execution",
-    "native_plugin_loading": "trusted_only",
-    "privileged_actions": "separate_user_confirmation"
+    "unknown_adapter": "deny_execution"
+  },
+  "vlf": {
+    "system": "vhs.language-fabric-registry.v1",
+    "version": "1.0.0",
+    "host_repository": "Ivan-VHS/Pytyliki",
+    "host_contract": "vhs.language-host.v1",
+    "interchange_ir": "vhs.ir.v1",
+    "module_abi": "vhs.module-call.v1",
+    "execution_claims": false,
+    "backend_status": "not_implemented"
   }
 }
