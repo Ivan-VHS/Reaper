@@ -14,11 +14,11 @@
 
 ## Project constitution and code style
 
-- [REAPER CONSTITUTION — 666 Rules of Evolution](CONSTITUTION.md) defines the language's principles, style direction, systems targets, tooling goals, authorial craft, ethics and governance.
+- [Reaper Psychoporter 666 Code](docs/PSYCHOPORTER_666.md) defines the language's naming, syntax, architecture, error handling, tests, tooling, human layer and security principles.
 - [Ivan-VHS Code Style](docs/IVAN_VHS_CODE_STYLE.md) defines the active implementation and review style.
-- [Psychoporter Code Style](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md) is the shared reader-centred cognitive-ergonomics profile.
+- [Psychoporter cognitive-ergonomics profile](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md) is the shared reader-centred engineering profile.
 
-The Constitution is not a claim that all listed compiler, runtime, hardware or ecosystem capabilities are implemented. Current source, tests, CI and the maturity notes below remain authoritative.
+The 666 Code distinguishes current syntax, target capabilities and host/platform responsibilities. It does not claim that future compiler, runtime or hardware features are already implemented. Source, tests, CI and the maturity notes below remain authoritative.
 
 ## What is included
 
