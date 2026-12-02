@@ -57,7 +57,9 @@ for token in \
   "check-runs" \
   "/statuses?per_page=100" \
   "--match-head-commit" \
-  "--auto --squash"; do
+  "--squash --match-head-commit" \
+  "VERIFIED MERGE" \
+  ".merged // false"; do
   require_token "$token" "$MERGE_SCRIPT" "guard: $token"
 done
 
