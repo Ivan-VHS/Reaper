@@ -15,9 +15,8 @@ typedef struct {
     char *text;
     size_t line;
     size_t column;
-    /* Half-open UTF-8 byte offsets into the original source buffer. */
-    size_t start_offset;
-    size_t end_offset;
+    size_t byte_start;
+    size_t byte_end;
 } ReaperToken;
 typedef struct { ReaperToken *items; size_t length; size_t capacity; } ReaperTokenArray;
 typedef struct { char message[256]; size_t line; size_t column; } ReaperLexError;

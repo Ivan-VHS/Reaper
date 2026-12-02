@@ -20,13 +20,19 @@ typedef struct {
     char *text;
     size_t line;
     size_t column;
-    /* Half-open UTF-8 byte offsets in the original source buffer. */
-    size_t start_offset;
-    size_t end_offset;
+    uint32_t source_id;
+    uint64_t byte_start;
+    uint64_t byte_end;
 } ReaperAstNode;
 typedef struct { ReaperAstNode *items; size_t length; size_t capacity; uint32_t root; } ReaperAst;
 typedef struct { char message[256]; size_t line; size_t column; } ReaperParseError;
 int reaper_parse_expression(const ReaperTokenArray *tokens, ReaperAst *out, ReaperParseError *error);
+int reaper_parse_expression_with_source(
+    const ReaperTokenArray *tokens,
+    uint32_t source_id,
+    ReaperAst *out,
+    ReaperParseError *error
+);
 void reaper_ast_free(ReaperAst *ast);
 const char *reaper_ast_kind_name(ReaperAstKind kind);
 
