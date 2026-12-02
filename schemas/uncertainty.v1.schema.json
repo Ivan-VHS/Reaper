@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/uncertainty.v1.schema.json",
+  "title": "Reaper uncertainty interchange v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/interval"
+    },
+    {
+      "$ref": "#/$defs/distribution"
+    },
+    {
+      "$ref": "#/$defs/evidence_envelope"
+    }
+  ],
+  "$defs": {
+    "interval": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "reaper.interval.v1"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ],
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "Closed interval [lower,upper]; runtime function enforces lower <= upper."
+    },
+    "distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "family",
+        "parameters",
+        "assumptions",
+        "dependence"
+      ],
+      "properties": {
+        "schema": {
+          "const": "reaper.distribution.v1"
+        },
+        "family": {
+          "enum": [
+            "normal",
+            "uniform",
+            "lognormal",
+            "bernoulli",
+            "binomial",
+            "poisson",
+            "empirical",
+            "custom"
+          ]
+        },
+        "parameters": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "support": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lower": {
+              "type": "number"
+            },
+            "upper": {
+              "type": "number"
+            }
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dependence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "independent",
+                "dependent",
+                "unspecified"
+              ]
+            },
+            "model": {
+              "type": "string"
+            },
+            "group_id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "evidence_envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "run_id",
+        "model",
+        "method",
+        "result",
+        "evidence",
+        "provenance"
+      ],
+      "properties": {
+        "schema": {
+          "const": "reaper.uncertainty-evidence.v1"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "object",
+          "required": [
+            "id",
+            "version",
+            "revision"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "revision": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "method": {
+          "type": "object",
+          "required": [
+            "id",
+            "version",
+            "termination"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "termination": {
+              "enum": [
+                "certified",
+                "converged",
+                "budget_exhausted",
+                "not_executed",
+                "failed"
+              ]
+            },
+            "absolute_tolerance": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "relative_tolerance": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "maximum_evaluations": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "actual_evaluations": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "result": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/interval"
+            },
+            {
+              "$ref": "#/$defs/distribution"
+            }
+          ]
+        },
+        "evidence": {
+          "enum": [
+            "exact_computation",
+            "finite_exhaustive_verification",
+            "numerical_approximation",
+            "computational_observation",
+            "empirical_observation",
+            "heuristic",
+            "mathematical_proof"
+          ]
+        },
+        "provenance": {
+          "type": "object",
+          "required": [
+            "source_revision",
+            "algorithm",
+            "parent_nodes"
+          ],
+          "properties": {
+            "source_revision": {
+              "type": "string",
+              "minLength": 1
+            },
+            "data_checksum": {
+              "type": "string"
+            },
+            "algorithm": {
+              "type": "object",
+              "required": [
+                "id",
+                "version"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                }
+              }
+            },
+            "prng": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "seed": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "parent_nodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
