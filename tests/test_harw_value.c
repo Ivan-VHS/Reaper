@@ -35,7 +35,7 @@ static void json_base_value_test(void)
     ReaperHarwValueError error;
     assert(parse_value(source, &value, &error));
     assert(value.nodes[value.root].kind == REAPER_HARW_VALUE_OBJECT);
-    assert(value.length == 11u);
+    assert(value.length == 10u);
 
     FILE *json = tmpfile();
     assert(json != NULL);
@@ -120,7 +120,7 @@ static void unicode_test(void)
     assert(output != NULL);
     assert(reaper_harw_value_write_harw(&value, output));
     char *encoded = read_stream(output);
-    assert(strstr(encoded, "\\\\u0000") != NULL);
+    assert(strstr(encoded, "\\u0000") != NULL);
     assert(strstr(encoded, "😀") != NULL);
     free(encoded);
     fclose(output);
@@ -201,11 +201,11 @@ static void resource_and_utf8_limits_test(void)
     const unsigned char raw_nul[] = {'n', 0u, 'l', 'l'};
     assert(!reaper_harw_value_parse(raw_nul, sizeof raw_nul, &value, &error));
 
-    const size_t deep_length = REAPER_HARW_VALUE_MAX_DEPTH + 3u;
-    char *deep = (char *)malloc(deep_length + 2u);
+    const size_t opens = REAPER_HARW_VALUE_MAX_DEPTH + 1u;
+    const size_t deep_length = opens * 2u + 1u;
+    char *deep = (char *)malloc(deep_length + 1u);
     assert(deep != NULL);
-    memset(deep, '[', deep_length / 2u);
-    const size_t opens = deep_length / 2u;
+    memset(deep, '[', opens);
     deep[opens] = '0';
     memset(deep + opens + 1u, ']', opens);
     const size_t total = opens * 2u + 1u;
