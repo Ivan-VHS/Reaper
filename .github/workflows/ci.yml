@@ -160,3 +160,10 @@ jobs:
         run: |
           python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
           grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
+
+      - name: Validate IVHS self-evolving ecosystem source
+        run: python -m reaper --check selfhost/ivhs_evolution_tests.rpr
+      - name: Execute IVHS self-evolving ecosystem conformance
+        run: |
+          python -m reaper selfhost/ivhs_evolution_tests.rpr | tee ivhs-evolution.txt
+          grep -qx "IVHS_SELF_EVOLUTION_V1:PASS" ivhs-evolution.txt
