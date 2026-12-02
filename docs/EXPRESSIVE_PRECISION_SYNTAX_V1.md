@@ -55,7 +55,7 @@ A domain-specific language (DSL) must have a bounded grammar, an explicit owner,
 
 Prefer pronounceable, consistent names that reveal intent. A family of related APIs should use a coherent naming pattern; near-synonyms should not accidentally describe different operations.
 
-Program source uses one canonical lower-case English ASCII spelling for keywords and ASCII identifiers matching [A-Za-z_][A-Za-z0-9_]*. Localized words belong in UI labels, documentation and comments, not as executable aliases. UTF-8 is allowed in strings and comments. Do not require Greek letters, mathematical glyphs, typographic arrows or combining marks to enter source code.
+Localized aliases must map through an explicit, versioned alias table to one canonical token. Matching is exact: no fuzzy spelling, phonetic guessing, stemming, transliteration or automatic synonym resolution. Unicode identifiers need documented character rules; mixed-script and confusable-name checks may warn, but must not silently rename identifiers.
 
 ### 6. Make sequences and numbers exact
 

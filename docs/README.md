@@ -4,19 +4,26 @@
 
 [English README](../README.md) · [Українська](../README.uk.md) · [Русский](../README.ru.md) · [简体中文](../README.zh-CN.md) · [Source](https://github.com/Ivan-VHS/Reaper) · [Issues](https://github.com/Ivan-VHS/Reaper/issues)
 
-Start with a language-specific project README for the `.rpr` language, installation, validation-before-run workflow and current maturity boundaries.
-
-## Key technical references
-
-- [Features and maturity](FEATURES.md) — reference runtime versus native track.
-- [Architecture](ARCHITECTURE.md) — compiler, runtime and service boundaries.
-- [Native compiler](NATIVE_COMPILER.md) — partial C17 compiler and limited scalar AOT subset.
-- [Hardware language track](HARDWARE_LANGUAGE.md) — checked hardware contracts and open work.
-- [Runtime platform](RUNTIME_PLATFORM.md) — quotas, execution bounds and host effects.
-- [Studio and IDE](REAPER_IDE.md) — editor and language-service boundaries.
-- [Kora helpers](KORA.md) · [NOO TAH JavaScript boundary](NOO_TAH.md)
-- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) — evidence-led gates.
-- [Architecture 66](ARCHITECTURE_66.md) — architecture concept registry.
+- [Features and maturity](FEATURES.md)
+- [Expressive Precision: Syntax Design Rules v1](EXPRESSIVE_PRECISION_SYNTAX_V1.md) — concise composition, exact aliases, reusable flow, grammar stability and evidence gates for syntax evolution.
+- [Psychoporter Engineering Code function categories](FUNCTION_CATEGORIES_666.md)
+- [Architecture](ARCHITECTURE.md)
+- [Reaper System Features v1](REAPER_SYSTEM_FEATURES_V1.md) — ten bounded systems-language contracts and their implementation maturity.
+- [System Features ADR](ADR_SYSTEM_FEATURES_V1.md) — native ABI decisions and language integration gates.
+- [Snapshot integrity audit capability](SNAPSHOT_INTEGRITY_CAPABILITY.md) — bounded, read-only aggregate snapshot checks and transient no-persist comparison.
+- [Snapshot integrity ADR](ADR_SNAPSHOT_INTEGRITY.md) — implementation scope and language-integration boundary.
+- [Architecture foundation: 66 concepts](REAPER_ARCHITECTURE_FOUNDATION_66.md) — native C17 registry, nine architectural layers, dependency graph validation and deterministic ordering.
+- [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
+- [Hardware language track](HARDWARE_LANGUAGE.md)
+- [Typed Registry v1](TYPED_REGISTRY.md) — Reaper-native type, layout, platform, ABI, effect and capability contracts.
+- [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
+- [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
+- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
+- [50,000-line Reaper-native expansion plan](NATIVE_REAPER_EXPANSION_50000.md)
+- [Studio and IDE](REAPER_IDE.md)
+- [Mora archive contracts](MORA_ARCHIVE_CONTRACTS.md) — executable `.rpr` validators, record layouts, provenance rules and offline regression fixture.
+- [Early mathematics contracts](EARLY_MATH_CONTRACTS.md) — cardinality, one-to-one pairing, lossless partitions, balanced sharing and number composition.
+- [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
 
 ## Browse by topic
 
