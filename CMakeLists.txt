@@ -241,6 +241,12 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-harw-example COMMAND reaper-harw verify ${CMAKE_CURRENT_SOURCE_DIR}/examples/cpu_telemetry.harw)
  add_test(NAME native-harw-example-values COMMAND reaper-harw verify-values ${CMAKE_CURRENT_SOURCE_DIR}/examples/cpu_telemetry.harw)
  add_test(NAME native-harw-typed-value-example COMMAND reaper-harw value-check ${CMAKE_CURRENT_SOURCE_DIR}/examples/typed_values.harw)
+ add_test(NAME native-harw-jsonl-roundtrip
+     COMMAND ${CMAKE_COMMAND}
+         -DREAPER_HARW=$<TARGET_FILE:reaper-harw>
+         -DHARW_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/sample.jsonl
+         -DHARW_WORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/harw-jsonl-test
+         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/harw_jsonl_roundtrip.cmake)
  add_executable(reaper-harw-value-tests tests/test_harw_value.c)
  target_link_libraries(reaper-harw-value-tests PRIVATE reaper_core)
  add_test(NAME native-harw-values COMMAND reaper-harw-value-tests)
