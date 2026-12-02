@@ -55,6 +55,10 @@ reaper_add_source_module(reaper_frontend_objects
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+reaper_add_source_module(reaper_data_objects
+    src/harw.c
+)
+
 reaper_add_source_module(reaper_language_services_objects
     src/godra.c
     src/music_genre.c
@@ -117,6 +121,7 @@ endif()
 add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
+    $<TARGET_OBJECTS:reaper_data_objects>
     $<TARGET_OBJECTS:reaper_language_services_objects>
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
@@ -196,6 +201,8 @@ add_executable(reaper-c src/main.c)
 target_link_libraries(reaper-c PRIVATE reaper_core)
 add_executable(reaper-godra src/godra_cli.c)
 target_link_libraries(reaper-godra PRIVATE reaper_core)
+add_executable(reaper-harw src/harw_cli.c)
+target_link_libraries(reaper-harw PRIVATE reaper_core)
 if(REAPER_BUILD_TESTS)
  enable_testing()
  function(reaper_enable_native_test_assertions target)
@@ -226,9 +233,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
- add_executable(reaper-typed-expression-tests tests/test_typed_expression.c)
- target_link_libraries(reaper-typed-expression-tests PRIVATE reaper_core)
- add_test(NAME native-typed-expression COMMAND reaper-typed-expression-tests)
+
+ add_executable(reaper-harw-tests tests/test_harw.c)
+ target_link_libraries(reaper-harw-tests PRIVATE reaper_core)
+ add_test(NAME native-harw-stream COMMAND reaper-harw-tests)
  add_executable(reaper-optimizer-tests tests/test_optimizer.c)
  target_link_libraries(reaper-optimizer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-optimizer-tests)
@@ -416,7 +424,7 @@ endif()
   set_tests_properties(python-token-catalog python-atomic-quantum generated-token-catalog python-self-hosting-bootstrap python-patch-pipeline python-feature-registry most-feature-registry most-combinatorial-matrix most-combinatorial-matrix-data systems-language-matrix python-extended-runtime python-extended-metrics python-native-ffi python-embedded-ffi python-noo-tah-bridge bootstrap-reproducibility-preflight PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  endif()
 endif()
-install(TARGETS reaper-c reaper-godra RUNTIME DESTINATION bin)
+install(TARGETS reaper-c reaper-godra reaper-harw RUNTIME DESTINATION bin)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
  LIBRARY DESTINATION lib
@@ -425,4 +433,4 @@ install(TARGETS reaper_ffi_shared
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/project_quality.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h DESTINATION include/reaper)
