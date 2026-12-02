@@ -316,13 +316,24 @@ while IFS= read -r encoded_pr; do
     continue
   fi
 
-  current_auto="$(jq -r 'if .auto_merge == null then "false" else "true" end' <<< "$final_pr")"
-  if [[ "$current_auto" == "true" ]]; then
-    echo "Native GitHub auto-merge is already enabled for this fully verified PR."
+  echo "All current-head gates passed; requesting an exact-head squash merge."
+  if merge_output="$(gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA" 2>&1)"; then
+    printf '%s\n' "$merge_output"
   else
-    echo "All checks passed for the exact head; requesting native squash auto-merge."
-    gh pr merge "$PR_URL" --auto --squash --match-head-commit "$HEAD_SHA"
+    merge_status=$?
+    final_after_merge="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER")"
+    if [[ "$(jq -r '.merged // false' <<< "$final_after_merge")" != "true" ]]; then
+      printf 'ERROR: exact-head squash merge failed for PR #%s (exit %s): %s\n' "$PR_NUMBER" "$merge_status" "$merge_output" >&2
+      return "$merge_status"
+    fi
   fi
+  verified_merge="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER")"
+  if [[ "$(jq -r '.merged // false' <<< "$verified_merge")" != "true" ]]; then
+    echo "::error::GitHub did not confirm PR #$PR_NUMBER as merged."
+    return 1
+  fi
+  merge_sha="$(jq -r '.merge_commit_sha // ""' <<< "$verified_merge")"
+  echo "VERIFIED MERGE: PR #$PR_NUMBER at $HEAD_SHA -> $merge_sha"
   eligible_count=$((eligible_count + 1))
   echo "::endgroup::"
 done <<< "$prs"
