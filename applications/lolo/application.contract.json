@@ -2,28 +2,34 @@
   "schema": "reaper.application.foundation.v1",
   "id": "dak.lolo",
   "name": "LoLo",
-  "purpose": "Local communication, contact profiles, consent-aware drafts and bounded outbound queue.",
+  "purpose": "Local communication, contact profiles, consent-aware drafts, bounded outbound queue and append-only thread archive contracts.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
     "domain.rpr",
+    "threads.rpr",
     "main.rpr",
-    "checks.rpr"
+    "checks.rpr",
+    "threads.checks.rpr"
   ],
   "source_lines_target": 20000,
   "maturity": "foundation",
   "executable_scope": [
     "deterministic domain rules",
-    "explicit policy decisions",
+    "versioned thread, message, content-part, attachment and import-manifest validation",
+    "explicit local import admission and mutation-generation decisions",
     "local demonstration entry point",
-    "smoke-check scenarios"
+    "Reaper-native positive and negative contract fixtures"
   ],
   "pending": [
-    "DOM lifecycle and task contracts",
+    "HARW append-journal storage adapter and transactional recovery integration",
+    "content-addressed local attachment blob store",
+    "source-specific export parsers and import adapters",
+    "rebuildable thread/message search index",
     "DAK native application shell and UI",
-    "persistent local storage adapters",
+    "DOM lifecycle and task contracts",
     "localization and accessibility implementation",
-    "runtime conformance and CI evidence"
+    "runtime conformance evidence on supported targets"
   ],
   "safety": {
     "ambient_filesystem_access": false,
