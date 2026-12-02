@@ -1226,6 +1226,8 @@ static int compare_child_keys(const void *left, const void *right)
     }
     if (a_length < b_length) return -1;
     if (a_length > b_length) return 1;
+    if (a->key_is_dictionary_ref != b->key_is_dictionary_ref)
+        return a->key_is_dictionary_ref != 0 ? -1 : 1;
     return 0;
 }
 
