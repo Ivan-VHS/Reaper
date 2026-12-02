@@ -10,14 +10,26 @@ endif()
 if(MSVC)
  add_compile_options(/utf-8)
 endif()
-add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/evolution.c src/token_catalog.c src/division.c src/capability_suite.c src/hardware.c src/command_palette.c src/lineage.c src/architecture.c src/snapshot_audit.c src/system_features.c src/godra.c src/music_genre.c src/locale_tag.c src/linguistic_system.c)
+# Standalone leaf modules expose stable contracts and can be verified independently.
+add_library(reaper_division STATIC src/division.c)
+target_include_directories(reaper_division PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_hardware STATIC src/hardware.c)
+target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_locale_tag STATIC src/locale_tag.c)
+target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/evolution.c src/token_catalog.c src/capability_suite.c src/command_palette.c src/lineage.c src/architecture.c src/snapshot_audit.c src/system_features.c src/godra.c src/music_genre.c src/linguistic_system.c)
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_core PUBLIC reaper_division reaper_hardware reaper_locale_tag)
+set_target_properties(reaper_division reaper_hardware reaper_locale_tag reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
 # The static core is also linked into the optional shared ABI bridge.
-set_target_properties(reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 
 
 add_library(reaper_system STATIC src/system.c)
@@ -83,7 +95,7 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  add_test(NAME native-lexer COMMAND reaper-lexer-tests)
  add_executable(reaper-locale-tag-tests tests/test_locale_tag.c)
- target_link_libraries(reaper-locale-tag-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-locale-tag-tests PRIVATE reaper_locale_tag)
  add_test(NAME native-locale-tag COMMAND reaper-locale-tag-tests)
  add_executable(reaper-ir-tests tests/test_ir.c)
  target_link_libraries(reaper-ir-tests PRIVATE reaper_core)
@@ -110,13 +122,13 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-evolution-tests PRIVATE reaper_core)
  add_test(NAME native-evolution COMMAND reaper-evolution-tests)
  add_executable(reaper-division-tests tests/test_division.c)
- target_link_libraries(reaper-division-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-division-tests PRIVATE reaper_division)
  add_test(NAME native-division COMMAND reaper-division-tests)
  add_executable(reaper-capability-tests tests/test_capability_suite.c)
  target_link_libraries(reaper-capability-tests PRIVATE reaper_core)
  add_test(NAME native-capabilities COMMAND reaper-capability-tests)
  add_executable(reaper-hardware-tests tests/test_hardware.c)
- target_link_libraries(reaper-hardware-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-hardware-tests PRIVATE reaper_hardware)
  add_test(NAME native-hardware COMMAND reaper-hardware-tests)
 
  add_executable(reaper-system-tests tests/test_system.c)
