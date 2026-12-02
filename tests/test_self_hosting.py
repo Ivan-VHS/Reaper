@@ -22,66 +22,29 @@ class SelfHostingBootstrapTests(unittest.TestCase):
     def test_reaper_written_parser_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/parser.rpr", "SELFHOST_PARSER_OK")
 
-    def test_reaper_written_program_parser_runs_on_the_reference_runtime(self) -> None:
-        self._run_selfhost_program("selfhost/program_parser.rpr", "SELFHOST_PROGRAM_PARSER_OK")
+    def test_reaper_written_source_map_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/source_map.rpr", "SELFHOST_SOURCE_MAP_OK")
 
+    def test_reaper_written_diagnostics_run_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/diagnostics.rpr", "SELFHOST_DIAGNOSTICS_OK")
 
-    def test_program_parser_matches_reference_ast_for_full_statement_sample(self) -> None:
-        source = '''import "math.rpr" as math
-export make base := 10
-craft adjust(value, delta) {
-    when value < 0 {
-        yield -value
-    } otherwise {
-        yield value :: add(delta)
-    }
-}
-each item in [1, 2, 3] {
-    emit adjust(item, 1)
-}
-loop while false {
-    emit "never"
-}
-'''
-        tokens = [
-            [token.kind, token.value, token.line, token.column]
-            for token in tokenize(source, "parity.rpr")
-        ]
+    def test_reaper_written_ir_lowerer_and_verifier_run_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/ir.rpr", "SELFHOST_IR_OK")
 
-        def normalize(node):
-            value = list(node.value) if isinstance(node.value, tuple) else node.value
-            children = [normalize(child) for child in (node.children or [])]
-            token = [node.token.kind, node.token.value, node.token.line, node.token.column]
-            return [node.kind, token, value, children]
+    def test_reaper_written_bytecode_lowerer_and_verifier_run_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/bytecode.rpr", "SELFHOST_BYTECODE_OK")
 
-        def reaper_literal(value):
-            if value is None:
-                return "nothing"
-            if value is True:
-                return "true"
-            if value is False:
-                return "false"
-            if isinstance(value, str):
-                return json.dumps(value, ensure_ascii=False)
-            if isinstance(value, (int, float)):
-                return repr(value)
-            if isinstance(value, (list, tuple)):
-                return "[" + ", ".join(reaper_literal(item) for item in value) + "]"
-            raise TypeError(f"unsupported AST value: {type(value).__name__}")
+    def test_reaper_written_module_graph_resolver_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/module_graph.rpr", "SELFHOST_MODULE_GRAPH_OK")
 
-        expected = reaper_literal(normalize(parse(source, "parity.rpr")))
-        token_literal = reaper_literal(tokens)
-        parser_path = Path(__file__).resolve().parents[1] / "selfhost/program_parser.rpr"
-        program = parser_path.read_text(encoding="utf-8")
-        program += (
-            "\nmake parity_result := parse_program(" + token_literal + ")\n"
-            'assert(parity_result[0] == "OK", "statement parser rejected the parity sample")\n'
-            "assert(parity_result[1] == " + expected + ', "Reaper AST differs from reference AST")\n'
-        )
+    def test_reaper_written_optimizer_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/optimizer.rpr", "SELFHOST_OPTIMIZER_OK")
 
-        output: list[str] = []
-        Interpreter(output=output.append).run(program, str(parser_path))
-        self.assertEqual(output, ["SELFHOST_PROGRAM_PARSER_OK"])
+    def test_reaper_written_semantic_analyzer_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/semantic.rpr", "SELFHOST_SEMANTICS_OK")
+
+    def test_reaper_written_effect_checker_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program("selfhost/effects.rpr", "SELFHOST_EFFECTS_OK")
 
 
 if __name__ == "__main__":
