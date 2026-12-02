@@ -75,7 +75,23 @@ Unsupported source semantics can be emitted as an `OPAQUE` record with `executab
 
 The proof record passed to these Reaper functions is a host-issued admission result. A Reaper helper is not itself a signature-verification or sandbox security boundary.
 
-## 6. What is not claimed
+## 6. Native Pytyliki verifier
+
+Pytyliki now has a separate C11 verifier API in `src/vhs_ir_verify.h` / `src/vhs_ir_verify.c`, exposed to the Language Host as `pl_vlf_ir_verify`. It uses caller-owned tables and fixed-size traversal storage; verification does not allocate memory.
+
+The first native executable profile admits unit, signed i64, bool, text and opaque-foreign type records, but only a conservative instruction subset: scalar constants, copy, checked i64 arithmetic and emit. It checks:
+- ABI headers and bounded table capacities;
+- unique type/value/block/instruction identities;
+- source byte spans and declared effects;
+- value type, ownership and definition coordinates;
+- earlier same-block value use only;
+- operation-specific type/effect requirements;
+- terminator shape, successor existence and forward-only CFG order;
+- entry reachability and static memory/step/recursion/wall-time budgets.
+
+The initial native CFG profile rejects loops, backward edges and cross-block value use. It does not claim dominance analysis, phi/block-parameter support, arbitrary aggregate ownership, exception interoperability or a complete target ABI proof. The CTest suite covers valid arithmetic/branch graphs and negative spans, effect/type mismatch, use-before-definition, missing successors, duplicate/unreachable blocks, back edges and budget failure.
+
+## 7. What is not claimed
 
 VHS-IR v1 does not yet provide:
 - a complete frontend for every registered language;
@@ -87,6 +103,6 @@ VHS-IR v1 does not yet provide:
 
 A language becomes executable only after its adapter, semantics bridge, backend, sandbox, resource policy and conformance suite are all verified.
 
-## 7. Acceptance gates
+## 8. Acceptance gates
 
 For every language/backend pair, the conformance suite must include positive, negative, malformed, boundary, differential and deterministic-replay cases. The suite compares values, errors, exit status, source maps, side effects and resource behavior for the declared supported subset. Unsupported constructs must reject or remain opaque; they must not fall through to a guessed translation.
