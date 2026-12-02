@@ -18,29 +18,7 @@ Start with the [project README](../README.md) for installation, first commands a
 
 - [Architectural restructuring program v1](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — repository-specific module boundaries, dependency direction, migration gates and acceptance criteria.
 
-- [Architectural restructuring v1](ARCHITECTURAL_RESTRUCTURING_V1.md) — compiler/runtime decomposition, dependency direction, native ownership and parity gates.
-
-## Engineering governance
-
-- [Engineering governance v1](ENGINEERING_GOVERNANCE_V1.md) — source-of-truth, local verification and release evidence.
-- [Architecture Decision Records](adr/README.md) — accepted semantic/compiler decisions.
-- [Mathematical traceability](../math/README.md) — selective formula-to-code references.
-- [Architectural restructuring program](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — component ownership and migration gates.
-
-## Architecture and restructuring
-
-- [Architectural restructuring v1](ARCHITECTURAL_RESTRUCTURING_V1.md) — compiler/runtime decomposition, dependency direction, native ownership and parity gates.
-
-## Native architecture and decomposition
-
-- [Native module boundaries and staged decomposition](ARCHITECTURAL_RESTRUCTURING_V1.md) — independently built C17 modules, dependency direction, integration-test ownership and remaining compiler-core hotspots.
-
-## Engineering governance
-
-- [Engineering governance v1](ENGINEERING_GOVERNANCE_V1.md) — source-of-truth, build and release rules.
-- [Architecture Decision Records](adr/README.md) — semantic and compiler-stage decisions.
-- [Mathematical traceability](../math/README.md) — selected algorithm invariants.
-- [Architectural restructuring](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — module ownership and dependency direction.
+- [Source decomposition v2](SOURCE_DECOMPOSITION_V1.md) — nine native static libraries, four remaining OBJECT groups, focused test ownership and preserved aggregate.
 
 ## Semantic authority and maturity
 

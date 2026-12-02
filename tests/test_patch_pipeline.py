@@ -17,6 +17,7 @@ class PatchPipelineTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.git("init", "-q")
+        self.git("config", "core.autocrlf", "false")
         self.git("config", "user.email", "tests@example.invalid")
         self.git("config", "user.name", "REAPER tests")
         (self.root / "sample.txt").write_bytes(b"before\n")
