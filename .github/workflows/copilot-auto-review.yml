@@ -39,6 +39,9 @@ jobs:
             printf '%s\n' "$response"
           elif grep -Eiq 'HTTP(/[^[:space:]]+)?[[:space:]]+409|409[[:space:]]+Conflict|status[^0-9]*409' <<< "$response"; then
             echo "::notice::A Copilot review is already pending for this pull request."
+          elif grep -Eiq 'ACTOR_INELIGIBLE|does not have a Copilot license|code review is disabled' <<< "$response"; then
+            echo "::warning::Copilot Code Review is unavailable to this GitHub Actions actor. This is not an approval; the independent review policy remains in force."
+            exit 0
           else
             printf '%s\n' "$response" >&2
             exit 1
