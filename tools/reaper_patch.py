@@ -186,11 +186,26 @@ def load_proposal(root: Path, proposal: Path) -> tuple[dict, bytes]:
             raise ValueError(f"symlink path component is not allowed: {path}")
         if exists != item["base_exists"]:
             raise ValueError(f"base file presence changed: {path}")
+        base_exists, base_content = base_file(root, manifest.get("base", ""), path)
+        if base_exists != item["base_exists"]:
+            raise ValueError(f"proposal base file presence does not match its commit: {path}")
+        if sha256(base_content) != item["base_sha256"]:
+            raise ValueError(f"proposal base blob digest mismatch: {path}")
+
+        if not exists:
+            continue
         try:
-            current = target.read_bytes() if exists else b""
+            current = target.read_bytes()
         except OSError as error:
             raise ValueError(f"cannot read base file {path}: {error}") from error
-        if sha256(current) != item["base_sha256"]:
+
+        # Compare Git's clean-filtered blob identity, not raw checkout bytes.
+        # This preserves strict content validation on Windows with core.autocrlf.
+        current_blob = run_git_bytes(
+            root, "hash-object", f"--path={path}", "--stdin", input_bytes=current
+        ).decode("ascii").strip()
+        base_blob = run_git(root, "rev-parse", f"{manifest.get('base', '')}:{path}").strip()
+        if current_blob != base_blob:
             raise ValueError(f"base content changed: {path}")
     return manifest, patch
 
