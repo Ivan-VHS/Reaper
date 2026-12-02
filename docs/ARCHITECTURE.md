@@ -1,5 +1,12 @@
 # Architecture
 
+## Engineering governance
+
+- [Engineering governance v1](ENGINEERING_GOVERNANCE_V1.md)
+- [Architecture Decision Records](adr/README.md)
+- [Mathematical traceability](../math/README.md)
+- [Architectural restructuring program](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md)
+
 | Layer | Responsibility |
 |---|---|
 | CLI / Studio | source input, run/check/debug, reports |
