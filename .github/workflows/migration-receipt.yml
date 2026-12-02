@@ -4,8 +4,6 @@ on:
   pull_request:
     paths:
       - '.migration/inbox/**'
-      - '.migration/profile.v1.json'
-      - '.github/workflows/migration-receipt.yml'
 
 permissions:
   contents: read
