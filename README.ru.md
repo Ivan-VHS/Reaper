@@ -23,6 +23,8 @@
 
 **Сведения о проекте:** Alpha · доступна эталонная среда Python · нативная ветка компилятора C17 частичная · Python package 0.1.0 · CMake track 0.2.0 · Apache-2.0 · **Документация проверена:** 2026-11-27 UTC
 
+- Processor Engineering Platform v1: манифесты проектов и целей, проверки Typed Registry, read-only сведения CPU/ISA от Pytyliki и текущий host AOT-срез scalar C17. Генерация кода под конкретные ISA и привилегированные операции с процессором не заявляются.
+- Процессорные backend-прототипы v1: пять независимых ограниченных реализаций на C17 — кодировщик RV32I, flat-image linker, эмулятор подмножества ISA, комбинаторный SystemVerilog emitter и проверка булевой эквивалентности. Квалификация для целевого процессора или реального оборудования не заявлена.
 - Исходный язык Reaper, lexer/parser, эталонная среда и диагностика.
 - Neural Contract System v1: версионируемые контракты модели, портов данных, инференса, обучения, федерации, безопасности, происхождения данных и поведения выходов. Реализована модель политик эталонной среды; выполнение/обучение нейросети и паритет C17 не заявляются.
 - CLI, REPL, основа Windows Studio, службы LSP и DAP.
@@ -30,7 +32,7 @@
 - NOO TAH передаёт выполнение JavaScript официальному Node.js.
 - Генерация каркасов Jora и композиция возможностей; пакеты каталога пока являются спецификациями, а не устанавливаемыми редакторами.
 
-Документы: [МОСТ / LITHOS::FLOW](docs/MOST_LITHOS_FLOW_PROFILE.md) · [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документы: [Processor Engineering Platform](docs/PROCESSOR_ENGINEERING_PLATFORM.md) · [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 Reaper — язык системного программирования и локальная среда разработки. Текущая реализация разделена на два самостоятельных направления: эталонная среда Python и экспериментальная нативная реализация C17. Нативная ветка пока не обладает полным паритетом с эталонной средой. Windows Studio, службы LSP/DAP и внешние адаптеры являются отдельными инструментальными компонентами.
 

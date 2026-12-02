@@ -23,6 +23,8 @@
 
 **Відомості про проєкт:** Alpha · доступне еталонне середовище Python · нативна гілка компілятора C17 часткова · Python package 0.1.0 · CMake track 0.2.0 · Apache-2.0 · **Документацію перевірено:** 2026-11-27 UTC
 
+- Processor Engineering Platform v1: маніфести проєктів і цілей, перевірки Typed Registry, read-only дані CPU/ISA від Pytyliki та поточний host AOT-зріз scalar C17. Генерація коду під конкретні ISA й привілейовані операції з процесором не заявляються.
+- Прототипи процесорних backend-ів v1: п’ять незалежних обмежених реалізацій на C17 — кодер RV32I, flat-image linker, емулятор підмножини ISA, комбінаторний SystemVerilog emitter і перевірка булевої еквівалентності. Кваліфікація для цільового процесора чи реального обладнання не заявлена.
 - Мова Reaper, lexer/parser, еталонне середовище та діагностика.
 - Neural Contract System v1: версіоновані контракти моделі, портів даних, інференсу, навчання, федерації, безпеки, походження даних і поведінки виходів. Реалізовано модель політик еталонного середовища; виконання/навчання нейромережі та паритет C17 не заявляються.
 - CLI, REPL, основа Windows Studio, служби LSP і DAP.
@@ -30,7 +32,7 @@
 - NOO TAH делегує виконання JavaScript офіційному Node.js.
 - Генерація каркасів Jora та композиція можливостей; пакети каталогу поки є специфікаціями, а не встановлюваними редакторами.
 
-Документи: [Neural Contract System](docs/NEURAL_CONTRACT_SYSTEM.md) · [Можливості](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документи: [Processor Engineering Platform](docs/PROCESSOR_ENGINEERING_PLATFORM.md) · [Можливості](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 Reaper — мова системного програмування та локальне середовище розробки. Поточна реалізація розділена на два окремі напрями: еталонне середовище Python та експериментальна нативна реалізація C17. Нативна гілка ще не має повного паритету з еталонним середовищем. Windows Studio, служби LSP/DAP і зовнішні адаптери є окремими інструментальними компонентами.
 

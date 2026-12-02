@@ -611,6 +611,58 @@
         "stdlib/research_math.rpr",
         "examples/mathematical_research.rpr"
       ]
+    },
+    {
+      "id": "processor-engineering.platform.v1",
+      "status": "partial",
+      "summary": "First host-oriented processor workbench slice: versioned processor project manifests, target/ABI and ISA policy, Pytyliki read-only host report admission, bounded memory/workload reconciliation and a Reaper scalar C17 AOT smoke/report. Target-specific ISA code generation, object/linker backends, simulation, hardware debug and privileged CPU control are not implemented by this slice.",
+      "evidence": [
+        "schemas/processor-project.v1.schema.json",
+        "schemas/processor-workbench-report.v1.schema.json",
+        "stdlib/processor_workbench.rpr",
+        "examples/processor-workspace/x86_64-linux.project.json",
+        "examples/processor-workspace/processor_workbench.rpr",
+        "examples/processor-workspace/scalar_probe.rpr",
+        "tools/validate_processor_project.mjs",
+        "tools/validate_processor_workbench_report.mjs",
+        "docs/PROCESSOR_ENGINEERING_PLATFORM.md",
+        ".github/workflows/processor-engineering.yml"
+      ]
+    },
+    {
+      "id": "processor-fabric.import-and-typed-ir.v1",
+      "status": "partial",
+      "summary": "Validates local Pytyliki topology/PPF/Hardware AST/resource evidence by digest and generation, then lowers Reaper-owned semantic bindings into a verified typed SemanticGraph sidecar. It does not emit legacy stack-machine bytecode or execute processor effects.",
+      "evidence": [
+        "tools/import_processor_fabric.mjs",
+        "tests/test_processor_fabric_import.mjs",
+        "schemas/reaper.processor-fabric-import.v1.schema.json",
+        "reaper/processor_fabric.py",
+        "tests/test_processor_fabric.py",
+        "schemas/reaper.processor-fabric-typed-ir.v1.schema.json",
+        "docs/PYTYLIKI_PROCESSOR_FABRIC_BRIDGE.md"
+      ]
+    },
+    {
+      "id": "processor.backends.prototypes.v1",
+      "status": "partial",
+      "summary": "Five independent bounded C17 processor backend prototypes: structured RV32I instruction encoder, flat-image linker with relocations, subset emulator, combinational SystemVerilog emitter and exhaustive Boolean equivalence checker. None is target- or hardware-qualified.",
+      "evidence": [
+        "include/reaper/processor_backends.h",
+        "src/processor_rv32_assembler.c",
+        "src/processor_rv32_linker.c",
+        "src/processor_rv32_emulator.c",
+        "src/processor_rtl_backend.c",
+        "src/processor_formal_backend.c",
+        "tests/test_processor_assembler.c",
+        "tests/test_processor_linker.c",
+        "tests/test_processor_emulator.c",
+        "tests/test_processor_rtl.c",
+        "tests/test_processor_formal.c",
+        "docs/PROCESSOR_BACKENDS_V1.md",
+        "schemas/reaper.processor-backend-registry.v1.schema.json",
+        "examples/processor-backends/processor-backend-prototypes.v1.json"
+      ]
     }
   ],
   "interfaces": [
@@ -723,6 +775,28 @@
         "docs/PYTYRE_UNIFIED_ARCHITECTURE.md",
         "tests/test_pytyre_contract.py"
       ]
+    },
+    {
+      "id": "reaper.processor-workbench-report.v1",
+      "format": "Versioned JSON report for target intent, Pytyliki host CPU/ISA evidence, bounded benchmark metadata, host scalar-AOT maturity and hardware-effect flags",
+      "direction": "provides",
+      "status": "partial",
+      "evidence": [
+        "schemas/processor-workbench-report.v1.schema.json",
+        "stdlib/processor_workbench.rpr",
+        "tools/validate_processor_workbench_report.mjs"
+      ]
+    },
+    {
+      "id": "reaper.processor-fabric-import-report.v1",
+      "format": "Local JSON import report; source/topology/PPF/bridge/resource files are caller-selected inputs",
+      "direction": "consumes",
+      "status": "partial",
+      "evidence": [
+        "tools/import_processor_fabric.mjs",
+        "reaper/processor_fabric.py",
+        "schemas/reaper.processor-fabric-import.v1.schema.json"
+      ]
     }
   ],
   "integrations": [
@@ -768,11 +842,11 @@
     },
     {
       "project": "pytyliki",
-      "interface": "pytyliki.mathematical-research-kernels.v1",
-      "mode": "versioned-json-contract",
-      "status": "partial",
+      "interface": "pytyliki.processor-report.v1",
+      "mode": "json-file",
+      "status": "planned",
       "opt_in": true,
-      "summary": "Validates Pytyliki's versioned 51-symbol kernel manifest against Reaper's canonical typed catalog and prepares bounded call plans; direct C ABI dispatch remains a separate integration step."
+      "summary": "Reaper's Processor Engineering Workbench consumes a caller-selected pytyliki.report.v1 file for read-only host CPU/usable-ISA/memory and bounded benchmark evidence. The matching Pytyliki producer contract is proposed separately; this integration is not yet merged or declared delivered."
     }
   ],
   "safety_boundaries": [
@@ -785,7 +859,9 @@
     "The arena-slot API limits tracked reference-runtime allocations and rejects escaped region allocations; it is not a zero-allocation host arena.",
     "Ephemeral comparison overwrites only its owned mutable working buffers and cannot erase caller-owned or immutable copies.",
     "Contract graph, lease, local-only and rollback checks are runtime preflight functions until the native compiler gains compile-time evaluation, type-level leases and effect-checked module headers.",
-    "PytyRe reciprocal integration does not grant physical MMIO access, driver installation, firmware flashing, process privilege or implicit network access."
+    "Processor Engineering Workbench v1 consumes a caller-selected Pytyliki report as host evidence only; it cannot certify a different target processor or substitute for a target toolchain.",
+    "The current processor workbench AOT stage is the scalar host-C17 subset. Target-specific instruction selection, assembly/object emission, linking, cross-compilation, simulator execution and hardware debugging are not implemented by this stage.",
+    "Processor project manifests and reports do not authorize CPU affinity, frequency, voltage, firmware, microcode, MMIO, interrupt, DMA or driver operations."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -795,6 +871,6 @@
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
-    "Shared PytyRe reciprocal architecture contract and paired live native ABI integration tests across Reaper and Pytyliki."
+    "Processor project manifests, Pytyliki host evidence ingestion, target/ABI resource admission, scalar host AOT validation and versioned processor workbench reports; future ISA-specific native backends remain separate contracts."
   ]
 }
