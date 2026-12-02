@@ -131,7 +131,7 @@ Potential diagnostic families for future registration include invalid denominato
 | Pattern | AB, AAB, ABC, growth rule | ambiguous prefix, budget exhaustion |
 | Serialization | deterministic round trip | unknown version, lost unit identity |
 
-Tests must cover reference-runtime behavior and native conformance separately. A Python reference implementation passing tests does not prove native compiler, VM or Duck ABI parity.
+Tests must cover reference-runtime behavior and native conformance separately. A Python reference implementation passing tests does not prove native compiler, VM or DAK ABI parity.
 
 ## 11. Federation boundary
 

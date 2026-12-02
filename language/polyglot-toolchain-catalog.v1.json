@@ -807,7 +807,7 @@
       "domain": "ui_visuals",
       "technology_kind": "ui_declarative_language",
       "integration_mode": "ui_artifact",
-      "reaper_role": "Reaper Studio/DuckOS view-description adapter",
+      "reaper_role": "Reaper Studio/DAK view-description adapter",
       "pytyliki_role": "UI host only; excluded from native processor core",
       "status": "catalogued",
       "execution": "disabled",

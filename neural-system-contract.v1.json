@@ -6,7 +6,7 @@
     "project_id": "reaper",
     "role": "Canonical owner of neural-contract semantics, typed representations and language-facing interfaces",
     "domain": "Reaper language, canonical typed IR, bytecode/runtime contracts, DABI64 boundaries and ecosystem adapters",
-    "implementation_track": "Reaper is the preferred language for canonical neural-contract declarations and Duck OS-facing examples; native ABI work remains separately versioned and tested"
+    "implementation_track": "Reaper is the preferred language for canonical neural-contract declarations and DAK-facing examples; native ABI work remains separately versioned and tested"
   },
   "catalog": {
     "source_repository": "Ivan-VHS/DAK",
@@ -42,7 +42,7 @@
     ],
     "non_goals": [
       "No lexer, parser, optimizer, canonical IR or DABI64 implementation is changed by this contract-only bootstrap.",
-      "No Python implementation is proposed for Duck OS-native code; Reaper remains the intended native expression language there.",
+      "No Python implementation is proposed for DAK-native code; Reaper remains the intended native expression language there.",
       "No model runtime, weights, training loop or inference backend is claimed to exist."
     ],
     "proposed_interfaces": [
