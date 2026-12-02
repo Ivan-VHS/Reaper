@@ -548,20 +548,43 @@ static int uuid_valid(const char *text, size_t length)
     return 1;
 }
 
+static unsigned two_digits(const char *text, size_t offset)
+{
+    return (unsigned)(text[offset] - '0') * 10u +
+           (unsigned)(text[offset + 1u] - '0');
+}
+
 static int time_valid(const char *text, size_t length)
 {
+    static const unsigned char month_days[] = {
+        31u, 28u, 31u, 30u, 31u, 30u,
+        31u, 31u, 30u, 31u, 30u, 31u
+    };
     if (length < 20u || text[4] != '-' || text[7] != '-' ||
         text[10] != 'T' || text[13] != ':' || text[16] != ':') return 0;
     for (size_t i = 0u; i < 19u; ++i) {
-        if (i == 4u || i == 7u || i == 10u || i == 13u || i == 16u) continue;
+        if (i == 4u || i == 7u || i == 10u || i == 13u || i == 16u)
+            continue;
         if (text[i] < '0' || text[i] > '9') return 0;
     }
-    if (text[5] == '0' && text[6] == '0') return 0;
-    if (text[5] > '1' || (text[5] == '1' && text[6] > '2')) return 0;
-    if (text[8] == '0' && text[9] == '0') return 0;
-    if (text[8] > '3' || (text[8] == '3' && text[9] > '1')) return 0;
-    if (text[11] > '2' || (text[11] == '2' && text[12] > '3')) return 0;
-    if (text[14] > '5' || text[17] > '6') return 0;
+
+    const unsigned year = (unsigned)(text[0] - '0') * 1000u +
+        (unsigned)(text[1] - '0') * 100u +
+        (unsigned)(text[2] - '0') * 10u +
+        (unsigned)(text[3] - '0');
+    const unsigned month = two_digits(text, 5u);
+    const unsigned day = two_digits(text, 8u);
+    const unsigned hour = two_digits(text, 11u);
+    const unsigned minute = two_digits(text, 14u);
+    const unsigned second = two_digits(text, 17u);
+    if (month == 0u || month > 12u || hour > 23u ||
+        minute > 59u || second > 60u) return 0;
+
+    unsigned maximum_day = month_days[month - 1u];
+    const int leap_year = (year % 4u == 0u) &&
+        ((year % 100u != 0u) || (year % 400u == 0u));
+    if (month == 2u && leap_year) maximum_day = 29u;
+    if (day == 0u || day > maximum_day) return 0;
 
     size_t i = 19u;
     if (i < length && text[i] == '.') {
@@ -573,11 +596,13 @@ static int time_valid(const char *text, size_t length)
     if (i < length && text[i] == 'Z') return i + 1u == length;
     if (i + 6u == length && (text[i] == '+' || text[i] == '-') &&
         text[i + 3u] == ':' &&
-        text[i + 1u] >= '0' && text[i + 1u] <= '2' &&
+        text[i + 1u] >= '0' && text[i + 1u] <= '9' &&
         text[i + 2u] >= '0' && text[i + 2u] <= '9' &&
-        !(text[i + 1u] == '2' && text[i + 2u] > '3') &&
-        text[i + 4u] >= '0' && text[i + 4u] <= '5' &&
-        text[i + 5u] >= '0' && text[i + 5u] <= '9') return 1;
+        text[i + 4u] >= '0' && text[i + 4u] <= '9' &&
+        text[i + 5u] >= '0' && text[i + 5u] <= '9') {
+        return two_digits(text, i + 1u) <= 23u &&
+               two_digits(text, i + 4u) <= 59u;
+    }
     return 0;
 }
 
@@ -851,10 +876,19 @@ static int parse_dictionary_ref(HarwValueParser *parser, uint32_t parent,
            parser->source[parser->offset] >= '0' &&
            parser->source[parser->offset] <= '9') ++parser->offset;
     const size_t length = parser->offset - start;
-    if (length == 0u ||
+    uint32_t dictionary_id = 0u;
+    if (length == 0u || length > 10u ||
         (length > 1u && parser->source[start] == '0')) {
-        value_error(parser, "dictionary reference requires a canonical numeric ID");
+        value_error(parser, "dictionary reference requires a canonical 32-bit ID");
         return 0;
+    }
+    for (size_t digit = 0u; digit < length; ++digit) {
+        const uint32_t value = (uint32_t)(parser->source[start + digit] - '0');
+        if (dictionary_id > (UINT32_MAX - value) / 10u) {
+            value_error(parser, "dictionary reference ID exceeds 32 bits");
+            return 0;
+        }
+        dictionary_id = dictionary_id * 10u + value;
     }
     if (parser->offset < parser->length &&
         !value_delimiter(parser->source[parser->offset])) {
@@ -1300,10 +1334,20 @@ int reaper_harw_value_write_json(const ReaperHarwValue *value, FILE *output)
                    parser->source[parser->offset] >= '0' &&
                    parser->source[parser->offset] <= '9') ++parser->offset;
             decoded_length = parser->offset - start;
-            if (decoded_length == 0u ||
+            uint32_t dictionary_id = 0u;
+            if (decoded_length == 0u || decoded_length > 10u ||
                 (decoded_length > 1u && parser->source[start] == '0')) {
-                value_error(parser, "dictionary object key requires a canonical numeric ID");
+                value_error(parser, "dictionary object key requires a canonical 32-bit ID");
                 return 0;
+            }
+            for (size_t digit = 0u; digit < decoded_length; ++digit) {
+                const uint32_t value =
+                    (uint32_t)(parser->source[start + digit] - '0');
+                if (dictionary_id > (UINT32_MAX - value) / 10u) {
+                    value_error(parser, "dictionary object key ID exceeds 32 bits");
+                    return 0;
+                }
+                dictionary_id = dictionary_id * 10u + value;
             }
             decoded_key = copy_bytes((const char *)parser->source + start,
                                      decoded_length);
