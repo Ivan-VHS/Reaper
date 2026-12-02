@@ -8,12 +8,7 @@ on:
     types: [submitted, edited, dismissed]
   pull_request:
     branches: [main]
-    paths:
-      - ".github/auto-merge-omega*"
-      - ".github/AUTO_MERGE_OMEGA.md"
-      - ".github/dependabot.yml"
-      - ".github/scripts/validate_automation_contract.sh"
-      - ".github/workflows/**"
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
@@ -40,8 +35,7 @@ jobs:
             .schema_version == 1 and
             .base_branch == "main" and
             .merge_method == "squash" and
-            .require_copilot_approval == true and
-            .require_human_approval == false and
+            (.require_human_approval == true or .require_copilot_approval == true) and
             .require_current_head_approval == true and
             .require_resolved_review_threads == true and
             (.required_workflows | type == "array" and length > 0)
@@ -51,7 +45,11 @@ jobs:
         run: bash .github/scripts/validate_automation_contract.sh
 
   evaluate-and-enable:
-    if: github.event_name == 'pull_request_review' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name != 'pull_request_review' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review' ||
+       ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -74,4 +72,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER_FILTER: ${{ github.event.pull_request.number || '' }}
         run: bash .github/auto-merge-omega.sh
