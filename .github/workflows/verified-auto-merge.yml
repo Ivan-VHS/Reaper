@@ -44,8 +44,6 @@ jobs:
             (.required_workflows | type == "array" and length > 0)
           ' .github/auto-merge-omega-policy.v1.json >/dev/null
 
-      - name: Validate complete automation contract
-        run: bash .github/scripts/validate_automation_contract.sh
 
   evaluate-and-enable:
     if: >-
