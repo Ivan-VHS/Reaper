@@ -16,7 +16,7 @@ from .runtime import Interpreter
 from .modules import ModuleLoader
 from .parser import parse
 from .systems import format_tracks
-from .targets import detect_target
+from .reaper_systems import architecture_summary
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -28,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version="Reaper 0.1.0")
     parser.add_argument("--check", action="store_true", help="tokenize and parse without running the program")
     parser.add_argument("--systems", action="store_true", help="list the 20 engineering system contracts")
-    parser.add_argument("--target-info", action="store_true", help="show host target metadata and backend availability")
+    parser.add_argument("--architecture", action="store_true", help="list the nine experimental Reapers runtime systems")
     return parser
 
 
@@ -83,6 +83,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.source:
             parser.error("--target-info cannot be combined with a source path")
         print(json.dumps(asdict(detect_target()), ensure_ascii=False, sort_keys=True))
+        return 0
+    if args.architecture:
+        print(architecture_summary())
         return 0
     if not args.source:
         parser.print_help()

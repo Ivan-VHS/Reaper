@@ -2,7 +2,97 @@
 
 Reaper is moving toward a low-level systems and hardware language for firmware, embedded software and platform development. The current product keeps its expression-oriented .rpr language while the native compiler and hardware contracts are expanded. [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) defines normative behavior; the Python runtime is a temporary compatibility implementation and differential oracle. See [the systems-language architecture](docs/HARDWARE_LANGUAGE.md) for the migration plan and implemented boundaries.
 
-| Syntax | Meaning |
+## Design rules
+
+1. **Calm surface, visible effects.** Console I/O is explicit through emit, say, and ask. Ordinary expressions do not access files, networks, or clocks.
+2. **Immutability by default.** make binds an immutable name. vary explicitly permits reassignment; change is the reassignment statement.
+3. **Flow as composition.** value ~> transform(args) passes the value on the left as the first argument to the next call. Flow chains associate left to right.
+4. **Structural composition.** Functions are values and can be passed to map, keep, and fold. No class hierarchy is needed.
+5. **Bounded execution.** A configurable step budget and call-depth limit stop runaway programs.
+6. **No silent coercion.** Arithmetic is numeric. ++ joins text only. Convert explicitly with text() or number().
+
+## Example
+
+~~~reaper
+craft double(value) {
+    yield value * 2
+}
+
+craft is_large(value) {
+    yield value >= 6
+}
+
+craft add(total, value) {
+    yield total + value
+}
+
+make result := [1, 2, 3, 4, 5]
+    ~> map(double)
+    ~> keep(is_large)
+    ~> fold(0, add)
+
+emit "result = " ++ text(result)
+~~~
+
+## Source format
+
+- Source files use the .rpr extension.
+- Newlines separate statements; semicolons are not part of the language.
+- Comments begin with # and continue to the end of the line.
+- Text literals use double quotes and support \n, \r, \t, \", and \\ escapes.
+- Identifiers accept Unicode letters, digits after the first character, and underscores.
+
+## Statements
+
+~~~reaper
+make fixed_value := expression
+vary changing_value := expression
+change changing_value := expression
+
+craft function_name(argument, another) {
+    yield expression
+}
+
+when condition {
+    emit "yes"
+} otherwise {
+    emit "no"
+}
+
+each item in collection {
+    emit item
+}
+
+loop while condition {
+    emit "looping"
+}
+
+emit expression
+~~~
+
+A function returns nothing when it reaches its end without yield. yield outside a craft function is an error.
+
+## Values and operators
+
+Version 0.1 supports whole numbers, decimal numbers, text, booleans (true / false), nothing, and lists.
+
+Operators, from low to high precedence:
+
+1. ~> — flow composition.
+2. or.
+3. and.
+4. ==, !=, <, <=, >, >=.
+5. ++ — text concatenation.
+6. +, -.
+7. *, /, //, %.
+8. **.
+9. Unary - and not.
+
+Calls use name(arguments); list indexing uses collection[index]. Arithmetic does not implicitly coerce booleans or text. Comparison is defined for two numbers or two text values.
+
+## Standard operations
+
+| Operation | Meaning |
 |---|---|
 | `craft name(args) { ... }` | function |
 | `make name := value` | immutable binding |
@@ -21,72 +111,41 @@ emit "total = " ++ text(total)
 
 ## Expressive syntax contract
 
-Reaper favors concise composition without hidden semantics. The current `::` first-argument flow form remains the canonical pipeline operator; reusable patterns belong in named `craft` functions and standard-library combinators. Localized keyword aliases are explicit exact mappings, not fuzzy spelling rules. Every new syntax form must be specified and tested across the canonical frontend, runtime/VM, diagnostics and editor services before it is described as available. See [Expressive Precision: Syntax Design Rules v1](docs/EXPRESSIVE_PRECISION_SYNTAX_V1.md).
+~~~sh
+python -m reaper examples/hello.rpr
+python -m reaper examples/flow.rpr
+python -m reaper --check examples/flow.rpr
+python -m reaper --steps 2000000 examples/flow.rpr
+python -m reaper --items 50000 --text-length 500000 examples/flow.rpr
+python -m reaper --architecture
+~~~
 
-Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md).\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
+The default limits are 1,000,000 execution steps, 256 nested function calls, 100,000 collection items and 1,000,000 characters produced by text concatenation. The CLI exposes --steps, --items and --text-length; the Python API exposes the same collection and text limits through Interpreter and run().
 
 ## Linguistic System v1
 
 The native C17 core includes a read-only concept catalogue for language systems, natural/constructed/formal languages, spoken/written/signed modalities, dialects and other varieties, expressions, discourse, lexical resources, symbolic codes and communication protocols. See [Linguistic System v1](docs/LINGUISTIC_SYSTEM_V1.md). Its catalogue API is implemented; .rpr built-ins, parsing of natural language, translation and speech processing are not claimed.
 
-## Integrated product layer
+## Experimental Reapers runtime API
 
-Reaper includes eighteen in-process product services, exposed through `reaper --products`, `reaper --product-info Dropaul`, and the Reaper Studio **Внутренние продукты** menu. The workflow product's canonical name is **Dropaul**. Product services use the Python reference runtime; C17 parity is not claimed.
+The optional Python host module reaper.reaper_systems prototypes nine Reapers-inspired systems without changing the .rpr grammar:
 
-## Backend selection
+| Lore-derived system | Python API | Implemented contract |
+|---|---|---|
+| Citadel Relays | RelayNetwork | Typed local routes; payloads are passed by reference inside one process. |
+| Epochal Harvesting | EpochArena | Explicit allocation grouping, promotion and release of arena references. |
+| Indoctrination Effects | effect_scope, require_effect, requires_effects | Context-local effect bindings; missing capabilities are denied. |
+| Harbinger Tiering | HotspotProfiler | Measured call sites and explicitly registered optimized callables. |
+| Synthesis | IRNode, IRModule | Canonical versioned IR with stable content digest. |
+| Dragon's Teeth FFI | ForeignFunction, FFIPermissions | Typed callable boundary gated by an explicit FFI grant. |
+| Dark Space | SnapshotCodec | Bounded JSON snapshot with digest and optional HMAC. |
+| Sovereign Units | SovereignUnit | Sequential actor with bounded mailbox and hibernation snapshots. |
+| Vanguard Sentinel | VanguardSentinel | Health probes and bounded local recovery hooks. |
 
-```sh
-reaper program.rpr --backend=py
-reaper program.rpr --backend=native
-reaper program.rpr --backend=auto
-reaper program.rpr --backend=auto --allow-fallback
-```
+These APIs are experimental host-side prototypes, not native .rpr language features. They do not provide hard-real-time memory reclamation, network-level zero-copy, a machine-code JIT, automatic safe C/C++ translation, microsecond wake-up, distributed consensus or cloud orchestration. Full contracts and usage examples are in [docs/REAPERS_ARCHITECTURE.md](docs/REAPERS_ARCHITECTURE.md).
 
-`auto` only falls back after an unsupported native compilation or unavailable native toolchain, and only when `--allow-fallback` is explicit. Native runtime failures are never hidden by retrying the program in Python. The `--engine=vm` option remains the direct bytecode-VM selector.
+## Implementation boundary
 
-## Native AOT subset
+Implemented in 0.1: lexer, parser, tree-walk interpreter, lexical closures, lists, functions, flow composition, console I/O, source diagnostics, an execution-step budget, call-depth limits, collection-item limits and text-concatenation limits. The nine architecture systems are implemented as opt-in Python host APIs with prototype boundaries listed above.
 
-The experimental AOT compiler accepts scalar bindings, top-level integer functions, `yield`, `emit`, `when`/`otherwise`, `loop while`, checked i64 arithmetic, comparisons, booleans, and simple strings. It emits portable C17 and uses an installed GCC/Clang-compatible toolchain to build a host executable:
-
-```sh
-python -m reaper program.rpr --emit-c program.c
-python -m reaper program.rpr --native program
-```
-
-Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. Those constructs are specified by Semantic Core v1; the Python runtime currently provides their executable compatibility path until another implementation passes the relevant conformance cases. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
-
-
-## GodRa - keyboard-first mathematical source
-
-GodRa .gdr has one canonical ASCII spelling. Use ordinary English keywords, ASCII identifiers and standard operators; UTF-8 is available in strings and comments.
-
-    section nijenhuis.geometry
-    make N : End(T(M)) := op{ X -> A * X }
-    check torsion(N) == 0
-    make P(lambda) := N - lambda * I
-    check compatible(P, pi)
-
-Run the syntax-only checker with:
-
-    reaper-godra examples/godra_nijenhuis.gdr
-
-The checker validates syntax and bounded source structure only. It does not execute programs or prove mathematical identities. Symbolic v0.1 source forms are no longer accepted; see docs/GODRA_LANGUAGE_SPEC.md.
-
-## System intrinsic backend v1
-
-The native C17 backend now exposes a versioned catalogue and resolver for fifty
-compiler/system intrinsic contracts. It validates value/type arity, target
-profiles, effects and explicit capability grants, then returns a backend plan.
-The catalogue routes filesystem/process/clock/thread operations to the existing
-ReaperSystemHost ABI and low-level memory operations to the Pytyliki boundary.
-It does not claim full source-level lowering or machine-code emission. See
-[System Intrinsic Backend v1](docs/SYSTEM_INTRINSICS_BACKEND_V1.md).
-
-
-## Void-Script-derived systems operators — proposal only
-
-The Void-Script bridge defines a staged, type-safe path for fixed-width bitwise operators, shifts and lazy `Option<T>` coalescing while keeping `::` as Reaper's only canonical pipeline operator. It explicitly excludes raw numeric-address dereferencing, ambient globals and punctuation-based privilege/control-flow escapes. **The proposal does not change the implemented grammar or claim that these operators are executable yet.** See [Void-Script Integration into Reaper v1](docs/VOID_SCRIPT_REAPER_INTEGRATION_V1.md) for the source mapping, typed IR/backend requirements and implementation gates.
-
-## Ivan-VHS federation
-
-The four project languages interoperate through versioned source, diagnostics, artifact, capability and build contracts while retaining their own grammars and IRs. See the [four-language federation specification](docs/LANGUAGE_FEDERATION_4X_V1.md), the [machine-readable federation registry](federation/language-federation.v1.json) and this repository's [language profile](federation/language-profile.v1.json).
+Not implemented yet: static type checking, language-level algebraic effect handlers, parser-to-IR lowering, native compilation, GPU execution, distributed scheduling, automatic FFI generation, formal verification, package registry, or self-hosting compiler. These are roadmap goals, not current guarantees.

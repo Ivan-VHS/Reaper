@@ -14,13 +14,20 @@
 | Native architecture registry | 66 stable concepts, nine layers, bounded dependency-graph validation and deterministic ordering |
 | Tests | syntax, semantics, bounds, negative cases and integrations |
 
-Reaper source → tokens → AST → semantic analysis → execution. Semantic Core v1 is normative; the Python tree-walk runtime is a temporary compatibility implementation, not semantic authority. The bytecode VM and native C17 AOT remain separate maturity tracks until their declared feature sets pass conformance. Studio is Windows-only.
+Reaper is an independent, flow-first programming language. Its 0.1 implementation is a Python 3.10+ tree-walking interpreter with a lexer, parser, runtime, CLI, examples and standard-library tests. It is not a native-code compiler, operating system, package registry, plugin host or autonomous agent.
 
 A bounded Reaper-authored pipeline now connects the existing lexer and statement parser to top-level name/type checks, Typed AST v1, HIR v1, verified basic-block MIR, CFG projection, constant folding and dead-code elimination for a straight-line integer-oriented source subset. The pipeline preserves the current bootstrap code-point spans and does not yet lower branches, loops or functions. The experimental C17 scalar AOT compiler remains separate and still consumes the parsed AST directly; this change does not add a machine-code or object-file backend. See [Compiler pipeline v1](COMPILER_PIPELINE_V1.md), [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) and the [conformance corpus](../conformance/README.md).
 
 ## Reaper System Features v1
 
-The native C17 systems ABI provides ten bounded contracts: compile-time contract graph validation, zero-allocation arena slots, cooperative worker budgets, aggregate reconcile planning, ephemeral scope wiping, revision-bound mutation authorization, UTC lease windows, fixed-bucket latency summaries, local-only effect validation and paired rollback plans. The .rpr syntax and compiler/runtime bindings remain pending; see [System Features v1](REAPER_SYSTEM_FEATURES_V1.md) and [its ADR](ADR_SYSTEM_FEATURES_V1.md).
+1. **CLI** — argument parsing, UTF-8 source loading, check-only mode, system catalogues and controlled interpreter invocation.
+2. **Lexer** — deterministic tokenization with source locations and explicit lexical errors.
+3. **Parser** — recursive-descent statements and Pratt expressions; the AST is the parser/runtime contract.
+4. **Runtime** — lexical environments, immutable/mutable bindings, functions, built-ins, flow composition and bounded execution.
+5. **Experimental host systems** — reaper.reaper_systems contains nine opt-in reference APIs for relays, epochs, effects, profiling, canonical IR, guarded FFI, snapshots, actors and health supervision. They do not alter .rpr semantics or silently grant host privileges.
+6. **Diagnostics** — user-facing errors retain file, line and column where a source token exists.
+7. **Examples and conformance tests** — executable language examples and regression coverage for lexical, syntactic and runtime semantics, plus isolated tests for the host-system prototypes.
+8. **Packaging** — a standard Python package with a CLI entry point and no third-party runtime dependencies.
 
 ## Snapshot integrity audit
 
@@ -31,7 +38,9 @@ The native core exposes a bounded, read-only aggregate snapshot audit through in
 Reaper exposes eighteen in-process product services through `reaper.products` and the Studio product registry. The canonical workflow product name is **Doopraul** (replacing the earlier planning name Patakee). Product services share the Python reference host and do not claim C17 parity. See [INTERNAL_PRODUCTS.md](INTERNAL_PRODUCTS.md) for responsibilities, operations and safety boundaries.
 
 
-## Architecture foundation registry
+The experimental actor API also bounds mailbox length; the snapshot codec bounds serialized byte length. These checks do not imply a global memory quota or hard-real-time scheduling.
+
+## Extension rules
 
 - Preserve source compatibility or document a deliberate language-version break.
 - Keep lexer, parser, runtime and CLI responsibilities separate.
@@ -40,9 +49,7 @@ Reaper exposes eighteen in-process product services through `reaper.products` an
 - Keep I/O effects explicit; never silently grant filesystem, network or process access.
 - Keep Python as the implementation host for the current milestone; native compilation and self-hosting are future work.
 - Keep optional tooling outside the interpreter's required runtime dependency set.
+- Treat architecture metaphors as design prompts, not performance proofs: zero-cost, O(1), microsecond, JIT and distributed guarantees require dedicated implementations and reproducible acceptance evidence.
+- Keep experimental host APIs opt-in until their semantics can be integrated into a versioned language edition.
 
-## MCST Elbrus E2K target profile
-
-The --target-info CLI option reports host architecture metadata from Python's platform module. An E2K host is labelled VLIW/E2K, but the active execution backend remains the Python tree-walk interpreter. This report is host discovery, not cross-compilation target selection, compiler identification, native code generation or a hardware capability probe.
-
-See [ELBRUS_E2K.md](ELBRUS_E2K.md) for the AETHER-ANAS mapping, MCST references and staged native-backend acceptance gates.
+See [REAPERS_ARCHITECTURE.md](REAPERS_ARCHITECTURE.md) for the nine-system contract catalogue, implementation boundaries and tests.
