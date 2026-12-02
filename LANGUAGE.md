@@ -47,8 +47,24 @@ The alias registry contains 54 exact Russian mappings: 21 runtime-supported alia
 
 Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. The Python runtime remains authoritative for those constructs. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
 
-## System Runtime bridge
 
-Interpreted `.rpr` programs can call the capability-gated System Runtime through the explicit `ffi_open` / `ffi_bind` bridge. The trusted host must attach a provider to the current execution thread before the program starts. Without an attachment or the required capability, the request fails closed.
+## Nijra — operator-geometry notation
 
-See [the ABI and bridge contract](docs/SYSTEM_RUNTIME_ABI_V1.md) and [the Reaper example](examples/system_runtime.rpr). This path requires `--allow-native-ffi` and an absolute library path. The scalar AOT backend does not yet lower FFI, and this bridge does not by itself implement DuckOS system calls.
+Reaper also provides the experimental Nijra front-end for compact mathematical models and explicit proof obligations. Nijra uses the .njr extension and does not change the existing .rpr grammar.
+
+    § nijenhuis.geometry
+    ¤ N : End(T(M)) := op⟦X ↦ A · X⟧
+    ⊢ torsion(N) ≡ 0
+    ¤ P(λ) := N − λ · I
+
+The ASCII spelling is accepted by the same grammar:
+
+    section nijenhuis.geometry
+    $N : End(T(M)) := op{ X -> A * X }
+    check torsion(N) == 0
+
+Run the native syntax checker with:
+
+    reaper-nijra examples/nijra_nijenhuis.njr
+
+The v0.1 checker validates syntax and bounded source structure only. It does not execute programs, lower Nijra into Reaper IR, or prove torsion/Poisson/Lax identities. See docs/NIJRA_LANGUAGE_SPEC.md for the grammar, limits, operator precedence and staged mathematical semantics.
