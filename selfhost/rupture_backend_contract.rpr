@@ -52,9 +52,9 @@ export craft rupture_numeric_type_registry() {
         ["i646464", "signed", 646464, "layout-required"],
         ["u3232323", "unsigned", 3232323, "width-limit"],
         ["f256256", "float", 256256, "format-required"],
-        ["i512512512", "signed", 512512512, "width-limit"],
+        ["i512512512", "signed", 512512512, "width-text-limit"],
         ["u1024102410241024", "unsigned", nothing, "width-text-limit"],
-        ["char16161616", "character", 16161616, "width-limit"]
+        ["char16161616", "character", 16161616, "width-text-limit"]
     ]
 }
 
