@@ -90,16 +90,17 @@ for token, description in (
 
 if require_human and "missing-current-head-human-approval" not in merge_script:
     fail("human approval policy is not enforced by the auto-merge script")
-if require_copilot:
-    if "missing-current-head-copilot-approval" not in merge_script:
-        fail("Copilot approval policy is not enforced by the auto-merge script")
-    copilot_path = workflow_dir / "copilot-auto-review.yml"
-    if not copilot_path.is_file():
-        fail("Copilot approval is required but copilot-auto-review.yml is missing")
+copilot_path = workflow_dir / "copilot-auto-review.yml"
+if copilot_path.is_file():
     copilot = read(copilot_path)
     for token in ("pull_request:", "copilot-code-review", "PR_HEAD_SHA", "current_head"):
         if token not in copilot:
             fail(f"Copilot review workflow is missing {token!r}")
+elif require_copilot:
+    fail("Copilot approval is required but copilot-auto-review.yml is missing")
+
+if require_copilot and "missing-current-head-copilot-approval" not in merge_script:
+    fail("Copilot approval policy is not enforced by the auto-merge script")
 
 auto_workflow = read(auto_merge_workflow_path)
 for token, description in (
