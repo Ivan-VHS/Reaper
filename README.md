@@ -10,7 +10,7 @@ Reaper is a systems-programming language and local toolchain built around its ow
 
 **Core loop:** `Write → Check → Execute → Verify`
 
-[Language features](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md)
+[Language features](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Language + Studio target](docs/REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md)
 
 [English](README.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh-CN.md)
 
