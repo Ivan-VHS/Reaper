@@ -30,7 +30,7 @@
 - NOO TAH передаёт выполнение JavaScript официальному Node.js.
 - Генерация каркасов Jora и композиция возможностей; пакеты каталога пока являются спецификациями, а не устанавливаемыми редакторами.
 
-Документы: [Neural Contract System](docs/NEURAL_CONTRACT_SYSTEM.md) · [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документы: [МОСТ / LITHOS::FLOW](docs/MOST_LITHOS_FLOW_PROFILE.md) · [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 Reaper — язык системного программирования и локальная среда разработки. Текущая реализация разделена на два самостоятельных направления: эталонная среда Python и экспериментальная нативная реализация C17. Нативная ветка пока не обладает полным паритетом с эталонной средой. Windows Studio, службы LSP/DAP и внешние адаптеры являются отдельными инструментальными компонентами.
 

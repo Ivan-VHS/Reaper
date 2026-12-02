@@ -70,12 +70,12 @@ def validate(root: Path = ROOT) -> list[str]:
 
     if manifest.get("schema") != "most-keyword-aliases/v1":
         errors.append("unsupported alias manifest schema")
-    if len(entries) != 54:
-        errors.append(f"expected 54 aliases, found {len(entries)}")
-    if sum(entry.get("support") == "runtime" for entry in entries) != 31:
-        errors.append("expected exactly 31 runtime-supported aliases")
-    if sum(entry.get("support") == "lexical_reserved" for entry in entries) != 23:
-        errors.append("expected exactly 23 lexically reserved aliases")
+    if len(entries) != 102:
+        errors.append(f"expected 102 aliases, found {len(entries)}")
+    if sum(entry.get("support") == "runtime" for entry in entries) != 38:
+        errors.append("expected exactly 38 runtime-supported aliases")
+    if sum(entry.get("support") == "lexical_reserved" for entry in entries) != 64:
+        errors.append("expected exactly 64 lexically reserved aliases")
 
     principles = profile.get("principles")
     if profile.get("principle_count") != 20 or not isinstance(principles, list) or len(principles) != 20:
@@ -97,7 +97,11 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-    print("МОСТ contract valid: 54 exact aliases, 31 runtime aliases, 23 lexical reservations, 20 principles.")
+
+    print(
+        "МОСТ contract valid: 102 exact aliases, 38 runtime aliases, "
+        "64 lexical reservations, 20 principles."
+    )
     return 0
 
 

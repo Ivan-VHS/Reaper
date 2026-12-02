@@ -5,7 +5,7 @@
 [English README](../README.md) · [Українська](../README.uk.md) · [Русский](../README.ru.md) · [简体中文](../README.zh-CN.md) · [Source](https://github.com/Ivan-VHS/Reaper) · [Issues](https://github.com/Ivan-VHS/Reaper/issues)
 
 - [Features and maturity](FEATURES.md)
-- [Neural Contract System v1](NEURAL_CONTRACT_SYSTEM.md) — versioned model/data/inference/learning/federation/security and cognitive-output contracts; reference policy model only.
+- [МОСТ / LITHOS::FLOW](MOST_LITHOS_FLOW_PROFILE.md) — усиленный русский словарь, точные псевдонимы, предметная лексика и границы исполняемого профиля.
 - [Psychoporter Engineering Code function categories](FUNCTION_CATEGORIES_666.md)
 - [Architecture](ARCHITECTURE.md)
 - [Reaper System Features v1](REAPER_SYSTEM_FEATURES_V1.md) — ten bounded systems-language contracts and their implementation maturity.

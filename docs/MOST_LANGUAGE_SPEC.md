@@ -1,18 +1,16 @@
-# МОСТ — exact Russian keyword aliases
+# МОСТ — русскоязычный слой языка Reaper
 
-**Normative parent contract:** [Reaper Language Canon v1](LANGUAGE_CANON.md)  
-**Machine registry:** [`language/most_keyword_aliases.json`](../language/most_keyword_aliases.json)
+МОСТ — русскоязычная поверхность Reaper, а не отдельный язык. Точные русские написания преобразуются в канонические токены до общего парсера; обе формы используют одинаковые AST, семантику и runtime.
 
-МОСТ is a lexical spelling profile for Reaper, not a second language. It maps exact Russian spellings to existing canonical Reaper keyword spellings. After alias normalization, parsing, AST shape, type rules, IR and runtime behavior MUST be identical to the corresponding canonical Reaper source.
-
-| Layer | Count | Status |
+| Слой | Количество | Состояние |
 |---|---:|---|
-| Runtime aliases | 21 | Executable in the reference-runtime subset |
-| Additional aliases | 33 | Lexically reserved |
-| Total exact aliases | 54 | No stemming, morphology or synonym inference |
+| Точные русские написания | 102 | manifest v0.3.0 |
+| Исполняемые псевдонимы | 38 | текущий reference grammar subset |
+| Дополнительные зарезервированные формы | 64 | лексическое распознавание без заявления о поддержке грамматики |
+| Предметные имена LITHOS | 44 | идентификаторы и имена пользовательских процедур |
 
-Executable forms include declarations, functions, return, conditionals, loops, break/continue, imports/exports and core expressions. Examples: `пусть → make`, `связать → let`, `изменяемый → mut`, `процедура → fn`, `вернуть → yield`, `возврат → return`, `условие → if`, `альтернатива → else`, `для_каждого → for`, `прервать → break`, `продолжить → continue`.
+Примеры: пусть, объявить, переменная, изменить, присвоить, функция, вернуть, если, когда, иначе, каждый, среди, повторять, показать, верно, неверно, пусто.
 
-Reserved aliases do not imply grammar, type-checker, VM or native-backend support. A reserved alias MUST NOT be presented as executable until its canonical spelling is implemented and covered by the same conformance suite.
+См. профиль LITHOS::FLOW (MOST_LITHOS_FLOW_PROFILE.md), реестр псевдонимов (language/most_keyword_aliases.json), словарь предметной области (language/most_lithos_vocabulary.v1.json) и журнал реализации (MOST_IMPLEMENTATION_STATUS.md).
 
-МОСТ cannot add operators, alter evaluation order, change capabilities or introduce a separate runtime. See [MOST implementation status](MOST_IMPLEMENTATION_STATUS.md) for the evidence-backed support count.
+Зарезервированные слова не означают наличие parser/runtime поддержки. Нет автоматического склонения, стемминга, угадывания синонимов или изменения смысла по контексту.
