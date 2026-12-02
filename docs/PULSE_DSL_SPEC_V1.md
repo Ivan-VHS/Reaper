@@ -8,7 +8,7 @@
 
 PulseDSL describes control orchestration, bounded device inspection or explicitly virtual operations, and prepared audio work. Reaper owns syntax, parsing, type/effect analysis, SourceMap and lowering. Pytyliki validates the native descriptor. VentuSample retains ownership of offline audio rendering. OPlague remains read-only.
 
-A plan descriptor is not an authority grant. The host supplies separate capabilities and isolation.
+A plan descriptor is not an authority grant. The host supplies separate capabilities and isolation. Persistent project identities follow the shared `ivan-vhs.project-hierarchy.v1` contract: native pointers, process/kernel/physical addresses, MMIO and DMA addresses are runtime-only and never serialized as project references.
 
 ## Proposed surface syntax
 
