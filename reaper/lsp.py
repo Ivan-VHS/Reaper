@@ -81,44 +81,99 @@ class LspServer:
     def dispatch(self, message):
         method, params, request_id = message.get("method"), message.get("params") or {}, message.get("id")
         result = None
-        if method == "initialize":
-            result = {"capabilities":{"textDocumentSync":{"openClose":True,"change":2},
-                "completionProvider":{"triggerCharacters":[".",":"]},
-                "definitionProvider":True,"referencesProvider":True,
-                "renameProvider":True,"documentSymbolProvider":True},
-                "serverInfo":{"name":"reaper-language-server","version":"0.1"}}
-        elif method == "textDocument/didOpen":
-            doc=params["textDocument"]; self.service.open(doc["uri"],doc["text"],doc.get("version",1)); return None
-        elif method == "textDocument/didChange":
-            doc=params["textDocument"]; self.service.change(doc["uri"],doc["version"],params["contentChanges"]); return None
-        elif method == "textDocument/didClose":
-            self.service.close(params["textDocument"]["uri"]); return None
-        elif method == "textDocument/completion":
-            uri=params["textDocument"]["uri"]; pos=params["position"]
-            line=self.service._docs[uri].text.splitlines()[pos["line"]]
-            prefix=re.search(r"[\w]*$",line[:pos["character"]]).group()
-            result={"isIncomplete":False,"items":self.service.completion(uri,prefix)}
-        elif method in {"textDocument/definition","textDocument/references","textDocument/rename"}:
-            uri=params["textDocument"]["uri"]; pos=params["position"]
-            line=self.service._docs[uri].text.splitlines()[pos["line"]]
-            word=next((m.group() for m in re.finditer(r"\w+",line) if m.start()<=pos["character"]<=m.end()),"")
-            if method.endswith("definition"):
-                target=self.service.definition(uri,word)
-                result=({"uri":uri,"range":_lsp_range(target.span)} if target else None)
-            elif method.endswith("references"):
-                result=[{"uri":uri,"range":_lsp_range(s)} for s in self.service.references(uri,word)]
-            else:
-                edits=self.service.rename(uri,word,params["newName"])
-                result={"changes":{uri:[{"range":_lsp_range(s),"newText":t} for s,t in edits]}}
-        elif method == "textDocument/documentSymbol":
-            uri=params["textDocument"]["uri"]; a=self.service.result(uri) or self.service.analyze(uri)
-            result=[{"name":s.name,"kind":12 if s.kind=="function" else 13,
-                     "range":_lsp_range(s.span),"selectionRange":_lsp_range(s.span)} for s in a.symbols]
-        elif method in {"initialized","$/cancelRequest","exit"}: return None
-        elif method == "shutdown": self.service.shutdown(); return {"jsonrpc":"2.0","id":request_id,"result":None}
-        elif request_id is not None:
-            return {"jsonrpc":"2.0","id":request_id,"error":{"code":-32601,"message":"Method not found: "+str(method)}}
-        return {"jsonrpc":"2.0","id":request_id,"result":result} if request_id is not None else None
+        try:
+            if method == "initialize":
+                result = {
+                    "capabilities": {
+                        "textDocumentSync": {"openClose": True, "change": 2},
+                        "completionProvider": {"triggerCharacters": [".", ":", "~"]},
+                        "hoverProvider": True,
+                        "definitionProvider": True,
+                        "referencesProvider": True,
+                        "renameProvider": {"prepareProvider": False},
+                        "documentSymbolProvider": True,
+                        "workspaceSymbolProvider": True,
+                    },
+                    "serverInfo": {"name": "reaper-language-server", "version": "0.2.0"},
+                }
+            elif method == "textDocument/didOpen":
+                doc = params["textDocument"]
+                uri = doc["uri"]
+                self.service.open(uri, doc.get("text", ""), doc.get("version", 1))
+                self._publish(uri)
+            elif method == "textDocument/didChange":
+                doc = params["textDocument"]
+                uri = doc["uri"]
+                snapshot = self.service.change(uri, doc["version"], params.get("contentChanges", []))
+                if snapshot.version == doc["version"]:
+                    self._publish(uri)
+            elif method == "textDocument/didClose":
+                uri = params["textDocument"]["uri"]
+                self.service.close(uri)
+                self._notify("textDocument/publishDiagnostics", {"uri": uri, "diagnostics": []})
+            elif method == "textDocument/completion":
+                uri = params["textDocument"]["uri"]
+                prefix = self._word_at(uri, params["position"])
+                result = {"isIncomplete": False, "items": self.service.completion(uri, prefix)}
+            elif method == "textDocument/hover":
+                uri = params["textDocument"]["uri"]
+                word = self._word_at(uri, params["position"])
+                description = HOVER.get(word)
+                if description:
+                    result = {"contents": {"kind": "markdown", "value": description}}
+                elif word:
+                    result = {"contents": {"kind": "markdown", "value": f"REAPER symbol `{word}`."}}
+            elif method in {"textDocument/definition", "textDocument/references", "textDocument/rename"}:
+                uri = params["textDocument"]["uri"]
+                snapshot = self.service._docs[uri]
+                word = self._word_at(uri, params["position"])
+                if method == "textDocument/definition":
+                    symbol = self.service.definition(uri, word)
+                    result = ({"uri": uri, "range": self._range(snapshot.text, symbol.span)}
+                              if symbol else None)
+                elif method == "textDocument/references":
+                    result = [{"uri": uri, "range": self._range(snapshot.text, span)}
+                              for span in self.service.references(uri, word)]
+                else:
+                    edits = self.service.rename(uri, word, params["newName"])
+                    result = {"changes": {uri: [
+                        {"range": self._range(snapshot.text, span), "newText": replacement}
+                        for span, replacement in edits
+                    ]}}
+            elif method == "textDocument/documentSymbol":
+                uri = params["textDocument"]["uri"]
+                analysis = self.service.result(uri) or self.service.analyze(uri)
+                result = [{
+                    "name": symbol.name,
+                    "kind": 12 if symbol.kind == "function" else 13,
+                    "range": self._range(analysis.snapshot.text, symbol.span),
+                    "selectionRange": self._range(analysis.snapshot.text, symbol.span),
+                } for symbol in analysis.symbols]
+            elif method == "workspace/symbol":
+                query = params.get("query", "")
+                result = [{
+                    "name": symbol.name,
+                    "kind": 12 if symbol.kind == "function" else 13,
+                    "location": {
+                        "uri": snapshot.uri,
+                        "range": self._range(snapshot.text, symbol.span),
+                    },
+                } for snapshot, symbol in self.service.workspace_symbols(query)]
+            elif method == "shutdown":
+                self.service.shutdown()
+            elif method == "exit":
+                self.exit_requested = True
+            elif method in {"initialized", "$/cancelRequest"}:
+                return None
+            elif request_id is not None:
+                return {"jsonrpc": "2.0", "id": request_id,
+                        "error": {"code": -32601, "message": f"Method not found: {method}"}}
+        except (KeyError, IndexError, TypeError, ValueError) as error:
+            if request_id is not None:
+                return {"jsonrpc": "2.0", "id": request_id,
+                        "error": {"code": -32602, "message": str(error)}}
+            return None
+        return {"jsonrpc": "2.0", "id": request_id, "result": result} if request_id is not None else None
 
 def _lsp_range(span):
     return {"start":{"line":span.line,"character":span.start},
