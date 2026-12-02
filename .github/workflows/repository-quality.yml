@@ -24,6 +24,20 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Set up Taplo
+        uses: uncenter/setup-taplo@b18c8c8302695fe63d6853bc004006215ac52b91 # v2
+        with:
+          version: "0.10.0"
+
+      - name: Validate TOML syntax and formatting
+        shell: bash
+        run: |
+          mapfile -d '' toml_files < <(find . -type f -name '*.toml' -not -path './.git/*' -print0)
+          if (("${#toml_files[@]}" > 0)); then
+            taplo check "${toml_files[@]}"
+            taplo fmt --check --diff "${toml_files[@]}"
+          fi
+
       - name: Lint changed files
         uses: super-linter/super-linter@2da136927bd4a73596db63044b504547c62cb854 # v9.0.0
         env:
@@ -31,15 +45,20 @@ jobs:
           VALIDATE_ALL_CODEBASE: false
           VALIDATE_BASH: true
           VALIDATE_CPP: true
+          VALIDATE_CLANG_FORMAT: true
           VALIDATE_EDITORCONFIG: true
           VALIDATE_GITHUB_ACTIONS: true
           VALIDATE_GITLEAKS: true
           VALIDATE_GIT_COMMITLINT: true
           VALIDATE_JSON: true
+          VALIDATE_JSON_PRETTIER: true
           VALIDATE_MARKDOWN: true
+          VALIDATE_MARKDOWN_PRETTIER: true
           VALIDATE_PYTHON_RUFF: true
+          VALIDATE_PYTHON_RUFF_FORMAT: true
           VALIDATE_XML: true
           VALIDATE_YAML: true
+          VALIDATE_YAML_PRETTIER: true
           MARKDOWN_CONFIG_FILE: .markdown-lint.yml
           YAML_CONFIG_FILE: .yamllint.yml
           ENABLE_COMMITLINT_STRICT_MODE: true
