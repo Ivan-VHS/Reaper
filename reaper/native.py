@@ -145,101 +145,151 @@ def pytyliki_orthogonal(
     return bool(output.value)
 
 
-class _EmbeddedTargetV1(ctypes.Structure):
+class _EmbeddedProfileV1(ctypes.Structure):
     _fields_ = [
-        ("id", ctypes.c_char * 32),
-        ("architecture", ctypes.c_char * 32),
-        ("abi", ctypes.c_char * 32),
+        ("id", ctypes.c_char * 40),
+        ("architecture", ctypes.c_char * 24),
         ("compiler", ctypes.c_char * 48),
-        ("description", ctypes.c_char * 128),
-        ("word_bits", ctypes.c_uint32),
-        ("capabilities", ctypes.c_uint32),
+        ("compiler_flags", ctypes.c_char * 96),
+        ("clock_hz", ctypes.c_uint64),
+        ("flash_base", ctypes.c_uint32),
+        ("flash_size_bytes", ctypes.c_uint64),
+        ("sram_base", ctypes.c_uint32),
+        ("sram_size_bytes", ctypes.c_uint64),
+        ("stack_reserve_bytes", ctypes.c_uint64),
+        ("is_reference_profile", ctypes.c_int32),
     ]
 
 
-class _EmbeddedSourceReportV1(ctypes.Structure):
+class _EmbeddedSectionsV1(ctypes.Structure):
     _fields_ = [
-        ("source_bytes", ctypes.c_uint64),
-        ("line_count", ctypes.c_uint64),
-        ("include_count", ctypes.c_uint64),
-        ("heap_calls", ctypes.c_uint64),
-        ("blocking_calls", ctypes.c_uint64),
-        ("register_markers", ctypes.c_uint64),
-        ("host_io_calls", ctypes.c_uint64),
-        ("warnings", ctypes.c_uint32),
+        ("text_bytes", ctypes.c_uint64),
+        ("rodata_bytes", ctypes.c_uint64),
+        ("data_bytes", ctypes.c_uint64),
+        ("bss_bytes", ctypes.c_uint64),
+        ("noinit_bytes", ctypes.c_uint64),
+        ("stack_reserve_bytes", ctypes.c_uint64),
     ]
 
 
-_EMBEDDED_WARNING_BITS = (
-    (1 << 0, "dynamic-allocation"),
-    (1 << 1, "blocking-delay"),
-    (1 << 2, "register-oriented-code"),
-    (1 << 3, "host-io"),
+class _EmbeddedBudgetV1(ctypes.Structure):
+    _fields_ = [
+        ("flash_used_bytes", ctypes.c_uint64),
+        ("sram_used_bytes", ctypes.c_uint64),
+        ("flash_total_bytes", ctypes.c_uint64),
+        ("sram_total_bytes", ctypes.c_uint64),
+        ("flash_percent", ctypes.c_double),
+        ("sram_percent", ctypes.c_double),
+        ("flash_fits", ctypes.c_int32),
+        ("sram_fits", ctypes.c_int32),
+    ]
+
+
+_EMBEDDED_SECTION_FIELDS = (
+    "text_bytes", "rodata_bytes", "data_bytes",
+    "bss_bytes", "noinit_bytes", "stack_reserve_bytes",
 )
+_UINT64_MAX = (1 << 64) - 1
 
 
-def _decode_abi_text(value: bytes) -> str:
-    return value.split(b"\0", 1)[0].decode("utf-8", errors="replace")
-
-
-def pytyliki_embedded_targets(library_path: str) -> list[dict[str, Any]]:
-    """Read the optional Embedded C target API from an explicitly named ABI v1 library."""
-    library = _load_library(library_path)
+def _embedded_functions(library: ctypes.CDLL) -> tuple[Any, Any, Any]:
     try:
-        count_fn = library.pytyliki_v1_embedded_target_count
-        target_fn = library.pytyliki_v1_embedded_target_at
+        count = library.pytyliki_v1_embedded_profile_count
+        profile_at = library.pytyliki_v1_embedded_profile_at
+        budget = library.pytyliki_v1_embedded_budget_evaluate
     except AttributeError as error:
-        raise ValueError("Pytyliki ABI v1 library does not expose the Embedded C target API") from error
-    count_fn.argtypes = []
-    count_fn.restype = ctypes.c_uint64
-    target_fn.argtypes = [ctypes.c_uint64, ctypes.POINTER(_EmbeddedTargetV1)]
-    target_fn.restype = ctypes.c_int32
-    count = int(count_fn())
-    if not 0 <= count <= 128:
-        raise ValueError(f"Pytyliki returned an invalid Embedded C target count: {count}")
-    results: list[dict[str, Any]] = []
-    for index in range(count):
-        target = _EmbeddedTargetV1()
-        status = int(target_fn(index, ctypes.byref(target)))
-        _status(status, f"embedded target {index}")
-        results.append({
-            "id": _decode_abi_text(target.id),
-            "architecture": _decode_abi_text(target.architecture),
-            "abi": _decode_abi_text(target.abi),
-            "compiler": _decode_abi_text(target.compiler),
-            "description": _decode_abi_text(target.description),
-            "word_bits": int(target.word_bits),
-            "capabilities": int(target.capabilities),
+        raise ValueError(
+            "Pytyliki ABI v1 library does not expose the Embedded C profile/budget API"
+        ) from error
+    count.argtypes = [ctypes.POINTER(ctypes.c_uint64)]
+    count.restype = ctypes.c_int32
+    profile_at.argtypes = [ctypes.c_uint64, ctypes.POINTER(_EmbeddedProfileV1)]
+    profile_at.restype = ctypes.c_int32
+    budget.argtypes = [
+        ctypes.c_char_p,
+        ctypes.POINTER(_EmbeddedSectionsV1),
+        ctypes.POINTER(_EmbeddedBudgetV1),
+    ]
+    budget.restype = ctypes.c_int32
+    return count, profile_at, budget
+
+
+def _embedded_text(value: bytes) -> str:
+    return value.decode("utf-8", errors="replace")
+
+
+def pytyliki_embedded_profiles(library_path: str) -> list[dict[str, Any]]:
+    """Read MCU profile metadata from an explicitly named Pytyliki ABI v1 library."""
+    library = _load_library(library_path)
+    count_fn, profile_at, _ = _embedded_functions(library)
+    count = ctypes.c_uint64()
+    _status(int(count_fn(ctypes.byref(count))), "embedded profile count")
+    if count.value > 128:
+        raise ValueError(f"Pytyliki returned an implausible Embedded C profile count: {count.value}")
+    profiles: list[dict[str, Any]] = []
+    for index in range(int(count.value)):
+        value = _EmbeddedProfileV1()
+        _status(int(profile_at(index, ctypes.byref(value))), f"embedded profile {index}")
+        if value.is_reference_profile not in (0, 1):
+            raise ValueError(f"Pytyliki returned an invalid reference-profile flag at index {index}")
+        profiles.append({
+            "id": _embedded_text(value.id),
+            "architecture": _embedded_text(value.architecture),
+            "compiler": _embedded_text(value.compiler),
+            "compiler_flags": _embedded_text(value.compiler_flags),
+            "clock_hz": int(value.clock_hz),
+            "flash": {"base": int(value.flash_base), "size": int(value.flash_size_bytes)},
+            "sram": {"base": int(value.sram_base), "size": int(value.sram_size_bytes)},
+            "stack_bytes": int(value.stack_reserve_bytes),
+            "is_reference_profile": bool(value.is_reference_profile),
         })
-    return results
+    return profiles
 
 
-def pytyliki_embedded_inspect(source: str, library_path: str) -> dict[str, Any]:
-    """Run Pytyliki's bounded lexical Embedded C scanner through its explicit C ABI."""
-    if not isinstance(source, str):
-        raise TypeError("Embedded C source must be text")
-    payload = source.encode("utf-8")
-    if len(payload) > 1024 * 1024:
-        raise ValueError("Embedded C source exceeds the 1048576-byte limit")
+def pytyliki_embedded_budget(
+    profile_id: str, sections: dict[str, Any], library_path: str
+) -> dict[str, Any]:
+    """Use Pytyliki's native overflow-checked FLASH/SRAM budget calculation."""
+    if not isinstance(profile_id, str) or not profile_id or "\0" in profile_id:
+        raise ValueError("profile_id must be non-empty text without NUL characters")
+    if not isinstance(sections, dict):
+        raise TypeError("sections must be a map")
+    missing = [name for name in _EMBEDDED_SECTION_FIELDS if name not in sections]
+    if missing:
+        raise ValueError("sections is missing: " + ", ".join(missing))
+    values: list[int] = []
+    for name in _EMBEDDED_SECTION_FIELDS:
+        value = sections[name]
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError(f"sections[{name!r}] must be an integer")
+        if not 0 <= value <= _UINT64_MAX:
+            raise ValueError(f"sections[{name!r}] must fit in uint64")
+        values.append(value)
+
     library = _load_library(library_path)
-    try:
-        inspect_fn = library.pytyliki_v1_embedded_inspect_source
-    except AttributeError as error:
-        raise ValueError("Pytyliki ABI v1 library does not expose Embedded C source inspection") from error
-    inspect_fn.argtypes = [ctypes.c_char_p, ctypes.c_uint64, ctypes.POINTER(_EmbeddedSourceReportV1)]
-    inspect_fn.restype = ctypes.c_int32
-    report = _EmbeddedSourceReportV1()
-    status = int(inspect_fn(ctypes.c_char_p(payload), len(payload), ctypes.byref(report)))
-    _status(status, "embedded source inspection")
-    warnings = [name for bit, name in _EMBEDDED_WARNING_BITS if report.warnings & bit]
+    _, _, budget_fn = _embedded_functions(library)
+    native_sections = _EmbeddedSectionsV1(*values)
+    output = _EmbeddedBudgetV1()
+    _status(
+        int(budget_fn(
+            profile_id.encode("utf-8"),
+            ctypes.byref(native_sections),
+            ctypes.byref(output),
+        )),
+        "embedded memory budget",
+    )
+    if output.flash_fits not in (0, 1) or output.sram_fits not in (0, 1):
+        raise ValueError("Pytyliki returned invalid Embedded C budget flags")
+    if not math.isfinite(output.flash_percent) or not math.isfinite(output.sram_percent):
+        raise ValueError("Pytyliki returned non-finite Embedded C budget percentages")
     return {
-        "source_bytes": int(report.source_bytes),
-        "line_count": int(report.line_count),
-        "include_count": int(report.include_count),
-        "heap_calls": int(report.heap_calls),
-        "blocking_calls": int(report.blocking_calls),
-        "register_markers": int(report.register_markers),
-        "host_io_calls": int(report.host_io_calls),
-        "warnings": warnings,
-        "executed": False,
+        "profile_id": profile_id,
+        "flash_used_bytes": int(output.flash_used_bytes),
+        "sram_used_bytes": int(output.sram_used_bytes),
+        "flash_total_bytes": int(output.flash_total_bytes),
+        "sram_total_bytes": int(output.sram_total_bytes),
+        "flash_percent": float(output.flash_percent),
+        "sram_percent": float(output.sram_percent),
+        "flash_fits": bool(output.flash_fits),
+        "sram_fits": bool(output.sram_fits),
     }
