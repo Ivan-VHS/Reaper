@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   test:
-    name: Python ${{ matrix.python-version }}
+    name: Verify (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -32,84 +32,13 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: "22"
-      - name: Validate conformance requirement traceability
-        run: node tools/validate_conformance_traceability.mjs
-      - name: Test conformance traceability validator
-        run: node --test tests/conformance-traceability.test.mjs
-      - name: Compile package and tests
-        run: python -m compileall -q reaper tests
-      - name: Validate localized README links
-        run: python .github/scripts/check_readme_links.py
-      - name: Validate every tracked Markdown document and local anchor
-        run: python tools/validate_markdown_inventory.py
-      - name: Test Markdown integrity validator
-        run: python -m unittest discover -s tests -p "test_markdown_inventory.py" -v
-      - name: Validate DAK Sovereign Canon palette
-        run: python tools/validate_visual_canon.py reaper/ui_theme.py
-      - name: Validate MOST function contract registry
-        run: python tools/validate_most_functions.py
-      - name: Validate engineering evolution contract
-        run: python tools/validate_engineering_evolution.py
-
-      - name: Test Jora and HARVEST source-pack integration
-        run: python -m unittest tests.test_jora -v
-      - name: Build wheel and verify bundled contract data
-        run: |
-          python -m pip wheel . --no-deps --wheel-dir dist
-          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'"
-      - name: Run Semantic Core conformance seed (treewalk, VM, AST/IR goldens, native subset)
-        run: python -m unittest tests.test_conformance -v
-      - name: Run unit tests
-        run: python -m unittest discover -s tests -v
-      - name: Validate example
-        run: python -m reaper --check examples/flow.rpr
-      - name: Validate federated audit program
-        run: python -m reaper --check examples/device_audit.rpr
-      - name: Validate Reaper Typed Registry example
-        run: python -m reaper --check examples/typed_registry.rpr
-      - name: Run Reaper Typed Registry conformance fixtures
-        run: python -m reaper examples/typed_registry.rpr
-      - name: Validate Reaper framework registry example
-        run: python -m reaper --check examples/framework_registry.rpr
-      - name: Run Reaper framework registry conformance fixture
-        run: |
-          python -m reaper examples/framework_registry.rpr | tee framework-registry.txt
-          grep -qx "REAPER_FRAMEWORK_REGISTRY_V1:PASS" framework-registry.txt
-      - name: Validate Neural Systems v1 example
-        run: python -m reaper --check examples/neural_systems.rpr
-      - name: Run Neural Systems v1 conformance fixtures
-        run: |
-          python -m reaper examples/neural_systems.rpr | tee neural-systems.txt
-          grep -qx "REAPER_NEURAL_SYSTEMS:PASS" neural-systems.txt
-      - name: Validate Mora archive contracts example
-        run: python -m reaper --check examples/mora_archive_contracts.rpr
-      - name: Run Mora archive contract regression fixture
-        run: python -m reaper examples/mora_archive_contracts.rpr
-      - name: Run example
-        run: python -m reaper examples/flow.rpr
-      - name: Validate early-math invariant example
-        run: python -m reaper --check examples/early_math.rpr
-      - name: Run early-math invariant example
-        run: python -m reaper examples/early_math.rpr
-      - name: Validate mathematical research planning example
-        run: python -m reaper --check examples/mathematical_research.rpr
-      - name: Run mathematical research planning example
-        run: python -m reaper examples/mathematical_research.rpr
-
-      - name: Validate theory claim DAG v1 example
-        run: python -m reaper --check examples/theory_claim_dag_v1.rpr
-      - name: Run theory claim DAG v1 conformance example
-        run: |
-          python -m reaper examples/theory_claim_dag_v1.rpr | tee theory-claim-dag.txt
-          grep -qx "REAPER_THEORY_CLAIM_DAG_V1:PASS" theory-claim-dag.txt
-      - name: Run end-to-end read-only device audit example
-        run: |
-          python -m reaper examples/device_audit.rpr
-          python -c "import json; report=json.load(open('device-audit-report.json', encoding='utf-8')); assert report['schema'] == 'reaper.oplage-comparison.v1'; assert report['mode'] == 'read_only'"
-
-      - name: Validate six-repository federation policy
-        run: python -m reaper --check federation/ivan-vhs-six-repo.v1.rpr
-      - name: Execute six-repository federation graph conformance check
-        run: |
-          python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
-          grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
+      - name: Run the canonical one-pass verification
+        run: bash scripts/verify-all.sh
+      - name: Upload verification report and build evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reaper-verify-python-${{ matrix.python-version }}
+          path: build/verify-all/
+          if-no-files-found: warn
+          retention-days: 14
