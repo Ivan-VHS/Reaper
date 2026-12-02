@@ -18,11 +18,8 @@ DURATIONS_MS = {
 }
 EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)"
 INSTRUMENTAL_EASING = "cubic-bezier(0.05, 0.9, 0.2, 1)"
-MOTION_PROFILES = {
-    "normal": {"label": "Normal", "stiffness": 240, "damping": 22, "stagger_ms": 55},
-    "expressive": {"label": "Expressive", "stiffness": 340, "damping": 14, "stagger_ms": 75},
-    "reduced": {"label": "Reduced Motion", "stiffness": 460, "damping": 42, "stagger_ms": 0},
-}
+PADDLE_EASING = "cubic-bezier(0.22, 1.18, 0.36, 1)"
+WATER_EASING = "cubic-bezier(0.37, 0, 0.63, 1)"
 
 
 @dataclass(frozen=True)

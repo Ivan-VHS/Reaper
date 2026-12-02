@@ -1,6 +1,6 @@
 # Desktop UI Motion System — 2026
 
-The desktop UI uses one accessible motion contract, implemented with native toolkit primitives. The reference motion lab is translated into native behavior instead of shipping its Tailwind/Google Fonts demo dependencies inside desktop applications.
+The Reaper Studio desktop UI follows the AETHER-ANAS white/blue/red contract, extended by the shared Anatidae / Pond Motion profile. Motion is functional feedback, not ambient decoration. The 2026 Motion Lab concepts are implemented as native Tk transitions; browser-only CSS effects are not copied into the desktop IDE.
 
 ## Motion modes
 
@@ -22,4 +22,19 @@ The spring uses a semi-implicit Euler step with a 32 ms frame clamp and two subs
 
 ## Accessibility and performance
 
-Preferences are persisted across sessions. The system honors UI_REDUCED_MOTION and the native Windows preference. Animation is scheduled on the UI thread only; it must never block file operations, device inspection, generation, audio/DSP, worker threads, keyboard navigation or drag operations. BPM sync is only enabled when the application has a real tempo/transport source.
+Preferences are persisted separately from theme settings, and old preference files remain valid (the new Expressive Motion flag defaults to off).
+
+- **Reduce Motion** also respects the native operating-system setting and `UI_REDUCED_MOTION`.
+- **Eco / Low-CPU Visuals** suppresses nonessential visual effects and secondary refresh work.
+- **Sync to Transport / BPM** is enabled only when a real project transport/tempo source exists. Reaper Studio has no audio transport, so BPM sync remains unavailable.
+
+All animation work stays on the Tk UI thread and must never block execution, embedded builds, debug pauses, worker, keyboard or drag operations.
+
+
+## Anatidae / Pond Motion translation
+
+Reaper's existing `Spring1D` controller provides the expressive paddle response using a bounded mass-spring-damper solver. The CSS-style paddle/water values are stable design tokens; they describe the intended feel, while the native spring solver remains the actual Tk implementation. The shared tokens are `PADDLE_EASING = cubic-bezier(0.22, 1.18, 0.36, 1)` and `WATER_EASING = cubic-bezier(0.37, 0, 0.63, 1)`; the former describes the short, damped control response, while the latter is reserved for optional showcase artwork. Reduce Motion and Eco continue to override Expressive Motion and cap retained transitions at 80 ms.
+
+Duck illustrations, parallax, particles and water ripples are optional landing/showcase motifs only. They are not placed behind the editor, debugger, project tree, diagnostics or terminal output. The native IDE keeps opaque work surfaces, predictable focus paths and all animation on the Tk UI thread.
+
+See the [shared Anatidae motion constitution](ANATIDAE_MOTION_CONSTITUTION.md).
