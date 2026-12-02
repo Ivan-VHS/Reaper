@@ -231,14 +231,23 @@ craft task_state_valid(state) {
     when not task_record_text(state[1]) or not task_phase_valid(state[2]) { yield false }
     when size(state[4]) < 0 or size(state[5]) < 0 or size(state[7]) < 0 { yield false }
     when state[8] != true and state[8] != false { yield false }
+    when state[3] != nothing {
+        when size(state[3]) != 5 or state[3][0] != "ivhs.route.v1" or state[3][1] != state[1] { yield false }
+        when size(state[3][4]) < 5 { yield false }
+    }
+    when state[2] == "COMPLETE" {
+        when state[3] == nothing or not task_record_text(state[6]) { yield false }
+        when size(state[4]) == 0 or size(state[7]) != 0 or not state[8] { yield false }
+    }
     yield true
 }
 
 craft task_bind_route(state, route) {
     when not task_state_valid(state) { yield ["ERR", "invalid task state"] }
     when state[2] != "CONTRACT" { yield ["ERR", "route can only be bound during CONTRACT"] }
-    when size(route) != 4 or route[0] != "ivhs.route.v1" { yield ["ERR", "invalid route record"] }
+    when size(route) != 5 or route[0] != "ivhs.route.v1" { yield ["ERR", "invalid route record"] }
     when route[1] != state[1] { yield ["ERR", "route task identity mismatch"] }
+    when size(route[4]) < 5 { yield ["ERR", "route has no valid specialist set"] }
     yield ["OK", [state[0], state[1], state[2], route, state[4], state[5], state[6], state[7], state[8]]]
 }
 
