@@ -122,7 +122,7 @@ make handoff := orchestrator["ivhs_handoff_make"](
 )
 assert(handoff[0] == "OK", "valid specialist handoff was not created")
 assert(orchestrator["ivhs_handoff_validate"](handoff[1])[0] == "OK", "handoff validation failed")
-assert(orchestrator["ivhs_handoff_make"](integrated_plan, 22, "Not routed", [], [], [])[0] == "ERR", "unrouted profile received handoff")
+assert(orchestrator["ivhs_handoff_make"](integrated_plan, 4, "Not routed", [], [], [])[0] == "ERR", "unrouted profile received handoff")
 
 make integrated_execution := orchestrator["ivhs_plan_advance"](integrated_plan)
 assert(integrated_execution[0] == "OK" and integrated_execution[1][1][2] == "EXECUTION", "integrated plan did not enter EXECUTION")
