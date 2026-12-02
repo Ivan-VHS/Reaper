@@ -24,16 +24,18 @@ A bounded Reaper-authored pipeline now connects the existing lexer and statement
 2. **Lexer** — deterministic tokenization with source locations and explicit lexical errors.
 3. **Parser** — recursive-descent statements and Pratt expressions; the AST is the parser/runtime contract.
 4. **Runtime** — lexical environments, immutable/mutable bindings, functions, built-ins, flow composition and bounded execution.
-5. **Experimental host systems** — reaper.reaper_systems contains nine opt-in reference APIs for relays, epochs, effects, profiling, canonical IR, guarded FFI, snapshots, actors and health supervision. They do not alter .rpr semantics or silently grant host privileges.
-6. **Diagnostics** — user-facing errors retain file, line and column where a source token exists.
-7. **Examples and conformance tests** — executable language examples and regression coverage for lexical, syntactic and runtime semantics, plus isolated tests for the host-system prototypes.
-8. **Packaging** — a standard Python package with a CLI entry point and no third-party runtime dependencies.
+5. **Diagnostics** — user-facing errors retain file, line and column where a source token exists.
+6. **Examples and conformance tests** — executable language examples and regression coverage for lexical, syntactic and runtime semantics.
+7. **Packaging** — a standard Python package with a CLI entry point and no third-party runtime dependencies.
+8. **Host runtime primitives** — opt-in Python APIs for epochs, task-local effects, typed local relays, hot-path profiling, deterministic actors, snapshots and health-policy observation. These are not implicitly exposed to `.rpr` programs.
 
 ## Snapshot integrity audit
 
 The native core exposes a bounded, read-only aggregate snapshot audit through include/reaper/snapshot_audit.h. It validates snapshot manifests and compares sorted logical shard metadata; it does not inspect individual records, connect to services or persist changes. Direct .rpr standard-library bindings remain pending. See [Snapshot integrity audit capability](SNAPSHOT_INTEGRITY_CAPABILITY.md) and [its ADR](ADR_SNAPSHOT_INTEGRITY.md).
 
-## Integrated product layer
+The language has no implicit file, network, clock, process, shell or hardware access. Console input/output is explicit through language operations. Host-side runtime primitives are separately imported Python APIs and do not grant source programs new permissions. New language effects require a separately designed capability interface, documented permissions and tests; they are not added as hidden built-ins.
+
+The cyclic-runtime design and its implementation boundaries are specified in [REAPERS_ARCHITECTURE.md](REAPERS_ARCHITECTURE.md). Current Python primitives are deliberately local and bounded; native allocation, language-level effect inference, JIT, FFI, process freezing and distributed orchestration remain future work.
 
 Reaper exposes eighteen in-process product services through `reaper.products` and the Studio product registry. The canonical workflow product name is **Doopraul** (replacing the earlier planning name Patakee). Product services share the Python reference host and do not claim C17 parity. See [INTERNAL_PRODUCTS.md](INTERNAL_PRODUCTS.md) for responsibilities, operations and safety boundaries.
 

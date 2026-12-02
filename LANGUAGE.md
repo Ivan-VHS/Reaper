@@ -173,4 +173,8 @@ See docs/PLATFORM_ARCHITECTURE.md for subsystem implementation evidence and [doc
 
 Implemented: lexer, parser, AST interpreter, lexical closures, lists, functions, flow composition, console I/O, source diagnostics and execution quotas; plus the additive typed IR front end, conservative static checks, constant folding, explicit logical regions, actor/channel runtime, capability API, application-state snapshots, profiler and limited C ABI/adapter primitives.
 
-Not implemented: native AOT/JIT/SIMD, a self-hosting compiler, full hygienic macros, process-level checkpoint migration, distributed scheduling, a full C preprocessor, JS/JVM/.NET/WASM bridges, a debugger, a package manager or an independent security audit. No roadmap item is considered complete merely because a name or interface exists.
+Not implemented yet: language-level static type checking, algebraic effect handlers, a unified semantic graph, bytecode/native compilation, GPU execution, distributed scheduling, FFI, formal verification, package registry, or self-hosting compiler. These are roadmap goals, not current guarantees.
+
+## Host runtime architecture APIs
+
+The Python package also exposes opt-in host-side primitives described in [the Reaper Cyclic Runtime Architecture](docs/REAPERS_ARCHITECTURE.md): bounded epoch reference groups (`reaper.epoch`), task-local effect contexts (`reaper.effects`), typed in-process relays (`reaper.relays`), advisory hot-path counters (`reaper.profiling`), JSON-state actors and integrity-checked snapshots (`reaper.actors`), and a health-policy observer (`reaper.sentinel`). These are Python integration APIs, not new `.rpr` syntax and not capabilities implicitly available to Reaper programs. The epoch arena is reference tracking rather than a native allocator; snapshots do not freeze processes; the profiler does not JIT-compile code; and the sentinel does not actuate restarts or scaling.

@@ -1,64 +1,45 @@
-"""Low-overhead call counters and wall-clock sampling for runtime experiments."""
+"""Deterministic hot-path counters and optimization candidates.
+
+Candidates are advisory metadata. This module does not generate or execute machine code.
+"""
 from __future__ import annotations
 
-import time
-from contextlib import contextmanager
 from dataclasses import dataclass
-from threading import RLock
-from typing import Any, Callable, Iterator
 
 
 @dataclass(frozen=True, slots=True)
-class ProfileRecord:
+class HotPath:
     name: str
     calls: int
-    total_ns: int
-    max_ns: int
 
 
-class RuntimeProfiler:
-    def __init__(self) -> None:
-        self._records: dict[str, list[int]] = {}
-        self._lock = RLock()
+class HotPathProfiler:
+    def __init__(self, *, hot_threshold: int = 10_000, max_paths: int = 4096) -> None:
+        if isinstance(hot_threshold, bool) or not isinstance(hot_threshold, int) or hot_threshold < 1:
+            raise ValueError("hot_threshold must be a positive integer")
+        if isinstance(max_paths, bool) or not isinstance(max_paths, int) or max_paths < 1:
+            raise ValueError("max_paths must be a positive integer")
+        self.hot_threshold = hot_threshold
+        self.max_paths = max_paths
+        self._calls: dict[str, int] = {}
 
-    @contextmanager
-    def measure(self, name: str) -> Iterator[None]:
-        if not name:
-            raise ValueError("profile name must be non-empty")
-        started = time.perf_counter_ns()
-        try:
-            yield
-        finally:
-            elapsed = time.perf_counter_ns() - started
-            with self._lock:
-                record = self._records.setdefault(name, [0, 0, 0])
-                record[0] += 1
-                record[1] += elapsed
-                record[2] = max(record[2], elapsed)
+    def record(self, name: str, count: int = 1) -> int:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("hot-path name must be a non-empty string")
+        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            raise ValueError("count must be a positive integer")
+        if name not in self._calls and len(self._calls) >= self.max_paths:
+            raise ValueError(f"hot-path limit ({self.max_paths}) exceeded")
+        self._calls[name] = self._calls.get(name, 0) + count
+        return self._calls[name]
 
-    def call(self, name: str, function: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-        with self.measure(name):
-            return function(*args, **kwargs)
+    def candidates(self) -> tuple[HotPath, ...]:
+        hot = (HotPath(name, calls) for name, calls in self._calls.items()
+               if calls >= self.hot_threshold)
+        return tuple(sorted(hot, key=lambda item: (-item.calls, item.name)))
 
-    def record_call(self, name: str, count: int = 1) -> None:
-        if not name or count < 1:
-            raise ValueError("name and positive count are required")
-        with self._lock:
-            record = self._records.setdefault(name, [0, 0, 0])
-            record[0] += count
-
-    def report(self) -> tuple[ProfileRecord, ...]:
-        with self._lock:
-            return tuple(
-                ProfileRecord(name, values[0], values[1], values[2])
-                for name, values in sorted(self._records.items())
-            )
-
-    def hot_functions(self, minimum_calls: int = 100) -> tuple[str, ...]:
-        if minimum_calls < 1:
-            raise ValueError("minimum_calls must be positive")
-        with self._lock:
-            return tuple(sorted(
-                name for name, values in self._records.items()
-                if values[0] >= minimum_calls
-            ))
+    def reset(self, name: str | None = None) -> None:
+        if name is None:
+            self._calls.clear()
+        else:
+            self._calls.pop(name, None)
