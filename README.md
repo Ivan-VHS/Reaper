@@ -14,7 +14,7 @@ Reaper is an expression-oriented language: `::` passes a value into the next ope
 | Area | Scope / state |
 |---|---|
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules, closures, quotas and audit |
-| NOO TAH | Node.js bridge: V8/libuv-backed execution via official Node, ESM/CJS, npm forwarding, syntax check and inspector launch |
+| NOO TAH | official Node.js integration: V8/libuv, ESM/CommonJS, core APIs, streams, workers, npm/npx, N-API and Inspector; Studio JS run/check/stop |
 | Division/allocation | checked Euclidean division, balanced partition and proportional allocation |
 | Reaper Studio | Windows IDE foundation: project tree, syntax coloring, line numbers, search, check/run, debugger, breakpoints, variables, call stack; semantic LSP/Git panels remain planned |
 | Native C17 | lexer, expression parser, owned AST, checked IR and limited lowering |
@@ -47,7 +47,7 @@ python -m reaper --repl
 python -m unittest discover -s tests -v
 ```
 
-NOO TAH integrates the official cross-platform Node.js runtime: V8, libuv, core APIs, ESM/CommonJS, streams, workers, child processes, npm/npx, N-API and Inspector. Reaper Studio includes JavaScript run/check/stop and runtime diagnostics. Commands: `reaper-noo-tah doctor`, `reaper-noo-tah run app.mjs`, `reaper-noo-tah npm run build`. See [NOO TAH architecture](docs/NOO_TAH.md).
+NOO TAH integrates the official cross-platform Node.js runtime: V8, libuv, core APIs, ESM/CommonJS, streams, workers, child processes, npm/npx, N-API and Inspector. Reaper Studio provides JavaScript run/check/stop and runtime diagnostics. Commands: `reaper-noo-tah doctor`, `reaper-noo-tah run app.mjs`, `reaper-noo-tah npm run build`. See [NOO TAH architecture](docs/NOO_TAH.md).
 
 Studio: `python reaper_desktop.py` (Windows). Native: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`, then `cmake --build build --parallel` and `ctest --test-dir build --output-on-failure`.
 
