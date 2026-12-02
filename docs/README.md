@@ -33,6 +33,7 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Foundational frameworks 51–55](FOUNDATIONAL_FRAMEWORKS_51_55.md) — standards, policy controls, specifications, schemas and coverage matrices.
 - [Foundational frameworks 56–60](FOUNDATIONAL_FRAMEWORKS_56_60.md) — coordinate grids, subsystem contours, trust perimeters, working environments and workspaces.
 - [Foundational frameworks 61–65](FOUNDATIONAL_FRAMEWORKS_61_65.md) — bridgeheads, stable anchors, baselines, resilience structure and hardware/software targets.
+- [Foundational framework 66 — Software Framework](FOUNDATIONAL_FRAMEWORKS_66.md) — umbrella manifest and integration contract for all sixty-six foundations.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [Canonical IR execution](NATIVE_IR_EXECUTION.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
