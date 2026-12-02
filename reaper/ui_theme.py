@@ -31,11 +31,11 @@ PALETTES: dict[str, dict[str, str]] = {
     },
     "mora": {
         "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
-        "heading": "#FFFFFF", "blue": "#70A5FF", "blue_hover": "#8AB6FF", "on_blue": "#071A2D",
-        "red": "#FF7B86", "red_hover": "#FF9AA2", "on_red": "#071A2D",
-        "border": "#3A3A3A", "focus": "#8AB6FF",
-        "selection": "#244F82", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
+        "fg": "#FFFFFF", "secondary": "#D8D8D8", "muted": "#A3A3A3",
+        "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE36E", "on_blue": "#070707",
+        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#070707",
+        "border": "#343434", "focus": "#FFD700",
+        "selection": "#3B3000", "selection_fg": "#FFFFFF", "disabled": "#858585",
     },
 }
 
@@ -100,9 +100,11 @@ def _install_semantic_status_tokens() -> None:
         })
         if theme_name == "mora":
             palette.update({
-                "brand": "#70A5FF", "brand_hover": "#8AB6FF",
-                "on_brand": "#071A2D", "brand_secondary": "#6CA8FF",
-                "on_brand_secondary": "#071A2D",
+                "success": "#6EDAA3", "warning": "#FFD700",
+                "error": "#FF7777", "info": "#79B8FF",
+                "brand": "#FFD700", "brand_hover": "#FFE36E",
+                "on_brand": "#070707", "brand_secondary": "#79B8FF",
+                "on_brand_secondary": "#070707",
             })
             continue
 

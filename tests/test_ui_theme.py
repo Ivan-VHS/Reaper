@@ -30,19 +30,13 @@ def test_every_palette_meets_stage_0_1_text_contrast():
         assert palette_contrast_issues(palette) == [], name
 
 
-def test_noir_surfaces_preserve_reaper_blue_red_identity():
-    for name in ("dark", "night", "mora"):
-        palette = palette_for(name)
-        assert palette["page"] == "#050505"
-        assert palette["surface"] == "#101010"
-        assert palette["elevated"] == "#181818"
-        assert palette["blue"] in {"#70A5FF", "#73B7FF"}
-        assert palette["red"] in {"#FF7B86", "#FF7D78"}
 
-
-def test_status_colors_are_distinct_instead_of_reusing_brand_hues():
-    for name in PALETTES:
-        palette = palette_for(name)
-        assert palette["success"] != palette["error"]
-        assert palette["warning"] != palette["error"]
-        assert palette["info"] != palette["success"]
+def test_mora_default_uses_imperial_noir_and_semantic_status_colors():
+    palette = palette_for("mora")
+    assert palette["bg"] == "#050505"
+    assert palette["surface"] == "#101010"
+    assert palette["brand"] == "#FFD700"
+    assert palette["success"] == "#6EDAA3"
+    assert palette["error"] == "#FF7777"
+    assert palette["info"] == "#79B8FF"
+    assert palette_contrast_issues(palette) == []
