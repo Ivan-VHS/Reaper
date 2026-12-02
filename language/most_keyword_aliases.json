@@ -2,278 +2,278 @@
   "schema": "most-keyword-aliases/v1",
   "language": "МОСТ",
   "canonical_language": "REAPER",
-  "version": "0.2.1",
-  "normalization": "DEPRECATED: historical exact alias mappings only. The active source lexer rejects all non-ASCII syntax tokens and has no Russian alias table.",
+  "version": "0.2.0",
+  "normalization": "exact-match; no stemming, inflection guessing, transliteration or synonym resolution",
   "aliases": [
     {
       "source": "пусть",
       "canonical": "make",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "переменная",
       "canonical": "vary",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "изменить",
       "canonical": "change",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "функция",
       "canonical": "craft",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "вернуть",
       "canonical": "yield",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "вывести",
       "canonical": "emit",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "если",
       "canonical": "when",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "иначе",
       "canonical": "otherwise",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "для",
       "canonical": "each",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "в",
       "canonical": "in",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "цикл",
       "canonical": "loop",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "пока",
       "canonical": "while",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "истина",
       "canonical": "true",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "ложь",
       "canonical": "false",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "ничего",
       "canonical": "nothing",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "и",
       "canonical": "and",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "или",
       "canonical": "or",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "не",
       "canonical": "not",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "импорт",
       "canonical": "import",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "экспорт",
       "canonical": "export",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "как",
       "canonical": "as",
-      "support": "legacy_reference"
+      "support": "runtime"
     },
     {
       "source": "модуль",
       "canonical": "module",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "публичный",
       "canonical": "pub",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "процедура",
       "canonical": "fn",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "структура",
       "canonical": "struct",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "перечисление",
       "canonical": "enum",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "типаж",
       "canonical": "trait",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "реализация",
       "canonical": "impl",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "тип",
       "canonical": "type",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "константа",
       "canonical": "const",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "связать",
       "canonical": "let",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "изменяемый",
       "canonical": "mut",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "возврат",
       "canonical": "return",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "условие",
       "canonical": "if",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "альтернатива",
       "canonical": "else",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "выбор",
       "canonical": "match",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "область",
       "canonical": "region",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "сырой",
       "canonical": "raw",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "арена",
       "canonical": "arena",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "сигнал",
       "canonical": "signal",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "асинхронно",
       "canonical": "async",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "ожидать",
       "canonical": "await",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "тест",
       "canonical": "test",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "вычислить_при_сборке",
       "canonical": "comptime",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "требует",
       "canonical": "requires",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "гарантирует",
       "canonical": "ensures",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "небезопасно",
       "canonical": "unsafe",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "внешний",
       "canonical": "extern",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "где",
       "canonical": "where",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "уничтожить",
       "canonical": "drop",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "для_каждого",
       "canonical": "for",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "прервать",
       "canonical": "break",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "продолжить",
       "canonical": "continue",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     },
     {
       "source": "отложить",
       "canonical": "defer",
-      "support": "legacy_reference"
+      "support": "lexical_reserved"
     }
   ]
 }
