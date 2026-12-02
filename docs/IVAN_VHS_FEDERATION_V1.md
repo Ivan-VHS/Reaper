@@ -147,6 +147,9 @@ The source-level verifier checks:
 - exactly 30 directed non-self peer links;
 - presence of every ordered pair exactly once;
 - the declared distribution of maturity statuses;
+- transport/maturity consistency (a Git source pin is not an implemented interface);
+- the Kaskad boundary: mathematical-artifact edges only, otherwise explicitly not-applicable;
+- positive and negative compatibility cases for those boundary rules;
 - ten required release gates.
 
 The verifier does not query GitHub or prove that a planned/partial edge has become implemented. Those claims still require source, tests, CI and review evidence from the participating repositories.
