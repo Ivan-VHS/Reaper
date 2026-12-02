@@ -42,6 +42,14 @@ jq -e '
 
 bash -n "$MERGE_SCRIPT" || fail "OMEGA merge script has invalid Bash syntax"
 
+if jq -e '.require_human_approval == true' "$POLICY" >/dev/null; then
+  require_token "missing-current-head-human-approval" "$MERGE_SCRIPT" "independent human approval enforcement"
+elif jq -e '.require_copilot_approval == true' "$POLICY" >/dev/null; then
+  require_token "missing-current-head-copilot-approval" "$MERGE_SCRIPT" "Copilot approval enforcement"
+else
+  fail "merge policy must select an enforced human or Copilot review gate"
+fi
+
 for token in \
   "current_head" \
   "final_head" \
