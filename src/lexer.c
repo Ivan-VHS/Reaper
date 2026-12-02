@@ -62,122 +62,7 @@ static const char *const keywords[] = {
     "break",
     "continue",
     "defer",
-    "пусть",
-    "переменная",
-    "изменить",
-    "функция",
-    "вернуть",
-    "вывести",
-    "если",
-    "иначе",
-    "для",
-    "в",
-    "цикл",
-    "пока",
-    "истина",
-    "ложь",
-    "ничего",
-    "и",
-    "или",
-    "не",
-    "импорт",
-    "экспорт",
-    "как",
-    "модуль",
-    "публичный",
-    "процедура",
-    "структура",
-    "перечисление",
-    "типаж",
-    "реализация",
-    "тип",
-    "константа",
-    "связать",
-    "изменяемый",
-    "возврат",
-    "условие",
-    "альтернатива",
-    "выбор",
-    "область",
-    "сырой",
-    "арена",
-    "сигнал",
-    "асинхронно",
-    "ожидать",
-    "тест",
-    "вычислить_при_сборке",
-    "требует",
-    "гарантирует",
-    "небезопасно",
-    "внешний",
-    "где",
-    "уничтожить",
-    "для_каждого",
-    "прервать",
-    "продолжить",
-    "отложить"
-};
 
-typedef struct {
-    const char *alias;
-    const char *canonical;
-} ReaperKeywordAlias;
-
-static const ReaperKeywordAlias russian_aliases[] = {
-    {"пусть", "make"},
-    {"переменная", "vary"},
-    {"изменить", "change"},
-    {"функция", "craft"},
-    {"вернуть", "yield"},
-    {"вывести", "emit"},
-    {"если", "when"},
-    {"иначе", "otherwise"},
-    {"для", "each"},
-    {"в", "in"},
-    {"цикл", "loop"},
-    {"пока", "while"},
-    {"истина", "true"},
-    {"ложь", "false"},
-    {"ничего", "nothing"},
-    {"и", "and"},
-    {"или", "or"},
-    {"не", "not"},
-    {"импорт", "import"},
-    {"экспорт", "export"},
-    {"как", "as"},
-    {"модуль", "module"},
-    {"публичный", "pub"},
-    {"процедура", "fn"},
-    {"структура", "struct"},
-    {"перечисление", "enum"},
-    {"типаж", "trait"},
-    {"реализация", "impl"},
-    {"тип", "type"},
-    {"константа", "const"},
-    {"связать", "let"},
-    {"изменяемый", "mut"},
-    {"возврат", "return"},
-    {"условие", "if"},
-    {"альтернатива", "else"},
-    {"выбор", "match"},
-    {"область", "region"},
-    {"сырой", "raw"},
-    {"арена", "arena"},
-    {"сигнал", "signal"},
-    {"асинхронно", "async"},
-    {"ожидать", "await"},
-    {"тест", "test"},
-    {"вычислить_при_сборке", "comptime"},
-    {"требует", "requires"},
-    {"гарантирует", "ensures"},
-    {"небезопасно", "unsafe"},
-    {"внешний", "extern"},
-    {"где", "where"},
-    {"уничтожить", "drop"},
-    {"для_каждого", "for"},
-    {"прервать", "break"},
-    {"продолжить", "continue"},
-    {"отложить", "defer"}
 };
 
 /* Public columns count UTF-8 code points rather than bytes. */
@@ -203,22 +88,7 @@ static int is_keyword(const char *text)
 
 const char *reaper_token_canonical_text(const ReaperToken *token)
 {
-    const size_t alias_count = sizeof russian_aliases / sizeof russian_aliases[0];
-
-    if (token == NULL || token->text == NULL) {
-        return "";
-    }
-
-    if (token->kind != REAPER_TOK_KEYWORD) {
-        return token->text;
-    }
-
-    for (size_t index = 0; index < alias_count; ++index) {
-        if (strcmp(token->text, russian_aliases[index].alias) == 0) {
-            return russian_aliases[index].canonical;
-        }
-    }
-
+    if (token == NULL || token->text == NULL) return "";
     return token->text;
 }
 
@@ -365,14 +235,21 @@ invalid:
     return 0;
 }
 
+static int ascii_digit(unsigned char byte)
+{
+    return byte >= (unsigned char)'0' && byte <= (unsigned char)'9';
+}
+
 static int ident_start(unsigned char byte)
 {
-    return isalpha(byte) || byte == '_' || byte >= 0x80u;
+    return (byte >= (unsigned char)'A' && byte <= (unsigned char)'Z') ||
+           (byte >= (unsigned char)'a' && byte <= (unsigned char)'z') ||
+           byte == (unsigned char)'_';
 }
 
 static int ident_more(unsigned char byte)
 {
-    return isalnum(byte) || byte == '_' || byte >= 0x80u;
+    return ident_start(byte) || ascii_digit(byte);
 }
 
 static int one_op(char character)
@@ -609,21 +486,21 @@ int reaper_lex(
             continue;
         }
 
-        if (isdigit(byte)) {
+        if (ascii_digit(byte)) {
             const char *number_start = cursor;
             const size_t number_column = column;
 
-            while (isdigit((unsigned char)*cursor)) {
+            while (ascii_digit((unsigned char)*cursor)) {
                 ++cursor;
                 ++column;
             }
 
             if (*cursor == '.' &&
-                isdigit((unsigned char)cursor[1])) {
+                ascii_digit((unsigned char)cursor[1])) {
                 ++cursor;
                 ++column;
 
-                while (isdigit((unsigned char)*cursor)) {
+                while (ascii_digit((unsigned char)*cursor)) {
                     ++cursor;
                     ++column;
                 }

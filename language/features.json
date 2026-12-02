@@ -172,7 +172,7 @@
       "id": "MOST-RU-LEX-001",
       "name": "Russian canonical keyword vocabulary",
       "area": "syntax",
-      "status": "implemented",
+      "status": "deprecated",
       "depends_on": [],
       "acceptance": [
         "native-lexer-positive",
@@ -184,7 +184,7 @@
       "id": "MOST-RU-UTF8-001",
       "name": "Validated UTF-8 and NFC source normalization",
       "area": "syntax",
-      "status": "planned",
+      "status": "deprecated",
       "depends_on": [
         "MOST-RU-LEX-001"
       ],
@@ -198,7 +198,7 @@
       "id": "MOST-RU-GRM-001",
       "name": "Shared REAPER declaration and block grammar for Russian aliases",
       "area": "syntax",
-      "status": "planned",
+      "status": "deprecated",
       "depends_on": [
         "MOST-RU-LEX-001"
       ],
@@ -248,7 +248,7 @@
       "id": "MOST-RU-PRO-001",
       "name": "Optional speech input remains an external REAPER IDE/host adapter",
       "area": "host",
-      "status": "planned",
+      "status": "deprecated",
       "depends_on": [
         "MOST-RU-GRM-001"
       ],
@@ -262,7 +262,7 @@
       "id": "MOST-RU-META-001",
       "name": "Shared REAPER token/source mapping for Russian aliases",
       "area": "tooling",
-      "status": "planned",
+      "status": "deprecated",
       "depends_on": [
         "MOST-RU-LEX-001"
       ],
@@ -276,7 +276,7 @@
       "id": "MOST-RU-COMPAT-001",
       "name": "Executable Russian aliases for the reference interpreter subset",
       "area": "syntax",
-      "status": "implemented",
+      "status": "deprecated",
       "depends_on": [
         "MOST-RU-LEX-001"
       ],

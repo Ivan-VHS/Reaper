@@ -20,11 +20,11 @@ This v1 contract freezes the behavior covered below. It does not silently standa
 
 ## 2. Source and syntax model
 
-- The source language uses UTF-8 `.rpr` files.
+- The source language uses UTF-8 `.rpr` files with ASCII-only keywords, identifiers and syntax tokens. Identifiers match [A-Za-z_][A-Za-z0-9_]*; UTF-8 is allowed inside quoted strings and comments. Non-ASCII source syntax is rejected.
 - The canonical pipeline operator is `::`; it passes the left operand as the first argument to the operation on the right.
 - `craft` declares a function; `make` declares an immutable binding; `vary` declares a mutable binding; `change` reassigns a mutable binding; `yield` returns from a function; `emit` writes one formatted value.
 - `when` / `otherwise`, `each`, and `loop while` express conditional and iterative control flow.
-- Localized aliases are exact lexer mappings. They do not introduce alternate semantic rules.
+- Program source has one canonical English ASCII keyword spelling. Localized labels belong in documentation and UI, not in the source lexer.
 - Reserved catalog entries are not executable syntax merely because they appear in a token catalog.
 
 The current Python parser represents syntax as a `Node` tree. Its implemented grammar is recorded in [Reaper .rpr Grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md); that grammar profile does not include catalog-only reserved syntax. The parser `Node` shape is not itself the cross-backend AST wire format. A versioned, span-complete AST exchange contract remains a migration deliverable.

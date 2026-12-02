@@ -5,7 +5,6 @@ import json
 import re
 import sys
 from .language_service import BUILTINS, KEYWORDS, LanguageService, Span, _offset
-from .lexer import KEYWORD_ALIASES
 from .formatter import format_document
 
 SEMANTIC_TOKEN_TYPES = [
@@ -20,11 +19,11 @@ SEMANTIC_TOKEN_MODIFIERS = [
 ]
 _SEMANTIC_TOKEN_RE = re.compile(
     r'"(?:\\.|[^"\\])*"|#.*$|(?:\d+(?:\.\d+)?)|'
-    r'(?:[A-Za-z_][A-Za-z0-9_]*|[^\W\d]\w*)|'
-    r'(?:~>|::|:=|==|!=|<=|>=|\*\*|//|[+\-*/%<>=!{}()[\],.:])',
+    r'[A-Za-z_][A-Za-z0-9_]*|'
+    r'(?:::|:=|==|!=|<=|>=|\*\*|//|[+\-*/%<>=!{}()[\],.:])',
     re.UNICODE,
 )
-_DECLARATION_KEYWORDS = {"make", "vary", "craft", "fn", "let", "const", "функция", "процедура", "пусть", "переменная", "связать"}
+_DECLARATION_KEYWORDS = {"make", "vary", "craft", "fn", "let", "const"}
 
 HOVER = {
     "make": "Immutable binding: `make name := expression`.",
@@ -36,7 +35,6 @@ HOVER = {
     "when": "Conditional statement; may be followed by `otherwise`.",
     "each": "Iterate over a collection.",
     "loop": "Repeat while a condition is true.",
-    "~>": "Flow operator: pass the left value to the next operation.",
 }
 
 class LspServer:
@@ -84,10 +82,10 @@ class LspServer:
         line_start = _offset(snapshot.text, {"line": row, "character": 0})
         column = max(0, absolute - line_start)
         line = lines[row]
-        for match in re.finditer(r"[\wА-Яа-яЁё]+|~>|::", line):
+        for match in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*|::", line):
             if match.start() <= column <= match.end():
                 return match.group(0)
-        previous = [m for m in re.finditer(r"[\wА-Яа-яЁё]+|~>|::", line) if m.end() <= column]
+        previous = [m for m in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*|::", line) if m.end() <= column]
         return previous[-1].group(0) if previous else ""
 
     def _semantic_tokens(self, uri):
@@ -97,7 +95,6 @@ class LspServer:
             raise ValueError(f"document is not open: {uri}")
 
         token_index = {name: index for index, name in enumerate(SEMANTIC_TOKEN_TYPES)}
-        keyword_words = set(KEYWORDS) | set(KEYWORD_ALIASES)
         data = []
         previous_line = 0
         previous_start = 0
@@ -112,13 +109,13 @@ class LspServer:
                     kind = "string"
                 elif value[0].isdigit():
                     kind = "number"
-                elif value[0].isalpha() or value[0] == "_" or not value.isascii():
+                elif value[0].isascii() and (value[0].isalpha() or value[0] == "_"):
                     if value in keyword_words:
                         kind = "keyword"
                     elif value in BUILTINS:
                         kind = "function"
                     elif previous_word in _DECLARATION_KEYWORDS:
-                        kind = "function" if previous_word in {"craft", "fn", "функция", "процедура"} else "variable"
+                        kind = "function" if previous_word in {"craft", "fn"} else "variable"
                     else:
                         kind = "variable"
                 else:
@@ -137,7 +134,7 @@ class LspServer:
                     previous_start = start
 
                 previous_word = value if (
-                    value[0].isalpha() or value[0] == "_" or not value.isascii()
+                    value[0].isascii() and (value[0].isalpha() or value[0] == "_")
                 ) else ""
 
         return data

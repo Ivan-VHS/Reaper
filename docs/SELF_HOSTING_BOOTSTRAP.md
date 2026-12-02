@@ -8,7 +8,7 @@ Move language implementation logic into Reaper source files. The finished compil
 
 `selfhost/lexer.rpr` is the first executable frontend component implemented in Reaper itself. It performs scanning in Reaper functions and uses only the language's existing string indexing, lists, comparisons, loops, flow-independent control statements and standard collection operations. The Python interpreter is only the bootstrap host that executes this Reaper program.
 
-The stage-0 lexer covers ASCII identifiers, digits, keywords, decimal/integer literals, strings and escapes, comments, newlines, punctuation, operators and source positions. It also recognizes the explicit Unicode script ranges in `selfhost/lexer.rpr` and combining marks. This is a bounded range table, not full Unicode XID_Start/XID_Continue parity: unlisted scripts and newer Unicode assignments remain a compatibility gap. It returns a structured error token for an invalid character or malformed string. Its positions are bootstrap character columns, not yet the canonical UTF-8 byte and editor UTF-16 projections.
+The stage-0 lexer covers ASCII identifiers, digits, keywords, decimal/integer literals, strings and escapes, comments, newlines, punctuation, operators and source positions. Source keywords and identifiers are ASCII-only. Non-ASCII syntax tokens produce a structured error; valid UTF-8 remains allowed inside quoted strings and comments. This keeps the source form portable across desktop and phone keyboards without requiring Unicode identifier tables. It returns a structured error token for an invalid character or malformed string. Its positions are bootstrap character columns, not yet the canonical UTF-8 byte and editor UTF-16 projections.
 
 The Python test suite executes the Reaper source and checks its internal assertions. This proves that the lexer logic is running as Reaper code; it does **not** prove a self-hosting compiler or complete frontend parity.
 
@@ -44,7 +44,7 @@ The normative behavior is defined in [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.
 
 | Stage | Reaper-written component | Acceptance gate |
 |---|---|---|
-| 0 | Lexer | Token-by-token parity for the supported language, Unicode and error locations included |
+| 0 | Lexer | Token-by-token parity for the supported language, ASCII syntax, UTF-8 string/comment payloads and error locations included |
 | 1 | Pratt expression parser (partial); statement parser and canonical AST still pending | Calls, indexes, lists and operators are covered; complete AST parity and statement grammar remain the acceptance gate |
 | 2 | Semantic analysis and runtime support | Differential conformance against the reference interpreter |
 | 3 | Canonical IR construction and verifier | Deterministic IR plus rejection of malformed or unsafe IR |
@@ -64,7 +64,7 @@ The normative behavior is defined in [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.
 
 ## Immediate next work
 
-- Expand the bounded Unicode range table toward complete identifier-property parity, with golden cases for every supported script and explicit tests for rejected unlisted code points.
+- Keep the ASCII identifier rule identical across reference, native and self-hosted lexers; add golden rejection cases for non-ASCII syntax and positive fixtures for UTF-8 strings/comments.
 - Add UTF-8 byte-span and editor UTF-16 projections without changing the existing canonical token semantics.
 - Expand token conformance to every keyword, operator, escape, whitespace and malformed-source case.
 - Extend the Reaper-written frontend with declarations, function definitions, blocks, conditionals, iteration and loop statements.
