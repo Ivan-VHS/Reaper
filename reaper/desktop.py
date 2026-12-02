@@ -10,6 +10,7 @@ from reaper.errors import ReaperError
 from reaper.parser import parse
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
+from reaper.ui_motion import MotionController
 from reaper.ui_theme import apply_ui_theme
 
 STARTER = '''craft double(value) {
@@ -88,6 +89,8 @@ class ReaperStudio(tk.Tk):
         self.bind_all("<F5>", lambda _event: self.run_source())
         self.bind_all("<Shift-F5>", lambda _event: self.check_source())
         self.bind_all("<F9>", lambda _event: self.toggle_breakpoint())
+        self._motion = MotionController(self)
+        self._motion.fade_in()
         self.apply_visual_theme()
 
     def _build_menu(self) -> None:
