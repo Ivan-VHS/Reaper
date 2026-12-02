@@ -89,7 +89,8 @@ static int kind_valid(const char *kind)
 {
     static const char *const kinds[] = {
         "doc", "event", "dict", "schema", "link",
-        "window", "checkpoint", "tombstone", "commit"
+        "window", "checkpoint", "block", "tombstone",
+        "begin", "commit", "abort"
     };
     for (size_t i = 0u; i < sizeof kinds / sizeof kinds[0]; ++i)
         if (strcmp(kind, kinds[i]) == 0) return 1;
