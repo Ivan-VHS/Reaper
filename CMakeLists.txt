@@ -6,27 +6,13 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-option(REAPER_BUILD_TESTS "Build native C tests" ON)
-option(REAPER_ENABLE_PYTYLIKI_HARDWARE_BRIDGE "Build the opt-in Pytyliki read-only native hardware bridge" OFF)
-set(REAPER_PYTYLIKI_INCLUDE_DIR "" CACHE PATH "Pytyliki src/include directory containing interop.h and native_intelligence.h")
-set(REAPER_PYTYLIKI_LIBRARY "" CACHE FILEPATH "Trusted Pytyliki FFI shared library used by the bridge conformance test")
-if(MSVC)
-    add_compile_options(/utf-8)
-endif()
-if(MSVC)
- add_compile_options(/utf-8)
-endif()
-# Standalone leaf modules expose stable contracts and can be verified independently.
-add_library(reaper_division STATIC src/division.c)
-target_include_directories(reaper_division PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
+# Independent C17 leaf modules with explicit public ownership boundaries.
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
 target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Independent native subsystems with public, testable ownership boundaries.
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -54,17 +40,16 @@ target_include_directories(reaper_system_features PUBLIC ${CMAKE_CURRENT_SOURCE_
 add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/command_palette.c src/godra.c src/music_genre.c src/linguistic_system.c)
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_core PUBLIC
- reaper_division reaper_hardware reaper_locale_tag
- reaper_evolution reaper_token_catalog reaper_capability_suite
- reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features
+ reaper_division reaper_hardware reaper_locale_tag reaper_evolution
+ reaper_token_catalog reaper_capability_suite reaper_lineage
+ reaper_architecture reaper_snapshot_audit reaper_system_features
 )
-set_target_properties(reaper_division reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
 # The static core is also linked into the optional shared ABI bridge.
-
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 
 add_library(reaper_system STATIC src/system.c)
@@ -116,10 +101,9 @@ else()
  target_compile_options(reaper_ffi_shared PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 set(_reaper_native_leaf_targets
- reaper_division reaper_hardware reaper_locale_tag
- reaper_evolution reaper_token_catalog reaper_capability_suite
- reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features
- reaper_core
+ reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
+ reaper_capability_suite reaper_lineage reaper_architecture
+ reaper_snapshot_audit reaper_system_features reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)

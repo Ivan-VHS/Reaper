@@ -1,11 +1,9 @@
 # Architecture
 
-## Engineering governance
+## Native C17 module boundaries
 
-- [Engineering governance v1](ENGINEERING_GOVERNANCE_V1.md) — source-of-truth map, verification commands, release and file policy.
-- [Architecture Decision Records](adr/README.md) — accepted compiler and semantic architecture choices.
-- [Mathematical traceability](../math/README.md) — selective algorithm/semantic references.
-- [Architectural restructuring program](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — staged module isolation and dependency reduction.
+The CMake build now exposes independent targets for division, hardware descriptors, locale tags, evolution policy, token catalogue, capability operations, provenance lineage, architecture registry, snapshot auditing and system-feature contracts. `reaper_core` remains the public aggregate and links these modules through explicit PUBLIC dependencies. The token-catalog test remains an aggregate integration test because it also exercises lexer tokenization. See [Native module boundaries and staged decomposition](ARCHITECTURAL_RESTRUCTURING_V1.md) for the ownership map and migration gates.
+
 
 | Layer | Responsibility |
 |---|---|

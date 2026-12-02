@@ -1,257 +1,143 @@
 {
-  "schema": "reaper.module-boundaries.v1",
+  "schema": "reaper.native-module-boundaries.v1",
   "version": 1,
   "repository": "Ivan-VHS/Reaper",
-  "status": "target-contract",
-  "authority": {
-    "language_semantics": "docs/REAPER_SEMANTIC_CORE_V1.md + language/semantic_core.v1.json + conformance/",
-    "source_language": "Reaper .rpr",
-    "native_mechanisms": "Pytyliki through versioned ABI",
-    "python_reference": "compatibility-oracle-only",
-    "native_c17": "bootstrap-implementation-only"
-  },
-  "pipeline": [
-    "source-and-source-identity",
-    "lexer-and-source-map",
-    "parser-and-canonical-ast",
-    "name-resolution-and-type-effect-analysis",
-    "typed-ast",
-    "canonical-reaper-ir",
-    "ir-verifier",
-    "verified-optimization-passes",
-    "backend-adapter",
-    "pytyliki-native-execution"
-  ],
-  "layers": [
+  "status": "native-leaf-extraction-staged-ci-pending",
+  "semantic_authority": "docs/REAPER_SEMANTIC_CORE_V1.md + language/semantic_core.v1.json + conformance/",
+  "native_owner": "Pytyliki via explicit versioned ABI",
+  "aggregate_target": "reaper_core",
+  "modules": [
     {
-      "id": "semantic-authority",
-      "current_paths": [
-        "docs/REAPER_SEMANTIC_CORE_V1.md",
-        "language/semantic_core.v1.json",
-        "language/",
-        "schemas/"
-      ],
-      "owner": "reaper-language-contract",
-      "responsibility": "Normative grammar, meaning, typed data formats, effects and compatibility rules.",
-      "status": "existing",
-      "may_depend_on": [
-        "language-design-decisions"
-      ],
-      "must_not_depend_on": [
-        "python-runtime-behavior",
-        "c-struct-layout",
-        "backend-quirks"
-      ]
+      "id": "division",
+      "target": "reaper_division",
+      "source": "modules/division/src/division.c",
+      "test": "tests/test_division.c",
+      "status": "existing-main-module",
+      "depends_on": []
     },
     {
-      "id": "conformance",
-      "current_paths": [
-        "conformance/",
-        "tests/"
-      ],
-      "owner": "reaper",
-      "responsibility": "Golden vectors, negative cases, deterministic replay and backend parity evidence.",
-      "status": "existing",
-      "may_depend_on": [
-        "semantic-authority",
-        "implementation-under-test"
-      ],
-      "must_not_depend_on": [
-        "implementation-as-semantic-authority"
-      ]
+      "id": "hardware",
+      "target": "reaper_hardware",
+      "source": "src/hardware.c",
+      "test": "tests/test_hardware.c",
+      "status": "extracted",
+      "depends_on": []
     },
     {
-      "id": "reaper-source-modules",
-      "current_paths": [
-        "selfhost/",
-        "stdlib/",
-        "frameworks/",
-        "examples/"
-      ],
-      "owner": "reaper-language",
-      "responsibility": "Canonical language modules, compiler/runtime behavior and standard-library contracts.",
-      "status": "partial",
-      "may_depend_on": [
-        "semantic-authority",
-        "conformance-contracts"
-      ],
-      "must_not_depend_on": [
-        "python-bootstrap-as-final-runtime",
-        "native-c-private-layouts"
-      ]
+      "id": "locale-tag",
+      "target": "reaper_locale_tag",
+      "source": "src/locale_tag.c",
+      "test": "tests/test_locale_tag.c",
+      "status": "extracted",
+      "depends_on": []
     },
     {
-      "id": "python-compatibility",
-      "current_paths": [
-        "reaper/"
-      ],
-      "owner": "compatibility-oracle",
-      "responsibility": "Temporary reference and compatibility implementation used for differential checks.",
-      "status": "migration-only",
-      "may_depend_on": [
-        "semantic-authority",
-        "conformance"
-      ],
-      "must_not_depend_on": [
-        "normative-semantic-ownership",
-        "final-runtime-dependency"
-      ]
+      "id": "evolution",
+      "target": "reaper_evolution",
+      "source": "src/evolution.c",
+      "test": "tests/test_evolution.c",
+      "status": "extracted",
+      "depends_on": []
     },
     {
-      "id": "native-c-bootstrap",
-      "current_paths": [
-        "src/",
-        "include/reaper/",
-        "CMakeLists.txt"
-      ],
-      "owner": "bootstrap-native-implementation",
-      "responsibility": "Experimental native/compiler implementation retained for migration evidence.",
-      "status": "migration-only",
-      "may_depend_on": [
-        "versioned-native-contracts",
-        "verified-public-headers"
-      ],
-      "must_not_depend_on": [
-        "redefining-language-semantics",
-        "unverified-ir"
-      ]
+      "id": "token-catalog",
+      "target": "reaper_token_catalog",
+      "source": "src/token_catalog.c",
+      "test": "tests/test_token_catalog.c is aggregate-linked because it also invokes reaper_lex",
+      "status": "extracted",
+      "depends_on": []
     },
     {
-      "id": "native-adapters",
-      "current_paths": [
-        "src/ffi.c",
-        "src/system.c",
-        "src/intrinsics.c",
-        "src/dabi64_desktop.c",
-        "include/reaper/ffi.h",
-        "include/reaper/system.h",
-        "include/reaper/intrinsics.h",
-        "include/reaper/dabi64_desktop.h"
+      "id": "capability-suite",
+      "target": "reaper_capability_suite",
+      "source": "src/capability_suite.c",
+      "test": "tests/test_capability_suite.c",
+      "status": "extracted",
+      "system_dependencies": [
+        "m on UNIX"
       ],
-      "owner": "versioned-reaper-pytyliki-contracts",
-      "responsibility": "Explicit, opt-in ABI requests, capability checks and narrow native adapter boundaries.",
-      "status": "partial",
-      "may_depend_on": [
-        "versioned-native-contracts",
-        "verified-public-headers"
-      ],
-      "must_not_depend_on": [
-        "ambient-host-authority",
-        "implicit-library-loading",
-        "unversioned-pointers"
-      ]
+      "depends_on": []
     },
     {
-      "id": "editors-and-applications",
-      "current_paths": [
-        "editors/",
-        "applications/"
-      ],
-      "owner": "reaper-language",
-      "responsibility": "CLI, IDE, LSP, DAP, debugger and application behavior over stable compiler/runtime APIs.",
-      "status": "mixed",
-      "may_depend_on": [
-        "public-diagnostics",
-        "public-language-service-contracts",
-        "stable-runtime-apis"
-      ],
-      "must_not_depend_on": [
-        "private-compiler-globals",
-        "bootstrap-runtime-internals"
-      ]
+      "id": "lineage",
+      "target": "reaper_lineage",
+      "source": "src/lineage.c",
+      "test": "tests/test_lineage.c",
+      "status": "extracted",
+      "depends_on": []
     },
     {
-      "id": "build-and-governance",
-      "current_paths": [
-        ".github/workflows/",
-        "CMakeLists.txt",
-        "Makefile",
-        "tools/"
-      ],
-      "owner": "repository-governance",
-      "responsibility": "Reproducible build graph, CI validation, packaging and migration checks.",
-      "status": "existing",
-      "may_depend_on": [
-        "declared-module-contracts",
-        "test-targets"
-      ],
-      "must_not_depend_on": [
-        "hidden-product-runtime-logic"
-      ]
+      "id": "architecture",
+      "target": "reaper_architecture",
+      "source": "src/architecture.c",
+      "test": "tests/test_architecture.c",
+      "status": "extracted",
+      "depends_on": []
+    },
+    {
+      "id": "snapshot-audit",
+      "target": "reaper_snapshot_audit",
+      "source": "src/snapshot_audit.c",
+      "test": "tests/test_snapshot_audit.c",
+      "status": "extracted",
+      "depends_on": []
+    },
+    {
+      "id": "system-features",
+      "target": "reaper_system_features",
+      "source": "src/system_features.c",
+      "test": "tests/test_system_features.c",
+      "status": "extracted",
+      "depends_on": []
     }
   ],
-  "build_decomposition": {
-    "current_hotspot": "reaper_core (frontend, parser/IR/optimizer/lowering, Godra, music genre, linguistic system)",
-    "extraction_rule": "Derive target edges from actual includes and symbol references; no speculative source moves.",
-    "candidate_concerns": [
-      "frontend",
-      "semantic-ir",
-      "source-and-token-contracts",
-      "system-contracts",
-      "optional-adapters",
-      "developer-tools"
-    ],
-    "acceptance": [
-      "acyclic-target-graph",
-      "independent-leaf-builds",
-      "native-ctest",
-      "abi-tests",
-      "conformance-parity"
-    ],
-    "extracted_leaf_targets": [
-      "reaper_division",
-      "reaper_hardware",
-      "reaper_locale_tag",
-      "reaper_evolution",
-      "reaper_token_catalog",
-      "reaper_capability_suite",
-      "reaper_lineage",
-      "reaper_architecture",
-      "reaper_snapshot_audit",
-      "reaper_system_features"
-    ],
-    "notes": [
-      "Aggregate reaper_core remains as a public compatibility target with explicit PUBLIC dependencies on extracted leaf libraries.",
-      "Capability suite owns its UNIX libm dependency.",
-      "Token catalog leaf is independent; its current test remains aggregate-linked because it also exercises the lexer.",
-      "Music genre remains in core because it consumes lexer tokens; split only after an explicit shared token/source contract exists."
-    ]
-  },
-  "forbidden_edges": [
-    [
-      "parser",
-      "vm-execution-internals"
-    ],
-    [
-      "semantic-analysis",
-      "backend-private-layout"
-    ],
-    [
-      "optimizer",
-      "unverified-ir"
-    ],
-    [
-      "language-semantics",
-      "python-bootstrap-behavior"
-    ],
-    [
-      "applications",
-      "private-compiler-globals"
-    ],
-    [
-      "reaper-source",
-      "implicit-native-hardware-authority"
-    ]
+  "core_sources": [
+    "src/lexer.c",
+    "src/ir.c",
+    "src/parser.c",
+    "src/ast_json.c",
+    "src/optimizer.c",
+    "src/lower.c",
+    "src/command_palette.c",
+    "src/godra.c",
+    "src/music_genre.c",
+    "src/linguistic_system.c"
+  ],
+  "core_public_dependencies": [
+    "reaper_division",
+    "reaper_hardware",
+    "reaper_locale_tag",
+    "reaper_evolution",
+    "reaper_token_catalog",
+    "reaper_capability_suite",
+    "reaper_lineage",
+    "reaper_architecture",
+    "reaper_snapshot_audit",
+    "reaper_system_features"
+  ],
+  "integration_tests_kept_on_core": [
+    "tests/test_token_catalog.c"
+  ],
+  "dependency_rules": [
+    "Leaf libraries never depend on reaper_core.",
+    "reaper_core aggregates leaf targets only through explicit PUBLIC edges.",
+    "Music-genre parsing remains with the frontend while it consumes lexer tokens.",
+    "C17 build decomposition does not supersede Reaper Semantic Core authority."
+  ],
+  "remaining_core_hotspots": [
+    "lexer and token/source contracts",
+    "parser and AST",
+    "IR, verifier, optimizer and lowering",
+    "Godra integration",
+    "music-genre language frontend",
+    "linguistic system integration"
   ],
   "migration_gates": [
-    "semantic-contract-frozen",
-    "source-identity-and-span-parity",
-    "typed-ast-and-ir-schema-validation",
-    "shared-ir-verifier-before-optimization-or-codegen",
-    "clean-configure-build-and-native-ctest",
-    "positive-negative-boundary-and-replay-tests",
-    "direct-bootstrap-replacement-parity",
-    "pytyliki-abi-qualification",
-    "clean-reaper-pytyliki-only-ci-before-retirement"
+    "acyclic-cmake-target-graph",
+    "direct-leaf-test-ownership",
+    "clean-native-configure-build-ctest",
+    "shared-ffi-abi-validation",
+    "semantic-conformance",
+    "python-and-c17-bootstrap-parity-before-retirement"
   ]
 }
