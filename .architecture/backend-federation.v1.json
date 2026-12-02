@@ -165,7 +165,7 @@
       "adapter": "oplague.local",
       "transports": [
         "in_process",
-        "DABI64",
+        "C_ABI",
         "versioned_file"
       ],
       "status": "consumer",
@@ -191,7 +191,7 @@
       "adapter": "ventusample.audio",
       "transports": [
         "in_process",
-        "DABI64",
+        "C_ABI",
         "versioned_file"
       ],
       "status": "consumer",
