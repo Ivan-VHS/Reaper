@@ -30,9 +30,7 @@ Start with the [project README](../README.md) for installation, first commands a
 - [Foundational frameworks 1–5](FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for Framework frame, Platform, Environment, Infrastructure and Architecture.
 - [Workframe creation and autoscaling v1](WORKFRAME_AUTOSCALING_V1.md) — 60 versioned frame/workframe kinds, deterministic plan generation and bounded scaling.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
-- [GodRa language specification](GODRA_LANGUAGE_SPEC.md) — shared Reaper ↔ Pytyliki mathematical source language.
-- [GodRa interoperability contract](GODRA_INTEROP.md) — portable GDX/1 source-exchange envelope, platform rules and adapter boundary.
-- [GodRa machine contract](GODRA_CONTRACT_V1.json) — synchronized language, exchange, implementation and proof-policy versions.
+- [Processor Control Plane v1](PROCESSOR_CONTROL_PLANE.md) — Reaper-native contracts for processor topology, cores, threads, verification, revision control, bounded debug, live update and rollback.
 - [Typed Registry v1](TYPED_REGISTRY.md) — Reaper-native type, layout, platform, ABI, effect and capability contracts.
 - [Neural Systems Contract v1](NEURAL_SYSTEMS_CONTRACT_V1.md) — bounded dense neural inference/training, deterministic contracts and the twenty-profile architecture catalog.
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)

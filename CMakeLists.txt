@@ -16,7 +16,7 @@ endif()
 if(MSVC)
  add_compile_options(/utf-8)
 endif()
-add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/evolution.c src/token_catalog.c src/division.c src/capability_suite.c src/hardware.c src/command_palette.c src/lineage.c src/architecture.c src/snapshot_audit.c src/system_features.c src/import.c src/backend.c)
+add_library(reaper_core STATIC src/processor_control.c src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/evolution.c src/token_catalog.c src/division.c src/capability_suite.c src/hardware.c src/command_palette.c src/lineage.c src/architecture.c src/snapshot_audit.c src/system_features.c)
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 if(REAPER_ENABLE_PYTYLIKI_HARDWARE_BRIDGE)
@@ -226,6 +226,15 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-snapshot-audit-tests PRIVATE reaper_core)
  add_test(NAME native-snapshot-audit COMMAND reaper-snapshot-audit-tests)
 
+ add_executable(reaper-processor-control-tests tests/test_processor_control.c)
+ target_link_libraries(reaper-processor-control-tests PRIVATE reaper_core)
+ add_test(NAME native-processor-control COMMAND reaper-processor-control-tests)
+if(MSVC)
+    target_compile_options(reaper-processor-control-tests PRIVATE /UNDEBUG)
+else()
+    target_compile_options(reaper-processor-control-tests PRIVATE -UNDEBUG)
+endif()
+
  add_executable(reaper-system-feature-tests tests/test_system_features.c)
  target_link_libraries(reaper-system-feature-tests PRIVATE reaper_core)
  add_test(NAME native-system-features COMMAND reaper-system-feature-tests)
@@ -298,43 +307,4 @@ install(TARGETS reaper_ffi_shared
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/import.h include/reaper/backend.h DESTINATION include/reaper)
-
-
-# Keep assertions active for native conformance tests in Release configurations.
-set(_reaper_assert_test_targets
- reaper-pytyliki-bridge-tests
- reaper-lexer-tests
- reaper-ir-tests
- reaper-parser-tests
- reaper-optimizer-tests
- reaper-lower-tests
- reaper-token-catalog-tests
- reaper-evolution-tests
- reaper-division-tests
- reaper-capability-tests
- reaper-import-backend-tests
- reaper-backend-arithmetic-tests
- reaper-hardware-tests
- reaper-system-tests
- reaper-dabi64-desktop-tests
- reaper-command-palette-tests
- reaper-lineage-tests
- reaper-architecture-tests
- reaper-snapshot-audit-tests
- reaper-system-feature-tests
- reaper-ffi-tests
-)
-if(MSVC)
- foreach(_target IN LISTS _reaper_assert_test_targets)
-  if(TARGET ${_target})
-   target_compile_options(${_target} PRIVATE /UNDEBUG)
-  endif()
- endforeach()
-else()
- foreach(_target IN LISTS _reaper_assert_test_targets)
-  if(TARGET ${_target})
-   target_compile_options(${_target} PRIVATE -UNDEBUG)
-  endif()
- endforeach()
-endif()
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/processor_control.h DESTINATION include/reaper)
