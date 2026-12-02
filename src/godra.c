@@ -146,7 +146,7 @@ static int is_ascii_word_more(unsigned char value)
 static int is_pair_operator(const char *text, size_t remaining)
 {
     static const char *const operators[] = {
-        ":=", "->", "==", "!=", "<=", ">=", "**", "::", "=>", "&&", "||"
+        ":=", "==", "!=", "<=", ">=", "**", "::", "=>", "&&", "||"
     };
     size_t index;
 
@@ -397,9 +397,9 @@ static int parse_lambda(Parser *parser, const char *close_text)
     ++parser->position;
 
     token = peek(parser);
-    if (!token_is(token, "->")) {
+    if (!token_is(token, "maps_to")) {
         leave_depth(parser);
-        return parser_fail(parser, "GDR-E009", "expected map arrow in operator lambda");
+        return parser_fail(parser, "GDR-E009", "expected maps_to in operator lambda");
     }
     ++parser->position;
 
