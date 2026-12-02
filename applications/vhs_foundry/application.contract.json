@@ -19,14 +19,15 @@
     "Reaper-level smoke-check scenarios"
   ],
   "pending": [
-    "Pytyliki native language-host supervisor",
-    "verified Reaper frontend and complete runtime",
-    "VHS-IR parser, verifier and lowerings",
-    "language-pack and adapter installation workflow",
-    "toolchain discovery and external process isolation",
-    "native GUI, workspace persistence and diagnostics view",
-    "foreign-language conformance suites and backends",
-    "runtime execution evidence and CI conformance"
+    "atomic persistent adapter installation and registry recovery",
+    "trusted Ed25519 keyring and signer/key rotation policy",
+    "compiler/interpreter version probing inside a verified sandbox",
+    "stdout/stderr capture, process cancellation and durable evidence",
+    "measured resource enforcement and platform-specific sandbox escape tests",
+    "Reaper typed-AST and full program frontend completion",
+    "production VHS-IR producer, full typed CFG verifier and backend integration",
+    "language-specific differential conformance suites",
+    "workspace import, project editing, adapter management and execution views in the GUI"
   ],
   "safety": {
     "ambient_filesystem_access": false,
@@ -36,7 +37,12 @@
     "hardware_control": false,
     "default_mode": "inspect",
     "imported_code_executes_on_ingest": false,
-    "unknown_adapter": "deny_execution"
+    "unknown_adapter": "deny_execution",
+    "network_default": "deny",
+    "filesystem_default": "workspace_only",
+    "runtime_extra_mounts": "disabled_in_v1",
+    "sandbox_fallback": "deny_execution",
+    "sandbox_qualification": "pending"
   },
   "vlf": {
     "system": "vhs.language-fabric-registry.v1",
@@ -47,5 +53,22 @@
     "module_abi": "vhs.module-call.v1",
     "execution_claims": false,
     "backend_status": "not_implemented"
+  },
+  "status": "partial",
+  "backend_status": "partial_unqualified",
+  "gui_status": "partial_win32_read_only_shell",
+  "execution_claims": false,
+  "implementation": {
+    "host_api": "C11 ABI v1 present",
+    "toolchain_discovery": "read-only candidate/PATH discovery and SHA-256 fingerprinting",
+    "adapter_admission": "signature-callback, manifest digest, conformance, capability and budget gates",
+    "posix_backend": "Bubblewrap namespace backend; required for execution; no unsandboxed fallback",
+    "windows_backend": "AppContainer and Job Object backend; qualification pending",
+    "workspace_ui": "Win32 read-only registry and toolchain discovery shell",
+    "persistent_adapter_store": "not_implemented",
+    "output_capture": "not_implemented",
+    "durable_execution_evidence": "not_implemented",
+    "runtime_version_probe": "not_implemented",
+    "sandbox_qualification": "pending"
   }
 }
