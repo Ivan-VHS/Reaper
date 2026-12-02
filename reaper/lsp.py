@@ -4,7 +4,27 @@ from __future__ import annotations
 import json
 import re
 import sys
-from .language_service import LanguageService, Span, _offset
+from .language_service import BUILTINS, KEYWORDS, LanguageService, Span, _offset
+from .lexer import KEYWORD_ALIASES
+from .formatter import format_document
+
+SEMANTIC_TOKEN_TYPES = [
+    "namespace", "type", "class", "enum", "interface", "struct",
+    "typeParameter", "parameter", "variable", "property", "enumMember",
+    "event", "function", "method", "macro", "keyword", "modifier",
+    "comment", "string", "number", "regexp", "operator", "decorator",
+]
+SEMANTIC_TOKEN_MODIFIERS = [
+    "declaration", "readonly", "static", "deprecated", "abstract",
+    "async", "modification", "documentation", "defaultLibrary",
+]
+_SEMANTIC_TOKEN_RE = re.compile(
+    r'"(?:\\.|[^"\\])*"|#.*$|(?:\d+(?:\.\d+)?)|'
+    r'(?:[A-Za-z_][A-Za-z0-9_]*|[^\W\d]\w*)|'
+    r'(?:~>|::|:=|==|!=|<=|>=|\*\*|//|[+\-*/%<>=!{}()[\],.:])',
+    re.UNICODE,
+)
+_DECLARATION_KEYWORDS = {"make", "vary", "craft", "fn", "let", "const", "функция", "процедура", "пусть", "переменная", "связать"}
 
 HOVER = {
     "make": "Immutable binding: `make name := expression`.",
@@ -92,6 +112,7 @@ class LspServer:
                         "referencesProvider": True,
                         "renameProvider": {"prepareProvider": False},
                         "documentSymbolProvider": True,
+                        "documentFormattingProvider": True,
                         "workspaceSymbolProvider": True,
                     },
                     "serverInfo": {"name": "reaper-language-server", "version": "0.2.0"},
@@ -149,16 +170,32 @@ class LspServer:
                     "range": self._range(analysis.snapshot.text, symbol.span),
                     "selectionRange": self._range(analysis.snapshot.text, symbol.span),
                 } for symbol in analysis.symbols]
-            elif method == "workspace/symbol":
-                query = params.get("query", "")
-                result = [{
-                    "name": symbol.name,
-                    "kind": 12 if symbol.kind == "function" else 13,
-                    "location": {
-                        "uri": snapshot.uri,
-                        "range": self._range(snapshot.text, symbol.span),
-                    },
-                } for snapshot, symbol in self.service.workspace_symbols(query)]
+            elif method == "textDocument/formatting":
+                uri = params["textDocument"]["uri"]
+                snapshot = self.service._docs.get(uri)
+                if snapshot is None:
+                    raise ValueError(f"document is not open: {uri}")
+                options = params.get("options", {})
+                tab_size = options.get("tabSize", 4) if isinstance(options, dict) else 4
+                if isinstance(tab_size, bool) or not isinstance(tab_size, int):
+                    tab_size = 4
+                formatted = format_document(snapshot.text, indent_width=tab_size)
+                if formatted != snapshot.text:
+                    end_line = snapshot.text.count("\n")
+                    last_line = snapshot.text.rsplit("\n", 1)[-1]
+                    end_character = len(last_line.encode("utf-16-le")) // 2
+                    result = [{
+                        "range": {
+                            "start": {"line": 0, "character": 0},
+                            "end": {"line": end_line, "character": end_character},
+                        },
+                        "newText": formatted,
+                    }]
+                else:
+                    result = []
+            elif method == "textDocument/semanticTokens/full":
+                uri = params["textDocument"]["uri"]
+                result = {"data": self._semantic_tokens(uri)}
             elif method == "shutdown":
                 self.service.shutdown()
             elif method == "exit":
