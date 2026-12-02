@@ -134,7 +134,7 @@ dec("12.3400")
 bytes("SGVsbG8") 
 uuid("018f6f3b-8b3a-7a1c-9d7a-a72d57d2b612")
 time("2026-12-02T12:00:00Z")
-duration(250ms)
+duration("250ms")
 ref("event-1042")
 ```
 
@@ -254,16 +254,17 @@ The .rpr integration direction is:
 | Strict sequence/context-epoch monotonicity | Implemented in C17 |
 | Checksum failure continuation and truncated-tail reporting | Implemented in C17 |
 | Small-buffer and maximum-record boundaries | Implemented in C17 |
-| `reaper-harw verify FILE` CLI | Implemented in C17 |
-| HARW value parser and typed value allocator | Specified; not yet implemented |
+| `reaper-harw verify FILE`, `verify-values`, `value-check` and base-subset `value-json` CLI | Implemented in C17 |
+| HARW value parser and bounded typed value tree | Implemented in C17 for JSON base values, typed scalar constructors and dictionary-reference values |
 | Dictionary/schema context registry | Specified; not yet implemented |
 | Checkpoint restore and sidecar index | Specified; not yet implemented |
 | Graph/window/transaction semantic validator | Specified; not yet implemented |
 | Independent compression codecs | Specified; not yet implemented |
-| JSON/JSONL import/export adapters | Specified; not yet implemented |
+| Canonical HARW value writer and lossless base-value JSON writer | Implemented in C17 |
+| Full framed JSON/JSONL import/export adapters | Specified; not yet implemented |
 | Reaper stdlib bindings and typed-IR lowering | Specified; not yet implemented |
 
-The C17 reader/writer validates framing, metadata ordering, UTF-8 payload bytes and checksums. It does **not** yet parse or validate the HARW value grammar, dictionaries, schemas or graph semantics. The feature must therefore remain `PARTIAL` until those components and their conformance suites are implemented.
+The C17 reader/writer validates framing, metadata ordering, UTF-8 payload bytes and checksums. The C17 value parser now handles JSON base values, bare identifier keys, comments, Unicode escapes, exact decimal lexemes, bounded nesting, supported typed scalar constructors and dictionary-reference values. Its canonical writer emits deterministic key order, while the JSON writer refuses HARW-only values before producing output. The parser does **not** yet resolve dictionary references, enforce declared schemas, validate graph/window/transaction semantics or provide full framed JSON/JSONL conversion. The feature therefore remains `PARTIAL` until those components and their conformance suites are implemented.
 
 ## 12. Security and resource contract
 
