@@ -1352,6 +1352,302 @@ static int validate_tree(const ReaperHarwValue *value)
     return valid;
 }
 
+static int utf8_value_text_valid(const unsigned char *source, size_t length)
+{
+    size_t i = 0u;
+    while (i < length) {
+        const unsigned char lead = source[i];
+        size_t width;
+        if (lead == 0u) width = 1u;
+        else if (lead <= 0x7fu) width = 1u;
+        else if (lead >= 0xc2u && lead <= 0xdfu) width = 2u;
+        else if (lead >= 0xe0u && lead <= 0xefu) width = 3u;
+        else if (lead >= 0xf0u && lead <= 0xf4u) width = 4u;
+        else return 0;
+        if (width > length - i) return 0;
+        for (size_t j = 1u; j < width; ++j) {
+            const unsigned char next = source[i + j];
+            if ((next & 0xc0u) != 0x80u) return 0;
+            if (j == 1u &&
+                ((lead == 0xe0u && next < 0xa0u) ||
+                 (lead == 0xedu && next > 0x9fu) ||
+                 (lead == 0xf0u && next < 0x90u) ||
+                 (lead == 0xf4u && next > 0x8fu))) return 0;
+        }
+        i += width;
+    }
+    return 1;
+}
+
+static void dictionary_error(ReaperHarwValueError *error,
+                             const char *message)
+{
+    if (error == NULL) return;
+    memset(error, 0, sizeof *error);
+    error->code = 1;
+    (void)snprintf(error->message, sizeof error->message, "%s", message);
+}
+
+static int dictionary_find(const ReaperHarwDictionary *dictionary,
+                           uint32_t id, const ReaperHarwDictionaryEntry **out)
+{
+    for (size_t i = 0u; i < dictionary->length; ++i) {
+        if (dictionary->entries[i].id == id) {
+            *out = &dictionary->entries[i];
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int parse_dictionary_id(const char *text, size_t length,
+                               uint32_t *out_id)
+{
+    if (text == NULL || length == 0u || length > 10u ||
+        (length > 1u && text[0] == '0')) return 0;
+    uint32_t id = 0u;
+    for (size_t i = 0u; i < length; ++i) {
+        if (text[i] < '0' || text[i] > '9') return 0;
+        const uint32_t digit = (uint32_t)(text[i] - '0');
+        if (id > (UINT32_MAX - digit) / 10u) return 0;
+        id = id * 10u + digit;
+    }
+    *out_id = id;
+    return 1;
+}
+
+void reaper_harw_dictionary_init(ReaperHarwDictionary *dictionary)
+{
+    if (dictionary == NULL) return;
+    memset(dictionary, 0, sizeof *dictionary);
+}
+
+void reaper_harw_dictionary_free(ReaperHarwDictionary *dictionary)
+{
+    if (dictionary == NULL) return;
+    for (size_t i = 0u; i < dictionary->length; ++i)
+        free(dictionary->entries[i].text);
+    free(dictionary->entries);
+    memset(dictionary, 0, sizeof *dictionary);
+}
+
+int reaper_harw_dictionary_advance_epoch(ReaperHarwDictionary *dictionary,
+                                         uint32_t next_epoch,
+                                         ReaperHarwValueError *error)
+{
+    if (dictionary == NULL) {
+        dictionary_error(error, "HARW dictionary is required");
+        return 0;
+    }
+    if (next_epoch < dictionary->epoch) {
+        dictionary_error(error, "HARW dictionary epoch cannot move backwards");
+        return 0;
+    }
+    dictionary->epoch = next_epoch;
+    return 1;
+}
+
+int reaper_harw_dictionary_add(ReaperHarwDictionary *dictionary,
+                               uint32_t id, const void *utf8_text,
+                               size_t text_length,
+                               ReaperHarwValueError *error)
+{
+    if (dictionary == NULL ||
+        (utf8_text == NULL && text_length != 0u) ||
+        text_length > REAPER_HARW_VALUE_MAX_BYTES ||
+        !utf8_value_text_valid((const unsigned char *)utf8_text, text_length)) {
+        dictionary_error(error, "HARW dictionary entry is invalid or exceeds its bound");
+        return 0;
+    }
+    const ReaperHarwDictionaryEntry *existing = NULL;
+    if (dictionary_find(dictionary, id, &existing)) {
+        dictionary_error(error, "HARW dictionary IDs are immutable and cannot be redefined");
+        return 0;
+    }
+    if (dictionary->length >= REAPER_HARW_DICTIONARY_MAX_ENTRIES) {
+        dictionary_error(error, "HARW dictionary exceeds the 65,536-entry limit");
+        return 0;
+    }
+
+    if (dictionary->length == dictionary->capacity) {
+        size_t next = dictionary->capacity == 0u
+            ? 16u : dictionary->capacity * 2u;
+        if (next < dictionary->capacity ||
+            next > REAPER_HARW_DICTIONARY_MAX_ENTRIES)
+            next = REAPER_HARW_DICTIONARY_MAX_ENTRIES;
+        if (next <= dictionary->capacity ||
+            next > SIZE_MAX / sizeof *dictionary->entries) {
+            dictionary_error(error, "HARW dictionary allocation overflow");
+            return 0;
+        }
+        ReaperHarwDictionaryEntry *entries =
+            (ReaperHarwDictionaryEntry *)realloc(
+                dictionary->entries, next * sizeof *entries);
+        if (entries == NULL) {
+            dictionary_error(error, "out of memory while growing HARW dictionary");
+            return 0;
+        }
+        dictionary->entries = entries;
+        dictionary->capacity = next;
+    }
+
+    char *copy = copy_bytes((const char *)utf8_text, text_length);
+    if (copy == NULL) {
+        dictionary_error(error, "out of memory while copying HARW dictionary entry");
+        return 0;
+    }
+    dictionary->entries[dictionary->length++] = (ReaperHarwDictionaryEntry) {
+        .id = id,
+        .text = copy,
+        .text_length = text_length
+    };
+    return 1;
+}
+
+int reaper_harw_value_resolve_dictionary(
+    ReaperHarwValue *value, const ReaperHarwDictionary *dictionary,
+    uint32_t required_epoch, ReaperHarwValueError *error)
+{
+    if (error != NULL) memset(error, 0, sizeof *error);
+    if (value == NULL || dictionary == NULL || !validate_tree(value)) {
+        dictionary_error(error, "HARW value and a valid dictionary are required");
+        return 0;
+    }
+    if (dictionary->epoch != required_epoch) {
+        dictionary_error(error, "HARW dictionary epoch does not match the record context");
+        return 0;
+    }
+
+    char **resolved_values = (char **)calloc(value->length,
+                                              sizeof *resolved_values);
+    size_t *resolved_value_lengths = (size_t *)calloc(
+        value->length, sizeof *resolved_value_lengths);
+    char **resolved_keys = (char **)calloc(value->length,
+                                            sizeof *resolved_keys);
+    size_t *resolved_key_lengths = (size_t *)calloc(
+        value->length, sizeof *resolved_key_lengths);
+    if (resolved_values == NULL || resolved_value_lengths == NULL ||
+        resolved_keys == NULL || resolved_key_lengths == NULL) {
+        free(resolved_values);
+        free(resolved_value_lengths);
+        free(resolved_keys);
+        free(resolved_key_lengths);
+        dictionary_error(error, "out of memory while preparing dictionary resolution");
+        return 0;
+    }
+
+    int success = 0;
+    for (size_t i = 0u; i < value->length; ++i) {
+        ReaperHarwValueNode *node = &value->nodes[i];
+        if (node->kind == REAPER_HARW_VALUE_DICTIONARY_REF) {
+            uint32_t id;
+            const ReaperHarwDictionaryEntry *entry = NULL;
+            if (!parse_dictionary_id(node->text, node->text_length, &id) ||
+                !dictionary_find(dictionary, id, &entry)) {
+                if (error != NULL) {
+                    char message[160];
+                    (void)snprintf(message, sizeof message,
+                        "unresolved HARW dictionary value reference at node %zu",
+                        i);
+                    dictionary_error(error, message);
+                }
+                goto cleanup;
+            }
+            resolved_values[i] = copy_bytes(entry->text, entry->text_length);
+            if (resolved_values[i] == NULL) {
+                dictionary_error(error, "out of memory while resolving dictionary value");
+                goto cleanup;
+            }
+            resolved_value_lengths[i] = entry->text_length;
+        }
+
+        if (node->key_is_dictionary_ref != 0) {
+            uint32_t id;
+            const ReaperHarwDictionaryEntry *entry = NULL;
+            if (!parse_dictionary_id(node->key, node->key_length, &id) ||
+                !dictionary_find(dictionary, id, &entry)) {
+                if (error != NULL) {
+                    char message[160];
+                    (void)snprintf(message, sizeof message,
+                        "unresolved HARW dictionary key reference at node %zu",
+                        i);
+                    dictionary_error(error, message);
+                }
+                goto cleanup;
+            }
+            resolved_keys[i] = copy_bytes(entry->text, entry->text_length);
+            if (resolved_keys[i] == NULL) {
+                dictionary_error(error, "out of memory while resolving dictionary key");
+                goto cleanup;
+            }
+            resolved_key_lengths[i] = entry->text_length;
+        }
+    }
+
+    for (size_t i = 0u; i < value->length; ++i) {
+        const ReaperHarwValueNode *object = &value->nodes[i];
+        if (object->kind != REAPER_HARW_VALUE_OBJECT) continue;
+
+        uint32_t left = object->first_child;
+        for (uint32_t a = 0u; a < object->child_count; ++a) {
+            const ReaperHarwValueNode *left_node = &value->nodes[left];
+            const char *left_key = left_node->key_is_dictionary_ref != 0
+                ? resolved_keys[left] : left_node->key;
+            const size_t left_length = left_node->key_is_dictionary_ref != 0
+                ? resolved_key_lengths[left] : left_node->key_length;
+
+            uint32_t right = left_node->next_sibling;
+            for (uint32_t b = a + 1u; b < object->child_count; ++b) {
+                const ReaperHarwValueNode *right_node = &value->nodes[right];
+                const char *right_key = right_node->key_is_dictionary_ref != 0
+                    ? resolved_keys[right] : right_node->key;
+                const size_t right_length =
+                    right_node->key_is_dictionary_ref != 0
+                        ? resolved_key_lengths[right] : right_node->key_length;
+                if (left_length == right_length &&
+                    (left_length == 0u ||
+                     memcmp(left_key, right_key, left_length) == 0)) {
+                    dictionary_error(error,
+                        "dictionary resolution would create duplicate object keys");
+                    goto cleanup;
+                }
+                right = right_node->next_sibling;
+            }
+            left = left_node->next_sibling;
+        }
+    }
+
+    for (size_t i = 0u; i < value->length; ++i) {
+        ReaperHarwValueNode *node = &value->nodes[i];
+        if (resolved_values[i] != NULL) {
+            free(node->text);
+            node->text = resolved_values[i];
+            node->text_length = resolved_value_lengths[i];
+            node->kind = REAPER_HARW_VALUE_STRING;
+            resolved_values[i] = NULL;
+        }
+        if (resolved_keys[i] != NULL) {
+            free(node->key);
+            node->key = resolved_keys[i];
+            node->key_length = resolved_key_lengths[i];
+            node->key_is_dictionary_ref = 0;
+            resolved_keys[i] = NULL;
+        }
+    }
+    success = 1;
+
+cleanup:
+    for (size_t i = 0u; i < value->length; ++i) {
+        free(resolved_values[i]);
+        free(resolved_keys[i]);
+    }
+    free(resolved_values);
+    free(resolved_value_lengths);
+    free(resolved_keys);
+    free(resolved_key_lengths);
+    return success;
+}
+
 static int value_is_json_compatible(const ReaperHarwValue *value,
                                     uint32_t index, unsigned depth)
 {
