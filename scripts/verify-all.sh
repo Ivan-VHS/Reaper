@@ -213,19 +213,14 @@ else
   run_stage "python-source-compile" "$PYTHON" -m compileall -q reaper tests
 
   if run_stage "native-configure" "$CMAKE" -S "$ROOT" -B "$NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON; then
-    if [[ -f "$NATIVE_BUILD_DIR/CMakeCache.txt" ]]; then
-      if run_stage "native-build" "$CMAKE" --build "$NATIVE_BUILD_DIR" --parallel; then
-        if [[ -f "$NATIVE_BUILD_DIR/CTestTestfile.cmake" ]]; then
-          run_stage "native-ctest" "$CTEST" --test-dir "$NATIVE_BUILD_DIR" --output-on-failure
-        else
-          record_skip "native-ctest" "CTest files were not generated"
-        fi
+    if run_stage "native-build" "$CMAKE" --build "$NATIVE_BUILD_DIR" --parallel; then
+      if [[ -f "$NATIVE_BUILD_DIR/CTestTestfile.cmake" ]]; then
+        run_stage "native-ctest" "$CTEST" --test-dir "$NATIVE_BUILD_DIR" --output-on-failure
       else
-        record_skip "native-ctest" "native build failed"
+        record_skip "native-ctest" "CTest files were not generated"
       fi
     else
-      record_skip "native-build" "native configure failed"
-      record_skip "native-ctest" "native configure failed"
+      record_skip "native-ctest" "native build failed"
     fi
   else
     record_skip "native-build" "native configure failed"
