@@ -163,6 +163,7 @@ A release may claim ecosystem integration only when each repository profile vali
 - Repository profile schema: `language-fabric/v1/repository-profile.schema.json`
 - Language pack schema: `language-fabric/v1/language-pack.schema.json`
 - Adapter schema: `language-fabric/v1/adapter.schema.json`
+- Toolchain catalogue/schema: `language-fabric/v1/toolchains.v1.json` + `language-fabric/v1/toolchains.schema.json`
 - Polyglot project schema: `language-fabric/v1/project.schema.json`
 - Typed interchange schema: `language-fabric/v1/ir.schema.json`
 - Cross-module call schema: `language-fabric/v1/module-call.schema.json`
