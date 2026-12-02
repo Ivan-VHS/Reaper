@@ -72,18 +72,14 @@ static void advance_column(size_t *column, unsigned char byte)
         ++*column;
     }
 }
-
-static int is_keyword(const char *text)
-{
-    const size_t keyword_count = sizeof keywords / sizeof keywords[0];
-
-    for (size_t index = 0; index < keyword_count; ++index) {
-        if (strcmp(text, keywords[index]) == 0) {
-            return 1;
-        }
-    }
-
-    return 0;
+static int fail(ReaperLexError *e,size_t l,size_t c,const char *m){if(e){snprintf(e->message,sizeof e->message,"%s",m);e->line=l;e->column=c;}return 0;}
+static int ident_start(unsigned char c){return isalpha(c)||c=='_'||c>=0x80;}
+static int ident_more(unsigned char c){return isalnum(c)||c=='_'||c>=0x80;}
+static int one_op(char c){return strchr("+-*/%<>(){}[],=:;.!?@|~&^",c)!=NULL;}
+static int is_pair_operator(const char *p){
+ static const char *const ops[]={":=","==","!=","<=",">=","//","**","++","|>","??","+%","+|","->","=>","::","&&","||","<<",">>","&=","|="};
+ for(size_t i=0;i<sizeof ops/sizeof ops[0];++i)if(p[0]==ops[i][0]&&p[1]==ops[i][1])return 1;
+ return 0;
 }
 
 const char *reaper_token_canonical_text(const ReaperToken *token)

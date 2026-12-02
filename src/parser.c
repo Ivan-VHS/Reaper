@@ -16,9 +16,17 @@ static const ReaperToken *peek(Parser *p) {
     if (p->pos >= p->tokens->length) return NULL;
     return &p->tokens->items[p->pos];
 }
-static const ReaperToken *previous(Parser *p) {
-    if (p->pos == 0 || p->pos > p->tokens->length) return NULL;
-    return &p->tokens->items[p->pos - 1];
+static int precedence(const char *s){
+ if(!strcmp(s,"|>"))return 1;
+ if(!strcmp(s,"??"))return 2;
+ if(!strcmp(s,"or")||!strcmp(s,"||"))return 3;
+ if(!strcmp(s,"and")||!strcmp(s,"&&"))return 4;
+ if(!strcmp(s,"==")||!strcmp(s,"!="))return 5;
+ if(!strcmp(s,"<")||!strcmp(s,">")||!strcmp(s,"<=")||!strcmp(s,">="))return 6;
+ if(!strcmp(s,"+")||!strcmp(s,"-")||!strcmp(s,"+%")||!strcmp(s,"+|"))return 7;
+ if(!strcmp(s,"*")||!strcmp(s,"/")||!strcmp(s,"%"))return 8;
+ if(!strcmp(s,"**"))return 9;
+ return 0;
 }
 static int is_text(Parser *p, const char *s) {
     const ReaperToken *t = peek(p);
