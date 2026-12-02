@@ -37,7 +37,7 @@ emit "result = " ++ text(result)
 ## Source format
 
 - Source files use the .rpr extension.
-- Newlines separate statements; semicolons are not part of the language.
+- Newlines or a single semicolon separate statements; multi-character semicolon runs are registered glyph tokens.
 - Comments begin with # and continue to the end of the line.
 - Text literals use double quotes and support \n, \r, \t, \", and \\ escapes.
 - Identifiers accept Unicode letters, digits after the first character, and underscores.
@@ -45,9 +45,9 @@ emit "result = " ++ text(result)
 ## Statements
 
 ~~~reaper
-make fixed_value := expression
-vary changing_value := expression
-change changing_value := expression
+make fixed_value ::= expression
+vary changing_value ::= expression
+change changing_value ::= expression
 
 craft function_name(argument, another) {
     yield expression
@@ -217,34 +217,10 @@ Not implemented yet: static type checking, algebraic effect handlers, semantic-g
 Reaper also provides pure numerical helpers: metric_dot, vector_norm (L1/L2/L-infinity), vector_normalize, euclidean_distance, squared_euclidean_distance, manhattan_distance, chebyshev_distance, cosine_similarity, angle_between, vector_projection, vector_centroid, is_orthogonal, quadratic_form, law_of_cosines, de_gua_area, parseval_energy, unit_circle_residual, spherical_hypotenuse, hyperbolic_hypotenuse, minkowski_interval, combine_variances and reciprocal_altitude. All vector arguments are lists of finite numbers. The vector and matrix limits, dimensional checks, geometric domains and statistical assumptions are documented in docs/ORTHOGONAL_METRIC_ENGINE.md. These helpers do not grant host I/O or hardware capabilities.
 
 
-## Punctuation-only memory glyphs
+## Punctuation operator catalogue
 
-Reaper has a punctuation glyph registry with **666 unique source tokens**. Every glyph is composed only from `:`, `;`, `[`, `]`, `{`, `}`, `+`, `=`, `_`, `-` and `*`. Numeric IDs are registry metadata and never appear inside a glyph token. The lexer uses longest-match recognition, so a longer glyph is consumed as one token even when it begins with a shorter glyph.
+Reaper assigns 666 stable operator IDs using only `:`, `;`, `=` and `+`. IDs 001–048 are named anchors; IDs 049–666 are reversible five-character base-4 glyphs. Six fixed ranges cover memory, execution flow, binding/types, arithmetic, metrics and system diagnostics.
 
-The first 120 glyphs form the memory, buffers, arenas and views family. They are callable expressions: the glyph is the callee and arguments follow in parentheses.
+Executable in the Python reference runtime: `::=` (strict declaration), `:++` (mutable numeric prefix increment), `::` (pipeline), `=::` (type-strict structural equality), and `++:` (bounded list concatenation). Historical `:=`, `==`, and `++` spellings remain compatible. Other registered entries are reserved and fail with an operator-ID diagnostic until their semantics are implemented.
 
-~~~reaper
-make arena := {;;}(64)
-make buffer := ;::(arena, 16)
-memory_write(buffer, 0, "Reaper")
-make view := ::;(buffer, 0, 6)
-emit memory_read(view)
-
-make frame := };;=;(buffer)
-memory_write(buffer, 0, "broken")
-;;:[:(frame)
-emit memory_read(buffer)
-make report := };;(arena)
-emit report["released"]
-~~~
-
-The runtime provides bounded byte buffers, checked reads and writes, zero-copy views, reserve/clear, cursors, chunking, arenas, nested arenas, and transactional frames. `memory_write(buffer, offset, value)` accepts text, bytes, or a list of byte values. `memory_read(buffer[, offset[, length]])` returns UTF-8 text when valid and otherwise returns bytes, which display as hexadecimal. `memory_capacity(buffer)` reports allocated capacity.
-
-The memory model is deliberately safe and explicit. Buffers are Reaper-owned byte arrays, views are non-owning bounded descriptors, alignment is validated metadata rather than a promise about a native pointer address, and pinning is a logical lifetime marker—not OS page locking. Raw addresses, arbitrary process memory access and hardware DMA are not exposed.
-
-Glyphs 121–666 are reserved extension slots generated deterministically in base eleven from the punctuation alphabet. They tokenize and appear in the registry, but calls fail clearly until their operations receive defined semantics. Inspect the registry with:
-
-~~~sh
-python -m reaper --glyphs
-python -m reaper --glyphs-json
-~~~
+Inspect the catalogue with `python -m reaper --operators` or `python -m reaper --operators-json`. See [the complete operator specification](docs/OPERATOR_SYSTEM_666.md).
