@@ -9,7 +9,7 @@ from .errors import ExecutionLimitError, LexError, ParseError, ReaperError, Reap
 from .evolution import EvolutionEngine, EvolutionReport
 from .atlas import ARCHITECTURES, LANGUAGES, format_atlas, search_atlas
 from .runtime import Interpreter, run
-from .polyglot import PolyglotError, PolyglotWorkspace, detect_script
+from .token_catalog import TOKEN_CATALOG_SIZE, token_catalog, token_info, token_is_reserved
 
 __version__ = "0.1.0"
 __all__ = [
@@ -19,7 +19,8 @@ __all__ = [
     "Interpreter", "LexError", "ParseError", "ReaperError", "ReaperRuntimeError",
     "GLYPHS", "GlyphSpec", "MemoryArena", "MemoryBuffer", "MemoryFrame", "MemoryPool", "MemoryView",
     "decompose_sequence", "distribute_weighted", "divide_fraction",
-    "euclidean_divmod", "factor_pairs", "format_atlas", "recombine", "run", "search_atlas", "split_evenly",
+    "euclidean_divmod", "factor_pairs", "recombine", "run", "split_evenly",
+    "TOKEN_CATALOG_SIZE", "token_catalog", "token_info", "token_is_reserved",
     "__version__",
 ]
 

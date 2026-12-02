@@ -16,8 +16,7 @@ from .lexer import Token
 from .parser import Node, parse
 from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
 from . import metric_space
-from .glyphs import GLYPHS
-from .memory import MemoryArena, MemoryBuffer, MemoryFrame, MemoryPool, MemoryView, apply_memory_glyph
+from .token_catalog import token_catalog, token_info, token_is_reserved
 
 from .debugger import RuntimeDebugger
 from .ffi import CAbiLibrary, NativeFunction, PytylikiBridge
@@ -630,21 +629,9 @@ class Interpreter:
         register("say", lambda *values: self.output(" ".join(self._display(v) for v in values)), 1, None)
         register("ask", lambda prompt: input(self._display(prompt)), 1, 1)
         register("assert", self._assert, 1, 2)
-        register("memory_write", memory_write, 3, 3)
-        register("memory_read", memory_read, 1, 3)
-        register("memory_capacity", lambda buffer: buffer.capacity if isinstance(buffer, MemoryBuffer) else _raise_type("expected a memory buffer"), 1, 1)
-        for spec in GLYPHS:
-            internal_name = f"\\0glyph:{spec.token}"
-            if spec.implemented:
-                action = lambda *values, operation=spec.operation: apply_memory_glyph(operation, *values)
-            else:
-                action = lambda *values, glyph=spec.token: _raise_type(
-                    f"glyph {glyph!r} is reserved; no runtime operation is assigned yet"
-                )
-            self.globals.define(
-                internal_name,
-                Builtin(f"glyph {spec.token}", action, 0, None),
-            )
+        register("token_catalog", lambda *group: token_catalog(group[0] if group else None), 0, 1)
+        register("token_info", token_info, 1, 1)
+        register("token_is_reserved", token_is_reserved, 1, 1)
         register("impact_catalog", impact_catalog, 0, 0)
         register("impact_profile", impact_profile, 1, 1)
         register("impact_search", impact_search, 1, 1)

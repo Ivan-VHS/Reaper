@@ -154,21 +154,21 @@ craft tokenize(source) {
     }
 
     craft scan_operator(start_line, start_column) {
-        when is_glyph(current(0)) {
-            vary value := ""
-            loop while index < source_length and is_glyph(current(0)) {
-                change value := value ++ advance()
-            }
-            yield [value, value, start_line, start_column]
+        make triplet := current(0) ++ current(1) ++ current(2)
+        when token_is_reserved(triplet) {
+            make ignored_first := advance()
+            make ignored_second := advance()
+            make ignored_third := advance()
+            yield ["CATALOG_OPERATOR", triplet, start_line, start_column]
         } otherwise {
             make pair := current(0) ++ current(1)
-            when pair == "!=" or pair == "<=" or pair == ">=" or pair == "//" or pair == "**" {
+            when pair == ":=" or pair == "==" or pair == "!=" or pair == "<=" or pair == ">=" or pair == "//" or pair == "**" or pair == "++" or pair == "::" {
                 make ignored_first := advance()
                 make ignored_second := advance()
                 yield [pair, pair, start_line, start_column]
             } otherwise {
                 make char := current(0)
-                when char == "-" or char == "*" or char == "/" or char == "%" or char == "<" or char == ">" or char == "(" or char == ")" or char == "{" or char == "}" or char == "[" or char == "]" or char == "," {
+                when char == "+" or char == "-" or char == "*" or char == "/" or char == "%" or char == "<" or char == ">" or char == "(" or char == ")" or char == "{" or char == "}" or char == "[" or char == "]" or char == "," or char == "=" {
                     make ignored := advance()
                     yield [char, char, start_line, start_column]
                 } otherwise {

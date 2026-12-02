@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .errors import LexError
-from .operator_registry import LEGACY_GLYPH_OPERATORS, operator_by_glyph
+from .token_catalog import token_is_reserved
 
 
 KEYWORDS = {
@@ -173,7 +173,7 @@ class Lexer:
         if token_is_reserved(triplet):
             for _ in range(3):
                 self._advance()
-            self._append_token(Token("CATALOG_OPERATOR", triplet, start_line, start_column))
+            self.tokens.append(Token("CATALOG_OPERATOR", triplet, start_line, start_column))
             return
         pair = self._peek() + self._peek(1)
         if pair in self._TWO_CHAR:
