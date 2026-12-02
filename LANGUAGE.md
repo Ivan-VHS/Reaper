@@ -56,26 +56,21 @@ python -m reaper program.rpr --native program
 Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. Those constructs are specified by Semantic Core v1; the Python runtime currently provides their executable compatibility path until another implementation passes the relevant conformance cases. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
 
 
-## GodRa — operator-geometry notation
+## GodRa - keyboard-first mathematical source
 
-Reaper also provides the experimental GodRa front-end for compact mathematical models and explicit proof obligations. GodRa uses the .gdr extension and does not change the existing .rpr grammar.
-
-    § nijenhuis.geometry
-    ¤ N : End(T(M)) := op⟦X ↦ A · X⟧
-    ⊢ torsion(N) ≡ 0
-    ¤ P(λ) := N − λ · I
-
-The ASCII spelling is accepted by the same grammar:
+GodRa .gdr has one canonical ASCII spelling. Use ordinary English keywords, ASCII identifiers and standard operators; UTF-8 is available in strings and comments.
 
     section nijenhuis.geometry
-    $N : End(T(M)) := op{ X -> A * X }
+    make N : End(T(M)) := op{ X -> A * X }
     check torsion(N) == 0
+    make P(lambda) := N - lambda * I
+    check compatible(P, pi)
 
-Run the native syntax checker with:
+Run the syntax-only checker with:
 
     reaper-godra examples/godra_nijenhuis.gdr
 
-The v0.1 checker validates syntax and bounded source structure only. It does not execute programs, lower GodRa into Reaper IR, or prove torsion/Poisson/Lax identities. See docs/GODRA_LANGUAGE_SPEC.md for the grammar, limits, operator precedence and staged mathematical semantics.
+The checker validates syntax and bounded source structure only. It does not execute programs or prove mathematical identities. Symbolic v0.1 source forms are no longer accepted; see docs/GODRA_LANGUAGE_SPEC.md.
 
 ## System intrinsic backend v1
 

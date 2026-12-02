@@ -6,21 +6,9 @@ craft is_ascii_letter(char) {
     yield (char >= "a" and char <= "z") or (char >= "A" and char <= "Z")
 }
 
-craft is_unicode_letter(char) {
-    yield (char >= "À" and char <= "Ö") or (char >= "Ø" and char <= "ö") or (char >= "ø" and char <= "ÿ") or (char >= "Ā" and char <= "ʯ") or (char >= "Ά" and char <= "Ϋ") or (char >= "α" and char <= "ϋ") or (char >= "ϐ" and char <= "Ͽ") or (char >= "Ѐ" and char <= "ӿ") or (char >= "Ա" and char <= "Ֆ") or (char >= "ա" and char <= "և") or (char >= "א" and char <= "ת") or (char >= "ء" and char <= "ي") or (char >= "ہ" and char <= "ے") or (char >= "अ" and char <= "ह") or (char >= "क़" and char <= "ॡ") or (char >= "あ" and char <= "ゖ") or (char >= "ァ" and char <= "ヺ") or (char >= "㐀" and char <= "䶿") or (char >= "一" and char <= "鿿") or (char >= "가" and char <= "힣")
-}
+craft is_identifier_start(char) { yield is_ascii_letter(char) or char == "_" }
 
-craft is_combining_mark(char) {
-    yield (char >= "̀" and char <= "ͯ") or (char >= "᪰" and char <= "᫿") or (char >= "᷀" and char <= "᷿") or (char >= "⃐" and char <= "⃿") or (char >= "︠" and char <= "︯")
-}
-
-craft is_identifier_start(char) {
-    yield is_ascii_letter(char) or is_unicode_letter(char) or char == "_"
-}
-
-craft is_identifier_continue(char) {
-    yield is_identifier_start(char) or is_ascii_digit(char) or is_combining_mark(char)
-}
+craft is_identifier_continue(char) { yield is_identifier_start(char) or is_ascii_digit(char) }
 
 craft is_ascii_digit(char) {
     yield char >= "0" and char <= "9"
@@ -28,28 +16,28 @@ craft is_ascii_digit(char) {
 
 
 craft keyword_kind(word) {
-    when word == "make" or word == "пусть" { yield "MAKE" }
-    when word == "vary" or word == "переменная" { yield "VARY" }
-    when word == "change" or word == "изменить" { yield "CHANGE" }
-    when word == "craft" or word == "функция" { yield "CRAFT" }
-    when word == "yield" or word == "вернуть" { yield "YIELD" }
-    when word == "emit" or word == "вывести" { yield "EMIT" }
-    when word == "when" or word == "если" { yield "WHEN" }
-    when word == "otherwise" or word == "иначе" { yield "OTHERWISE" }
-    when word == "each" or word == "для" { yield "EACH" }
-    when word == "in" or word == "в" { yield "IN" }
-    when word == "loop" or word == "цикл" { yield "LOOP" }
-    when word == "while" or word == "пока" { yield "WHILE" }
-    when word == "true" or word == "истина" { yield "TRUE" }
-    when word == "false" or word == "ложь" { yield "FALSE" }
-    when word == "nothing" or word == "ничего" { yield "NOTHING" }
-    when word == "and" or word == "и" { yield "AND" }
-    when word == "or" or word == "или" { yield "OR" }
-    when word == "not" or word == "не" { yield "NOT" }
-    when word == "import" or word == "импорт" { yield "IMPORT" }
-    when word == "export" or word == "экспорт" { yield "EXPORT" }
-    when word == "as" or word == "как" { yield "AS" }
-    yield "IDENT"
+ when word == "make" { yield "MAKE" }
+ when word == "vary" { yield "VARY" }
+ when word == "change" { yield "CHANGE" }
+ when word == "craft" { yield "CRAFT" }
+ when word == "yield" { yield "YIELD" }
+ when word == "emit" { yield "EMIT" }
+ when word == "when" { yield "WHEN" }
+ when word == "otherwise" { yield "OTHERWISE" }
+ when word == "each" { yield "EACH" }
+ when word == "in" { yield "IN" }
+ when word == "loop" { yield "LOOP" }
+ when word == "while" { yield "WHILE" }
+ when word == "true" { yield "TRUE" }
+ when word == "false" { yield "FALSE" }
+ when word == "nothing" { yield "NOTHING" }
+ when word == "and" { yield "AND" }
+ when word == "or" { yield "OR" }
+ when word == "not" { yield "NOT" }
+ when word == "import" { yield "IMPORT" }
+ when word == "export" { yield "EXPORT" }
+ when word == "as" { yield "AS" }
+ yield "IDENT"
 }
 
 craft tokenize(source) {

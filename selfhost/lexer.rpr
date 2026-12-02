@@ -40,25 +40,11 @@ assert(pipeline == [
 ], "pipeline operator tokenization mismatch")
 
 
-make unicode_tokens := lexer["tokenize"]("emit α 名 \"x\"")
-assert(unicode_tokens[1] == ["IDENT", "α", 1, 6], "Greek identifier recognition mismatch")
-assert(unicode_tokens[2] == ["IDENT", "名", 1, 8], "CJK identifier recognition mismatch")
+make non_ascii_tokens := lexer["tokenize"]("emit α")
+assert(non_ascii_tokens[1][0] == "ERROR", "non-ASCII identifiers must be rejected")
 
-make cyrillic_tokens := lexer["tokenize"]("emit жук7")
-assert(cyrillic_tokens[1] == ["IDENT", "жук7", 1, 6], "Cyrillic identifiers and numeric continuation mismatch")
+make localized_tokens := lexer["tokenize"]("вывести value")
+assert(localized_tokens[0][0] == "ERROR", "localized keyword aliases must be rejected")
 
-make hebrew_tokens := lexer["tokenize"]("emit שלום")
-assert(hebrew_tokens[1] == ["IDENT", "שלום", 1, 6], "Hebrew identifier recognition mismatch")
-
-make combining_tokens := lexer["tokenize"]("emit á")
-assert(combining_tokens[1] == ["IDENT", "á", 1, 6], "combining marks must continue identifiers")
-
-make russian_keyword_tokens := lexer["tokenize"]("пусть x := 1")
-assert(russian_keyword_tokens[0] == ["MAKE", "пусть", 1, 1], "Russian keyword alias mismatch")
-assert(russian_keyword_tokens[1] == ["IDENT", "x", 1, 7], "Russian keyword identifier position mismatch")
-
-make module_tokens := lexer["tokenize"]("import \"math.rpr\" as math")
-assert(module_tokens[0] == ["IMPORT", "import", 1, 1], "import keyword mismatch")
-assert(module_tokens[2] == ["AS", "as", 1, 19], "as keyword mismatch")
-
-emit "SELFHOST_LEXER_OK"
+make utf8_string_tokens := lexer["tokenize"]("emit \"Привіт\"")
+assert(utf8_string_tokens[1][0] == "STRING", "UTF-8 text remains valid inside strings")

@@ -136,169 +136,33 @@ static void test_unterminated(void)
     assert(error.column == 6u);
 }
 
-static void test_most_russian_vocabulary(void)
+static void test_ascii_source_vocabulary(void)
 {
-    const char *source =
-        "функция удвоить(значение) { вернуть значение * 2 }\n"
-        "пусть число := истина\n"
-        "переменная сумма := 0\n"
-        "изменить сумма := сумма + 1\n"
-        "для элемент в range(1, 4) { "
-        "если не ложь и элемент > 0 или ложь { вывести сумма } "
-        "иначе { вывести ничего } }\n"
-        "цикл пока сумма < 5 { изменить сумма := сумма + 1 }\n"
-        "импорт модуль как имя\n"
-        "экспорт имя\n";
-    ReaperTokenArray tokens = {0};
-    ReaperLexError error = {{0}, 0u, 0u};
-
-    assert(reaper_lex(source, &tokens, &error));
-
-    assert(has(&tokens, "функция", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "вернуть", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "пусть", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "переменная", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "изменить", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "вывести", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "если", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "иначе", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "для", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "в", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "цикл", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "пока", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "истина", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "ложь", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "ничего", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "и", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "или", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "не", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "импорт", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "экспорт", REAPER_TOK_KEYWORD));
-    assert(has(&tokens, "как", REAPER_TOK_KEYWORD));
-
-    assert(has_canonical(&tokens, "craft"));
-    assert(has_canonical(&tokens, "yield"));
-    assert(has_canonical(&tokens, "make"));
-    assert(has_canonical(&tokens, "vary"));
-    assert(has_canonical(&tokens, "change"));
-    assert(has_canonical(&tokens, "when"));
-    assert(has_canonical(&tokens, "otherwise"));
-    assert(has_canonical(&tokens, "each"));
-    assert(has_canonical(&tokens, "in"));
-    assert(has_canonical(&tokens, "emit"));
-    assert(has_canonical(&tokens, "loop"));
-    assert(has_canonical(&tokens, "while"));
-    assert(has_canonical(&tokens, "true"));
-    assert(has_canonical(&tokens, "false"));
-    assert(has_canonical(&tokens, "nothing"));
-    assert(has_canonical(&tokens, "and"));
-    assert(has_canonical(&tokens, "or"));
-    assert(has_canonical(&tokens, "not"));
-    assert(has_canonical(&tokens, "import"));
-    assert(has_canonical(&tokens, "export"));
-    assert(has_canonical(&tokens, "as"));
-
-    assert(has(&tokens, "удвоить", REAPER_TOK_IDENTIFIER));
-    assert(has(&tokens, "значение", REAPER_TOK_IDENTIFIER));
-    assert(has(&tokens, "модуль", REAPER_TOK_KEYWORD));
-
+    const char *source = "craft double(value) { yield value * 2 }\nmake total := double(21)\nemit total\n";
+    ReaperTokenArray tokens={0}; ReaperLexError error={{0},0u,0u};
+    assert(reaper_lex(source,&tokens,&error));
+    assert(has_canonical(&tokens,"craft") && has_canonical(&tokens,"yield"));
+    assert(has_canonical(&tokens,"make") && has_canonical(&tokens,"emit"));
+    assert(has(&tokens,"double",REAPER_TOK_IDENTIFIER));
     reaper_tokens_free(&tokens);
 }
-
-typedef struct {
-    const char *alias;
-    const char *canonical;
-} AliasExpectation;
-
-static void test_most_extended_aliases(void)
+static void test_rejects_non_ascii_source_tokens(void)
 {
-    static const AliasExpectation cases[] = {
-        {"модуль", "module"},
-        {"публичный", "pub"},
-        {"процедура", "fn"},
-        {"структура", "struct"},
-        {"перечисление", "enum"},
-        {"типаж", "trait"},
-        {"реализация", "impl"},
-        {"тип", "type"},
-        {"константа", "const"},
-        {"связать", "let"},
-        {"изменяемый", "mut"},
-        {"возврат", "return"},
-        {"условие", "if"},
-        {"альтернатива", "else"},
-        {"выбор", "match"},
-        {"область", "region"},
-        {"сырой", "raw"},
-        {"арена", "arena"},
-        {"сигнал", "signal"},
-        {"асинхронно", "async"},
-        {"ожидать", "await"},
-        {"тест", "test"},
-        {"вычислить_при_сборке", "comptime"},
-        {"требует", "requires"},
-        {"гарантирует", "ensures"},
-        {"небезопасно", "unsafe"},
-        {"внешний", "extern"},
-        {"где", "where"},
-        {"уничтожить", "drop"},
-        {"для_каждого", "for"},
-        {"прервать", "break"},
-        {"продолжить", "continue"},
-        {"отложить", "defer"}
-    };
-    const char *source =
-        "модуль "
-        "публичный "
-        "процедура "
-        "структура "
-        "перечисление "
-        "типаж "
-        "реализация "
-        "тип "
-        "константа "
-        "связать "
-        "изменяемый "
-        "возврат "
-        "условие "
-        "альтернатива "
-        "выбор "
-        "область "
-        "сырой "
-        "арена "
-        "сигнал "
-        "асинхронно "
-        "ожидать "
-        "тест "
-        "вычислить_при_сборке "
-        "требует "
-        "гарантирует "
-        "небезопасно "
-        "внешний "
-        "где "
-        "уничтожить "
-        "для_каждого "
-        "прервать "
-        "продолжить "
-        "отложить ";
-    ReaperTokenArray tokens = {0};
-    ReaperLexError error = {{0}, 0u, 0u};
-    const size_t case_count = sizeof cases / sizeof cases[0];
-
-    assert(reaper_lex(source, &tokens, &error));
-
-    for (size_t index = 0; index < case_count; ++index) {
-        assert(has(&tokens, cases[index].alias, REAPER_TOK_KEYWORD));
-        assert(has_canonical(&tokens, cases[index].canonical));
+    static const char *const invalid[]={"emit \xCE\xBB","emit \xD0\xB6","\xD1\x84\xD1\x83\xD0\xBD\xD0\xBA\xD1\x86\xD0\xB8\xD1\x8F name"};
+    ReaperLexError error={{0},0u,0u};
+    for(size_t i=0;i<sizeof invalid/sizeof invalid[0];++i){
+        ReaperTokenArray tokens={0}; assert(!reaper_lex(invalid[i],&tokens,&error));
+        assert(tokens.length==0u); reaper_tokens_free(&tokens);
     }
-
+}
+static void test_utf8_strings_and_comments_are_allowed(void)
+{
+    const char *source="# \xD0\xBA\xD0\xBE\xD0\xBC\xD0\xBC\xD0\xB5\xD0\xBD\xD1\x82\xD0\xB0\xD1\x80\xD0\xB8\xD0\xB9\n"
+                       "emit \"\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD1\x96\xD1\x82\"\n";
+    ReaperTokenArray tokens={0}; ReaperLexError error={{0},0u,0u};
+    assert(reaper_lex(source,&tokens,&error));
+    assert(has(&tokens,"\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD1\x96\xD1\x82",REAPER_TOK_STRING));
     reaper_tokens_free(&tokens);
-
-    ReaperTokenArray unknown = {0};
-    assert(reaper_lex("структуры", &unknown, &error));
-    assert(has(&unknown, "структуры", REAPER_TOK_IDENTIFIER));
-
-    reaper_tokens_free(&unknown);
 }
 
 static void test_source_size_limit_is_enforced(void)
@@ -394,8 +258,9 @@ int main(void)
     test_unterminated();
     test_most_surface();
     test_most_operator_family();
-    test_most_russian_vocabulary();
-    test_most_extended_aliases();
+    test_ascii_source_vocabulary();
+    test_rejects_non_ascii_source_tokens();
+    test_utf8_strings_and_comments_are_allowed();
     test_utf8_columns_count_codepoints();
     test_invalid_utf8_is_rejected();
     test_invalid_utf8_reports_line_and_column();

@@ -18,66 +18,6 @@ KEYWORDS = {
     "nothing", "and", "or", "not", "import", "export", "as",
 }
 
-# Exact Russian spellings map to canonical REAPER keyword spellings.
-# "runtime" aliases are accepted by the 0.1 reference grammar; additional words
-# are reserved lexically for the evolving native grammar and do not imply parsing.
-KEYWORD_ALIASES = {
-    "пусть": "make",
-    "переменная": "vary",
-    "изменить": "change",
-    "функция": "craft",
-    "вернуть": "yield",
-    "вывести": "emit",
-    "если": "when",
-    "иначе": "otherwise",
-    "для": "each",
-    "в": "in",
-    "цикл": "loop",
-    "пока": "while",
-    "истина": "true",
-    "ложь": "false",
-    "ничего": "nothing",
-    "и": "and",
-    "или": "or",
-    "не": "not",
-    "импорт": "import",
-    "экспорт": "export",
-    "как": "as",
-    "модуль": "module",
-    "публичный": "pub",
-    "процедура": "fn",
-    "структура": "struct",
-    "перечисление": "enum",
-    "типаж": "trait",
-    "реализация": "impl",
-    "тип": "type",
-    "константа": "const",
-    "связать": "let",
-    "изменяемый": "mut",
-    "возврат": "return",
-    "условие": "if",
-    "альтернатива": "else",
-    "выбор": "match",
-    "область": "region",
-    "сырой": "raw",
-    "арена": "arena",
-    "сигнал": "signal",
-    "асинхронно": "async",
-    "ожидать": "await",
-    "тест": "test",
-    "вычислить_при_сборке": "comptime",
-    "требует": "requires",
-    "гарантирует": "ensures",
-    "небезопасно": "unsafe",
-    "внешний": "extern",
-    "где": "where",
-    "уничтожить": "drop",
-    "для_каждого": "for",
-    "прервать": "break",
-    "продолжить": "continue",
-    "отложить": "defer",
-}
-
 
 @dataclass(frozen=True, slots=True)
 class Token:
@@ -117,10 +57,12 @@ class Lexer:
                 self._skip_comment()
             elif char == '"':
                 self._string()
-            elif char.isdigit():
+            elif char.isascii() and char.isdigit():
                 self._number()
-            elif char.isalpha() or char == "_":
+            elif char.isascii() and (char.isalpha() or char == "_"):
                 self._identifier()
+            elif not char.isascii():
+                raise LexError(f"{self.filename}:{self.line}:{self.column}: non-ASCII source syntax is not allowed; use ASCII keywords and identifiers")
             else:
                 self._operator_or_punctuation()
         self._append_token(Token("EOF", "", self.line, self.column))
@@ -186,9 +128,9 @@ class Lexer:
     def _number(self) -> None:
         start = self.index
         start_line, start_column = self.line, self.column
-        while self._peek().isdigit():
+        while self._peek().isascii() and self._peek().isdigit():
             self._advance()
-        if self._peek() == "." and self._peek(1).isdigit():
+        if self._peek() == "." and self._peek(1).isascii() and self._peek(1).isdigit():
             self._advance()
             while self._peek().isdigit():
                 self._advance()
@@ -197,13 +139,10 @@ class Lexer:
     def _identifier(self) -> None:
         start = self.index
         start_line, start_column = self.line, self.column
-        while self._peek().isalnum() or self._peek() == "_":
+        while self._peek().isascii() and (self._peek().isalnum() or self._peek() == "_"):
             self._advance()
         value = self.source[start:self.index]
-        canonical = KEYWORD_ALIASES.get(value)
-        kind = canonical.upper() if canonical is not None else (
-            value.upper() if value in KEYWORDS else "IDENT"
-        )
+        kind = value.upper() if value in KEYWORDS else "IDENT"
         self._append_token(Token(kind, value, start_line, start_column))
 
     def _operator_or_punctuation(self) -> None:
