@@ -158,7 +158,7 @@ Every maintained Markdown file under `docs/` is listed below. Topic hubs supply 
 
 ### Studio, IDE and user experience
 
-- [ANATIDAE MOTION CONSTITUTION](ANATIDAE_MOTION_CONSTITUTION.md)
+- [DAK MOTION CONSTITUTION](DAK_MOTION_CONSTITUTION.md)
 - [CODEX 66 SHOWCASE](CODEX_66_SHOWCASE.md)
 - [IDE 666 IMPLEMENTATION](IDE_666_IMPLEMENTATION.md)
 - [MOTION CONSTITUTION V2026](MOTION_CONSTITUTION_V2026.md)
@@ -227,7 +227,7 @@ Every maintained Markdown file under `docs/` is listed below. Topic hubs supply 
 ### Planning, governance and reference material
 
 - [CONTRIBUTING](../CONTRIBUTING.md)
-- [DUCK SOVEREIGN CANON](DUCK_SOVEREIGN_CANON.md)
+- [DAK DESIGN CANON](DAK_DESIGN_CANON.md)
 - [EMBEDDED C WORKBENCH](EMBEDDED_C_WORKBENCH.md)
 - [FEATURES](FEATURES.md)
 - [HUMAN FIRST GOVERNANCE](HUMAN_FIRST_GOVERNANCE.md)
@@ -272,22 +272,13 @@ Every maintained Markdown file under `docs/` is listed below. Topic hubs supply 
 - [UI/UX Profile — Stage 0.5](UI_UX_PROFILE_STAGE_0_5.md)
 - [UI UX SYSTEM](UI_UX_SYSTEM.md)
 - [UNIFIED DOCUMENTATION STANDARD](UNIFIED_DOCUMENTATION_STANDARD.md)
-- [UNIFIED ENGINEERING STANDARD](UNIFIED_ENGINEERING_STANDARD.md)
-- [UNIFIED PROJECT CONTRACT](UNIFIED_PROJECT_CONTRACT.md)
-
-### V
-
-- [VISUAL DOCUMENTATION](VISUAL_DOCUMENTATION.md)
-
-### Nested references
-
-- [architecture systems](clusters/architecture-systems.md)
-- [federation integration](clusters/federation-integration.md)
-- [language toolchain](clusters/language-toolchain.md)
-- [planning governance](clusters/planning-governance.md)
-- [quality evidence](clusters/quality-evidence.md)
-- [studio ide ui](clusters/studio-ide-ui.md)
-- [DIAGNOSTICS](errors/DIAGNOSTICS.md)
+- [README](../editors/vscode/README.md)
+- [DAK NAMING CANON](../federation/DAK_NAMING_CANON.md)
+- [README](../README.md)
+- [README.Ru](../README.ru.md)
+- [README.Uk](../README.uk.md)
+- [README.Zh CN](../README.zh-CN.md)
+- [SECURITY](../SECURITY.md)
 
 ## Maintenance contract
 
