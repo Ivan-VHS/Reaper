@@ -81,6 +81,7 @@ class Lexer:
         self.line = 1
         self.column = 1
         self.tokens: list[Token] = []
+        self._delimiter_stack: list[str] = []
 
     def tokenize(self) -> list[Token]:
         if len(self.original_source) > MAX_SOURCE_CHARS:
@@ -263,10 +264,34 @@ class Lexer:
             Token(kind, value, start_line, start_column, start, self.index)
         )
 
+    def _triplet_is_balanced_delimiters(self, triplet: str) -> bool:
+        pairs = {")": "(", "]": "[", "}": "{"}
+        stack = self._delimiter_stack.copy()
+        for char in triplet:
+            if char in "([{":
+                stack.append(char)
+            elif char in pairs:
+                if not stack or stack[-1] != pairs[char]:
+                    return False
+                stack.pop()
+            else:
+                return False
+        return True
+
+    def _record_delimiter(self, char: str) -> None:
+        if char in "([{":
+            self._delimiter_stack.append(char)
+            return
+        pairs = {")": "(", "]": "[", "}": "{"}
+        if char in pairs and self._delimiter_stack and self._delimiter_stack[-1] == pairs[char]:
+            self._delimiter_stack.pop()
+
     def _operator_or_punctuation(self) -> None:
         start_line, start_column, start = self.line, self.column, self.index
         triplet = self.source[self.index:self.index + 3]
-        if triplet and triplet[0] not in "()[]{}," and token_is_reserved(triplet):
+        # A catalogue lexeme must not swallow adjacent delimiters that close
+        # a currently open list, call, or block (for example, []] or ]]]).
+        if token_is_reserved(triplet) and not self._triplet_is_balanced_delimiters(triplet):
             for _ in range(3):
                 self._advance()
             self._append_token(
@@ -303,9 +328,8 @@ class Lexer:
         char = self._peek()
         if char in self._ONE_CHAR:
             self._advance()
-            self._append_token(
-                Token(char, char, start_line, start_column, start, self.index)
-            )
+            self._record_delimiter(char)
+            self._append_token(Token(char, char, start_line, start_column))
             return
         self._raise_lex_error(
             f"unexpected character {char!r}", start, start + 1
