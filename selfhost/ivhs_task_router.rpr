@@ -7,7 +7,7 @@ import "ivhs_agent_registry.rpr" as agents
 
 craft route_domain_valid(domain) {
     when kind(domain) != "text" { yield false }
-    yield domain == "general" or domain == "reaper" or domain == "pytyliki" or domain == "kaskad" or domain == "oplague" or domain == "ventusample" or domain == "harw" or domain == "translation" or domain == "ui" or domain == "contracts" or domain == "artifact" or domain == "audit" or domain == "context" or domain == "edge_cases" or domain == "integration" or domain == "requirements" or domain == "architecture" or domain == "research" or domain == "repository" or domain == "refactor" or domain == "api" or domain == "security" or domain == "performance" or domain == "observability" or domain == "build" or domain == "migration" or domain == "quality" or domain == "documentation" or domain == "incident" or domain == "ecosystem"
+    yield domain == "general" or domain == "reaper" or domain == "dak" or domain == "pytyliki" or domain == "kaskad" or domain == "oplague" or domain == "ventusample" or domain == "harw" or domain == "translation" or domain == "ui" or domain == "contracts" or domain == "artifact" or domain == "audit" or domain == "context" or domain == "edge_cases" or domain == "integration" or domain == "requirements" or domain == "architecture" or domain == "research" or domain == "repository" or domain == "refactor" or domain == "api" or domain == "security" or domain == "performance" or domain == "observability" or domain == "build" or domain == "migration" or domain == "quality" or domain == "documentation" or domain == "incident" or domain == "ecosystem"
 }
 
 craft route_flag_valid(flag) {
@@ -52,6 +52,7 @@ craft route_append_many(values, additions) {
 
 craft route_domain_profiles(domain) {
     when domain == "reaper" { yield [1, 21] }
+    when domain == "dak" { yield [17, 21, 22, 23, 25, 27] }
     when domain == "pytyliki" { yield [3, 23, 24] }
     when domain == "kaskad" { yield [4, 18] }
     when domain == "oplague" { yield [5, 22] }
