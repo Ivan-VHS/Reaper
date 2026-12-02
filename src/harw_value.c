@@ -1120,9 +1120,13 @@ static int validate_tree_node(const ReaperHarwValue *value,
                 if (field->key == NULL) return 0;
                 uint32_t previous = node->first_child;
                 for (uint32_t j = 0u; j < i; ++j) {
+                    if (previous == REAPER_HARW_VALUE_NO_NODE ||
+                        (size_t)previous >= value->length) return 0;
                     const ReaperHarwValueNode *other = &value->nodes[previous];
+                    if (other->key == NULL) return 0;
                     if (other->key_length == field->key_length &&
-                        memcmp(other->key, field->key, field->key_length) == 0)
+                        (field->key_length == 0u ||
+                         memcmp(other->key, field->key, field->key_length) == 0))
                         return 0;
                     previous = other->next_sibling;
                 }
