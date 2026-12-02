@@ -29,6 +29,17 @@ class MarkdownInventoryTests(unittest.TestCase):
             files, links, errors = validate_repository(root)
             self.assertEqual((files, links, errors), (2, 1, []))
 
+    def test_indented_code_blocks_are_not_treated_as_links(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "README.md").write_text(
+                "# Home\\n\\n    [example](missing.md)\\n\\n[real](target.md)\\n",
+                encoding="utf-8",
+            )
+            (root / "target.md").write_text("# Target\\n", encoding="utf-8")
+            files, links, errors = validate_repository(root)
+            self.assertEqual((files, links, errors), (2, 1, []))
+
     def test_detects_missing_targets_and_fragments(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

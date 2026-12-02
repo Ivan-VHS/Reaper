@@ -13,7 +13,7 @@ This hub groups related specifications and implementation references. The linked
 - [ARCHITECTURE](../ARCHITECTURE.md)
 - [ATOMIC QUANTUM 133](../ATOMIC_QUANTUM_133.md)
 - [CLINICAL SYSTEMS CSR120](../CLINICAL_SYSTEMS_CSR120.md)
-- [ENGINEERING CONSTITUTION PROFILE](../CONSTITUTION_666_PROFILE.md)
+- [ENGINEERING CONSTITUTION PROFILE](../ENGINEERING_CONSTITUTION_PROFILE.md)
 - [DISTRIBUTED SYSTEMS ENGINEERING STANDARD](../DISTRIBUTED_SYSTEMS_ENGINEERING_STANDARD.md)
 - [DIVISION DECOMPOSITION ENGINE](../DIVISION_DECOMPOSITION_ENGINE.md)
 - [DIVISION ENGINE](../DIVISION_ENGINE.md)
@@ -31,4 +31,5 @@ This hub groups related specifications and implementation references. The linked
 - Update this hub and the central catalog whenever a page is added, moved or retired.
 
 - [Architecture foundation: 66 concepts](../REAPER_ARCHITECTURE_FOUNDATION_66.md)
-- [FOUNDATIONAL FRAMEWORKS V1](../FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for concepts 1–5. — stable native catalog, layer model and dependency validation API.
+- [FOUNDATIONAL FRAMEWORKS V1](../FOUNDATIONAL_FRAMEWORKS_V1.md) — executable Reaper contracts for concepts 1–5 and their maturity boundaries.
+- [GOVERNANCE FRAMEWORKS V1](../GOVERNANCE_FRAMEWORKS_V1.md) — nineteen domain frameworks composed into the existing Reaper framework registry.

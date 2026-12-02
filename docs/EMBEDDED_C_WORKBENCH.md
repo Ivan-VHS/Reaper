@@ -1,5 +1,7 @@
 # Embedded C workbench
 
+Memory-budget reports reject malformed section sizes instead of clamping negative or coercing text values. They expose signed FLASH/SRAM headroom, so an over-budget link is visible as a negative byte margin while the build remains a diagnostic operation.
+
 Reference MCU profiles, FLASH/SRAM budgets and starter templates are advisory. MMIO is simulated only. No firmware, bootloader, physical register or device is flashed or written. Verify vendor documentation before hardware use.
 
 

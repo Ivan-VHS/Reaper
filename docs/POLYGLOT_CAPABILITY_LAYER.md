@@ -75,3 +75,8 @@ The native C17 core in include/reaper/snapshot_audit.h validates bounded manifes
 7. **Studio integration:** surface the same diagnostics, type information, IR and capability maturity through LSP and the desktop workbench.
 
 Each stage must preserve existing .rpr behavior and publish its own tests. Features that require OS privileges, physical hardware or external compilers remain explicit host adapters; Reaper source must never silently acquire those permissions.
+
+
+## Polyglot technology federation v1
+
+The 55-entry technology reference is maintained separately from the 66-entry systems-language research matrix: [catalog](../language/polyglot-toolchain-catalog.v1.json), [adapter federation contract](POLYGLOT_ADAPTER_FEDERATION_V1.md), and [artifact manifest schema](../schemas/polyglot-artifact-manifest.v1.schema.json). The new catalog classifies languages, DSLs, proof tools, UI frameworks, query languages and build systems by integration boundary. All entries are metadata-only and disabled by default. It does not add runtimes or claim compiler support. Reaper IR v1 remains insufficient for universal semantic import; see the successor-IR gate in the federation contract.
