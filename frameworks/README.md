@@ -1,51 +1,39 @@
-# Reaper framework registry
+# Reaper Framework Family
 
-This directory is the discovery point for the framework families currently identified in the Reaper repository and its active implementation PRs.
+Ten independent Reaper-source frameworks with a single family entry point and an application-facing standard-library facade.
 
-- [Machine-readable catalogue](catalog.v1.json)
-- [Catalogue JSON Schema](catalog.v1.schema.json)
-- [RAAEF: typed aesthetic profiles and evolution](aesthetic/README.md)
-
-## Registry inventory
-
-**Important:** an open PR is not part of `main`. A draft PR is not merge-ready. The catalogue records source branch, base branch, dependency and implementation boundary so the families can be integrated without pretending that proposed code has shipped.
-
-| Family | Purpose | Current review state |
+| Framework | Responsibility | Main capabilities |
 |---|---|---|
-| [RAAEF](aesthetic/README.md) | Typed aesthetic profiles, HIR/MIR/LIR, architecture/design/source evolution planning | [#364 — draft, stacked on #358](https://github.com/Ivan-VHS/Reaper/pull/364) |
-| Native Typed IR and Apply Engine | Shared C17 HIR/MIR/LIR, SHA-256 patch descriptors and guarded isolated topic-branch apply contract | [#382 — draft, stacked on #364](https://github.com/Ivan-VHS/Reaper/pull/382) |
-| AESTHETICA | Evidence-based aesthetic evaluation on independent beauty and ugliness axes | [#360 — open](https://github.com/Ivan-VHS/Reaper/pull/360) |
-| Repository Engineering 66 | Native registry of 66 repository-engineering profiles with evidence gates | [#363 — open](https://github.com/Ivan-VHS/Reaper/pull/363) |
-| Foundational Five | Scaffold, Platform, Environment, Infrastructure and Architecture contracts | [#362 — open](https://github.com/Ivan-VHS/Reaper/pull/362) |
-| Eight Reaper Modules | GalHero, Call-and-Back, Stacked Options, PerenosiMOST/MOST, Blau, Shashio and Showel Fleppery CODE | [#336 — open](https://github.com/Ivan-VHS/Reaper/pull/336) |
-| Native Framework Core | C17 manifests, ABI/dependency checks, capability grants and lifecycle rollback | [#335 — open](https://github.com/Ivan-VHS/Reaper/pull/335) |
-| Framework Federation 20 | Twenty namespaced framework contracts with a bounded C ABI registry | [#333 — open](https://github.com/Ivan-VHS/Reaper/pull/333) |
-| Federation 120 Handlers | Reaper reference-runtime handlers on top of the 20-namespace registry | [#356 — draft, depends on #333](https://github.com/Ivan-VHS/Reaper/pull/356) |
-| PLAGUE | Repository evolution policy, bounded proposal assessment and review selection | [#358 — draft](https://github.com/Ivan-VHS/Reaper/pull/358) |
-| RForge Specification | Multi-product family and archetype contracts | [#354 — draft](https://github.com/Ivan-VHS/Reaper/pull/354) |
-| RForge Reaper Modules | Twenty Reaper reference-runtime framework archetypes | [#357 — draft, depends on #354](https://github.com/Ivan-VHS/Reaper/pull/357) |
-| Rivet | Framework/multitool capability composition planner | [#355 — draft](https://github.com/Ivan-VHS/Reaper/pull/355) |
-| ДОМ Runtime Foundation | Canonical application/system runtime architecture | [#350 — draft](https://github.com/Ivan-VHS/Reaper/pull/350) |
-| ДОМ Native Foundation Slice | Initial Reaper source implementation on top of the framework modules | [#353 — draft, depends on #336](https://github.com/Ivan-VHS/Reaper/pull/353) |
+| Lokaliza | Locale and language infrastructure | Locale negotiation, plural rules, catalog coverage/validation, regional fallback, message formatting and terminology |
+| Sealise | Project blueprints and contracts | Project profiles, public contract compatibility, layering, migration planning and baseline validation |
+| Blebby | Package and library infrastructure | Semantic versions, dependency closure, version selection, lock snapshots/diffs and provenance metadata |
+| Centen | Fundamental resource primitives | Bounded ledgers, quotas, staged multi-resource transactions, usage policies and lexical regions |
+| Kaso | Template and construction engine | Typed contexts, nested lookup, safe interpolation, conditionals, schema checks and bounded rendering |
+| Shinnn | Architecture and structural graphs | DAG validation, dependency-first ordering, reachability, graph metrics, component boundaries and impact analysis |
+| Porteo | Component integration and orchestration | Lifecycle transitions, dependency readiness, health reports, capability checks, event journals and restart policies |
+| Portable Bortable | Target and ABI portability | Target profiles, ABI validation, capability matrices and memory-region layout validation |
+| SWO | Engineering and release tooling | Workflow validation, quality gates, retry schedules, evidence tracking, waivers and release manifests |
+| ScoHOPE | Application foundation | App profiles, typed configuration scopes, environment compatibility, service readiness and extension contracts |
 
-The inventory contains **15 registered family lines**. The 66-profile registry and 20-namespace federation each contain many individual entries; they are not counted as 66 or 20 separate repository PRs.
+## Reaper entry points
 
-## Integration order
+- `frameworks/family.rpr`: exports all ten framework namespaces.
+- `stdlib/frameworks.rpr`: Reaper-source facade for applications that want to discover and import a framework by name.
+- `frameworks/smoke.rpr`: positive and negative source-level integration checks; CI invokes it with the current reference runtime.
+- `language/framework-adoption.v1.json`: traceability for all 666 API contracts in the existing registry and the current 22 language feature records.
 
-1. Review the framework core and Reaper module foundations for stable ABI and source conventions.
-2. Resolve framework federation and its dependent handler PR.
-3. Resolve PLAGUE foundation before the stacked RAAEF PR; then retarget RAAEF to `main` after the base is integrated.
-4. Resolve the RForge specification before its implementation modules.
-5. Resolve the eight-module foundation before the ДОМ native slice.
-6. Keep AESTHETICA as a complementary evaluator. RAAEF's typed visual profile compiler should consume its explainable evaluation outputs through a versioned adapter rather than duplicate its scoring engine.
+## Source budget
 
-The registry is an integration map, not a bulk merge instruction. Each PR still requires its declared tests, CI, review and dependency reconciliation.
+Each framework has a target of exactly **666,666 Unicode code points** of implementation source. Current measured counts in this branch total **101,528 characters** across the ten `src/` directories. The exact count and remaining balance for each framework are recorded in `frameworks/manifest.json`.
 
-## Safety and maturity rules
+Only tracked `.rpr` files under each framework's `src/` directory count toward the target. Whitespace and comments count; docs, tests, manifests and generated files do not.
 
-- A catalogue entry proves discoverability only, not implementation maturity.
-- No framework gains host or repository authority from its manifest.
-- Source mutation must be separately granted, path-scoped, revision-pinned and audited.
-- Apply operations require an isolated allowlisted runner, measured limits and tested rollback.
-- Merge, release, deployment, secret access and untrusted command execution remain separate capabilities.
-- Conflicting framework responsibilities must be resolved through explicit ownership and versioned contracts, not by creating duplicate runtimes, schedulers or registries.
+## Compatibility and safety
+
+These modules are Reaper source programs that use the existing language surface and reference runtime. The current native AOT compiler still lacks complete support for list-heavy module programs; native-AOT parity is not claimed.
+
+The 666-entry function registry is a catalogue of contracts, not a claim that every entry is implemented. The adoption map records the intended Reaper layer for each contract and preserves its current status. Compiler syntax, typed IR, ownership/effects, memory model, concurrency and native code generation require work in the language/compiler. Filesystem, process, network, clock, device and privileged operations require explicit host adapters and capabilities.
+
+Package provenance metadata is not signature verification. Target/ABI validation does not perform cross-compilation. Resource ledgers are policy models, not a physical memory allocator. These boundaries remain explicit.
+
+ДОМ remains the shared runtime owner. The framework family does not introduce a competing scheduler, resource manager or application lifecycle runtime.
