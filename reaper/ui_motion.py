@@ -411,7 +411,7 @@ class MotionController:
                         toast.geometry(f"+{x}+{target_y + max(0, round(value))}")
                         if abs(value) > 0.25:
                             stagger = max(0, min(720, (len(self._toasts) - 1) * self.preferences.stagger_ms))
-                toast.after(stagger, animate)
+                            toast.after(stagger, animate)
                     except tk.TclError:
                         return
 
