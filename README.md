@@ -60,8 +60,4 @@ python -m unittest discover -s tests -v
 
 For Jora and the research extensions, see [Jora application factory](docs/JORA_APPLICATION_FACTORY.md) and [HARVEST integration](docs/HARVEST_REAPER_INTEGRATION.md).
 
-## The engineering promise
-
-Make behavior inspectable. Make boundaries explicit. Keep reference and native execution honest. Prefer composable contracts over hidden magic.
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Security reports belong in [SECURITY.md](SECURITY.md). Reaper is distributed under the [Apache-2.0 License](LICENSE).
+[Project maturity](docs/PROJECT_LADDER.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Apache-2.0](LICENSE)

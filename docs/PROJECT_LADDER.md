@@ -1,29 +1,23 @@
-# Project Evolution Ladder — Reaper
+# Reaper project maturity
 
-**Current rung:** 04 — **Ascension**  
-**Assessment:** Provisional documentation review · 25 November 2026  
-**Next rung:** 05 — **Vanguard**
+**Current stage:** 04 — Ascension  
+**Assessment:** provisional  
+**Next stage:** 05 — Vanguard  
+**Canonical ladder:** [DAK Engineering Maturity Ladder](https://github.com/Ivan-VHS/DAK/blob/main/docs/PROJECT_EVOLUTION_LADDER.md)  
+**Machine record:** [`.github/project-ladder.v1.json`](../.github/project-ladder.v1.json)
 
-This is a project-level maturity snapshot under the [canonical Ivan-VHS Project Evolution Ladder](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PROJECT_EVOLUTION_LADDER.md). It does not replace capability statuses, release versioning or domain-specific stage names. SemVer remains unchanged.
+The recorded stage is the highest cumulative gate currently supported by repository evidence. It is not a release-quality score and does not imply that later-stage capabilities exist.
 
-## Evidence considered
+## Next gate — Vanguard
 
-- [`docs/IMPLEMENTATION_ROADMAP.md`](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IMPLEMENTATION_ROADMAP.md) — Reference runtime, Studio, LSP/DAP and partial native C17 work are tracked as connected workstreams with explicit limits.
-- [`docs/FEATURES.md`](https://github.com/Ivan-VHS/Reaper/blob/main/docs/FEATURES.md) — The feature matrix separates available reference-runtime behavior from partial native compiler and MMIO contracts.
+- Compile and execute a declared .rpr subset through the native compiler/runtime on its declared targets.
+- Add reference/native parity fixtures and versioned ABI compatibility tests.
+- Record reproducible target builds and measured CPU, memory and resource budgets.
 
-The initial rung is **provisional**: it was assigned from documented implementation boundaries. No source-level deep audit, test run or CI rerun was performed as part of ladder adoption. It is not a new certification and must not upgrade individual capability statuses.
+## Assessment limits
 
-## Known limits
+This record is provisional because the full target build, test matrix and relevant integration workflow were not re-run during ladder adoption. Existing documentation and CI definitions are evidence references, not a new certification.
 
-- Native C17 is not feature-equivalent to the reference runtime and is not a general machine-code backend.
-- No test or CI workflow was re-run during ladder adoption.
+## Promotion procedure
 
-## Next promotion gate — 05 Vanguard
-
-- Compile and execute a declared .rpr subset through the native path.
-- Add reference/native parity fixtures and host ABI validation for that subset.
-- Run reproducible target CI and record the exact supported compiler/platform matrix.
-
-## Machine-readable record
-
-The [`.github/project-ladder.v1.json`](https://github.com/Ivan-VHS/Reaper/blob/main/.github/project-ladder.v1.json) file is the repository-owned record. Update it in the same PR as a material change to project scope, runtime, integration boundaries or acceptance evidence. Promote only when the full cumulative gate is supported by source and reproducible verification.
+Update this record in the same pull request as implementation. A stage may be marked `met` only when every required evidence category is linked to an existing repository artifact. `verified` additionally requires a pinned commit, workflow, environment, CI run URL, passing test evidence and passing CI evidence. Higher stages remain pending until all lower cumulative gates remain satisfied.
