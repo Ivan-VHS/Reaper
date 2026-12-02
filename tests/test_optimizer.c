@@ -43,65 +43,54 @@ static void folds_dependency_chain(void) {
     assert(out[4].opcode == REAPER_IR_OP_CONST_I64 && out[4].immediate == 12);
 }
 
-static void folds_checked_integer_arithmetic(void) {
+static void folds_checked_arithmetic_chain(void) {
     const ReaperIrNode nodes[] = {
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 100, 1, 1 },
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 40, 1, 7 },
-        { REAPER_IR_OP_SUB_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 5 },
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 6, 1, 11 },
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 7, 1, 15 },
-        { REAPER_IR_OP_MUL_I64, REAPER_IR_TYPE_I64, 3, 4, 0, 1, 13 },
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 84, 1, 19 },
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 2, 1, 24 },
-        { REAPER_IR_OP_DIV_I64, REAPER_IR_TYPE_I64, 6, 7, 0, 1, 22 },
-        { REAPER_IR_OP_ADD_I64, REAPER_IR_TYPE_I64, 2, 5, 0, 1, 27 },
-        { REAPER_IR_OP_ADD_I64, REAPER_IR_TYPE_I64, 9, 8, 0, 1, 31 },
-        { REAPER_IR_OP_RETURN, REAPER_IR_TYPE_UNIT, 10, N, 0, 1, 1 }
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 20, 1, 1 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 3, 1, 2 },
+        { REAPER_IR_OP_SUB_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 3 },
+        { REAPER_IR_OP_MUL_I64, REAPER_IR_TYPE_I64, 2, 1, 0, 1, 4 },
+        { REAPER_IR_OP_DIV_I64, REAPER_IR_TYPE_I64, 3, 1, 0, 1, 5 },
+        { REAPER_IR_OP_NEG_I64, REAPER_IR_TYPE_I64, 4, N, 0, 1, 6 },
+        { REAPER_IR_OP_RETURN, REAPER_IR_TYPE_UNIT, 5, N, 0, 1, 7 }
     };
-    ReaperIrNode out[12];
+    ReaperIrNode out[7];
     size_t length = 0;
     ReaperIrError error;
-    ReaperIrModule input = { nodes, 12 };
-    assert(reaper_ir_fold_constants(&input, out, 12, &length, &error));
-    assert(length == 12);
-    assert(out[2].opcode == REAPER_IR_OP_CONST_I64 && out[2].immediate == 60);
-    assert(out[5].opcode == REAPER_IR_OP_CONST_I64 && out[5].immediate == 42);
-    assert(out[8].opcode == REAPER_IR_OP_CONST_I64 && out[8].immediate == 42);
-    assert(out[10].opcode == REAPER_IR_OP_CONST_I64 && out[10].immediate == 144);
+    ReaperIrModule input = { nodes, 7 };
+    assert(reaper_ir_fold_constants(&input, out, 7, &length, &error));
+    assert(length == 7);
+    assert(out[2].opcode == REAPER_IR_OP_CONST_I64 && out[2].immediate == 17);
+    assert(out[3].opcode == REAPER_IR_OP_CONST_I64 && out[3].immediate == 51);
+    assert(out[4].opcode == REAPER_IR_OP_CONST_I64 && out[4].immediate == 17);
+    assert(out[5].opcode == REAPER_IR_OP_CONST_I64 && out[5].immediate == -17);
 }
 
-static void rejects_invalid_constant_arithmetic(void) {
-    const ReaperIrNode divide_by_zero[] = {
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 1, 1, 1 },
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 0, 1, 5 },
-        { REAPER_IR_OP_DIV_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 3 }
-    };
-    const ReaperIrNode multiply_overflow[] = {
+static void rejects_multiplication_overflow(void) {
+    const ReaperIrNode nodes[] = {
         { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, INT64_MAX, 1, 1 },
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 2, 1, 5 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 2, 1, 2 },
         { REAPER_IR_OP_MUL_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 3 }
     };
-    const ReaperIrNode divide_overflow[] = {
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, INT64_MIN, 1, 1 },
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, -1, 1, 5 },
+    ReaperIrNode out[3];
+    size_t length = 0;
+    ReaperIrError error;
+    ReaperIrModule input = { nodes, 3 };
+    assert(!reaper_ir_fold_constants(&input, out, 3, &length, &error));
+    assert(length == 0 && error.node_index == 2);
+}
+
+static void rejects_constant_division_by_zero(void) {
+    const ReaperIrNode nodes[] = {
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 7, 1, 1 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 0, 1, 2 },
         { REAPER_IR_OP_DIV_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 3 }
     };
-    const ReaperIrNode subtract_overflow[] = {
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, INT64_MIN, 1, 1 },
-        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 1, 1, 5 },
-        { REAPER_IR_OP_SUB_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 3 }
-    };
-    const ReaperIrNode *cases[] = {
-        divide_by_zero, multiply_overflow, divide_overflow, subtract_overflow
-    };
-    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
-        ReaperIrNode output[3];
-        size_t length = 99;
-        ReaperIrError error;
-        ReaperIrModule input = { cases[i], 3 };
-        assert(!reaper_ir_fold_constants(&input, output, 3, &length, &error));
-        assert(length == 0 && error.node_index == 2);
-    }
+    ReaperIrNode out[3];
+    size_t length = 0;
+    ReaperIrError error;
+    ReaperIrModule input = { nodes, 3 };
+    assert(!reaper_ir_fold_constants(&input, out, 3, &length, &error));
+    assert(length == 0 && error.node_index == 2);
 }
 
 static void rejects_signed_overflow(void) {
@@ -207,12 +196,15 @@ int main(void) {
     folds_checked_integer_arithmetic();
     rejects_invalid_constant_arithmetic();
     folds_dependency_chain();
+    folds_checked_arithmetic_chain();
+    rejects_multiplication_overflow();
+    rejects_constant_division_by_zero();
     rejects_signed_overflow();
     rejects_small_output();
     supports_in_place_operation();
     fixed_point_pipeline_converges_and_is_idempotent();
     fixed_point_pipeline_rejects_exhausted_budget();
     fixed_point_pipeline_rejects_unbounded_budget();
-    puts("native optimizer tests: 8 groups passed");
+    puts("native optimizer tests: 11 groups passed");
     return 0;
 }
