@@ -39,28 +39,65 @@ reaper_add_source_module(reaper_ir_objects
 reaper_add_source_module(reaper_language_services_objects
     src/godra.c
     src/music_genre.c
-    src/locale_tag.c
     src/linguistic_system.c
 )
 
 reaper_add_source_module(reaper_system_contract_objects
-    src/capability_suite.c
-    src/hardware.c
-    src/system_features.c
 )
 
 reaper_add_source_module(reaper_architecture_services_objects
-    src/evolution.c
     src/command_palette.c
-    src/lineage.c
-    src/architecture.c
-    src/snapshot_audit.c
 )
 
 # Keep the historical public target while compiling each responsibility group
 # as an independent CMake object target. This preserves link semantics during
 # the first decomposition increment; static-library extraction follows symbol
 # dependency verification.
+# Static leaves extracted from the broader object groups after verifying their
+# public-header and symbol dependencies. The aggregate remains a compatibility target.
+add_library(reaper_locale_tag STATIC src/locale_tag.c)
+target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_capability_suite STATIC src/capability_suite.c)
+target_include_directories(reaper_capability_suite PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(reaper_capability_suite PUBLIC m)
+endif()
+
+add_library(reaper_hardware STATIC src/hardware.c)
+target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_system_features STATIC src/system_features.c)
+target_include_directories(reaper_system_features PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_evolution STATIC src/evolution.c)
+target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_lineage STATIC src/lineage.c)
+target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_architecture STATIC src/architecture.c)
+target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
+target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+set(_reaper_static_leaf_targets
+    reaper_locale_tag reaper_capability_suite reaper_hardware
+    reaper_system_features reaper_evolution reaper_lineage
+    reaper_architecture reaper_snapshot_audit
+)
+set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    foreach(target IN LISTS _reaper_static_leaf_targets)
+        target_compile_options(${target} PRIVATE /W4)
+    endforeach()
+else()
+    foreach(target IN LISTS _reaper_static_leaf_targets)
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endforeach()
+endif()
+
 add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
@@ -69,7 +106,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_division)
+target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -137,7 +174,7 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  add_test(NAME native-lexer COMMAND reaper-lexer-tests)
  add_executable(reaper-locale-tag-tests tests/test_locale_tag.c)
- target_link_libraries(reaper-locale-tag-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-locale-tag-tests PRIVATE reaper_locale_tag)
  add_test(NAME native-locale-tag COMMAND reaper-locale-tag-tests)
  add_executable(reaper-ir-tests tests/test_ir.c)
  target_link_libraries(reaper-ir-tests PRIVATE reaper_core)
@@ -161,16 +198,16 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-linguistic-system-tests PRIVATE reaper_core)
  add_test(NAME native-linguistic-system COMMAND reaper-linguistic-system-tests)
  add_executable(reaper-evolution-tests tests/test_evolution.c)
- target_link_libraries(reaper-evolution-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-evolution-tests PRIVATE reaper_evolution)
  add_test(NAME native-evolution COMMAND reaper-evolution-tests)
  add_executable(reaper-division-tests tests/test_division.c)
  target_link_libraries(reaper-division-tests PRIVATE reaper_division)
  add_test(NAME native-division COMMAND reaper-division-tests)
  add_executable(reaper-capability-tests tests/test_capability_suite.c)
- target_link_libraries(reaper-capability-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-capability-tests PRIVATE reaper_capability_suite)
  add_test(NAME native-capabilities COMMAND reaper-capability-tests)
  add_executable(reaper-hardware-tests tests/test_hardware.c)
- target_link_libraries(reaper-hardware-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-hardware-tests PRIVATE reaper_hardware)
  add_test(NAME native-hardware COMMAND reaper-hardware-tests)
 
  add_executable(reaper-system-tests tests/test_system.c)
@@ -189,7 +226,7 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-command-palette-tests PRIVATE reaper_core)
  add_test(NAME native-command-palette COMMAND reaper-command-palette-tests)
  add_executable(reaper-lineage-tests tests/test_lineage.c)
- target_link_libraries(reaper-lineage-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-lineage-tests PRIVATE reaper_lineage)
  add_test(NAME native-data-lineage COMMAND reaper-lineage-tests)
 
  add_executable(reaper-music-genre-tests tests/test_music_genre.c)
@@ -197,15 +234,15 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-music-genre COMMAND reaper-music-genre-tests)
 
  add_executable(reaper-architecture-tests tests/test_architecture.c)
- target_link_libraries(reaper-architecture-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-architecture-tests PRIVATE reaper_architecture)
  add_test(NAME native-architecture-registry COMMAND reaper-architecture-tests)
 
  add_executable(reaper-snapshot-audit-tests tests/test_snapshot_audit.c)
- target_link_libraries(reaper-snapshot-audit-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-snapshot-audit-tests PRIVATE reaper_snapshot_audit)
  add_test(NAME native-snapshot-audit COMMAND reaper-snapshot-audit-tests)
 
  add_executable(reaper-system-feature-tests tests/test_system_features.c)
- target_link_libraries(reaper-system-feature-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-system-feature-tests PRIVATE reaper_system_features)
  add_test(NAME native-system-features COMMAND reaper-system-feature-tests)
 
  add_executable(reaper-ffi-tests tests/test_ffi.c)
