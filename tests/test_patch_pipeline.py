@@ -46,6 +46,8 @@ class PatchPipelineTests(unittest.TestCase):
         self.assertEqual((self.root / "sample.txt").read_bytes(), b"before\n")
 
     def test_crlf_base_hash_uses_exact_blob_bytes(self):
+        # Keep this fixture byte-exact regardless of runner-global Git settings.
+        self.git("config", "core.autocrlf", "false")
         path = self.root / "crlf.txt"
         path.write_bytes(b"before\r\n")
         self.git("add", "crlf.txt")
