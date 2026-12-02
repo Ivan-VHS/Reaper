@@ -82,6 +82,22 @@ make integer_overflow := compiler["compile_source"](
 )
 assert(integer_overflow[0] == "ERR" and integer_overflow[1] == "RPR-E3106", "out-of-range integer literal was accepted")
 
+make signed_minimum := compiler["compile_source"](
+    "emit -9223372036854775808\n",
+    "memory:compiler-signed-minimum"
+)
+assert(signed_minimum[0] == "OK", "INT64_MIN must be accepted as a signed integer literal")
+make signed_minimum_code := signed_minimum[1][8][3][0][1]
+assert(signed_minimum_code[0][0] == "const", "INT64_MIN was not lowered as a constant")
+assert(signed_minimum_code[0][2][0] == -9223372036854775808, "INT64_MIN value changed during lowering")
+assert(signed_minimum_code[1][0] == "emit", "observable INT64_MIN output was removed")
+
+make signed_underflow := compiler["compile_source"](
+    "emit -9223372036854775809\n",
+    "memory:compiler-signed-underflow"
+)
+assert(signed_underflow[0] == "ERR" and signed_underflow[1] == "RPR-E3106", "signed integer below INT64_MIN was accepted")
+
 make lexical_error := compiler["compile_source"](
     "emit @\n",
     "memory:compiler-lexical-error"
