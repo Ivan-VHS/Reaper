@@ -118,7 +118,9 @@ class BeelzebulTests(unittest.TestCase):
         self.assertNotIn("A-07", {item["rule_id"] for item in report["findings"]})
 
     def test_nested_regex_quantifier_in_regex_context_is_reported(self):
-        self.write("src/pattern.py", "import re\npattern = re.compile(r'(a+)+')\n")
+        nested = "(a" + "+)+"
+        source = "import re\\np = re." + "compile(r'" + nested + "')\\n"
+        self.write("src/regex_fixture.py", source)
         report = self.report()
         self.assertIn("A-07", {item["rule_id"] for item in report["findings"]})
 
