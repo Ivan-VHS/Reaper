@@ -2,7 +2,7 @@
 
 | Component | Current scope | Status |
 |---|---|---|
-| Python runtime | lexer, parser, interpreter, CLI, REPL, modules, structured `attempt/recover/finally/throw` | available; tree-walk and VM parity regression tests added, CI pending |
+| Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |\n| Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
 | Allocation | partition/split, distribute, weighted allocation | implemented |
@@ -10,9 +10,9 @@
 | CLife lifecycle | verified local checkpoints, restore to a new directory, hash-guarded reflash plans, rollback, read-only local repository registry | Python reference runtime; explicit local operations |
 | Studio | Windows editor, debug, call stack, local completion and current-document symbol navigation | desktop app |
 | CODEX-66 | searchable 66-item native feature catalogue with JSON export and maturity labels | implemented metadata/UI; feature statuses remain evidence-based |
-| Native C17 | lexer, expression Pratt parser, owned AST, checked IR | partial |
-| Freestanding OS toolchain | C17/assembly bridge, ELF linking, x86_64/AArch64/RISC-V target selection, MMIO/atomic/arena helpers | experimental; does not compile .rpr to machine code |
-| LSP semantic tokens | lexical highlighting for keywords, identifiers, strings, numbers and operators | stdio LSP; UTF-16 positions; no type inference |
+| Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding and limited lowering | partial |
+| Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
+| LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
 | МОСТ | 54 aliases: 21 executable, 33 reserved | mixed |
 | QCS | separate lexer/parser/JSON AST | validation tool |
 | THESIS | versioned assertion/evidence graph | no auto-verification |

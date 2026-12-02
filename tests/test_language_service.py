@@ -15,6 +15,35 @@ class WorkbenchTests(unittest.TestCase):
         self.assertTrue(any(item.code == "RPR-W0001" for item in analysis.diagnostics))
         self.assertTrue(any(item.code == "RPR-E0013" for item in analysis.diagnostics))
 
+    def test_local_type_diagnostics_are_published_with_source_spans(self):
+        uri = "file:///typed.rpr"
+        self.service.open(uri, 'emit "text" * 2')
+        analysis = self.service.analyze(uri)
+        diagnostic = next(item for item in analysis.diagnostics if item.code == "RPR-T0004")
+        self.assertEqual(diagnostic.severity, "error")
+        self.assertEqual(diagnostic.span.line, 0)
+
+    def test_cross_document_definition_and_references(self):
+        declaration_uri = "file:///project/model.rpr"
+        usage_uri = "file:///project/main.rpr"
+        self.service.open(declaration_uri, "make total := 7")
+        self.service.open(usage_uri, "emit total")
+        definitions = self.service.workspace_definitions("total")
+        references = self.service.workspace_references("total")
+        self.assertEqual([item.uri for item in definitions], [declaration_uri])
+        self.assertEqual({uri for uri, _ in references}, {declaration_uri, usage_uri})
+        self.assertEqual(len(references), 2)
+
+    def test_workspace_symbol_query_is_bounded_and_case_insensitive(self):
+        self.service.open("file:///a.rpr", "craft Render() { emit 1 }")
+        self.service.open("file:///b.rpr", "craft render_more() { emit 2 }")
+        self.assertEqual(
+            [item.name for item in self.service.workspace_symbols("RENDER")],
+            ["Render", "render_more"],
+        )
+        with self.assertRaises(ValueError):
+            self.service.workspace_symbols("", limit=501)
+
     def test_navigation_references_and_rename_validation(self):
         uri="file:///x.rpr"; self.s.open(uri,"make total := 1\nemit total"); self.s.analyze(uri)
         self.assertEqual(len(self.s.references(uri,"total")),2)

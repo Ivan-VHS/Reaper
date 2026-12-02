@@ -40,8 +40,7 @@
 | [Mora integration](../integrations/mora/README.md) | optional launch manifest for the Mora desktop shell |
 | [THREADS_AND_FEDERATION.md](THREADS_AND_FEDERATION.md) | implementation and integration evidence |
 | [ATOMIC_QUANTUM_133.md](ATOMIC_QUANTUM_133.md) | 133 stable operation IDs, eight tested classical simulation kernels and hardware boundary |
-| [OCTA8_CLIFE.md](OCTA8_CLIFE.md) | OCTA-8 typed values, Reaper runtime functions and CLife savepoints |
-| [../LANGUAGE.md](../LANGUAGE.md) | syntax quick reference |
+| [../LANGUAGE.md](../LANGUAGE.md) | syntax quick reference |\n| [POLYGLOT_CAPABILITY_LAYER.md](POLYGLOT_CAPABILITY_LAYER.md) | capability mapping inspired by 15 industrial languages, implementation status and migration gates |
 | [../editors/vscode/README.md](../editors/vscode/README.md) | editor grammar and external protocol-service notes |
 | [SECURITY_ASSURANCE_V2.md](SECURITY_ASSURANCE_V2.md) | federated source audit, parser fuzz-smoke, privacy regressions, dependency review and shared scoring |
 
