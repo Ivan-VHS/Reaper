@@ -1,0 +1,187 @@
+# Reaper Intent Acquisition Framework v1
+# All public operations use the implemented Reaper grammar. No pointer syntax,
+# implicit host authority, hidden mutation or unbounded Cartesian expansion.
+
+export craft intent_get(values, index) {
+    when index < 0 or index >= size(values) {
+        yield ["MISSING", nothing]
+    }
+    make selected := values[index]
+    when selected == nothing {
+        yield ["EXPLICIT_NULL", nothing]
+    }
+    yield ["FOUND", selected]
+}
+
+craft intent_contains(values, expected) {
+    vary index := 0
+    loop while index < size(values) {
+        when values[index] == expected {
+            yield true
+        }
+        change index := index + 1
+    }
+    yield false
+}
+
+craft intent_select_kind(records, requested_kind) {
+    vary selected := []
+    each record in records {
+        when size(record) != 4 {
+            yield ["ERR", "record must be [kind, key, value, source_order]"]
+        }
+        when record[0] == requested_kind {
+            change selected := push(selected, record)
+        }
+    }
+    yield ["OK", selected]
+}
+
+export craft get_stem(records) {
+    yield intent_select_kind(records, "stem")
+}
+
+export craft get_steam(records) {
+    yield intent_select_kind(records, "steam")
+}
+
+export craft get_stream(records) {
+    yield intent_select_kind(records, "stream")
+}
+
+export craft get_initiative(records) {
+    yield intent_select_kind(records, "initiative")
+}
+
+export craft decart_l(dimensions, maximum_combinations) {
+    when maximum_combinations < 1 or maximum_combinations > 65536 {
+        yield ["ERR", "L must be within 1..65536"]
+    }
+
+    vary total := 1
+    vary dimension_index := 0
+    loop while dimension_index < size(dimensions) {
+        make dimension_size := size(dimensions[dimension_index])
+        when dimension_size == 0 {
+            yield ["OK", [], 0]
+        }
+        change total := total * dimension_size
+        when total > maximum_combinations {
+            yield ["ERR", "Cartesian product exceeds L", total]
+        }
+        change dimension_index := dimension_index + 1
+    }
+
+    vary combinations := [[]]
+    change dimension_index := 0
+    loop while dimension_index < size(dimensions) {
+        vary expanded := []
+        each prefix in combinations {
+            each value in dimensions[dimension_index] {
+                change expanded := push(expanded, push(prefix, value))
+            }
+        }
+        change combinations := expanded
+        change dimension_index := dimension_index + 1
+    }
+    yield ["OK", combinations, size(combinations)]
+}
+
+craft intent_missing(required, available) {
+    vary missing := []
+    each name in required {
+        when not intent_contains(available, name) {
+            change missing := push(missing, name)
+        }
+    }
+    yield missing
+}
+
+export craft complete_all(required_operations, available_operations, required_includes, available_includes) {
+    make missing_operations := intent_missing(required_operations, available_operations)
+    make missing_includes := intent_missing(required_includes, available_includes)
+    when size(missing_operations) == 0 and size(missing_includes) == 0 {
+        yield ["COMPLETE", [], []]
+    }
+    yield ["INCOMPLETE", missing_operations, missing_includes]
+}
+
+export craft supremed_method(expected, observed) {
+    when expected == observed {
+        yield ["EXEMPLIFIED", true]
+    }
+    yield ["EXAMPLE_MISMATCH", false]
+}
+
+export craft supremed_func(value, declared_effects) {
+    when size(declared_effects) != 0 {
+        yield ["ERR", "sanctuary function must declare zero effects"]
+    }
+    yield ["SANCTUARY", value]
+}
+
+export craft intent_framework_create(scope) {
+    when scope != "total" {
+        yield ["ERR", "framework scope must be total"]
+    }
+    yield [
+        "reaper.intent-framework.v1",
+        "explicit-null",
+        64,
+        65536,
+        ["stem", "steam", "stream", "initiative"],
+        ["operations", "includes"],
+        "pure-by-default"
+    ]
+}
+
+# GET(*0 &*null): index zero + an explicit absence guard, never pointer math.
+make get_zero := intent_get([nothing, 17], 0)
+assert(get_zero == ["EXPLICIT_NULL", nothing], "zero-index null guard failed")
+make get_value := intent_get([nothing, 17], 1)
+assert(get_value == ["FOUND", 17], "bounded get failed")
+
+make records := [
+    ["stem", "root.a", "alpha", 0],
+    ["stream", "event.a", "sample", 1],
+    ["steam", "activate", "compile", 2],
+    ["initiative", "intent.a", "inspect", 3],
+    ["stem", "root.b", "beta", 4]
+]
+make stems := get_stem(records)
+make steams := get_steam(records)
+make streams := get_stream(records)
+make initiatives := get_initiative(records)
+assert(size(stems[1]) == 2, "stem channel must preserve both roots")
+assert(size(steams[1]) == 1, "steam channel must remain distinct")
+assert(size(streams[1]) == 1, "stream channel must remain distinct")
+assert(size(initiatives[1]) == 1, "initiative extraction failed")
+
+make product := decart_l([[1, 2], ["a", "b", "c"]], 6)
+assert(product[0] == "OK" and product[2] == 6, "bounded Decart L failed")
+assert(product[1][0] == [1, "a"], "Decart first tuple mismatch")
+assert(product[1][1] == [1, "b"], "Decart rightmost ordering mismatch")
+assert(decart_l([[1, 2, 3]], 2)[0] == "ERR", "Decart limit was not enforced")
+
+make completeness := complete_all(
+    ["get", "decart", "stream"],
+    ["get", "decart"],
+    ["core", "null-guard"],
+    ["core"]
+)
+assert(completeness[0] == "INCOMPLETE", "missing operation/include was hidden")
+assert(completeness[1] == ["stream"], "missing operation list mismatch")
+assert(completeness[2] == ["null-guard"], "missing include list mismatch")
+
+assert(supremed_method(["sample", 7], ["sample", 7])[0] == "EXEMPLIFIED",
+    "supremed method must verify its example")
+assert(supremed_func(7, [])[0] == "SANCTUARY",
+    "pure supremed function was rejected")
+assert(supremed_func(7, ["io"])[0] == "ERR",
+    "effectful function entered sanctuary")
+
+make framework := "total" :: intent_framework_create()
+assert(framework[0] == "reaper.intent-framework.v1",
+    "built-in-null framework descriptor mismatch")
+
+emit "SELFHOST_INTENT_FRAMEWORK_OK"
