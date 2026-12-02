@@ -59,3 +59,8 @@ aggregate `reaper_core` retains a public transitive link for compatibility,
 while `tests/test_division.c` links directly to the module. This extraction
 changes build ownership only; it does not define language semantics or claim
 feature parity for the canonical `.rpr` implementation.
+
+
+## AXIOM computational reasoning v1
+
+The Reaper-native bounded record and decision functions live in `stdlib/axiom_reasoning.rpr`. They provide covariance-aware moment propagation, typed interval evidence, finite constraint evaluation, Pareto filtering, drift-candidate screening and precision-tier decisions. They do not claim Monte-Carlo, a general nonlinear solver, live telemetry or GUI parity; see [AXIOM Computational Runtime v1](AXIOM_COMPUTATIONAL_RUNTIME_V1.md).

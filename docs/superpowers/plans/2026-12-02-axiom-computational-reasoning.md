@@ -51,9 +51,9 @@
 - Consumes: Task 1's calls `axiom_value`, `axiom_value_valid`, `axiom_add`, `axiom_scale`, `axiom_interval`, `axiom_interval_contains`, `axiom_interval_add_bound`.
 - Produces: validated ten-slot value records and eight-slot interval records.
 
-- [ ] Reject malformed records, invalid families, negative variance, mismatched units and undeclared dependence.
-- [ ] Implement covariance-aware sum moments; preserve normal shape only for explicitly independent normal inputs.
-- [ ] Implement affine scaling and deterministic-bound interval addition.
+- [x] Reject malformed records, invalid families, negative variance, mismatched units and undeclared dependence.
+- [x] Implement covariance-aware sum moments; preserve normal shape only for explicitly independent normal inputs.
+- [x] Implement affine scaling and deterministic-bound interval addition.
 
 ### Task 3: Implement decision-space functions
 
@@ -65,9 +65,9 @@
 - Consumes: Task 2 record contracts.
 - Produces: `axiom_constraints_satisfied`, `axiom_pareto_front`, `axiom_drift_check`, `axiom_precision_decision`.
 
-- [ ] Verify strict Pareto dominance with objective directions and stable source ordering.
-- [ ] Return drift candidates without claiming a statistical drift diagnosis.
-- [ ] Return explicit escalation/blocked decisions; do not silently refine or consume compute.
+- [x] Verify strict Pareto dominance with objective directions and stable source ordering.
+- [x] Return drift candidates without claiming a statistical drift diagnosis.
+- [x] Return explicit escalation/blocked decisions; do not silently refine or consume compute.
 
 ### Task 4: Document interfaces and evidence limits
 
@@ -77,7 +77,7 @@
 - Modify: `docs/README.md`
 - Modify: `docs/ARCHITECTURE.md`
 
-- [ ] Document slot layouts, invariants, units, provenance, assumptions and unsupported operations.
+- [x] Document slot layouts, invariants, units, provenance, assumptions and unsupported operations.
 - [ ] Run the example in the existing Reaper workflow.
 
 ### Task 5: Verify

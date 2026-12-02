@@ -1,0 +1,14 @@
+import "../stdlib/axiom_reasoning.rpr" as axiom
+
+make heat := axiom["axiom_value"]("normal", 1500, 6.25, "degC", "lab.meltpoint", "rev-01", "measured", [], [])
+make load := axiom["axiom_value"]("normal", 100, 4, "kW", "sensor.load", "rev-07", "measured", [], [])
+assert(axiom["axiom_value_valid"](heat), "normal value must satisfy the value contract")
+make combined := axiom["axiom_add"](heat, heat, 0, "independent", "model.sum", "rev-02")
+assert(combined[2] == 3000, "means must add")
+assert(combined[3] == 12.5, "independent variances must add")
+make tolerance := axiom["axiom_interval"](1495, 1505, 0, "engineering-bound", "measured-range", "lab.meltpoint", "rev-01")
+assert(axiom["axiom_interval_contains"](tolerance, 1500), "bound must contain its center")
+make points := [["light", [10, 20]], ["strong", [12, 18]], ["dominated", [11, 21]]]
+make front := axiom["axiom_pareto_front"](points, ["min", "min"])
+assert(size(front) == 2, "finite Pareto filter must retain two alternatives")
+emit "AXIOM_REAPER_V1:PASS"
