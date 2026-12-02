@@ -27,6 +27,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate OMEGA, Dependabot, Copilot review and branch-sync contracts
-        run: python3 .github/scripts/validate_automation_contract.py
+        run: bash .github/scripts/validate_automation_contract.sh
       - name: Compile automation validator
-        run: python3 -m py_compile .github/scripts/validate_automation_contract.py
+        run: bash -n .github/scripts/validate_automation_contract.sh
