@@ -25,7 +25,8 @@
       "A foreign language is admitted only through an explicit versioned adapter and its conformance evidence.",
       "The shared IR is an interchange contract, not a claim that all source-language semantics can be losslessly translated.",
       "Unsupported language features remain opaque or are rejected; they are never guessed or silently rewritten."
-    ]
+    ],
+    "host_contract": "vhs.language-host.v1"
   },
   "repositories": [
     {
