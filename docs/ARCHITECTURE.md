@@ -48,3 +48,14 @@ The executable Reaper module `backend/foundations.rpr` owns the canonical regist
 
 Reaper owns the language-facing contracts and validation. Pytyliki owns target-specific native mechanisms for SIMD, interrupts and DMA; privileged device access and authority issuance remain with trusted platform adapters. Existing arena, MMIO, DABI64 and host-capability implementations are reused rather than duplicated. Registry entries do not imply completed compiler bindings, physical hardware access or backend parity. See [Backend Foundations v1](REAPER_BACKEND_FOUNDATIONS_V1.md).
 
+
+
+## Native division bootstrap module
+
+The checked Euclidean-division and balanced-partition helpers are isolated in
+`modules/division/` and built as `reaper_division` (C17). The module has no
+compiler, runtime, parser or host-adapter dependency. The native bootstrap
+aggregate `reaper_core` retains a public transitive link for compatibility,
+while `tests/test_division.c` links directly to the module. This extraction
+changes build ownership only; it does not define language semantics or claim
+feature parity for the canonical `.rpr` implementation.
