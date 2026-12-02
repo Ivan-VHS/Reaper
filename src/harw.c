@@ -80,6 +80,11 @@ static int token_valid(const char *token, size_t capacity)
     return 1;
 }
 
+static int optional_token_valid(const char *token, size_t capacity)
+{
+    return token != NULL && token[0] == '\0' ? 1 : token_valid(token, capacity);
+}
+
 static int kind_valid(const char *kind)
 {
     static const char *const kinds[] = {
@@ -204,11 +209,12 @@ int reaper_harw_writer_append(ReaperHarwWriter *writer,
                   "sequence and context epoch must not move backwards");
         return 0;
     }
-    if (!kind_valid(record->kind) ||
-        !token_valid(record->channel, sizeof record->channel) ||
-        !token_valid(record->id, sizeof record->id) ||
-        !token_valid(record->parent, sizeof record->parent) ||
-        !token_valid(record->schema, sizeof record->schema)) {
+    if (!token_valid(record->kind, sizeof record->kind) ||
+        !kind_valid(record->kind) ||
+        !optional_token_valid(record->channel, sizeof record->channel) ||
+        !optional_token_valid(record->id, sizeof record->id) ||
+        !optional_token_valid(record->parent, sizeof record->parent) ||
+        !optional_token_valid(record->schema, sizeof record->schema)) {
         set_error(error, REAPER_HARW_READ_INVALID, 0u,
                   "record kind or metadata token is invalid");
         return 0;
