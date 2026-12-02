@@ -224,6 +224,7 @@ M1 is analysis/proposal-only in every mode: it does not execute foreign code, ru
 - [Systems ecosystem integration](docs/SYSTEMS_ECOSYSTEM_INTEGRATION.md)
 - [Systems-language matrix](reaper/systems_languages.json)
 - [MOST language specification](docs/MOST_LANGUAGE_SPEC.md)
+- [MOST 20×20 combinatorial matrix](docs/MOST_400_COMBINATORIAL_MATRIX.md)
 - [C migration plan](docs/C_MIGRATION.md)
 - [Examples](examples/) · [Tests](tests/) · [20-triad algebraic operator matrix](docs/ALGEBRAIC_OPERATOR_MATRIX.md) · [20-triad algebraic operator matrix](docs/ALGEBRAIC_OPERATOR_MATRIX.md)
 
