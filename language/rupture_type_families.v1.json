@@ -109,7 +109,7 @@
     {
       "name": "i512512512",
       "family": "signed-integer",
-      "status": "width-limit"
+      "status": "width-text-limit"
     },
     {
       "name": "u1024102410241024",
@@ -119,7 +119,7 @@
     {
       "name": "char16161616",
       "family": "character-storage",
-      "status": "width-limit"
+      "status": "width-text-limit"
     },
     {
       "name": "char32323232323232323232",
