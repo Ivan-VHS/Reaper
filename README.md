@@ -65,9 +65,10 @@ The 666 Code distinguishes current syntax, target capabilities and host/platform
 - Native framework-family registry with 66 Latin-named repository-engineering profiles, lookup and evidence gates; see [Framework Family 66](docs/FRAMEWORK_FAMILY_66.md).
 - NOO TAH delegates JavaScript execution to the official Node.js runtime.
 - Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
-- RForge framework collection: 20 separately importable Reaper `.rpr` modules covering ten mirrored architecture pairs. Reference-runtime smoke tests are authored but not yet verified; native AOT is not supported for these modules.
+- PLAGUE 1.0.0 repository-evolution foundation is proposed in a separate open PR; repository discovery, patch application and autonomous writes are not yet implemented.
+- RAAEF adds a proposed Reaper-native typed aesthetic-profile pipeline (HIR/MIR/LIR) and architecture/design/source evolution planner; runtime execution and general native compiler integration are pending.
 
-See [Framework Federation v1](docs/REAPER_FRAMEWORK_FEDERATION_V1.md), [Reaper source handlers v1.1](docs/FRAMEWORK_FEDERATION_HANDLERS_V1.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
+See [Framework catalogue](frameworks/README.md), [Aesthetic & Architecture Evolution](docs/AESTHETIC_EVOLUTION.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [PLAGUE](docs/PLAGUE.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
 ## Quick start
 
@@ -169,32 +170,19 @@ The Python package declares `setuptools>=68` as its build-system requirement and
 
 ### Install the Python reference runtime
 
-```sh
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# Linux/macOS: source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e .
-python -m reaper --check examples/flow.rpr
-python -m reaper examples/flow.rpr
-python -m reaper examples/frameworks/federation_handlers_smoke.rpr
-```
+    python -m venv .venv
+    python -m pip install -e .
+    python -m reaper --check examples/flow.rpr
+    python -m reaper examples/flow.rpr
 
 Open the Windows Studio with:
 
-~~~sh
-python reaper_desktop.py
-~~~
+    python reaper_desktop.py
+    python -m reaper --repl
 
 Run the reference-runtime tests:
 
-```sh
-reaper-noo-tah version
-reaper-noo-tah doctor
-reaper-noo-tah check app.mjs
-reaper-noo-tah run app.mjs
-reaper-noo-tah npm run build
-```
+    python -m unittest discover -s tests -v
 
 ## Architecture and status
 
@@ -205,9 +193,6 @@ The .rpr reference runtime, partial native C17 work, developer tools and externa
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 - [Kora standard-library helpers](docs/KORA.md)
 - [Documentation index](docs/README.md)
-- [Shared ecosystem standards](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/SHARED_STANDARDS.md)
-- [Project Evolution Ladder](docs/PROJECT_LADDER.md) · [Machine-readable rung](.github/project-ladder.v1.json)
-
-A catalogue entry, policy contract or roadmap item is not proof of a completed native implementation. The reference runtime, partial C17 path, developer tools and external runtime adapters are tracked separately.
+- [Shared ecosystem standards](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Apache-2.0](LICENSE)

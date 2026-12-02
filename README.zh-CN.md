@@ -20,39 +20,28 @@
 - 为 111–130 号操作提供版本化的原生系统运行时契约、边界校验器，以及用于特权操作的适配器接口。
 - NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时。
 - Jora 项目脚手架和能力组合；目录中的应用包仍是规范，不是可安装的编辑器。
-- RForge 框架集合：20 个可独立导入的 Reaper `.rpr` 模块，组成十组镜像架构。参考运行时 smoke 测试已编写但尚未验证；当前 native AOT 尚不支持这些模块。
+- RAAEF 是一个独立开发分支，提供类型化美学配置文件、HIR/MIR/LIR 及架构、设计和源码演进规划；运行时验证与通用 native backend 集成仍待完成。
+- [统一框架目录](frameworks/README.md)列出已发现的框架家族及其 PR 状态；未合并的 PR 不视为 main 的功能。
 
-文档：[框架模块](docs/FRAMEWORKS_V1.md) · [ДОМ Foundation](docs/DOM_FOUNDATION_IMPLEMENTATION.md) · [框架组合目录](docs/FRAMEWORK_PORTFOLIO_EXPANSION.md) · [功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Jora 工厂](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md)。
+文档：[美学与架构演进](docs/AESTHETIC_EVOLUTION.md) · [框架目录](frameworks/README.md) · [功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Jora 工厂](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md)。
 
 ## 快速开始
 
 **环境要求：**Python 3.10+、Git。Studio 需要 Tkinter。仅构建部分 native 路径时才需要 CMake 3.16+ 和 C17 编译器。NOO TAH 可选 Node.js。
 
-~~~sh
-git clone https://github.com/Ivan-VHS/Reaper.git
-cd Reaper
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# Linux/macOS: source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e .
-python -m reaper --check examples/flow.rpr
-python -m reaper examples/flow.rpr
-python -m reaper examples/frameworks_smoke.rpr
-python -m reaper examples/dom_foundation_smoke.rpr
-```
+    python -m venv .venv
+    python -m pip install -e .
+    python -m reaper --check examples/flow.rpr
+    python -m reaper examples/flow.rpr
 
 启动 Windows Studio：
 
-~~~sh
-python reaper_desktop.py
-~~~
+    python reaper_desktop.py
+    python -m reaper --repl
 
 运行测试：
 
-~~~sh
-python -m unittest discover -s tests -v
-~~~
+    python -m unittest discover -s tests -v
 
 ## 文档 Revival 更新
 
@@ -67,7 +56,6 @@ python -m unittest discover -s tests -v
 - [实现路线图](docs/IMPLEMENTATION_ROADMAP.md)
 - [Kora 标准库助手](docs/KORA.md)
 - [文档索引](docs/README.md)
-- [生态共享标准](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/SHARED_STANDARDS.md)
-- [项目演进阶梯](docs/PROJECT_LADDER.md) · [当前等级记录](.github/project-ladder.v1.json)
+- [生态共享标准](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
 
 [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [Apache-2.0 许可证](LICENSE)

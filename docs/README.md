@@ -35,7 +35,10 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
 - [Framework Core v1](FRAMEWORK_CORE_V1.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
-- [Framework Family 66](FRAMEWORK_FAMILY_66.md) — 66 specialized native repository-engineering profiles and evidence-gated assessment API.
+- [Framework catalogue](../frameworks/catalog.v1.json) — central index of known Reaper framework families, source entry points, PR states and dependencies.
+- [Aesthetic & Architecture Evolution](AESTHETIC_EVOLUTION.md) — typed aesthetic profiles, domain HIR/MIR/LIR and controlled evolution.
+- [PLAGUE — Repository Evolution Framework](PLAGUE.md)
+- [PLAGUE v1 bounded evolution policy](PLAGUE_FOUNDATION_V1.md)
 - [Studio and IDE](REAPER_IDE.md)
 - [Mora archive contracts](MORA_ARCHIVE_CONTRACTS.md) — executable `.rpr` validators, record layouts, provenance rules and offline regression fixture.
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.

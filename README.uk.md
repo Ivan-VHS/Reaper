@@ -20,39 +20,28 @@
 - Версійовані нативні контракти системного runtime для операцій 111–130 із перевірками меж і адаптерами для привілейованих ефектів.
 - NOO TAH делегує виконання JavaScript офіційному Node.js.
 - Генерація каркасів Jora та композиція можливостей; пакети каталогу поки є специфікаціями, а не встановлюваними редакторами.
-- RForge: 20 окремих імпортованих модулів Reaper `.rpr` у десяти дзеркальних парах. Smoke-тести еталонного середовища підготовлені, але ще не підтверджені запуском; поточний native AOT ці модулі не підтримує.
+- RAAEF — окрема гілка розробки типізованих естетичних профілів, HIR/MIR/LIR і планування еволюції архітектури, дизайну та коду; виконання й інтеграція із загальним native backend ще потребують перевірки.
+- Єдиний [каталог фреймворків](frameworks/README.md) показує відомі сімейства та статус їхніх PR; відкриті PR не вважаються частиною main.
 
-Документи: [Фреймворки](docs/FRAMEWORKS_V1.md) · [ДОМ Foundation](docs/DOM_FOUNDATION_IMPLEMENTATION.md) · [Портфель фреймворків](docs/FRAMEWORK_PORTFOLIO_EXPANSION.md) · [Можливості](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
+Документи: [Естетика та еволюція архітектури](docs/AESTHETIC_EVOLUTION.md) · [Каталог фреймворків](frameworks/README.md) · [Можливості](docs/FEATURES.md) · [Архітектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 ## Швидкий старт
 
 **Вимоги:** Python 3.10+, Git. Для Studio потрібен Tkinter. CMake 3.16+ і компілятор C17 потрібні лише для часткової native-гілки. Node.js для NOO TAH необов’язковий.
 
-~~~sh
-git clone https://github.com/Ivan-VHS/Reaper.git
-cd Reaper
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# Linux/macOS: source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e .
-python -m reaper --check examples/flow.rpr
-python -m reaper examples/flow.rpr
-python -m reaper examples/frameworks_smoke.rpr
-python -m reaper examples/dom_foundation_smoke.rpr
-```
+    python -m venv .venv
+    python -m pip install -e .
+    python -m reaper --check examples/flow.rpr
+    python -m reaper examples/flow.rpr
 
 Запуск Windows Studio:
 
-~~~sh
-python reaper_desktop.py
-~~~
+    python reaper_desktop.py
+    python -m reaper --repl
 
 Тестування:
 
-~~~sh
-python -m unittest discover -s tests -v
-~~~
+    python -m unittest discover -s tests -v
 
 ## Оновлення документації Revival
 
@@ -67,7 +56,6 @@ python -m unittest discover -s tests -v
 - [План реалізації](docs/IMPLEMENTATION_ROADMAP.md)
 - [Бібліотека Kora](docs/KORA.md)
 - [Індекс документації](docs/README.md)
-- [Спільні стандарти екосистеми](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/SHARED_STANDARDS.md)
-- [Сходи еволюції проєкту](docs/PROJECT_LADDER.md) · [Поточний рівень](.github/project-ladder.v1.json)
+- [Спільні стандарти екосистеми](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
 
 [Внесок у проєкт](CONTRIBUTING.md) · [Безпека](SECURITY.md) · [Apache-2.0](LICENSE)

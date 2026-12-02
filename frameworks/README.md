@@ -1,92 +1,50 @@
-# Reaper framework portfolio
+# Reaper framework registry
 
-This folder is the fast entry point for the Reaper-native framework collection.
-The canonical, machine-readable inventory is
-[portfolio.v1.json](portfolio.v1.json); its schema is
-[framework-portfolio.v1.schema.json](../schemas/framework-portfolio.v1.schema.json).
-The portfolio is deliberately broader than this folder: it also indexes ДОМ,
-the Framework Federation contracts, the 14 language/runtime subsystems and
-adjacent Reaper integration surfaces.
+This directory is the discovery point for the framework families currently identified in the Reaper repository and its active implementation PRs.
 
-## Standalone Reaper modules
+- [Machine-readable catalogue](catalog.v1.json)
+- [Catalogue JSON Schema](catalog.v1.schema.json)
+- [RAAEF: typed aesthetic profiles and evolution](aesthetic/README.md)
 
-All eighteen modules below are ordinary .rpr source modules using Reaper's
-existing parser, module loader and reference runtime. They do not create a
-second language or silently acquire host permissions.
+## Registry inventory
 
-| Framework | Main responsibility | Public API examples |
+**Important:** an open PR is not part of `main`. A draft PR is not merge-ready. The catalogue records source branch, base branch, dependency and implementation boundary so the families can be integrated without pretending that proposed code has shipped.
+
+| Family | Purpose | Current review state |
 |---|---|---|
-| GalHero | deterministic dependency planning | validate, topological_order, transitive_dependencies |
-| Call-and-Back | synchronous callback/event dispatch | subscribe, dispatch, call_chain |
-| Stacked Options | layered configuration | put, merge, resolve, validate |
-| PerenosiMOST | exact Russian MOST alias mapping | canonical, support, normalize_words |
-| MOST | facade over the existing alias profile | classify, runtime_aliases, reserved_aliases |
-| Blau | immutable versioned snapshots | empty, read, write, compare_and_set, diff |
-| Shashio | finite-state transitions and atomic event batches | validate, transition, run, apply_atomic |
-| Showel Fleppery CODE | validated in-memory source transforms | add_step, render, run |
-| Vorke | application manifests and declarative launch phases | validate_manifest, phase_plan, shutdown_plan |
-| Jellymeat | schema-first record validation and projection | validate_schema, validate_record, project |
-| LejjyFish | bounded ordered streams and backpressure | stream_valid, append, take_batch, fanout |
-| Lejjy | explicit service bindings and lifetime scopes | bind, resolve, resolve_many, validate_dependencies |
-| Oplos | transport-neutral routes and message envelopes | validate_routes, resolve_route, validate_envelope_pair |
-| Holmosaptimu | local metric contracts and summaries | validate_samples, summarize, health_grade |
-| Sentan | deny-by-default policy evaluation | validate_rules, evaluate, explain, least_privilege |
-| Cellene | component manifests and ABI compatibility | validate_manifests, host_compatible, validate_composition |
-| Kolir | declarative UI-tree and accessibility structure | validate_tree, focus_order, viewport_admit |
-| SOMO | deterministic scenarios and replay comparisons | validate_scenario, evaluate, replay_equal, release_gate |
+| [RAAEF](aesthetic/README.md) | Typed aesthetic profiles, HIR/MIR/LIR, architecture/design/source evolution planning | [#364 — draft, stacked on #358](https://github.com/Ivan-VHS/Reaper/pull/364) |
+| AESTHETICA | Evidence-based aesthetic evaluation on independent beauty and ugliness axes | [#360 — open](https://github.com/Ivan-VHS/Reaper/pull/360) |
+| Repository Engineering 66 | Native registry of 66 repository-engineering profiles with evidence gates | [#363 — open](https://github.com/Ivan-VHS/Reaper/pull/363) |
+| Foundational Five | Scaffold, Platform, Environment, Infrastructure and Architecture contracts | [#362 — open](https://github.com/Ivan-VHS/Reaper/pull/362) |
+| Eight Reaper Modules | GalHero, Call-and-Back, Stacked Options, PerenosiMOST/MOST, Blau, Shashio and Showel Fleppery CODE | [#336 — open](https://github.com/Ivan-VHS/Reaper/pull/336) |
+| Native Framework Core | C17 manifests, ABI/dependency checks, capability grants and lifecycle rollback | [#335 — open](https://github.com/Ivan-VHS/Reaper/pull/335) |
+| Framework Federation 20 | Twenty namespaced framework contracts with a bounded C ABI registry | [#333 — open](https://github.com/Ivan-VHS/Reaper/pull/333) |
+| Federation 120 Handlers | Reaper reference-runtime handlers on top of the 20-namespace registry | [#356 — draft, depends on #333](https://github.com/Ivan-VHS/Reaper/pull/356) |
+| PLAGUE | Repository evolution policy, bounded proposal assessment and review selection | [#358 — draft](https://github.com/Ivan-VHS/Reaper/pull/358) |
+| RForge Specification | Multi-product family and archetype contracts | [#354 — draft](https://github.com/Ivan-VHS/Reaper/pull/354) |
+| RForge Reaper Modules | Twenty Reaper reference-runtime framework archetypes | [#357 — draft, depends on #354](https://github.com/Ivan-VHS/Reaper/pull/357) |
+| Rivet | Framework/multitool capability composition planner | [#355 — draft](https://github.com/Ivan-VHS/Reaper/pull/355) |
+| ДОМ Runtime Foundation | Canonical application/system runtime architecture | [#350 — draft](https://github.com/Ivan-VHS/Reaper/pull/350) |
+| ДОМ Native Foundation Slice | Initial Reaper source implementation on top of the framework modules | [#353 — draft, depends on #336](https://github.com/Ivan-VHS/Reaper/pull/353) |
 
-## Run the smoke programs
+The inventory contains **14 registered family lines**. The 66-profile registry and 20-namespace federation each contain many individual entries; they are not counted as 66 or 20 separate repository PRs.
 
-From the repository root, browse the unified catalogue without opening source files:
+## Integration order
 
-    python -m reaper --frameworks
-    python -m reaper --framework-info Vorke
-    python -m reaper --framework-search federation
-    python -m reaper --framework-info Plague
-    python -m reaper --framework-search rforge
+1. Review the framework core and Reaper module foundations for stable ABI and source conventions.
+2. Resolve framework federation and its dependent handler PR.
+3. Resolve PLAGUE foundation before the stacked RAAEF PR; then retarget RAAEF to `main` after the base is integrated.
+4. Resolve the RForge specification before its implementation modules.
+5. Resolve the eight-module foundation before the ДОМ native slice.
+6. Keep AESTHETICA as a complementary evaluator. RAAEF's typed visual profile compiler should consume its explainable evaluation outputs through a versioned adapter rather than duplicate its scoring engine.
 
-Run the source-level smoke programs:
+The registry is an integration map, not a bulk merge instruction. Each PR still requires its declared tests, CI, review and dependency reconciliation.
 
-    python -m reaper examples/frameworks_smoke.rpr
-    python -m reaper examples/frameworks_portfolio_smoke.rpr
-    python -m unittest tests.test_frameworks -v
-    python -m unittest tests.test_frameworks_portfolio -v
+## Safety and maturity rules
 
-The smoke programs execute Reaper source through the current reference runtime.
-The tests do not assert native C17 or native AOT parity.
-
-## Other framework collections and integration surfaces
-
-The machine-readable portfolio also indexes:
-- ДОМ's canonical runtime foundation and its eight initial subsystem slices;
-- twenty Framework Federation namespaces, with registry contracts and a
-  separate stacked Reaper-handler proposal;
-- fourteen language/compiler/runtime subsystems;
-- Native Framework Core, RForge, Rivet, PLAGUE and Aesthetica;
-- Kora, the eighteen internal products, the Native Capability Suite, System
-  Runtime ABI, DABI64, Jora, self-hosting, MOST/QCS and NEXUS/OCTA.
-
-Each entry records its source path or PR/branch and current maturity. The 20 RForge archetypes are searchable as a separate adjacent collection and remain outside the 60-entry core count. Open or draft PRs are not presented as merged features.
-
-## Runtime and safety boundaries
-
-- Framework calls operate on explicit caller-owned values unless an explicit
-  adapter is supplied.
-- No module in this collection grants filesystem, process, network, FFI,
-  hardware or kernel authority.
-- Vorke creates a plan; Establish and JLOM remain ДОМ lifecycle authorities.
-- Jellymeat validates records; durable storage and transactions remain explicit
-  adapters.
-- LejjyFish models bounded stream state; it is not a live message bus.
-- Lejjy resolves declared providers; it does not construct or execute them.
-- Oplos validates transport contracts; it does not open sockets or send requests.
-- Holmosaptimu summarizes supplied values; it does not collect or export telemetry.
-- Sentan returns policy decisions; the trusted host performs enforcement.
-- Cellene validates metadata; Native Framework Core owns trusted native
-  registration and activation.
-- Kolir validates declarative UI structure; Studio and platform hosts render it.
-- SOMO evaluates supplied results; it does not launch subprocesses or devices.
-
-Every module is an initial reference-runtime implementation slice. Native
-bindings, persistent services, concurrency, platform integration and the
-50,000-qualified-LOC goals are separate evidence gates.
+- A catalogue entry proves discoverability only, not implementation maturity.
+- No framework gains host or repository authority from its manifest.
+- Source mutation must be separately granted, path-scoped, revision-pinned and audited.
+- Apply operations require an isolated allowlisted runner, measured limits and tested rollback.
+- Merge, release, deployment, secret access and untrusted command execution remain separate capabilities.
+- Conflicting framework responsibilities must be resolved through explicit ownership and versioned contracts, not by creating duplicate runtimes, schedulers or registries.
