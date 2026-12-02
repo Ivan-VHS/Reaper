@@ -12,11 +12,15 @@
 
 | Slice | Current state | Evidence / next gate |
 |---|---|---|
-| C17 build and native lexer | implemented on parent branch | CMake target and lexer tests |
-| MOST lexical vocabulary | implemented on parent branch | keyword/operator lexer tests; grammar is not implied |
-| Semantic IR data model | implemented in this branch | `include/reaper/ir.h` |
-| IR structural verifier | implemented in this branch | `src/ir.c`, `tests/test_ir.c` |
-| Expression parser and AST core | implemented (initial slice) | `include/reaper/parser.h`, `src/parser.c`, `tests/test_parser.c`; Pratt expressions, calls, flow operators and source line/column; declarations and full module grammar remain planned |
+| C17 build and native lexer | implemented | `src/lexer.c`, `tests/test_lexer.c` |
+| MOST lexical vocabulary | implemented | keyword/operator lexer tests; grammar is not implied |
+| Semantic IR data model | implemented | `include/reaper/ir.h` |
+| IR structural verifier | implemented | `src/ir.c`, `tests/test_ir.c` |
+| Bounded fixed-point optimizer driver | implemented | `reaper_ir_optimize_fixed_point`; verified pass loop, 64-iteration ceiling, convergence report and idempotence tests |\n| Native C17 evolution evidence gate | implemented | `src/evolution.c`, `include/reaper/evolution.h`, `tests/test_evolution.c`; fail-closed acceptance gates and human approval requirement |
+| OmniCore M1 language ingestion | implemented in Python reference package | `reaper/language_evolution.py`, `tests/test_language_evolution.py`, `docs/OMNICORE_LANGUAGE_EVOLUTION.md`; bounded source/grammar/manifest/trace ingestion, Python AST + optional Tree-sitter + structural fallback, UAST/OpaqueNode recovery, evidence extraction, deterministic proposal IDs and local evolution memory; proposal-only, not native C17 |\n| Checked i64 constant-folding pass | implemented | `src/optimizer.c`, `include/reaper/optimizer.h`, `tests/test_optimizer.c`; rejects signed overflow and verifies input/output IR |
+| Pratt expression parser | implemented | `src/parser.c`, `include/reaper/ast.h` |
+| Flat owned AST with source locations | implemented | `ReaperAstNode`; parser acceptance tests |
+| Declaration/block grammar | planned | function/module/record declarations, blocks and recovery |
 | Name resolution and static type checker | planned | symbol tables, inference, ADT/exhaustiveness tests |
 | Ownership, borrow and region analysis | specified | CFG-based move/borrow checking and negative tests |
 | Effect/capability checking | specified | explicit effect rows and denied-capability tests |

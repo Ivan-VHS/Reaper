@@ -12,7 +12,7 @@ from .decomposition import (
 )
 from .errors import ExecutionLimitError, LexError, ParseError, ReaperError, ReaperRuntimeError
 from .evolution import EvolutionEngine, EvolutionReport
-from .atlas import ARCHITECTURES, LANGUAGES, format_atlas, search_atlas
+from .language_evolution import AbsorptionReport, EvolutionProposal, OmniCoreEngine, UASTNode
 from .runtime import Interpreter, run
 from .ir import CanonicalIR, IRVerificationError, lower as lower_to_ir
 from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
@@ -25,10 +25,8 @@ from .token_catalog import TOKEN_CATALOG_SIZE, token_catalog, token_info, token_
 
 __version__ = "0.1.0"
 __all__ = [
-    "DivisionResult", "ExecutionLimitError", "EvolutionEngine", "EvolutionReport",
-    "accumulate", "aggregate", "amplify", "cartesianize", "combine", "compute",
-    "compound", "convolve", "couple", "cross_multiply", "expand", "exponentiate",
-    "factor", "fuse", "multiply", "pair", "product", "scale",
+    "AbsorptionReport", "DivisionResult", "ExecutionLimitError", "EvolutionEngine", "EvolutionReport",
+    "EvolutionProposal", "OmniCoreEngine", "UASTNode",
     "compose", "concat", "concat_text", "merge_mappings", "pipe",
     "Interpreter", "LexError", "ParseError", "ReaperError", "ReaperRuntimeError",
     "GLYPHS", "GlyphSpec", "MemoryArena", "MemoryBuffer", "MemoryFrame", "MemoryPool", "MemoryView",
