@@ -12,7 +12,62 @@ if(MSVC)
 endif()
 add_subdirectory(modules/division)
 
-add_library(reaper_core STATIC src/lexer.c src/ir.c src/parser.c src/ast_json.c src/optimizer.c src/lower.c src/evolution.c src/token_catalog.c src/capability_suite.c src/hardware.c src/command_palette.c src/lineage.c src/architecture.c src/snapshot_audit.c src/system_features.c src/godra.c src/music_genre.c src/locale_tag.c src/linguistic_system.c)
+function(reaper_add_source_module target)
+    add_library(${target} OBJECT ${ARGN})
+    target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+endfunction()
+
+reaper_add_source_module(reaper_frontend_objects
+    src/lexer.c
+    src/parser.c
+    src/token_catalog.c
+    src/ast_json.c
+)
+
+reaper_add_source_module(reaper_ir_objects
+    src/ir.c
+    src/optimizer.c
+    src/lower.c
+)
+
+reaper_add_source_module(reaper_language_services_objects
+    src/godra.c
+    src/music_genre.c
+    src/locale_tag.c
+    src/linguistic_system.c
+)
+
+reaper_add_source_module(reaper_system_contract_objects
+    src/capability_suite.c
+    src/hardware.c
+    src/system_features.c
+)
+
+reaper_add_source_module(reaper_architecture_services_objects
+    src/evolution.c
+    src/command_palette.c
+    src/lineage.c
+    src/architecture.c
+    src/snapshot_audit.c
+)
+
+# Keep the historical public target while compiling each responsibility group
+# as an independent CMake object target. This preserves link semantics during
+# the first decomposition increment; static-library extraction follows symbol
+# dependency verification.
+add_library(reaper_core STATIC
+    $<TARGET_OBJECTS:reaper_frontend_objects>
+    $<TARGET_OBJECTS:reaper_ir_objects>
+    $<TARGET_OBJECTS:reaper_language_services_objects>
+    $<TARGET_OBJECTS:reaper_system_contract_objects>
+    $<TARGET_OBJECTS:reaper_architecture_services_objects>
+)
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_core PUBLIC reaper_division)
 if(UNIX)
@@ -71,11 +126,7 @@ if(MSVC)
 else()
  target_compile_options(reaper_ffi_shared PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
-if(MSVC)
- target_compile_options(reaper_core PRIVATE /W4)
-else()
- target_compile_options(reaper_core PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
+# Warnings are applied to the object modules where compilation occurs.
 add_executable(reaper-c src/main.c)
 target_link_libraries(reaper-c PRIVATE reaper_core)
 add_executable(reaper-godra src/godra_cli.c)
