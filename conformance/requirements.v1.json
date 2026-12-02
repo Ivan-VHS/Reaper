@@ -240,6 +240,32 @@
       ],
       "status": "partial",
       "limitation": "Only manifest cases explicitly marked native-supported are compiled and run. Unsupported features remain outside the native subset and do not constitute negative compile tests."
+    },
+    {
+      "id": "RPR-BACKEND-001",
+      "title": "Backend foundation registry, ownership and dependency graph",
+      "spec": {
+        "file": "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
+        "section": "## 4. Canonical subsystem records"
+      },
+      "implementation": [
+        "backend/foundations.rpr",
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
+        "conformance/manifest.v1.json"
+      ],
+      "positive_cases": [
+        "backend-foundations-registry"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The Reaper-authored registry and dependency validator are implemented; source-level subsystem bindings, native backend parity and Pytyliki/platform mechanisms remain separate workstreams."
     }
   ]
 }
