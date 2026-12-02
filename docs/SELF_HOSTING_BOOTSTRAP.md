@@ -16,34 +16,22 @@ The bootstrap tests execute Reaper source and check its internal assertions. Thi
 
 **selfhost/parser.rpr** implements a Pratt parser in Reaper source. It consumes the same token-array shape emitted by the bootstrap lexer and builds compact array-form expression nodes. Implemented forms are literals, names, unary expressions, grouping, list literals, function calls, indexing and infix operators. The precedence table matches the reference parser, including the **::** operator and right-associative exponentiation.
 
-The bootstrap assertions cover arithmetic precedence, exponentiation associativity, source-located unary nodes, flow composition, nested call/list/index expressions, missing delimiters and trailing-token errors.
+The bootstrap assertions cover arithmetic precedence, exponentiation associativity, source-located unary nodes, flow composition, nested call/list/index expressions, missing delimiters and trailing-token errors. The reference-runtime test suite executes `selfhost/lexer.rpr`, `selfhost/parser.rpr`, and `selfhost/scalar_stack.rpr`; the same tests are registered with CTest when the reference-runtime test host is available. The tests exercise Reaper source; the host is orchestration, not the implementation of these algorithms.
 
-This is deliberately **not** a complete parser replacement: declarations, function definitions, control-flow statements, block grammar and parity with the reference AST are not yet implemented. The parser output is a stage-local representation, not the canonical AST contract. The reference frontend remains the compatibility oracle.
+This is deliberately **not** a complete parser replacement: declarations, function definitions, control-flow statements, block grammar and parity with the reference AST are not yet implemented. The parser output is a stage-local representation, not the canonical AST contract. The reference parser remains the compatibility frontend.
 
-### Reaper-written compiler foundations
+### Reaper-native scalar medium and stack synthesis
 
-The following executable Reaper source modules extend the bootstrap beyond tokenization and expression parsing:
+`selfhost/scalar_stack.rpr` is an executable Reaper module for two bounded algorithms:
 
-| Source | Implemented contract | Explicit boundary |
-|---|---|---|
-| selfhost/source_map.rpr | Code-point-based line starts, offset lookup, half-open spans, containment and span merging | Offsets are not UTF-8 byte offsets; backend conversion and full Unicode normalization remain separate |
-| selfhost/diagnostics.rpr | Versioned diagnostic records, stable RPR- codes, severities and source-located notes | Host rendering, localization and fix-it application are not implemented here |
-| selfhost/module_graph.rpr | Bounded local manifest validation and deterministic topological ordering; unknown, duplicate and cyclic dependencies are rejected | No file discovery, package registry, semantic-version solver or network access |
-| selfhost/semantic.rpr | Conservative expression type analysis for literals, names, lists, unary and binary operators; errors use stable RPR-T codes | Calls/indexes and host values remain Any; declaration checking, full scope resolution and complete type inference are not implemented |
-| selfhost/effects.rpr | Validates function effect declarations, required capabilities, caller-to-callee effect compatibility and manifest grants | Validation does not grant permissions or execute host operations; OS broker integration remains separate |
-| selfhost/ir.rpr | Expression-subset lowering into canonical IR v1 and a verifier for register definitions, operand reads and block termination | One entry block only; complete typed AST lowering, CFG, effects, ownership and serialized IR remain pending |
-| selfhost/bytecode.rpr | Expression-subset lowering into stack bytecode v1 and a verifier that simulates stack depth and validates termination | Structural verifier only; bytecode serialization, VM execution, type verification and native parity remain pending |
-| selfhost/optimizer.rpr | Conservative constant folding for boolean logic and string concatenation; unsupported numeric operations remain untouched | No numeric folding, code motion, dead-code removal or CFG optimization until typed semantics are available |
+- scalar-field relaxation on a cyclic one-dimensional topology, with Q16 interpolation, per-cell completed-half-life decay, scalar-gradient measurement and checked flux aggregation;
+- deterministic stack planning over module/ABI descriptors, dependency edges, local-only/deprecation policy, memory/compute budgets, common-runtime deduplication and stable topological ordering.
 
-IR registers are function-local non-negative integer identifiers. The current IR slice rejects duplicate definitions, undefined reads, malformed operands, unknown instructions and unterminated blocks. Bytecode verification rejects stack underflow, bad argument indices and instructions after RETURN. The optimizer folds only literal boolean operations and string concatenation; numeric text is not parsed or guessed. Unsupported AST forms fail with explicit RPR-E diagnostic identifiers rather than being silently discarded.
+The module validates positional record layouts at its boundary. It does not use the proposed `contract`, `comptime`, `budget` or `arena_slot` syntax because those constructs are not yet part of the implemented frontend. The array layouts are explicitly versioned in the feature documentation and tested through the Reaper reference runtime.
 
-These modules are intentionally small executable building blocks. They are not yet wired through a source-level import system, and their independent assertions do not substitute for a full end-to-end compile test. The semantic analyzer deliberately keeps unresolved calls and host-defined values as Any; the effect checker validates declarations but never grants filesystem, process, network, MMIO, IRQ or DMA authority.
+The criticality gate consumes runtime counters (`spawned_tasks / accepted_tasks`) in Q16. It rejects supercritical reproduction, a full queue, or active workers above the declared slot count. A near-critical balanced window is a policy threshold, not a claim that queue stability follows from a static module descriptor.
 
-### Stage 1b: statement and block parser (partial)
-
-`selfhost/program_parser.rpr` now adds a Reaper-written top-level parser for declarations, mutable assignments, emit/yield statements, function definitions and parameter lists, conditional branches, iteration, while loops, import/export forms, blocks and expression statements. It builds tagged array nodes with source locations and has bootstrap assertions for representative valid programs and malformed declarations.
-
-This is still a stage-local AST, not the canonical Python `Node` contract. It does not provide semantic/name resolution, evaluation, module loading or execution. The Python implementation remains the compatibility oracle; the new parser is only an additional bootstrap slice.
+The stack synthesizer produces a deterministic integration plan; it does not merge source files into one unreviewable binary, download dependencies, rewrite code, or mutate repositories. Estimated memory savings count only declared shared-runtime allocations deduplicated under an identical key and ABI. They are not measured executable-size or latency improvements. The native AOT backend does not yet compile this full module.
 
 ## Bootstrap stages
 

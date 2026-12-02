@@ -6,7 +6,7 @@
 | Lexer | deterministic tokens and source spans |
 | Python parser/runtime | reference semantics, scopes, values, quotas |
 | Native C17 | token stream, expression AST, checked IR, limited lowering |
-| System runtime | versioned operation registry, effect/adapter preflight, bounded validators | partial; no privileged operation dispatcher |
+| Reaper self-hosted modules | scalar-field relaxation and deterministic stack-plan synthesis on the reference runtime |
 | MOST | exact keyword canonicalization before the same parser |
 | QCS | independent hardware-domain syntax validation |
 | MAZA live foundations | explicit local .rpr namespaces, bounded fingerprint refresh, last-known-good retention and foreground supervision | Python reference runtime and VM; native C17 AOT unsupported |
@@ -14,7 +14,7 @@
 | Native architecture registry | 66 stable concepts, nine layers, bounded dependency-graph validation and deterministic ordering |
 | Tests | syntax, semantics, bounds, negative cases and integrations |
 
-Reaper source → tokens → AST → bounded reference runtime → explicit output. MAZA keeps local Reaper foundations live inside the reference runtime and VM. The C17 track is separate until full language conformance and currently rejects MAZA. Studio is Windows-only.
+Reaper source → tokens → AST → bounded reference runtime → explicit output. The scalar-medium/stack-synthesis slice is executable Reaper reference-runtime code; the partial C17 AOT backend does not yet compile its list/loop module surface. Stack planning emits a contract-checked DAG order, not a monolithic source rewrite. The C17 track is separate until full language conformance. Studio is Windows-only.
 
 ## Integrated product layer
 
