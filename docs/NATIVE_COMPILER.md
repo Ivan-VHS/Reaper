@@ -81,22 +81,6 @@ ctest --test-dir build --output-on-failure
 
 The test suite includes program AST parsing, HIR checks, MIR CFG verification, LIR register/slot verification, deterministic assembly, whole-program DABI64 execution and ELF object finalization.
 
-## Current limits and next stages
+The next compiler milestones are typed collection lowering, explicit runtime-call contracts, ownership and deterministic drop, a versioned canonical native IR, and a direct object/ELF backend. Each remains separate from this first AOT slice until its conformance tests pass.
 
-| Area | Current state |
-|---|---|
-| Program parser | structural AST for declarations, functions, blocks, expressions and control flow |
-| HIR | lexical resolution, scopes, mutability, arity and basic inferred types |
-| MIR | function bodies, locals, calls, :: and branch/loop CFG |
-| LIR | virtual registers, local slots, parameter maps and verified blocks |
-| System V codegen | checked i64 expressions |
-| DuckOS DABI64 codegen | scalar program subset: i64 functions/locals/calls, when, while and :: |
-| each, collections, indexing and emit | represented by frontend/IR; not yet executable in the target backend |
-| ELF object | host assembler plus checked DuckOS ELF metadata finalization |
-| DuckOS linker, loader and process runtime | not implemented |
-| Kernel, syscalls, scheduler, memory manager and I/O services | not implemented |
-| Self-hosting compiler | not implemented |
-
-Next implementation stages are a runtime for i64 and general tagged values, strings and collections, iteration and I/O; explicit ownership/lifetime lowering; target relocations and a static linker; loader/startup integration; then kernel services and a clean-room self-hosting bootstrap.
-
-Python remains the compatibility oracle until differential tests establish equivalent language semantics. The DuckOS DABI64 validator is a host-buildable ABI reference, not evidence of a bootable OS.
+The DuckOS system-target profile in [DUCKOS_TARGET.md](DUCKOS_TARGET.md) maps this compiler's current limits to the actual .rpr constructs used by DuckOS. In particular, the current native path cannot compile those collection, iteration, import and pipeline contracts, and it is not freestanding. A DuckOS kernel target must not be promoted until the profile's native lowering, startup, ABI, object/linker and emulator gates have passing evidence.

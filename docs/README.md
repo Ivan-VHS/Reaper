@@ -58,6 +58,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for tests and review expectations and 
 | [SEMANTIC_IR.md](SEMANTIC_IR.md) | versioned semantic graph IR, source spans, lowering, type contracts and diagnostics |
 | [NATIVE_COMPILER.md](NATIVE_COMPILER.md) | checked scalar AOT compilation to C17 and the host toolchain |
 | [HARDWARE_LANGUAGE.md](HARDWARE_LANGUAGE.md) | systems-language architecture, MMIO contract, Studio hardware workbench and migration gates |
+| [DUCKOS_TARGET.md](DUCKOS_TARGET.md) | evidence-based freestanding DuckOS target profile, native compiler blockers and promotion gates |
 | [NATIVE_COMPILER.md](NATIVE_COMPILER.md) | statically checked scalar AOT compilation to C17 and the host toolchain |
 | [ENGINEERING.md](ENGINEERING.md) | quality, effect and release gates |
 | [DIVISION_ENGINE.md](DIVISION_ENGINE.md) | checked division and workload allocation |
