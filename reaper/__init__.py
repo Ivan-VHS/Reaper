@@ -31,7 +31,7 @@ from .thesis import ThesisLedger, ThesisLedgerError
 from .clife import Snapshot as ClifeSnapshot, RuntimeState as ClifeRuntimeState, FaultEvent as ClifeFaultEvent, FaultType as ClifeFaultType, AwakeningBranch as ClifeAwakeningBranch, branch_awakening as clife_branch_awakening, handle_fault as clife_handle_fault
 from .embedded import EmbeddedError, McuProfile, RegisterBank, build_project as build_embedded_project, init_project as init_embedded_project
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "DivisionResult", "ExecutionLimitError", "EvolutionEngine", "EvolutionReport",
     "CLifeError", "CheckpointReport", "CheckpointVerification", "ReflashPlan",

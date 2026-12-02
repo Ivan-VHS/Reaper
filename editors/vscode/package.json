@@ -1,8 +1,8 @@
 {
   "name": "reaper-most-language",
   "displayName": "REAPER / MOST Language Support",
-  "description": "Syntax highlighting and editor configuration for MOST source files.",
-  "version": "0.1.0",
+  "description": "Syntax highlighting and editor configuration for the Reaper 0.2 / МОСТ language.",
+  "version": "0.2.0",
   "publisher": "reaper-project",
   "engines": {
     "vscode": "^1.80.0"
@@ -30,13 +30,6 @@
         "language": "most",
         "scopeName": "source.most",
         "path": "./syntaxes/most.tmLanguage.json"
-      }
-    ],
-    "themes": [
-      {
-        "label": "MOST White Red Blue",
-        "uiTheme": "vs",
-        "path": "./themes/most-white-red-blue-color-theme.json"
       }
     ]
   }

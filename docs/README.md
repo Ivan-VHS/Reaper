@@ -14,7 +14,9 @@
 | [UI_MOTION.md](UI_MOTION.md) | accessible, persisted motion preferences and reduced-motion limits |
 | [PLUGINS.md](PLUGINS.md) | internal plugin host and extension lifecycle |
 | [INTERNAL_PRODUCTS.md](INTERNAL_PRODUCTS.md) | integrated product catalogue and service contracts |
-| [FEATURES.md](FEATURES.md) | shipped, reference and proposed capability matrix |\n| [FLOW_TOOLKIT.md](FLOW_TOOLKIT.md) | bounded collection combinators shared by the tree-walk and VM engines |
+| [FEATURES.md](FEATURES.md) | shipped, reference and proposed capability matrix |
+| [LANGUAGE_REFERENCE_0.2.md](LANGUAGE_REFERENCE_0.2.md) | executable syntax, runtime semantics and current language boundaries |
+| [LANGUAGE_ROADMAP_0.3_PLUS.md](LANGUAGE_ROADMAP_0.3_PLUS.md) | gated language evolution from types and packages to stable 1.0 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | runtime and compiler stages |
 | [ENGINEERING.md](ENGINEERING.md) | quality, effect and release gates |
 | [DIVISION_ENGINE.md](DIVISION_ENGINE.md) | checked division and workload allocation |
