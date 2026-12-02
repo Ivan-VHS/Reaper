@@ -3,6 +3,10 @@
 **Migration workstream:** `RPR-PYT-MIGRATION-2026` · **Slice:** `MIG-02`  
 **Status:** target contract; implementation and runtime parity are not yet complete.
 
+## Complete language specification
+
+The full source-to-runtime language specification is [Reaper Language Complete Specification v1](REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md). It is the consolidated architecture and migration reference; the existing Semantic Core v1, grammar profile and conformance corpus remain normative for the currently implemented source-language slice. This migration target does not upgrade any partial component to implemented status.
+
 ## Canonical ownership
 
 Reaper is the sole source language for application and domain behavior: typed business logic, policies, orchestration, compiler semantics, modules, effects, deterministic workflows, contracts, and user-space service decisions.
