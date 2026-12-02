@@ -1,4 +1,4 @@
-"""Anatidae white-blue-red theme primitives for Reaper Studio."""
+"""Mora Revival theme primitives for the Reaper Studio IDE."""
 from __future__ import annotations
 
 import ctypes
@@ -48,12 +48,12 @@ PALETTES: dict[str, dict[str, str]] = {
         "selection": "#244F82", "selection_fg": "#FFFFFF", "disabled": "#9BAFC4",
     },
     "mora": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#D8D8D8", "muted": "#A3A3A3",
-        "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE36E", "on_blue": "#070707",
+        "bg": "#050505", "surface": "#101010", "elevated": "#171717",
+        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
+        "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE6A3", "on_blue": "#070707",
         "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#070707",
-        "border": "#343434", "focus": "#FFD700",
-        "selection": "#3B3000", "selection_fg": "#FFFFFF", "disabled": "#858585",
+        "border": "#343434", "focus": "#FFE6A3",
+        "selection": "#2B2200", "selection_fg": "#FFFFFF", "disabled": "#858585",
     },
 }
 
@@ -107,14 +107,14 @@ def contrast_ratio(foreground: str, background: str) -> float:
 
 
 def _install_semantic_status_tokens() -> None:
-    """Add high-contrast status roles without changing the product's blue/red identity."""
+    """Keep status meaning distinct while Mora gold owns shared actions and focus."""
     for theme_name, palette in PALETTES.items():
         if theme_name == "mora":
             palette.update({
                 "success": "#6EDAA3", "warning": "#FFD700",
                 "error": "#FF7777", "info": "#79B8FF",
                 "brand": "#FFD700", "brand_hover": "#FFE36E",
-                "on_brand": "#070707", "brand_secondary": "#79B8FF",
+                "on_brand": "#070707", "brand_secondary": "#FFD700",
                 "on_brand_secondary": "#070707",
             })
             continue

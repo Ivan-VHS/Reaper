@@ -21,10 +21,10 @@ class UiThemeConstitutionTests(unittest.TestCase):
 
     def test_mora_amber_palette_is_canonical_and_accessible(self) -> None:
         palette = palette_for("mora")
-        self.assertEqual(palette["bg"], "#211913")
-        self.assertEqual(palette["blue"], "#D58B3D")
-        self.assertEqual(palette["brand"], "#D58B3D")
-        self.assertEqual(palette["red"], "#B64A40")
+        self.assertEqual(palette["bg"], "#050505")
+        self.assertEqual(palette["blue"], "#FFD700")
+        self.assertEqual(palette["brand"], "#FFD700")
+        self.assertEqual(palette["red"], "#FF7777")
         self.assertGreaterEqual(contrast_ratio(palette["fg"], palette["bg"]), 7.0)
         self.assertGreaterEqual(contrast_ratio(palette["muted"], palette["bg"]), 4.5)
         self.assertGreaterEqual(contrast_ratio(palette["on_brand"], palette["brand"]), 4.5)
