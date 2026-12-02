@@ -127,13 +127,6 @@ else()
  target_compile_options(reaper_ffi_shared PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 # Warnings are applied to the object modules where compilation occurs.
-set(_reaper_source_modules
-    reaper_frontend_objects
-    reaper_ir_objects
-    reaper_language_services_objects
-    reaper_system_contract_objects
-    reaper_architecture_services_objects
-)
 add_executable(reaper-c src/main.c)
 target_link_libraries(reaper-c PRIVATE reaper_core)
 add_executable(reaper-godra src/godra_cli.c)
