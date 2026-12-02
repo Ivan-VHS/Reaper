@@ -1,32 +1,24 @@
-# Mora Amber theme profile — Reaper Studio
+# Mora Revival profile · Reaper Studio
 
-**Maintainer:** Ivan-VHS
-
-Reaper Studio's existing Mora theme identifier now resolves to the shared amber/sand visual profile. Light, Dark, Dawn, Sunset and Night remain available. The theme is saved through the existing user preferences and may be selected with `REAPER_UI_THEME=mora`.
-
-## Palette
+This filename remains for compatibility with older links. The active `REAPER_UI_THEME=mora` profile is the shared **Imperial Noir & Glass / Mora Revival** palette, not the retired sand/brown experiment.
 
 | Role | Value |
 |---|---|
-| Workspace | `#211913` |
-| Editor / panel | `#33261D` |
-| Elevated panel | `#493326` |
-| Main text | `#FFF3E2` |
-| Supporting text | `#E7D2B8` |
-| Muted text | `#C4A98A` |
-| Main action | `#D58B3D` |
-| Hover / focus | `#EAA653` / `#F3C16B` |
-| Critical | `#B64A40` |
-| Muted olive | `#526347` |
-| Selection | `#60442E` |
-| Structural edge | `#75543A` |
+| Workspace | `#050505` |
+| Editor / panel | `#101010` |
+| Elevated panel | `#171717` |
+| Main text | `#FFFFFF` |
+| Supporting text | `#E5E5E5` |
+| Muted text | `#A6A6A6` |
+| Main action | `#FFD700` |
+| Hover / focus | `#FFE6A3` |
+| On action | `#070707` |
+| Critical | `#FF7777` |
+| Selection | `#2B2200` |
+| Structural edge | `#343434` |
 
-The code editor, debugger, terminal output and diagnostics keep opaque, high-contrast surfaces. No blur, parallax or ambient movement is added over code.
-
-## Motion and layout
-
-The editor remains the primary visual anchor. Use stable split layouts, clear pane boundaries and predictable vertical spacing. The existing motion controller remains authoritative; reduced-motion and eco settings suppress nonessential movement.
+The editor remains an opaque, high-contrast working surface. No blur, parallax, ambient animation or decorative grain is placed behind code. Legacy Light/Dark/Dawn/Sunset/Night modes remain supported for existing user preferences.
 
 ## Verification
 
-The canonical color validator recognizes the Mora Amber palette. UI theme tests cover warm text, action and critical colors. Keyboard, high-DPI and physical-display review remains part of release acceptance.
+Palette tests enforce semantic token completeness and WCAG AA text pairs. Keyboard, high-DPI and physical-display review remains part of release acceptance.

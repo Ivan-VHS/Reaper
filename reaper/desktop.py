@@ -107,27 +107,32 @@ class ReaperStudio(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("Treeview", rowheight=42)
+        style.configure("Treeview", rowheight=44)
         try:
             installed = {family.casefold(): family for family in tkfont.families(self)}
         except tk.TclError:
             installed = {}
         heading_font = next(
-            (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
+            (installed[name.casefold()] for name in ("Segoe UI Variable", "Segoe UI Semibold", "Inter", "Noto Sans") if name.casefold() in installed),
             "Segoe UI Semibold",
         )
-        style.configure("PaneTitle.TLabel", font=(heading_font, 12))
-        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
+        style.configure("PaneTitle.TLabel", font=(heading_font, 13, "bold"))
+        style.configure("Toolbar.TButton", padding=(14, 12), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
-        """Paint the shared white-blue-red identity without changing editor layout."""
-        strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
+        """Use a restrained gold edge over the graphite Studio frame."""
+        strip = tk.Frame(self, height=4, background="#050505", bd=0, highlightthickness=0)
         strip.pack(fill="x")
         strip.pack_propagate(False)
-        for color in ("#0039A6", "#FFFFFF", "#D52B1E"):
-            tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
-                side="left", fill="both", expand=True
-            )
+        tk.Frame(strip, background="#FFD700", width=52, bd=0, highlightthickness=0).pack(
+            side="left", fill="y"
+        )
+        tk.Frame(strip, background="#2B2200", width=10, bd=0, highlightthickness=0).pack(
+            side="left", fill="y"
+        )
+        tk.Frame(strip, background="#101010", bd=0, highlightthickness=0).pack(
+            side="left", fill="both", expand=True
+        )
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)
