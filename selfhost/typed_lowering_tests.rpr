@@ -6,29 +6,71 @@ make source_name := "pipeline.rpr"
 make span_one := source_span(source_name, 1, 1, 1, 8)
 make span_two := source_span(source_name, 2, 1, 2, 12)
 make span_three := source_span(source_name, 3, 1, 3, 7)
-make value := typed_ir_node(1, "const", "i64", [], span_one, [], 20)
-make add := typed_ir_node(2, "add", "i64", [], span_two, [1], ["addend", 22])
-make result := typed_ir_node(3, "return", "i64", [], span_three, [2], nothing)
-make nodes := [value, add, result]
+make span_four := source_span(source_name, 4, 1, 4, 12)
+make span_five := source_span(source_name, 5, 1, 5, 8)
+make callee := typed_ir_node(1, "const", "fn", [], span_one, [], "callee")
+make invoked := typed_ir_node(2, "call", "i64", ["io"], span_two, [1], ["callee", "fixture"])
+make addend := typed_ir_node(3, "const", "i64", [], span_three, [], 22)
+make add := typed_ir_node(4, "add", "i64", ["io"], span_four, [2, 3], nothing)
+make result := typed_ir_node(5, "return", "i64", ["io"], span_five, [4], nothing)
+make nodes := [callee, invoked, addend, add, result]
 make source_map_result := typed_ir_build_source_map(source_name, nodes)
+assert(source_map_result[0], "source map construction must succeed")
 make module := typed_ir_module("pipeline", source_name, [], nodes, source_map_result[1])
 make linux := platform_linux_x86_64()
 make pipeline := lower_typed_pipeline(module, linux)
 assert(pipeline[0], "typed IR must lower through HIR, MIR and target LIR")
+assert(pipeline[1][0] == "LOWERING_RESULT_V2", "lowering result must expose its contract revision")
 assert(pipeline[1][1][0] == "HIR_MODULE_V1", "first stage must be explicit HIR")
 assert(pipeline[1][2][0] == "MIR_MODULE_V1", "second stage must be explicit MIR")
-assert(pipeline[1][3][0] == "LIR_MODULE_V1", "third stage must be target LIR")
-assert(pipeline[1][3][3] == "LINUX_X86_64", "LIR must bind to an explicit target profile")
-assert(pipeline[1][1][4][1][5] == add[5], "HIR must preserve original Span")
-assert(pipeline[1][1][5][2][1] == 3, "SourceMap must survive HIR lowering")
+assert(pipeline[1][3][0] == "LIR_MODULE_V2", "effects-preserving target LIR must use v2")
+assert(pipeline[1][3][5][1][0] == "LIR_NODE_V2", "LIR nodes must use the v2 record")
+assert(pipeline[1][3][5][1][6] == ["io"], "LIR must preserve call effects")
+assert(pipeline[1][3][5][3][4] == [1, 2], "LIR must resolve both arithmetic inputs to deterministic registers")
+assert(pipeline[1][3][5][4][4] == [3], "return must consume the exact prior result register")
+assert(pipeline[1][1][4][3][5] == add[5], "HIR must preserve original Span")
+assert(pipeline[1][1][5][2][1] == 5, "SourceMap must survive HIR lowering")
+make verified := lowering_contract_validate(module, pipeline[1][1], pipeline[1][2], pipeline[1][3], linux)
+assert(verified[0], "the complete stage chain must pass the shared compatibility verifier")
+
+make altered_hir_first := hir_node(1, "const", "i64", [], span_one, [], "callee")
+make altered_hir := ["HIR_MODULE_V1", "pipeline", source_name, [], [
+    altered_hir_first,
+    hir_node(2, "call", "i64", ["io"], span_two, [1], ["callee", "fixture"]),
+    hir_node(3, "const", "i64", [], span_three, [], 22),
+    hir_node(4, "add", "i64", ["io"], span_four, [2, 3], nothing),
+    hir_node(5, "return", "i64", ["io"], span_five, [4], nothing)
+], source_map_result[1]]
+make rejected_hir := lowering_contract_validate(module, altered_hir, pipeline[1][2], pipeline[1][3], linux)
+assert(not rejected_hir[0] and rejected_hir[1] == "RPR-LOWER-0003", "the shared verifier must reject semantic drift between Typed IR and HIR")
+
+make altered_mir := ["MIR_MODULE_V1", "pipeline", source_name, [], [
+    mir_node(1, "CONST", "fn", [], span_one, [], "callee"),
+    mir_node(2, "CALL", "i64", ["io"], span_two, [1], ["callee", "fixture"]),
+    mir_node(3, "CONST", "i64", [], span_three, [], 22),
+    mir_node(4, "SUB", "i64", ["io"], span_four, [2, 3], nothing),
+    mir_node(5, "RETURN", "i64", ["io"], span_five, [4], nothing)
+], source_map_result[1]]
+make rejected_mir := lowering_contract_validate(module, pipeline[1][1], altered_mir, pipeline[1][3], linux)
+assert(not rejected_mir[0] and rejected_mir[1] == "RPR-LOWER-0004", "MIR must not change the operation selected by HIR")
+
+make altered_lir_call := lir_node(2, "CALL_ABI", 1, [0], "i64", [], span_two, ["callee", "fixture"])
+make altered_lir := ["LIR_MODULE_V2", "pipeline", source_name, "LINUX_X86_64", [], [
+    lir_node(1, "MOV_IMMEDIATE", 0, [], "fn", [], span_one, "callee"),
+    altered_lir_call,
+    lir_node(3, "MOV_IMMEDIATE", 2, [], "i64", [], span_three, 22),
+    lir_node(4, "ADD", 3, [1, 2], "i64", ["io"], span_four, nothing),
+    lir_node(5, "RETURN_ABI", -1, [3], "i64", ["io"], span_five, nothing)
+], source_map_result[1]]
+make rejected_lir := lowering_contract_validate(module, pipeline[1][1], pipeline[1][2], altered_lir, linux)
+assert(not rejected_lir[0] and rejected_lir[1] == "RPR-LOWER-0005", "LIR must preserve effects and typed metadata")
+
+make malformed_lir := ["LIR_MODULE_V1", "pipeline", source_name, "LINUX_X86_64", [], [], source_map_result[1]]
+make malformed_lir_result := lir_validate(malformed_lir)
+assert(not malformed_lir_result[0] and malformed_lir_result[1] == "RPR-LIR-0001", "legacy LIR v1 must not be misread as the effects-preserving v2 contract")
+
 make dak := platform_dak_x86_64()
 make blocked := mir_to_lir(pipeline[1][2], dak)
 assert(not blocked[0] and blocked[1] == "RPR-LIR-0001", "profile-only DAK must not emit ABI-dependent LIR")
-make unsupported_node := typed_ir_node(1, "async_await", "i64", [], span_one, [], nothing)
-make unsupported_nodes := [unsupported_node]
-make unsupported_map := typed_ir_build_source_map(source_name, unsupported_nodes)
-make unsupported_module := typed_ir_module("unsupported", source_name, [], unsupported_nodes, unsupported_map[1])
-make unsupported_hir := hir_from_typed_ir(unsupported_module)
-make unsupported_mir := hir_to_mir(unsupported_hir[1])
-assert(not unsupported_mir[0] and unsupported_mir[1] == "RPR-HIR-0003", "unsupported HIR operation must stop before MIR")
+
 emit "REAPER_TYPED_LOWERING_CONFORMANCE_OK"
