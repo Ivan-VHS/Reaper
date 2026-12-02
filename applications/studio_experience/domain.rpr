@@ -1,0 +1,62 @@
+# Reaper Studio Experience application domain.
+import "../../frameworks/studio_experience.rpr" as design
+import "../../frameworks/studio_evolution.rpr" as evolution
+
+export craft product_count() {
+    yield size(design["studio_product_profiles"]())
+}
+
+export craft region_count() {
+    yield size(design["studio_layout_regions"]())
+}
+
+export craft evolution_stage_count() {
+    yield size(evolution["studio_evolution_stages"]())
+}
+
+export craft contract_valid() {
+    yield design["studio_contract_valid"]()
+}
+
+export craft experience_report() {
+    yield [
+        ["schema", design["STUDIO_EXPERIENCE_SCHEMA"]],
+        ["product_profiles", product_count()],
+        ["layout_regions", region_count()],
+        ["evolution_stages", evolution_stage_count()],
+        ["spacing_scale", design["studio_spacing_scale"]()],
+        ["host_boundaries", size(design["studio_host_boundaries"]())],
+        ["contract", "valid"],
+        ["native_rendering", "host_adapter_required"],
+        ["source_evolution", "review_gated"]
+    ]
+}
+
+export craft product_report(product_id) {
+    yield design["studio_product_profile"](product_id)
+}
+
+export craft local_effects_check(effects, imports) {
+    yield design["studio_local_effects_check"](effects, imports)
+}
+
+export craft proposal_check(proposal) {
+    yield evolution["studio_proposal_valid"](proposal)
+}
+
+export craft transition(current_stage, event, evidence_ref, reviewer_ref) {
+    yield evolution["studio_evolution_transition"](current_stage, event, evidence_ref, reviewer_ref)
+}
+
+export craft promotion_check(verification_passed, review_approved, rollback_available, revision_matches, protected_paths_absent, scope_allowed, test_evidence_ref, reviewer_ref) {
+    yield evolution["studio_promotion_gate"](
+        verification_passed,
+        review_approved,
+        rollback_available,
+        revision_matches,
+        protected_paths_absent,
+        scope_allowed,
+        test_evidence_ref,
+        reviewer_ref
+    )
+}

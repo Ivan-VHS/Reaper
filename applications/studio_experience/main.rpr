@@ -1,0 +1,16 @@
+# Run: reaper applications/studio_experience/main.rpr
+import "domain.rpr" as studio
+
+make report := studio["experience_report"]()
+
+emit "REAPER STUDIO EXPERIENCE 2026"
+emit "Executable design contract: " ++ text(studio["contract_valid"]())
+emit "Product experience profiles: " ++ text(studio["product_count"]())
+emit "Shared shell regions: " ++ text(studio["region_count"]())
+emit "Governed evolution stages: " ++ text(studio["evolution_stage_count"]())
+emit "Native rendering: host adapter required; no false UI success state"
+emit "Source evolution: evidence, regression tests, rollback and human review"
+
+each item in report {
+    emit item[0] ++ " = " ++ text(item[1])
+}

@@ -1,0 +1,94 @@
+# Deterministic Reaper-native contract checks.
+# Run: reaper applications/studio_experience/checks.rpr
+import "domain.rpr" as studio
+import "../../frameworks/studio_experience.rpr" as design
+import "../../frameworks/studio_evolution.rpr" as evolution
+
+assert(studio["contract_valid"](), "studio experience contract must be valid")
+assert(studio["product_count"]() == 6, "six product profiles must be registered")
+assert(studio["region_count"]() == 9, "all shell regions must be present")
+assert(studio["evolution_stage_count"]() == 8, "all governed evolution stages must be present")
+
+make reaper_profile := studio["product_report"]("reaper")
+assert(reaper_profile != nothing, "Reaper Studio profile must be discoverable")
+assert(reaper_profile[4] == "#A78BFA", "Reaper Studio accent must remain distinct from Mora action gold")
+
+make verified_without_evidence := ["source", "typed_ir", "lowered_to", "docs/REAPER_IR_V1.md", "", "", "verified"]
+assert(not design["studio_graph_edge_valid"](verified_without_evidence), "verified graph edges require evidence and test references")
+
+make planned_edge := ["source", "typed_ir", "planned_lowering", "docs/REAPER_IR_V1.md", "", "", "planned"]
+assert(design["studio_graph_edge_valid"](planned_edge), "planned graph edges remain explicit and distinguishable")
+
+assert(studio["transition"]("observed", "measure", "", "") == "rejected", "evolution cannot advance without evidence")
+assert(studio["transition"]("observed", "measure", "evidence:baseline-01", "") == "measured", "evidence-backed measurement transition must pass")
+assert(studio["transition"]("verified", "review", "evidence:ci-01", "") == "rejected", "review requires a named human reviewer")
+assert(studio["transition"]("verified", "review", "evidence:ci-01", "review:maintainer-01") == "reviewed", "review transition must record a human reviewer")
+assert(studio["transition"]("reviewed", "prepare_promotion", "evidence:pr-01", "review:maintainer-01") == "promotion_ready", "promotion preparation requires review and evidence")
+
+make valid_proposal := [
+    "ui.motion.budget",
+    "Reaper Studio",
+    "Pane transition must stay within the documented motion budget",
+    "evidence:measurement-01",
+    ["frameworks/studio_experience.rpr", "frameworks/studio_evolution.rpr"],
+    ["studio.experience.contract", "studio.motion.budget", "studio.evolution.gates"],
+    "rollback:base-revision",
+    "revision:main-head",
+    "planned",
+    "",
+    false
+]
+assert(evolution["studio_proposal_valid"](valid_proposal), "bounded local proposal with tests and rollback must pass")
+
+make protected_proposal := [
+    "compiler-rewrite",
+    "Reaper compiler",
+    "Candidate compiler change",
+    "evidence:proposal-02",
+    ["selfhost/parser.rpr"],
+    ["compiler.regression"],
+    "rollback:base-revision",
+    "revision:main-head",
+    "planned",
+    "",
+    false
+]
+assert(not evolution["studio_proposal_valid"](protected_proposal), "protected self-hosting paths must be rejected by this UI evolution profile")
+
+make external_proposal := [
+    "external-ai",
+    "Reaper Studio",
+    "Unreviewed external transfer",
+    "evidence:proposal-03",
+    ["docs/REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md"],
+    ["studio.privacy"],
+    "rollback:base-revision",
+    "revision:main-head",
+    "planned",
+    "",
+    true
+]
+assert(not evolution["studio_proposal_valid"](external_proposal), "external source transfer must remain denied by default")
+
+assert(evolution["studio_path_has_prefix"]("selfhost/parser.rpr", "selfhost/"), "protected prefix detection must cover nested paths")
+assert(evolution["studio_path_is_protected"]("security/policy.rpr"), "security sources must remain protected")
+
+make incomplete_promotion := studio["promotion_check"](true, false, true, true, true, true, "evidence:tests-01", "review:maintainer-01")
+assert(incomplete_promotion == "blocked", "promotion must fail closed without human approval")
+
+make complete_promotion := studio["promotion_check"](true, true, true, true, true, true, "evidence:tests-01", "review:maintainer-01")
+assert(complete_promotion == "ready_for_host_promotion", "complete evidence and review may prepare a host promotion; it must not merge automatically")
+
+make good_lesson := ["lesson-01", "Keep UI effects outside compute paths", "evidence:review-01", "test:ui-worker-boundary", "accepted", "review:maintainer-01"]
+assert(evolution["studio_learning_record_valid"](good_lesson), "accepted engineering lessons require source evidence, regression test and reviewer")
+
+make missing_review_lesson := ["lesson-02", "Unreviewed learning", "evidence:review-02", "test:policy", "accepted", ""]
+assert(not evolution["studio_learning_record_valid"](missing_review_lesson), "unreviewed lessons must not enter the accepted knowledge base")
+
+make local_effects := studio["local_effects_check"](["file.read"], [])
+assert(local_effects["ok"], "explicit local read effects may pass local-only validation")
+
+make network_effects := studio["local_effects_check"](["network.outbound"], [])
+assert(not network_effects["ok"], "local-only validation must reject outbound network effects")
+
+emit "REAPER_STUDIO_EXPERIENCE_OK"

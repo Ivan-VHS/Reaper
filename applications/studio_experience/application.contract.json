@@ -1,0 +1,40 @@
+{
+  "schema": "reaper.application.foundation.v1",
+  "id": "reaper.studio-experience",
+  "name": "Reaper Studio Experience",
+  "purpose": "Executable design-system contracts, six product profiles, UI invariants and evidence-governed evolution.",
+  "source_language": "Reaper",
+  "source_format": ".rpr",
+  "source_files": [
+    "domain.rpr",
+    "main.rpr",
+    "checks.rpr"
+  ],
+  "maturity": "foundation",
+  "executable_scope": [
+    "Reaper-native visual token and layout catalogues",
+    "six repository-native product experience profiles",
+    "keyboard, responsive, accessibility and motion contracts",
+    "graph provenance and truthful evidence-state validation",
+    "local-only effect checks through the existing Reaper system module",
+    "proposal, regression, rollback and human-review gates"
+  ],
+  "pending": [
+    "Reaper source-level DABI64 desktop service bindings",
+    "trusted native host window, display, input, session and compositor adapters",
+    "native toolkit integration in each owning repository",
+    "manual screen-reader, high-DPI and physical-display acceptance",
+    "independent self-hosted compiler and runtime conformance",
+    "host-side protected branch and merge evidence"
+  ],
+  "safety": {
+    "ambient_filesystem_access": false,
+    "ambient_network_access": false,
+    "ambient_process_launch": false,
+    "ambient_privilege_changes": false,
+    "hardware_control": false,
+    "automatic_source_writes": false,
+    "automatic_main_merge": false,
+    "default_mode": "local-first-read-only"
+  }
+}

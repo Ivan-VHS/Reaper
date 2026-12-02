@@ -1,0 +1,204 @@
+# Reaper Studio evidence-governed evolution policy v1.
+# Reaper may inspect, validate and prepare a proposal; the host owns writes and merges.
+import "studio_experience.rpr" as experience
+
+export make STUDIO_EVOLUTION_SCHEMA := "reaper.studio-evolution.v1"
+export make STUDIO_EVOLUTION_VERSION := 1
+
+export craft studio_evolution_stages() {
+    yield [
+        ["observed", "A concrete issue or opportunity has been recorded"],
+        ["measured", "A baseline has a reproducible source"],
+        ["diagnosed", "A cause and scope have been identified"],
+        ["planned", "Acceptance tests, change scope and rollback are defined"],
+        ["implemented", "A feature branch contains the candidate change"],
+        ["verified", "Automated and relevant target checks have passed"],
+        ["reviewed", "A named human maintainer approved the proposal"],
+        ["promotion_ready", "The host may evaluate a protected promotion request"]
+    ]
+}
+
+export craft studio_protected_write_roots() {
+    yield ["selfhost/", "security/", "src/lexer.c", "src/parser.c", "src/lower.c", "src/optimizer.c", "src/ir.c"]
+}
+
+export craft studio_path_has_prefix(path, prefix) {
+    when kind(path) != "text" or kind(prefix) != "text" {
+        yield false
+    }
+    when size(path) < size(prefix) {
+        yield false
+    }
+
+    vary index := 0
+    loop while index < size(prefix) {
+        when path[index] != prefix[index] {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft studio_path_is_protected(path) {
+    each protected_root in studio_protected_write_roots() {
+        when studio_path_has_prefix(path, protected_root) {
+            yield true
+        }
+        when path == protected_root {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft studio_path_list_valid(paths) {
+    when kind(paths) != "list" or size(paths) == 0 {
+        yield false
+    }
+    each path in paths {
+        when not experience["studio_text_present"](path) {
+            yield false
+        }
+        when studio_path_is_protected(path) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft studio_test_list_valid(test_ids) {
+    when kind(test_ids) != "list" or size(test_ids) == 0 {
+        yield false
+    }
+    each test_id in test_ids {
+        when not experience["studio_text_present"](test_id) {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Proposal row:
+# [id, scope, problem, evidence_ref, changed_paths, acceptance_tests,
+#  rollback_ref, base_revision, stage, reviewer_ref, external_data_approved].
+export craft studio_proposal_valid(proposal) {
+    when kind(proposal) != "list" or size(proposal) != 11 {
+        yield false
+    }
+
+    when not experience["studio_text_present"](proposal[0]) or not experience["studio_text_present"](proposal[1]) or not experience["studio_text_present"](proposal[2]) {
+        yield false
+    }
+    when not experience["studio_text_present"](proposal[3]) or not experience["studio_text_present"](proposal[6]) or not experience["studio_text_present"](proposal[7]) {
+        yield false
+    }
+    when not studio_path_list_valid(proposal[4]) or not studio_test_list_valid(proposal[5]) {
+        yield false
+    }
+    when kind(proposal[10]) != "boolean" or proposal[10] {
+        yield false
+    }
+
+    make stage_ids := ["observed", "measured", "diagnosed", "planned", "implemented", "verified", "reviewed", "promotion_ready"]
+    when not contains(stage_ids, proposal[8]) {
+        yield false
+    }
+    when proposal[8] == "reviewed" or proposal[8] == "promotion_ready" {
+        when not experience["studio_text_present"](proposal[9]) {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Every transition requires evidence. Review and promotion preparation also
+# require an explicit reviewer reference. No transition writes source or Git state.
+export craft studio_evolution_transition(current_stage, event, evidence_ref, reviewer_ref) {
+    when not experience["studio_text_present"](evidence_ref) {
+        yield "rejected"
+    }
+
+    when current_stage == "observed" and event == "measure" {
+        yield "measured"
+    }
+    when current_stage == "measured" and event == "diagnose" {
+        yield "diagnosed"
+    }
+    when current_stage == "diagnosed" and event == "plan" {
+        yield "planned"
+    }
+    when current_stage == "planned" and event == "implement" {
+        yield "implemented"
+    }
+    when current_stage == "implemented" and event == "verify" {
+        yield "verified"
+    }
+    when current_stage == "verified" and event == "review" {
+        when experience["studio_text_present"](reviewer_ref) {
+            yield "reviewed"
+        }
+        yield "rejected"
+    }
+    when current_stage == "reviewed" and event == "prepare_promotion" {
+        when experience["studio_text_present"](reviewer_ref) {
+            yield "promotion_ready"
+        }
+        yield "rejected"
+    }
+    yield "rejected"
+}
+
+# A measurement is usable only with a source reference. Unknown and sample
+# values remain displayable as such but cannot satisfy a measured claim.
+export craft studio_measurement_grounded(state, evidence_ref) {
+    when state == "measured" {
+        yield experience["studio_text_present"](evidence_ref)
+    }
+    when state == "not_measured" or state == "sample" or state == "pending" or state == "not_evaluated" {
+        yield false
+    }
+    yield false
+}
+
+# Eight explicit gates are required. "Ready" means ready for the host's protected
+# promotion workflow, not that a branch has been merged or a release published.
+export craft studio_promotion_gate(verification_passed, review_approved, rollback_available, revision_matches, protected_paths_absent, scope_allowed, test_evidence_ref, reviewer_ref) {
+    when kind(verification_passed) != "boolean" or kind(review_approved) != "boolean" or kind(rollback_available) != "boolean" or kind(revision_matches) != "boolean" or kind(protected_paths_absent) != "boolean" or kind(scope_allowed) != "boolean" {
+        yield "blocked"
+    }
+    when verification_passed and review_approved and rollback_available and revision_matches and protected_paths_absent and scope_allowed {
+        when experience["studio_text_present"](test_evidence_ref) and experience["studio_text_present"](reviewer_ref) {
+            yield "ready_for_host_promotion"
+        }
+    }
+    yield "blocked"
+}
+
+# Learning is persisted only as a reviewed engineering record, never as silent
+# model training. Record: [id, lesson, source_evidence, regression_test, decision, reviewer].
+export craft studio_learning_record_valid(record) {
+    when kind(record) != "list" or size(record) != 6 {
+        yield false
+    }
+    each field in record {
+        when not experience["studio_text_present"](field) {
+            yield false
+        }
+    }
+    when record[4] != "accepted" and record[4] != "rejected" {
+        yield false
+    }
+    yield true
+}
+
+export craft studio_evolution_policy() {
+    yield [
+        ["source_writes_by_agent", false, "All source writes remain explicit and reviewable"],
+        ["main_branch_writes", false, "Feature branch and protected PR only"],
+        ["automatic_merge", false, "Human review and host-side merge required"],
+        ["external_source_transfer", false, "Local-first; no external transfer by default"],
+        ["automatic_test_weakening", false, "Acceptance gates cannot be weakened by the proposal"],
+        ["rollback_required", true, "Every change proposal includes a rollback reference"]
+    ]
+}
