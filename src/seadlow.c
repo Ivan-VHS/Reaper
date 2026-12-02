@@ -22,29 +22,18 @@ static int valid_operation(ReaperSeadlowOp operation) {
         operation == REAPER_SEADLOW_NOT;
 }
 
-/* Return -1 if either address range cannot be represented without wrapping. */
-static int ranges_overlap_sized(
-    const void *left,
-    size_t left_bytes,
-    const void *right,
-    size_t right_bytes
-) {
-    if (left_bytes == 0u || right_bytes == 0u) return 0;
-    const uintptr_t left_start = (uintptr_t)left;
-    const uintptr_t right_start = (uintptr_t)right;
-    if ((uintmax_t)left_bytes > (uintmax_t)(UINTPTR_MAX - left_start) ||
-        (uintmax_t)right_bytes > (uintmax_t)(UINTPTR_MAX - right_start)) {
-        return -1;
-    }
-    const uintptr_t left_end = left_start + (uintptr_t)left_bytes;
-    const uintptr_t right_end = right_start + (uintptr_t)right_bytes;
-    return left_start < right_end && right_start < left_end;
-}
-
-/* Exact in-place transforms are allowed; all other intersections are not. */
+/* Return -1 if an address range cannot be represented without wrapping. */
 static int ranges_overlap(const void *left, const void *right, size_t bytes) {
     if (bytes == 0u || left == right) return 0;
-    return ranges_overlap_sized(left, bytes, right, bytes);
+    const uintptr_t left_start = (uintptr_t)left;
+    const uintptr_t right_start = (uintptr_t)right;
+    if ((uintmax_t)bytes > (uintmax_t)(UINTPTR_MAX - left_start) ||
+        (uintmax_t)bytes > (uintmax_t)(UINTPTR_MAX - right_start)) {
+        return -1;
+    }
+    const uintptr_t left_end = left_start + (uintptr_t)bytes;
+    const uintptr_t right_end = right_start + (uintptr_t)bytes;
+    return left_start < right_end && right_start < left_end;
 }
 
 static uint64_t apply_word(
@@ -61,15 +50,23 @@ static uint64_t apply_word(
     }
 }
 
-static size_t popcount_word(uint64_t value);
+static size_t popcount_word(uint64_t value) {
+    value -= (value >> 1u) & UINT64_C(0x5555555555555555);
+    value = (value & UINT64_C(0x3333333333333333)) +
+        ((value >> 2u) & UINT64_C(0x3333333333333333));
+    value = (value + (value >> 4u)) & UINT64_C(0x0F0F0F0F0F0F0F0F);
+    value *= UINT64_C(0x0101010101010101);
+    return (size_t)(value >> 56u);
+}
 
-static int transform_impl(
+
+static int transform_internal(
     ReaperSeadlowOp operation,
     uint8_t *output,
     const uint8_t *lhs,
     const uint8_t *rhs,
     size_t bit_count,
-    size_t *population_count,
+    size_t *set_bit_count,
     ReaperSeadlowReport *report,
     ReaperSeadlowError *error
 ) {
@@ -79,7 +76,7 @@ static int transform_impl(
         return fail(error, "unknown Seadlow bitwise operation");
     }
     if (bit_count == 0u) {
-        if (population_count != NULL) *population_count = 0u;
+        if (set_bit_count != NULL) *set_bit_count = 0u;
         return 1;
     }
     if (output == NULL || lhs == NULL ||
@@ -89,21 +86,6 @@ static int transform_impl(
 
     const size_t byte_count = bit_count / 8u +
         (bit_count % 8u != 0u ? 1u : 0u);
-    if (population_count != NULL) {
-        const int output_overlap = ranges_overlap_sized(
-            population_count, sizeof *population_count, output, byte_count
-        );
-        const int left_overlap = ranges_overlap_sized(
-            population_count, sizeof *population_count, lhs, byte_count
-        );
-        const int right_overlap = operation == REAPER_SEADLOW_NOT ? 0 :
-            ranges_overlap_sized(population_count, sizeof *population_count,
-                                 rhs, byte_count);
-        if (output_overlap != 0 || left_overlap != 0 || right_overlap != 0) {
-            return fail(error,
-                "population count storage must not overlap bit buffers");
-        }
-    }
     if (operation != REAPER_SEADLOW_NOT) {
         const int left_overlap = ranges_overlap(output, lhs, byte_count);
         const int right_overlap = ranges_overlap(output, rhs, byte_count);
@@ -124,7 +106,6 @@ static int transform_impl(
 
     size_t total = 0u;
     const size_t word_count = bit_count / 64u;
-    size_t population_total = 0u;
     size_t word_index = 0u;
     while (word_index < word_count) {
         size_t tile_end = word_index + REAPER_SEADLOW_TILE_WORDS;
@@ -170,9 +151,6 @@ static int transform_impl(
             const uint64_t value = apply_word(operation, left, right);
             if (set_bit_count != NULL) total += popcount_word(value);
             memcpy(output + offset, &value, sizeof value);
-            if (population_count != NULL) {
-                population_total += popcount_word(value);
-            }
         }
         if (report != NULL) ++report->tiles_processed;
     }
@@ -184,10 +162,8 @@ static int transform_impl(
         uint8_t right = 0u;
         if (operation != REAPER_SEADLOW_NOT) right = rhs[offset];
         const uint8_t value = (uint8_t)apply_word(operation, left, right);
+        if (set_bit_count != NULL) total += popcount_word((uint64_t)value);
         output[offset] = value;
-        if (population_count != NULL) {
-            population_total += popcount_word((uint64_t)value);
-        }
         if (report != NULL) ++report->tail_bytes_processed;
     }
 
@@ -199,17 +175,15 @@ static int transform_impl(
         if (operation != REAPER_SEADLOW_NOT) right = rhs[full_bytes];
         const uint8_t value =
             (uint8_t)(apply_word(operation, left, right) & mask);
+        if (set_bit_count != NULL) total += popcount_word((uint64_t)value);
         output[full_bytes] = value;
-        if (population_count != NULL) {
-            population_total += popcount_word((uint64_t)value);
-        }
         if (report != NULL) {
             ++report->tail_bytes_processed;
             report->tail_bits_processed = tail_bits;
         }
     }
 
-    if (population_count != NULL) *population_count = population_total;
+    if (set_bit_count != NULL) *set_bit_count = total;
     if (report != NULL) {
         report->bits_processed = bit_count;
         report->words_processed = word_count;
@@ -226,8 +200,8 @@ int reaper_seadlow_transform(
     ReaperSeadlowReport *report,
     ReaperSeadlowError *error
 ) {
-    return transform_impl(operation, output, lhs, rhs, bit_count, NULL,
-                          report, error);
+    return transform_internal(operation, output, lhs, rhs, bit_count,
+        NULL, report, error);
 }
 
 int reaper_seadlow_transform_popcount(
@@ -236,26 +210,17 @@ int reaper_seadlow_transform_popcount(
     const uint8_t *lhs,
     const uint8_t *rhs,
     size_t bit_count,
-    size_t *population_count,
+    size_t *set_bit_count,
     ReaperSeadlowReport *report,
     ReaperSeadlowError *error
 ) {
-    if (population_count == NULL) {
+    if (set_bit_count == NULL) {
         clear_report(report);
         if (error != NULL) error->message[0] = '\0';
-        return fail(error, "population count output is mandatory");
+        return fail(error, "set-bit count output is mandatory");
     }
-    return transform_impl(operation, output, lhs, rhs, bit_count,
-                          population_count, report, error);
-}
-
-static size_t popcount_word(uint64_t value) {
-    value -= (value >> 1u) & UINT64_C(0x5555555555555555);
-    value = (value & UINT64_C(0x3333333333333333)) +
-        ((value >> 2u) & UINT64_C(0x3333333333333333));
-    value = (value + (value >> 4u)) & UINT64_C(0x0F0F0F0F0F0F0F0F);
-    value *= UINT64_C(0x0101010101010101);
-    return (size_t)(value >> 56u);
+    return transform_internal(operation, output, lhs, rhs, bit_count,
+        set_bit_count, report, error);
 }
 
 int reaper_seadlow_popcount(

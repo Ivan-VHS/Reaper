@@ -42,17 +42,16 @@ int reaper_seadlow_transform(
     ReaperSeadlowError *error
 );
 
-/* Transform exactly bit_count bits and count the transformed result in the
- * same pass. population_count is committed only on success and must not
- * overlap output, lhs, rhs, report, or error storage. Exact in-place operation
- * follows the same rules as reaper_seadlow_transform. */
+/* Transform exactly bit_count bits and count set bits in the result in the same pass.
+ * set_bit_count is mandatory; unused high bits in a partial final byte are
+ * excluded from the count. Exact in-place operation is supported. */
 int reaper_seadlow_transform_popcount(
     ReaperSeadlowOp operation,
     uint8_t *output,
     const uint8_t *lhs,
     const uint8_t *rhs,
     size_t bit_count,
-    size_t *population_count,
+    size_t *set_bit_count,
     ReaperSeadlowReport *report,
     ReaperSeadlowError *error
 );

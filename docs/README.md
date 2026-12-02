@@ -28,7 +28,6 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Foundational frameworks 6–10](FOUNDATIONAL_FRAMEWORKS_6_10.md) — Basis, Base, Foundation, Skeleton and Backbone contracts.
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [Seadlow bit-parallel execution](SEADLOW.md)
-- [Scalar medium and deterministic stack synthesis](SCALAR_STACK_SYNTHESIS.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [Typed Registry v1](TYPED_REGISTRY_V1.md) — allocation-free typed contracts, capability-gated dispatch, schema validation and registry lifecycle.
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
