@@ -446,5 +446,6 @@
     "native_loading": "signed_or_explicitly_trusted_adapter_only",
     "privileged_operations": "separate_capability_and_user_confirmation"
   },
-  "$schema": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/ecosystem.schema.json"
+  "$schema": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/ecosystem.schema.json",
+  "toolchain_catalog": "language-fabric/v1/toolchains.v1.json"
 }
