@@ -2,7 +2,8 @@
 
 **Documentation baseline:** 2026-11-26 · **Project status:** alpha / multiple implementation tracks.
 
-Start with the [root README](../README.md) for the language/runtime boundary, build commands and current limitations. The [Information Architecture](INFORMATION_ARCHITECTURE.md) page catalogs the complete documentation library.
+## Key pages
+- [NEXUS system-service boundaries](NEXUS_SYSTEM_SERVICE_BOUNDARIES_V1.md) — service ownership and evidence limits.
 
 ## Core references
 
