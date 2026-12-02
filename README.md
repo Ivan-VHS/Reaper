@@ -34,9 +34,13 @@ Reaper is a systems-programming language and local toolchain built around its ow
 
 The Python tree-walk runtime is a compatibility/reference implementation and differential oracle—not the definition of Reaper semantics. The VM and native compiler are distinct execution paths. A passing seed corpus does not establish complete language coverage or backend equivalence. See the [migration roadmap](docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md).
 
-## Run Reaper
+## Run the retained reference harness
 
-Reference runtime requirements: Python 3.10–3.12. Native compiler work: CMake 3.16+ and a C17 compiler. Optional compatibility tooling: Node.js 22/24. The Windows Studio foundation requires Tkinter.
+The commands below exercise the retained Python tree-walk compatibility implementation for the supported language slice. It is a temporary differential oracle—not the semantic authority, production runtime or a dependency for new Reaper work. The native C17 AOT path is still partial, so this repository does not claim a complete production-ready native runtime.
+
+Keep language semantics anchored in the versioned Semantic Core and conformance corpus. New runtime/compiler work belongs in the native Reaper implementation and its verified interfaces, not in extensions to the Python reference harness.
+
+Requirements for this retained harness: Python 3.10–3.12. Native compiler work: CMake 3.16+ and a C17 compiler. Optional compatibility tooling: Node.js 22/24. The Windows Studio foundation requires Tkinter.
 
 ```sh
 python -m venv .venv
