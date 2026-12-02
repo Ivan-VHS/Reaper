@@ -34,12 +34,16 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 
 ## Topic hubs
 
-- [Language, compiler and runtime](clusters/language-toolchain.md)
-- [Studio, IDE and user experience](clusters/studio-ide-ui.md)
-- [Architecture and system contracts](clusters/architecture-systems.md)
-- [Quality, validation and evidence](clusters/quality-evidence.md)
-- [Integrations and project federation](clusters/federation-integration.md)
-- [Planning, governance and reference material](clusters/planning-governance.md)
+- [RForge framework collection](../frameworks/rforge/README.md) — twenty Reaper source modules, API contracts and maturity boundaries.
+- [RForge framework catalogue](../examples/rforge/frameworks.v1.json) — machine-readable framework inventory.
+
+- [Language and toolchain](clusters/language-toolchain.md)
+- [Psychoporter 666 function categories](FUNCTION_CATEGORIES_666.md)
+- [Architecture and systems](clusters/architecture-systems.md)
+- [Studio and IDE](clusters/studio-ide-ui.md)
+- [Quality and evidence](clusters/quality-evidence.md)
+- [Federation and integration](clusters/federation-integration.md)
+- [Planning and governance](clusters/planning-governance.md)
 
 ## Shared standards
 

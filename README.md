@@ -63,7 +63,8 @@ The 666 Code distinguishes current syntax, target capabilities and host/platform
 - CLI, REPL, Windows Studio foundation, LSP and DAP services.
 - Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
 - NOO TAH delegates JavaScript execution to the official Node.js runtime.
-- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.\n- Twenty named framework namespaces with executable Reaper metadata helpers, stable operation keys and a shared C ABI call gate for trusted foreign hosts; domain handlers remain maturity-gated.
+- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
+- RForge framework collection: 20 separately importable Reaper `.rpr` modules covering ten mirrored architecture pairs. Reference-runtime smoke tests are authored but not yet verified; native AOT is not supported for these modules.
 
 See [Framework Federation v1](docs/REAPER_FRAMEWORK_FEDERATION_V1.md), [Reaper source handlers v1.1](docs/FRAMEWORK_FEDERATION_HANDLERS_V1.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 

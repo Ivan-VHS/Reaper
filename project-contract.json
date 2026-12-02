@@ -127,66 +127,17 @@
       ]
     },
     {
-      "id": "framework.versioned-registry",
-      "status": "implemented",
-      "summary": "Twenty stable framework namespaces and 120 versioned operation contracts are exposed by a native C ABI registry with lookup, arity validation and public maturity statistics.",
-      "evidence": [
-        "include/reaper/framework_suite.h",
-        "src/framework_suite.c",
-        "language/frameworks.v1.json",
-        "schemas/reaper-framework-registry.v1.schema.json",
-        "tests/test_framework_suite.c",
-        "docs/REAPER_FRAMEWORK_FEDERATION_V1.md"
-      ]
-    },
-    {
-      "id": "framework.reaper-module-helpers",
-      "status": "implemented",
-      "summary": "All twenty framework namespaces provide importable .rpr modules with executable operation_key(index) and framework_manifest() helpers.",
-      "evidence": [
-        "examples/frameworks/modules/codex_no.rpr",
-        "examples/frameworks/modules/joint_baby.rpr",
-        "examples/frameworks/modules/correpse.rpr",
-        "examples/frameworks/modules/allocate_purpose.rpr",
-        "examples/frameworks/modules/collillioi.rpr",
-        "examples/frameworks/modules/aspdoi.rpr",
-        "examples/frameworks/modules/asjiop.rpr",
-        "examples/frameworks/modules/alllll.rpr",
-        "examples/frameworks/modules/zabor.rpr",
-        "examples/frameworks/modules/vjinz.rpr",
-        "examples/frameworks/modules/supreme_boy.rpr",
-        "examples/frameworks/modules/chee_now.rpr",
-        "examples/frameworks/modules/humble_bumble.rpr",
-        "examples/frameworks/modules/hub2.rpr",
-        "examples/frameworks/modules/kloz.rpr",
-        "examples/frameworks/modules/co.rpr",
-        "examples/frameworks/modules/cripplebo.rpr",
-        "examples/frameworks/modules/ripplecripple.rpr",
-        "examples/frameworks/modules/secator.rpr",
-        "examples/frameworks/modules/pollatia.rpr",
-        "examples/frameworks/manifest_client.rpr",
-        ".github/workflows/ci.yml"
-      ]
-    },
-    {
-      "id": "interop.bounded-host-callback-dispatch",
-      "status": "implemented",
-      "summary": "A versioned C ABI validates framework/function identity, arity and 1 MiB request/response bounds before invoking an explicitly supplied host-owned callback.",
-      "evidence": [
-        "include/reaper/framework_suite.h",
-        "src/framework_suite.c",
-        "tests/test_framework_suite.c",
-        "docs/REAPER_FRAMEWORK_FEDERATION_V1.md"
-      ]
-    },
-    {
-      "id": "framework.domain-operation-handlers",
+      "id": "composition.rforge-framework-collection",
       "status": "partial",
-      "summary": "The 120 domain operation signatures are registered contracts; built-in native handlers and Reaper-to-native source-level dispatch remain unimplemented and are reported as zero in public statistics.",
+      "summary": "Twenty independently importable Reaper framework source modules with an 84-assertion Reaper smoke program; reference-runtime verification is pending and the current native AOT backend does not support module imports/exports or collection values.",
       "evidence": [
-        "language/frameworks.v1.json",
-        "src/framework_suite.c",
-        "tests/test_framework_suite.c"
+        "frameworks/rforge/",
+        "frameworks/rforge/all.rpr",
+        "frameworks/rforge/README.md",
+        "examples/rforge/frameworks.v1.json",
+        "schemas/rforge.framework-catalog.v1.schema.json",
+        "tests/rforge/frameworks_smoke.rpr",
+        ".github/workflows/ci.yml"
       ]
     }
   ],
