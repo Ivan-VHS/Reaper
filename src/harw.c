@@ -41,6 +41,7 @@ static int utf8_valid(const unsigned char *s, size_t length)
     while (i < length) {
         const unsigned char lead = s[i];
         size_t width = 0u;
+        if (lead == 0u) return 0;
         if (lead <= 0x7fu) width = 1u;
         else if (lead >= 0xc2u && lead <= 0xdfu) width = 2u;
         else if (lead >= 0xe0u && lead <= 0xefu) width = 3u;
@@ -461,6 +462,12 @@ ReaperHarwReadStatus reaper_harw_reader_next(
         set_error(error, REAPER_HARW_READ_INVALID, reader->byte_offset,
                   "sequence, epoch or payload length violates the stream contract");
         return REAPER_HARW_READ_INVALID;
+    }
+    if (record->payload_length > reader->max_record_bytes) {
+        reader->failed = 1;
+        set_error(error, REAPER_HARW_READ_LIMIT, reader->byte_offset,
+                  "HARW payload exceeds the configured record limit");
+        return REAPER_HARW_READ_LIMIT;
     }
 
     crc = crc32c_update(crc, (const unsigned char *)prefix, prefix_length);
