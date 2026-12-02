@@ -9,7 +9,7 @@
 
 **Важно помнить:** Запланированная возможность ещё не обязательно готова. Нативный компилятор пока не равен по возможностям эталонной среде — проверяй статус каждой функции.
 
-**Маленький словарик:** компилятор — переводчик программы; парсер — проверяющий грамматику; runtime — механизм, который выполняет инструкции.
+[Возможности языка](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Корпус соответствия](conformance/README.md) · [Архитектура](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Целевая архитектура языка и Studio](docs/REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md)
 
 [Возможности языка](docs/FEATURES.md) · [Профиль потоковой обработки](docs/REAPER_STREAM_PROCESSING_V1.md) (предложение) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Архитектура](docs/ARCHITECTURE.md) · [Studio и IDE](docs/REAPER_IDE.md)
 
@@ -80,7 +80,16 @@ python -m unittest discover -s tests -v
 
 ## Исследуйте язык
 
-[Фабрика движков](docs/ENGINE_FOUNDRY_V1.md) · [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Аппаратный язык](docs/HARDWARE_LANGUAGE.md) · [Studio и IDE](docs/REAPER_IDE.md) · [Стандартная библиотека Kora](docs/KORA.md) · [Мост NOO TAH](docs/NOO_TAH.md) · [Индекс документации](docs/README.md)
+Полный последовательный цикл проверки репозитория, native build, IDE-протоколов, conformance, примеров и упаковки:
+
+```sh
+bash scripts/verify-all.sh
+# или: make verify-all
+```
+
+Отчёт, логи этапов, native build и wheel помещаются в `build/verify-all/`. Текущая проверка ещё использует сохранённые Python/Node compatibility-инструменты; это переходный test harness, а не целевой runtime Reaper.
+
+## Язык и архитектура
 
 Инструменты Jora и исследовательские расширения описаны в [фабрике приложений Jora](docs/JORA_APPLICATION_FACTORY.md) и [интеграции HARVEST](docs/HARVEST_REAPER_INTEGRATION.md).
 

@@ -1,4 +1,4 @@
-.PHONY: all configure build test reference-test verify clean
+.PHONY: all configure build test verify-all clean
 BUILD_DIR ?= build
 CMAKE ?= cmake
 all: build
@@ -8,8 +8,7 @@ build: configure
 	$(CMAKE) --build $(BUILD_DIR) --parallel
 test: build
 	ctest --test-dir $(BUILD_DIR) --output-on-failure
-reference-test:
-	python -m unittest discover -s tests -v
-verify: reference-test test
+verify-all:
+	bash scripts/verify-all.sh
 clean:
 	rm -rf $(BUILD_DIR)

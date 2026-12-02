@@ -9,7 +9,7 @@
 
 **Status:** the Python reference runtime, CLI/REPL, Windows Studio foundation, stdio LSP/DAP services and a partial native C17 track are present. RFS-01 has a separate bounded v1.0 reference compiler/runtime and native lexer operator coverage; the full native C17 RFS parser and typed-IR lowering remain incomplete. Privileged hardware services are not complete.
 
-**Little dictionary:** compiler = a translator; parser = a grammar checker; runtime = the engine that follows the instructions.
+[Language features](docs/FEATURES.md) · [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Language + Studio target](docs/REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md)
 
 [Project quality contract](docs/PROJECT_QUALITY_V1.md) · [Language features](docs/FEATURES.md) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) (specified proposal) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
 
@@ -85,6 +85,15 @@ make verify
 ```
 
 The authoritative native targets and build directory are defined by `Makefile` and `CMakeLists.txt`; the Python package/runtime metadata is in `pyproject.toml`.
+
+Run the full sequential repository verification, native build, IDE protocol checks, conformance suite, examples and package validation:
+
+```sh
+bash scripts/verify-all.sh
+# or: make verify-all
+```
+
+The report, stage logs, native build and wheel are written to `build/verify-all/`. The current verification still runs the retained Python/Node compatibility tools; this is a migration-era test harness, not the target Reaper runtime.
 
 ## Language and architecture
 

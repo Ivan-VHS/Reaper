@@ -14,7 +14,9 @@
 
 Start with the [project README](../README.md) for installation, first commands and current implementation status. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
 
-## Architecture and restructuring
+- [Language + Studio productization v1](REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md) — Reaper-specific architecture for the canonical frontend, verified compiler pipeline, LSP/DAP, native Studio, ecosystem boundaries and one-pass verification.
+
+- [Architectural restructuring program v1](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — repository-specific module boundaries, dependency direction, migration gates and acceptance criteria.
 
 - [Architectural restructuring v1](ARCHITECTURAL_RESTRUCTURING_V1.md) — compiler/runtime decomposition, dependency direction, native ownership and parity gates.
 
