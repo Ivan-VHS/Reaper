@@ -1,0 +1,761 @@
+{
+  "schema": "creative.identity-lexicon/v1",
+  "version": "1.0.0",
+  "language": "en",
+  "title": "Mogul, Luxury Identity and NYC/Dipset Creative Lexicon",
+  "purpose": "Reusable editorial vocabulary for business positioning, luxury persona concepts and East Coast hip-hop production direction.",
+  "provenance": {
+    "source": "user_supplied_phrase_sets",
+    "normalization": "none",
+    "note": "All labels are preserved as supplied. They are candidate alternatives and stylistic variants, not a claim that every phrase is a strict dictionary synonym or a verified description of a real person or business."
+  },
+  "editorial_rules": [
+    "Preserve each supplied phrase and its original ordering.",
+    "Treat business titles and wealth descriptors as creative positioning language, not verified financial or legal facts.",
+    "Treat genre and era references as broad creative direction, not a request to reproduce any specific protected recording."
+  ],
+  "groups": [
+    {
+      "id": "mogul",
+      "canonical_phrase": "Mogul",
+      "domain": "business_leadership",
+      "relation": "candidate_alternative",
+      "entry_count": 20
+    },
+    {
+      "id": "luxury_mogul",
+      "canonical_phrase": "Luxury Mogul",
+      "domain": "luxury_business_positioning",
+      "relation": "luxury_positioning_variant",
+      "entry_count": 20
+    },
+    {
+      "id": "luxury_mogul_identity",
+      "canonical_phrase": "Luxury Mogul Identity",
+      "domain": "brand_identity_and_persona",
+      "relation": "identity_expression",
+      "entry_count": 20
+    },
+    {
+      "id": "god_level_modern_dipset_anthem",
+      "canonical_phrase": "God-level Modern Dipset Anthem",
+      "domain": "music_direction_and_era_aesthetic",
+      "relation": "genre_style_variant",
+      "entry_count": 20
+    },
+    {
+      "id": "luxe_raw_nyc_anthem",
+      "canonical_phrase": "Luxe Raw NYC Anthem",
+      "domain": "regional_music_aesthetic",
+      "relation": "regional_style_variant",
+      "entry_count": 20
+    }
+  ],
+  "entries": [
+    {
+      "id": "mogul-01",
+      "group_id": "mogul",
+      "ordinal": 1,
+      "label": "Tycoon",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-02",
+      "group_id": "mogul",
+      "ordinal": 2,
+      "label": "Magnate",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-03",
+      "group_id": "mogul",
+      "ordinal": 3,
+      "label": "Business Baron",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-04",
+      "group_id": "mogul",
+      "ordinal": 4,
+      "label": "Industrialist",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-05",
+      "group_id": "mogul",
+      "ordinal": 5,
+      "label": "Business Titan",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-06",
+      "group_id": "mogul",
+      "ordinal": 6,
+      "label": "Mogul King",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-07",
+      "group_id": "mogul",
+      "ordinal": 7,
+      "label": "Corporate Magnate",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-08",
+      "group_id": "mogul",
+      "ordinal": 8,
+      "label": "Empire Builder",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-09",
+      "group_id": "mogul",
+      "ordinal": 9,
+      "label": "Power Broker",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-10",
+      "group_id": "mogul",
+      "ordinal": 10,
+      "label": "Entrepreneur",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-11",
+      "group_id": "mogul",
+      "ordinal": 11,
+      "label": "Financier",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-12",
+      "group_id": "mogul",
+      "ordinal": 12,
+      "label": "Capitalist",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-13",
+      "group_id": "mogul",
+      "ordinal": 13,
+      "label": "Media Tycoon",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-14",
+      "group_id": "mogul",
+      "ordinal": 14,
+      "label": "Wealthy Investor",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-15",
+      "group_id": "mogul",
+      "ordinal": 15,
+      "label": "Business Leader",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-16",
+      "group_id": "mogul",
+      "ordinal": 16,
+      "label": "Industry Baron",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-17",
+      "group_id": "mogul",
+      "ordinal": 17,
+      "label": "Corporate Titan",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-18",
+      "group_id": "mogul",
+      "ordinal": 18,
+      "label": "Real Estate Magnate",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-19",
+      "group_id": "mogul",
+      "ordinal": 19,
+      "label": "Market Leader",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "mogul-20",
+      "group_id": "mogul",
+      "ordinal": 20,
+      "label": "Business Powerhouse",
+      "relation": "candidate_alternative"
+    },
+    {
+      "id": "luxury_mogul-01",
+      "group_id": "luxury_mogul",
+      "ordinal": 1,
+      "label": "Luxury Tycoon",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-02",
+      "group_id": "luxury_mogul",
+      "ordinal": 2,
+      "label": "Luxury Magnate",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-03",
+      "group_id": "luxury_mogul",
+      "ordinal": 3,
+      "label": "Opulent Mogul",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-04",
+      "group_id": "luxury_mogul",
+      "ordinal": 4,
+      "label": "Elite Mogul",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-05",
+      "group_id": "luxury_mogul",
+      "ordinal": 5,
+      "label": "Platinum Mogul",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-06",
+      "group_id": "luxury_mogul",
+      "ordinal": 6,
+      "label": "Billionaire Mogul",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-07",
+      "group_id": "luxury_mogul",
+      "ordinal": 7,
+      "label": "Prestige Tycoon",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-08",
+      "group_id": "luxury_mogul",
+      "ordinal": 8,
+      "label": "Wealthy Magnate",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-09",
+      "group_id": "luxury_mogul",
+      "ordinal": 9,
+      "label": "High-End Mogul",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-10",
+      "group_id": "luxury_mogul",
+      "ordinal": 10,
+      "label": "Luxury Kingpin",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-11",
+      "group_id": "luxury_mogul",
+      "ordinal": 11,
+      "label": "Millionaire Tycoon",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-12",
+      "group_id": "luxury_mogul",
+      "ordinal": 12,
+      "label": "Royal Mogul",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-13",
+      "group_id": "luxury_mogul",
+      "ordinal": 13,
+      "label": "Opulence Baron",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-14",
+      "group_id": "luxury_mogul",
+      "ordinal": 14,
+      "label": "Elite Business Titan",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-15",
+      "group_id": "luxury_mogul",
+      "ordinal": 15,
+      "label": "Luxury Empire Builder",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-16",
+      "group_id": "luxury_mogul",
+      "ordinal": 16,
+      "label": "Platinum Tycoon",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-17",
+      "group_id": "luxury_mogul",
+      "ordinal": 17,
+      "label": "Affluent Business Baron",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-18",
+      "group_id": "luxury_mogul",
+      "ordinal": 18,
+      "label": "Prestige Mogul",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-19",
+      "group_id": "luxury_mogul",
+      "ordinal": 19,
+      "label": "Ultra-Wealthy Tycoon",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul-20",
+      "group_id": "luxury_mogul",
+      "ordinal": 20,
+      "label": "Supreme Luxury Magnate",
+      "relation": "luxury_positioning_variant"
+    },
+    {
+      "id": "luxury_mogul_identity-01",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 1,
+      "label": "Luxury Mogul Persona",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-02",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 2,
+      "label": "Elite Tycoon Identity",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-03",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 3,
+      "label": "Opulent Business Identity",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-04",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 4,
+      "label": "Platinum Mogul Persona",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-05",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 5,
+      "label": "Luxury Magnate Image",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-06",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 6,
+      "label": "Billionaire Mogul Identity",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-07",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 7,
+      "label": "Prestige Tycoon Persona",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-08",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 8,
+      "label": "Royal Mogul Presence",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-09",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 9,
+      "label": "Elite Empire Identity",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-10",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 10,
+      "label": "Affluent Mogul Aesthetic",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-11",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 11,
+      "label": "Luxury Kingpin Persona",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-12",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 12,
+      "label": "Supreme Tycoon Identity",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-13",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 13,
+      "label": "Millionaire Boss Persona",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-14",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 14,
+      "label": "Opulent Magnate Presence",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-15",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 15,
+      "label": "Platinum Executive Identity",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-16",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 16,
+      "label": "High-End Mogul Image",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-17",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 17,
+      "label": "Luxury Dynasty Persona",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-18",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 18,
+      "label": "Prestigious Mogul Identity",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-19",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 19,
+      "label": "Ultra-Elite Tycoon Presence",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "luxury_mogul_identity-20",
+      "group_id": "luxury_mogul_identity",
+      "ordinal": 20,
+      "label": "Iconic Luxury Boss Identity",
+      "relation": "identity_expression"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-01",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 1,
+      "label": "God-Tier Modern Dipset Anthem",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-02",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 2,
+      "label": "Legendary Neo-Dipset Masterpiece",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-03",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 3,
+      "label": "Supreme Diplomat-Era Revival",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-04",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 4,
+      "label": "Ultimate Modern Dipset Banger",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-05",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 5,
+      "label": "Elite East Coast Hip-Hop Anthem",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-06",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 6,
+      "label": "Iconic Diplomat Dynasty Sound",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-07",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 7,
+      "label": "Platinum Neo-Dipset Classic",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-08",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 8,
+      "label": "Unrivaled Harlem Hip-Hop Anthem",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-09",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 9,
+      "label": "Divine Modern Dipset Energy",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-10",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 10,
+      "label": "Royal Diplomat Street Anthem",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-11",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 11,
+      "label": "Next-Level Dipset Masterpiece",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-12",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 12,
+      "label": "Mythic East Coast Rap Anthem",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-13",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 13,
+      "label": "Monumental Neo-Dipset Revival",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-14",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 14,
+      "label": "Apex-Level Diplomat Sound",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-15",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 15,
+      "label": "Transcendent Modern Dipset Vibe",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-16",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 16,
+      "label": "Godlike Harlem Rap Anthem",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-17",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 17,
+      "label": "Supreme Street Royalty Sound",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-18",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 18,
+      "label": "Legendary Dipset Renaissance",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-19",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 19,
+      "label": "Unstoppable Diplomat Hip-Hop Banger",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "god_level_modern_dipset_anthem-20",
+      "group_id": "god_level_modern_dipset_anthem",
+      "ordinal": 20,
+      "label": "Ultimate Neo-Dipset Dynasty Anthem",
+      "relation": "genre_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-01",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 1,
+      "label": "Luxe Raw New York Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-02",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 2,
+      "label": "Luxury NYC Street Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-03",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 3,
+      "label": "Platinum Raw NYC Sound",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-04",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 4,
+      "label": "Elite New York Street Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-05",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 5,
+      "label": "Opulent NYC Hip-Hop Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-06",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 6,
+      "label": "Gritty Luxury Rap Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-07",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 7,
+      "label": "Royal NYC Street Sound",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-08",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 8,
+      "label": "Premium East Coast Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-09",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 9,
+      "label": "High-End New York Rap",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-10",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 10,
+      "label": "Raw Platinum Hip-Hop",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-11",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 11,
+      "label": "Luxury Street Rap Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-12",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 12,
+      "label": "Supreme NYC Hustler Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-13",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 13,
+      "label": "Golden Era Luxury Rap",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-14",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 14,
+      "label": "Iconic New York Street Sound",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-15",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 15,
+      "label": "Grimy Platinum Rap Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-16",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 16,
+      "label": "Prestige NYC Hip-Hop",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-17",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 17,
+      "label": "Opulent East Coast Banger",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-18",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 18,
+      "label": "Cinematic Luxury Street Rap",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-19",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 19,
+      "label": "Millionaire NYC Anthem",
+      "relation": "regional_style_variant"
+    },
+    {
+      "id": "luxe_raw_nyc_anthem-20",
+      "group_id": "luxe_raw_nyc_anthem",
+      "ordinal": 20,
+      "label": "God-Tier Raw New York Sound",
+      "relation": "regional_style_variant"
+    }
+  ],
+  "totals": {
+    "group_count": 5,
+    "entry_count": 100,
+    "expected_entries_per_group": 20
+  }
+}
