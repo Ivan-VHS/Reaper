@@ -1865,7 +1865,6 @@ static int write_value(const ReaperHarwValue *value, uint32_t index,
                 return 0;
             }
             if (count > 1u)
-                if (count > 1u)
                 qsort(children, count, sizeof *children, compare_child_keys);
             for (size_t i = 0u; i < count; ++i) {
                 if (i != 0u && fputs(",", output) == EOF) {
@@ -1873,7 +1872,14 @@ static int write_value(const ReaperHarwValue *value, uint32_t index,
                     return 0;
                 }
                 const ReaperHarwValueNode *field = children[i];
-                if (json || !bare_key_valid(field->key, field->key_length)) {
+                if (field->key_is_dictionary_ref != 0) {
+                    if (json || fputc(0x24, output) == EOF ||
+                        !write_bytes(output, field->key, field->key_length)) {
+                        free(children);
+                        return 0;
+                    }
+                } else if (json ||
+                           !bare_key_valid(field->key, field->key_length)) {
                     if (!write_string(output, field->key, field->key_length)) {
                         free(children);
                         return 0;
