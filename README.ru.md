@@ -68,6 +68,8 @@ python -m unittest discover -s tests -v
 
 Начните с [карты возможностей](docs/FEATURES.md), затем изучите [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) и [conformance corpus](conformance/README.md). [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md), [dependency-first flow](docs/DEPENDENCY_FIRST_FLOW_V1.md), [hardware language](docs/HARDWARE_LANGUAGE.md) и [индекс документации](docs/README.md) раскрывают общую архитектуру.
 
+[HARW v1](docs/HARW_V1.md) — проект нативного формата типизированных данных и append-only потоков, совместимого по базовой модели с JSON. C17 framing-подсистема уже содержит потоковую запись, чтение, CRC32C и обнаружение повреждённого хвоста; разбор значений, словари, схемы и JSON-адаптеры остаются в работе.
+
 [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) — специфицированное предложение, а не заявление о поставке всех описанных примитивов.
 
 ## Частые вопросы
