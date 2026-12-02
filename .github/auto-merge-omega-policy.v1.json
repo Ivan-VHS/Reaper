@@ -15,7 +15,8 @@
     "Architecture Contract",
     "Beelzebul security gate",
     "CodeQL",
-    "Quality, Repeatability and Native Contract"
+    "Quality, Repeatability and Native Contract",
+    "Repository automation contract"
   ],
   "require_copilot_approval": true
 }
