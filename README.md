@@ -1,16 +1,53 @@
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-banner-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/readme/hero-banner-light.svg"><img src="assets/readme/hero-banner-light.svg" alt="Reaper systems language and developer studio" width="880"></picture></p>
-<h1 align="center">Reaper — Systems Programming Language and Developer Studio</h1>
-<p align="center"><strong>A flow-first language with a Python reference runtime, CLI, Windows Studio, stdio LSP/DAP services and a separately evolving native C17 track.</strong></p>
-<p align="center"><a href="https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml"><img alt="Python CI" src="https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&style=flat-square&label=Python%20CI"></a> <a href="https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml"><img alt="Windows Studio" src="https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/desktop-build.yml?branch=main&style=flat-square&label=Windows%20Studio"></a> <a href="LICENSE"><img alt="Apache-2.0" src="https://img.shields.io/github/license/Ivan-VHS/Reaper?style=flat-square"></a></p>
+**A flow-first systems-programming language and local development workbench for compiler tooling, embedded software and hardware-adjacent programs.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg">
+  <img src="assets/readme/dashboard-light.svg" alt="Reaper language and developer tools overview" width="100%">
+</picture>
+
+  [![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
+  [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper?style=flat-square)](LICENSE)
 
 [Quick start](#quick-start) · [Revival](#documentation-revival) · [Visuals](#visual-overview) · [Architecture](#architecture) · [Docs](docs/README.md)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg"><img src="assets/readme/dashboard-light.svg" alt="Reaper language and developer tools" width="100%"></picture>
+**Implementation status:** the Python reference runtime, CLI/REPL, Windows Studio foundation, stdio LSP/DAP services and a partial native C17 track are present. Native compiler parity and privileged hardware services are not complete.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml) [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper?style=flat-square)](LICENSE)
+## Language workflow
 
-**Status:** the Python reference runtime, CLI/REPL, Windows Studio foundation, stdio LSP/DAP services and a partial native C17 track are present. Native compiler parity and privileged hardware services are not complete.
+```mermaid
+flowchart LR
+  SRC[".rpr source"] --> FRONT["Lexer and parser"]
+  FRONT --> CHECK["Static checks and diagnostics"]
+  CHECK --> REF["Python reference runtime"]
+  REF --> CLI["CLI / REPL"]
+  REF --> STUDIO["Windows Studio"]
+  FRONT -.->|partial implementation| NATIVE["Native C17 track"]
+  REF --> LSP["LSP / DAP services"]
+  EXT["JavaScript source"] --> NODE["Official Node.js runtime"]
+  NODE --> NOOTAH["NOO TAH adapter"]
+```
+
+The diagram distinguishes the available reference execution path from the incomplete native path and the external JavaScript runtime boundary.
+
+## A small flow-first example
+
+The following is the repository's `examples/flow.rpr` sample:
+
+```reaper
+craft double(value) {
+    yield value * 2
+}
+
+craft is_large(value) {
+    yield value >= 6
+}
+
+make values := [1, 2, 3, 4, 5]
+make result := values :: map(double) :: keep(is_large)
+```
+
+The `::` operator passes the left-hand value into the next operation. The example file continues with a fold, loop and emitted results.
 
 ## Project constitution and code style
 
@@ -22,14 +59,17 @@ The 666 Code distinguishes current syntax, target capabilities and host/platform
 
 ## What is included
 
-- Reaper source language, lexer/parser, reference runtime and diagnostics.
-- CLI, REPL, Windows Studio foundation, LSP and DAP services.
-- Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
-- Versioned native system-runtime contracts for operations 111–130, with bounded validators and adapter-owned privileged effects.
-- NOO TAH delegates JavaScript execution to the official Node.js runtime.
-- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
+| Component | Current scope |
+|---|---|
+| Language core | Reaper source language, lexer/parser, reference runtime and diagnostics |
+| Developer tools | CLI, REPL and Windows Studio foundation |
+| Language services | stdio LSP and DAP services |
+| Native implementation | Experimental C17 path; not feature-equivalent to the reference runtime |
+| NOO TAH | Delegates JavaScript execution to the official Node.js runtime |
+| Jora | Application scaffolding and capability composition; catalogue packs remain specifications, not installable editors |
+| Hardware-facing APIs | Checked contracts and adapters; not a complete privileged device runtime |
 
-See [Language Canon](docs/LANGUAGE_CANON.md), [Language quick reference](LANGUAGE.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
+Explore the [feature matrix](docs/FEATURES.md), [architecture](docs/ARCHITECTURE.md), [hardware language design](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
 ## Quick start
 
@@ -147,29 +187,7 @@ Open the Windows Studio with:
 python reaper_desktop.py
 ~~~
 
-Run the test suite:
-
-~~~sh
-python -m unittest discover -s tests -v
-~~~
-
-## Documentation revival
-
-| Before | Revival documentation |
-|---|---|
-| Single static banner | Matching light/dark SVG hero with fallback alt text |
-| Runtime and native compiler maturity easy to conflate | Explicit Python reference vs partial native C17 boundary |
-| UI screenshot and data-flow drawing mixed together | Real Windows Studio capture plus a separately labelled workflow illustration |
-| Broad feature descriptions | Concrete service, platform and language-service limits |
-| Long navigation | Topic hubs, information map and publishing standard |
-
-This is a documentation refresh, **not a new Reaper language version or release**. Verify feature maturity in source, tests and [FEATURES.md](docs/FEATURES.md).
-
-## Current implementation
-
-### Optional NOO TAH / Node.js checks
-
-Install Node.js from the official distribution and make `node` available on `PATH`, then run:
+Run the reference-runtime tests:
 
 ```sh
 reaper-noo-tah version
@@ -179,14 +197,14 @@ reaper-noo-tah run app.mjs
 reaper-noo-tah npm run build
 ```
 
-These commands operate on the selected local Node project. If the project starts its own HTTP server, its port is controlled by that project; Reaper itself does not expose a web preview URL.
-
-## Reproducible workflows, examples and data
+## Architecture, roadmap and project policy
 
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 - [Kora standard-library helpers](docs/KORA.md)
 - [Documentation index](docs/README.md)
 - [Shared ecosystem standards](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/SHARED_STANDARDS.md)
 - [Project Evolution Ladder](docs/PROJECT_LADDER.md) · [Machine-readable rung](.github/project-ladder.v1.json)
+
+A catalogue entry, policy contract or roadmap item is not proof of a completed native implementation. The reference runtime, partial C17 path, developer tools and external runtime adapters are tracked separately.
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Apache-2.0](LICENSE)
