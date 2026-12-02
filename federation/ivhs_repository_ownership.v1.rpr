@@ -2,7 +2,7 @@
 # Reaper owns ecosystem orchestration and shared contracts.
 # Each peer repository retains its native implementation domain.
 
-import "ivhs_task_router.rpr" as router
+import "../selfhost/ivhs_task_router.rpr" as router
 
 craft ivhs_repository_catalog() {
     yield [
