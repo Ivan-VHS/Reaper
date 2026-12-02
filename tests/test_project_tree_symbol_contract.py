@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -25,9 +26,13 @@ class ProjectTreeSymbolContractTests(unittest.TestCase):
         self.assertIn("source_file", node_kinds)
         self.assertIn("uses_abi", reference_kinds)
         self.assertIn("consumes_schema", reference_kinds)
-        path_pattern = schema["properties"]["nodes"]["items"]["properties"]["path"]["pattern"]
-        self.assertIn("(?!.*//)", path_pattern)
-        self.assertIn("(?!.*\\\\/$)", path_pattern)
+        path_pattern = re.compile(
+            schema["properties"]["nodes"]["items"]["properties"]["path"]["pattern"]
+        )
+        self.assertIsNotNone(path_pattern.fullmatch("src/compiler.rpr"))
+        for invalid in ("/absolute/file", "src//file", "src/", "src/../file", "src/./file"):
+            with self.subTest(path=invalid):
+                self.assertIsNone(path_pattern.fullmatch(invalid))
 
 
 if __name__ == "__main__":
