@@ -481,7 +481,7 @@ def scan_repository(root: Path, policy_path: Path, base_ref: str | None = None) 
             checkout_of_head = False
             workflow_lines = text.splitlines()
             for workflow_index, workflow_line in enumerate(workflow_lines):
-                if not re.search(r"(?i)^\s*uses\s*:\s*actions/checkout@", workflow_line):
+                if not re.search(r"(?i)^\s*(?:-\s*)?uses\s*:\s*actions/checkout@", workflow_line):
                     continue
                 for checkout_option in workflow_lines[workflow_index + 1:workflow_index + 13]:
                     if re.search(r"(?i)^\s*ref\s*:\s*.*(?:pull_request\.head|head\.sha)", checkout_option):
