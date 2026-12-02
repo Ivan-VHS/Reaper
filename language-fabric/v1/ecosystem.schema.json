@@ -12,7 +12,8 @@
     "repositories",
     "languages",
     "support_levels",
-    "execution_policy"
+    "execution_policy",
+    "toolchain_catalog"
   ],
   "properties": {
     "$schema": {
@@ -266,6 +267,10 @@
           "const": "separate_capability_and_user_confirmation"
         }
       }
+    },
+    "toolchain_catalog": {
+      "type": "string",
+      "const": "language-fabric/v1/toolchains.v1.json"
     }
   },
   "additionalProperties": true
