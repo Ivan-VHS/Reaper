@@ -431,6 +431,17 @@
         "tests/test_rfs01_ffi.py",
         "docs/RFS_01.md"
       ]
+    },
+    {
+      "id": "processor.intelligence.rpr-state-model",
+      "status": "implemented",
+      "summary": "Reaper .rpr reference-runtime module for versioned processor action/state ledgers, deterministic checkpoints, bounded pulse and memory summaries, logical replay scaling, source chunk validation, graph reduction and structured exports. Hardware effects are policy-only; native compiler lowering and live hardware acquisition are not claimed.",
+      "evidence": [
+        "stdlib/processor_intelligence.rpr",
+        "examples/processor_intelligence.rpr",
+        "tests/test_self_hosting.py",
+        "docs/PROCESSOR_INTELLIGENCE.md"
+      ]
     }
   ],
   "interfaces": [
@@ -585,6 +596,16 @@
         "reaper/rfs01_ffi.py",
         "tests/test_rfs01_ffi.py"
       ]
+    },
+    {
+      "id": "reaper.processor-intelligence.v1",
+      "format": "Exported Reaper .rpr module API with processor.state.v1 and processor.action.v1 records",
+      "direction": "provides",
+      "status": "implemented",
+      "evidence": [
+        "stdlib/processor_intelligence.rpr",
+        "docs/PROCESSOR_INTELLIGENCE.md"
+      ]
     }
   ],
   "integrations": [
@@ -629,22 +650,12 @@
       "summary": "Records membership in the shared four-project OCTA-8 topology without introducing a runtime dependency."
     },
     {
-      "project": "duck",
-      "repository": "Ivan-VHS/DAK",
-      "interface": "rfs-01.duckos.v1",
-      "mode": "reaper-native-contract-adapter",
-      "status": "implemented",
-      "opt_in": true,
-      "summary": "Duck OS consumes the canonical node/link/signal and recovery contract through a Reaper-native policy module; no RFS privilege or hardware access is implied."
-    },
-    {
       "project": "pytyliki",
-      "repository": "Ivan-VHS/Pytyliki",
-      "interface": "rfs-01.pytyliki-c-abi.v1",
-      "mode": "native-ffi",
-      "status": "implemented",
+      "interface": "reaper.processor-intelligence.v1",
+      "mode": "pinned-reaper-source-import",
+      "status": "optional",
       "opt_in": true,
-      "summary": "Reaper can use the optional versioned Pytyliki C11 adapter through an explicitly supplied trusted library path; no implicit loading or mandatory runtime dependency."
+      "summary": "Pytyliki CI imports the version-pinned Reaper module for fixture-based processor action modeling and reporting. Native CPU discovery and measurements remain owned by Pytyliki C11."
     }
   ],
   "safety_boundaries": [
@@ -657,9 +668,7 @@
     "The arena-slot API limits tracked reference-runtime allocations and rejects escaped region allocations; it is not a zero-allocation host arena.",
     "Ephemeral comparison overwrites only its owned mutable working buffers and cannot erase caller-owned or immutable copies.",
     "Contract graph, lease, local-only and rollback checks are runtime preflight functions until the native compiler gains compile-time evaluation, type-level leases and effect-checked module headers.",
-    "Processor Engineering Workbench v1 consumes a caller-selected Pytyliki report as host evidence only; it cannot certify a different target processor or substitute for a target toolchain.",
-    "The current processor workbench AOT stage is the scalar host-C17 subset. Target-specific instruction selection, assembly/object emission, linking, cross-compilation, simulator execution and hardware debugging are not implemented by this stage.",
-    "Processor project manifests and reports do not authorize CPU affinity, frequency, voltage, firmware, microcode, MMIO, interrupt, DMA or driver operations."
+    "Reaper Processor Intelligence is a reference-language state and reporting model. Slow-motion scales logical replay ticks, system-tray output is a host-renderable status record, and hardware write requests are simulation-plan-only; no physical CPU or device settings are changed."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
@@ -669,6 +678,6 @@
     "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
     "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
     "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
-    "RFS-01 native C17 frontend completion: standalone module parsing, canonical typed-IR lowering, native runtime backend and differential conformance against the reference implementation."
+    "Versioned processor.state.v1/action.v1 records for deterministic processor trace analysis and optional Pytyliki report orchestration."
   ]
 }
