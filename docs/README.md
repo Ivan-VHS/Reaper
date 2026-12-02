@@ -12,8 +12,9 @@
 **Little dictionary:** documentation = the project’s guide; index = a table of contents; limit = a boundary.
 
 
-Start with the [project README](../README.md) for installation, first commands and current implementation status. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
+Start with the [project README](../README.md) for current implementation status. The [Reaper-only self-hosting decision](REAPER_ONLY_SELF_HOSTING_V1_RU.md) is the latest authority for the runtime/toolchain migration. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
 
+- [Reaper-only self-hosting v1](REAPER_ONLY_SELF_HOSTING_V1_RU.md) — Python-free bootstrap, compiler/VM ownership, Reaper-authored toolchain, retirement gates and current migration evidence.
 - [Language + Studio productization v1](REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md) — Reaper-specific architecture for the canonical frontend, verified compiler pipeline, LSP/DAP, native Studio, ecosystem boundaries and one-pass verification.
 
 - [Architectural restructuring program v1](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — repository-specific module boundaries, dependency direction, migration gates and acceptance criteria.
@@ -22,7 +23,7 @@ Start with the [project README](../README.md) for installation, first commands a
 
 ## Semantic authority and maturity
 
-For the currently supported `.rpr` slice, the normative sources are [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md), `language/semantic_core.v1.json`, the grammar profile and the [versioned conformance corpus](../conformance/README.md). The Python tree-walk runtime is a temporary compatibility implementation and differential oracle, not the language authority. The native C17 AOT path, Typed AST/IR pipeline, self-hosting frontend and editor semantic integration have separate, incomplete acceptance gates. Read the [migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) before treating a proposed compiler milestone as delivered.
+For the currently specified `.rpr` slice, the normative sources are [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md), `language/semantic_core.v1.json`, the grammar profile and the [versioned conformance corpus](../conformance/README.md). The Reaper-only decision prohibits Python as runtime, oracle, IDE host, test runner or build dependency. Existing Python sources are frozen removal inventory, not an accepted implementation. The Reaper-authored self-host pipeline and native editor services remain incomplete; read the [self-hosting transition contract](REAPER_ONLY_SELF_HOSTING_V1_RU.md) and [migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) before treating a compiler milestone as delivered.
 
 ## Spec and Plan IR conformance
 
