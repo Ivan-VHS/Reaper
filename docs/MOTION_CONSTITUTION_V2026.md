@@ -1,6 +1,6 @@
 # Motion Constitution v2026
 
-> Shared motion, interaction-graphics and documentation contract for the Ivan-VHS desktop ecosystem.
+**Canonical shared contract:** [DAK — Motion Constitution v2026](https://github.com/Ivan-VHS/DAK/blob/main/docs/MOTION_CONSTITUTION_V2026.md).
 
 **Version:** 2026.1 · **Canonical maintainer:** Ivan-VHS  
 **Canonical upstream:** [Pytyliki / Motion Constitution v2026](https://github.com/Ivan-VHS/Pytyliki/blob/main/docs/MOTION_CONSTITUTION_V2026.md)  

@@ -1,133 +1,66 @@
-
-**A flow-first systems-programming language and local development workbench for compiler tooling, embedded software and hardware-adjacent programs.**
+# Reaper — flow-first systems programming language
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg">
   <img src="assets/readme/dashboard-light.svg" alt="Reaper language and developer tools overview" width="100%">
 </picture>
 
-  [![CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
-  [![Apache-2.0](https://img.shields.io/github/license/Ivan-VHS/Reaper?style=flat-square)](LICENSE)
+> A flow-first `.rpr` language, reference runtime and developing native C17 compiler/toolchain for bounded systems and hardware-adjacent programming.
 
-[Quick start](#quick-start) · [Revival](#documentation-revival) · [Visuals](#visual-overview) · [Architecture](#architecture) · [Docs](docs/README.md)
+**Specification**
 
-**Implementation status:** the Python reference runtime, CLI/REPL, Windows Studio foundation, stdio LSP/DAP services and a partial native C17 track are present. Native compiler parity and privileged hardware services are not complete.
+| Field | Current record |
+|---|---|
+| Repository | [Ivan-VHS/Reaper](https://github.com/Ivan-VHS/Reaper) |
+| Product status | Alpha / active development; multiple implementation tracks |
+| Product version | No single unified release version declared |
+| Python package | `reaper-lang 0.1.0`, Python 3.10+ |
+| Native track | C17 / CMake 3.16+; partial compiler and host ABI components |
+| Runtime platforms | Windows, Linux, macOS (reference runtime) |
+| Desktop platform | Windows Studio |
+| License | [Apache-2.0](LICENSE) |
+| Code of Conduct | Not published (no root `CODE_OF_CONDUCT.md`) |
+| Last documentation review | 2026-11-26 |
 
-## Language workflow
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/dashboard.svg"><img src="assets/readme/dashboard-light.svg" alt="Reaper language and developer tools overview" width="100%"></picture>
+
+## Contents
+
+- [Purpose and scope](#purpose-and-scope)
+- [Architecture](#architecture-and-execution-flow)
+- [Quick start](#quick-start)
+- [Native C17 track](#native-c17-track)
+- [Interfaces and ecosystem](#interfaces-and-ecosystem)
+- [Limitations and security boundaries](#limitations-and-security-boundaries)
+- [Documentation and contribution](#documentation-and-contribution)
+- [Versioning and history](#versioning-and-history)
+
+## Purpose and scope
+
+Reaper is a flow-first programming language and developer toolchain for explicit data flow, bounded execution, structured diagnostics and systems-oriented experiments. The current compatibility implementation is a Python reference runtime; a separate C17 track implements native compiler and ABI components but is not yet feature-equivalent.
+
+The language uses `::` for value-oriented composition. Files use the `.rpr` extension. Effects such as filesystem, process, network, clock, shell and native-library access must remain explicit or opt-in rather than implicit behavior of ordinary expressions.
+
+## Architecture and execution flow
 
 ```mermaid
 flowchart LR
-  SRC[".rpr source"] --> FRONT["Lexer and parser"]
-  FRONT --> CHECK["Static checks and diagnostics"]
-  CHECK --> REF["Python reference runtime"]
-  REF --> CLI["CLI / REPL"]
-  REF --> STUDIO["Windows Studio"]
-  FRONT -.->|partial implementation| NATIVE["Native C17 track"]
-  REF --> LSP["LSP / DAP services"]
-  EXT["JavaScript source"] --> NODE["Official Node.js runtime"]
-  NODE --> NOOTAH["NOO TAH adapter"]
+  S[".rpr source"] --> L["Lexer and source spans"]
+  L --> P["Python parser / AST"]
+  P --> R["Reference runtime and quotas"]
+  P --> I["Canonical IR and selectable VM"]
+  S --> N["Partial native C17 compiler track"]
+  R --> O["Structured result / diagnostics"]
+  I --> O
+  N -.-> H["Host ABI components"]
+  D["CLI / REPL / LSP / DAP / Studio"] --> P
 ```
 
-The diagram distinguishes the available reference execution path from the incomplete native path and the external JavaScript runtime boundary.
-
-## A small flow-first example
-
-The following is the repository's `examples/flow.rpr` sample:
-
-```reaper
-craft double(value) {
-    yield value * 2
-}
-
-craft is_large(value) {
-    yield value >= 6
-}
-
-make values := [1, 2, 3, 4, 5]
-make result := values :: map(double) :: keep(is_large)
-```
-
-The `::` operator passes the left-hand value into the next operation. The example file continues with a fold, loop and emitted results.
-
-## Project constitution and code style
-
-- [Reaper Psychoporter 666 Code](docs/PSYCHOPORTER_666.md) defines the language's naming, syntax, architecture, error handling, tests, tooling, human layer and security principles.
-- [Ivan-VHS Code Style](docs/IVAN_VHS_CODE_STYLE.md) defines the active implementation and review style.
-- [Psychoporter cognitive-ergonomics profile](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md) is the shared reader-centred engineering profile.
-
-The 666 Code distinguishes current syntax, target capabilities and host/platform responsibilities. It does not claim that future compiler, runtime or hardware features are already implemented. Source, tests, CI and the maturity notes below remain authoritative.
-
-## What is included
-
-- Reaper source language, lexer/parser, reference runtime and diagnostics.
-- CLI, REPL, Windows Studio foundation, LSP and DAP services.
-- Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime.
-- Native framework-family registry with 66 Latin-named repository-engineering profiles, lookup and evidence gates; see [Framework Family 66](docs/FRAMEWORK_FAMILY_66.md).
-- NOO TAH delegates JavaScript execution to the official Node.js runtime.
-- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
-- PLAGUE 1.0.0 repository-evolution foundation is proposed in a separate open PR; repository discovery, patch application and autonomous writes are not yet implemented.
-- RAAEF adds a proposed Reaper-native typed aesthetic-profile pipeline (HIR/MIR/LIR) and architecture/design/source evolution planner; runtime execution and general native compiler integration are pending.
-
-See [Framework catalogue](frameworks/README.md), [Aesthetic & Architecture Evolution](docs/AESTHETIC_EVOLUTION.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [PLAGUE](docs/PLAGUE.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
+The reference runtime is the compatibility authority for implemented language behavior. The native C17 track is a separate maturity line and must pass conformance tests before it can replace reference behavior. Studio is a Windows desktop application; language and CLI tooling are not limited to Studio.
 
 ## Quick start
 
-**Requirements:** Python 3.10+, Git. Tkinter is required for the Studio GUI. CMake 3.16+ and a C17 compiler are only needed for the partial native track. Node.js is optional for NOO TAH.
-
-Genuine capture of the running Reaper Studio window on Windows, created by the repository's README screenshot workflow. The banner and flow diagram are original SVG illustrations, not screenshots.
-
-### Architecture at a glance
-
-<p align="center"><img src="assets/readme/workflow.svg" alt="Reaper implemented data flow" width="100%"></p>
-
-Implemented path: `.rpr` source → lexer and parser → Python reference runtime → CLI, Studio, LSP and DAP.
-
-
-[![Python CI](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/ci.yml?branch=main&label=Python%20CI)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)  [![Live Studio capture](https://img.shields.io/github/actions/workflow/status/Ivan-VHS/Reaper/readme-screenshots.yml?branch=main&label=Live%20Studio%20capture)](https://github.com/Ivan-VHS/Reaper/actions/workflows/readme-screenshots.yml)  [![License](https://img.shields.io/github/license/Ivan-VHS/Reaper)](LICENSE)
-
-
-> **Scope:** Reaper is evolving into a low-level systems language and hardware development workbench while preserving the existing .rpr language and Python compatibility runtime. It is a local developer tool and Windows desktop IDE, not a hosted web service. Documentation was checked against the feature branch on **2026-11-23**.
-
-## Source provenance and unified lowering
-
-The Python frontend now carries half-open UTF-8 byte-range `Span` data from lexer tokens into the canonical stack IR. `CanonicalIR.source_map` provides a deterministic instruction-to-source mapping, including the original source name. The native C17 expression slice carries UTF-8 byte offsets from tokens through AST nodes into IR nodes, alongside the existing 1-based line/column coordinates. The coordinate and encoding contract is documented in [Source spans](docs/SOURCE_SPANS.md).
-
-`MOST` remains an exact lexical alias profile, not an independent grammar: aliases normalize to canonical Reaper tokens. The same source-provenance expectations apply to every syntax profile. This does not make the native C17 frontend a complete implementation of the Python language runtime; see the [repository adoption standard](docs/REAPER_REPOSITORY_ADOPTION_STANDARD.md) for supported boundaries and project-specific integration roles.
-
-## Purpose and implementation status
-
-Reaper is being reoriented around systems programming: firmware, embedded software, platform components and hardware-adjacent development. Its expression-oriented `::` composition remains available, as do the Python reference runtime, CLI/REPL, Windows Studio, stdio LSP/DAP and optional NOO TAH integration.
-
-**Available today:** a limited native scalar AOT path through C17, a partial C17 lexer/parser/IR core, a QCS hardware-description validation frontend, MCU profile/linker tooling, and a new checked MMIO descriptor API that dispatches only through a supplied host adapter.
-
-**Still under development:** full native type/ownership/effect checking, a general machine-code/object backend, source-level hardware constructs, real OS-backed MMIO/IRQ/DMA services, and the complete hardware-focused Studio workspace. See [Hardware Language](docs/HARDWARE_LANGUAGE.md) for the staged migration and exact boundaries.
-
-The intended audience is embedded and firmware developers, systems programmers, platform/driver engineers, compiler developers and educators.
-
-### What is implemented
-
-| Component | Current scope | Boundary |
-|---|---|---|
-| Python runtime | lexer, parser, interpreter, CLI, REPL, modules, closures, quotas and audit log | current executable reference |
-| Typed results and streaming | `ResultValue<T, E>`, `map_ok`, `map_err`, `zip3_ok`, bounded single-use `StreamValue`, lazy fused `map/filter/fold`, strict numeric/RFC 3339 parsing and bounded map aggregation | interpreter-level implementation; no compile-time generic checking or native C17 stream lowering yet |
-| Static type analysis | inferred primitive/list types, operator/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP |
-| Reaper Studio | Windows IDE foundation, project tree/editor/debugger, plus systems/hardware overview with MCU profiles and capability boundaries | local desktop application; no live device inspector |
-| LSP | stdio JSON-RPC, diagnostics, completion, hover, symbols, lexical navigation, semantic tokens, document formatting and local inferred-type checks | per-open-document; no cross-file type inference |
-| Toolchain inventory | discovers compilers, builders, parsers, formatters, debuggers and WASM runtimes; pins binary hashes | PATH and SHA-256 only; discovered tools are never executed by inventory |
-| DAP | stdio debug adapter, line breakpoints, stepping, stack and locals | statement-boundary debugging; trusted local programs only |
-| NOO TAH | project/process management around the official Node.js runtime, npm/npx and Inspector | Node/V8/libuv are supplied by upstream Node |
-| Native C17 + MMIO | lexer, expression parser, owned AST, checked i64 IR, limited lowering and checked MMIO adapter contract | experimental partial track; no physical mapping or Python-runtime parity |
-| QCS / embedded tools | separate hardware-domain parser, JSON AST and bounded embedded helpers | reference/analysis tools, not hardware execution |
-| Kora | optional standard-library helpers in seven manifest-backed modules | separate from the Reaper language runtime |
-
-Catalogues and registries may contain proposed or reserved entries. An item in a catalogue is not automatically an implemented runtime feature. The capability pages record maturity and boundaries: [Features](docs/FEATURES.md), [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md), [REAPER IDE](docs/REAPER_IDE.md), [NOO TAH](docs/NOO_TAH.md) and [Kora helpers](docs/KORA.md).
-
-The image below is a capture of the Windows Studio application, not a browser-based playground.
-
-
-## First-party application suite
-
-Reaper now includes a 15-service application suite in `reaper/apps/`, with a versioned manifest, bounded JSON CLI, `.rpr` front-ends and regression tests. Start with [Application Suite](docs/APP_SUITE.md):
+Requirements: Python 3.10+; Git is recommended. Install the editable package:
 
 ```sh
 python -m reaper apps list
@@ -136,11 +69,14 @@ python -m reaper apps run telemetry_guard --input readings.json
 python -m unittest tests.test_apps -v
 ```
 
-The services run on the Python reference runtime. Actions that would require OS/device/network privileges are deliberately plan-only; see the application contracts for the exact boundaries.
+Start the REPL or Studio:
 
-## Related OS product: DuckOS
+```sh
+python -m reaper --repl
+python reaper_desktop.py
+```
 
-The seven-app **Mora** suite (Cockos, Kavun, Ka-bon, Gloverty, Po, Illidia and Unify) is specified in the separate [DuckOS project](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PREINSTALLED_APPLICATIONS.md). It is an operating-system application layer, not a component of Reaper. This repository does not claim to ship those applications or provide their OS services. Its own capabilities and interfaces remain independently defined by this repository's source, tests and versioned contracts.
+Run the reference-runtime tests:
 
 ## Plugin runtime policy
 
@@ -184,15 +120,57 @@ Run the reference-runtime tests:
 
     python -m unittest discover -s tests -v
 
-## Architecture and status
+The CLI help and the [runtime platform reference](docs/RUNTIME_PLATFORM.md) define command options and limits.
 
-The native CLI exposes `reaper-c --frameworks` and `reaper-c --framework NAME` for framework discovery. Profile assessment is evidence-gated and review-only; it does not modify files or merge changes.
+## Native C17 track
 
-The .rpr reference runtime, partial native C17 work, developer tools and external runtime adapters are separate tracks. A catalogue entry or planned capability is not proof of implementation.
+Requirements: CMake 3.16+ and a C17 compiler.
 
-- [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
-- [Kora standard-library helpers](docs/KORA.md)
-- [Documentation index](docs/README.md)
-- [Shared ecosystem standards](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
 
-[Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Apache-2.0](LICENSE)
+The native track includes lexer/parser, Canonical IR, optimizer/lowering and tested ABI/tooling components. It remains a partial compiler implementation; do not infer complete language support, general-purpose machine-code generation or freestanding kernel compilation.
+
+## Interfaces and ecosystem
+
+| Interface | Direction / use | Boundary |
+|---|---|---|
+| Pytyliki C ABI v1 | Optional native metric calls | Explicit trusted library path; in-process native code |
+| OPlague device snapshot v1 | Read-only JSON import and comparison | Snapshot is evidence, not certification |
+| VentuSample pack v1/v2 | File-based metadata inspection | Manifest metadata; WAV assets are not modified |
+| DAK integration | Policy and contract relationship | Host/reference contracts do not imply kernel integration |
+
+See [Federated Integration](docs/FEDERATED_INTEGRATION.md), [System Runtime ABI v1](docs/SYSTEM_RUNTIME_ABI_V1.md) and the [NEXUS federation profile](docs/NEXUS_FEDERATION_PROFILE_V1.md). Peer projects retain independent release cycles and licenses.
+
+## Limitations and security boundaries
+
+> Execution quotas are resource limits, not a security sandbox for arbitrary untrusted programs.
+
+The Python reference runtime remains the compatibility default. Native C17 is partial; self-hosting covers a tested frontend subset, not a complete self-hosted compiler. Static type analysis is conservative and leaves unknown host/module values unresolved. The MMIO C API validates descriptors and capabilities through a host-supplied adapter; it does not map physical memory or operate hardware by itself.
+
+Native FFI executes trusted native code in-process. Only explicitly selected ABI-compatible libraries should be loaded. Filesystem, process, network, clock and shell effects are separate capability boundaries. Hardware/embedded documentation includes reference and simulation surfaces; it must not be interpreted as firmware flashing or live hardware debugging.
+
+The current package version and CMake project version describe separate artifacts. No single unified Reaper product release is declared.
+
+## Documentation and contribution
+
+Start with [Documentation Index](docs/README.md) and [Information Architecture](docs/INFORMATION_ARCHITECTURE.md).
+
+- [Feature matrix](docs/FEATURES.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Architecture foundation: 66 concepts](docs/REAPER_ARCHITECTURE_FOUNDATION_66.md)
+- [Runtime platform and quotas](docs/RUNTIME_PLATFORM.md)
+- [Native compiler](docs/NATIVE_COMPILER.md)
+- [Hardware language](docs/HARDWARE_LANGUAGE.md)
+- [Studio and IDE](docs/REAPER_IDE.md)
+- [Diagnostics](docs/errors/DIAGNOSTICS.md)
+- [Shared documentation standard](docs/UNIFIED_DOCUMENTATION_STANDARD.md)
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing syntax, runtime behavior or public contracts. Security reports follow [SECURITY.md](SECURITY.md). The project is licensed under [Apache-2.0](LICENSE); retain third-party attribution and notices.
+
+## Versioning and history
+
+The Python distribution currently declares `0.1.0`; the native CMake project declares `0.2.0`. These version fields apply to different deliverables and are not a unified language release number. The project remains in alpha development. Release history and compatibility transitions should be linked to actual Git tags, release artifacts and migration documents; do not infer stable API status from package metadata.

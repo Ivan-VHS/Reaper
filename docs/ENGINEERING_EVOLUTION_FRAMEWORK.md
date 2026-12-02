@@ -1,9 +1,6 @@
 # Engineering Evolution Framework
 
-**Version:** 1.0  
-**Machine-readable contract:** [engineering-evolution.v1.json](../engineering-evolution.v1.json)  
-**Schema:** [engineering-evolution.v1.schema.json](../schemas/engineering-evolution.v1.schema.json)  
-**Validator:** [validate_engineering_evolution.py](../tools/validate_engineering_evolution.py)
+**Canonical shared specification:** [DAK — Engineering Evolution Framework](https://github.com/Ivan-VHS/DAK/blob/main/docs/ENGINEERING_EVOLUTION_FRAMEWORK.md).
 
 ## Purpose and operating model
 

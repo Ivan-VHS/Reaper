@@ -1,6 +1,6 @@
 # Unified report envelope
 
-All four Ivan-VHS tools can wrap a tool-specific JSON result in the same metadata contract, ivan-vhs.report.v1. The result payload remains owned by the originating tool; this envelope standardizes only provenance and limitations.
+**Canonical contract:** [DAK — Unified report envelope](https://github.com/Ivan-VHS/DAK/blob/main/docs/REPORT_ENVELOPE.md).
 
 ## Use
 

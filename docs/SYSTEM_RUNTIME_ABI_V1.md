@@ -6,13 +6,7 @@
 
 ## Purpose
 
-Reaper needs a stable way to ask a host operating system for services without pretending that a hosted program can safely perform kernel work by itself. The system ABI is therefore a capability-gated dispatch boundary. A trusted adapter may be supplied by DuckOS, another host OS, a simulator or a reviewed runtime. Reaper does not issue raw syscalls, map physical memory, load drivers, or elevate privilege through this API.
-
-The ABI is implemented in include/reaper/system.h and src/system.c as the standalone C17 reaper_system library. It does not depend on the reference Python runtime or the partial scalar AOT frontend.
-
-## Expansion measure
-
-The existing native capability suite registers 18 modules with 6 operations each (108 registrations). System ABI v1 adds 7 initial domains with 6 operation IDs each (42 contracts), then an additive desktop domain with 10 operations. The catalogue therefore exposes 52 host operations in this ABI version. This is a registry/API-surface measurement, not a claim that every host service or language construct is implemented on every platform.
+Reaper exposes a capability-gated host dispatch boundary. A trusted adapter may be supplied by DAK, another host OS, a simulator or a reviewed runtime. Reaper does not issue raw syscalls, map physical memory, load drivers or elevate privilege through this API. The C17 implementation lives in include/reaper/system.h and src/system.c.
 
 ## Operation catalogue
 
@@ -104,7 +98,7 @@ The native-system-abi test covers catalogue cardinality and lookup, ABI/version/
 
 ## Adoption gates
 
-- DuckOS: implement IPC and policy-enforcing adapters over real kernel services; derive sender identity from kernel task state; keep display administration, global input, session administration and GPU reset off by default.
+- DAK: implement IPC and policy-enforcing adapters over real kernel services; derive sender identity from kernel task state; keep display administration, global input, session administration and GPU reset off by default.
 - Pytyliki and OPlague: request only window/shell capabilities needed by their native utility panels; keep hardware inventory, driver and package evidence read-only.
 - VentuSample: use window, compositor-surface and focused-input services only; audio-device access is separate.
 

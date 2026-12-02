@@ -1,30 +1,63 @@
 # Documentation control
 
-**Scope:** Reaper README family, technical documentation, diagrams, screenshots and public language/runtime contracts.
+**Baseline date:** 2026-11-26 · **Scope:** root README locales, language reference, docs library, schemas, toolchain, ABI and federation material.
 
-## Acceptance gates
+The [shared documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md) points to the canonical DAK policy and publication checklist.
 
-| Gate | Requirement |
+## Repository-specific publication gates
+
+| Gate | Acceptance |
 |---|---|
-| Evidence | Implemented claims link to source, tests, schemas or CI |
-| Maturity | Separate implemented, partial, specified, planned and verified |
-| Runtime parity | Python reference and native C17 status are never conflated |
-| Platform | State Windows-only Studio and local stdio service boundaries |
-| Trust | Document FFI opt-in, interpreter limitations and optional Node integration |
-| Localization | English, Ukrainian, Russian and Chinese entry points match in meaning and commands |
-| Visual provenance | Screenshots are real captures; workflow art is an illustration |
-| Adaptive hero | Light/dark SVGs share dimensions and have accessible fallback text |
-| Navigation | Important pages are reachable from the index and information map |
-| Review | Verify links, examples, Mermaid and git diff --check |
+| Language identity | Name Reaper, `.rpr` files, `::` composition and supported syntax consistently. |
+| Runtime truth | Separate Python reference runtime, selectable IR/VM path, partial C17 implementation and self-hosting subset. |
+| Toolchain | State exact Python/CMake/compiler/Node prerequisites per command. |
+| Platform | Distinguish cross-platform CLI/runtime from Windows-only Studio. |
+| Effects | Document filesystem, process, network, clock, shell and native FFI boundaries. |
+| Resource safety | State quotas, but never call them a security sandbox. |
+| Native hardware | MMIO adapter contracts are not physical memory mapping or device control. |
+| Interop | Version JSON/schema/ABI interfaces and require explicit trusted native library paths. |
+| Maturity | Distinguish specified, planned, partial, implemented and verified behavior. |
+| Release | Keep Python package and CMake project versions separate; no unified version claim without evidence. |
+| Navigation | Catalog all docs pages, link clusters and verify relative paths. |
+| Localization | Keep EN/RU/UK/ZH-CN headings and technical facts aligned. |
 
-## Maturity vocabulary
+## Required README review
 
-- **Implemented:** behavior exists in current source.
-- **Partial:** only a subset exists.
-- **Specified:** contract/design exists, implementation is not complete.
-- **Planned:** future work without an available implementation.
-- **Verified:** a named test/check passed on a stated revision and environment.
+1. Exact repository identity, concise positioning and compact metadata table.
+2. Diagram or actual UI capture with truthful context.
+3. Purpose, architecture, data flow, trade-offs and supported workflow.
+4. Table of contents for long or multi-subsystem content.
+5. Version and release history based on Git tags, manifests or published artifacts; do not merge package versions into one product version.
+6. Stable/nightly/experimental/deprecated/EOL labels only when backed by repository evidence.
+7. Explicit API/ABI/schema compatibility and migration notes.
+8. Implemented, partial, specified and planned functionality shown separately.
+9. Known limitations, unsupported environments and host/toolchain requirements.
+10. Security boundaries for untrusted source, native libraries, MMIO and explicit effects.
+11. Performance measurements with reproducible workload and environment; otherwise state no universal metric is claimed.
+12. Separate navigation to API, architecture, examples, RFC/design docs and external standards.
+13. Working internal/external links, dated citations and exact standard versions.
+14. Contribution, issue, vulnerability disclosure and license references.
+15. Third-party attribution and upstream license preservation.
+16. Same-change documentation updates when syntax, flags, configuration, contracts or build commands change.
+17. Clean-environment verification of onboarding commands.
+18. Section-order and terminology parity across all supported README languages.
 
-## Publication checklist
+## Evidence and terminology
 
-Update the README and the owning language/runtime contract together when behavior changes. A catalog or design document does not prove compiler conformance. A passing Python test suite does not prove native C17 parity.
+- **Specified:** contract exists, runtime behavior not claimed.
+- **Planned:** accepted future work not implemented.
+- **Partial:** tested subset exists; missing behavior is stated.
+- **Implemented:** source behavior is connected to an executable workflow.
+- **Verified:** acceptance criteria passed on a named platform/revision with recorded evidence.
+
+A registry count is inventory, not completion. A passing reference-runtime test does not prove native C17 parity. A checked MMIO descriptor does not prove physical mapping. An execution quota does not isolate arbitrary code.
+
+## Maintainer checklist
+
+- [ ] Check code, tests, schemas, CMake and packaging manifests.
+- [ ] Verify every changed command and local link.
+- [ ] Keep all four README locales aligned.
+- [ ] Update the information map and topic hub in the same pull request.
+- [ ] Record breaking changes, compatibility effects and migration steps.
+- [ ] Preserve license, author and third-party notices.
+- [ ] Do not claim CI, benchmarks, audits or stable releases without artifacts.
