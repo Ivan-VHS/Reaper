@@ -67,6 +67,12 @@ jobs:
         run: python -m reaper --check examples/device_audit.rpr
       - name: Validate Reaper Typed Registry example
         run: python -m reaper --check examples/typed_registry.rpr
+      - name: Validate semantic domain lexicon fixture
+        run: python -m reaper --check examples/semantic_lexicons.rpr
+      - name: Run semantic domain lexicon conformance fixture
+        run: |
+          python -m reaper examples/semantic_lexicons.rpr | tee semantic-lexicons.txt
+          grep -qx "REAPER_SEMANTIC_LEXICONS_V1:PASS" semantic-lexicons.txt
       - name: Run Reaper Typed Registry conformance fixtures
         run: python -m reaper examples/typed_registry.rpr
       - name: Validate Reaper framework registry example
