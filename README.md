@@ -50,7 +50,9 @@ Catalogues and registries may contain proposed or reserved entries. An item in a
 The image below is a capture of the Windows Studio application, not a browser-based playground.
 
 
-Polyglot is text-only: it does not import or play audio/video, record sound, request spoken output or provide sound effects. SRT/VTT files are handled only as text transcripts. Audio-device and creative audio support are reserved for DuckOS and VentuSample.
+## Related OS product: DuckOS
+
+The seven-app **Mora** suite (Cockos, Kavun, Ka-bon, Gloverty, Po, Illidia and Unify) is specified in the separate [DuckOS project](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PREINSTALLED_APPLICATIONS.md). It is an operating-system application layer, not a component of Reaper. This repository does not claim to ship those applications or provide their OS services. Its own capabilities and interfaces remain independently defined by this repository's source, tests and versioned contracts.
 
 ## Quick Start
 

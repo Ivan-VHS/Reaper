@@ -1,7 +1,12 @@
 # Documentation
 
-[Security and trust boundaries](SECURITY_AND_TRUST_BOUNDARIES.md) — project-specific threat surfaces, safe failure, verification evidence and release checklist.
-[Beelzebul AppGuard 666](BEELZEBUL_APPGUARD_666.md) — 666-control catalog, status semantics and CI validation.
+## Related OS product
+
+[DuckOS — Mora application suite](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PREINSTALLED_APPLICATIONS.md) documents the seven applications provided by the OS layer. This is a related product reference only; it does not add app-suite capabilities to Reaper.
+
+## Normative documentation standard
+
+[Unified documentation and semantics standard](UNIFIED_DOCUMENTATION_STANDARD.md) defines the shared terminology, capability maturity, runtime states, verification outcomes, evidence rules, localization requirements and documentation acceptance criteria. It is normative for this repository; project-specific architecture and implementation evidence remain authoritative for the product itself.
 
 | File | Purpose |
 |---|---|
