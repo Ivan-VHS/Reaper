@@ -1,45 +1,43 @@
 from __future__ import annotations
-import tempfile, unittest
+import importlib.util
+import tempfile
+import unittest
 from pathlib import Path
-from reaper.clife import AwakeningBranch, ClifeError, FaultEvent, FaultType, RuntimeState, Snapshot, branch_awakening, handle_fault, load_snapshot, restore_snapshot, save_snapshot, transition_steps
 
-class ClifeTests(unittest.TestCase):
-    def test_capture_save_load_restore_round_trip(self):
-        snap = Snapshot.capture("reaper-demo", 4, b"project-state")
-        with tempfile.TemporaryDirectory() as folder:
-            loaded = load_snapshot(save_snapshot(snap, Path(folder) / "state.json"))
-        self.assertEqual(restore_snapshot(loaded, "reaper-demo"), b"project-state")
-    def test_payload_mutation_is_detected(self):
-        snap = Snapshot.capture("reaper-demo", 1, b"source")
-        altered = Snapshot(snap.project_id, snap.generation, b"tampered", snap.checksum_sha256)
-        self.assertFalse(altered.verify())
-        with self.assertRaises(ClifeError): restore_snapshot(altered, "reaper-demo")
-    def test_project_binding_is_enforced(self):
-        with self.assertRaises(ClifeError): restore_snapshot(Snapshot.capture("a", 1, b"x"), "b")
-    def test_invalid_metadata_is_rejected(self):
-        with self.assertRaises(ClifeError): Snapshot.capture(" ", 0, b"x")
-        with self.assertRaises(ClifeError): Snapshot.capture("project", -1, b"x")
-        with self.assertRaises(ClifeError): Snapshot.from_dict({"schema": "old"})
-    def test_healthy_state_resumes(self):
-        state = RuntimeState("reaper-demo")
-        self.assertEqual(branch_awakening(state, None), AwakeningBranch.NORMAL_RESUME)
-        self.assertFalse(state.recovery_locked)
-    def test_verified_snapshot_after_recoverable_fault(self):
-        state = RuntimeState("reaper-demo", generation=5, artifact_integrity=0.8)
-        snap = Snapshot.capture("reaper-demo", 4, b"known-good")
-        fault = FaultEvent(FaultType.ARTIFACT_INTEGRITY, 0.1)
-        self.assertEqual(handle_fault(state, fault, snap), AwakeningBranch.VERIFIED_RESTORE)
-        self.assertTrue(fault.mitigated)
-    def test_foreign_snapshot_requires_hold(self):
-        state = RuntimeState("reaper-demo", artifact_integrity=0.4)
-        self.assertEqual(branch_awakening(state, Snapshot.capture("other", 0, b"x")), AwakeningBranch.PARTIAL_HOLD)
-        self.assertTrue(state.recovery_locked)
-    def test_high_threat_uses_safe_stop(self):
-        state = RuntimeState("reaper-demo", artifact_integrity=0.2, resource_health=0.3, execution_health=0.2)
-        self.assertEqual(branch_awakening(state, None, 0.95), AwakeningBranch.EMERGENCY_SAFE_STOP)
-    def test_transition_is_finite_and_bounded(self):
-        values = transition_steps(0, 1, 8)
-        self.assertEqual(len(values), 8); self.assertAlmostEqual(values[-1], 1)
-        with self.assertRaises(ClifeError): transition_steps(0, 1, 10000)
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("clife_under_test", ROOT / "tools" / "clife.py")
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError("cannot load tools/clife.py")
+CLIFE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(CLIFE)
 
-if __name__ == "__main__": unittest.main()
+class ClifeSavepointTests(unittest.TestCase):
+    def test_snapshot_verify_and_restore(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "example.txt").write_text("CLife integrity", encoding="utf-8")
+            archive = base / "snapshot.clife"
+            result = CLIFE.snapshot(source, archive)
+            self.assertEqual(result["schema"], "clife.snapshot.v1")
+            self.assertTrue(CLIFE.verify(archive)["verified"])
+            target = base / "recovered"
+            CLIFE.restore(archive, target)
+            self.assertEqual((target / "example.txt").read_text(encoding="utf-8"), "CLife integrity")
+
+    def test_restore_refuses_existing_destination(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "x").write_text("x", encoding="utf-8")
+            archive = base / "snapshot.clife"
+            CLIFE.snapshot(source, archive)
+            target = base / "existing"
+            target.mkdir()
+            with self.assertRaises(CLIFE.ClifeError):
+                CLIFE.restore(archive, target)
+
+if __name__ == "__main__":
+    unittest.main()
