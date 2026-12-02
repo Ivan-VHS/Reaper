@@ -116,6 +116,6 @@ emit "result = " ++ text(result)
 
 [Мультиязычный справочник](docs/RESOURCE_ALLOCATION_500_UAH.md) · [Интерактивный симулятор](docs/resource-allocation-500-uah.html) · [Пример JSON](examples/resource-allocation-500-uah.json) · [JSON Schema](schemas/resource-allocation.v1.schema.json)
 
-## Поддержка Эльбрус E2K
+## Документация по безопасности
 
-Python-эталон, нативная ветка C17, кросс-сборка LCC и границы совместимости описаны в [руководстве по Эльбрус E2K](docs/ELBRUS_E2K.md).
+[Границы доверия и безопасная эксплуатация](docs/SECURITY_AND_TRUST_BOUNDARIES.md) · [Каталог Beelzebul AppGuard 666](docs/BEELZEBUL_APPGUARD_666.md) · [Полный индекс документации](docs/README.md)
