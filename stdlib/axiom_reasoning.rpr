@@ -188,7 +188,8 @@ export craft axiom_pareto_dominates(left, right, directions) {
 
 export craft axiom_pareto_front(points, directions) {
     when kind(points) != "list" or kind(directions) != "list" { yield nothing }
-    when size(points) == 0 or size(directions) == 0 { yield [] }
+    when size(points) == 0 { yield [] }
+    when size(directions) == 0 { yield nothing }
     vary identifiers := []
     each point in points {
         when kind(point) != "list" or size(point) != 2 { yield nothing }
