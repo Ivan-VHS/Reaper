@@ -174,6 +174,16 @@ static void json_export_refusal_test(void)
     assert(ftell(output) == 0);
     fclose(output);
     reaper_harw_value_free(&value);
+
+    static const char dictionary_key[] = "{$17:\"value\"}";
+    assert(parse_value(dictionary_key, &value, &error));
+    output = tmpfile();
+    assert(output != NULL);
+    assert(!reaper_harw_value_write_json(&value, output));
+    assert(fseek(output, 0, SEEK_END) == 0);
+    assert(ftell(output) == 0);
+    fclose(output);
+    reaper_harw_value_free(&value);
 }
 
 static void comments_and_bare_keys_test(void)
