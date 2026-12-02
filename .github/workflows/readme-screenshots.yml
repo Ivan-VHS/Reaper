@@ -14,12 +14,9 @@ jobs:
   capture-live-studio:
     name: Reaper Studio live Windows capture
     runs-on: windows-2022
-    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Validate reference runtime and starter example
@@ -33,8 +30,6 @@ jobs:
           $pythonw = $python -replace 'python.exe$', 'pythonw.exe'
           if (-not (Test-Path $pythonw)) { throw "pythonw.exe was not found beside the configured Python runtime." }
           .github/scripts/capture_desktop_screenshot.ps1 -FilePath $pythonw -Arguments @("reaper_desktop.py") -OutputPath "assets/screenshots/reaper-studio.png" -StartupSeconds 15
-      - name: Keep repository screenshot as a reviewed snapshot
-        run: echo "The live capture is uploaded as an artifact; this workflow does not push commits to the PR head."
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: readme-screenshot-reaper
