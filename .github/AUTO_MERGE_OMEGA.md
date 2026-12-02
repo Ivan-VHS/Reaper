@@ -11,11 +11,12 @@ A PR is eligible only when all of these conditions hold:
 - Every Actions workflow run on the exact head SHA is complete and successful. A whole workflow skipped by its own path filter is tolerated only when it is not on the required-workflow list.
 - Every commit check-run and commit status on that SHA is complete and successful.
 - Every repository-specific required workflow listed in `auto-merge-omega-policy.v1.json` has a successful `pull_request` or `push` run for that exact head. Path-filtered workflows are mandatory whenever they are triggered; workflows that are not triggered by the changed paths are not falsely treated as failed.
-- No latest non-author review is `CHANGES_REQUESTED`. Human approval is not mandatory under this policy; the exact-head policy decision is the automated approval.
+- An independent non-bot human reviewer other than the PR author submitted an `APPROVED` review for the exact current head SHA.
+- No latest human review is `CHANGES_REQUESTED`.
 - All review threads are resolved.
 - The PR head, mergeability, branch protection and review-thread state are rechecked immediately before requesting merge.
 
-The controller records `AUTO_APPROVED_BY_POLICY` only after every required exact-head gate passes, then requests native GitHub squash auto-merge with a head-SHA match. It does not fabricate or impersonate a GitHub reviewer. A provider rule that requires a human approval remains authoritative and can keep the PR queued. The controller refuses to approve or queue a merge unless `main` is actively protected; it never uses administrator bypass and never runs code from a fork. If a previously enabled auto-merge request no longer meets policy, the controller attempts to disable that request.
+A least-privilege workflow attempts to request Copilot review when a same-repository PR is opened, reopened, marked ready or receives a new push. If GitHub reports `ACTOR_INELIGIBLE`, the request is recorded as unavailable and does not count as an approval. The controller requires an independent non-bot human approval for the exact current head, never fabricates a review, and requests native GitHub squash auto-merge with a head-SHA match only after every review and machine gate passes. It never uses administrator bypass and never runs code from a fork. If a previously enabled auto-merge request no longer meets policy, the controller attempts to disable that request.
 
 ## Operation
 

@@ -10,7 +10,7 @@ jq -e '
   .schema_version == 1 and
   .base_branch == "main" and
   .merge_method == "squash" and
-  (.require_human_approval == true or .require_copilot_approval == true) and
+  .require_human_approval == true and
   .require_current_head_approval == true and
   .require_resolved_review_threads == true and
   .require_branch_protection == true and
@@ -46,7 +46,7 @@ review_state() {
     [ .[]
       | select(.submitted_at != null)
       | select((.user.type // "") != "Bot")
-      | select((((.user.login // "") | endswith("[bot]")) | not))
+      | select(((.user.login // "") | endswith("[bot]")) | not)
       | {login:(.user.login // ""), state:(.state // ""), commit_id:(.commit_id // ""), submitted_at:.submitted_at}
     ]
     | sort_by(.submitted_at)
@@ -56,6 +56,7 @@ review_state() {
       elif any($latest[]; .login != $author and .state == "APPROVED" and .commit_id == $sha) then "approved"
       else "missing-current-head-human-approval" end
   ' <<< "$reviews_json"
+
 }
 get_unresolved_review_threads() {
   local cursor="" unresolved=0 page has_next page_unresolved
@@ -222,7 +223,7 @@ while IFS= read -r encoded_pr; do
   reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   current_review_state="$(review_state "$reviews" "$PR_AUTHOR" "$HEAD_SHA")"
   if [[ "$current_review_state" != "approved" ]]; then
-    block_pr "an independent non-author APPROVED review on the exact current head is required; state=$current_review_state"
+    block_pr "an independent non-bot human approval on the exact current head is required; state=$current_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue

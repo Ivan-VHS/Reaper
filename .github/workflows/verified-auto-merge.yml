@@ -86,7 +86,7 @@ jobs:
             .schema_version == 1 and
             .base_branch == "main" and
             .merge_method == "squash" and
-            (.require_human_approval == true or .require_copilot_approval == true) and
+            .require_human_approval == true and
             .require_current_head_approval == true and
             .require_resolved_review_threads == true and
             .require_branch_protection == true and
