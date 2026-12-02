@@ -1,163 +1,45 @@
 from __future__ import annotations
-
-import json
-import tempfile
-import unittest
+import tempfile, unittest
 from pathlib import Path
+from reaper.clife import AwakeningBranch, ClifeError, FaultEvent, FaultType, RuntimeState, Snapshot, branch_awakening, handle_fault, load_snapshot, restore_snapshot, save_snapshot, transition_steps
 
-from reaper.clife import (
-    CLifeError,
-    RepositoryNetwork,
-    ReflashPlan,
-    apply_reflash_plan,
-    create_checkpoint,
-    plan_reflash,
-    restore_checkpoint,
-    verify_checkpoint,
-)
+class ClifeTests(unittest.TestCase):
+    def test_capture_save_load_restore_round_trip(self):
+        snap = Snapshot.capture("reaper-demo", 4, b"project-state")
+        with tempfile.TemporaryDirectory() as folder:
+            loaded = load_snapshot(save_snapshot(snap, Path(folder) / "state.json"))
+        self.assertEqual(restore_snapshot(loaded, "reaper-demo"), b"project-state")
+    def test_payload_mutation_is_detected(self):
+        snap = Snapshot.capture("reaper-demo", 1, b"source")
+        altered = Snapshot(snap.project_id, snap.generation, b"tampered", snap.checksum_sha256)
+        self.assertFalse(altered.verify())
+        with self.assertRaises(ClifeError): restore_snapshot(altered, "reaper-demo")
+    def test_project_binding_is_enforced(self):
+        with self.assertRaises(ClifeError): restore_snapshot(Snapshot.capture("a", 1, b"x"), "b")
+    def test_invalid_metadata_is_rejected(self):
+        with self.assertRaises(ClifeError): Snapshot.capture(" ", 0, b"x")
+        with self.assertRaises(ClifeError): Snapshot.capture("project", -1, b"x")
+        with self.assertRaises(ClifeError): Snapshot.from_dict({"schema": "old"})
+    def test_healthy_state_resumes(self):
+        state = RuntimeState("reaper-demo")
+        self.assertEqual(branch_awakening(state, None), AwakeningBranch.NORMAL_RESUME)
+        self.assertFalse(state.recovery_locked)
+    def test_verified_snapshot_after_recoverable_fault(self):
+        state = RuntimeState("reaper-demo", generation=5, artifact_integrity=0.8)
+        snap = Snapshot.capture("reaper-demo", 4, b"known-good")
+        fault = FaultEvent(FaultType.ARTIFACT_INTEGRITY, 0.1)
+        self.assertEqual(handle_fault(state, fault, snap), AwakeningBranch.VERIFIED_RESTORE)
+        self.assertTrue(fault.mitigated)
+    def test_foreign_snapshot_requires_hold(self):
+        state = RuntimeState("reaper-demo", artifact_integrity=0.4)
+        self.assertEqual(branch_awakening(state, Snapshot.capture("other", 0, b"x")), AwakeningBranch.PARTIAL_HOLD)
+        self.assertTrue(state.recovery_locked)
+    def test_high_threat_uses_safe_stop(self):
+        state = RuntimeState("reaper-demo", artifact_integrity=0.2, resource_health=0.3, execution_health=0.2)
+        self.assertEqual(branch_awakening(state, None, 0.95), AwakeningBranch.EMERGENCY_SAFE_STOP)
+    def test_transition_is_finite_and_bounded(self):
+        values = transition_steps(0, 1, 8)
+        self.assertEqual(len(values), 8); self.assertAlmostEqual(values[-1], 1)
+        with self.assertRaises(ClifeError): transition_steps(0, 1, 10000)
 
-
-class CLifeCheckpointTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.temporary = tempfile.TemporaryDirectory()
-        self.root = Path(self.temporary.name) / "project"
-        self.root.mkdir()
-        (self.root / "src").mkdir()
-        (self.root / "src" / "main.py").write_text("value = 1\n", encoding="utf-8")
-        (self.root / "README.md").write_text("project\n", encoding="utf-8")
-        (self.root / ".git").mkdir()
-        (self.root / ".git" / "private-index").write_text("excluded\n", encoding="utf-8")
-
-    def tearDown(self) -> None:
-        self.temporary.cleanup()
-
-    def test_checkpoint_verify_and_restore_to_new_directory(self) -> None:
-        checkpoint = create_checkpoint(self.root)
-        verification = verify_checkpoint(checkpoint.path)
-
-        self.assertTrue(verification.valid, verification.errors)
-        self.assertEqual(verification.files, 2)
-        (self.root / "src" / "main.py").write_text("value = 99\n", encoding="utf-8")
-
-        restored = restore_checkpoint(
-            checkpoint.path, Path(self.temporary.name) / "recovered" / "project"
-        )
-        self.assertEqual(
-            (restored / "src" / "main.py").read_text(encoding="utf-8"), "value = 1\n"
-        )
-        self.assertFalse((restored / ".git").exists())
-
-    def test_checkpoint_detects_modified_content(self) -> None:
-        checkpoint = create_checkpoint(self.root)
-        snapshot_file = Path(checkpoint.path) / "files" / "README.md"
-        snapshot_file.write_text("tampered\n", encoding="utf-8")
-
-        verification = verify_checkpoint(checkpoint.path)
-        self.assertFalse(verification.valid)
-        self.assertTrue(any("verification failed" in item for item in verification.errors))
-
-    def test_restore_refuses_to_overwrite_nonempty_destination(self) -> None:
-        checkpoint = create_checkpoint(self.root)
-        destination = Path(self.temporary.name) / "existing"
-        destination.mkdir()
-        (destination / "keep.txt").write_text("keep\n", encoding="utf-8")
-
-        with self.assertRaises(CLifeError):
-            restore_checkpoint(checkpoint.path, destination)
-        self.assertEqual((destination / "keep.txt").read_text(encoding="utf-8"), "keep\n")
-
-
-class CLifeReflashTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.temporary = tempfile.TemporaryDirectory()
-        self.root = Path(self.temporary.name) / "project"
-        self.root.mkdir()
-        (self.root / "app.rpr").write_text('emit "old"\n', encoding="utf-8")
-
-    def tearDown(self) -> None:
-        self.temporary.cleanup()
-
-    def test_plan_is_non_mutating_and_apply_creates_rollback_point(self) -> None:
-        plan = plan_reflash(self.root, {
-            "app.rpr": 'emit "new"\n',
-            "config/settings.json": '{"enabled": true}\n',
-        })
-        self.assertEqual(
-            (self.root / "app.rpr").read_text(encoding="utf-8"), 'emit "old"\n'
-        )
-
-        decoded = ReflashPlan.from_json(plan.to_json())
-        result = apply_reflash_plan(self.root, decoded)
-
-        self.assertEqual((self.root / "app.rpr").read_text(encoding="utf-8"), 'emit "new"\n')
-        self.assertEqual(
-            (self.root / "config" / "settings.json").read_text(encoding="utf-8"),
-            '{"enabled": true}\n',
-        )
-        self.assertTrue(verify_checkpoint(result.checkpoint).valid)
-
-        rollback = Path(self.temporary.name) / "rollback-copy"
-        restore_checkpoint(result.checkpoint, rollback)
-        self.assertEqual((rollback / "app.rpr").read_text(encoding="utf-8"), 'emit "old"\n')
-        self.assertFalse((rollback / "config" / "settings.json").exists())
-
-    def test_stale_plan_is_rejected_before_any_change(self) -> None:
-        plan = plan_reflash(self.root, {"app.rpr": 'emit "planned"\n'})
-        (self.root / "app.rpr").write_text('emit "concurrent"\n', encoding="utf-8")
-
-        with self.assertRaisesRegex(CLifeError, "stale reflash plan"):
-            apply_reflash_plan(self.root, plan)
-        self.assertEqual(
-            (self.root / "app.rpr").read_text(encoding="utf-8"), 'emit "concurrent"\n'
-        )
-
-    def test_path_traversal_is_rejected(self) -> None:
-        with self.assertRaises(CLifeError):
-            plan_reflash(self.root, {"../outside.txt": "nope"})
-
-    def test_case_insensitive_path_collision_is_rejected(self) -> None:
-        with self.assertRaisesRegex(CLifeError, "colliding reflash path"):
-            plan_reflash(self.root, {"Config.json": "one", "config.json": "two"})
-
-    def test_plan_rejects_tampered_embedded_content(self) -> None:
-        payload = json.loads(plan_reflash(self.root, {"app.rpr": "next"}).to_json())
-        payload["changes"][0]["content_base64"] = "bm90LXRoZS1wbGFubmVkLWNvbnRlbnQ="
-        with self.assertRaisesRegex(CLifeError, "content size or checksum is invalid"):
-            ReflashPlan.from_json(json.dumps(payload))
-
-
-class CLifeNetworkTests(unittest.TestCase):
-    def test_selected_file_propagation_is_a_reviewable_plan(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            source = Path(temporary) / "source"
-            destination = Path(temporary) / "destination"
-            source.mkdir()
-            destination.mkdir()
-            (source / "shared.rpr").write_text('emit "source"\n', encoding="utf-8")
-            (destination / "shared.rpr").write_text('emit "destination"\n', encoding="utf-8")
-
-            network = RepositoryNetwork()
-            network.register("source", source)
-            network.register("destination", destination)
-            plan = network.plan_propagation("source", "destination", ["shared.rpr"])
-
-            self.assertEqual(
-                (destination / "shared.rpr").read_text(encoding="utf-8"),
-                'emit "destination"\n',
-            )
-            result = apply_reflash_plan(destination, plan)
-            self.assertEqual(
-                (destination / "shared.rpr").read_text(encoding="utf-8"),
-                'emit "source"\n',
-            )
-            self.assertEqual(result.changed_paths, ("shared.rpr",))
-            statuses = {
-                item["name"]: item["changed_since_registration"]
-                for item in network.audit_all()["repositories"]
-            }
-            self.assertTrue(statuses["destination"])
-            self.assertFalse(statuses["source"])
-
-
-if __name__ == "__main__":
-    unittest.main()
+if __name__ == "__main__": unittest.main()

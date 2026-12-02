@@ -1,7 +1,29 @@
 """Small stdio JSON-RPC LSP bridge for Reaper Studio."""
 from __future__ import annotations
-import json, re, sys
-from .language_service import LanguageService
+
+import json
+import re
+import sys
+from .language_service import LanguageService, Span, _offset
+
+HOVER = {
+    "make": "Immutable binding: `make name := expression`.",
+    "vary": "Mutable binding: `vary name := expression`.",
+    "change": "Reassign a mutable binding: `change name := expression`.",
+    "craft": "Function declaration: `craft name(parameters) { ... }`.",
+    "yield": "Return a value from a function.",
+    "emit": "Write a value to the program output.",
+    "when": "Conditional statement; may be followed by `otherwise`.",
+    "each": "Iterate over a collection.",
+    "loop": "Repeat while a condition is true.",
+    "match": "Pattern matching with literal, binding, list, map and Result-variant patterns.",
+    "case": "One match arm; may bind values and add an if guard.",
+    "let": "Destructure a value and require an else block that exits the current function when the pattern fails.",
+    "for": "Build a bounded list comprehension: [expression for item in values if condition].",
+    "??": "Null coalescing: use the right operand only when the left operand is nothing.",
+    "?.": "Optional map/list property or index access; nothing propagates without an error.",
+    "~>": "Flow operator: pass the left value to the next operation.",
+}
 
 class LspServer:
     def __init__(self):
