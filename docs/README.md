@@ -1,6 +1,15 @@
 # Reaper documentation
 
-Reaper is a flow-first systems programming language with a Python reference runtime, Windows Studio and a partial native C17 implementation. This index separates language contracts, tooling boundaries and roadmap material.
+Start with the [project README](../README.md) for installation, first commands and current implementation status.
+
+## Language authority
+
+- [Reaper Language Canon v1](LANGUAGE_CANON.md) — normative syntax, semantics, profiles, compiler boundaries and conformance rules.
+- [Language quick reference](../LANGUAGE.md) — concise syntax and examples.
+- [Machine-readable language contract](../language/language-canon.v1.json) — versioned contract projection and implementation status.
+- [МОСТ language profile](MOST_LANGUAGE_SPEC.md) — exact Russian aliases over canonical Reaper tokens.
+
+The language canon is authoritative for syntax and semantics. Other documents may explain implementation or propose future work, but MUST NOT define competing keywords, operators or runtime meaning.
 
 ## Start here
 
@@ -9,8 +18,9 @@ Reaper is a flow-first systems programming language with a Python reference runt
 - [Shared Psychoporter cognitive-ergonomics profile](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md)
 - [Features and maturity](FEATURES.md)
 - [Architecture](ARCHITECTURE.md)
+- [Unified language architecture](REAPER_UNIFIED_ARCHITECTURE.md)
 - [Hardware language track](HARDWARE_LANGUAGE.md)
-- [DuckOS system services 111–130](DUCKOS_SYSTEM_SERVICES.md)
+- [Native compiler](NATIVE_COMPILER.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 - [Studio and IDE](REAPER_IDE.md)
 

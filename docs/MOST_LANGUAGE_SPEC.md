@@ -1,15 +1,18 @@
 # МОСТ — exact Russian keyword aliases
 
-МОСТ is a lexical spelling profile for Reaper, not a second language. Alias normalization produces the same canonical tokens, AST and runtime behavior as the corresponding English syntax.
+**Normative parent contract:** [Reaper Language Canon v1](LANGUAGE_CANON.md)  
+**Machine registry:** [`language/most_keyword_aliases.json`](../language/most_keyword_aliases.json)
+
+МОСТ is a lexical spelling profile for Reaper, not a second language. It maps exact Russian spellings to existing canonical Reaper keyword spellings. After alias normalization, parsing, AST shape, type rules, IR and runtime behavior MUST be identical to the corresponding canonical Reaper source.
 
 | Layer | Count | Status |
 |---|---:|---|
-| Runtime aliases | 31 | executable in the Python reference grammar |
-| Additional aliases | 23 | lexically reserved; not yet executable |
-| Total exact aliases | 54 | no stemming or synonym inference |
+| Runtime aliases | 21 | Executable in the reference-runtime subset |
+| Additional aliases | 33 | Lexically reserved |
+| Total exact aliases | 54 | No stemming, morphology or synonym inference |
 
 Executable forms include declarations, functions, return, conditionals, loops, break/continue, imports/exports and core expressions. Examples: `пусть → make`, `связать → let`, `изменяемый → mut`, `процедура → fn`, `вернуть → yield`, `возврат → return`, `условие → if`, `альтернатива → else`, `для_каждого → for`, `прервать → break`, `продолжить → continue`.
 
-Reserved forms such as `структура`, `перечисление`, `типаж`, `реализация`, `асинхронно` and `ожидать` still do not imply parsing or runtime support.
+Reserved aliases do not imply grammar, type-checker, VM or native-backend support. A reserved alias MUST NOT be presented as executable until its canonical spelling is implemented and covered by the same conformance suite.
 
-See [MOST implementation ledger](MOST_IMPLEMENTATION_STATUS.md) and [Language Reference 0.2](LANGUAGE_REFERENCE_0.2.md).
+МОСТ cannot add operators, alter evaluation order, change capabilities or introduce a separate runtime. See [MOST implementation status](MOST_IMPLEMENTATION_STATUS.md) for the evidence-backed support count.

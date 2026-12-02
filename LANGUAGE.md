@@ -1,81 +1,46 @@
-# Reaper language — expressive reference runtime
+# Reaper language — quick reference
 
-Reaper 0.2 is an expression-oriented language with a Python reference runtime and a verified stack-VM execution path. The C17 implementation remains a partial native track, not a complete compiler.
+**Normative specification:** [Reaper Language Canon v1](docs/LANGUAGE_CANON.md)  
+**Machine-readable contract:** [language/language-canon.v1.json](language/language-canon.v1.json)
+
+Reaper is one language with one semantic core. The canonical source extension is `.rpr`; the canonical flow operator is `::`. The Russian МОСТ layer supplies exact aliases for the same Reaper tokens and does not create a second grammar.
+
+## Core syntax
 
 | Syntax | Meaning |
 |---|---|
-| `craft name(args) { ... }` | function |
-| `make name := value` | immutable binding |
-| `vary name := value` | mutable binding |
-| `change name = value` | reassignment |
-| `yield value` | function result |
-| `emit value` | explicit console output |
-| `attempt { ... } recover error { ... } finally { ... }` | recover language runtime errors and always run cleanup |
-| `throw value` | raise a catchable language runtime error with the displayed value |
-| `recover` or `finally` | either clause may be used alone; at least one is required |
-| `value :: op(args)` | pass value as first argument |
-
-Legacy forms remain accepted: `make`, `vary`, `change`, `craft`, `yield`, `when`, `otherwise`, `each`, and `loop while`.
+| `craft name(args) { ... }` | Function |
+| `make name := value` | Immutable binding |
+| `vary name := value` | Mutable binding |
+| `change name := value` | Reassignment |
+| `yield value` | Function result |
+| `emit value` | Explicit output |
+| `when condition { ... } otherwise { ... }` | Conditional |
+| `each item in values { ... }` | Iteration |
+| `loop while condition { ... }` | Bounded loop |
+| `value :: operation(args)` | Pass value as the first argument |
 
 ```reaper
-fn double(x) { return x * 2 }
-let config = {"name": "Reaper"}
-mut total = 0
-for item in [1, 2, 3] {
-    if item == 2 { continue }
-    total = total + double(item)
+craft double(x) {
+    yield x * 2
 }
-emit config.name
-emit total
+
+make total := [1, 2, 3] :: map(double) :: sum()
+emit "total = " ++ text(total)
 ```
 
-Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md).\n\n## Mixed syntax and locale profiles
+## Operator order
 
-A single .rpr file can switch between compatible `classic` and `flow` input
-profiles and select English, Russian, Ukrainian or MOST diagnostics with
-`@use`, `@mode` and `@locale`. Flow mode adds line-leading `->` and `|>`
-continuations while preserving the canonical `::` composition model. See
-[Mixed syntax and locale profiles](docs/POLYGLOT_SOURCE_PROFILES.md) for the
-directive grammar, examples, source spans and compatibility rules.
+From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`, `**`. Exponentiation is right-associative; the other binary operators are left-associative. The word forms `and` and `or` are canonical.
 
-## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
+`|>` and `~>` are not pipeline aliases. `->` is not a pipeline operator. C17 lexer/parser recognition of additional spellings does not make those spellings part of the reference language.
 
-The reference runtime provides bounded structural-map helpers: `duck_has`, `duck_supports`, `duck_require`, `duck_probe`, `duck_adapt`, `duck_inspect` and `duck_capabilities`. `runtime_stats()` exposes execution and resource counters. These are map contracts and safe metadata operations, not user-defined traits or arbitrary method dispatch. See [Duck language profile](docs/DUCK_LANGUAGE_PROFILE.md).
+## МОСТ
 
-## Industrial Result and request context
+The alias registry contains 54 exact Russian mappings: 21 runtime-supported aliases and 33 lexically reserved aliases. Reserved aliases do not imply parser or runtime support. No stemming, inflection guessing or synonym resolution is performed. See [МОСТ implementation status](docs/MOST_IMPLEMENTATION_STATUS.md) and [alias registry](language/most_keyword_aliases.json).
 
-Use `ok(value)` and `err(code, message)` to return explicit outcomes. Compose success paths with `result_map` or `result_and_then`, recover failures with `result_recover`, and preserve correlation metadata using `request_context`. The checker infers `Result[T]` for supported calls and diagnoses invalid unwrap/context contracts. This is synchronous value composition, not an async/network stack. See [Industrial backend profile](docs/INDUSTRIAL_BACKEND_PROFILE.md).
+## Implementation boundary
 
-## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
+The Python reference runtime and its VM define the current broad compatibility behavior. The native C17 parser is an expression-level slice, and native AOT supports a bounded scalar subset emitted as C17 for a host toolchain. Full native parity, direct freestanding DuckOS code generation and self-hosting are not claimed.
 
-`recover` receives the runtime diagnostic as text. `finally` runs on success, recovery, uncaught language errors and early function return. The execution-budget error is deliberately not recoverable; `finally` code remains subject to the same step budget. This is implemented in the Python reference runtime and VM; native C17 parity is not claimed.
-
-Lists, `each`, collection pipelines, closures, modules, decimals, `nothing`, dynamic dispatch, async/effects, and arbitrary FFI are deliberately outside this first native slice. The Python runtime remains authoritative for those constructs. The C17 MMIO adapter validates descriptors and capability grants through a host-supplied bus; it does not map physical memory. QCS remains a separate validation frontend. See [Native AOT Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md).
-
-
-## Map access and conversion helpers
-
-| Builtin | Contract |
-|---|---|
-| `has_key(map, key)` | true when a map contains the text key; rejects non-maps and non-text keys |
-| `get(map, key[, default])` | reads a text-keyed map entry or returns the explicit default (otherwise `nothing`) |
-| `to_int(value)` | converts an integer, an integral finite number, or decimal integer text; rejects booleans and fractional values |
-| `to_int(value, fallback)` | returns the converted integer, or converts the explicit fallback when conversion fails |
-| `to_str(value)` | formats a Reaper value as text |
-| `len(value)` | bounded length of text, lists, maps and ranges; `size(value)` remains available |
-
-The reference runtime accepts JSON maps and plain host objects with an instance `__dict__`. Attribute inspection reads stored instance data only; it does not invoke computed properties or slot descriptors. The current source grammar does not yet include map literals, property access (`.field`) or arrow-function expressions. Use bracket indexing for known keys and `has_key`/`get` for optional fields.
-
-## Duck pipeline example
-
-`examples/duck_pipeline.rpr` demonstrates pure name normalization, map-based duck inspection, range validation, tagged success/error values, and `map`/`filter` composition. It reads its records from `examples/data/duck_pipeline_input.json`.
-
-Run and validate it with:
-
-```sh
-python -m reaper --check examples/duck_pipeline.rpr
-python -m reaper examples/duck_pipeline.rpr
-python -m unittest tests.test_duck_pipeline -v
-```
-
-The example uses `[true, value]` and `[false, [code, message, details]]` as an explicit Result convention. It is a Python reference-runtime example; collection pipelines and dynamic map input are not part of the current native C17 AOT subset.
+Use [Features](docs/FEATURES.md), [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md), [Native Compiler](docs/NATIVE_COMPILER.md) and [Hardware Language](docs/HARDWARE_LANGUAGE.md) for evidence-backed implementation status.

@@ -10,7 +10,17 @@
 
 ### Фабрика приложений Jora
 
-[DuckOS Jora](https://github.com/Ivan-VHS/DuckOS) интегрируется как платформа и магазин приложений Jora. Каждое создаваемое приложение получает самостоятельное название, в котором не должно быть слова Jora. Из выбранных модулей возможностей, например текстового редактора, аудиоредактора и переводчика, формируется отдельный продукт, например Sonaris, после чего создаётся каркас проекта Reaper и словари интерфейса EN/RU/UK/MOST. Предлагаемые названия определяются возможностями приложения и не используют бренд платформы. Варианты графа можно оптимизировать по сбалансированности, задержке, модульности, расширяемости или минимальной сложности; они экспортируются в JSON и Mermaid. Подробнее: [фабрика приложений Jora](docs/JORA_APPLICATION_FACTORY.md). Первые пакеты пока являются спецификациями, а не готовыми редакторами; созданный проект проходит статическую проверку, но не является устанавливаемым приложением. В этой версии Reaper — единственный подключённый генератор исходного кода; дополнительные компиляторные адаптеры ещё ожидают реализации.
+**Состояние:** доступны эталонная среда Python, CLI/REPL, основа Windows Studio, службы LSP/DAP через stdio и частичная нативная ветка C17. Паритет нативного компилятора и привилегированные аппаратные службы ещё не завершены.
+
+## Состав
+
+- Исходный язык Reaper, lexer/parser, эталонная среда и диагностика.
+- CLI, REPL, основа Windows Studio, службы LSP и DAP.
+- Экспериментальная реализация на C17; она пока не равна по возможностям эталонной среде.
+- NOO TAH передаёт выполнение JavaScript официальному Node.js.
+- Генерация каркасов Jora и композиция возможностей; пакеты каталога пока являются спецификациями, а не устанавливаемыми редакторами.
+
+Документы: [Канон языка](docs/LANGUAGE_CANON.md) · [Краткий справочник](LANGUAGE.md) · [Возможности](docs/FEATURES.md) · [Архитектура](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Фабрика Jora](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md).
 
 ## Быстрый старт
 
@@ -50,80 +60,7 @@ python -m unittest discover -s tests -v
 | Обобщённые описания функций | Конкретные ограничения сервисов, платформ и language tooling |
 | Длинная навигация | Тематические хабы, карта документации и стандарт публикации |
 
-Это обновление документации, **не новая версия языка и не выпуск Reaper**. Статусы сверяются с кодом, тестами и [FEATURES.md](docs/FEATURES.md).
-
-## Текущая реализация
-
-| Компонент | Доступные функции | Граница |
-|---|---|---|
-| Python reference runtime | Lexer, parser, interpreter, scopes, values, quotas, CLI/REPL | Эталонная совместимая реализация |
-| Статический анализ | Консервативные AST/type diagnostics в check, Studio и LSP | Не исполняет исходный код |
-| Studio | Windows editor/debugger, command palette, MCU-профили | Без live device inspector |
-| LSP | stdio, UTF-16 positions, локальная диагностика, completion, hover, symbols | Только открытый документ; без межфайлового type inference |
-| DAP | Launch, line breakpoints, statement-boundary stepping, stack и locals | Только документированное подмножество runtime |
-| Native C17 | Lexer, expression parser, owned AST, checked i64 IR, ограниченный lowering | Частично; не полная паритетность языка |
-| QCS / hardware contracts | Проверка синтаксиса и checked MMIO descriptor API | Без физического mapping и полного device runtime |
-| NOO TAH | Необязательная интеграция с официальным Node.js | Node.js не нужен для .rpr |
-
-## Визуальный обзор
-
-<table><tr><td width="50%"><a href="assets/screenshots/reaper-studio.png"><img src="assets/screenshots/reaper-studio.png" alt="Снимок работающего Reaper Studio в Windows" width="100%"></a><p><sub><strong>Реальный снимок Studio</strong> — Windows desktop, 1920×1080.</sub></p></td><td width="50%"><img src="assets/readme/workflow.svg" alt="Поток Reaper от исходного кода через parser и Python runtime к инструментам" width="100%"><p><sub><strong>Архитектурная иллюстрация</strong> — реализованный поток, не скриншот интерфейса.</sub></p></td></tr></table>
-
-## Архитектура
-
-~~~mermaid
-flowchart LR
-  A[.rpr source] --> B[Lexer и parser]
-  B --> C[AST и source spans]
-  C --> D[Python reference runtime]
-  D --> E[CLI / REPL]
-  D --> F[Windows Studio]
-  D --> G[stdio LSP / DAP]
-  C -. частичная ветка .-> H[Native C17 IR и limited lowering]
-  I[Необязательный Node.js] --> J[NOO TAH adapter]
-~~~
-
-Native C17 показан отдельной частичной веткой и не приравнивается к Python reference runtime.
-
-## Конфигурация и доверие
-
-Hosted web service, аккаунта или корневого .env нет. Для NOO TAH доступны необязательные переменные путей:
-
-| Переменная | Назначение |
-|---|---|
-| NOO_TAH_NODE | Явный путь к Node executable |
-| NOO_TAH_NPM_CLI | Явный путь к npm-cli.js |
-| NOO_TAH_NPX_CLI | Явный путь к npx-cli.js |
-
-Полезные флаги: --check / --lint, --engine treewalk|vm, --allow-native-ffi и лимиты --steps, --items, --text-length, --heap-bytes, --open-resources. FFI выключен, пока пользователь явно его не разрешит. Интерпретатор не является OS sandbox; запускайте только доверенные программы и библиотеки.
-
-## Структура репозитория
-
-| Путь | Назначение |
-|---|---|
-| reaper/ | Python frontend языка, runtime и command services |
-| native/ / src/ | Частичная реализация C17 и native contracts |
-| examples/ | Исполняемые программы .rpr |
-| tests/ | Runtime, parser, diagnostics и интеграционные тесты |
-| editors/vscode/ | Только синтаксическая поддержка VS Code |
-| docs/ | Контракты языка, compiler, runtime, IDE и hardware |
-| assets/readme/ | Адаптивный баннер и схема потока |
-| .github/workflows/ | Python CI, Windows Studio и интеграции |
-
-## Проверка и дорожная карта
-
-~~~sh
-python -m unittest discover -s tests -v
-python -m reaper --check examples/flow.rpr
-git diff --check
-~~~
-
-При изменениях native-ветки также запустите CMake/CTest. Текущие статусы и этапы: [архитектура](docs/ARCHITECTURE.md), [матрица функций](docs/FEATURES.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [IDE contract](docs/REAPER_IDE.md) и [карта документации](docs/INFORMATION_ARCHITECTURE.md).
-
-## Разработка
-
-См. [CONTRIBUTING.md](CONTRIBUTING.md), [README Visual Standard](docs/README_VISUAL_STANDARD.md) и [SECURITY.md](SECURITY.md). Изменения grammar, diagnostics, runtime quotas, LSP/DAP и native contracts должны сопровождаться regression-тестами.
-
-## Лицензия
-
-[Apache-2.0](LICENSE).
+- [План реализации](docs/IMPLEMENTATION_ROADMAP.md)
+- [Библиотека Kora](docs/KORA.md)
+- [Индекс документации](docs/README.md)
+- [Общие стандарты экосистемы](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/SHARED_STANDARDS.md)

@@ -28,7 +28,7 @@ The 666 Code distinguishes current syntax, target capabilities and host/platform
 - NOO TAH delegates JavaScript execution to the official Node.js runtime.
 - Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
 
-See [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
+See [Language Canon](docs/LANGUAGE_CANON.md), [Language quick reference](LANGUAGE.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
 ## Quick start
 
@@ -182,102 +182,7 @@ These commands operate on the selected local Node project. If the project starts
 
 ## Reproducible workflows, examples and data
 
-The checked-in examples are local source programs, not responses from a live API:
-
-- `examples/flow.rpr` is the basic language smoke example.
-- `examples/duckos_ritual_trap_grid.rpr` is a DuckOS Concrete Thump companion that calculates swing timing markers; it does not render audio or create MIDI.
-- `examples/device_audit.rpr` demonstrates a read-only audit path and produces a versioned JSON report when run.
-- `tests/` contains parser, runtime, language-service, debugger, registry and integration tests.
-- The NOO TAH conformance suite tests Node built-ins, ESM/CommonJS, streams, workers, child processes and loopback HTTP/TCP. It does not rely on a public test service.
-
-Try the core scenarios:
-
-1. **Syntax only:** `python -m reaper --check examples/flow.rpr`; expect diagnostics or a successful parse without program execution.
-2. **Run the example:** `python -m reaper examples/flow.rpr`; inspect the emitted result.
-3. **Alternative execution engine:** `python -m reaper --engine vm examples/flow.rpr`; compare with the default tree-walk engine.
-4. **Interactive prompt:** `python -m reaper --repl`; exit the prompt to end that in-memory session.
-5. **LSP service:** `python -m reaper lsp`; it reads framed JSON-RPC from stdin and writes protocol messages to stdout.
-6. **DAP service:** `python -m reaper dap`; use a trusted local program for launch and statement-boundary debugging.
-7. **Node compatibility:** `node --test tests/noo_tah/conformance.test.mjs`; tests use local loopback networking and Node built-ins.
-
-The CLI applies explicit resource limits: by default, one million execution steps, 100,000 collection items, one million characters of text, a 64 MiB managed heap and 64 simultaneously open managed files. The values can be changed through documented CLI options. A limit is an interpreter guardrail, not an OS-level sandbox.
-
-Runtime state lives in the process and in files the operator chooses. An optional `--audit-log PATH` appends a local hash-chained execution journal; `--verify-audit-log PATH` checks it. Closing the process ends the active memory session but does not delete source files or journals. There is no browser localStorage, sessionStorage, IndexedDB or cookie state.
-
-## Configuration, environment and trust
-
-There is no root `.env.example`, Docker Compose web stack, hosted account system, demo login, CORS policy or application HTTPS setup. The Python runtime works without Node.js. NOO TAH has three documented environment overrides:
-
-| Variable | Purpose | Default / behavior |
-|---|---|---|
-| Python reference runtime | Lexer, parser, interpreter, scopes, values, quotas and CLI/REPL | Compatibility reference |
-| Static analysis | Conservative AST/type diagnostics in check, Studio and LSP | Static-only; does not execute source |
-| Studio | Windows editor/debugger, command palette and MCU profile views | No live device inspector |
-| LSP | stdio, UTF-16 positions, local diagnostics, completion, hover and symbols | Document-local; no cross-file type inference |
-| DAP | Launch, line breakpoints, statement-boundary stepping, stack and locals | Documented runtime subset |
-| Native C17 | Lexer, expression parser, owned AST, checked i64 IR and limited lowering | Partial; not full language parity |
-| QCS / hardware contracts | Syntax validation and checked MMIO descriptor API | No physical mapping or complete device runtime |
-| NOO TAH | Optional integration with official Node.js | Node.js is not required for .rpr execution |
-
-## Visual overview
-
-<table><tr><td width="50%"><a href="assets/screenshots/reaper-studio.png"><img src="assets/screenshots/reaper-studio.png" alt="Captured Reaper Studio window running on Windows" width="100%"></a><p><sub><strong>Real Studio capture</strong> — Windows desktop, 1920×1080.</sub></p></td><td width="50%"><img src="assets/readme/workflow.svg" alt="Reaper source, parser, Python runtime and developer services workflow" width="100%"><p><sub><strong>Architecture illustration</strong> — the implemented source-to-tooling path, not a UI screenshot.</sub></p></td></tr></table>
-
-## Architecture
-
-~~~mermaid
-flowchart LR
-  A[.rpr source] --> B[Lexer and parser]
-  B --> C[AST and source spans]
-  C --> D[Python reference runtime]
-  D --> E[CLI / REPL]
-  D --> F[Windows Studio]
-  D --> G[stdio LSP / DAP]
-  C -. partial track .-> H[Native C17 IR and limited lowering]
-  I[Optional Node.js] --> J[NOO TAH adapter]
-~~~
-
-The native C17 path is deliberately shown as a separate partial branch. It is not treated as equivalent to the Python reference runtime.
-
-## Configuration and trust
-
-There is no hosted web service, account system or root .env contract. NOO TAH accepts these optional path overrides:
-
-| Variable | Purpose |
-|---|---|
-| NOO_TAH_NODE | Explicit Node executable path |
-| NOO_TAH_NPM_CLI | Explicit npm-cli.js path |
-| NOO_TAH_NPX_CLI | Explicit npx-cli.js path |
-
-Useful runtime switches include --check / --lint, --engine treewalk|vm, --allow-native-ffi and bounded resource options such as --steps, --items, --text-length, --heap-bytes and --open-resources. FFI is disabled unless explicitly allowed. The interpreter is not an OS sandbox; only run trusted programs and libraries.
-
-## Repository map
-
-| Path | Responsibility |
-|---|---|
-| reaper/ | Python language frontend, runtime and command services |
-| native/ / src/ | Partial C17 implementation and native contracts |
-| examples/ | Runnable .rpr programs |
-| tests/ | Runtime, parser, diagnostics and integration tests |
-| editors/vscode/ | Syntax-only VS Code support |
-| docs/ | Language, compiler, runtime, IDE and hardware contracts |
-| assets/readme/ | Theme-aware hero and workflow illustration |
-| .github/workflows/ | Python CI, Windows Studio build and integrations |
-
-## Verification and roadmap
-
-~~~sh
-python -m unittest discover -s tests -v
-python -m reaper --check examples/flow.rpr
-git diff --check
-~~~
-
-When changing the native track, also configure and run the repository's CMake/CTest targets. Read [Architecture](docs/ARCHITECTURE.md), [Features](docs/FEATURES.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [IDE contract](docs/REAPER_IDE.md) and the [information architecture map](docs/INFORMATION_ARCHITECTURE.md) for current maturity and next milestones.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md), [README Visual Standard](docs/README_VISUAL_STANDARD.md) and [SECURITY.md](SECURITY.md). Changes to grammar, diagnostics, runtime quotas, LSP/DAP or native contracts should include focused regression tests.
-
-## License
-
-[Apache-2.0](LICENSE).
+- [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+- [Kora standard-library helpers](docs/KORA.md)
+- [Documentation index](docs/README.md)
+- [Shared ecosystem standards](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/SHARED_STANDARDS.md)
