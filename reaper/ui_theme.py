@@ -12,6 +12,24 @@ from tkinter import ttk
 from typing import Iterator
 
 THEME_ENV = "REAPER_UI_THEME"
+
+# Shared 2026 visual-system geometry in logical UI pixels.
+VISUAL_SPACING_SCALE_PX: tuple[int, ...] = (4, 8, 12, 16, 24, 32, 48)
+MINIMUM_INTERACTIVE_TARGET_PX = 44
+FOCUS_RING_WIDTH_PX = 2
+MATERIAL_BLUR_DEFAULT_PX = 18
+MOTION_FEEDBACK_MS = (80, 140)
+MOTION_PANEL_MS = (160, 240)
+MOTION_CONTEXT_MS = (260, 380)
+ECO_VISUALS_MAX_MS = 80
+
+
+def spacing_px(index: int) -> int:
+    """Return one bounded spacing token by zero-based scale index."""
+    if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+        raise ValueError("spacing index must be a non-negative integer")
+    return VISUAL_SPACING_SCALE_PX[min(index, len(VISUAL_SPACING_SCALE_PX) - 1)]
+
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
         "bg": "#F4F8FD", "surface": "#FFFFFF", "elevated": "#EAF1FA",
@@ -296,7 +314,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure("Pane.TFrame", background=palette["surface"])
     style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
     style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 18, "bold"))
-    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 11, "bold"), padding=(4, 5))
+    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 11, "bold"), padding=(spacing_px(1), spacing_px(2)))
     style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"])
     # Semantic status styles are text-first and remain readable in every theme.
     for status_name in ("Success", "Warning", "Error", "Info"):
@@ -305,13 +323,13 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
             f"Status.{status_name}.TLabel",
             background=palette["bg"],
             foreground=palette[token],
-            padding=(6, 3),
+            padding=(spacing_px(2), spacing_px(1)),
         )
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
         bordercolor=palette["border"], lightcolor=palette["surface"], darkcolor=palette["border"],
         borderwidth=1, relief="flat", focusthickness=2, focuscolor=palette["focus"],
-        padding=(14, 13),
+        padding=(spacing_px(4), spacing_px(3)),
     )
     style.map(
         "TButton",
@@ -321,7 +339,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure(
         "Primary.TButton", background=palette["brand"], foreground=palette["on_brand"],
         bordercolor=palette["brand"], lightcolor=palette["brand"], darkcolor=palette["brand"],
-        padding=(15, 13),
+        padding=(spacing_px(4), spacing_px(3)),
     )
     style.map(
         "Primary.TButton",
@@ -338,9 +356,9 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["surface"])],
         foreground=[("disabled", palette["disabled"]), ("!disabled", palette["fg"])],
     )
-    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(8, 7))
+    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(spacing_px(2), spacing_px(2)))
     style.map("TEntry", fieldbackground=[("focus", palette["surface"])], bordercolor=[("focus", palette["focus"])])
-    style.configure("TNotebook", background=palette["bg"], borderwidth=0, tabmargins=(0, 3, 0, 0))
+    style.configure("TNotebook", background=palette["bg"], borderwidth=0, tabmargins=(0, spacing_px(1), 0, 0))
     style.configure("TNotebook.Tab", background=palette["elevated"], foreground=palette["secondary"], padding=(16, 13))
     style.map(
         "TNotebook.Tab",
