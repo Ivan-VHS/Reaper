@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -205,7 +206,7 @@ class PytylikiBridgeHandleTests(unittest.TestCase):
 
     def test_reaper_language_can_use_typed_bridge_builtins(self) -> None:
         source_template = (
-            'make bridge := pytyliki_open("{library}")\n'
+            'make bridge := pytyliki_open({library_literal})\n'
             'emit text(pytyliki_bridge_norm([3, 4], bridge))\n'
             'emit text(pytyliki_bridge_dot([3, 4], [0, 2], bridge))\n'
             'emit text(pytyliki_bridge_distance([3, 4], [0, 0], bridge))\n'
@@ -217,8 +218,9 @@ class PytylikiBridgeHandleTests(unittest.TestCase):
             path.touch()
             output: list[str] = []
             with patch("reaper.native.ctypes.CDLL", return_value=FakeLibrary()):
+                library_literal = json.dumps(str(path))
                 Interpreter(output=output.append, allow_native_ffi=True).run(
-                    source_template.format(library=path)
+                    source_template.format(library_literal=library_literal)
                 )
         self.assertEqual(output, ["5.0", "8.0", "5.0", "true"])
 
