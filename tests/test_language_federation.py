@@ -46,6 +46,7 @@ class LanguageFederationTests(unittest.TestCase):
         self.assertEqual(edges["ventu-reaper-audio-chain"]["status"], "specified_only")
         self.assertEqual(edges["pytyliki-ventu-primitives"]["status"], "planned")
         self.assertEqual(edges["ventu-pytyliki-dsp-ownership"]["status"], "not_applicable")
+        self.assertEqual(edges["ventu-pack-manifest-oplage"]["status"], "specified_only")
 
     def test_security_invariants_are_deny_by_default(self) -> None:
         invariants = self.registry["invariants"]
