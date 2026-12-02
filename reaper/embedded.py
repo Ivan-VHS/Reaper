@@ -254,26 +254,43 @@ def parse_map_file(path: str | Path) -> dict[str, int]:
 
 
 def memory_budget(profile: McuProfile, sections: dict[str, int]) -> dict[str, Any]:
+    if not isinstance(sections, dict):
+        raise EmbeddedError("memory sections must be a mapping of names to byte counts")
+
+    normalized: dict[str, int] = {}
+    for name, size in sections.items():
+        if not isinstance(name, str) or not name or len(name) > 128 or "\x00" in name:
+            raise EmbeddedError("memory section names must be non-empty text up to 128 characters")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            raise EmbeddedError(f"memory section {name!r} must have a non-negative integer size")
+        if size > 0xFFFFFFFFFFFFFFFF:
+            raise EmbeddedError(f"memory section {name!r} exceeds the uint64 size range")
+        normalized[name] = size
+
     def total(names: tuple[str, ...]) -> int:
-        return sum(max(0, int(sections.get(name, 0))) for name in names)
+        return sum(normalized.get(name, 0) for name in names)
+
     text = total((".text", ".isr_vector"))
     rodata = total((".rodata",))
     data = total((".data",))
     bss = total((".bss", ".noinit"))
     flash_used = text + rodata + data
-    sram_used = data + bss + profile.stack_bytes
+    sram_static_used = data + bss
+    sram_used = sram_static_used + profile.stack_bytes
     return {
         "flash_used": flash_used,
         "flash_total": profile.flash.size,
+        "flash_headroom": profile.flash.size - flash_used,
         "flash_percent": round(flash_used * 100.0 / profile.flash.size, 3),
         "flash_ok": flash_used <= profile.flash.size,
-        "sram_static_used": data + bss,
+        "sram_static_used": sram_static_used,
         "stack_reserved": profile.stack_bytes,
         "sram_used_with_stack": sram_used,
         "sram_total": profile.sram.size,
+        "sram_headroom": profile.sram.size - sram_used,
         "sram_percent": round(sram_used * 100.0 / profile.sram.size, 2),
         "sram_ok": sram_used <= profile.sram.size,
-        "sections": dict(sorted(sections.items())),
+        "sections": dict(sorted(normalized.items())),
     }
 
 
