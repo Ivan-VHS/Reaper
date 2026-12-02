@@ -1,6 +1,6 @@
 # Reaper-native IVHS task router.
 # Request: ["ivhs.task-request.v1", task_id, domain, flags].
-# Route:   ["ivhs.route.v1", task_id, domain, ordered_profile_ids].
+# Route:   ["ivhs.route.v1", task_id, domain, flags, ordered_profile_ids].
 # Routing is deterministic. Handoff IDs describe consultation edges, not auto-run fanout.
 
 import "ivhs_agent_registry.rpr" as agents
@@ -19,10 +19,16 @@ craft route_request_valid(request) {
     when size(request[1]) == 0 { yield false }
     when not route_domain_valid(request[2]) { yield false }
 
-    each flag in request[3] {
-        when not route_flag_valid(flag) { yield false }
+    vary index := 0
+    loop while index < size(request[3]) {
+        when not route_flag_valid(request[3][index]) { yield false }
+        vary prior := 0
+        loop while prior < index {
+            when request[3][prior] == request[3][index] { yield false }
+            change prior := prior + 1
+        }
+        change index := index + 1
     }
-
     yield true
 }
 
@@ -132,39 +138,27 @@ craft route_resolve(request) {
         change index := index + 1
     }
 
-    yield ["OK", ["ivhs.route.v1", request[1], request[2], selected]]
+    yield ["OK", ["ivhs.route.v1", request[1], request[2], request[3], selected]]
 }
 
 craft route_validate(route) {
-    when size(route) != 4 { yield ["ERR", "route must contain four fields"] }
+    when size(route) != 5 { yield ["ERR", "route must contain five fields"] }
     when route[0] != "ivhs.route.v1" { yield ["ERR", "unsupported route schema"] }
     when size(route[1]) == 0 or not route_domain_valid(route[2]) { yield ["ERR", "invalid route identity"] }
-    when size(route[3]) < 5 { yield ["ERR", "route is missing universal or governance profiles"] }
+
+    make reconstructed := route_resolve(["ivhs.task-request.v1", route[1], route[2], route[3]])
+    when reconstructed[0] != "OK" { yield ["ERR", "route request cannot be reconstructed"] }
+    when reconstructed[1][4] != route[4] { yield ["ERR", "route profile list does not match deterministic policy"] }
 
     make catalog := agents["agent_catalog"]()
     vary index := 0
-    loop while index < size(route[3]) {
-        make profile := agents["agent_get"](catalog, route[3][index])
-        when profile[0] != "OK" { yield ["ERR", "route references unknown profile", route[3][index]] }
-
-        vary prior := 0
-        loop while prior < index {
-            when route[3][prior] == route[3][index] {
-                yield ["ERR", "route contains duplicate profile", route[3][index]]
-            }
-            change prior := prior + 1
-        }
+    loop while index < size(route[4]) {
+        make profile := agents["agent_get"](catalog, route[4][index])
+        when profile[0] != "OK" { yield ["ERR", "route references unknown profile", route[4][index]] }
         change index := index + 1
     }
 
-    when route[3][0] != 16 or route[3][1] != 2 or route[3][2] != 10 or route[3][3] != 27 {
-        yield ["ERR", "universal profile order is invalid"]
-    }
-    when route[3][size(route[3]) - 1] != 30 {
-        yield ["ERR", "evolution governor must be the final profile"]
-    }
-
-    yield ["OK", ["ivhs.route.v1", route[1], size(route[3])]]
+    yield ["OK", ["ivhs.route.v1", route[1], size(route[4])]]
 }
 
 export route_domain_valid
