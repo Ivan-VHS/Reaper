@@ -18,10 +18,9 @@ REPOSITORIES = {
     "pytyliki": "Ivan-VHS/Pytyliki",
     "reaper": "Ivan-VHS/Reaper",
     "oplague": "Ivan-VHS/OPlague",
-    "ventusample": "Ivan-VHS/VentuSample",
 }
 STATUSES = {"implemented", "partial"}
-INTEGRATION_STATUSES = STATUSES | {"optional", "planned", "not_applicable"}
+INTEGRATION_STATUSES = STATUSES | {"optional", "planned"}
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)*$")
 
 

@@ -4,7 +4,7 @@
     "id": "reaper",
     "name": "Reaper",
     "repository": "Ivan-VHS/Reaper",
-    "summary": "Flow-first programming language with a Python reference runtime, developing native C17 core and explicit tooling integrations in a four-project desktop federation.",
+    "summary": "Flow-first programming language with a Python reference runtime, selectable Canonical IR VM, developing native C17 frontend, explicit modules, bounded resources and opt-in interoperability.",
     "documentation": "docs/UNIFIED_PROJECT_CONTRACT.md"
   },
   "implementation": {
@@ -23,22 +23,6 @@
     ]
   },
   "capabilities": [
-    {
-      "id": "foundations.first-five-frameworks",
-      "status": "partial",
-      "summary": "Executable Reaper contracts aligned with native architecture concepts 1–5: Framework frame, Platform, Environment, Infrastructure and Architecture; target integration and complete native compiler support remain partial.",
-      "evidence": [
-        "frameworks/foundation.rpr",
-        "docs/FOUNDATIONAL_FRAMEWORKS_V1.md",
-        "examples/foundations.rpr",
-        "tests/test_foundational_frameworks.py",
-        "include/reaper/architecture.h",
-        "docs/REAPER_ARCHITECTURE_FOUNDATION_66.md",
-        "docs/HARDWARE_LANGUAGE.md",
-        "docs/RUNTIME_PLATFORM.md",
-        "docs/SYSTEM_RUNTIME_ABI_V1.md"
-      ]
-    },
     {
       "id": "language.python-reference-runtime",
       "status": "implemented",
@@ -116,127 +100,6 @@
         "selfhost/parser.rpr",
         "tests/test_self_hosting.py"
       ]
-    },
-    {
-      "id": "composition.vertical-self-product",
-      "status": "implemented",
-      "summary": "Repeatedly squares an explicit deterministic transformation pipeline by applying the same pass sequence 2^depth times.",
-      "evidence": [
-        "reaper/self_product.py",
-        "tests/test_self_product.py",
-        "docs/SELF_PRODUCT_COMPOSITION.md"
-      ]
-    },
-    {
-      "id": "federation.octa-8-horizontal-peer-mesh",
-      "status": "implemented",
-      "summary": "Validates the complete four-project directed peer product, twelve status-labelled links, eight pyramid facets and four independent self-loops without a central runtime dependency.",
-      "evidence": [
-        "federation/octa-pyramid.v1.json",
-        "tools/validate_octa_pyramid.py",
-        "tests/test_octa_pyramid.py",
-        "docs/OCTA_PYRAMID_FEDERATION.md"
-      ]
-    },
-    {
-      "id": "architecture.foundation-registry.v1",
-      "status": "implemented",
-      "summary": "Native C17 catalog of 66 stable architecture concepts across nine layers, with exact lookup, bounded graph validation and deterministic dependency-first ordering.",
-      "evidence": [
-        "include/reaper/architecture.h",
-        "src/architecture.c",
-        "tests/test_architecture.c",
-        "docs/REAPER_ARCHITECTURE_FOUNDATION_66.md"
-      ]
-    },
-    {
-      "id": "language.system-functions.v1",
-      "status": "partial",
-      "summary": "Exported Reaper system-function module provides deterministic contract-graph preflight, bounded tracked regions and cooperative worker budgets, atomic diff/reconcile plans, ephemeral byte-buffer comparison, guarded revisions, lease checks, local p95/p99 profiling, local-only effect preflight and migration rollback fixtures in the Python reference runtime; compile-time/type-level and native C17 parity remain incomplete.",
-      "evidence": [
-        "stdlib/system.rpr",
-        "reaper/system_functions.py",
-        "tests/test_system_functions.py",
-        "docs/SYSTEM_FUNCTIONS.md"
-      ]
-    },
-    {
-      "id": "math.research-contracts.v1",
-      "status": "partial",
-      "summary": "Defines canonical typed contracts and strict bounded call-plan validation for 51 Pytyliki mathematical research kernels across 17 problem domains; the plan does not invoke native kernels or claim proofs of open conjectures.",
-      "evidence": [
-        "language/mathematical_research.v1.json",
-        "schemas/mathematical-research-contracts.v1.schema.json",
-        "reaper/research_math_contracts.py",
-        "reaper/mathematical_research.v1.json",
-        "tests/test_research_math_contracts.py",
-        "docs/MATHEMATICAL_RESEARCH_CONTRACTS_V1.md",
-        "reaper/runtime.py",
-        "stdlib/research_math.rpr",
-        "examples/mathematical_research.rpr"
-      ]
-    },
-    {
-      "id": "vhs.ecosystem-2035.profile",
-      "status": "partial",
-      "summary": "Defines Reaper's project-specific ownership across the ten VHS ecosystem domains, including language/IR authority, native peer boundaries, safety invariants and evidence-gated delivery; the profile does not implement every ecosystem service.",
-      "evidence": [
-        "docs/VHS_ECOSYSTEM_2035_PROFILE.md",
-        "docs/REAPER_PYTYLIKI_ONLY_TARGET.md",
-        "docs/PLATFORM_EVIDENCE_CONTRACT.md"
-      ]
-    },
-    {
-      "id": "music.genre-descriptor.v1",
-      "status": "partial",
-      "summary": "Native C17 descriptor frontend parses bounded genre declarations and validates tempo, meter, groove, energy, texture, role and seed contracts; deterministic blending and descriptor distance are implemented. General AST/runtime integration, musical event compilation, MIDI export and DSP rendering remain incomplete.",
-      "evidence": [
-        "include/reaper/music_genre.h",
-        "src/music_genre.c",
-        "tests/test_music_genre.c",
-        "docs/MUSIC_GENRE_LANGUAGE_V1.md",
-        "examples/music/neo_dipset.genre.rpr",
-        "schemas/music-genre-profile.v1.schema.json"
-      ]
-    },
-    {
-      "id": "frameworks.governance-domain-catalog.v1",
-      "status": "partial",
-      "summary": "A Reaper-native unified registry composes five existing architectural foundations with nineteen governance-domain descriptors and validates IDs, slugs, layers and dependency references; domain APIs, workflows and transport adapters remain specified only.",
-      "evidence": [
-        "frameworks/foundation.rpr",
-        "frameworks/governance.rpr",
-        "frameworks/catalog.rpr",
-        "docs/GOVERNANCE_FRAMEWORKS_V1.md",
-        "examples/framework_registry.rpr",
-        ".github/workflows/ci.yml"
-      ]
-    },
-    {
-      "id": "compiler.system-intrinsics-backend.v1",
-      "status": "partial",
-      "summary": "Native C17 catalogue and resolver for 50 system/compiler intrinsics with stable identifiers, value/type arity, target, effect and capability checks, explicit lowering routes and status evidence; source-level binding, full native emission, memory adapters, coroutine/serializer runtimes and machine-code verification remain incomplete.",
-      "evidence": [
-        "include/reaper/intrinsics.h",
-        "src/intrinsics.c",
-        "tests/test_intrinsics.c",
-        "docs/SYSTEM_INTRINSICS_BACKEND_V1.md",
-        "CMakeLists.txt"
-      ]
-    },
-    {
-      "id": "backend.polyglot-toolchain-adapter.v1",
-      "status": "partial",
-      "summary": "Reaper-native backend foundation records the 55-technology adapter federation and binds it to lifetime, DABI64, target dispatch and host capability dependencies. Catalog and artifact manifest schemas are specified; external toolchain discovery, artifact admission, semantic import and execution remain disabled.",
-      "evidence": [
-        "backend/foundations.rpr",
-        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md",
-        "language/polyglot-toolchain-catalog.v1.json",
-        "schemas/polyglot-toolchain-catalog.v1.schema.json",
-        "schemas/polyglot-artifact-manifest.v1.schema.json",
-        "docs/POLYGLOT_ADAPTER_FEDERATION_V1.md",
-        "conformance/manifest.v1.json"
-      ]
     }
   ],
   "interfaces": [
@@ -259,60 +122,6 @@
         "reaper/federation.py",
         "tests/test_federation.py"
       ]
-    },
-    {
-      "id": "octa.pyramid.peer-mesh.v1",
-      "format": "OCTA-8 octagonal-pyramid topology and peer contract",
-      "direction": "both",
-      "status": "implemented",
-      "evidence": [
-        "federation/octa-pyramid.v1.json",
-        "docs/OCTA_PYRAMID_FEDERATION.md"
-      ]
-    },
-    {
-      "id": "reaper.system-functions.v1",
-      "format": "Versioned .rpr module with JSON-compatible records and explicit callback contracts",
-      "direction": "provides",
-      "status": "partial",
-      "evidence": [
-        "stdlib/system.rpr",
-        "docs/SYSTEM_FUNCTIONS.md",
-        "tests/test_system_functions.py"
-      ]
-    },
-    {
-      "id": "reaper.music-genre-descriptor.v1",
-      "format": "Bounded Reaper genre declaration and versioned native C API",
-      "direction": "provides",
-      "status": "partial",
-      "evidence": [
-        "include/reaper/music_genre.h",
-        "docs/MUSIC_GENRE_LANGUAGE_V1.md"
-      ]
-    },
-    {
-      "id": "reaper.framework-registry.v1",
-      "format": "Reaper-native .rpr catalog with normalized eight-field framework rows and separate workframe-kind access",
-      "direction": "provides",
-      "status": "partial",
-      "evidence": [
-        "frameworks/catalog.rpr",
-        "frameworks/governance.rpr",
-        "examples/framework_registry.rpr",
-        "docs/GOVERNANCE_FRAMEWORKS_V1.md"
-      ]
-    },
-    {
-      "id": "reaper.system-intrinsics.v1",
-      "format": "Native C17 intrinsic catalogue and checked ReaperIntrinsicPlan",
-      "direction": "provides",
-      "status": "partial",
-      "evidence": [
-        "include/reaper/intrinsics.h",
-        "src/intrinsics.c",
-        "docs/SYSTEM_INTRINSICS_BACKEND_V1.md"
-      ]
     }
   ],
   "integrations": [
@@ -331,63 +140,18 @@
       "status": "optional",
       "opt_in": true,
       "summary": "Uses an explicitly enabled native bridge and trusted shared-library path for metric cross-checks."
-    },
-    {
-      "project": "oplague",
-      "interface": "octa.pyramid.peer-mesh.v1",
-      "mode": "shared-contract",
-      "status": "implemented",
-      "opt_in": false,
-      "summary": "Participates in the direct OCTA-8 peer mesh; OPlague publishes device snapshots and validates Reaper comparison reports."
-    },
-    {
-      "project": "pytyliki",
-      "interface": "octa.pyramid.peer-mesh.v1",
-      "mode": "shared-contract",
-      "status": "implemented",
-      "opt_in": false,
-      "summary": "Participates in the OCTA-8 peer mesh through explicit synchronous Pytyliki ABI request/response."
-    },
-    {
-      "project": "ventusample",
-      "interface": "octa.pyramid.peer-mesh.v1",
-      "mode": "shared-contract",
-      "status": "implemented",
-      "opt_in": false,
-      "summary": "Records membership in the shared four-project OCTA-8 topology without introducing a runtime dependency."
-    },
-    {
-      "project": "pytyliki",
-      "interface": "pytyliki.mathematical-research-kernels.v1",
-      "mode": "versioned-json-contract",
-      "status": "partial",
-      "opt_in": true,
-      "summary": "Validates Pytyliki's versioned 51-symbol kernel manifest against Reaper's canonical typed catalog and prepares bounded call plans; direct C ABI dispatch remains a separate integration step."
     }
   ],
   "safety_boundaries": [
     "Execution quotas are resource guardrails, not a security sandbox for untrusted programs.",
     "Filesystem, process, network, clock, shell and native-library effects remain explicit or opt-in rather than ambient expression behavior.",
     "Native FFI executes in-process native code and must only load trusted ABI-compatible libraries.",
-    "The native C17 implementation and self-hosting frontend remain partial; Python is the compatibility reference.",
-    "The architecture foundation registry validates metadata and declared dependency graphs only; it does not load code, start runtimes, isolate containers or grant hardware privileges.",
-    "The system-functions v1 worker quota is cooperative in the Python reference runtime; it is not OS-enforced process isolation or a hard process-RSS limit.",
-    "The arena-slot API limits tracked reference-runtime allocations and rejects escaped region allocations; it is not a zero-allocation host arena.",
-    "Ephemeral comparison overwrites only its owned mutable working buffers and cannot erase caller-owned or immutable copies.",
-    "Contract graph, lease, local-only and rollback checks are runtime preflight functions until the native compiler gains compile-time evaluation, type-level leases and effect-checked module headers.",
-    "Governance framework descriptors are metadata-only at v1; they do not confer real-world authority, make legally binding decisions, execute administrative workflows or grant ambient network, filesystem or database access."
+    "The native C17 implementation and self-hosting frontend remain partial; Python is the compatibility reference."
   ],
   "extension_points": [
     "Canonical IR and selectable execution engines.",
     "Versioned .rpr module interfaces and explicit import/export boundaries.",
     "Opt-in C ABI adapters and validated versioned JSON interchange.",
-    "Native C17 frontend stages with Python reference behavior as the compatibility oracle.",
-    "Bounded vertical self-composition for deterministic compiler and data-flow transformation pipelines.",
-    "Stable architecture concept IDs, layer metadata and bounded dependency graph validation.",
-    "Explicit stdlib/system.rpr APIs for bounded system operations, revision guards, local telemetry and reversible migration preflight.",
-    "Native genre descriptor HIR seed with deterministic validation, blending, metric distance and role contracts.",
-    "Versioned governance-domain framework APIs built on explicit authority, provenance, result, source-span and effect/capability contracts.",
-    "language.stream-processing.proposal.v1: Reaper Stream Processing v1 defines a proposed ten-stage source-level flow profile and a single typed graph; specified only, not part of Semantic Core v1.",
-    "Versioned system intrinsic catalogue with target/effect/capability validation and explicit lowering routes."
+    "Native C17 frontend stages with Python reference behavior as the compatibility oracle."
   ]
 }
