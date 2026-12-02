@@ -1,0 +1,135 @@
+# Unified Reaper framework catalog v1.
+# The five architectural foundations, governance domain frameworks and workframe kinds
+# retain their distinct ownership and are exposed through one discovery entry point.
+
+import "./foundation.rpr" as foundation
+import "./governance.rpr" as governance
+import "./workframe_autoscaling.rpr" as workframe
+
+export make FRAMEWORK_REGISTRY_SCHEMA := "reaper.framework-registry.v1"
+export make FRAMEWORK_REGISTRY_VERSION := 1
+export make FRAMEWORK_REGISTRY_COUNT := 24
+
+export craft framework_registry_catalog() {
+    vary rows := []
+
+    each row in foundation["foundation_frameworks"]() {
+        change rows := push(rows, [
+            row[0],
+            row[0],
+            row[1],
+            "architecture-foundation",
+            row[2],
+            row[3],
+            [],
+            row[4]
+        ])
+    }
+
+    each row in governance["governance_frameworks"]() {
+        change rows := push(rows, [
+            row[0],
+            row[1],
+            row[2],
+            row[3],
+            row[4],
+            row[5],
+            row[6],
+            "docs/GOVERNANCE_FRAMEWORKS_V1.md"
+        ])
+    }
+
+    yield rows
+}
+
+export craft framework_registry_foundations() {
+    yield foundation["foundation_frameworks"]()
+}
+
+export craft framework_registry_governance() {
+    yield governance["governance_frameworks"]()
+}
+
+export craft framework_registry_workframe_kinds() {
+    yield workframe["workframe_catalog"]()
+}
+
+export craft framework_registry_find(identifier) {
+    vary found := nothing
+    each row in framework_registry_catalog() {
+        when row[0] == identifier or row[1] == identifier {
+            change found := row
+        }
+    }
+    yield found
+}
+
+export craft framework_registry_ids() {
+    vary ids := []
+    each row in framework_registry_catalog() {
+        change ids := push(ids, row[0])
+    }
+    yield ids
+}
+
+export craft framework_registry_by_layer(layer_id) {
+    vary matched := []
+    each row in framework_registry_catalog() {
+        when row[3] == layer_id {
+            change matched := push(matched, row)
+        }
+    }
+    yield matched
+}
+
+export craft framework_registry_validate() {
+    make rows := framework_registry_catalog()
+    vary ids := []
+    vary slugs := []
+    vary valid := size(rows) == FRAMEWORK_REGISTRY_COUNT
+
+    when not foundation["foundation_validate_catalog"]() {
+        change valid := false
+    }
+    when not governance["governance_validate_catalog"]() {
+        change valid := false
+    }
+    when not workframe["workframe_catalog_valid"]() {
+        change valid := false
+    }
+
+    each row in rows {
+        when size(row) != 8 {
+            change valid := false
+        }
+        when size(row) == 8 {
+            change ids := push(ids, row[0])
+            change slugs := push(slugs, row[1])
+            when kind(row[6]) != "list" {
+                change valid := false
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) {
+        change valid := false
+    }
+    when size(unique(slugs)) != size(slugs) {
+        change valid := false
+    }
+
+    each row in rows {
+        when size(row) == 8 and kind(row[6]) == "list" {
+            when size(unique(row[6])) != size(row[6]) {
+                change valid := false
+            }
+            each dependency in row[6] {
+                when dependency == row[0] or not contains(ids, dependency) {
+                    change valid := false
+                }
+            }
+        }
+    }
+
+    yield valid
+}
