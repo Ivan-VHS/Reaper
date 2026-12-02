@@ -39,6 +39,9 @@ jobs:
           fi
           if response="$(gh api --method POST -H "X-GitHub-Api-Version: 2026-03-10" "repos/$REPOSITORY/pulls/$PR_NUMBER/copilot-code-review" 2>&1)"; then
             printf '%s\n' "$response"
+          elif grep -Eiq 'ACTOR_INELIGIBLE|does not have a Copilot license|code review is disabled by their organization' <<< "$response"; then
+            echo "::warning::Copilot Code Review is unavailable for this actor or organization. Independent human approval remains mandatory."
+            exit 0
           elif grep -Eiq 'HTTP(/[^[:space:]]+)?[[:space:]]+409|409[[:space:]]+Conflict|status[^0-9]*409' <<< "$response"; then
             echo "::notice::A Copilot review is already pending for this pull request."
           else
