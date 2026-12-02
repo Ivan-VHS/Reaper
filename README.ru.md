@@ -6,7 +6,7 @@ Reaper — потоковый системный язык со своим исх
 
 Определение языка закреплено в Semantic Core и корпусе conformance. Компиляторные прототипы, справочные инструменты и редакторские поверхности являются путями реализации; ни один из них не определяет язык самостоятельно.
 
-[Быстрый старт](docs/ONBOARDING.md) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Возможности языка](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Архитектура](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Указатель документации](docs/README.md)
+[Сборка и проверка](#сборка-и-проверка) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Возможности языка](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Архитектура](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Указатель документации](docs/README.md)
 
 ## Контракт языка
 

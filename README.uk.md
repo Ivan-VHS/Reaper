@@ -6,7 +6,7 @@ Reaper — потокова системна мова з власним вихі
 
 Визначення мови закріплено в Semantic Core і conformance-корпусі. Прототипи компілятора, довідкові інструменти та редакторські поверхні є шляхами реалізації; жоден із них окремо не визначає мову.
 
-[Швидкий старт](docs/ONBOARDING.md) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Можливості мови](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Архітектура](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Покажчик документації](docs/README.md)
+[Збирання та перевірка](#збирання-та-перевірка) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Можливості мови](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Архітектура](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Покажчик документації](docs/README.md)
 
 ## Контракт мови
 

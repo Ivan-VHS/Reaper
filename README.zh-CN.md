@@ -6,7 +6,7 @@ Reaper 是一种面向流的系统语言，拥有自己的源代码语法（`.rp
 
 语言定义由 Semantic Core 和 conformance 测试语料确定。编译器原型、参考工具和编辑器界面都只是实现路径；任何单一实现都不能独立定义这门语言。
 
-[快速入门](docs/ONBOARDING.md) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [语言功能](docs/FEATURES.md) · [Conformance 测试语料](conformance/README.md) · [架构](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [文档索引](docs/README.md)
+[构建与验证](#构建与验证) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [语言功能](docs/FEATURES.md) · [Conformance 测试语料](conformance/README.md) · [架构](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [文档索引](docs/README.md)
 
 ## 语言契约
 
