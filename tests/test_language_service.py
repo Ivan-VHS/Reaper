@@ -4,13 +4,17 @@ from reaper.lsp import LspServer
 
 class WorkbenchTests(unittest.TestCase):
     def setUp(self):
-        self.s=LanguageService()
-        self.addCleanup(self.s.shutdown)
-    def test_tolerant_parse_indexes_symbols_with_unclosed_expression(self):
-        self.s.open("file:///x.rpr","craft greet(name) {\n emit name\nmake total := (1+2")
-        a=self.s.analyze("file:///x.rpr")
-        self.assertEqual([x.name for x in a.symbols],["greet","total"])
-        self.assertTrue(any(x.code=="incomplete-delimiter" for x in a.diagnostics))
+        self.service = LanguageService()
+        self.addCleanup(self.service.shutdown)
+
+    def test_tolerant_index_and_parser_diagnostics(self):
+        uri = "file:///x.rpr"
+        self.service.open(uri, "craft greet(name) {\n emit name\nmake total := (1+2")
+        analysis = self.service.analyze(uri)
+        self.assertEqual([symbol.name for symbol in analysis.symbols], ["greet", "total"])
+        self.assertTrue(any(item.code == "RPR-W0001" for item in analysis.diagnostics))
+        self.assertTrue(any(item.code == "RPR-E0013" for item in analysis.diagnostics))
+
     def test_navigation_references_and_rename_validation(self):
         uri="file:///x.rpr"; self.s.open(uri,"make total := 1\nemit total"); self.s.analyze(uri)
         self.assertEqual(len(self.s.references(uri,"total")),2)

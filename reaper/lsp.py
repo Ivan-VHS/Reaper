@@ -30,6 +30,54 @@ HOVER = {
 class LspServer:
     def __init__(self):
         self.service = LanguageService()
+        self.notifications = []
+        self.exit_requested = False
+
+    def _notify(self, method, params):
+        self.notifications.append({"jsonrpc": "2.0", "method": method, "params": params})
+
+    def drain_notifications(self):
+        pending, self.notifications = self.notifications, []
+        return pending
+
+    def _range(self, text, span: Span):
+        lines = text.splitlines()
+        line = lines[span.line] if span.line < len(lines) else ""
+        start = len(line[:span.start].encode("utf-16-le")) // 2
+        end = len(line[:span.end].encode("utf-16-le")) // 2
+        return {"start": {"line": span.line, "character": start},
+                "end": {"line": span.line, "character": end}}
+
+    def _publish(self, uri):
+        analysis = self.service.analyze(uri)
+        diagnostics = [{
+            "range": self._range(analysis.snapshot.text, item.span),
+            "severity": {"error": 1, "warning": 2, "information": 3, "hint": 4}.get(item.severity, 1),
+            "source": "reaper",
+            "code": item.code,
+            "message": item.message,
+            **({"data": {"help": item.help}} if item.help else {}),
+        } for item in analysis.diagnostics]
+        self._notify("textDocument/publishDiagnostics", {
+            "uri": uri, "version": analysis.snapshot.version, "diagnostics": diagnostics
+        })
+
+    def _word_at(self, uri, position):
+        snapshot = self.service._docs[uri]
+        lines = snapshot.text.splitlines()
+        row = position.get("line", 0)
+        if row < 0 or row >= len(lines):
+            return ""
+        absolute = _offset(snapshot.text, position)
+        line_start = _offset(snapshot.text, {"line": row, "character": 0})
+        column = max(0, absolute - line_start)
+        line = lines[row]
+        for match in re.finditer(r"[\wА-Яа-яЁё]+|~>|::", line):
+            if match.start() <= column <= match.end():
+                return match.group(0)
+        previous = [m for m in re.finditer(r"[\wА-Яа-яЁё]+|~>|::", line) if m.end() <= column]
+        return previous[-1].group(0) if previous else ""
+
     def dispatch(self, message):
         method, params, request_id = message.get("method"), message.get("params") or {}, message.get("id")
         result = None
