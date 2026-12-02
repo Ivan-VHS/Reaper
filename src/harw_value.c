@@ -1201,7 +1201,33 @@ static unsigned char encoded_key_byte(const ReaperHarwValueNode *node,
                                        size_t offset)
 {
     if (node->key_is_dictionary_ref != 0) {
-        if (offset == 0u) return '
+        if (offset == 0u) return 0x24u;
+        --offset;
+    }
+    return (unsigned char)node->key[offset];
+}
+
+static int compare_child_keys(const void *left, const void *right)
+{
+    const ReaperHarwValueNode *a =
+        *(const ReaperHarwValueNode *const *)left;
+    const ReaperHarwValueNode *b =
+        *(const ReaperHarwValueNode *const *)right;
+    const size_t a_length = a->key_length +
+        (a->key_is_dictionary_ref != 0 ? 1u : 0u);
+    const size_t b_length = b->key_length +
+        (b->key_is_dictionary_ref != 0 ? 1u : 0u);
+    const size_t common = a_length < b_length ? a_length : b_length;
+    for (size_t i = 0u; i < common; ++i) {
+        const unsigned char ac = encoded_key_byte(a, i);
+        const unsigned char bc = encoded_key_byte(b, i);
+        if (ac < bc) return -1;
+        if (ac > bc) return 1;
+    }
+    if (a_length < b_length) return -1;
+    if (a_length > b_length) return 1;
+    return 0;
+}
 
 static int validate_tree_node(const ReaperHarwValue *value,
                               uint32_t index, unsigned depth,
@@ -1245,177 +1271,21 @@ static int validate_tree_node(const ReaperHarwValue *value,
             if (node->kind == REAPER_HARW_VALUE_OBJECT) {
                 if (field->key == NULL) return 0;
                 if (field->key_is_dictionary_ref != 0) {
-                    if (field->key_length == 0u ||
-                        (field->key_length > 1u && field->key[0] == '0'))
+                    if (json || fputc(0x24, output) == EOF ||
+                        !write_bytes(output, field->key, field->key_length)) {
+                        free(children);
                         return 0;
-                    uint32_t dictionary_id = 0u;
-                    for (size_t k = 0u; k < field->key_length; ++k) {
-                        if (field->key[k] < '0' || field->key[k] > '9')
-                            return 0;
-                        const uint32_t digit =
-                            (uint32_t)(field->key[k] - '0');
-                        if (dictionary_id > (UINT32_MAX - digit) / 10u)
-                            return 0;
-                        dictionary_id = dictionary_id * 10u + digit;
                     }
-                }
-                uint32_t previous = node->first_child;
-                for (uint32_t j = 0u; j < i; ++j) {
-                    if (previous == REAPER_HARW_VALUE_NO_NODE ||
-                        (size_t)previous >= value->length) return 0;
-                    const ReaperHarwValueNode *other = &value->nodes[previous];
-                    if (other->key == NULL) return 0;
-                    if (other->key_is_dictionary_ref ==
-                            field->key_is_dictionary_ref &&
-                        other->key_length == field->key_length &&
-                        (field->key_length == 0u ||
-                         memcmp(other->key, field->key, field->key_length) == 0))
+                } else if (json ||
+                           !bare_key_valid(field->key, field->key_length)) {
+                    if (!write_string(output, field->key, field->key_length)) {
+                        free(children);
                         return 0;
-                    previous = other->next_sibling;
-                }
-            } else if (field->key != NULL ||
-                       field->key_is_dictionary_ref != 0) {
-                return 0;
-            }
-            if (!validate_tree_node(value, child, depth + 1u, visited))
-                return 0;
-            last = child;
-            child = field->next_sibling;
-        }
-        if (child != REAPER_HARW_VALUE_NO_NODE || last != node->last_child)
-            return 0;
-        if (node->kind == REAPER_HARW_VALUE_TYPED &&
-            !typed_constructor_valid(value, index)) return 0;
-    } else if (node->child_count != 0u ||
-               node->first_child != REAPER_HARW_VALUE_NO_NODE ||
-               node->last_child != REAPER_HARW_VALUE_NO_NODE) {
-        return 0;
-    }
-    return 1;
-}
-
-static int validate_tree(const ReaperHarwValue *value)
-{
-    if (value == NULL || value->nodes == NULL || value->length == 0u ||
-        value->length > REAPER_HARW_VALUE_MAX_NODES ||
-        value->root >= value->length ||
-        value->nodes[value->root].key != NULL ||
-        value->nodes[value->root].next_sibling != REAPER_HARW_VALUE_NO_NODE)
-        return 0;
-    unsigned char *visited = (unsigned char *)calloc(value->length, 1u);
-    if (visited == NULL) return 0;
-    const int valid = validate_tree_node(value, value->root, 0u, visited);
-    if (valid) {
-        for (size_t i = 0u; i < value->length; ++i) {
-            if (visited[i] == 0u) {
-                free(visited);
-                return 0;
-            }
-        }
-    }
-    free(visited);
-    return valid;
-}
-
-static int value_is_json_compatible(const ReaperHarwValue *value,
-                                    uint32_t index, unsigned depth)
-{
-    if (depth > REAPER_HARW_VALUE_MAX_DEPTH ||
-        (size_t)index >= value->length) return 0;
-    const ReaperHarwValueNode *node = &value->nodes[index];
-    if (node->kind == REAPER_HARW_VALUE_TYPED ||
-        node->kind == REAPER_HARW_VALUE_DICTIONARY_REF ||
-        node->kind == REAPER_HARW_VALUE_INVALID) return 0;
-    if (node->kind == REAPER_HARW_VALUE_OBJECT) {
-        uint32_t field = node->first_child;
-        for (uint32_t i = 0u; i < node->child_count; ++i) {
-            if (value->nodes[field].key_is_dictionary_ref != 0) return 0;
-            field = value->nodes[field].next_sibling;
-        }
-    }
-    uint32_t child = node->first_child;
-    for (uint32_t i = 0u; i < node->child_count; ++i) {
-        if (child == REAPER_HARW_VALUE_NO_NODE ||
-            (size_t)child >= value->length ||
-            !value_is_json_compatible(value, child, depth + 1u)) return 0;
-        child = value->nodes[child].next_sibling;
-    }
-    return child == REAPER_HARW_VALUE_NO_NODE;
-}
-
-static int write_value(const ReaperHarwValue *value, uint32_t index,
-                       FILE *output, int json, unsigned depth)
-{
-    if (depth > REAPER_HARW_VALUE_MAX_DEPTH ||
-        (size_t)index >= value->length) return 0;
-    const ReaperHarwValueNode *node = &value->nodes[index];
-
-    switch (node->kind) {
-        case REAPER_HARW_VALUE_NULL:
-            return fputs("null", output) != EOF;
-        case REAPER_HARW_VALUE_BOOLEAN:
-            return fputs(node->boolean_value ? "true" : "false", output) != EOF;
-        case REAPER_HARW_VALUE_NUMBER:
-            return write_bytes(output, node->text, node->text_length);
-        case REAPER_HARW_VALUE_STRING:
-            return write_string(output, node->text, node->text_length);
-        case REAPER_HARW_VALUE_DICTIONARY_REF:
-            return !json && fputc('$', output) != EOF &&
-                   write_bytes(output, node->text, node->text_length);
-        case REAPER_HARW_VALUE_TYPED:
-            if (json || !write_bytes(output, node->text, node->text_length) ||
-                fputc('(', output) == EOF ||
-                node->child_count != 1u ||
-                !write_value(value, node->first_child, output, json,
-                             depth + 1u) ||
-                fputc(')', output) == EOF) return 0;
-            return 1;
-        case REAPER_HARW_VALUE_ARRAY: {
-            if (fputc('[', output) == EOF) return 0;
-            uint32_t child = node->first_child;
-            for (uint32_t i = 0u; i < node->child_count; ++i) {
-                if ((size_t)child >= value->length) return 0;
-                if (i != 0u && fputs(",", output) == EOF) return 0;
-                if (!write_value(value, child, output, json, depth + 1u))
-                    return 0;
-                child = value->nodes[child].next_sibling;
-            }
-            return child == REAPER_HARW_VALUE_NO_NODE &&
-                   fputc(']', output) != EOF;
-        }
-        case REAPER_HARW_VALUE_OBJECT: {
-            if (fputc('{', output) == EOF) return 0;
-            const size_t count = node->child_count;
-            const ReaperHarwValueNode **children = NULL;
-            if (count != 0u) {
-                if (count > SIZE_MAX / sizeof *children) return 0;
-                children = (const ReaperHarwValueNode **)malloc(
-                    count * sizeof *children);
-                if (children == NULL) return 0;
-            }
-            uint32_t child = node->first_child;
-            for (size_t i = 0u; i < count; ++i) {
-                if ((size_t)child >= value->length) {
+                    }
+                } else if (!write_bytes(output, field->key, field->key_length)) {
                     free(children);
                     return 0;
                 }
-                children[i] = &value->nodes[child];
-                child = value->nodes[child].next_sibling;
-            }
-            if (child != REAPER_HARW_VALUE_NO_NODE) {
-                free(children);
-                return 0;
-            }
-            if (count > 1u)
-                qsort(children, count, sizeof *children, compare_child_keys);
-            for (size_t i = 0u; i < count; ++i) {
-                if (i != 0u && fputs(",", output) == EOF) {
-                    free(children);
-                    return 0;
-                }
-                const ReaperHarwValueNode *field = children[i];
-                if (field->key_is_dictionary_ref != 0) {
-                    if (json || fputc('
                 if (fputc(':', output) == EOF) {
                     free(children);
                     return 0;
@@ -1995,6 +1865,7 @@ static int write_value(const ReaperHarwValue *value, uint32_t index,
                 return 0;
             }
             if (count > 1u)
+                if (count > 1u)
                 qsort(children, count, sizeof *children, compare_child_keys);
             for (size_t i = 0u; i < count; ++i) {
                 if (i != 0u && fputs(",", output) == EOF) {
