@@ -1,0 +1,55 @@
+name: Validate Unified Flow migration receipt
+
+on:
+  pull_request:
+    paths:
+      - '.migration/inbox/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-receipt-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate-receipt:
+    name: Validate source, contract and target acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout DAK migration contract
+        uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/DAK
+          ref: main
+          path: .migration-coordinator
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate every incoming package against the six-repository graph
+        env:
+          TARGET_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(.migration/inbox/*.json)
+          if [[ "${#packages[@]}" -eq 0 ]]; then
+            echo "No incoming migration package found." >&2
+            exit 1
+          fi
+          for package in "${packages[@]}"; do
+            python .migration-coordinator/tools/validate_migration_flow.py \
+              --package "$package" \
+              --target-repository "$TARGET_REPOSITORY"
+          done

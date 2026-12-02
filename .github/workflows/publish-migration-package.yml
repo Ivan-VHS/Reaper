@@ -1,0 +1,101 @@
+name: Publish Unified Flow migration package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.migration/packages/*.json'
+  workflow_dispatch:
+    inputs:
+      package_path:
+        description: Repository-relative path under .migration/packages/
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-package-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Validate and dispatch marked package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Resolve package file and enforce trigger marker
+        id: package
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MANUAL_PATH: ${{ inputs.package_path }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            package="$MANUAL_PATH"
+          else
+            if [[ "$BEFORE_SHA" =~ ^0+$ ]]; then
+              mapfile -t changed < <(git show --format= --name-only "$CURRENT_SHA" -- '.migration/packages/*.json' | sed '/^$/d' | sort -u)
+            else
+              mapfile -t changed < <(git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA" -- '.migration/packages/*.json' | sed '/^$/d' | sort -u)
+            fi
+            if [[ "${#changed[@]}" -ne 1 ]]; then
+              echo "Expected exactly one changed migration package; found ${#changed[@]}." >&2
+              exit 1
+            fi
+            package="${changed[0]}"
+          fi
+          [[ "$package" =~ ^\.migration/packages/[a-z0-9][a-z0-9-]*\.json$ ]]
+          test -f "$package"
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$BEFORE_SHA" =~ ^0+$ ]]; then
+              marker_message="$(git log -1 --format=%s "$CURRENT_SHA" -- "$package")"
+            else
+              marker_message="$(git log -1 --format=%s "$BEFORE_SHA..$CURRENT_SHA" -- "$package")"
+            fi
+            if [[ "$marker_message" != *"[MIGRATE]"* ]]; then
+              {
+                echo "## Unified Flow"
+                echo
+                echo "Package publication skipped: the commit changing $package does not contain the required [MIGRATE] marker."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          python -c 'import json,sys; obj=json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if obj.get("trigger") == "[MIGRATE]" else 1)' "$package"
+          echo "path=$package" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch package to DAK coordinator
+        env:
+          SYNC_TOKEN: ${{ secrets.IVAN_VHS_SYNC_TOKEN }}
+          PACKAGE_PATH: ${{ steps.package.outputs.path }}
+          PACKAGE_REPOSITORY: ${{ github.repository }}
+          PACKAGE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SYNC_TOKEN" ]]; then
+            {
+              echo "## Unified Flow"
+              echo
+              echo "Package validated locally, but no dispatch was sent because IVAN_VHS_SYNC_TOKEN is not configured."
+              echo "Configure a narrowly scoped token with contents:write and repository_dispatch access to Ivan-VHS/DAK."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          payload="$(python -c 'import json,os; print(json.dumps({"event_type":"ivan-vhs-migration-package","client_payload":{"package_repository":os.environ["PACKAGE_REPOSITORY"],"package_commit":os.environ["PACKAGE_COMMIT"],"package_path":os.environ["PACKAGE_PATH"]}}))')"
+          curl --fail-with-body --silent --show-error \
+            -X POST \
+            -H "Authorization: Bearer $SYNC_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/Ivan-VHS/DAK/dispatches \
+            -d "$payload"
+          echo "Validated package dispatched to DAK." >> "$GITHUB_STEP_SUMMARY"
