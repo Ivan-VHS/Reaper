@@ -63,6 +63,12 @@ int reaper_harw_value_parse(const void *source, size_t source_length,
                            ReaperHarwValue *out,
                            ReaperHarwValueError *error);
 
+/* Strict JSON mode rejects HARW comments, bare keys, typed constructors,
+ * dictionary references and the HARW-only Unicode scalar escape. */
+int reaper_harw_value_parse_json(const void *source, size_t source_length,
+                                 ReaperHarwValue *out,
+                                 ReaperHarwValueError *error);
+
 void reaper_harw_value_free(ReaperHarwValue *value);
 const char *reaper_harw_value_kind_name(ReaperHarwValueKind kind);
 
