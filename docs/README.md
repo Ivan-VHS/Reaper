@@ -23,7 +23,8 @@ The language canon is authoritative for syntax and semantics. Other documents ma
 - [Machine-readable framework portfolio](../frameworks/portfolio.v1.json)
 - [Psychoporter 666 function categories](FUNCTION_CATEGORIES_666.md)
 - [Architecture](ARCHITECTURE.md)
-- [Unified language architecture](REAPER_UNIFIED_ARCHITECTURE.md)
+- [AESTHETICA — dual-axis aesthetic analysis](AESTHETICA.md)
+- [AESTHETICA — dual-axis aesthetic analysis](AESTHETICA.md)
 - [Hardware language track](HARDWARE_LANGUAGE.md)
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [Framework Federation v1](REAPER_FRAMEWORK_FEDERATION_V1.md) — twenty Reaper namespaces, stable function keys and native registry API.

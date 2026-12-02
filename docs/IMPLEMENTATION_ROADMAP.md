@@ -127,17 +127,19 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 **Acceptance:** reproducible archive inventory, verified checksums, passing required CI for the tagged commit and a maintainer-approved release.
 
-### R9 — DuckOS system services 111–130
+### R9 — AESTHETICA contextual evaluation framework
 
-**Status: Planned; contract baseline integrated separately from executable code.**
+**Status: Partial — executable reference-runtime module and acceptance example; cross-engine and IDE integration are not delivered.**
 
-- Keep the three source domains explicit: SysCore (111–120), NeuroLink (121–125) and VirtHost (126–130).
-- Implement S0 first: typed Reaper declarations, Result/error semantics, ownership, effect checking, target ABI and canonical system-call IR.
-- Add one end-to-end operation at a time: Reaper source → type/effect validation → native lowering → DuckOS provider → negative and fault-injection tests.
-- Do not expose raw Linux syscall numbers, `clone` flags, KVM descriptors, apt/dnf shell commands or implicit POSIX daemon assumptions in the DuckOS contract.
-- Preserve capability checks, deterministic cleanup, bounded resource usage, audit identity and device-removal handling.
+- Preserve beauty and ugliness as independent evaluation axes; never define one as the inverse of the other.
+- Keep every score tied to caller-supplied evidence, confidence, salience, declared intent, perspective, purpose, culture tag and provenance.
+- Version report, diagnostic and evolution envelopes. Reject malformed evidence, duplicate/unknown dimensions, invalid ranges, missing weights and malformed profile comparisons.
+- Preserve deliberate imperfection. Recommend refinement only for evidence explicitly marked accidental; leave unknown intent for review.
+- Keep evaluation read-only. Any future generative adapter must create a separate revision and require an explicit review/apply boundary.
+- Wire the `.rpr` acceptance example into the supported interpreter matrix. Add deterministic-repeat, schema-compatibility and negative diagnostic fixtures.
+- Add compiler-generated Span/SourceMap integration, a typed language-level result contract, native C17 conformance and Studio/LSP presentation only through separate reviewable work.
 
-**Acceptance:** S0–S4 in [DuckOS system services](DUCKOS_SYSTEM_SERVICES.md) pass with the same versioned ABI on the compiler and DuckOS provider. Catalogue entries and prose specifications do not count as delivered runtime behavior.
+**Acceptance:** the example passes `reaper --check` and execution on every supported reference-runtime version; repeated identical inputs produce identical reports; negative cases produce stable `AES-E` diagnostics; serialized schema/profile versions are compatible; native C17 status remains Partial until equivalent fixtures pass.
 
 ## Not a Reaper workstream
 

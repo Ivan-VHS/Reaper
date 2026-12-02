@@ -10,8 +10,9 @@
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
 | Allocation | partition/split, distribute, weighted allocation | implemented |
 | Audit/governance | explicit grants, HMAC scope, TTL/revocation | reference runtime |
-| CLife lifecycle | verified local checkpoints, restore to a new directory, hash-guarded reflash plans, rollback, read-only local repository registry | Python reference runtime; explicit local operations |
-| Studio | Windows editor, debug, call stack, local completion and current-document symbol navigation | desktop app |
+| AESTHETICA | dual-axis beauty/ugliness evaluation, context weights, evidence provenance, stage contracts and revision comparison | Partial — executable .rpr reference module and acceptance example; no C17 parity or Studio integration |
+| AESTHETICA | dual-axis beauty/ugliness evaluation, context weights, evidence provenance, stage contracts and revision comparison | Partial — executable .rpr reference module and acceptance example; no C17 parity or Studio integration |
+| Studio | Windows editor/debugger, command palette, MCU profile and hardware-boundary overview | desktop app; no live device inspector |
 | CODEX-66 | searchable 66-item native feature catalogue with JSON export and maturity labels | implemented metadata/UI; feature statuses remain evidence-based |
 | Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding and limited lowering | partial |
 | Native Framework Core | typed C17 manifests, ABI gate, dependency/version/conflict resolution, deterministic topological order, explicit capability grants, lifecycle rollback and statistics | implemented host API; dynamic loading and Reaper-source syntax are not included |
