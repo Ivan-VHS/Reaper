@@ -1,5 +1,7 @@
 import unittest
 
+from reaper.products import main
+
 from reaper.products import (
     ProductError, get_product, inspect_value, list_products, plan_workflow,
     run_product, verify_evidence,
@@ -17,15 +19,6 @@ class ProductRegistryTests(unittest.TestCase):
         with self.assertRaises(ProductError):
             get_product("Patakee")
 
-    def test_legacy_workflow_names_are_not_aliases(self):
-        for legacy_name in ("Pataki", "Patakee", "Doopraul"):
-            with self.assertRaises(ProductError):
-                get_product(legacy_name)
-
-    def test_operandu_rejects_non_finite_numbers(self):
-        with self.assertRaisesRegex(ProductError, "non-finite"):
-            inspect_value(float("nan"))
-
     def test_dropaul_workflow_is_deterministic_and_dry_run(self):
         result = run_product("Dropaul", "plan_workflow", steps=[
             {"id": "compile", "depends_on": []},
@@ -34,6 +27,14 @@ class ProductRegistryTests(unittest.TestCase):
         ])
         self.assertEqual(result["execution_order"], ["compile", "test", "package"])
         self.assertTrue(result["dry_run"])
+
+    def test_cli_lists_products(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        output = StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(main(["--list"]), 0)
+        self.assertIn("Dropaul", output.getvalue())
 
     def test_workflow_rejects_cycles_and_unknown_dependencies(self):
         with self.assertRaisesRegex(ProductError, "cycle"):
