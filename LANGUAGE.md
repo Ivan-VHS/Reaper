@@ -1,6 +1,6 @@
 # Reaper systems language — quick reference
 
-Reaper is moving toward a low-level systems and hardware language for firmware, embedded software and platform development. The current product keeps its expression-oriented .rpr language while the native compiler and hardware contracts are expanded. [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) defines normative behavior; the Python runtime is a temporary compatibility implementation and differential oracle. See [the systems-language architecture](docs/HARDWARE_LANGUAGE.md) for the migration plan and implemented boundaries.
+Reaper is an independent, text-first, expression-oriented language with an explicit data-flow operator. Version 0.1 is an interpreter with an additive compiler front end; it is not yet a native-code compiler.
 
 ## Design rules
 
@@ -144,8 +144,33 @@ The optional Python host module reaper.reaper_systems prototypes nine Reapers-in
 
 These APIs are experimental host-side prototypes, not native .rpr language features. They do not provide hard-real-time memory reclamation, network-level zero-copy, a machine-code JIT, automatic safe C/C++ translation, microsecond wake-up, distributed consensus or cloud orchestration. Full contracts and usage examples are in [docs/REAPERS_ARCHITECTURE.md](docs/REAPERS_ARCHITECTURE.md).
 
+## Compiler and runtime foundations
+
+Install the package in editable mode, then use the additional compiler front end:
+
+~~~sh
+python -m pip install -e .
+reaperc examples/flow.rpr
+reaperc examples/flow.rpr --optimize
+~~~
+
+The reaperc command parses the same .rpr source, runs a conservative static checker, lowers the syntax tree to source-mapped Quarry IR, verifies IR structure and emits canonical JSON with source and IR SHA-256 digests. The --optimize option enables side-effect-free literal constant folding. Invalid types stop compilation by default; --allow-type-errors emits IR with diagnostics for analysis. This is a portable IR front end, not a native-code, bytecode or JIT backend.
+
+Python host APIs provide the first runtime foundations:
+
+- reaper.resources: bounded logical regions, move-invalidated handles, scoped borrows and epoch-delayed reclamation. Python still owns the actual objects; this is not a deterministic native allocator.
+- reaper.concurrency: typed bounded channels, asynchronous actors, backpressure and scoped actor shutdown with restart supervision.
+- reaper.security: process-local HMAC capability tokens, revocation and context-scoped permission checks. This is an API boundary, not an operating-system sandbox.
+- reaper.checkpoint: checksummed atomic JSON snapshots and copy-on-write transactions for application state. It does not serialize a live Python stack or transparently resume an executing actor.
+- reaper.profiling: call counts, timing records and hot-function detection. It does not generate machine code or perform JIT compilation.
+- reaper.citadel: a bounded, thread-safe in-process router with optional payload-type checks. It does not transport messages over a network.
+- reaper.vanguard: explicit health probes, ActorSystem status inspection and bounded local recovery callbacks. It does not run a background watchdog or orchestrate cloud instances.
+- reaper.interop: a limited scalar C prototype reader, capability-gated ctypes loading, foreign-handle lifetime and an adapter registry. The only included adapter is Python; JavaScript, JVM, .NET and WebAssembly bridges are not shipped.
+
+See docs/PLATFORM_ARCHITECTURE.md for subsystem implementation evidence and [docs/REAPER_SYSTEMS.md](docs/REAPER_SYSTEMS.md) for the nine-system mapping, limitations and acceptance gates.
+
 ## Implementation boundary
 
-Implemented in 0.1: lexer, parser, tree-walk interpreter, lexical closures, lists, functions, flow composition, console I/O, source diagnostics, an execution-step budget, call-depth limits, collection-item limits and text-concatenation limits. The nine architecture systems are implemented as opt-in Python host APIs with prototype boundaries listed above.
+Implemented: lexer, parser, AST interpreter, lexical closures, lists, functions, flow composition, console I/O, source diagnostics and execution quotas; plus the additive typed IR front end, conservative static checks, constant folding, explicit logical regions, actor/channel runtime, capability API, application-state snapshots, profiler and limited C ABI/adapter primitives.
 
-Not implemented yet: static type checking, language-level algebraic effect handlers, parser-to-IR lowering, native compilation, GPU execution, distributed scheduling, automatic FFI generation, formal verification, package registry, or self-hosting compiler. These are roadmap goals, not current guarantees.
+Not implemented: native AOT/JIT/SIMD, a self-hosting compiler, full hygienic macros, process-level checkpoint migration, distributed scheduling, a full C preprocessor, JS/JVM/.NET/WASM bridges, a debugger, a package manager or an independent security audit. No roadmap item is considered complete merely because a name or interface exists.

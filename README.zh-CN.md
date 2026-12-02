@@ -10,7 +10,7 @@
 
 ## 让数据流在代码中清晰可见
 
-`~>` 运算符会把左侧的值作为第一个参数传给右侧操作。默认绑定不可变；状态修改必须明确表达。
+**0.1.0** 包含 Python 3.10+ 树遍历解释器，以及可生成带源码位置的可移植 IR 的静态编译前端。编译器和实验性宿主 API 均仅使用 Python 标准库。
 
 <p align="center"><img src="assets/brand/flow.svg" alt="Reaper 数据流组合图" width="100%"></p>
 
@@ -26,7 +26,33 @@ emit "answer = " ++ text(answer)
 
 ## 运行 Reaper
 
-环境要求：Python 3.10 或更高版本。解释器仅使用 Python 标准库。
+## 0.1 已实现的功能
+
+| 语言能力 | 当前实现 |
+|---|---|
+| **清晰的源代码** | Unicode 标识符、注释和转义文本字面量 |
+| **函数** | `craft`、词法闭包、递归和 `yield` |
+| **显式状态** | 不可变的 `make`；通过 `vary` 与显式 `change` 管理可变状态 |
+| **控制流** | `when / otherwise`、`each` 和 `loop while` |
+| **数据流** | `~>` 组合，以及 `map`、`keep`、`fold` 等内置操作 |
+| **诊断** | 保留源代码位置的词法、语法和运行时错误 |
+| **执行限制** | 步骤预算、调用深度、集合元素数量和文本长度限制 |
+| **静态编译前端** | 保守类型诊断、源码映射 IR、确定性摘要和常量折叠 |
+| **宿主运行时基础** | 有界内存区域、actor/通道、可撤销能力、快照、性能分析和有限 C ABI 互操作 |
+| **开发工具** | CLI、仅检查模式、`reaperc`、示例和标准库测试 |
+
+## 运行仓库内的示例
+
+<p align="center"><img src="assets/reaper-terminal-preview.svg" alt="Reaper hello 示例与语法检查的终端示意预览" width="100%"></p>
+
+<sub>终端示意预览。图中内容对应仓库示例和 CLI 检查模式的预期输出；这不是从实际终端截取的屏幕截图。</sub>
+
+### 环境要求
+
+- Python 3.10 或更新版本
+- 无需第三方运行时依赖
+
+### 从仓库运行
 
 ```bash
 git clone https://github.com/Ivan-VHS/Reaper.git
@@ -34,6 +60,8 @@ cd Reaper
 python -m reaper examples/hello.rpr
 python -m reaper examples/flow.rpr
 python -m reaper --check examples/flow.rpr
+reaperc examples/flow.rpr --optimize
+python -m examples.reaper_architecture
 ```
 
 本地安装命令：
@@ -61,7 +89,11 @@ reaper examples/hello.rpr
 
 ## 解释器架构
 
-<p align="center"><img src="assets/brand/architecture.svg" alt="Reaper 解释器架构" width="100%"></p>
+<p align="center"><img src="assets/reaper-nine-systems.svg" alt="Reaper — nine runtime systems and trust boundaries" width="100%"></p>
+
+Reaper 增加了九个可选的宿主架构方向：本地路由、纪元内存、作用域能力、性能分析、语义 IR、C ABI 互操作、状态快照、协作式 actor 和健康监控。这些是有边界的 API，并不意味着网络零拷贝、硬实时 GC、原生 JIT 或活动进程冻结已经实现。
+
+源代码经过词法分析生成 token，再由语法分析器生成 AST，最后交给受限的树遍历解释器执行。控制台交互必须通过 `emit`、`say` 和 `ask` 等语言操作显式表达。普通表达式不会隐式获得文件系统、网络、时钟、进程、shell 或硬件访问能力。
 
 | 层 | 职责 |
 |---|---|
@@ -79,9 +111,16 @@ reaper examples/hello.rpr
 
 这些限制用于控制资源消耗，**并不是安全沙箱**。不要假设 Reaper 能将不可信程序与宿主进程隔离。
 
-## 路线图
+- [语言参考](LANGUAGE.md) — 语法、表达式、内置操作和运行时限制。
+- [架构](docs/ARCHITECTURE.md) — 实现层次与项目边界。
+- [九大系统架构](docs/REAPER_SYSTEMS.md) — 九个运行时子系统、实现证据、边界与验收标准。
+- [架构要求](docs/ARCHITECTURE_66.md) — 可验证的模块化和安全要求。
+- [AETHER-ANAS 路线图](docs/AETHER_ANAS_ROADMAP.md) — 分阶段集成计划与验收门槛。
+- [20 项系统工程计划](docs/20_SYSTEM_ENHANCEMENTS.md) — 工程契约与验收重点。
+- [宪章配置](docs/CONSTITUTION_666_PROFILE.md) — 项目规则与符合性状态。
+- [可运行示例](examples/) 和 [测试](tests/)。
 
-静态类型检查、效果类型、安全 FFI 边界、字节码/原生后端、结构化并发、语义图工具、包管理和自举编译器均属于未来阶段。只有在真实后端和一致性测试完成后，才会宣称支持 GPU 或分布式执行。
+20 项工程方向是**工程契约与规划工作**，并不代表 20 个运行时子系统已经全部实现。静态检查器和可移植 IR 前端已经实现；原生编译/JIT、语言级效果类型、GPU、分布式调度、包管理、形式化验证和自举编译器仍是未来里程碑。九个宿主子系统及其限制见 `docs/REAPER_SYSTEMS.md`。
 
 参阅[语言规范](LANGUAGE.md)、[架构文档](docs/ARCHITECTURE.md)、[AETHER-ANAS 路线图](docs/AETHER_ANAS_ROADMAP.md)、[示例](examples/)和[测试](tests/)。
 

@@ -1,76 +1,85 @@
-"""Runnable demonstration of the nine experimental Reaper runtime systems."""
+"""Runnable overview of the nine Reaper architecture systems."""
 from __future__ import annotations
 
-from reaper.reaper_systems import (
-    EpochArena,
-    FFIPermissions,
-    ForeignFunction,
-    ForeignFunctionSpec,
-    HotspotProfiler,
-    IRModule,
-    IRNode,
-    RelayNetwork,
-    SnapshotCodec,
-    SovereignUnit,
-    VanguardSentinel,
-    effect_scope,
-    require_effect,
-    requires_effects,
-)
+import asyncio
+import tempfile
+from pathlib import Path
+
+from reaper.checkpoint import SnapshotStore, TransactionalStore
+from reaper.citadel import CitadelRouter
+from reaper.compiler import compile_source, optimize
+from reaper.concurrency import ActorSystem
+from reaper.interop import parse_c_header
+from reaper.profiling import RuntimeProfiler
+from reaper.resources import EpochManager
+from reaper.security import CapabilityAuthority, capability_scope, require_capability
+from reaper.vanguard import VanguardSentinel
 
 
-# Citadel: local, typed routing without an intermediate serialization format.
-relay = RelayNetwork()
+def run_actor_demo() -> tuple[list[int], tuple[dict[str, object], ...]]:
+    async def run() -> tuple[list[int], tuple[dict[str, object], ...]]:
+        handled: list[int] = []
+        async with ActorSystem() as actors:
+            worker = await actors.spawn(
+                "counter",
+                lambda: lambda value: handled.append(value),
+                int,
+                mailbox_capacity=8,
+            )
+            await worker.tell(7)
+            await worker.tell(11)
+            await worker.stop()
+        return handled, actors.status()
+    return asyncio.run(run())
+
+
+# 1. Citadel — typed in-process routing; the payload is not serialized.
+relay = CitadelRouter()
 relay.register("audit", lambda event: {"accepted": True, "event": event}, payload_type=dict)
-print("relay:", relay.transmit("audit", {"kind": "boot"}))
+print("1 / Citadel:", relay.dispatch("audit", {"kind": "boot"}))
 
-# Harvest: promote the value that survives the epoch.
-arena = EpochArena()
-arena.allocate({"temporary": "discard"})
-survivor = arena.promote(arena.allocate({"stable": 7}))
-print("harvest:", arena.harvest().promoted, "survivor:", survivor)
+# 2. Harvest — logical region lifetimes and epoch-based handle invalidation.
+epochs = EpochManager()
+region = epochs.create_region("request", max_items=16)
+reference = region.allocate({"request_id": 42})
+print("2 / Harvest:", reference.read(), "reclaimed:", end=" ")
+epochs.retire(region)
+print(epochs.advance())
 
-# Effects: host capabilities are scoped and explicitly required.
-@requires_effects("trace")
-def traced(value: str) -> str:
-    trace = require_effect("trace")
-    return f"{trace}:{value}"
+# 3. Indoctrination — explicit, revocable host capability scope.
+authority = CapabilityAuthority(b"reaper-demo-secret-key-32-bytes!!")
+token = authority.issue("trace.write", "demo")
+with capability_scope(authority, token):
+    print("3 / Effects:", require_capability("trace.write", "demo").capability)
 
-with effect_scope(trace="demo"):
-    print("effect:", traced("ready"))
+# 4. Harbinger — measured hot-call counters; no generated machine code.
+profiler = RuntimeProfiler()
+print("4 / Profiler:", profiler.call("double", lambda value: value * 2, 21))
+print("   hot sites:", profiler.hot_functions(minimum_calls=1))
 
-# Harbinger: profiling supports a backend-provided specialization.
-profiler = HotspotProfiler(hot_threshold=2)
-profiler.invoke("double", lambda value: value * 2, 4)
-profiler.invoke("double", lambda value: value * 2, 5)
-profiler.register_specialization("double", lambda value: value + value)
-print("profiled:", profiler.invoke("double", lambda value: value * 2, 6))
+# 5. Synthesis — static checking, source-mapped IR and constant folding.
+compiled = compile_source("emit 20 + 22\n", strict=True)
+optimized, stats = optimize(compiled)
+print("5 / Synthesis:", optimized.ir_digest, "folded:", stats.folded_expressions)
 
-# Synthesis: data and code-shaped nodes share one canonical representation.
-ir = IRModule((IRNode("call", (IRNode("name", literal="sum"),)),))
-print("IR SHA-256:", ir.digest)
+# 6. Dragon's Teeth — parse only a deliberately small, scalar C declaration subset.
+signatures = parse_c_header("int add(int left, int right);")
+print("6 / FFI manifest:", signatures[0])
 
-# Dragon's Teeth: explicit, typed FFI adapter and exact-symbol permission.
-negate = ForeignFunction(ForeignFunctionSpec("demo.negate", (int,), int), lambda value: -value)
-with effect_scope(ffi=FFIPermissions({"demo.negate"})):
-    print("FFI:", negate(5))
+# 7. Dark Space — durable application-data snapshots, not live process checkpoints.
+with tempfile.TemporaryDirectory() as temporary:
+    store = SnapshotStore(Path(temporary) / "state.json")
+    application = TransactionalStore(store, {"cycles": 0})
+    with application.transaction() as state:
+        state["cycles"] += 1
+    print("7 / Snapshot:", application.get("cycles"))
 
-# Sovereign + Dark Space: bounded actor mailbox and authenticated hibernation.
-def inventory_handler(state: dict[str, int], message: dict[str, int]):
-    updated = {"count": state["count"] + message["delta"]}
-    return updated, updated["count"]
+# 8. Sovereign — bounded cooperative actors and structured shutdown.
+handled, actor_status = run_actor_demo()
+print("8 / Actors:", handled, actor_status)
 
-unit = SovereignUnit("inventory", {"count": 0}, inventory_handler, mailbox_capacity=8)
-unit.send({"delta": 3})
-unit.drain()
-secret = b"example-only-snapshot-secret"
-snapshot = unit.hibernate(SnapshotCodec(), key=secret)
-unit = SovereignUnit.awaken(snapshot, inventory_handler, key=secret, mailbox_capacity=8)
-print("awakened actor:", unit.state)
-
-# Vanguard: bounded, application-defined recovery callback.
-healthy = {"value": False}
-recovery_log: list[str] = []
+# 9. Vanguard — explicit health inspection and bounded local recovery.
 sentinel = VanguardSentinel()
-sentinel.watch("demo-service", lambda: healthy["value"], lambda: recovery_log.append("restart"), max_recoveries=1)
-print("sentinel:", sentinel.inspect(), "recovery:", recovery_log)
+sentinel.watch("actor-system", lambda: all(not item["failed"] for item in actor_status))
+report = sentinel.inspect(actors=actor_status)
+print("9 / Vanguard:", report.findings, "healthy:", report.healthy)

@@ -1,56 +1,19 @@
-"""Reaper — a small, flow-first programming language."""
+"""Reaper — an independent, flow-first programming language."""
 
-from .composition import compose, concat, concat_text, merge_mappings, pipe
-from .arithmetic import (
-    accumulate, aggregate, amplify, cartesianize, combine, compute, compound,
-    convolve, couple, cross_multiply, expand, exponentiate, factor, fuse,
-    multiply, pair, product, scale,
-)
-from .decomposition import (
-    DivisionResult, decompose_sequence, distribute_weighted, divide_fraction,
-    euclidean_divmod, factor_pairs, recombine, split_evenly,
-)
+from .compiler import CompilationUnit, StaticTypeError, TypeChecker, compile_source, optimize
 from .errors import ExecutionLimitError, LexError, ParseError, ReaperError, ReaperRuntimeError
 from .evolution import EvolutionEngine, EvolutionReport
 from .runtime import Interpreter, run
-from .reaper_systems import (
-    ARCHITECTURE_FEATURES,
-    ArchitectureError,
-    CapabilityError,
-    EpochArena,
-    EpochReport,
-    FFIPermissions,
-    ForeignFunction,
-    ForeignFunctionSpec,
-    HealthReport,
-    HotspotProfiler,
-    IRModule,
-    IRNode,
-    MailboxFull,
-    MissingEffectError,
-    ProfileSnapshot,
-    ProfileTier,
-    RelayNetwork,
-    SnapshotCodec,
-    SovereignUnit,
-    StateSnapshot,
-    VanguardSentinel,
-    architecture_summary,
-    effect_scope,
-    require_effect,
-    requires_effects,
-)
+from .citadel import CitadelRouter, RelayError, RelayNotFoundError, RelayPayloadError, RelayStats
+from .vanguard import SentinelFinding, SentinelReport, VanguardSentinel
 
 __version__ = "0.1.0"
 __all__ = [
-    "ARCHITECTURE_FEATURES", "ArchitectureError", "CapabilityError",
-    "EpochArena", "EpochReport", "ExecutionLimitError", "FFIPermissions",
-    "ForeignFunction", "ForeignFunctionSpec", "HealthReport", "HotspotProfiler",
-    "IRModule", "IRNode", "Interpreter", "LexError", "MailboxFull",
-    "MissingEffectError", "ParseError", "ProfileSnapshot", "ProfileTier",
-    "ReaperError", "ReaperRuntimeError", "RelayNetwork", "SnapshotCodec",
-    "SovereignUnit", "StateSnapshot", "VanguardSentinel", "architecture_summary",
-    "effect_scope", "require_effect", "requires_effects", "run", "__version__",
+    "CompilationUnit", "CitadelRouter", "ExecutionLimitError", "Interpreter", "LexError",
+    "ParseError", "ReaperError", "ReaperRuntimeError", "StaticTypeError",
+    "TypeChecker", "RelayError", "RelayNotFoundError", "RelayPayloadError", "RelayStats",
+    "SentinelFinding", "SentinelReport", "VanguardSentinel",
+    "compile_source", "optimize", "run", "__version__",
 ]
 
 

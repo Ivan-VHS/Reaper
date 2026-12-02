@@ -13,19 +13,8 @@ keywords = ["systems-programming", "embedded", "firmware", "hardware", "compiler
 classifiers = ["Development Status :: 3 - Alpha","Environment :: Console","Intended Audience :: Developers","License :: OSI Approved :: Apache Software License","Programming Language :: Python :: 3","Programming Language :: Python :: 3.10","Programming Language :: Python :: 3.11","Programming Language :: Python :: 3.12","Topic :: Software Development :: Interpreters","Topic :: Software Development :: Compilers"]
 [project.scripts]
 reaper = "reaper.cli:main"
-reaper-lsp = "reaper.lsp:serve"
-reaper-dap = "reaper.dap:serve"
-reaper-qcs = "reaper.qcs:main"
-reaper-polyglot = "reaper.polyglot:main"
-reaper-polyglot-code = "reaper.polyglot_code:main"
-reaper-embedded = "reaper.embedded:main"
-reaper-noo-tah = "reaper.noo_tah:main"
-reaper-toolchain = "reaper.toolchain_inventory:main"
-reaper-dak-audit = "reaper.dak_bridge:main"
-reaper-oplage-gpu-audit = "reaper.gpu_telemetry:main"
-kontexa = "kontexa.server:main"
-[project.gui-scripts]
-reaper-studio = "reaper.desktop:main"
+reaperc = "reaper.compiler_cli:main"
+
 [tool.setuptools]
 packages = ["reaper", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
 [tool.setuptools.package-data]
