@@ -78,6 +78,16 @@ The [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) is a specif
 
 **Is Reaper just a scripting wrapper?** No. It defines its own source language and semantic contract. Compatibility tools are implementation paths, not the language definition.
 
+## Engineering governance
+
+See [engineering governance](docs/ENGINEERING_GOVERNANCE_V1.md), [Architecture Decision Records](docs/adr/README.md) and [mathematical traceability](math/README.md) for source-of-truth rules, compiler-stage ownership and algorithm evidence.
+
+Run the combined local verification entry point (reference-runtime tests plus native CTest):
+
+```sh
+make verify
+```
+
 ## Engineering principles
 
 Explicit semantics. Inspectable execution. Versioned interfaces. Bounded effects. No claim beyond evidence.
