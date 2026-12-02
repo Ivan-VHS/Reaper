@@ -301,6 +301,34 @@ static void test_most_extended_aliases(void)
     reaper_tokens_free(&unknown);
 }
 
+static void test_utf8_token_byte_spans(void)
+{
+    const char *source = "é + 2";
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+
+    assert(reaper_lex(source, &tokens, &error));
+    assert(tokens.length == 4u);
+    assert(tokens.items[0].byte_start == 0u);
+    assert(tokens.items[0].byte_end == 2u);
+    assert(tokens.items[1].byte_start == 3u);
+    assert(tokens.items[1].byte_end == 4u);
+    assert(tokens.items[2].byte_start == 5u);
+    assert(tokens.items[2].byte_end == 6u);
+    assert(tokens.items[3].kind == REAPER_TOK_EOF);
+    assert(tokens.items[3].byte_start == 6u);
+    assert(tokens.items[3].byte_end == 6u);
+
+    reaper_tokens_free(&tokens);
+
+    assert(reaper_lex("\"é\"", &tokens, &error));
+    assert(tokens.items[0].kind == REAPER_TOK_STRING);
+    assert(tokens.items[0].byte_start == 0u);
+    assert(tokens.items[0].byte_end == 4u);
+    assert(strcmp(tokens.items[0].text, "é") == 0);
+    reaper_tokens_free(&tokens);
+}
+
 static void test_source_size_limit_is_enforced(void)
 {
     char *source = malloc((size_t)REAPER_MAX_SOURCE_BYTES + 2u);
@@ -397,11 +425,12 @@ int main(void)
     test_most_russian_vocabulary();
     test_most_extended_aliases();
     test_utf8_columns_count_codepoints();
+    test_utf8_token_byte_spans();
     test_invalid_utf8_is_rejected();
     test_invalid_utf8_reports_line_and_column();
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: 13 groups passed");
+    puts("native lexer tests: 14 groups passed");
     return 0;
 }
