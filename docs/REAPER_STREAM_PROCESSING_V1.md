@@ -36,10 +36,10 @@ Stream Processing — профиль Reaper для описания детерм
 | № | Триплет-ключ | Каноническая стадия | Назначение |
 |---:|---|---|---|
 | 1 | `(+ ^ |` | `split_sync` | Разделить входной поток на согласованные ветви и установить границу синхронизации |
-| 2 | `(- $ \ | `window_reduce` | Проверить диапазон данных, безопасно прочитать окно и вычислить редуцированную метрику |
+| 2 | <code>(- $ \</code> | `window_reduce` | Проверить диапазон данных, безопасно прочитать окно и вычислить редуцированную метрику |
 | 3 | `)+ # /` | `merge_hash_normalize` | Объединить ветви, вычислить версионированный digest и нормализовать значение |
 | 4 | `)= ! ||` | `invariant_guard_reset` | Проверить инварианты; при нарушении сформировать fault и выполнить разрешённое восстановление |
-| 5 | `)- @@ \\\\\\`` | `snapshot_isolate` | Сохранить ограниченный snapshot и создать изолированный контекст обработки |
+| 5 | <code>)- @@ \\</code> | `snapshot_isolate` | Сохранить ограниченный snapshot и создать изолированный контекст обработки |
 | 6 | `:' $ ??` | `safe_read_fallback` | Выполнить безопасное чтение и выбрать fallback при отсутствии/невалидности данных |
 | 7 | `:= Z )(` | `bind_scoped_state` | Привязать состояние к типизированному локальному binding и ограничить его область жизни |
 | 8 | `:(- V A&` | `lyapunov_check` | Оценить функцию Ляпунова и проверить доказуемое условие устойчивости |
@@ -297,7 +297,7 @@ split.sync(stream)
 
 `barrier` означает согласование участников в пределах явно созданной группы исполнения. Он не является обещанием, что runtime уже умеет создавать потоки. Требуются participants, deadline, cancellation, timeout и политика отсутствующего участника. Deadlock prevention — обязанность scheduler contract. До наличия scheduler-а операция может быть реализована как последовательное детерминированное разветвление без параллельного исполнения; режим обязан быть указан.
 
-### 6.2. `window_reduce` — `(- $ \
+### 6.2. `window_reduce` — <code>(- $ \</code>
 
 Вход — типизированный bounded window или slice. До чтения проверяются handle, поколение, offset, count, capacity, alignment и допустимая область памяти. Safe profile не принимает произвольный raw pointer и не выполняет unchecked dereference.
 
@@ -325,7 +325,7 @@ Guard проверяет именованный инвариант. Инвари
 
 `reset_local` означает reset только управляемого локального состояния/канала. Он не даёт права сбрасывать физическое устройство, глобальную конфигурацию или чужую память. Сброс имеет атомарную границу, generation update и понятную судьбу checkpoint-а. При fault policy может быть skip, break, propagate или явно определённый recovery handler. Скрытое продолжение с повреждённым состоянием запрещено.
 
-### 6.5. `snapshot_isolate` — `)- @@ \\\\\\``
+### 6.5. `snapshot_isolate` — <code>)- @@ \\</code>
 
 Snapshot ограничивается размером, временем жизни и набором копируемых полей. Внешний side effect не становится обратимым только потому, что сохранена копия памяти. Snapshot может быть deep copy ограниченного value graph, immutable persistent version или generation-checked handle на versioned region.
 
@@ -541,10 +541,10 @@ Reaper реализует языковую сторону: grammar profile, reso
 | Символьная запись | Canonical ID | Типовая форма | Требуемый результат |
 |---|---|---|---|
 | `(+ ^ |` | `stream.op.split_sync.v1` | `SplitResult<T>` | lane set + sequence map |
-| `(- $ \ | `stream.op.window_reduce.v1` | `Metric<M,Unit>` | bounded reduction |
+| <code>(- $ \</code> | `stream.op.window_reduce.v1` | `Metric<M,Unit>` | bounded reduction |
 | `)+ # /` | `stream.op.merge_hash_normalize.v1` | `Normalized<T,Digest>` | merged payload + digest |
 | `)= ! ||` | `stream.op.invariant_guard_reset.v1` | `Result<T,Fault>` | accepted value or fault |
-| `)- @@ \\\\\\`` | `stream.op.snapshot_isolate.v1` | `Isolated<Snapshot<S>>` | checkpoint + isolated state |
+| <code>)- @@ \\</code> | `stream.op.snapshot_isolate.v1` | `Isolated<Snapshot<S>>` | checkpoint + isolated state |
 | `:' $ ??` | `stream.op.safe_read_fallback.v1` | `Result<Option<T>,E>` | value/fallback/error |
 | `:= Z )(` | `stream.op.bind_scoped_state.v1` | `Scoped<T,ScopeId>` | binding identity |
 | `:(- V A&` | `stream.op.lyapunov_check.v1` | `StabilityReport` | verified/rejected/insufficient |
