@@ -66,3 +66,39 @@ See [UI_UX_2026_CONVERGENCE.md](UI_UX_2026_CONVERGENCE.md) for semantic tokens, 
 ## Anatidae desktop visual refinement
 
 The Studio shell carries a restrained 5 px white-blue-red identity band. The code editor, syntax tokens, caret, selection and line-number gutter must follow the active light/dark palette together; no fixed light-theme labels or gutter colors may leak into dark mode. Keep the editor the primary surface and retain all keyboard shortcuts and runtime behavior.
+
+## Architecture and decomposition contract
+
+### Target ownership
+
+The existing Tkinter desktop is a compatibility/reference surface, not permission to grow a permanent Python product runtime. New canonical executable behavior stays in Reaper or Pytyliki. The native desktop boundary is the versioned DABI64 contract; the compiler, parser and CLI remain independent of the view.
+
+- **View:** editor, project explorer, diagnostics, debugger and command-palette widgets. Render supplied state and emit intent only.
+- **Studio controller / view state:** owns active document, selected project, diagnostics, execution state, breakpoint presentation and command enablement.
+- **Application services:** narrow interfaces for workspace, language service, build, execution, debugger and plugin discovery. Services return typed outcomes and do not know widget types.
+- **Runtime adapter:** invokes Reaper semantics through the approved runtime boundary; UI code must not implement an alternate parser or interpreter.
+- **Native host adapter:** owns DABI64 layout, frame validation, version negotiation and platform lifecycle.
+
+The composition root constructs service adapters and injects them into screen controllers. No widget may instantiate its own service or reach into compiler internals to mutate shared state.
+
+### Current structural pressure
+
+\`reaper/desktop.py\` currently combines shell construction, runtime-facing actions and several editor / debugger workflows. The target decomposition is by cohesive screen and responsibility: Studio shell, editor view, project view, diagnostics/debugger view, command controller, and explicit service adapters. Preserve the existing UI-thread queue bridge for worker results; never block the event loop with program execution, builds or language-service work.
+
+### State and error flow
+
+Represent check, run, debug, continue, step, stop and build as distinct commands. A command produces a bounded result with diagnostics and source spans; the controller maps it to the relevant pane. Cancellation, process exit and stale asynchronous results must not overwrite a newer document state.
+
+### Migration constraints
+
+- Do not add a new Python, JavaScript or Node-based permanent UI/runtime dependency.
+- Keep the existing desktop usable as a reference until an independently verified Reaper/Pytyliki-native replacement is available.
+- GUI-only changes cannot alter lexer, parser, lowering, IR, evaluation order, diagnostics contracts or DABI64 layout without separately versioned tests.
+- Preserve keyboard shortcuts and source-coordinate fidelity.
+
+### Verification
+
+- UI/theme/motion tests and Reaper source validation.
+- DABI64 structure, version and frame tests for host-boundary changes.
+- Tests for worker-to-UI delivery, cancellation and stale-result rejection.
+- Keyboard-only, long-file, large-output and high-DPI review.
