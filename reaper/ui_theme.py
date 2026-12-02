@@ -29,6 +29,14 @@ PALETTES: dict[str, dict[str, str]] = {
         "border": "#31516F", "focus": "#8AB6FF",
         "selection": "#244F82", "selection_fg": "#FFFFFF", "disabled": "#9BAFC4",
     },
+    "mora": {
+        "bg": "#10142A", "surface": "#191E39", "elevated": "#252B4B",
+        "fg": "#F5F4FF", "secondary": "#D5D6EB", "muted": "#A8ADC8",
+        "heading": "#FFFFFF", "blue": "#A78BFA", "blue_hover": "#C1AEFF", "on_blue": "#1D1730",
+        "red": "#FF8EAC", "red_hover": "#FFB0C3", "on_red": "#330A1A",
+        "border": "#3B4262", "focus": "#38D4B7",
+        "selection": "#353054", "selection_fg": "#FFFFFF", "disabled": "#B0B4CC",
+    },
 }
 
 # Preserve the previously shipped atmospheric theme presets alongside the
@@ -80,6 +88,49 @@ def contrast_ratio(foreground: str, background: str) -> float:
     return (first + 0.05) / (second + 0.05)
 
 
+def _install_semantic_status_tokens() -> None:
+    """Add high-contrast status roles without changing the product's blue/red identity."""
+    for theme_name, palette in PALETTES.items():
+        dark = theme_name in {"dark", "night", "mora"}
+        palette.update({
+            # Status meaning is carried by text/icon; hues stay inside the shared brand canon.
+            "success": "#73B7FF" if dark else "#0039A6",
+            "warning": "#FF7D78" if dark else "#B51A10",
+            "error": "#FF7D78" if dark else "#B51A10",
+            "info": "#FFFFFF" if dark else "#0A1E46",
+        })
+        palette.update({
+            "brand": "#A78BFA" if dark else "#5B43B5",
+            "brand_hover": "#C1AEFF" if dark else "#49359D",
+            "on_brand": "#1D1730" if dark else "#FFFFFF",
+            "brand_secondary": "#38D4B7" if dark else "#006F68",
+            "on_brand_secondary": "#09231F" if dark else "#FFFFFF",
+        })
+
+
+def palette_contrast_issues(palette: dict[str, str]) -> list[str]:
+    """Return WCAG AA text-pair violations for a semantic desktop palette."""
+    required_pairs = (
+        ("fg", "bg"), ("fg", "surface"), ("muted", "bg"),
+        ("heading", "bg"), ("on_blue", "blue"), ("on_red", "red"),
+        ("selection_fg", "selection"), ("success", "bg"),
+        ("warning", "bg"), ("error", "bg"), ("info", "bg"), ("on_brand", "brand"),
+        ("on_brand_secondary", "brand_secondary"),
+    )
+    issues = []
+    for foreground, background in required_pairs:
+        if foreground not in palette or background not in palette:
+            issues.append(f"missing token: {foreground}/{background}")
+        elif contrast_ratio(palette[foreground], palette[background]) < 4.5:
+            issues.append(
+                f"{foreground}/{background} contrast is below 4.5:1"
+            )
+    return issues
+
+
+_install_semantic_status_tokens()
+
+
 def set_dpi_awareness() -> None:
     """Request per-monitor DPI awareness on Windows before creating Tk."""
     if os.name != "nt":
@@ -107,9 +158,9 @@ def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
         theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "light"
+        return theme if theme in PALETTES else "mora"
     except (OSError, ValueError, TypeError):
-        return "light"
+        return "mora"
 
 
 def _save_theme(app_key: str, theme: str) -> None:
@@ -162,7 +213,7 @@ def palette_for(mode: str = "system", *, system_dark: bool | None = None) -> dic
     result = dict(PALETTES[requested])
     result.update({
         "mode": requested, "page": result["bg"], "surface_alt": result["elevated"],
-        "text": result["fg"], "accent": result["blue"], "accent_hover": result["blue_hover"],
+        "text": result["fg"], "accent": result["brand"], "accent_hover": result["brand_hover"],
         "danger": result["red"], "editor": result["surface"],
         "editor_text": result["fg"], "log": result["surface"], "log_text": result["fg"],
     })
@@ -246,14 +297,14 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         foreground=[("disabled", palette["disabled"]), ("pressed", palette["selection_fg"]), ("active", palette["fg"])],
     )
     style.configure(
-        "Primary.TButton", background=palette["blue"], foreground=palette["on_blue"],
-        bordercolor=palette["blue"], lightcolor=palette["blue"], darkcolor=palette["blue"],
+        "Primary.TButton", background=palette["brand"], foreground=palette["on_brand"],
+        bordercolor=palette["brand"], lightcolor=palette["brand"], darkcolor=palette["brand"],
         padding=(15, 13),
     )
     style.map(
         "Primary.TButton",
-        background=[("disabled", palette["elevated"]), ("pressed", palette["blue"]), ("active", palette["blue_hover"])],
-        foreground=[("disabled", palette["disabled"]), ("!disabled", palette["on_blue"])],
+        background=[("disabled", palette["elevated"]), ("pressed", palette["brand"]), ("active", palette["brand_hover"])],
+        foreground=[("disabled", palette["disabled"]), ("!disabled", palette["on_brand"])],
     )
     style.configure(
         "Danger.TButton", background=palette["surface"], foreground=palette["fg"],
@@ -283,7 +334,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
     style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Georgia", 10, "bold"))
     style.configure("TSeparator", background=palette["border"])
-    style.configure("Horizontal.TProgressbar", background=palette["blue"], troughcolor=palette["elevated"])
+    style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["elevated"])
     _paint_native_widgets(root, palette)
     _save_theme(app_key, selected)
     return selected
@@ -291,7 +342,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_anatidae_theme", _load_theme(app_key))
-    order = ("dawn", "sunset", "night")
+    order = ("mora", "dawn", "sunset", "night")
     if current in {"light", "dark"}:
         current = "night" if current == "dark" else "dawn"
     next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
