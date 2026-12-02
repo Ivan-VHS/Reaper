@@ -68,12 +68,10 @@ ctest --test-dir build --output-on-failure
 
 ## 接口与生态
 
-| 接口 | 方向 / 用途 | 边界 |
-|---|---|---|
-| Pytyliki C ABI v1 | 可选原生指标调用 | 显式指定可信库路径；原生代码在进程内执行 |
-| OPlague device snapshot v1 | 只读 JSON 导入与比较 | Snapshot 是证据，不是认证 |
-| VentuSample pack v1/v2 | 基于文件的元数据检查 | 只读 manifest 元数据，不修改 WAV 资产 |
-| DAK 集成 | 策略和契约关联 | Host/reference 契约不代表内核集成 |
+- [实现路线图](docs/IMPLEMENTATION_ROADMAP.md)
+- [Kora 标准库助手](docs/KORA.md)
+- [文档索引](docs/README.md)
+- [生态共享标准](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
 
 参见 [Federated Integration](docs/FEDERATED_INTEGRATION.md)、[System Runtime ABI v1](docs/SYSTEM_RUNTIME_ABI_V1.md) 和 [NEXUS federation profile](docs/NEXUS_FEDERATION_PROFILE_V1.md)。各关联项目拥有独立的许可证和发布周期。
 

@@ -16,6 +16,60 @@ def validate(data):
     items = data.get("functions")
     if data.get("entry_count") != 666 or not isinstance(items, list) or len(items) != 666:
         raise ValueError("registry must contain exactly 666 entries")
+
+    groups = data.get("groups")
+    if not isinstance(groups, list) or not groups:
+        raise ValueError("groups must be a non-empty array")
+    cursor = 1
+    group_by_order = {}
+    for group in groups:
+        start, end = group.get("start"), group.get("end")
+        if start != cursor or not isinstance(end, int) or end < cursor:
+            raise ValueError(f"gap/overlap in range {group.get('id')}")
+        if group.get("count") != end - start + 1:
+            raise ValueError(f"wrong range count in {group.get('id')}")
+        group_id = group.get("id")
+        if not isinstance(group_id, str) or not group_id:
+            raise ValueError("group has no stable id")
+        for order in range(start, end + 1):
+            group_by_order[order] = group_id
+        cursor = end + 1
+    if cursor != 667:
+        raise ValueError("groups do not cover 1..666")
+
+    categories = data.get("architecture_categories")
+    if data.get("category_scheme") != "dak-reaper-architecture/v1":
+        raise ValueError("unsupported or missing architecture category scheme")
+    if not isinstance(categories, list) or not categories:
+        raise ValueError("architecture_categories must be a non-empty array")
+
+    category_by_id = {}
+    group_category = {}
+    for category in categories:
+        category_id = category.get("id")
+        if not isinstance(category_id, str) or not category_id or category_id in category_by_id:
+            raise ValueError(f"missing or duplicate architecture category: {category_id!r}")
+        if not isinstance(category.get("title"), str) or not category["title"].strip():
+            raise ValueError(f"missing title for category {category_id}")
+        if not isinstance(category.get("description"), str) or not category["description"].strip():
+            raise ValueError(f"missing description for category {category_id}")
+        if not isinstance(category.get("count"), int) or category["count"] < 1:
+            raise ValueError(f"invalid count for category {category_id}")
+        source_groups = category.get("source_groups")
+        if not isinstance(source_groups, list) or not source_groups:
+            raise ValueError(f"category {category_id} has no source groups")
+        category_by_id[category_id] = category
+        for group_id in source_groups:
+            if group_id in group_category:
+                raise ValueError(f"source group assigned to multiple categories: {group_id}")
+            group_category[group_id] = category_id
+
+    known_groups = {group["id"] for group in groups}
+    if set(group_category) != known_groups:
+        missing = sorted(known_groups - set(group_category))
+        unknown = sorted(set(group_category) - known_groups)
+        raise ValueError(f"category/group mapping mismatch; missing={missing}, unknown={unknown}")
+
     srcs = data.get("source_inventory")
     if not isinstance(srcs, list):
         raise ValueError("source_inventory must be an array")

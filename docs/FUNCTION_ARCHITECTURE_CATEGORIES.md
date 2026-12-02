@@ -1,8 +1,8 @@
 # Psychoporter Engineering Code — function categories
 
-**Canonical registry:** [`language/function_registry.v1.json`](../language/function_registry.v1.json)  
+**Canonical registry:** [`language/functions_666.json`](../language/functions_666.json)  
 **Category scheme:** `dak-reaper-architecture/v1`  
-**Registry size:** stable function IDs
+**Registry size:** 666 stable function IDs
 
 This page is the human-readable category view. The JSON registry remains the source of truth for function names, contracts, implementation states, source references and acceptance criteria. The 13 original MOST registry groups are preserved; every entry is additionally assigned to exactly one of the seven architecture categories below.
 

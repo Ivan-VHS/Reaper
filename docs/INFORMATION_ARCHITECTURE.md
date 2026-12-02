@@ -32,7 +32,10 @@ This is the canonical navigation map for Reaper. The catalog below is derived fr
 - [OPlague documentation map](https://github.com/Ivan-VHS/OPlague/blob/main/docs/INFORMATION_ARCHITECTURE.md) — read-only device/package inspection and telemetry.
 - [VentuSample documentation map](https://github.com/Ivan-VHS/VentuSample/blob/main/docs/INFORMATION_ARCHITECTURE.md) — offline audio/DSP and pack interfaces.
 
-## Complete documentation catalog
+- [Pytyliki documentation map](https://github.com/Ivan-VHS/Pytyliki/blob/main/docs/INFORMATION_ARCHITECTURE.md) — processor-system workstation and bounded C11 modules.
+- [OPlague documentation map](https://github.com/Ivan-VHS/OPlague/blob/main/docs/INFORMATION_ARCHITECTURE.md) — read-only device and driver inspection.
+- [VentuSample documentation map](https://github.com/Ivan-VHS/VentuSample/blob/main/docs/INFORMATION_ARCHITECTURE.md) — procedural audio and DSP workstation.
+- [DAK documentation map](https://github.com/Ivan-VHS/DAK/blob/main/docs/INFORMATION_ARCHITECTURE.md) — repository entry-point map.
 
 Every maintained Markdown file under `docs/` is listed below. Topic hubs supply context; this catalog supplies a direct path to each reference. A catalog entry is not evidence that the described proposal is implemented.
 

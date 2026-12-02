@@ -12,7 +12,7 @@ The input path is explicit. The existing bounded JSON reader rejects symlinks, n
 
 ## DAK normalized record
 
-The output is the fixed-width record consumed by dakos/gpu/oplage_bridge.rpr:
+The output is the fixed-width record consumed by dak/gpu/oplage_bridge.rpr:
 
 [schema, snapshot_id, captured_at, provider, mode, available, reason, controls_performed, digest_verified, gpu_rows]
 

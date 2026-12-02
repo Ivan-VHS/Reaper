@@ -96,12 +96,10 @@ ctest --test-dir build --output-on-failure
 
 ## Интерфейсы и экосистема
 
-| Интерфейс | Направление / применение | Граница |
-|---|---|---|
-| Pytyliki C ABI v1 | Необязательные native metric-вызовы | Явный путь к доверенной библиотеке; код выполняется в процессе |
-| OPlague device snapshot v1 | Импорт JSON только для чтения и сравнение | Snapshot — свидетельство, а не сертификация |
-| VentuSample pack v1/v2 | Файловая проверка метаданных | Читаются метаданные manifest; WAV не изменяются |
-| Интеграция DAK | Связь политик и контрактов | Host/reference-контракты не означают интеграцию ядра |
+- [План реализации](docs/IMPLEMENTATION_ROADMAP.md)
+- [Библиотека Kora](docs/KORA.md)
+- [Индекс документации](docs/README.md)
+- [Общие стандарты экосистемы](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
 
 Подробнее: [Federated Integration](docs/FEDERATED_INTEGRATION.md), [System Runtime ABI v1](docs/SYSTEM_RUNTIME_ABI_V1.md) и [NEXUS federation profile](docs/NEXUS_FEDERATION_PROFILE_V1.md). Смежные проекты сохраняют собственные лицензии и циклы выпуска.
 

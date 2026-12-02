@@ -114,12 +114,10 @@ The native track includes lexer/parser, Canonical IR, optimizer/lowering and tes
 
 ## Interfaces and ecosystem
 
-| Interface | Direction / use | Boundary |
-|---|---|---|
-| Pytyliki C ABI v1 | Optional native metric calls | Explicit trusted library path; in-process native code |
-| OPlague device snapshot v1 | Read-only JSON import and comparison | Snapshot is evidence, not certification |
-| VentuSample pack v1/v2 | File-based metadata inspection | Manifest metadata; WAV assets are not modified |
-| DAK integration | Policy and contract relationship | Host/reference contracts do not imply kernel integration |
+- [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+- [Kora standard-library helpers](docs/KORA.md)
+- [Documentation index](docs/README.md)
+- [Shared ecosystem standards](https://github.com/Ivan-VHS/DAK/blob/main/docs/SHARED_STANDARDS.md)
 
 See [Federated Integration](docs/FEDERATED_INTEGRATION.md), [System Runtime ABI v1](docs/SYSTEM_RUNTIME_ABI_V1.md) and the [NEXUS federation profile](docs/NEXUS_FEDERATION_PROFILE_V1.md). Peer projects retain independent release cycles and licenses.
 
