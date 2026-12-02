@@ -3,7 +3,7 @@
   "project": {
     "id": "reaper",
     "name": "Reaper",
-    "scope": "Flow-first programming language, Python reference runtime, developing native C17 core and developer tooling."
+    "scope": "Flow-first programming language with Python reference runtime, developing native C17 track, explicit interop and Windows Studio."
   },
   "scoring": {
     "implemented": 1,
@@ -18,7 +18,7 @@
     "license_review": "manual_required",
     "support_model": "planned",
     "distribution": "implemented",
-    "boundary": "Source, language and release assets exist; paid adoption, revenue, cost structure and profitability have not been measured."
+    "boundary": "Open-source language and developer tooling are documented; customer demand, paid support, costs and profitability are not measured. Python remains the reference runtime until native parity is demonstrated."
   },
   "criteria": [
     {
@@ -28,7 +28,7 @@
         "execution": "Качество",
         "commercial": "Коммерческий"
       },
-      "intent": "Приёмка каждой языковой функции опирается на критерии и проверяемые результаты.",
+      "intent": "Every implemented language capability has an explicit acceptance condition and source/test evidence.",
       "weight": 1,
       "controls": {
         "quality": {
@@ -40,15 +40,13 @@
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_extended_runtime.py",
-            ".github/workflows/ci.yml"
+            "tests/test_language.py"
           ]
         },
         "commercial": {
           "status": "planned",
           "evidence": [
-            "README.md",
-            "LICENSE"
+            "README.md"
           ]
         }
       }
@@ -60,7 +58,7 @@
         "execution": "Добротность",
         "commercial": "Торговый"
       },
-      "intent": "Долговечность обеспечивается квотами, управлением ресурсами и безопасным отказом.",
+      "intent": "Runtime resource accounting and deterministic cleanup bound program execution.",
       "weight": 1,
       "controls": {
         "quality": {
@@ -78,7 +76,7 @@
         "commercial": {
           "status": "planned",
           "evidence": [
-            "docs/RUNTIME_PLATFORM.md"
+            "pyproject.toml"
           ]
         }
       }
@@ -90,19 +88,19 @@
         "execution": "Безупречность",
         "commercial": "Предпринимательский"
       },
-      "intent": "Опасные и неоднозначные действия ограничиваются явными полномочиями и контрактами.",
+      "intent": "Invalid language inputs and denied effects fail with controlled diagnostics.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "reaper/governance.py"
+            "reaper/runtime.py"
           ]
         },
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_governance.py"
+            "tests/test_extended_runtime.py"
           ]
         },
         "commercial": {
@@ -120,25 +118,25 @@
         "execution": "Совершенство",
         "commercial": "Рыночный"
       },
-      "intent": "Изменения воспроизводимы, регрессионно проверяемы и пригодны к выпуску.",
+      "intent": "Release claims reflect the tested reference runtime and explicitly bounded native implementation.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "reaper/evolution.py"
+            "reaper/cli.py"
           ]
         },
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_evolution.py"
+            ".github/workflows/ci.yml"
           ]
         },
         "commercial": {
-          "status": "implemented",
+          "status": "not_assessed",
           "evidence": [
-            "docs/REAPER_EVOLUTION_ENGINE.md"
+            "docs/UNIFIED_ENGINEERING_STANDARD.md"
           ]
         }
       }
@@ -150,25 +148,25 @@
         "execution": "Мастерство",
         "commercial": "Деловой"
       },
-      "intent": "Парсер, IR, runtime, VM и инструменты образуют цельную систему.",
+      "intent": "Lexer, parser, runtime, modules and developer tools form one coherent language workflow.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "reaper/semantic_graph.py"
+            "reaper/modules.py"
           ]
         },
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_semantic_graph.py"
+            "tests/test_language.py"
           ]
         },
         "commercial": {
           "status": "planned",
           "evidence": [
-            "docs/ARCHITECTURE.md"
+            "README.md"
           ]
         }
       }
@@ -180,25 +178,25 @@
         "execution": "Профессионализм",
         "commercial": "Финансовый"
       },
-      "intent": "Доверие обеспечивают аудит, provenance, управление полномочиями и границы FFI.",
+      "intent": "Federated inputs and trusted native-library calls preserve explicit evidence and trust boundaries.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "reaper/audit.py"
+            "reaper/federation.py"
           ]
         },
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_audit.py"
+            "tests/test_federation.py"
           ]
         },
         "commercial": {
           "status": "not_assessed",
           "evidence": [
-            "docs/EXECUTION_AUDIT.md"
+            "docs/FEDERATED_INTEGRATION.md"
           ]
         }
       }
@@ -210,13 +208,13 @@
         "execution": "Надёжность",
         "commercial": "Прибыльный"
       },
-      "intent": "Исполнение остаётся предсказуемым в заявленных лимитах.",
+      "intent": "Execution quotas, resource tracking and diagnostics keep supported workloads bounded.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "reaper/runtime.py"
+            "reaper/resources.py"
           ]
         },
         "execution": {
@@ -240,25 +238,25 @@
         "execution": "Основательность",
         "commercial": "Доходный"
       },
-      "intent": "Диагностика и отчёты опираются на источники, версии и проверяемые факты.",
+      "intent": "Runtime decisions and integrations remain traceable to the documented language and project contracts.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "reaper/thesis.py"
+            "reaper/cli.py"
           ]
         },
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_thesis.py"
+            "tests/test_extended_runtime.py"
           ]
         },
         "commercial": {
           "status": "not_assessed",
           "evidence": [
-            "docs/THESIS_ASSERTION_GRAPH.md"
+            "docs/UNIFIED_PROJECT_CONTRACT.md"
           ]
         }
       }
@@ -270,25 +268,25 @@
         "execution": "Гармоничность",
         "commercial": "Экономический"
       },
-      "intent": "Повторяемые сборки и проверки имеют единый порядок.",
+      "intent": "The same program, engine selection and inputs have deterministic documented behavior within the runtime contract.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "reaper/impact.py"
+            "reaper/vm.py"
           ]
         },
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_impact_profiles.py"
+            "tests/test_language.py"
           ]
         },
         "commercial": {
           "status": "not_assessed",
           "evidence": [
-            "docs/REAPER_AUTONOMOUS_EVOLUTION.md"
+            "pyproject.toml"
           ]
         }
       }
@@ -300,7 +298,157 @@
         "execution": "Согласованность",
         "commercial": "Хозяйственный"
       },
-      "intent": "Политики языка, runtime, toolchain и модулей согласованы.",
+      "intent": "FFI, process and filesystem boundaries are explicit and are not presented as an untrusted-code sandbox.",
+      "weight": 1,
+      "controls": {
+        "quality": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/ffi.py"
+          ]
+        },
+        "execution": {
+          "status": "implemented",
+          "evidence": [
+            "tests/test_federation.py"
+          ]
+        },
+        "commercial": {
+          "status": "planned",
+          "evidence": [
+            ".github/workflows/ci.yml"
+          ]
+        }
+      }
+    },
+    {
+      "id": "product-structure",
+      "terms": {
+        "quality": "Структурированность",
+        "execution": "Цельность",
+        "commercial": "Бизнесовый"
+      },
+      "intent": "Public modules and developer workflows have clear ownership and integration surfaces.",
+      "weight": 1,
+      "controls": {
+        "quality": {
+          "status": "implemented",
+          "evidence": [
+            "docs/ARCHITECTURE_66.md"
+          ]
+        },
+        "execution": {
+          "status": "implemented",
+          "evidence": [
+            "tests/test_language.py"
+          ]
+        },
+        "commercial": {
+          "status": "planned",
+          "evidence": [
+            "README.md"
+          ]
+        }
+      }
+    },
+    {
+      "id": "market-presentation",
+      "terms": {
+        "quality": "Упорядоченность",
+        "execution": "Целостность",
+        "commercial": "Маркетинговый"
+      },
+      "intent": "Public documentation explains the language audience, supported workflow and current implementation limits.",
+      "weight": 1,
+      "controls": {
+        "quality": {
+          "status": "implemented",
+          "evidence": [
+            "README.md"
+          ]
+        },
+        "execution": {
+          "status": "implemented",
+          "evidence": [
+            ".github/scripts/check_readme_links.py"
+          ]
+        },
+        "commercial": {
+          "status": "planned",
+          "evidence": [
+            "README.md"
+          ]
+        }
+      }
+    },
+    {
+      "id": "contract-consistency",
+      "terms": {
+        "quality": "Непротиворечивость",
+        "execution": "Монолитность",
+        "commercial": "Клиентский"
+      },
+      "intent": "Language specification, examples, runtime and diagnostics share one canonical semantic contract.",
+      "weight": 1,
+      "controls": {
+        "quality": {
+          "status": "implemented",
+          "evidence": [
+            "docs/MOST_LANGUAGE_SPEC.md"
+          ]
+        },
+        "execution": {
+          "status": "implemented",
+          "evidence": [
+            "tests/test_language.py"
+          ]
+        },
+        "commercial": {
+          "status": "planned",
+          "evidence": [
+            "docs/UNIFIED_PROJECT_CONTRACT.md"
+          ]
+        }
+      }
+    },
+    {
+      "id": "customer-continuity",
+      "terms": {
+        "quality": "Однородность",
+        "execution": "Нераздельность",
+        "commercial": "Сбытовой"
+      },
+      "intent": "Installation, CLI execution, checks and the Studio entry point are documented as a consistent first-run path.",
+      "weight": 1,
+      "controls": {
+        "quality": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/cli.py"
+          ]
+        },
+        "execution": {
+          "status": "implemented",
+          "evidence": [
+            "tests/test_extended_runtime.py"
+          ]
+        },
+        "commercial": {
+          "status": "planned",
+          "evidence": [
+            "pyproject.toml"
+          ]
+        }
+      }
+    },
+    {
+      "id": "standardized-integration",
+      "terms": {
+        "quality": "Унификация",
+        "execution": "Единство",
+        "commercial": "Промышленный"
+      },
+      "intent": "Cross-project exchange uses versioned JSON and explicit FFI contracts rather than private runtime layouts.",
       "weight": 1,
       "controls": {
         "quality": {
@@ -324,59 +472,59 @@
       }
     },
     {
-      "id": "product-structure",
+      "id": "release-governance",
       "terms": {
-        "quality": "Структурированность",
-        "execution": "Цельность",
-        "commercial": "Бизнесовый"
+        "quality": "Стандартизация",
+        "execution": "Слаженность",
+        "commercial": "Корпоративный"
       },
-      "intent": "Схемы, API и контракты позволяют независимую интеграцию.",
+      "intent": "Source, Windows desktop packaging and CI use documented build and verification steps.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "reaper/modules.py"
+            "pyproject.toml"
           ]
         },
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_language.py"
+            ".github/workflows/ci.yml"
           ]
         },
         "commercial": {
           "status": "planned",
           "evidence": [
-            "docs/REAPER_UNIFIED_ARCHITECTURE.md"
+            ".github/workflows/desktop-build.yml"
           ]
         }
       }
     },
     {
-      "id": "market-presentation",
+      "id": "evidence-completeness",
       "terms": {
-        "quality": "Упорядоченность",
-        "execution": "Целостность",
-        "commercial": "Маркетинговый"
+        "quality": "Полнота",
+        "execution": "Ритмичность",
+        "commercial": "Инвестиционный"
       },
-      "intent": "Документация и редактор ясно объясняют назначение и ограничения языка.",
+      "intent": "Capability status distinguishes implemented features, partial native work and future proposals.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "editors/vscode/README.md"
+            "project-contract.json"
           ]
         },
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_ui_theme.py"
+            "tools/validate_project_contract.py"
           ]
         },
         "commercial": {
-          "status": "planned",
+          "status": "not_assessed",
           "evidence": [
             "README.md"
           ]
@@ -384,193 +532,13 @@
       }
     },
     {
-      "id": "contract-consistency",
-      "terms": {
-        "quality": "Непротиворечивость",
-        "execution": "Монолитность",
-        "commercial": "Клиентский"
-      },
-      "intent": "Синтаксис, спецификация, runtime и тесты не расходятся.",
-      "weight": 1,
-      "controls": {
-        "quality": {
-          "status": "implemented",
-          "evidence": [
-            "tools/validate_project_contract.py"
-          ]
-        },
-        "execution": {
-          "status": "implemented",
-          "evidence": [
-            "tests/test_feature_registry.py"
-          ]
-        },
-        "commercial": {
-          "status": "planned",
-          "evidence": [
-            "docs/UNIFIED_PROJECT_CONTRACT.md"
-          ]
-        }
-      }
-    },
-    {
-      "id": "customer-continuity",
-      "terms": {
-        "quality": "Однородность",
-        "execution": "Нераздельность",
-        "commercial": "Сбытовой"
-      },
-      "intent": "Путь разработчика от диагностики к исправлению остаётся последовательным.",
-      "weight": 1,
-      "controls": {
-        "quality": {
-          "status": "implemented",
-          "evidence": [
-            "reaper/polyglot.py"
-          ]
-        },
-        "execution": {
-          "status": "implemented",
-          "evidence": [
-            "tests/test_polyglot.py"
-          ]
-        },
-        "commercial": {
-          "status": "planned",
-          "evidence": [
-            "docs/POLYGLOT_IMMERSION.md"
-          ]
-        }
-      }
-    },
-    {
-      "id": "standardized-integration",
-      "terms": {
-        "quality": "Унификация",
-        "execution": "Единство",
-        "commercial": "Промышленный"
-      },
-      "intent": "Алиасы, IR и интерфейсы используют стабильные канонические контракты.",
-      "weight": 1,
-      "controls": {
-        "quality": {
-          "status": "implemented",
-          "evidence": [
-            "include/reaper/lexer.h"
-          ]
-        },
-        "execution": {
-          "status": "implemented",
-          "evidence": [
-            "tests/test_lexer.c"
-          ]
-        },
-        "commercial": {
-          "status": "planned",
-          "evidence": [
-            "docs/C_MIGRATION.md"
-          ]
-        }
-      }
-    },
-    {
-      "id": "release-governance",
-      "terms": {
-        "quality": "Стандартизация",
-        "execution": "Слаженность",
-        "commercial": "Корпоративный"
-      },
-      "intent": "Релизы, миграции и управление изменениями проходят повторяемые проверки.",
-      "weight": 1,
-      "controls": {
-        "quality": {
-          "status": "implemented",
-          "evidence": [
-            ".github/workflows/ci.yml"
-          ]
-        },
-        "execution": {
-          "status": "implemented",
-          "evidence": [
-            "tests/test_governance.py"
-          ]
-        },
-        "commercial": {
-          "status": "planned",
-          "evidence": [
-            "docs/UNIFIED_PROJECT_CONTRACT.md"
-          ]
-        }
-      }
-    },
-    {
-      "id": "investment-diligence",
-      "terms": {
-        "quality": "Полнота",
-        "execution": "Ритмичность",
-        "commercial": "Инвестиционный"
-      },
-      "intent": "Доказательств достаточно для независимого технического и финансового due diligence.",
-      "weight": 1,
-      "controls": {
-        "quality": {
-          "status": "implemented",
-          "evidence": [
-            "reaper/thesis.py"
-          ]
-        },
-        "execution": {
-          "status": "implemented",
-          "evidence": [
-            "tests/test_thesis.py"
-          ]
-        },
-        "commercial": {
-          "status": "not_assessed",
-          "evidence": [
-            "docs/THESIS_ASSERTION_GRAPH.md"
-          ]
-        }
-      }
-    },
-    {
-      "id": "monetization-readiness",
+      "id": "cost-precision",
       "terms": {
         "quality": "Точность",
         "execution": "Размеренность",
         "commercial": "Монетизируемый"
       },
-      "intent": "Монетизация требует отдельного подтверждения ценности, прав и затрат.",
-      "weight": 1,
-      "controls": {
-        "quality": {
-          "status": "implemented",
-          "evidence": [
-            "reaper/self_product.py"
-          ]
-        },
-        "execution": {
-          "status": "implemented",
-          "evidence": [
-            "tests/test_self_product.py"
-          ]
-        },
-        "commercial": {
-          "status": "not_assessed",
-          "evidence": [
-            "docs/SELF_PRODUCT_COMPOSITION.md"
-          ]
-        }
-      }
-    },
-    {
-      "id": "unit-economics",
-      "terms": {
-        "quality": "Выверенность",
-        "execution": "Синхронность",
-        "commercial": "Рентабельный"
-      },
-      "intent": "Рентабельность требует измерения сопровождения, поддержки и стоимости поставки.",
+      "intent": "Runtime limits and supported toolchain requirements are published without unsupported performance or cost promises.",
       "weight": 1,
       "controls": {
         "quality": {
@@ -594,31 +562,61 @@
       }
     },
     {
-      "id": "asset-capitalization",
+      "id": "documentation-synchrony",
       "terms": {
-        "quality": "Профессионализм",
-        "execution": "Упорядоченность",
-        "commercial": "Капитализированный"
+        "quality": "Выверенность",
+        "execution": "Синхронность",
+        "commercial": "Рентабельный"
       },
-      "intent": "Языковые спецификации, код, документация и лицензии сохраняют прослеживаемость.",
+      "intent": "Specification, tests, packaging metadata and release documentation are updated consistently.",
       "weight": 1,
       "controls": {
         "quality": {
           "status": "implemented",
           "evidence": [
-            "reaper/cli.py"
+            "docs/UNIFIED_ENGINEERING_STANDARD.md"
           ]
         },
         "execution": {
           "status": "implemented",
           "evidence": [
-            "tests/test_audit.py"
+            "tests/test_language.py"
           ]
         },
         "commercial": {
           "status": "not_assessed",
           "evidence": [
+            "pyproject.toml"
+          ]
+        }
+      }
+    },
+    {
+      "id": "asset-governance",
+      "terms": {
+        "quality": "Профессионализм",
+        "execution": "Упорядоченность",
+        "commercial": "Капитализированный"
+      },
+      "intent": "License, package metadata, source contents and release assets have an identifiable distribution boundary.",
+      "weight": 1,
+      "controls": {
+        "quality": {
+          "status": "implemented",
+          "evidence": [
             "LICENSE"
+          ]
+        },
+        "execution": {
+          "status": "implemented",
+          "evidence": [
+            "pyproject.toml"
+          ]
+        },
+        "commercial": {
+          "status": "planned",
+          "evidence": [
+            "README.md"
           ]
         }
       }
