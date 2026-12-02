@@ -170,3 +170,9 @@ jobs:
         run: |
           python -m reaper selfhost/ivhs_evolution_tests.rpr | tee ivhs-evolution.txt
           grep -qx "IVHS_SELF_EVOLUTION_V1:PASS" ivhs-evolution.txt
+      - name: Validate IVHS orchestration example
+        run: python -m reaper --check examples/ivhs_self_evolving.rpr
+      - name: Execute IVHS orchestration example
+        run: |
+          python -m reaper examples/ivhs_self_evolving.rpr | tee ivhs-example.txt
+          grep -qx "IVHS_REAPER_ORCHESTRATOR_EXAMPLE:PASS" ivhs-example.txt
