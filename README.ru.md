@@ -110,10 +110,6 @@ emit "result = " ++ text(result)
 
 [English](README.md) · [Українська](README.uk.md) · [简体中文](README.zh-CN.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Apache-2.0](LICENSE)
 
-<!-- VISUAL-DOCS:BEGIN -->
-## Визуальная карта архитектуры
+## Система документации и визуальные материалы
 
-![Карта Reaper: исходный код, Python runtime, IDE-сервисы и незавершённое направление C17](assets/visual-documentation-map.svg)
-
-Это статическая архитектурная иллюстрация, а не скриншот Studio и не заявление о полной совместимости C17. Реальный снимок Windows выше относится к поставляемому desktop UI. См. [визуальный стандарт документации](docs/VISUAL_DOCUMENTATION.md).
-<!-- VISUAL-DOCS:END -->
+Для Markdown/MDX, диаграмм, скриншотов, SVG и растровых материалов, доступности, переводов и проверки ссылок действует [единый стандарт README и визуальной документации](docs/README_VISUAL_STANDARD.md).

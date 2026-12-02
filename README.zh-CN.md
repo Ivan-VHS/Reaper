@@ -110,10 +110,6 @@ emit "result = " ++ text(result)
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [Apache-2.0](LICENSE)
 
-<!-- VISUAL-DOCS:BEGIN -->
-## 架构可视化图
+## 文档体系与视觉素材
 
-![Reaper 架构图：源代码、Python 兼容运行时、IDE 服务和仍在开发中的 C17 路线](assets/visual-documentation-map.svg)
-
-此图为静态架构示意，并非 Studio 截图，也不代表 C17 已完全兼容。上方真实 Windows 截图才是当前桌面界面的依据。请参阅[视觉文档规范](docs/VISUAL_DOCUMENTATION.md)。
-<!-- VISUAL-DOCS:END -->
+Markdown/MDX、图表、截图、SVG 与栅格素材、无障碍、语言同步和链接检查统一遵循 [README 与视觉文档规范](docs/README_VISUAL_STANDARD.md)。

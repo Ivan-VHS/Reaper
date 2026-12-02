@@ -111,10 +111,6 @@ emit "result = " ++ text(result)
 
 [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [Apache-2.0](LICENSE)
 
-<!-- VISUAL-DOCS:BEGIN -->
-## Visual architecture map
+## Documentation system and visual assets
 
-![Reaper implementation map: source, Python compatibility runtime, IDE services and the partial C17 track](assets/visual-documentation-map.svg)
-
-This is a static architecture illustration, not a Studio screenshot or a claim of complete C17 parity. The live Windows capture above remains the evidence for the shipped desktop UI. See [Visual documentation and graphics contract](docs/VISUAL_DOCUMENTATION.md).
-<!-- VISUAL-DOCS:END -->
+This repository follows the [README and visual documentation standard](docs/README_VISUAL_STANDARD.md) for Markdown/MDX structure, diagrams, screenshots, SVG and raster assets, accessibility, localization and documentation quality gates.
