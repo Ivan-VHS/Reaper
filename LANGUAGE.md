@@ -86,3 +86,7 @@ It does not claim full source-level lowering or machine-code emission. See
 ## Void-Script-derived systems operators — proposal only
 
 The Void-Script bridge defines a staged, type-safe path for fixed-width bitwise operators, shifts and lazy `Option<T>` coalescing while keeping `::` as Reaper's only canonical pipeline operator. It explicitly excludes raw numeric-address dereferencing, ambient globals and punctuation-based privilege/control-flow escapes. **The proposal does not change the implemented grammar or claim that these operators are executable yet.** See [Void-Script Integration into Reaper v1](docs/VOID_SCRIPT_REAPER_INTEGRATION_V1.md) for the source mapping, typed IR/backend requirements and implementation gates.
+
+## Mobile-keyboard source rule
+
+Canonical Reaper source uses lower-case English ASCII keywords and ASCII identifiers. Prefer word operators such as `and`, `or`, `not`, `implies` and named calls such as `compose(a, b)` over symbolic glyphs. Unicode is presentation-only for formulas; source comments and strings may remain UTF-8. See [Mobile-Keyboard Source Standard v1](docs/MOBILE_KEYBOARD_SOURCE_STANDARD_V1.md).
