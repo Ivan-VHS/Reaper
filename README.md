@@ -1,90 +1,84 @@
 ![Ivan-VHS / Reaper](assets/ivan-vhs-brand.svg)
 
-<p align="center">
-  <a href="https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml"><img alt="Python and native CI" src="https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Reaper 0.1" src="https://img.shields.io/badge/Reaper-0.1.0-2563EB?style=flat-square">
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/runtime-Python%203.10%2B-DC2626?style=flat-square">
-  <img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-111827?style=flat-square">
-</p>
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-<p align="center"><img src="assets/reaper-hero.svg" alt="Reaper flow-first language" width="100%"></p>
+**Reaper is an expression-oriented language built around readable syntax and explicit data flow.** Its `~>` operator passes a value into the next operation. The repository currently contains a Python reference interpreter and a developing native C17 implementation.
 
-Reaper is an independent, flow-first language with a readable syntax and a bounded interpreter. The current engineering tree also contains a portable compiler front end, opt-in host-runtime APIs and an experimental native C17 workstream. The interpreter remains the semantic reference.
+## Example
 
-The `~>` operator passes the value on its left as the first argument to the operation on its right. Bindings are immutable by default; mutation is explicit.
+```reaper
+craft double(value) {
+    yield value * 2
+}
+make numbers := [1, 2, 3, 4]
+make answer := numbers ~> map(double) ~> sum()
+emit "answer = " ++ text(answer)
+```
 
-## Visual tour
+## Implemented today
 
-<p align="center"><img src="assets/reaper-toolchain-preview.svg" alt="Source-aligned preview of the Reaper compiler front end and Quarry IR path" width="100%"></p>
-<p align="center"><img src="assets/reaper-nine-systems.svg" alt="Reaper bounded host-runtime systems architecture" width="100%"></p>
+- **Python reference runtime:** Python 3.10+, tree-walking interpreter, lexer, parser, runtime, CLI and standard-library tests.
+- **Language core:** Unicode identifiers, comments, strings, functions and closures, recursion, immutable `make`, mutable `vary` with explicit `change`, conditionals, iteration and flow composition.
+- **Built-ins and diagnostics:** collection operations, explicit conversions, source-aware lexer/parser/runtime errors and configurable execution limits.
+- **Native C17 track:** lexer, expression parser and owned AST, verified integer Canonical IR, checked constant folding, a limited AST-to-IR lowering slice, CLI bring-up and C tests.
+- **MOST language track:** documented language vocabulary and staged implementation contract.
 
-<sub>These are source-aligned SVG previews and an architecture diagram, not screenshots captured from a live terminal session. Terminal text and example values in the preview are illustrative.</sub>
+The C implementation is not yet a full language interpreter. Full declarations/blocks, type checking, intent resolution, ownership analysis, native code generation and WASM are not complete. Python remains the compatibility reference until runtime and CLI parity is demonstrated.
 
-## Language and runtime
+## Screenshots
 
-- **Flow-first syntax:** the established ~> operator composes transformations while preserving Reaper's existing grammar.
-- **Interpreter:** lexer, parser, AST and bounded tree-walking execution remain the compatibility baseline.
-- **Compiler front end:** conservative static diagnostics, deterministic source-mapped Quarry IR, structural verification and safe literal folding. The front end does not emit native machine code.
-- **Host runtime APIs:** bounded resource regions, asynchronous channels and actors, scoped capabilities, checksummed application-state snapshots, in-process routing, profiling, capability-gated C ABI interop and health-policy observation.
-- **Host target reporting:** the --target-info command reports host metadata, including E2K identification. It does not imply an MCST native backend.
-- **Native C17 track:** portable compiler/runtime foundations and tests are maintained separately from the Python interpreter; full language parity is not claimed.
+This is currently a language/runtime project, not a graphical application. No verified screenshot from a live terminal session is checked into the repository; illustrative terminal artwork has been removed rather than presented as a real capture. Use the runnable examples below to inspect actual output.
 
-## Try the checked-in examples
+## Run the Python interpreter
 
-Requirements: Python 3.10 or newer. The runtime uses the Python standard library.
+Requirements: Python 3.10 or newer. No third-party runtime dependencies.
 
-    git clone https://github.com/Ivan-VHS/Reaper.git
-    cd Reaper
-    python -m reaper --check examples/flow.rpr
-    python -m reaper examples/flow.rpr
-    python -m reaper --target-info
-    python -m reaper.compiler_cli examples/flow.rpr --optimize
+```bash
+git clone https://github.com/Ivan-VHS/Reaper.git
+cd Reaper
+python -m reaper examples/hello.rpr
+python -m reaper examples/flow.rpr
+python -m reaper --check examples/flow.rpr
+python -m unittest discover -s tests -v
+```
 
-## Build and verify
-
-Run the Python suite:
-
-    python -m compileall -q reaper tests
-    python -m unittest discover -s tests -v
-
-Build and test the native C17 targets:
-
-    cmake -S . -B build -DBUILD_TESTING=ON
-    cmake --build build --parallel
-    ctest --test-dir build --output-on-failure
-
-GitHub Actions validates Python 3.10, 3.11 and 3.12, runs the interpreter examples, exercises the compiler CLI and runtime architecture example, and tests the native C17 targets. A separate HMGA audit workflow checks the repository contract.
+Editable CLI installation:
 
 ## Consolidated engineering updates
 
-The integration branch curates compatible work from the open development history:
+## Build the native C17 core
 
-- **Compiler front end:** source-mapped Quarry IR, deterministic digests, conservative static checks, structural validation and safe constant folding.
-- **Runtime foundations:** bounded resources, asynchronous channels/actors, scoped host capabilities, durable application-state snapshots, local routing, profiling, limited C ABI interop and health policy.
-- **E2K profile:** host identification and explicit capability reporting only; native MCST code generation is not implemented.
-- **MOST architecture:** staged system design mapped to the existing language and C17 migration without changing Reaper syntax.
-- **HMGA v2/v3:** read-only repository audit and a deterministic 20-axiom / 400-operator native C17 catalogue with a finite 64-round planning limit.
-- **Engineering gates:** signature-aware composition tests, cross-version Python checks, native C17 tests and a documented review/merge process.
+Requirements: CMake and a C17-capable compiler.
 
-Historical prototypes with overlapping actor, effect, resource, relay and health APIs were reviewed and deduplicated instead of being installed side-by-side. The current module-per-contract implementation remains the canonical host-runtime path. See the [integration audit](docs/INTEGRATION_AUDIT_2026-11-19.md) for the source-by-source record.
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/reaper-c --tokens examples/hello.rpr
+./build/reaper-c --evolution-status
+```
 
-## Architecture and documentation
+The native executable currently exposes the implemented bring-up and analysis paths; it is not a drop-in replacement for the Python interpreter.
+
+## Design and safety boundaries
+
+Programs are tokenized, parsed into an AST and evaluated by a bounded interpreter. Console effects are explicit through operations such as `emit`, `say` and `ask`. Ordinary expressions do not silently gain filesystem, network, clock, process, shell or hardware access.
+
+Default runtime quotas include 1,000,000 execution steps, 256 nested calls, 100,000 collection items and 1,000,000 characters from text concatenation. These are resource guardrails, **not a security sandbox**. Do not treat execution of untrusted programs as isolated from the host.
+
+## Documentation
 
 - [Language reference](LANGUAGE.md)
-- [Platform architecture](docs/PLATFORM_ARCHITECTURE.md)
-- [Nine-system runtime reference](docs/REAPER_SYSTEMS.md)
-- [Cyclic runtime architecture](docs/REAPERS_ARCHITECTURE.md)
-- [MOST systems architecture](docs/MOST_SYSTEMS_ARCHITECTURE.md)
-- [Engineering standard](docs/ENGINEERING_STANDARD.md)
-- [HMGA v2.0 contract](docs/HMGA_V2.0.md)
-- [HMGA v3.0 operator matrix](docs/HMGA_V3.md)
-- [E2K host profile](docs/ELBRUS_E2K.md)
-- [Integration audit](docs/INTEGRATION_AUDIT_2026-11-19.md)
+- [Unified REAPER/MOST architecture](docs/REAPER_UNIFIED_ARCHITECTURE.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [MOST language specification](docs/MOST_LANGUAGE_SPEC.md)
+- [C migration plan](docs/C_MIGRATION.md)
+- [Examples](examples/) · [Tests](tests/)
 
-## Current boundaries
+## CI and license
 
-Reaper 0.1 remains an interpreter-first language. The compiler front end emits portable IR, not machine code. Host APIs are opt-in Python integrations and do not silently become language built-ins or an operating-system sandbox. Native code generation, JIT, distributed actors, network transport, cloud orchestration and full MCST E2K support are not claimed.
+GitHub Actions tests Python 3.10, 3.11 and 3.12, runs the unit suite, checks an example and executes the flow example. The native C core has its own CMake/CTest coverage.
 
-## License
+[Apache License 2.0](LICENSE).
 
-Released under the [Apache License 2.0](LICENSE).
+> 千里之行，始于足下。 — A journey of a thousand miles begins with a single step.

@@ -1,91 +1,84 @@
-# Reaper
-### 一门轻量、以数据流组合为核心的编程语言
+# Reaper — 面向数据流的编程语言
 
-<p align="center">
-  <a href="https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml"><img alt="Python 与 native CI" src="https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Reaper 0.1" src="https://img.shields.io/badge/Reaper-0.1.0-2563EB?style=flat-square">
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/runtime-Python%203.10%2B-DC2626?style=flat-square">
-  <img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-111827?style=flat-square">
-</p>
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-<p align="center"><img src="assets/reaper-hero.svg" alt="Reaper 数据流组合编程语言" width="100%"></p>
+**Reaper 是一种表达式导向语言，强调清晰语法和显式数据流。** 运算符 `~>` 将左侧值传递给后续操作。仓库目前包含 Python 参考解释器，以及正在开发的原生 C17 实现。
 
-Reaper 是一门独立的、以数据流组合为核心的编程语言，具有易读语法和有界解释器。工程代码树还包含可移植编译器前端、可选宿主运行时 API 和实验性的 native C17 工作流。解释器仍然是语义参考实现。
+## 示例
 
-**语言：** [English](README.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · 简体中文
+```reaper
+craft double(value) {
+    yield value * 2
+}
+make numbers := [1, 2, 3, 4]
+make answer := numbers ~> map(double) ~> sum()
+emit "answer = " ++ text(answer)
+```
 
-## 视觉预览
+## 当前实现
 
-<p align="center"><img src="assets/reaper-toolchain-preview.svg" alt="根据源码制作的 Reaper 编译器前端与 Quarry IR 路径预览" width="100%"></p>
-<p align="center"><img src="assets/reaper-nine-systems.svg" alt="Reaper 有界宿主运行时系统架构" width="100%"></p>
+- **Python 参考运行时：** Python 3.10+、树遍历解释器、词法分析器、解析器、运行时、CLI 和标准库测试。
+- **语言核心：** Unicode 标识符、注释、字符串、函数与闭包、递归、不可变绑定 `make`、通过显式 `change` 修改的 `vary`、条件、循环和数据流组合。
+- **内置操作与诊断：** 集合操作、显式类型转换、带源码位置的词法/解析/运行时错误，以及执行配额。
+- **原生 C17 路线：** lexer、表达式解析器和自有 AST、经过验证的整数 Canonical IR、受检常量折叠、有限 AST-to-IR lowering、CLI bring-up 模式和 C 测试。
+- **MOST 路线：** 已文档化的语言词汇和分阶段实现规范。
 
-<sub>这些图片是依据源码制作的 SVG 预览和架构图，并非真实终端会话的屏幕截图。预览中的终端文本和示例数值仅用于说明。</sub>
+C 实现目前还不是完整解释器。完整声明与代码块、类型检查、intent 解析、ownership 分析、原生代码生成和 WASM 尚未实现。在运行时与 CLI 达到经过验证的兼容性之前，Python 仍是参考实现。
 
-## 语言与运行时
+## 截图
 
-- **数据流语法：** 保留现有 ~> 操作符组合转换，不改变 Reaper 语法。
-- **解释器：** lexer、parser、AST 和有界树遍历执行仍是兼容性基准。
-- **编译器前端：** 保守静态诊断、带源码位置映射的确定性 Quarry IR、结构验证和安全字面量折叠。前端不会生成 native 机器码。
-- **宿主运行时 API：** 有界资源区域、异步 channel/actor、作用域 capability、带校验和的应用状态快照、本地路由、性能分析、受 capability 控制的 C ABI 互操作及健康策略观察。
-- **宿主平台报告：** --target-info 报告宿主元数据，包括 E2K 识别；这不代表已实现 MCST native 后端。
-- **Native C17 工作流：** 可移植编译器/运行时基础及测试与 Python 解释器分开维护；不宣称完整语言功能一致性。
+当前项目是语言与运行时工程，并非图形桌面应用。仓库尚无经过验证的实时终端截图，因此已移除示意终端图片，不将其冒充为真实截屏。可通过下方示例命令查看实际输出。
 
-## 运行仓库示例
+## 运行 Python 解释器
 
-要求 Python 3.10 或更高版本。运行时仅依赖 Python 标准库。
+要求 Python 3.10 或更新版本；运行时不依赖第三方软件包。
 
-    git clone https://github.com/Ivan-VHS/Reaper.git
-    cd Reaper
-    python -m reaper --check examples/flow.rpr
-    python -m reaper examples/flow.rpr
-    python -m reaper --target-info
-    python -m reaper.compiler_cli examples/flow.rpr --optimize
+```bash
+git clone https://github.com/Ivan-VHS/Reaper.git
+cd Reaper
+python -m reaper examples/hello.rpr
+python -m reaper examples/flow.rpr
+python -m reaper --check examples/flow.rpr
+python -m unittest discover -s tests -v
+```
 
-## 构建与验证
-
-运行 Python 测试：
-
-    python -m compileall -q reaper tests
-    python -m unittest discover -s tests -v
-
-构建并测试 native C17 目标：
-
-    cmake -S . -B build -DBUILD_TESTING=ON
-    cmake --build build --parallel
-    ctest --test-dir build --output-on-failure
-
-GitHub Actions 验证 Python 3.10、3.11 和 3.12，运行解释器示例，检查编译器 CLI 和运行时架构示例，并测试 native C17 目标。独立 HMGA 审计工作流检查仓库工程契约。
-
-## 集成的工程更新
+以 editable 模式安装 CLI：
 
 集成分支从现有开发历史中精选兼容改动：
 
-- **编译器前端：** 源码映射 Quarry IR、确定性摘要、保守静态检查、结构验证和安全常量折叠。
-- **运行时基础：** 有界资源、异步 channel/actor、宿主 capability 作用域、持久化应用状态快照、本地路由、性能分析、受限 C ABI 互操作和健康策略。
-- **E2K 配置：** 仅报告宿主识别和能力；尚未实现 MCST native 代码生成。
-- **MOST 架构：** 将分阶段系统设计映射到现有语言和 C17 迁移，不改变 Reaper 语法。
-- **HMGA v2/v3：** 只读仓库审计，以及 native C17 确定性目录：20 条公理、400 个操作符，最多 64 轮规划。
-- **工程门禁：** 按签名验证组合、多个 Python 版本检查、native C17 测试和有据可查的 review/merge 流程。
+## 构建原生 C17 核心
 
-历史上 actor、effect、resource、relay 和 health API 的重叠原型经过审查并去重，没有并排安装成竞争实现。当前按模块划分的 host-runtime 实现仍是规范路径。详细记录见[集成审计](docs/INTEGRATION_AUDIT_2026-11-19.md)。
+要求 CMake 和支持 C17 的编译器。
 
-## 架构与文档
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/reaper-c --tokens examples/hello.rpr
+./build/reaper-c --evolution-status
+```
+
+当前原生可执行文件提供已实现的 bring-up 与分析功能，并非 Python 解释器的完整替代品。
+
+## 设计与安全边界
+
+程序经过词法分析、AST 解析，并由受限解释器执行。控制台副作用通过 `emit`、`say` 和 `ask` 等操作显式表达。普通表达式不会自动获得文件系统、网络、时钟、进程、shell 或硬件访问权限。
+
+默认配额包括 1,000,000 个执行步骤、256 层嵌套调用、100,000 个集合元素和 1,000,000 个文本拼接字符。这些是资源限制，**不是安全沙箱**。不要认为运行不可信程序时主机环境已被隔离。
+
+## 文档
 
 - [语言参考](LANGUAGE.md)
-- [平台架构](docs/PLATFORM_ARCHITECTURE.md)
-- [九个运行时系统](docs/REAPER_SYSTEMS.md)
-- [循环运行时架构](docs/REAPERS_ARCHITECTURE.md)
-- [MOST 系统架构](docs/MOST_SYSTEMS_ARCHITECTURE.md)
-- [工程标准](docs/ENGINEERING_STANDARD.md)
-- [HMGA v2.0 契约](docs/HMGA_V2.0.md)
-- [HMGA v3.0 操作矩阵](docs/HMGA_V3.md)
-- [E2K 宿主配置](docs/ELBRUS_E2K.md)
-- [集成审计](docs/INTEGRATION_AUDIT_2026-11-19.md)
+- [REAPER/MOST 统一架构](docs/REAPER_UNIFIED_ARCHITECTURE.md)
+- [架构](docs/ARCHITECTURE.md)
+- [MOST 语言规范](docs/MOST_LANGUAGE_SPEC.md)
+- [C 迁移计划](docs/C_MIGRATION.md)
+- [示例](examples/) · [测试](tests/)
 
-## 当前边界
+## CI 与许可证
 
-Reaper 0.1 仍以解释器为核心。编译器前端生成可移植 IR，而非机器码。宿主 API 通过 Python 显式启用，不会自动成为语言内置功能或操作系统沙箱。当前不宣称 native 代码生成、JIT、分布式 actor、网络传输、云编排或完整的 MCST E2K 支持。
+GitHub Actions 测试 Python 3.10、3.11 和 3.12，运行单元测试、检查示例并执行 flow 示例。原生 C 核心另有 CMake/CTest 测试。
 
-## 许可证
+[Apache License 2.0](LICENSE)。
 
-项目采用 [Apache License 2.0](LICENSE)。
+> 千里之行，始于足下。

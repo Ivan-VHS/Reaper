@@ -1,91 +1,84 @@
-# Reaper
-### Компактна мова програмування з композицією потоків
+# Reaper — мова програмування з композицією потоків
 
-<p align="center">
-  <a href="https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml"><img alt="Python і native CI" src="https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Reaper 0.1" src="https://img.shields.io/badge/Reaper-0.1.0-2563EB?style=flat-square">
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/runtime-Python%203.10%2B-DC2626?style=flat-square">
-  <img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-111827?style=flat-square">
-</p>
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-<p align="center"><img src="assets/reaper-hero.svg" alt="Мова програмування Reaper з композицією потоків" width="100%"></p>
+**Reaper — expression-oriented мова з читабельним синтаксисом і явним потоком даних.** Оператор `~>` передає значення наступній операції. Репозиторій містить еталонний інтерпретатор Python і розроблювану нативну реалізацію C17.
 
-Reaper — незалежна мова програмування з композицією потоків даних, читабельним синтаксисом та обмеженим інтерпретатором. Інженерне дерево також містить переносимий фронтенд компілятора, підключувані host-runtime API та експериментальний напрям native C17. Інтерпретатор залишається еталоном семантики.
+## Приклад
 
-**Мови:** [English](README.md) · [Русский](README.ru.md) · Українська · [简体中文](README.zh-CN.md)
+```reaper
+craft double(value) {
+    yield value * 2
+}
+make numbers := [1, 2, 3, 4]
+make answer := numbers ~> map(double) ~> sum()
+emit "answer = " ++ text(answer)
+```
 
-## Візуальний огляд
+## Що реалізовано
 
-<p align="center"><img src="assets/reaper-toolchain-preview.svg" alt="Прев’ю фронтенду компілятора Reaper та шляху Quarry IR за вихідним кодом" width="100%"></p>
-<p align="center"><img src="assets/reaper-nine-systems.svg" alt="Архітектура дев’яти обмежених host-runtime систем Reaper" width="100%"></p>
+- **Еталонне середовище Python:** Python 3.10+, tree-walking інтерпретатор, lexer, parser, runtime, CLI та тести на стандартній бібліотеці.
+- **Ядро мови:** Unicode-ідентифікатори, коментарі, рядки, функції й closures, рекурсія, незмінний `make`, змінний `vary` з явним `change`, умови, цикли та композиція потоків.
+- **Вбудовані операції й діагностика:** операції над колекціями, явні перетворення, помилки lexer/parser/runtime з прив’язкою до джерела та ліміти виконання.
+- **Нативний напрям C17:** lexer, expression parser і AST з керуванням пам’яттю, перевірений integer Canonical IR, контрольоване згортання констант, обмежений AST-to-IR lowering, початковий CLI та C-тести.
+- **MOST:** документований словник мови й поетапний контракт реалізації.
 
-<sub>Це SVG-прев’ю, створені за вихідним кодом, і схема архітектури, а не скриншоти запущеного термінала. Текст термінала й значення у прев’ю є ілюстративними.</sub>
+Реалізація C поки не є повним інтерпретатором. Повні declarations/blocks, перевірка типів, розв’язання intent, аналіз ownership, генерація native code та WASM ще не реалізовані. Python залишається еталоном сумісності до підтвердження паритету runtime і CLI.
 
-## Мова та runtime
+## Скріншоти
 
-- **Синтаксис потоків:** наявний оператор ~> поєднує перетворення без зміни граматики Reaper.
-- **Інтерпретатор:** lexer, parser, AST та обмежене tree-walking виконання залишаються базовою моделлю сумісності.
-- **Фронтенд компілятора:** консервативна статична діагностика, детермінований Quarry IR із прив’язкою до позицій у джерелі, структурна перевірка та безпечне згортання літералів. Машинний код не генерується.
-- **Host-runtime API:** обмежені ресурсні області, асинхронні канали й actors, scoped-capabilities, контрольні знімки стану застосунку, локальна маршрутизація, profiling, capability-gated C ABI та спостереження за політикою здоров’я.
-- **Звіт про платформу:** команда --target-info показує дані хоста, зокрема визначення E2K. Це не означає наявності native backend для MCST.
-- **Native C17:** переносимі основи компілятора/runtime та тести розвиваються окремо від Python-інтерпретатора; повна паритетність мови не заявляється.
+Зараз це проєкт мови та runtime, а не графічний застосунок. У репозиторії немає перевіреного скриншота живого термінала; ілюстративну графіку термінала прибрано, щоб не видавати її за справжнє захоплення. Реальний вивід можна отримати запуском прикладів нижче.
 
-## Запуск прикладів
+## Запуск інтерпретатора Python
 
-Потрібен Python 3.10 або новіший. Runtime використовує стандартну бібліотеку Python.
+Потрібен Python 3.10 або новіший. Сторонні runtime-залежності відсутні.
 
-    git clone https://github.com/Ivan-VHS/Reaper.git
-    cd Reaper
-    python -m reaper --check examples/flow.rpr
-    python -m reaper examples/flow.rpr
-    python -m reaper --target-info
-    python -m reaper.compiler_cli examples/flow.rpr --optimize
+```bash
+git clone https://github.com/Ivan-VHS/Reaper.git
+cd Reaper
+python -m reaper examples/hello.rpr
+python -m reaper examples/flow.rpr
+python -m reaper --check examples/flow.rpr
+python -m unittest discover -s tests -v
+```
 
-## Збирання та перевірка
-
-Запуск Python-тестів:
-
-    python -m compileall -q reaper tests
-    python -m unittest discover -s tests -v
-
-Збирання й тестування native C17:
-
-    cmake -S . -B build -DBUILD_TESTING=ON
-    cmake --build build --parallel
-    ctest --test-dir build --output-on-failure
-
-GitHub Actions перевіряє Python 3.10, 3.11 і 3.12, запускає приклади інтерпретатора, перевіряє CLI компілятора та приклад архітектури runtime, а також тестує native C17-цілі. Окремий HMGA workflow перевіряє інженерний контракт репозиторію.
-
-## Об’єднані інженерні оновлення
+Встановлення CLI в editable-режимі:
 
 Гілка інтеграції збирає сумісні зміни з відкритої історії розробки:
 
-- **Фронтенд компілятора:** Quarry IR із прив’язкою до джерела, детерміновані хеші, консервативні статичні перевірки, структурна валідація та безпечне згортання констант.
-- **Основи runtime:** обмежені ресурси, асинхронні канали/actors, scoped host-capabilities, контрольні знімки стану, локальна маршрутизація, profiling, обмежений C ABI та політика здоров’я.
-- **E2K-профіль:** лише ідентифікація хоста й явний звіт про можливості; генерація native-коду MCST не реалізована.
-- **Архітектура MOST:** поетапне узгодження системної архітектури з наявною мовою та міграцією C17 без зміни синтаксису Reaper.
-- **HMGA v2/v3:** read-only аудит репозиторію та детермінований каталог із 20 аксіом і 400 операторів native C17 з кінцевим лімітом у 64 раунди.
-- **Інженерні перевірки:** тести композиції з урахуванням сигнатур, перевірки версій Python, native C17 та задокументований процес review/merge.
+## Збирання нативного ядра C17
 
-Історичні прототипи з пересічними API actors, effects, ресурсів, relay і health перевірені та дедупліковані, а не встановлені поряд. Канонічним залишається поточний модульний набір host-runtime. Деталі наведені в [аудиті інтеграції](docs/INTEGRATION_AUDIT_2026-11-19.md).
+Потрібні CMake та компілятор із підтримкою C17.
 
-## Архітектура та документація
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/reaper-c --tokens examples/hello.rpr
+./build/reaper-c --evolution-status
+```
+
+Нативний executable наразі надає реалізовані bring-up та аналізувальні сценарії; він не замінює інтерпретатор Python.
+
+## Дизайн і межі безпеки
+
+Програма проходить токенізацію, парсинг в AST і виконується обмеженим інтерпретатором. Консольні ефекти явні: `emit`, `say`, `ask`. Звичайні вирази не отримують прихованого доступу до файлової системи, мережі, годинника, процесів, shell чи обладнання.
+
+Стандартні ліміти включають 1 000 000 кроків, 256 вкладених викликів, 100 000 елементів колекції та 1 000 000 символів конкатенації. Це обмеження ресурсів, **а не sandbox безпеки**. Не вважайте запуск недовіреного коду ізольованим від хост-системи.
+
+## Документація
 
 - [Довідник мови](LANGUAGE.md)
-- [Архітектура платформ](docs/PLATFORM_ARCHITECTURE.md)
-- [Довідник дев’яти runtime-систем](docs/REAPER_SYSTEMS.md)
-- [Архітектура циклічного runtime](docs/REAPERS_ARCHITECTURE.md)
-- [Архітектура MOST](docs/MOST_SYSTEMS_ARCHITECTURE.md)
-- [Інженерний стандарт](docs/ENGINEERING_STANDARD.md)
-- [Контракт HMGA v2.0](docs/HMGA_V2.0.md)
-- [Матриця операторів HMGA v3.0](docs/HMGA_V3.md)
-- [Профіль хоста E2K](docs/ELBRUS_E2K.md)
-- [Аудит інтеграції](docs/INTEGRATION_AUDIT_2026-11-19.md)
+- [Об’єднана архітектура REAPER/MOST](docs/REAPER_UNIFIED_ARCHITECTURE.md)
+- [Архітектура](docs/ARCHITECTURE.md)
+- [Специфікація MOST](docs/MOST_LANGUAGE_SPEC.md)
+- [План переходу на C](docs/C_MIGRATION.md)
+- [Приклади](examples/) · [Тести](tests/)
 
-## Поточні межі
+## CI та ліцензія
 
-Reaper 0.1 залишається мовою з пріоритетом інтерпретатора. Фронтенд компілятора створює переносимий IR, а не машинний код. Host API явно підключаються на боці Python і не стають прихованими вбудованими можливостями мови чи пісочницею ОС. Генерація native-коду, JIT, розподілені actors, мережевий транспорт, cloud orchestration і повна підтримка MCST E2K не заявляються.
+GitHub Actions тестує Python 3.10, 3.11 і 3.12, запускає unit-тести, перевіряє приклад і виконує flow-приклад. Нативне ядро C має окреме покриття CMake/CTest.
 
-## Ліцензія
+[Apache License 2.0](LICENSE).
 
-Проєкт поширюється за [Apache License 2.0](LICENSE).
+> 千里之行，始于足下。 — Подорож у тисячу миль починається з першого кроку.
