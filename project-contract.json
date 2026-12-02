@@ -343,20 +343,14 @@
       ]
     },
     {
-      "id": "selfhosting.compiler-foundations",
+      "id": "abi.dabi64-process-syscall-frame.v1",
       "status": "partial",
-      "summary": "Reaper-native source maps, structured diagnostics, deterministic local dependency ordering, conservative expression-subset type analysis, explicit effect/capability contract checks, canonical IR and stack-bytecode lowering/verifiers, and conservative boolean/string constant folding. These are independently tested bootstrap slices, not a complete parser, VM or native compiler.",
+      "summary": "Defines the fixed-width x86-64 syscall register frame, operation catalogue binding, user return-state validation and overflow-safe lower-canonical user range checks. Kernel entry, SYSRET and process isolation remain DuckOS implementation work.",
       "evidence": [
-        "selfhost/source_map.rpr",
-        "selfhost/diagnostics.rpr",
-        "selfhost/module_graph.rpr",
-        "selfhost/semantic.rpr",
-        "selfhost/effects.rpr",
-        "selfhost/ir.rpr",
-        "selfhost/bytecode.rpr",
-        "selfhost/optimizer.rpr",
-        "tests/test_self_hosting.py",
-        "docs/SELF_HOSTING_BOOTSTRAP.md"
+        "include/reaper/dabi64_process.h",
+        "src/dabi64_process.c",
+        "tests/test_dabi64_process.c",
+        "docs/DABI64_PROCESS_ABI_V1.md"
       ]
     }
   ],
@@ -392,36 +386,15 @@
       ]
     },
     {
-      "id": "reaper.canonical-ir.expression.v1",
-      "format": "Reaper-native canonical expression IR v1",
-      "direction": "both",
+      "id": "dabi64.process-syscall-frame.v1",
+      "format": "Fixed-width x86-64 syscall register frame v1",
+      "direction": "provides",
       "status": "partial",
       "evidence": [
-        "selfhost/ir.rpr",
-        "tests/test_self_hosting.py",
-        "docs/SELF_HOSTING_BOOTSTRAP.md"
-      ]
-    },
-    {
-      "id": "reaper.stack-bytecode.expression.v1",
-      "format": "Reaper-native expression stack bytecode v1",
-      "direction": "both",
-      "status": "partial",
-      "evidence": [
-        "selfhost/bytecode.rpr",
-        "tests/test_self_hosting.py",
-        "docs/SELF_HOSTING_BOOTSTRAP.md"
-      ]
-    },
-    {
-      "id": "reaper.effect-contract.v1",
-      "format": "Reaper-native function effect and capability contract records",
-      "direction": "both",
-      "status": "partial",
-      "evidence": [
-        "selfhost/effects.rpr",
-        "tests/test_self_hosting.py",
-        "docs/SELF_HOSTING_BOOTSTRAP.md"
+        "include/reaper/dabi64_process.h",
+        "src/dabi64_process.c",
+        "tests/test_dabi64_process.c",
+        "docs/DABI64_PROCESS_ABI_V1.md"
       ]
     }
   ],
