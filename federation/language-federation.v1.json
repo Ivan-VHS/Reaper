@@ -151,6 +151,15 @@
       "transport": "json",
       "status": "bootstrap",
       "boundary": "The OPLAG bootstrap compiler emits static manifests; a Reaper consumer is not yet implemented and this edge is not an installed dependency."
+    },
+    {
+      "id": "ventu-pack-manifest-oplage",
+      "from": "ventusample",
+      "to": "oplague",
+      "contract": "ventusample.pack.v2",
+      "transport": "file",
+      "status": "specified_only",
+      "boundary": "VentuSample may export pack metadata for static inspection; no OPlague consumer or runtime/audio operation is asserted."
     }
   ],
   "invariants": {
