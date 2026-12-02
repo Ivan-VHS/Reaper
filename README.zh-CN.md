@@ -23,37 +23,15 @@
 
 ## 目录
 
-- [用途与范围](#用途与范围)
-- [架构](#架构与执行流程)
-- [快速开始](#快速开始)
-- [C17 原生路径](#c17-原生路径)
-- [接口与生态](#接口与生态)
-- [限制与安全边界](#限制与安全边界)
-- [文档与贡献](#文档与贡献)
-- [版本与历史](#版本与历史)
+- Reaper 源语言、词法/语法分析器、参考运行时和诊断。
+- CLI、REPL、Windows Studio 基础、LSP 与 DAP 服务。
+- 实验性 C17 原生实现；当前尚未与参考运行时功能对等。原生核心现在包含一个面向有限标量和美学节点的共享类型化 HIR/MIR/LIR 契约、从表达式 AST 到 HIR 的有限前端（i64、f64、文本、布尔值及不混合数值类型的算术），以及确定性的 C17 指令表生成；完整语言与后端功能对等仍未完成。
+- NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时。
+- Jora 项目脚手架和能力组合；目录中的应用包仍是规范，不是可安装的编辑器。
+- RAAEF 是一个独立开发分支，提供类型化美学配置文件及架构、设计和源码演进规划。C17 原生核心还提供 SHA-256/HMAC-SHA-256、审计 hash-chain 摘要原语，以及 SHA-256 固定源版本的补丁描述符，以及默认拒绝的事务应用接口：签名授权、路径范围、隔离工作区、沙箱检查、主题分支发布、审计和回滚。Windows/POSIX Git 与沙箱适配器尚未交付，因此 SOMO apply 仍保持禁用。
+- [统一框架目录](frameworks/README.md)列出已发现的框架家族及其 PR 状态；未合并的 PR 不视为 main 的功能。
 
-## 用途与范围
-
-Reaper 是一种流程优先的编程语言及开发工具链，强调显式数据流、受限执行、结构化诊断和系统编程实验。当前兼容性实现是 Python 参考运行时；独立的 C17 路径正在开发原生编译器和 ABI 组件，但尚未达到功能等价。
-
-语言使用 `::` 运算符进行值组合，源文件扩展名为 `.rpr`。文件系统、进程、网络、时钟、shell 和原生库等副作用必须显式声明或 opt-in，不应成为普通表达式的隐式行为。
-
-## 架构与执行流程
-
-```mermaid
-flowchart LR
-  S[".rpr 源文件"] --> L["词法分析与源码范围"]
-  L --> P["Python parser / AST"]
-  P --> R["参考运行时与资源配额"]
-  P --> I["Canonical IR 与可选 VM"]
-  S --> N["部分实现的 C17 原生路径"]
-  R --> O["结构化结果 / 诊断"]
-  I --> O
-  N -.-> H["Host ABI 组件"]
-  D["CLI / REPL / LSP / DAP / Studio"] --> P
-```
-
-参考运行时是当前已实现语言行为的兼容性依据。C17 原生路径独立开发，只有通过一致性测试后才能替代参考实现。Studio 是 Windows 桌面应用；语言和 CLI 工具不依赖 Studio。
+文档：[美学与架构演进](docs/AESTHETIC_EVOLUTION.md) · [原生类型化编译器 IR](docs/NATIVE_IR_EXECUTION.md) · [原生演进应用引擎](docs/REAPER_AUTONOMOUS_EVOLUTION.md) · [框架目录](frameworks/README.md) · [功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [Hardware Language](docs/HARDWARE_LANGUAGE.md) · [Jora 工厂](docs/JORA_APPLICATION_FACTORY.md) · [Studio](docs/REAPER_IDE.md) · [NOO TAH](docs/NOO_TAH.md)。
 
 ## 快速开始
 

@@ -26,37 +26,15 @@
 
 ## Contents
 
-- [Purpose and scope](#purpose-and-scope)
-- [Architecture](#architecture-and-execution-flow)
-- [Quick start](#quick-start)
-- [Native C17 track](#native-c17-track)
-- [Interfaces and ecosystem](#interfaces-and-ecosystem)
-- [Limitations and security boundaries](#limitations-and-security-boundaries)
-- [Documentation and contribution](#documentation-and-contribution)
-- [Versioning and history](#versioning-and-history)
+- Reaper source language, lexer/parser, reference runtime and diagnostics.
+- CLI, REPL, Windows Studio foundation, LSP and DAP services.
+- Experimental native C17 implementation; it is not yet feature-equivalent to the reference runtime. The native core now includes a shared typed HIR/MIR/LIR contract for bounded scalar and aesthetic nodes, an expression-AST-to-HIR frontend (i64/f64/text/bool and same-type numeric arithmetic), plus deterministic C17 instruction-table emission; full language/backend parity remains incomplete.
+- NOO TAH delegates JavaScript execution to the official Node.js runtime.
+- Jora application scaffolding and capability composition; catalog packs remain specifications, not installable editors.
+- PLAGUE 1.0.0 repository-evolution foundation is proposed in a separate open PR. The native C17 core also now provides SHA-256-pinned patch descriptors and a fail-closed transaction engine contract for signed grants, path scopes, isolated workspaces, sandboxed registered checks, topic-branch publication, audit and rollback. Concrete Windows/POSIX Git and sandbox adapters are not yet shipped, and SOMO apply remains blocked.
+- RAAEF adds a proposed Reaper-native typed aesthetic-profile pipeline and architecture/design/source evolution planner. Its C17 core IR now handles the bounded scalar/design node set, but compilation of the full imported .rpr family and native renderer integration remain pending.
 
-## Purpose and scope
-
-Reaper is a flow-first programming language and developer toolchain for explicit data flow, bounded execution, structured diagnostics and systems-oriented experiments. The current compatibility implementation is a Python reference runtime; a separate C17 track implements native compiler and ABI components but is not yet feature-equivalent.
-
-The language uses `::` for value-oriented composition. Files use the `.rpr` extension. Effects such as filesystem, process, network, clock, shell and native-library access must remain explicit or opt-in rather than implicit behavior of ordinary expressions.
-
-## Architecture and execution flow
-
-```mermaid
-flowchart LR
-  S[".rpr source"] --> L["Lexer and source spans"]
-  L --> P["Python parser / AST"]
-  P --> R["Reference runtime and quotas"]
-  P --> I["Canonical IR and selectable VM"]
-  S --> N["Partial native C17 compiler track"]
-  R --> O["Structured result / diagnostics"]
-  I --> O
-  N -.-> H["Host ABI components"]
-  D["CLI / REPL / LSP / DAP / Studio"] --> P
-```
-
-The reference runtime is the compatibility authority for implemented language behavior. The native C17 track is a separate maturity line and must pass conformance tests before it can replace reference behavior. Studio is a Windows desktop application; language and CLI tooling are not limited to Studio.
+See [Framework catalogue](frameworks/README.md), [Aesthetic & Architecture Evolution](docs/AESTHETIC_EVOLUTION.md), [Native typed compiler IR](docs/NATIVE_IR_EXECUTION.md), [Native evolution apply engine](docs/REAPER_AUTONOMOUS_EVOLUTION.md), [Features](docs/FEATURES.md), [Architecture](docs/ARCHITECTURE.md), [Hardware Language](docs/HARDWARE_LANGUAGE.md), [Jora factory](docs/JORA_APPLICATION_FACTORY.md), [PLAGUE](docs/PLAGUE.md), [Studio and IDE](docs/REAPER_IDE.md) and [NOO TAH](docs/NOO_TAH.md).
 
 ## Quick start
 
