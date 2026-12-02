@@ -69,6 +69,28 @@ craft compiler_parse_i64(value) {
     yield ["OK", number]
 }
 
+# Parse the magnitude of a negative literal without first requiring it to fit
+# in the positive i64 range. This admits INT64_MIN exactly and rejects values
+# below it before lowering.
+craft compiler_parse_negative_i64(value) {
+    when size(value) == 0 { yield ["ERR", "empty integer literal"] }
+    vary number := 0
+    vary index := 0
+    loop while index < size(value) {
+        make digit := compiler_digit(value[index])
+        when digit < 0 { yield ["ERR", "integer literal contains a non-digit", index] }
+        when number > 922337203685477580 {
+            yield ["ERR", "negative integer literal exceeds the signed 64-bit range"]
+        }
+        when number == 922337203685477580 and digit > 8 {
+            yield ["ERR", "negative integer literal exceeds the signed 64-bit range"]
+        }
+        change number := number * 10 + digit
+        change index := index + 1
+    }
+    yield ["OK", -number]
+}
+
 craft compiler_token_start(source, token) {
     make wanted_line := token[2]
     make wanted_column := token[3]
@@ -222,7 +244,34 @@ craft compiler_analyze_expression(source, node, symbols) {
         when node[2] != "-" {
             yield compiler_error("RPR-E3105", "only unary integer negation is supported by this backend slice", node[1])
         }
-        make child := compiler_analyze_expression(source, node[3][0], symbols)
+        make operand := node[3][0]
+        # The positive magnitude 9223372036854775808 is not an i64, but its
+        # negation is INT64_MIN. Recognize this form before analyzing the
+        # positive literal independently.
+        when operand[0] == "literal" and operand[1][0] == "NUMBER" {
+            vary has_decimal := false
+            vary digit_index := 0
+            loop while digit_index < size(operand[1][1]) {
+                when operand[1][1][digit_index] == "." {
+                    change has_decimal := true
+                }
+                change digit_index := digit_index + 1
+            }
+            when not has_decimal {
+                make parsed_negative := compiler_parse_negative_i64(operand[1][1])
+                when parsed_negative[0] != "OK" {
+                    yield compiler_error("RPR-E3106", parsed_negative[1], operand[1])
+                }
+                make minimum_literal := compiler_typed_node(
+                    "literal", "i64", nothing, [], span, parsed_negative[1], [], source_length
+                )
+                when minimum_literal[0] != "OK" {
+                    yield compiler_error("RPR-E3199", "could not construct signed integer literal", node[1])
+                }
+                yield ["OK", minimum_literal[1]]
+            }
+        }
+        make child := compiler_analyze_expression(source, operand, symbols)
         when child[0] != "OK" { yield child }
         when child[1][1][1] != "i64" {
             yield compiler_error("RPR-E3107", "unary negation requires i64", node[1])
