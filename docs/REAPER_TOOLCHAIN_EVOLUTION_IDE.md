@@ -24,7 +24,32 @@ every parsed path must have exactly one manifest entry with an explicit
 base-file presence flag and base-content digest. Invalid patch sections,
 incomplete manifests, path traversal and symlink components fail closed.
 
-Proposals created with schema v1 must be regenerated with the current tool:
-v1 did not record base-file presence and could hash CRLF content after text
-normalization. Applying and rollback remain explicit reviewer actions; the
-tool does not execute proposal commands or merge branches.
+Debugger and profiler integration must wait for executable generation,
+source maps, stable runtime inspection and a target process protocol.
+
+## Bootstrap and self-hosting
+
+scripts/bootstrap_check.py verifies repeatable native compiler version and
+lexer-smoke output. This is a reproducibility preflight only. The compiler
+cannot yet compile its own implementation; self-hosting is not claimed.
+
+A genuine self-hosting gate requires stage-0 to build stage-1, stage-1 to
+build stage-2, deterministic artifact comparison, full semantic/backend tests
+and a clean-environment bootstrap.
+
+## Validation
+
+    cmake -S . -B build && cmake --build build --parallel
+    ctest --test-dir build --output-on-failure
+
+
+## Verified pull-request automation
+
+.github/workflows/reaper-verified-pr.yml is a manual, review-gated PR creation
+workflow. It accepts only an existing feat/*, fix/* or docs/* candidate branch,
+requires the candidate to contain the current main commit, and rejects empty
+changes or an already-open PR for that head. It then runs the Python tests,
+language-example checks, native C17 build and native test suite before opening
+a **draft** pull request. The workflow has read-only contents permission and
+pull-request creation permission only; it never pushes code, enables auto-merge
+or merges a pull request.

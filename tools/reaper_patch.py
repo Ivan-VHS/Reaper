@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
 """Create, verify, apply and reverse review-gated REAPER patch proposals."""
 from __future__ import annotations
-
-import argparse
-import hashlib
-import json
-import os
-import re
-import subprocess
-import sys
-from pathlib import Path, PurePosixPath
+import argparse, hashlib, json, re, subprocess, sys
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 SCHEMA = "reaper.patch-proposal/v2"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -36,15 +29,21 @@ def run_git(root: Path, *args: str) -> str:
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
-
-def safe_path(value: str) -> str:
-    if not isinstance(value, str) or not value or "\x00" in value or "\\" in value:
+def safe_path(value):
+    if not isinstance(value, str) or not value or "\x00" in value:
         raise ValueError(f"unsafe patch path: {value!r}")
+    # Git patches are slash-separated, but the same paths may be applied on
+    # Windows. Reject Windows separators, drives, UNC paths and NTFS streams
+    # before any filesystem or git operation can interpret them differently.
+    if "\\" in value or ":" in value:
+        raise ValueError(f"unsafe cross-platform patch path: {value!r}")
     path = PurePosixPath(value)
-    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+    windows_path = PureWindowsPath(value)
+    if (path.is_absolute() or windows_path.is_absolute() or windows_path.drive or
+            any(part in ("", ".", "..") for part in path.parts)):
         raise ValueError(f"unsafe patch path: {value!r}")
-    if path.parts[0] == ".git" or (len(path.parts[0]) >= 2 and path.parts[0][1] == ":"):
-        raise ValueError(f"patches may not modify protected path: {value!r}")
+    if path.parts[0].casefold() == ".git":
+        raise ValueError("patches may not modify .git")
     return value
 
 
