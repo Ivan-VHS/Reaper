@@ -283,3 +283,88 @@ The default policy is strict rejection of unsupported constructs. No silent fall
 This document specifies the DAK-oriented Reaper profile. It does not claim that the complete type/effect system, ownership analysis, target ABI or privileged DAK runtime is currently implemented. Existing Reaper policy contracts remain reference decisions until native enforcement exists.
 
 
+
+
+## 15. Proposed DAK profile grammar
+
+This grammar is an extension proposal, not part of the currently accepted Reaper grammar or Semantic Core v1. It must receive a separate grammar/profile version before implementation.
+
+~~~ebnf
+DakModule         = moduleDecl, { profileDecl } ;
+moduleDecl        = "module", qualifiedName ;
+profileDecl       = targetDecl | policyDecl ;
+
+targetDecl        = "target", qualifiedName, "{", { targetField }, "}" ;
+targetField       = "architecture", identifier
+                  | "abi", identifier
+                  | "runtime", identifier
+                  | "features", "{", identifier, { ",", identifier }, "}" ;
+
+policyDecl        = "policy", qualifiedName, "{", { policyItem }, "}" ;
+policyItem        = inputDecl
+                  | requireClause
+                  | decisionClause
+                  | ensureClause
+                  | effectClause
+                  | budgetClause ;
+
+inputDecl         = "input", identifier, ":", typeExpr ;
+requireClause     = "require", expression ;
+decisionClause   = "decide", identifier, "(", [ argumentList ], ")",
+                    [ "by", expression, { "then", expression } ] ;
+ensureClause      = "ensure", expression ;
+effectClause      = "effects", "{", effectName, { ",", effectName }, "}" ;
+budgetClause      = "budget", "{", budgetField, { ",", budgetField }, "}" ;
+
+budgetField       = identifier, ":", expression ;
+effectName        = identifier, { ".", identifier } ;
+typeExpr          = qualifiedName, [ "<", typeExpr, { ",", typeExpr }, ">" ] ;
+qualifiedName     = identifier, { ".", identifier } ;
+argumentList      = expression, { ",", expression } ;
+~~~
+
+A real grammar file must use the repository's exact EBNF conventions and lexical rules. The grammar above is a shape contract, not a parser-ready replacement.
+
+Required grammar rules:
+
+- Every policy has one stable qualified identity and version.
+- Target declarations are immutable within a compilation unit.
+- Effects and budgets are syntactic declarations, not comments.
+- A missing budget is an error for a kernel-facing operation.
+- ensure expressions are pure and cannot mutate the state they inspect.
+- Unknown policy fields, effects and target features are rejected unless an explicit extension namespace is declared.
+- Source spans are preserved for every declaration and expression.
+
+## 16. DAK build graph and bootstrap semantics
+
+The Reaper build profile describes what is built and which contracts must hold. It does not execute host shell strings or become a privileged linker.
+
+A build unit records:
+
+- source module identities and content digests;
+- target profile and ABI version;
+- declared dependencies and their exact versions/digests;
+- compiler and verifier identities;
+- code-generation feature set;
+- object format, relocation model and section policy;
+- linker layout identity and entry symbol;
+- stack, memory and image-size ceilings;
+- post-link validators and required test suites;
+- artifact digest and provenance chain.
+
+The build graph is acyclic. Dependencies are resolved from pinned inputs; ambient include paths, environment-dependent module lookup and implicit network fetches are forbidden in release mode. A changed source digest invalidates dependent outputs.
+
+Reaper owns the dependency/build policy and records the desired image composition. Pytyliki owns the native target implementation, target-specific code emission, relocation handling, ABI checks and native mechanism tests. The image assembly process consumes verified outputs and pinned external boot inputs. A Ventu module may produce user-space audio assets or a declared service payload; it cannot contribute kernel code or privileged entry points.
+
+The bootstrap chain must be explicit:
+
+1. trusted external boot input and pinned compiler/toolchain;
+2. native Pytyliki bootstrap target;
+3. Reaper frontend and verifier for the supported source subset;
+4. verified Reaper IR and native backend;
+5. reproducible DAK kernel/service artifacts;
+6. image assembly, digest/provenance recording and QEMU boot verification.
+
+Self-hosting is a later evidence milestone, not a synonym for a source compiler written in Reaper. It requires a reproducible stage-0/stage-1 comparison and semantic conformance across the bootstrap boundary.
+
+Build manifests may describe commands as typed tool invocations, but arbitrary command strings are not executable authority. The build engine accepts only registered tool identities, fixed argument schemas, explicit input/output handles and resource budgets.
