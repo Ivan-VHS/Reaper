@@ -184,7 +184,7 @@ assert(integrated_review[0] == "OK", "integrated evolution review could not be r
 make integrated_improvement_phase := orchestrator["ivhs_plan_advance"](integrated_review[1])
 assert(integrated_improvement_phase[0] == "OK" and integrated_improvement_phase[1][1][2] == "IMPROVEMENT", "integrated plan did not enter IMPROVEMENT")
 
-make integrated_improvement := ["IMP-002", ["EV-002"], ["selfhost/ivhs_orchestrator.rpr"], "Expose one typed Reaper orchestration facade and explicit specialist handoff envelope.", "Run the IVHS Reaper-native conformance suite and inspect CI results.", "Rollback the topic branch if language conformance or existing repository checks regress.", "IDENTIFIED", []]
+make integrated_improvement := ["IMP-002", ["EV-002"], ["selfhost/ivhs_orchestrator.rpr"], "Expose one typed Reaper orchestration facade and explicit specialist handoff envelope.", "Run the IVHS Reaper-native conformance suite and inspect CI results.", "Rollback the topic branch if language conformance or existing repository checks regress.", "IDENTIFIED", [], ["IDENTIFIED"]]
 make integrated_added := orchestrator["ivhs_plan_add_improvement"](integrated_improvement_phase[1], integrated_improvement)
 assert(integrated_added[0] == "OK", "orchestrator improvement registration failed")
 make integrated_specified := orchestrator["ivhs_plan_transition_improvement"](integrated_added[1], "IMP-002", "SPECIFIED")
