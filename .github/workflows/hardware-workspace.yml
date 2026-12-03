@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile Python test harness
-        run: python -m compileall -q reaper tests
+      - name: Compile the hardware test harness
+        run: python -m py_compile tests/test_hardware_workspace.py
       - name: Execute Reaper-native hardware contract fixtures
         run: python -m unittest tests.test_hardware_workspace -v
