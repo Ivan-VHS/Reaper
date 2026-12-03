@@ -144,6 +144,12 @@ static void test_read_only_transport_can_read(void) {
     assert(reaper_hw_uio_get_bus(uio, &bus, &error) == REAPER_HW_OK);
     assert(reaper_hw_read(&bus, &region, &reg, read_only,
                           REAPER_HW_ORDER_ACQUIRE, &value, &error) == REAPER_HW_OK);
+    assert(bus.read(bus.context, REAPER_HW_SPACE_MMIO, region.base,
+                    32, REAPER_HW_ENDIAN_NATIVE, REAPER_HW_ORDER_RELEASE,
+                    &value) == 0);
+    assert(bus.read(bus.context, REAPER_HW_SPACE_MMIO, region.base,
+                    32, (ReaperHwEndian)99, REAPER_HW_ORDER_RELAXED,
+                    &value) == 0);
     reaper_hw_uio_close(uio);
     assert(close(fd) == 0);
 }

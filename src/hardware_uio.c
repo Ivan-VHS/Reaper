@@ -213,6 +213,24 @@ static uint64_t convert_endian(
         ? value : byte_swap(value, width_bits);
 }
 
+static bool valid_uio_read_order(ReaperHwMemoryOrder order) {
+    return order == REAPER_HW_ORDER_RELAXED ||
+           order == REAPER_HW_ORDER_ACQUIRE ||
+           order == REAPER_HW_ORDER_SEQ_CST;
+}
+
+static bool valid_uio_write_order(ReaperHwMemoryOrder order) {
+    return order == REAPER_HW_ORDER_RELAXED ||
+           order == REAPER_HW_ORDER_RELEASE ||
+           order == REAPER_HW_ORDER_SEQ_CST;
+}
+
+static bool valid_uio_endian(ReaperHwEndian endian) {
+    return endian == REAPER_HW_ENDIAN_NATIVE ||
+           endian == REAPER_HW_ENDIAN_LITTLE ||
+           endian == REAPER_HW_ENDIAN_BIG;
+}
+
 static bool address_to_offset(
     const ReaperHwUio *uio,
     uint64_t address,
@@ -287,6 +305,7 @@ static int uio_bus_read(
 
     if (uio == NULL || value == NULL || space != REAPER_HW_SPACE_MMIO ||
         (uio->granted_capabilities & REAPER_HW_CAP_MMIO_READ) == 0U ||
+        !valid_uio_read_order(order) || !valid_uio_endian(endian) ||
         !address_to_offset(uio, address, width_bits, &offset))
         return 0;
 
@@ -321,6 +340,7 @@ static int uio_bus_write(
 
     if (uio == NULL || space != REAPER_HW_SPACE_MMIO ||
         (uio->granted_capabilities & REAPER_HW_CAP_MMIO_WRITE) == 0U ||
+        !valid_uio_write_order(order) || !valid_uio_endian(endian) ||
         !address_to_offset(uio, address, width_bits, &offset))
         return 0;
 
