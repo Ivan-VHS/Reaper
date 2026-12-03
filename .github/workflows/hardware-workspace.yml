@@ -7,12 +7,26 @@ on:
       - "selfhost/hardware_workspace.rpr"
       - "tests/hardware_workspace_conformance.rpr"
       - "tests/test_hardware_workspace.py"
+      - "include/reaper/hardware.h"
+      - "include/reaper/hardware_uio.h"
+      - "src/hardware.c"
+      - "src/hardware_uio.c"
+      - "tests/test_hardware.c"
+      - "tests/test_hardware_uio.c"
+      - "CMakeLists.txt"
       - ".github/workflows/hardware-workspace.yml"
   pull_request:
     paths:
       - "selfhost/hardware_workspace.rpr"
       - "tests/hardware_workspace_conformance.rpr"
       - "tests/test_hardware_workspace.py"
+      - "include/reaper/hardware.h"
+      - "include/reaper/hardware_uio.h"
+      - "src/hardware.c"
+      - "src/hardware_uio.c"
+      - "tests/test_hardware.c"
+      - "tests/test_hardware_uio.c"
+      - "CMakeLists.txt"
       - ".github/workflows/hardware-workspace.yml"
 
 permissions:
@@ -32,3 +46,9 @@ jobs:
         run: python -m py_compile tests/test_hardware_workspace.py
       - name: Execute Reaper-native hardware contract fixtures
         run: python -m unittest tests.test_hardware_workspace -v
+      - name: Configure native Linux UIO backend
+        run: cmake -S . -B build-uio -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+      - name: Build native Linux UIO backend tests
+        run: cmake --build build-uio --parallel --target reaper-hardware-uio-tests
+      - name: Execute file-backed physical MMIO adapter tests
+        run: ctest --test-dir build-uio --output-on-failure -R '^native-hardware-uio

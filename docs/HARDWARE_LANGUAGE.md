@@ -33,8 +33,8 @@ The language is not allowed to imply that user-space code can safely access arbi
 | Native compiler | scalar AOT subset emits C17 and invokes a host GCC/Clang-compatible compiler | no full native parity, no direct ELF/PE/Mach-O emitter |
 | C17 core | native lexer, expression parser, owned AST, checked integer IR, constant folding and limited lowering | IR and parser cover only a small subset |
 | QCS | separate hardware-domain lexer/parser and JSON AST | design/validation frontend, not device execution |
-| Embedded workbench | MCU profiles, Flash/SRAM maps, linker-script generation and cross-compiler process invocation | no board flashing or physical MMIO |
-| Reaper-native Hardware Workspace v1 | Reaper-source contracts for target tuples, typed manifests, section maps, budgets, inspection IR, simulator plans, debug snapshots and authorization preflight | no target-qualified backend, live probe, physical MMIO or OS authorization |
+| Embedded workbench | MCU profiles, Flash/SRAM maps, linker-script generation, cross-compiler process plans and Linux UIO physical MMIO transport | UIO-backed MMIO only; no MCU probe, flashing, interrupts or DMA |
+| Reaper-native Hardware Workspace v1 | Reaper-source contracts for target tuples, typed manifests, section maps, budgets, inspection IR, simulator plans, debug snapshots and authorization preflight | contracts remain policy metadata; see Linux UIO native transport below |
 | Studio | Windows editor/debugger foundation plus a Systems/Hardware overview showing MCU profiles and current access limits | no live device inspector or complete hardware IDE |
 | Native capability catalogue | versioned module and operation descriptions with a small set of C primitives | catalogue entries are not automatically executable handlers |
 
@@ -113,7 +113,9 @@ The C API in include/reaper/hardware.h provides:
 - capability checks before read/write callbacks;
 - a host-supplied bus adapter, enabling deterministic fake-device tests.
 
-The API does **not** map physical memory, execute privileged instructions, register real interrupts, allocate DMA memory or communicate with a real device by itself. A trusted OS driver/HAL must supply the adapter and enforce platform-specific mapping, cache, barrier and privilege rules. W1C/W1S writes are passed as explicit values; clients must not implement them as an implicit read-modify-write sequence.
+The Linux UIO backend in include/reaper/hardware_uio.h and src/hardware_uio.c now supplies a physical MMIO bus for a reviewed UIO map. It verifies the /dev/uioN character-device identity against sysfs, pins the expected physical base and size, bounds every access, honours the selected read/write grant and applies target-specific I/O barriers. It never falls back to /dev/mem. See [Linux UIO physical MMIO backend](LINUX_UIO_HARDWARE_BACKEND.md).
+
+The backend does **not** flash firmware, speak SWD/JTAG, enumerate CMSIS-DAP/J-Link/ST-Link probes, register interrupts, allocate/synchronize DMA memory or enforce a cryptographic per-project broker. The kernel UIO driver owns the physical mapping and memory attributes; OS device-node permissions remain the effective privilege boundary. W1C/W1S writes are passed as explicit values; clients must not implement them as an implicit read-modify-write sequence.
 
 ## Current native hardware graph planner
 

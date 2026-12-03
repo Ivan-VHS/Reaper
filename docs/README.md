@@ -22,6 +22,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Reaper System Features](REAPER_SYSTEM_FEATURES_V1.md) — bounded systems-language contracts and maturity.
 - [DABI64 Desktop Host](DABI64_DESKTOP_HOST_V1.md) — desktop ABI and host-provider boundary.
 - [Hardware Workspace v1](HARDWARE_WORKSPACE_V1.md) — executable Reaper contracts for target profiles, manifests, memory maps, resource budgets, inspection IR, simulator plans, captured debugging and authorization preflight.
+- [Linux UIO Hardware Backend](LINUX_UIO_HARDWARE_BACKEND.md) — bounded Linux physical MMIO transport for UIO-exported device maps, with explicit access grants.
 
 ## Developer experience
 
