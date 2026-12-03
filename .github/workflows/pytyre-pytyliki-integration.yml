@@ -22,10 +22,10 @@ jobs:
   reaper-consumes-pytyliki:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/Pytyliki
           ref: 41edd2bd33fbf554c8a8cbdc1ddd97847e1f9a53
