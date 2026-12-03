@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.machinery
 import sys
 import types
 import unittest
@@ -20,7 +21,10 @@ def run_reference_runtime(root: Path, source: str, output: list[str]) -> None:
         sys.modules.pop(name, None)
 
     package = types.ModuleType("reaper")
-    package.__path__ = [str(root / "reaper")]
+    package_spec = importlib.machinery.ModuleSpec("reaper", loader=None, is_package=True)
+    package_spec.submodule_search_locations = [str(root / "reaper")]
+    package.__spec__ = package_spec
+    package.__path__ = package_spec.submodule_search_locations
     package.__package__ = "reaper"
     sys.modules["reaper"] = package
     try:
