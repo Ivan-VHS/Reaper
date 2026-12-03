@@ -226,7 +226,8 @@ static void reports_are_bounded_and_escape_untrusted_text(void) {
     assert(reaper_volt15_render_json(&result, 1U, json, sizeof json,
                                     &json_required, &error) == REAPER_VOLT15_OK);
     assert(strstr(json, "\"schema\":\"reaper.volt15.report/v1\"") != NULL);
-    assert(strstr(json, "\\\"'><script>&\\nnext") == NULL);
+    assert(strstr(json, "x\\\"'><script>&\\nnext") != NULL);
+    assert(strstr(json, "x\"'><script>&\nnext") == NULL);
     assert(strstr(json, "\\\"") != NULL);
     assert(strstr(json, "\\u003C") == NULL); /* JSON preserves UTF-8 and escapes only JSON-required bytes. */
     assert(strstr(json, "\\nnext") != NULL);
@@ -248,14 +249,14 @@ static void report_renderer_rejects_forged_results(void) {
     ReaperVolt15Result result;
     ReaperVolt15Error error;
     size_t required = 0U;
-    char output[4096];
+    char output[4096] = "untouched";
 
     reaper_volt15_context_init(&context);
     assert(reaper_volt15_execute(1U, &context, &result, &error) == REAPER_VOLT15_OK);
     result.title[0] = 'X';
     assert(reaper_volt15_render_json(&result, 1U, output, sizeof output,
                                     &required, &error) == REAPER_VOLT15_INVALID_RESULT);
-    assert(output[0] == '\0' || output[0] != '{');
+    assert(strcmp(output, "untouched") == 0);
 }
 
 int main(void) {
