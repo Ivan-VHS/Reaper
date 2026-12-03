@@ -62,7 +62,7 @@ export craft portfolio_criterion_gaps(criteria) {
 
     each criterion in criteria {
         when kind(criterion) == "list" and size(criterion) == PORTFOLIO_CRITERION_WIDTH {
-            when criterion[2] != "implemented" and criterion[2] != "not_applicable" {
+            when portfolio_status_score(criterion[2]) < 1 and criterion[2] != "not_applicable" {
                 change gaps := push(gaps, [
                     "criterion",
                     criterion[0],
@@ -71,7 +71,7 @@ export craft portfolio_criterion_gaps(criteria) {
                     "Complete the quality control and attach implementation evidence."
                 ])
             }
-            when criterion[3] != "implemented" and criterion[3] != "not_applicable" {
+            when portfolio_status_score(criterion[3]) < 1 and criterion[3] != "not_applicable" {
                 change gaps := push(gaps, [
                     "criterion",
                     criterion[0],
@@ -80,7 +80,7 @@ export craft portfolio_criterion_gaps(criteria) {
                     "Add repeatable execution tests and record the observed result."
                 ])
             }
-            when criterion[4] != "implemented" and criterion[4] != "not_applicable" {
+            when portfolio_status_score(criterion[4]) < 1 and criterion[4] != "not_applicable" {
                 change gaps := push(gaps, [
                     "criterion",
                     criterion[0],
@@ -100,7 +100,7 @@ export craft portfolio_gate_gaps(gates) {
 
     each gate in gates {
         when kind(gate) == "list" and size(gate) >= 2 {
-            when gate[1] != "implemented" and gate[1] != "not_applicable" {
+            when portfolio_status_score(gate[1]) < 1 and gate[1] != "not_applicable" {
                 change gaps := push(gaps, [
                     "commercial_gate",
                     gate[0],
