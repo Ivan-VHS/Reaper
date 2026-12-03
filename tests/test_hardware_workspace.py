@@ -21,9 +21,15 @@ def run_reference_runtime(root: Path, source: str, output: list[str]) -> None:
         sys.modules.pop(name, None)
 
     package = types.ModuleType("reaper")
-    package_spec = importlib.machinery.ModuleSpec("reaper", loader=None, is_package=True)
-    package_spec.submodule_search_locations = [str(root / "reaper")]
+    package_loader = importlib.machinery.SourceFileLoader(
+        "reaper", str(root / "reaper" / "__init__.py")
+    )
+    package_spec = importlib.util.spec_from_loader(
+        "reaper", package_loader, is_package=True
+    )
     package.__spec__ = package_spec
+    package.__loader__ = package_loader
+    package.__file__ = str(root / "reaper" / "__init__.py")
     package.__path__ = package_spec.submodule_search_locations
     package.__package__ = "reaper"
     sys.modules["reaper"] = package
