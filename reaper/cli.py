@@ -25,7 +25,6 @@ from .systems_ecosystems import CATEGORIES as ECOSYSTEM_CATEGORIES, PROJECT_PROF
 from .systems_ecosystems import main as systems_ecosystems_main
 from .token_catalog import CATALOG_GROUPS, catalog_summary, token_catalog, token_info
 from .products import ProductError, get_product, list_products
-from .plugins import PluginError, PluginManager
 from .syntax_profiles import available_syntax_profiles
 
 
@@ -310,6 +309,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     if args.plugins or args.plugin_info or args.run_plugin:
+        from .plugins import PluginError, PluginManager
         if args.source or args.audit_log or args.verify_audit_log:
             parser.error("plugin host commands cannot be combined with a source or audit-log option")
         if sum(bool(value) for value in (args.plugins, args.plugin_info, args.run_plugin)) != 1:
