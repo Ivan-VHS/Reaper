@@ -171,6 +171,13 @@ class ReaperStudio(tk.Tk):
         product_menu = tk.Menu(menu, tearoff=False)
         product_menu.add_command(label="Обзор внутренних продуктов…", command=self.show_internal_products)
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
+
+        research_menu = tk.Menu(menu, tearoff=False)
+        research_menu.add_command(
+            label="Открыть Kaskad Research Workbench…",
+            command=self.open_kaskad_workspace,
+        )
+        menu.add_cascade(label="Математические исследования", menu=research_menu)
         view_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
             ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
@@ -225,6 +232,7 @@ class ReaperStudio(tk.Tk):
             ("Уменьшить текст редактора", lambda: self.adjust_editor_font(-1)),
             ("Сбросить размер текста", self.reset_editor_font),
             ("Системный язык и MMIO", self.show_hardware_overview),
+            ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
             ("Создать embedded-проект", self.embedded_new_project),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
@@ -401,7 +409,7 @@ class ReaperStudio(tk.Tk):
         bar.pack(fill="x")
         for label, command in (
             ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Сохранить", self.save_file),
+            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
         ):
             ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
@@ -724,6 +732,46 @@ class ReaperStudio(tk.Tk):
         self._refresh_title()
         self.status.set(f"Сохранено: {path}")
         return True
+
+    def open_kaskad_workspace(self) -> None:
+        """Open a Kaskad research repository through Reaper's canonical .rpr frontend."""
+        if not self._confirm_discard():
+            return
+        folder = filedialog.askdirectory(
+            parent=self, title="Выбрать корень репозитория Kaskad"
+        )
+        if not folder:
+            return
+
+        root = Path(folder).expanduser().resolve()
+        contract = root / "research" / "experience_shell.rpr"
+        required = (
+            contract,
+            root / "tests" / "research_experience_shell.rpr",
+            root / "docs" / "NATIVE_LANGUAGE_POLICY.md",
+            root / "docs" / "KASKAD_MATHEMATICAL_LANGUAGE_AND_WORKBENCH.md",
+        )
+        missing = [str(path.relative_to(root)) for path in required if not path.is_file()]
+        if missing:
+            messagebox.showerror(
+                "Kaskad Research Workbench",
+                "Выбранная папка не соответствует структуре Kaskad.\n\n"
+                + "\n".join(missing),
+                parent=self,
+            )
+            return
+
+        self.project_root = root
+        self._populate_project_tree()
+        self._load_file(contract)
+        self.status.set("Kaskad Workbench · Reaper canonical frontend · research scope")
+        self._append_output(
+            "KASKAD WORKSPACE OPENED\n"
+            f"Root: {root}\n"
+            f"Research policy: {contract}\n"
+            "Formal proof, computational evidence and counterexamples remain separate. "
+            "Reaper owns the executable mathematical semantics; Pytyliki supplies independent native checks."
+        )
 
     def open_folder(self) -> None:
         folder = filedialog.askdirectory(parent=self, title="Открыть папку проекта")
