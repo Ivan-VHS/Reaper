@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import dataclasses
 import importlib.machinery
 import sys
 import types
@@ -34,7 +35,17 @@ def run_reference_runtime(root: Path, source: str, output: list[str]) -> None:
     package.__package__ = "reaper"
     sys.modules["reaper"] = package
     try:
-        runtime = importlib.import_module("reaper.runtime")
+        runtime_spec = importlib.util.spec_from_file_location(
+            "reaper.runtime", root / "reaper" / "runtime.py"
+        )
+        if runtime_spec is None or runtime_spec.loader is None:
+            raise RuntimeError("cannot construct the Reaper reference-runtime loader")
+        runtime = importlib.util.module_from_spec(runtime_spec)
+        # The current upstream runtime.py references dataclasses.field but
+        # imports only dataclass. Keep this compatibility shim test-local.
+        runtime.field = dataclasses.field
+        sys.modules["reaper.runtime"] = runtime
+        runtime_spec.loader.exec_module(runtime)
         runtime.Interpreter(output=output.append, max_steps=250_000).run(
             source,
             "hardware_workspace_conformance.rpr",
