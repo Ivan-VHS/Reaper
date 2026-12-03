@@ -46,7 +46,7 @@ The Python module reaper/context_fractal.py provides the deterministic, UI-indep
 
 - Preview descriptors are read-only metadata built from the supplied local snapshot (for example, relation/source/history counts or a table-column profile). The backend does not run the action while constructing a preview.
 - Resolving a menu selection produces a typed ActionIntent, not an execution. It includes the action/effect, target identity, expected document revision, confirmation requirement, host capabilities and deterministic idempotency key.
-- resolve() rechecks the canonical session and child scene and rejects a changed document revision with StaleContextError. A UI or domain adapter must refresh the scene instead of applying an intent to stale selection state.
+- resolve() rechecks the canonical session and child scene, the expected document revision and the active selected-object/range ID. It rejects document edits with StaleContextError and selection changes with StaleContextTargetError, including when the document revision is unchanged. A UI or domain adapter must refresh the scene instead of applying an intent to stale selection state.
 - Effects are policy-gated. External effects are denied by default; for example, column export requires both an explicit external-effect allowance and a trusted filesystem.write capability.
 - Selected text stays in the in-process session and is not serialized into scenes or action intents. Inputs, counters, object identifiers and per-scene action counts are bounded.
 
@@ -62,7 +62,7 @@ Run the focused backend contract tests from the repository root:
 python -m unittest discover -s tests -p 'test_context_fractal.py' -v
 ~~~
 
-These tests cover the four-axis root, exactly two levels, type/granularity adaptation, preview metadata, missing-index and capability gates, stale revisions, forged-scene rejection, deterministic intents, bounded input and selection-text non-disclosure. Passing this focused suite does not by itself verify Studio UI integration or the full Reaper test suite.
+These tests cover the four-axis root, exactly two levels, type/granularity adaptation, preview metadata, missing-index and capability gates, stale revisions and selection targets, forged-scene rejection, deterministic intents, bounded input and selection-text non-disclosure. Passing this focused suite does not by itself verify Studio UI integration or the full Reaper test suite.
 
 ## Shared visual contract
 
