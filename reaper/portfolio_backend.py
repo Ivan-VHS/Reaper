@@ -565,6 +565,8 @@ def _make_handler(workspace: Path):
                 self._error(400, f"invalid JSON request: {error}")
             except PortfolioError as error:
                 self._error(422, str(error))
+            except (OSError, RuntimeError) as error:
+                self._error(500, f"economics backend failure: {error}")
 
         def log_message(self, _format: str, *_args: Any) -> None:
             return
