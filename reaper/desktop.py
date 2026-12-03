@@ -855,7 +855,7 @@ class ReaperStudio(tk.Tk):
         limit = 120_000
         truncated = len(rendered) > limit
         if truncated:
-            rendered = rendered[:limit] + "\\n... AST output truncated at 120000 characters ..."
+            rendered = rendered[:limit] + "\n... AST output truncated at 120000 characters ..."
         self._append_output(
             f"REAPER AST · {self._source_name()} · {source_size} UTF-8 bytes"
         )
