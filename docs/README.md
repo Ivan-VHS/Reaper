@@ -24,6 +24,8 @@ Start with the [project README](../README.md) for installation, first commands a
 
 For the currently supported `.rpr` slice, the normative sources are [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md), `language/semantic_core.v1.json`, the grammar profile and the [versioned conformance corpus](../conformance/README.md). The Python tree-walk runtime is a temporary compatibility implementation and differential oracle, not the language authority. The native C17 AOT path, Typed AST/IR pipeline, self-hosting frontend and editor semantic integration have separate, incomplete acceptance gates. Read the [migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) before treating a proposed compiler milestone as delivered.
 
+- [Self-hosted compiler and backend architecture v1](SELF_HOSTED_COMPILER_AND_BACKEND_V1.md) — canonical Typed IR, verified MIR, bytecode/native backends, ABI/object/linking design, Reaper bootstrap and language ownership across the ecosystem.
+
 ## Spec and Plan IR conformance
 
 - [Reaper Spec v1.0](SPEC-REAPER-v1.0.md) — language boundary, frozen/experimental scope, target/ABI model and Plan IR contract.
