@@ -2,7 +2,7 @@
 
 **Status:** native C17 intrinsic catalogue and request resolver implemented; source-level intrinsic binding, full native lowering and runtime parity remain incomplete.  
 **ABI:** REAPER_INTRINSIC_ABI_VERSION = 1.  
-**Scope:** the 50 foundational operations across memory/data, control flow, host I/O, concurrency and compiler metadata.
+**Scope:** the 51 foundational operations across memory/data, control flow, host I/O, concurrency, compiler metadata and presentation/runtime dispatch.
 
 ## Architecture
 
@@ -46,7 +46,7 @@ Resolution is deterministic and performs the following checks in order:
 
 On failure the function returns a stable ReaperIntrinsicResult, clears the output plan and fills a bounded diagnostic. It never executes an intrinsic, silently adds an effect, escalates a capability or falls back to a different backend.
 
-## The 50 intrinsic contracts
+## The 51 intrinsic contracts
 
 Canonical names are qualified by domain. The original short function names remain the conceptual source-level spellings; the qualified names prevent collisions in compiler and library namespaces.
 
@@ -102,6 +102,15 @@ Canonical names are qualified by domain. The original short function names remai
 | 48 | meta.hash | Canonical value hashing | Not implemented |
 | 49 | debug.trace | Canonical IR trace point | IR lowering defined |
 | 50 | opt.inline_hint | Optimizer hint | IR lowering defined |
+| 51 | volt15.execute | Bounded Reaper-native VOLT//15 runtime dispatcher | Native runtime binding |
+
+### VOLT//15 runtime dispatch (entry 51)
+
+\`volt15.execute\` is the first native-runtime operation in the presentation domain. It accepts a module ID, a versioned \`ReaperVolt15Context\` and a caller-owned \`ReaperVolt15Result\`. Its gate requires a hosted target, \`memory.read\` + \`memory.write\` effects and the \`memory.access\` intrinsic capability. The route is \`runtime.reaper_volt15.execute.v1\`.
+
+The implementation is split by ownership: \`reaper_volt15\` owns the fifteen handler functions and bounded serializers; \`reaper_intrinsics\` owns \`reaper_volt15_execute_authorized\`, which resolves the intrinsic plan before entering the runtime. The resolver remains a plan validator and does not itself execute handlers.
+
+This integration does not add executable .rpr syntax or claim that the current scalar C17 AOT frontend lowers arbitrary VOLT15 source. That requires typed source operands, source maps and an explicit lowering implementation. The current backend API is callable through the native runtime boundary.
 
 The status field is normative. IR lowering defined means the intended IR operation is named and can be resolved; it does not mean the current native C17 emitter generates the final machine instruction. Host ABI route identifies an existing ReaperSystemHost operation; source-level lowering and payload marshalling are still separate compiler integration work. Adapter required means Reaper must not perform the operation directly.
 
