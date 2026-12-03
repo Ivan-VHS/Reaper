@@ -46,7 +46,7 @@ else()
     target_compile_options(reaper_volt15 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-add_library(reaper_intrinsics STATIC src/intrinsics.c)
+add_library(reaper_intrinsics STATIC src/intrinsics.c src/volt15_intrinsic.c)
 target_include_directories(reaper_intrinsics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15)
 set_target_properties(reaper_intrinsics PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -358,7 +358,7 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-system-abi COMMAND reaper-system-tests)
 
  add_executable(reaper-volt15-backend-tests tests/test_volt15_native.c)
- target_link_libraries(reaper-volt15-backend-tests PRIVATE reaper_volt15)
+ target_link_libraries(reaper-volt15-backend-tests PRIVATE reaper_intrinsics)
  reaper_enable_native_test_assertions(reaper-volt15-backend-tests)
  add_test(NAME native-volt15-backend COMMAND reaper-volt15-backend-tests)
 
