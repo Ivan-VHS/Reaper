@@ -1,0 +1,173 @@
+{
+  "schema": "ivhs.design-map.v1",
+  "version": "1.0.0",
+  "project": "Reaper",
+  "scope": "language documentation, source tooling, editor surfaces, CLI/REPL output and brand collateral",
+  "primaryJourney": {
+    "name": "Understand and run a Reaper program",
+    "steps": [
+      "Open a project or source file",
+      "Inspect syntax and language version",
+      "Resolve diagnostics",
+      "Review semantic representation",
+      "Run on a supported execution path",
+      "Compare output with a conformance fixture"
+    ]
+  },
+  "informationArchitecture": [
+    "Projects",
+    "Editor",
+    "Diagnostics",
+    "Semantic view",
+    "Execution trace",
+    "Conformance",
+    "Targets and toolchain",
+    "Documentation"
+  ],
+  "surfaceMap": [
+    {
+      "id": "start",
+      "name": "Project and language overview",
+      "purpose": "Orient developers to the supported language slice and next action",
+      "modules": [
+        "project/workspace selector",
+        "language version and target",
+        "quick actions",
+        "status and documentation route"
+      ]
+    },
+    {
+      "id": "editor",
+      "name": "Source editor",
+      "purpose": "Make source structure and diagnostics visible without hiding syntax",
+      "modules": [
+        "source tabs",
+        "line gutter and ranges",
+        "syntax and token styling",
+        "keyboard command palette"
+      ]
+    },
+    {
+      "id": "diagnostics",
+      "name": "Diagnostics and fixes",
+      "purpose": "Explain the exact rule, location, severity and remediation confidence",
+      "modules": [
+        "diagnostic list",
+        "source range",
+        "rule identifier",
+        "safe fix preview where implemented"
+      ]
+    },
+    {
+      "id": "semantics",
+      "name": "Semantic inspector",
+      "purpose": "Expose supported AST/IR and semantic boundaries",
+      "modules": [
+        "syntax tree",
+        "typed representation",
+        "symbol and scope panel",
+        "unsupported-feature explanation"
+      ]
+    },
+    {
+      "id": "trace",
+      "name": "Execution trace",
+      "purpose": "Relate source operations to observed runtime events",
+      "modules": [
+        "trace timeline",
+        "event details",
+        "runtime/backend identity",
+        "limits and errors"
+      ]
+    },
+    {
+      "id": "conformance",
+      "name": "Conformance lab",
+      "purpose": "Make language claims reproducible against named fixtures",
+      "modules": [
+        "fixture catalogue",
+        "expected/actual output",
+        "target profile",
+        "test result and logs"
+      ]
+    }
+  ],
+  "componentFamilies": [
+    "developer-workbench-shell",
+    "source-tab",
+    "syntax-gutter",
+    "diagnostic-item",
+    "rule-reference",
+    "semantic-tree",
+    "symbol-inspector",
+    "trace-event",
+    "target-selector",
+    "conformance-case",
+    "command-palette",
+    "status-label"
+  ],
+  "stateVocabulary": [
+    "clean",
+    "modified",
+    "parsing",
+    "diagnostic-error",
+    "diagnostic-warning",
+    "semantic-unsupported",
+    "runtime-ready",
+    "running",
+    "completed",
+    "runtime-failed",
+    "conformance-pass",
+    "conformance-fail",
+    "target-unavailable"
+  ],
+  "layout": {
+    "desktop": "editor-first three-pane workbench: source centre, navigation left, diagnostics/semantic inspector right or below",
+    "tablet": "source centre with collapsible inspectors",
+    "compact": "source-first view with diagnostics in a labelled drawer and visible run target"
+  },
+  "interaction": {
+    "principles": [
+      "keyboard-first source workflow",
+      "diagnostics link to exact source ranges",
+      "preview fixes before applying",
+      "execution action names the runtime/backend",
+      "unsupported syntax receives an explicit explanation"
+    ],
+    "keyboard": "all editor actions and navigation remain keyboard-accessible",
+    "feedback": "line decoration + diagnostic text + accessible status; colour is supplementary"
+  },
+  "dataVisualization": {
+    "rules": [
+      "AST/IR views show version and phase",
+      "execution traces label runtime and backend",
+      "conformance results show fixture, expected and actual output",
+      "unsupported nodes are never rendered as successfully lowered"
+    ]
+  },
+  "accessibility": {
+    "minimumTargetPx": 44,
+    "normalContrast": 4.5,
+    "focusVisible": true,
+    "reducedMotion": true,
+    "screenReaderLabels": true
+  },
+  "implementationBoundary": {
+    "nativeAdapter": "Tk/Win32 and browser tooling; maintain separation between editor, language semantics and runtime",
+    "cssExport": "assets/identity/tokens.css exports semantic brand roles",
+    "nonGoals": [
+      "no new language features",
+      "no parity claims beyond source implementation",
+      "no change to source syntax or runtime semantics"
+    ]
+  },
+  "rollout": {
+    "foundation": "language-specific identity, editor surface map and semantic tokens ship in this change",
+    "adoption": "map source editor, diagnostics and trace panels to shared roles",
+    "acceptance": [
+      "runtime and target identity remain visible",
+      "unsupported status is textual",
+      "keyboard navigation and reduced motion remain intact"
+    ]
+  }
+}
