@@ -1,4 +1,5 @@
 #include "reaper/volt15.h"
+#include "reaper/intrinsics.h"
 
 #include <assert.h>
 #include <math.h>
@@ -244,6 +245,51 @@ static void reports_are_bounded_and_escape_untrusted_text(void) {
     assert(strstr(html, "<script>") == NULL);
 }
 
+static void intrinsic_dispatch_requires_target_effects_and_capabilities(void) {
+    ReaperVolt15Context context;
+    ReaperVolt15Result result;
+    ReaperVolt15Error error;
+    const uint64_t effects =
+        REAPER_INTRINSIC_EFFECT_MEMORY_READ |
+        REAPER_INTRINSIC_EFFECT_MEMORY_WRITE;
+
+    reaper_volt15_context_init(&context);
+    context.param = "0.85";
+    memset(&result, 0xA5, sizeof result);
+
+    assert(reaper_volt15_execute_authorized(
+        6U, &context, REAPER_INTRINSIC_TARGET_HOSTED, effects,
+        REAPER_INTRINSIC_CAP_MEMORY_ACCESS, &result, &error) == REAPER_VOLT15_OK);
+    assert(result.module_id == 6U);
+    assert(result.abi_version == REAPER_VOLT15_ABI_VERSION);
+    assert(result.score > 90.0 && result.score < 100.0);
+
+    memset(&result, 0xA5, sizeof result);
+    assert(reaper_volt15_execute_authorized(
+        6U, &context, REAPER_INTRINSIC_TARGET_HOSTED,
+        REAPER_INTRINSIC_EFFECT_MEMORY_READ,
+        REAPER_INTRINSIC_CAP_MEMORY_ACCESS, &result, &error) ==
+        REAPER_VOLT15_EFFECT_DENIED);
+    assert(error.code == REAPER_VOLT15_EFFECT_DENIED);
+    assert(result.abi_version == UINT32_C(0xA5A5A5A5));
+
+    assert(reaper_volt15_execute_authorized(
+        6U, &context, REAPER_INTRINSIC_TARGET_HOSTED, effects, 0U,
+        &result, &error) == REAPER_VOLT15_CAPABILITY_DENIED);
+    assert(result.abi_version == UINT32_C(0xA5A5A5A5));
+
+    assert(reaper_volt15_execute_authorized(
+        6U, &context, REAPER_INTRINSIC_TARGET_WASM32, effects,
+        REAPER_INTRINSIC_CAP_MEMORY_ACCESS, &result, &error) ==
+        REAPER_VOLT15_TARGET_DENIED);
+    assert(result.abi_version == UINT32_C(0xA5A5A5A5));
+
+    assert(reaper_volt15_execute_authorized(
+        99U, &context, REAPER_INTRINSIC_TARGET_HOSTED, effects,
+        REAPER_INTRINSIC_CAP_MEMORY_ACCESS, &result, &error) ==
+        REAPER_VOLT15_NOT_FOUND);
+}
+
 static void report_renderer_rejects_forged_results(void) {
     ReaperVolt15Context context;
     ReaperVolt15Result result;
@@ -267,7 +313,8 @@ int main(void) {
     ids_slugs_and_filters_share_the_same_dispatcher();
     failures_are_checked_and_outputs_are_transactional();
     reports_are_bounded_and_escape_untrusted_text();
+    intrinsic_dispatch_requires_target_effects_and_capabilities();
     report_renderer_rejects_forged_results();
-    puts("native VOLT15 backend tests: 8 groups passed (15 handlers)");
+    puts("native VOLT15 backend tests: 9 groups passed (15 handlers + intrinsic dispatch)");
     return 0;
 }
