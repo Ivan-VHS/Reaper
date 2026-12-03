@@ -45,6 +45,15 @@ class PortfolioError(ValueError):
     """Invalid portfolio input or unsupported backend operation."""
 
 
+def _is_finite_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _read_json(path: Path, root: Path) -> dict[str, Any] | None:
     if path.is_symlink() or not path.is_file():
         return None
@@ -386,9 +395,9 @@ def get_project(workspace: str | Path, project_id: str) -> dict[str, Any]:
 
 
 def calculate_target_price(unit_cost: float, target_gross_margin: float) -> dict[str, Any]:
-    if isinstance(unit_cost, bool) or not isinstance(unit_cost, (int, float)) or not math.isfinite(unit_cost):
+    if not _is_finite_number(unit_cost):
         raise PortfolioError("unit_cost must be a finite number")
-    if isinstance(target_gross_margin, bool) or not isinstance(target_gross_margin, (int, float)) or not math.isfinite(target_gross_margin):
+    if not _is_finite_number(target_gross_margin):
         raise PortfolioError("target_gross_margin must be a finite number")
     if unit_cost < 0:
         raise PortfolioError("unit_cost cannot be negative")
@@ -404,8 +413,8 @@ def calculate_target_price(unit_cost: float, target_gross_margin: float) -> dict
     source += "make portfolio_price_output := portfolio_target_price(unit_cost, target_gross_margin)\n"
     interpreter.run(source, str(ENGINE_PATH), engine="treewalk")
     price = interpreter.globals.get("portfolio_price_output")
-    if price is None:
-        raise PortfolioError("Reaper pricing engine rejected the supplied economics")
+    if price is None or not _is_finite_number(price):
+        raise PortfolioError("Reaper pricing engine rejected the supplied economics or exceeded finite numeric range")
     return {
         "basis": "unit-cost plus target gross margin",
         "unit_cost": unit_cost,
@@ -431,7 +440,7 @@ def calculate_unit_economics(
         "channel_fee_rate": channel_fee_rate,
     }
     for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        if not _is_finite_number(value):
             raise PortfolioError(f"{name} must be a finite number")
     if isinstance(quantity, bool) or not isinstance(quantity, int):
         raise PortfolioError("quantity must be a positive integer")
@@ -457,6 +466,12 @@ def calculate_unit_economics(
     result = interpreter.globals.get("portfolio_economics_output")
     if not isinstance(result, list) or len(result) != 16:
         raise PortfolioError("Reaper economics engine rejected the supplied scenario")
+    if any(
+        not _is_finite_number(value)
+        for value in result
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+    ):
+        raise PortfolioError("economics scenario exceeds finite numeric range")
 
     return {
         "basis": "single-period contribution model before tax and financing",
