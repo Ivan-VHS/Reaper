@@ -37,6 +37,10 @@ reaper-portfolio report --workspace /path/to/ivan-vhs-workspace
 
 ## HTTP API
 
+Response schemas:
+- `schemas/product-portfolio-report.v1.schema.json`
+- `schemas/product-unit-economics.v1.schema.json`
+
 The server binds only to a loopback address. It does not listen on LAN or public interfaces.
 
 | Method | Path | Purpose |
