@@ -148,7 +148,8 @@ class ProductPortfolioBackendTests(unittest.TestCase):
         self.assertEqual(project["scores"]["quality"], 0)
         self.assertFalse(project["profiles"]["quality_commercial"])
         self.assertFalse(project["profiles"]["market_development"])
-        self.assertEqual(len(project["gaps"]), 0)
+        self.assertEqual(len(project["gaps"]), 6)
+        self.assertTrue(all(gap["kind"] == "commercial_gate" for gap in project["gaps"]))
 
     def test_cost_derived_price_is_not_a_market_price_claim(self) -> None:
         quote = calculate_target_price(10.0, 0.5)
