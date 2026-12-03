@@ -1,0 +1,34 @@
+name: Reaper Hardware Workspace v1
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "selfhost/hardware_workspace.rpr"
+      - "tests/hardware_workspace_conformance.rpr"
+      - "tests/test_hardware_workspace.py"
+      - ".github/workflows/hardware-workspace.yml"
+  pull_request:
+    paths:
+      - "selfhost/hardware_workspace.rpr"
+      - "tests/hardware_workspace_conformance.rpr"
+      - "tests/test_hardware_workspace.py"
+      - ".github/workflows/hardware-workspace.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    name: Execute Reaper hardware contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python test harness
+        run: python -m compileall -q reaper tests
+      - name: Execute Reaper-native hardware contract fixtures
+        run: python -m unittest tests.test_hardware_workspace -v
