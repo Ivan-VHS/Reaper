@@ -1,5 +1,6 @@
-# Typed HIR -> MIR -> target LIR pipeline v1.
-# LIR remains virtual-register based; this is not machine encoding or an object file.
+# Typed HIR -> MIR -> target LIR pipeline.
+# TIR/HIR/MIR retain their v1 node contract; LIR v2 adds effect preservation.
+# LIR remains virtual-register based, not machine encoding or an object file.
 import "typed_ir.rpr"
 import "type_platform.rpr"
 
@@ -15,6 +16,10 @@ export craft mir_node(id, operation, type_id, effects, span, operands, payload) 
     yield ["MIR_NODE_V1", id, operation, type_id, effects, span, operands, payload]
 }
 
+export craft lir_node(id, operation, output_register, input_registers, type_id, effects, span, payload) {
+    yield ["LIR_NODE_V2", id, operation, output_register, input_registers, type_id, effects, span, payload]
+}
+
 export craft lowering_find_register(registers, node_id) {
     each register in registers {
         when register[1] == node_id { yield [true, register[2], ""] }
@@ -22,15 +27,7 @@ export craft lowering_find_register(registers, node_id) {
     yield [false, -1, "value has no preceding virtual-register definition"]
 }
 
-export craft hir_from_typed_ir(module) {
-    make checked := typed_ir_validate(module)
-    when not checked[0] { yield checked }
-    vary nodes := []
-    each node in module[4] {
-        change nodes := push(nodes, hir_node(node[1], node[2], node[3], node[4], node[5], node[6], node[7]))
-    }
-    yield [true, ["HIR_MODULE_V1", module[1], module[2], module[3], nodes, module[5]], ""]
-}
+
 
 export craft hir_validate(module) {
     when size(module) != 6 or module[0] != "HIR_MODULE_V1" or module[1] == "" or module[2] == "" {
@@ -49,6 +46,19 @@ export craft hir_validate(module) {
     yield [true, module, ""]
 }
 
+export craft hir_from_typed_ir(module) {
+    make checked := typed_ir_validate(module)
+    when not checked[0] { yield checked }
+    vary nodes := []
+    each node in module[4] {
+        change nodes := push(nodes, hir_node(node[1], node[2], node[3], node[4], node[5], node[6], node[7]))
+    }
+    make output := ["HIR_MODULE_V1", module[1], module[2], module[3], nodes, module[5]]
+    make output_checked := hir_validate(output)
+    when not output_checked[0] { yield output_checked }
+    yield [true, output, ""]
+}
+
 export craft hir_operation_to_mir(operation) {
     when operation == "const" { yield "CONST" }
     when operation == "copy" { yield "COPY" }
@@ -65,6 +75,43 @@ export craft hir_operation_to_mir(operation) {
     yield ""
 }
 
+export craft mir_operation_to_hir(operation) {
+    when operation == "CONST" { yield "const" }
+    when operation == "COPY" { yield "copy" }
+    when operation == "ADD" { yield "add" }
+    when operation == "SUB" { yield "sub" }
+    when operation == "MUL" { yield "mul" }
+    when operation == "COMPARE" { yield "compare" }
+    when operation == "CALL" { yield "call" }
+    when operation == "FIELD_LOAD" { yield "field_load" }
+    when operation == "FIELD_STORE" { yield "field_store" }
+    when operation == "AGGREGATE_BUILD" { yield "aggregate_build" }
+    when operation == "PHI" { yield "phi" }
+    when operation == "RETURN" { yield "return" }
+    yield ""
+}
+
+export craft mir_validate(module) {
+    when size(module) != 6 or module[0] != "MIR_MODULE_V1" or module[1] == "" or module[2] == "" {
+        yield lowering_error("RPR-MIR-0001", "expected MIR_MODULE_V1 with module and source identity")
+    }
+    vary typed_nodes := []
+    each node in module[4] {
+        when size(node) != 8 or node[0] != "MIR_NODE_V1" {
+            yield lowering_error("RPR-MIR-0002", "MIR contains a malformed node")
+        }
+        make operation := mir_operation_to_hir(node[2])
+        when operation == "" {
+            yield lowering_error("RPR-MIR-0003", "MIR contains an unsupported operation: " ++ node[2])
+        }
+        change typed_nodes := push(typed_nodes, typed_ir_node(node[1], operation, node[3], node[4], node[5], node[6], node[7]))
+    }
+    make typed_module := typed_ir_module(module[1], module[2], module[3], typed_nodes, module[5])
+    make checked := typed_ir_validate(typed_module)
+    when not checked[0] { yield checked }
+    yield [true, module, ""]
+}
+
 export craft hir_to_mir(module) {
     make checked := hir_validate(module)
     when not checked[0] { yield checked }
@@ -76,7 +123,10 @@ export craft hir_to_mir(module) {
         }
         change nodes := push(nodes, mir_node(node[1], operation, node[3], node[4], node[5], node[6], node[7]))
     }
-    yield [true, ["MIR_MODULE_V1", module[1], module[2], module[3], nodes, module[5]], ""]
+    make output := ["MIR_MODULE_V1", module[1], module[2], module[3], nodes, module[5]]
+    make output_checked := mir_validate(output)
+    when not output_checked[0] { yield output_checked }
+    yield [true, output, ""]
 }
 
 export craft mir_operation_to_lir(operation) {
@@ -96,27 +146,159 @@ export craft mir_operation_to_lir(operation) {
 }
 
 export craft mir_operation_has_result(operation) {
-    when operation == "CONST" or operation == "COPY" or operation == "ADD" or operation == "SUB" or operation == "MUL" or operation == "COMPARE" or operation == "CALL" or operation == "FIELD_LOAD" or operation == "AGGREGATE_BUILD" or operation == "PHI" {
-        yield true
-    }
-    yield false
+    yield operation != "FIELD_STORE" and operation != "RETURN"
 }
 
-export craft mir_validate(module) {
-    when size(module) != 6 or module[0] != "MIR_MODULE_V1" {
-        yield lowering_error("RPR-MIR-0001", "expected MIR_MODULE_V1")
+
+
+export craft lir_operation_known(operation) {
+    yield operation == "MOV_IMMEDIATE" or operation == "MOV" or operation == "ADD" or operation == "SUB" or operation == "MUL" or operation == "COMPARE" or operation == "CALL_ABI" or operation == "LOAD_FIELD" or operation == "STORE_FIELD" or operation == "BUILD_AGGREGATE" or operation == "SELECT_PHI" or operation == "RETURN_ABI"
+}
+
+export craft lir_operation_has_result(operation) {
+    yield operation != "STORE_FIELD" and operation != "RETURN_ABI"
+}
+
+export craft lir_validate(module) {
+    when size(module) != 7 or module[0] != "LIR_MODULE_V2" {
+        yield lowering_error("RPR-LIR-0001", "expected effects-preserving LIR_MODULE_V2")
     }
-    vary typed_nodes := []
-    each node in module[4] {
-        when size(node) != 8 or node[0] != "MIR_NODE_V1" {
-            yield lowering_error("RPR-MIR-0002", "MIR contains a malformed node")
+    when module[1] == "" or module[2] == "" or module[3] == "" {
+        yield lowering_error("RPR-LIR-0002", "LIR module, source and target identities are required")
+    }
+    make source_map := module[6]
+    when size(source_map) != 3 or source_map[0] != "SOURCE_MAP_V1" or source_map[1] != module[2] {
+        yield lowering_error("RPR-LIR-0003", "LIR SourceMap identity must match the module source")
+    }
+    when size(source_map[2]) != size(module[5]) {
+        yield lowering_error("RPR-LIR-0004", "LIR must preserve one SourceMap entry per node")
+    }
+
+    vary seen_ids := []
+    vary next_register := 0
+    vary index := 0
+    loop while index < size(module[5]) {
+        make node := module[5][index]
+        when size(node) != 9 or node[0] != "LIR_NODE_V2" {
+            yield lowering_error("RPR-LIR-0005", "LIR contains a malformed v2 node")
         }
-        change typed_nodes := push(typed_nodes, typed_ir_node(node[1], "mir_" ++ node[2], node[3], node[4], node[5], node[6], node[7]))
+        when node[1] < 0 or node[1] % 1 != 0 or node[2] == "" or node[5] == "" {
+            yield lowering_error("RPR-LIR-0006", "LIR node identity, operation and type are required")
+        }
+        when typed_ir_contains(seen_ids, node[1]) {
+            yield lowering_error("RPR-LIR-0007", "LIR node ids must be unique")
+        }
+        change seen_ids := push(seen_ids, node[1])
+        when not lir_operation_known(node[2]) {
+            yield lowering_error("RPR-LIR-0008", "LIR contains an unsupported operation: " ++ node[2])
+        }
+        when not typed_ir_effects_valid(node[6]) {
+            yield lowering_error("RPR-LIR-0009", "LIR effect sets must contain known, unique effects")
+        }
+        make checked_span := source_span_validate(node[7])
+        when not checked_span[0] { yield checked_span }
+        when node[7][1] != module[2] {
+            yield lowering_error("RPR-LIR-0010", "LIR Span belongs to a different source")
+        }
+        make entry := source_map[2][index]
+        when size(entry) != 3 or entry[0] != "SOURCE_MAP_ENTRY_V1" or entry[1] != node[1] or entry[2] != node[7] {
+            yield lowering_error("RPR-LIR-0011", "LIR SourceMap must preserve node order, identity and Span")
+        }
+
+        when lir_operation_has_result(node[2]) {
+            when node[3] != next_register {
+                yield lowering_error("RPR-LIR-0012", "LIR result registers must be assigned densely and deterministically")
+            }
+        } otherwise {
+            when node[3] != -1 {
+                yield lowering_error("RPR-LIR-0013", "LIR operations without values must use output register -1")
+            }
+        }
+        each input_register in node[4] {
+            when input_register < 0 or input_register % 1 != 0 or input_register >= next_register {
+                yield lowering_error("RPR-LIR-0014", "LIR input register must refer to a preceding definition")
+            }
+        }
+        when lir_operation_has_result(node[2]) {
+            change next_register := next_register + 1
+        }
+        change index := index + 1
     }
-    make typed_module := typed_ir_module(module[1], module[2], module[3], typed_nodes, module[5])
-    make checked := typed_ir_validate(typed_module)
-    when not checked[0] { yield checked }
     yield [true, module, ""]
+}
+
+export craft lowering_contract_validate(typed_module, hir_module, mir_module, lir_module, platform) {
+    make typed_checked := typed_ir_validate(typed_module)
+    when not typed_checked[0] { yield typed_checked }
+    make hir_checked := hir_validate(hir_module)
+    when not hir_checked[0] { yield hir_checked }
+    make mir_checked := mir_validate(mir_module)
+    when not mir_checked[0] { yield mir_checked }
+    make lir_checked := lir_validate(lir_module)
+    when not lir_checked[0] { yield lir_checked }
+    make platform_check := platform_validate(platform)
+    when not platform_check[0] { yield platform_check }
+    when not platform_process_abi_declared(platform) {
+        yield lowering_error("RPR-LIR-0001", "target process ABI is not declared; target LIR is blocked")
+    }
+
+    when typed_module[1] != hir_module[1] or typed_module[1] != mir_module[1] or typed_module[1] != lir_module[1] or typed_module[2] != hir_module[2] or typed_module[2] != mir_module[2] or typed_module[2] != lir_module[2] or typed_module[3] != hir_module[3] or typed_module[3] != mir_module[3] or typed_module[3] != lir_module[4] or lir_module[3] != platform[1] {
+        yield lowering_error("RPR-LOWER-0002", "module, source, type table or target identity drifted between stages")
+    }
+    when typed_module[5] != hir_module[5] or typed_module[5] != mir_module[5] or typed_module[5] != lir_module[6] {
+        yield lowering_error("RPR-LOWER-0002", "SourceMap provenance must be identical across every lowering stage")
+    }
+    when size(typed_module[4]) != size(hir_module[4]) or size(typed_module[4]) != size(mir_module[4]) or size(typed_module[4]) != size(lir_module[5]) {
+        yield lowering_error("RPR-LOWER-0002", "lowering stages must preserve the exact node count")
+    }
+
+    vary registers := []
+    vary next_register := 0
+    vary index := 0
+    loop while index < size(typed_module[4]) {
+        make typed_node := typed_module[4][index]
+        make hir := hir_module[4][index]
+        make mir := mir_module[4][index]
+        make lir := lir_module[5][index]
+
+        when typed_node[1] != hir[1] or typed_node[2] != hir[2] or typed_node[3] != hir[3] or typed_node[4] != hir[4] or typed_node[5] != hir[5] or typed_node[6] != hir[6] or typed_node[7] != hir[7] {
+            yield lowering_error("RPR-LOWER-0003", "Typed IR to HIR must preserve node identity and all semantic metadata")
+        }
+
+        make expected_mir_operation := hir_operation_to_mir(hir[2])
+        when expected_mir_operation == "" or mir[1] != hir[1] or mir[2] != expected_mir_operation or mir[3] != hir[3] or mir[4] != hir[4] or mir[5] != hir[5] or mir[6] != hir[6] or mir[7] != hir[7] {
+            yield lowering_error("RPR-LOWER-0004", "HIR to MIR must preserve the operation contract and node metadata")
+        }
+
+        make expected_lir_operation := mir_operation_to_lir(mir[2])
+        when expected_lir_operation == "" or lir[1] != mir[1] or lir[2] != expected_lir_operation or lir[5] != mir[3] or lir[6] != mir[4] or lir[7] != mir[5] or lir[8] != mir[7] {
+            yield lowering_error("RPR-LOWER-0005", "MIR to LIR must preserve type, effects, Span, payload and operation meaning")
+        }
+
+        vary expected_inputs := []
+        each operand_id in mir[6] {
+            make source_register := lowering_find_register(registers, operand_id)
+            when not source_register[0] {
+                yield lowering_error("RPR-LOWER-0006", "MIR operand has no preceding LIR virtual-register definition")
+            }
+            change expected_inputs := push(expected_inputs, source_register[1])
+        }
+        when lir[4] != expected_inputs {
+            yield lowering_error("RPR-LOWER-0006", "LIR inputs must map to the exact MIR operand definitions")
+        }
+
+        vary expected_output := -1
+        when mir_operation_has_result(mir[2]) {
+            change expected_output := next_register
+            change registers := push(registers, ["VREG_MAP_V1", mir[1], next_register])
+            change next_register := next_register + 1
+        }
+        when lir[3] != expected_output {
+            yield lowering_error("RPR-LOWER-0006", "LIR output register must map to the exact MIR value definition")
+        }
+        change index := index + 1
+    }
+    yield [true, ["LOWERING_CONTRACT_V2", size(typed_module[4]), platform[1]], ""]
 }
 
 export craft mir_to_lir(module, platform) {
@@ -150,9 +332,12 @@ export craft mir_to_lir(module, platform) {
             change registers := push(registers, ["VREG_MAP_V1", node[1], next_register])
             change next_register := next_register + 1
         }
-        change nodes := push(nodes, ["LIR_NODE_V1", node[1], operation, output_register, input_registers, node[3], node[5], node[7]])
+        change nodes := push(nodes, lir_node(node[1], operation, output_register, input_registers, node[3], node[4], node[5], node[7]))
     }
-    yield [true, ["LIR_MODULE_V1", module[1], module[2], platform[1], module[3], nodes, module[5]], ""]
+    make output := ["LIR_MODULE_V2", module[1], module[2], platform[1], module[3], nodes, module[5]]
+    make output_checked := lir_validate(output)
+    when not output_checked[0] { yield output_checked }
+    yield [true, output, ""]
 }
 
 export craft lower_typed_pipeline(module, platform) {
@@ -162,5 +347,7 @@ export craft lower_typed_pipeline(module, platform) {
     when not mir[0] { yield mir }
     make lir := mir_to_lir(mir[1], platform)
     when not lir[0] { yield lir }
-    yield [true, ["LOWERING_RESULT_V1", hir[1], mir[1], lir[1]], ""]
+    make checked := lowering_contract_validate(module, hir[1], mir[1], lir[1], platform)
+    when not checked[0] { yield checked }
+    yield [true, ["LOWERING_RESULT_V2", hir[1], mir[1], lir[1]], ""]
 }

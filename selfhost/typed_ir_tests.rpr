@@ -16,10 +16,71 @@ assert(not missing[0] and missing[1] == "RPR-SPAN-0009", "missing provenance mus
 make altered := typed_ir_module("sample", "sample.rpr", [], nodes, source_map_create("other.rpr", source_map[1][2]))
 make altered_result := typed_ir_validate(altered)
 assert(not altered_result[0] and altered_result[1] == "RPR-TIR-0004", "SourceMap source identity mismatch must fail")
-make duplicate := typed_ir_node(1, "copy", "i64", [], span, [], 1)
+make duplicate := typed_ir_node(1, "copy", "i64", [], span, [1], 1)
 make duplicate_nodes := [node_a, duplicate]
 make duplicate_map := typed_ir_build_source_map("sample.rpr", duplicate_nodes)
 make duplicate_module := typed_ir_module("sample", "sample.rpr", [], duplicate_nodes, duplicate_map[1])
 make duplicate_result := typed_ir_validate(duplicate_module)
 assert(not duplicate_result[0] and duplicate_result[1] == "RPR-TIR-0008", "duplicate canonical node ids must fail")
+
+make late_value := typed_ir_node(2, "const", "i64", [], span, [], 10)
+make early_use := typed_ir_node(3, "add", "i64", [], span, [2, 1], nothing)
+make forward_nodes := [node_a, early_use, late_value]
+make forward_map := typed_ir_build_source_map("sample.rpr", forward_nodes)
+make forward_module := typed_ir_module("sample", "sample.rpr", [], forward_nodes, forward_map[1])
+make forward_result := typed_ir_validate(forward_module)
+assert(not forward_result[0] and forward_result[1] == "RPR-TIR-0021", "a linear IR must reject operands defined after their use")
+
+make short_add := typed_ir_node(2, "add", "i64", [], span, [1], nothing)
+make short_nodes := [node_a, short_add]
+make short_map := typed_ir_build_source_map("sample.rpr", short_nodes)
+make short_module := typed_ir_module("sample", "sample.rpr", [], short_nodes, short_map[1])
+make short_result := typed_ir_validate(short_module)
+assert(not short_result[0] and short_result[1] == "RPR-TIR-0020", "binary arithmetic must reject missing operands")
+
+make text_value := typed_ir_node(2, "const", "text", [], span, [], "x")
+make mixed_add := typed_ir_node(3, "add", "i64", [], span, [1, 2], nothing)
+make mixed_nodes := [node_a, text_value, mixed_add]
+make mixed_map := typed_ir_build_source_map("sample.rpr", mixed_nodes)
+make mixed_module := typed_ir_module("sample", "sample.rpr", [], mixed_nodes, mixed_map[1])
+make mixed_result := typed_ir_validate(mixed_module)
+assert(not mixed_result[0] and mixed_result[1] == "RPR-TIR-0022", "arithmetic must reject inconsistent operand types")
+
+make unknown_effect_node := typed_ir_node(1, "const", "i64", ["telepathy"], span, [], 42)
+make unknown_effect_nodes := [unknown_effect_node]
+make unknown_effect_map := typed_ir_build_source_map("sample.rpr", unknown_effect_nodes)
+make unknown_effect_module := typed_ir_module("sample", "sample.rpr", [], unknown_effect_nodes, unknown_effect_map[1])
+make unknown_effect_result := typed_ir_validate(unknown_effect_module)
+assert(not unknown_effect_result[0] and unknown_effect_result[1] == "RPR-TIR-0018", "unknown effects must fail closed")
+
+make duplicate_effect_node := typed_ir_node(1, "const", "i64", ["io", "io"], span, [], 42)
+make duplicate_effect_nodes := [duplicate_effect_node]
+make duplicate_effect_map := typed_ir_build_source_map("sample.rpr", duplicate_effect_nodes)
+make duplicate_effect_module := typed_ir_module("sample", "sample.rpr", [], duplicate_effect_nodes, duplicate_effect_map[1])
+make duplicate_effect_result := typed_ir_validate(duplicate_effect_module)
+assert(not duplicate_effect_result[0] and duplicate_effect_result[1] == "RPR-TIR-0019", "effect sets must not contain duplicates")
+
+make store := typed_ir_node(2, "field_store", "unit", ["mmio"], span, [1, 1], ["register", 0])
+make consume_store := typed_ir_node(3, "copy", "unit", [], span, [2], nothing)
+make void_nodes := [node_a, store, consume_store]
+make void_map := typed_ir_build_source_map("sample.rpr", void_nodes)
+make void_module := typed_ir_module("sample", "sample.rpr", [], void_nodes, void_map[1])
+make void_result := typed_ir_validate(void_module)
+assert(not void_result[0] and void_result[1] == "RPR-TIR-0023", "void operations must not be used as value definitions")
+
+make effectful_call := typed_ir_node(2, "call", "i64", ["io"], span, [1], ["callee", "fixture"])
+make effectless_return := typed_ir_node(3, "return", "i64", [], span, [2], nothing)
+make effect_nodes := [node_a, effectful_call, effectless_return]
+make effect_map := typed_ir_build_source_map("sample.rpr", effect_nodes)
+make effect_module := typed_ir_module("sample", "sample.rpr", [], effect_nodes, effect_map[1])
+make effect_result := typed_ir_validate(effect_module)
+assert(not effect_result[0] and effect_result[1] == "RPR-TIR-0024", "derived nodes must carry every inherited operand effect")
+
+make unsupported_node := typed_ir_node(1, "async_await", "i64", [], span, [], nothing)
+make unsupported_nodes := [unsupported_node]
+make unsupported_map := typed_ir_build_source_map("sample.rpr", unsupported_nodes)
+make unsupported_module := typed_ir_module("sample", "sample.rpr", [], unsupported_nodes, unsupported_map[1])
+make unsupported_result := typed_ir_validate(unsupported_module)
+assert(not unsupported_result[0] and unsupported_result[1] == "RPR-TIR-0017", "unrecognized operations must be rejected before lowering")
+
 emit "REAPER_TYPED_IR_CONFORMANCE_OK"

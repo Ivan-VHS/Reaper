@@ -31,9 +31,11 @@ Source: `selfhost/typed_lowering.rpr`.
 
 The pass chain is explicit:
 
-`TIR_MODULE_V1 -> HIR_MODULE_V1 -> MIR_MODULE_V1 -> LIR_MODULE_V1`.
+`TIR_MODULE_V1 -> HIR_MODULE_V1 -> MIR_MODULE_V1 -> LIR_MODULE_V2`.
 
-The implemented linear operation subset includes constants, copies, add/subtract/multiply, compare, calls, field loads/stores, aggregate construction, phi placeholders and return. MIR-to-LIR assigns virtual registers, resolves only prior value definitions, carries the exact SourceMap and binds LIR to a validated platform whose process ABI is declared.
+The implemented linear operation subset includes constants, copies, add/subtract/multiply, compare, calls, field loads/stores, aggregate construction, phi placeholders and return. MIR-to-LIR assigns deterministic virtual registers, resolves only prior value definitions, carries the exact SourceMap and binds LIR to a validated platform whose process ABI is declared. `LIR_NODE_V2` also retains the typed effect set; v1 did not, so the contract is explicitly versioned rather than silently changing the v1 record.
+
+`lowering_contract_validate(typed, hir, mir, lir, platform)` is the cross-stage gate. It validates each stage independently, then checks exact module/source/type-table identity, SourceMap identity and ordering, node count and node identity, operation mapping, type/effect/Span/payload preservation and deterministic operand/output register mapping. `lower_typed_pipeline` does not return a successful result until this gate passes; its result envelope is `LOWERING_RESULT_V2`.
 
 **Boundary:** this is not a complete CFG/SSA implementation. Branch/switch construction, dominance, phi elimination, optimization, liveness, register allocation, spilling, stack frames, instruction encoding and a final machine-code emitter remain incomplete. A profile-only DAK target is rejected before ABI-dependent LIR is produced.
 
@@ -81,3 +83,49 @@ python -m reaper examples/native_target_runtime_smoke.rpr --native build/native-
 ```
 
 The dedicated workflow is the acceptance gate; a local source edit or a queued workflow is not a passing result.
+
+## 7. Atomic backend engineering contract
+
+The twenty Ivan-VHS/Vyunенко formulations for atomic, element-oriented, component, microstructural, incremental, precise, contract-driven, IR-first and holistic development are **one engineering doctrine, not twenty parallel subsystems**. Reaper enforces them as six backend invariant families. Each family has one owner, a machine-checked boundary and a negative conformance fixture.
+
+| Invariant | Backend law | Enforcement |
+|---|---|---|
+| **A — Atomic representation** | Every node is a complete, uniquely identified operation with a known opcode, exact arity and explicit value/result behavior. | `typed_ir_validate`; malformed shapes and unsupported operations fail closed. |
+| **S — Semantic consistency** | Linear operands refer only to prior value definitions; operation type relations hold; inherited effects cannot disappear. | `typed_ir_validate`; diagnostics `RPR-TIR-0017`–`RPR-TIR-0024`. |
+| **P — Provenance and identity** | Module/source identity, node ordering, Span and exactly one SourceMap entry remain stable across all stages. | Typed IR, HIR, MIR and LIR validators plus cross-stage identity checks. |
+| **X — Transformation compatibility** | A lowering pass may change representation/opcode only through an explicit mapping; it may not change node meaning or silently drop type, effects, payload or source data. | `lowering_contract_validate`; the typed/HIR, HIR/MIR and MIR/LIR edges have separate diagnostics. |
+| **T — Target isolation** | Target-specific LIR requires a validated target and declared process ABI. Virtual registers are deterministic and may only consume prior definitions. | `platform_validate`, `platform_process_abi_declared`, `lir_validate`; profile-only DAK stays blocked. |
+| **V — Verifiable evolution** | Public record changes are versioned; each accepted increment has a positive and negative Reaper-native conformance fixture and CI entry point. | `TIR_MODULE_V1`, HIR/MIR v1, `LIR_MODULE_V2`, `LOWERING_RESULT_V2` and the typed compiler workflow. |
+
+### Mapping the development principles
+
+| Principle and development form | Enforced invariant |
+|---|---|
+| Непротиворечивость — Atomic Development | A, S |
+| Совместимость — Element-oriented Development | A, X |
+| Согласованность структур — Minimum Unit Principle | A, P |
+| Системная целостность — Microstructural Development | P, S |
+| Логическая совместимость — Component Development | S, X |
+| Архитектурное единство — Fine-grained Development | X |
+| Структурная согласованность — Decomposition Development | A, P |
+| Семантическая непротиворечивость — Incremental Development | S, V |
+| Функциональная совместимость — Precision Development | X, T |
+| Синхронизированность — Element-modular Development | P, X |
+| Унифицированность — Microarchitectural Design | A, X |
+| Гармонизированность — Contract-oriented Development | S, X |
+| Взаимосвязанность — Locally isolated Development | X, T |
+| Системная синхронность — Single-purpose Development | P, X |
+| Методологическое единство — Minimum-sufficient Implementation | A, V |
+| Концептуальная целостность — Semantically atomic Design | A, S |
+| Интероперабельность — Element-by-element Engineering | T, X |
+| Согласованность контрактов — Micro-level System Engineering | P, S |
+| Кросс-компонентная совместимость — Detailed Component Design | P, X |
+| Глобальная непротиворечивость — Atomic-incremental Engineering | P, S, V |
+
+### Compatibility and scope rules
+
+- Typed IR, HIR and MIR keep their v1 node envelopes. LIR changes to v2 because effect metadata is now part of the executable backend contract; consumers must reject `LIR_MODULE_V1` rather than interpret it as v2.
+- The stage gate is intentionally linear. It proves prior-definition ordering for the implemented linear subset; it does **not** prove CFG dominance, branch-sensitive SSA, phi elimination or general control-flow correctness.
+- `LIR_MODULE_V2` remains a target-bound virtual-register representation. It is not machine code, an object file, a linker input or proof of executable native lowering.
+- The typed lowering conformance workflow already selects `selfhost/typed_ir.rpr`, `selfhost/typed_lowering.rpr` and `selfhost/*_tests.rpr`; no parallel CI framework is needed.
+- No profile, plan, documentation row or passing schema validator upgrades a capability's maturity status. Runtime/code-generation claims still require the corresponding backend implementation and target execution evidence.
