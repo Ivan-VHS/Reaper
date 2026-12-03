@@ -97,7 +97,11 @@ int reaper_volt15_module_matches(
     const char *filter
 );
 
-/* Execute one registered module. The output is committed only on success. */
+/*
+ * Trusted native-host API only: this direct call does not resolve effect or
+ * capability grants. Reaper source/runtime dispatch must use
+ * reaper_volt15_execute_authorized() below. Output commits only on success.
+ */
 ReaperVolt15Status reaper_volt15_execute(
     uint32_t module_id,
     const ReaperVolt15Context *context,
@@ -120,6 +124,7 @@ ReaperVolt15Status reaper_volt15_execute_authorized(
     ReaperVolt15Error *error
 );
 
+/* Trusted native-host lookup helper; source/runtime calls use authorized dispatch. */
 ReaperVolt15Status reaper_volt15_execute_by_slug(
     const char *slug,
     const ReaperVolt15Context *context,
@@ -128,6 +133,7 @@ ReaperVolt15Status reaper_volt15_execute_by_slug(
 );
 
 /*
+ * Trusted native-host batch helper; no source-level authority is inferred.
  * Execute every module matching filter (NULL/empty means all).
  * The result array is committed only if all selected handlers succeed and
  * capacity is sufficient. On failure, *result_count is zero and output
