@@ -1,7 +1,7 @@
 # VOLT//15 integration for Reaper
 
-**Contracts:** volt15.result/v1 and volt15.report/v1  
-**Implementation:** stdlib/volt15.rpr  
+**Contracts:** volt15.result/v1 and volt15.report/v1
+**Implementation:** stdlib/volt15.rpr
 **Interactive entry point:** examples/volt15_cli.rpr
 
 VOLT//15 is integrated as a Reaper library, not as a second C runtime. The original fifteen concepts are retained as deterministic computational modules. Their layout scores are illustrative indices: they are neither browser measurements nor performance telemetry from a running UI.
