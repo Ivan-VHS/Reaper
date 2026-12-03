@@ -25,6 +25,7 @@ From the Reaper repository:
 python -m reaper portfolio report --workspace /path/to/ivan-vhs-workspace
 python -m reaper portfolio project ventusample --workspace /path/to/ivan-vhs-workspace
 python -m reaper portfolio target-price --unit-cost 12.50 --gross-margin 0.60
+python -m reaper portfolio unit-economics --unit-cost 12.50 --fixed-costs 800 --quantity 100 --selling-price 35 --channel-fee-rate 0.08
 python -m reaper portfolio serve --workspace /path/to/ivan-vhs-workspace --host 127.0.0.1 --port 8765
 \`\`\`
 
@@ -55,6 +56,22 @@ The target-price endpoint accepts a JSON object:
   "target_gross_margin": 0.6
 }
 \`\`\`
+
+
+
+The unit-economics endpoint accepts a one-period scenario:
+
+```json
+{
+  "unit_cost": 12.5,
+  "fixed_costs": 800,
+  "quantity": 100,
+  "selling_price": 35,
+  "channel_fee_rate": 0.08
+}
+```
+
+It calculates direct gross margin, channel-adjusted contribution margin, projected revenue, variable cost, channel fees, contribution before fixed costs, operating result before tax and the exact break-even quantity when contribution is positive. It does not round the break-even quantity to a whole saleable unit. This is scenario arithmetic, not verified demand or a forecast. Taxes, financing, refunds, inventory loss and unmodeled channel/support costs remain outside the model.
 
 The computed amount is a cost-derived floor only. It is not a market-price recommendation. Taxes, payment fees, distribution costs, fixed costs, support costs, competitor prices, willingness to pay and local pricing rules must be evaluated independently.
 
