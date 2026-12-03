@@ -1,91 +1,76 @@
-# Reaper — 系统语言与开发工作台
+# Reaper — 面向流的系统语言
 
+**让执行过程显式化。为每种 effect 定义契约。在信任 backend 之前先验证语义。**
 
-## 🧸 儿童小课堂
+Reaper 是一种面向流的系统语言，拥有自己的源代码语法（`.rpr`）、语言语义、诊断系统和开发工具。它围绕类型化操作、显式 effect、不变量和可检查执行来设计，而不是把宿主语言脚本包装成一门新语言。
 
-**这是什么？** Reaper 是一种编程语言：你写下准确的步骤，Reaper 工具会检查或执行这些步骤。
+语言定义由 Semantic Core 和 conformance 测试语料确定。编译器原型、参考工具和编辑器界面都只是实现路径；任何单一实现都不能独立定义这门语言。
 
-**怎样开始？** 先看上面的 **Quick start**。当前参考运行环境使用 Python；C17 原生实现仍处于部分完成和实验阶段。
+[构建与验证](#构建与验证) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [语言功能](docs/FEATURES.md) · [Conformance 测试语料](conformance/README.md) · [架构](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [文档索引](docs/README.md)
 
-**请记住：** 计划中的功能不代表已经可用。原生编译器还没有达到参考运行环境的完整水平，请先查看每项功能的状态。
+## 语言契约
 
-**小词典：** compiler = 程序翻译器；parser = 语法检查器；runtime = 按步骤执行的引擎。
+Reaper 将程序视为一个类型化流程，其操作、状态转换和 effect 都可以检查和验证。核心设计包括：
 
-[语言功能](docs/FEATURES.md) · [流处理配置文件](docs/REAPER_STREAM_PROCESSING_V1.md)（提案）· [完整语言规范](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [架构](docs/ARCHITECTURE.md) · [Studio 与 IDE](docs/REAPER_IDE.md)
+- **流式组合。** Pipeline 明确表达数据流动与阶段顺序。
+- **类型化语义。** Semantic Core 独立于具体实现定义受支持的源代码形式及其含义。
+- **契约与不变量。** 前置条件、后置条件和不变量检查属于程序行为，而不是非正式注释。
+- **显式 effect 与边界。** 状态、I/O 和特权操作都需要明确的所有权和声明式契约。
+- **源码定位诊断。** 错误保留源码位置和结构化诊断标识。
+- **先做 conformance，再声明 parity。** Backend 只对测试语料实际覆盖的行为具备兼容性。
 
-Reaper 是一款面向编译器工具、嵌入式软件和硬件相关程序的系统编程语言与本地开发工作台。
+## 工具链与当前成熟度
 
-Reaper 将编程语言与本地开发工作台结合，为编译器工程、嵌入式软件和硬件相关开发提供一套不断演进的环境。它希望让底层意图更容易表达、检查和迭代，同时不掩盖程序真正要求机器执行的操作。
-
-项目将源语言、诊断系统、参考运行时和熟悉的开发工具整合在一起。你可以在同一工作空间中编写程序、检查语法、探索行为，并连接语言工具服务。
-
-
-## 语义权威与实现状态
-
-当前受支持的 `.rpr` 语言子集，其规范行为由 [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md)、机器可读契约、语法配置文件以及版本化的 [一致性测试语料](conformance/README.md) 定义。所有实现都必须遵循这些规范；实现当前的行为不能反过来定义语言。
-
-Python tree-walk runtime 是临时的可执行兼容实现和差分验证基准，不是语言规范的权威，也不是计划长期保留的运行时依赖。Bytecode VM 是独立的执行路径。原生 C17 AOT 编译器目前只支持明确列出的子集。Typed AST/IR 的 schema 和验证器已经存在，但统一的 Typed AST → 已验证 IR → backend 流水线尚未完成；自举编译器和包管理器也仍未完成。通过初始一致性测试语料不代表覆盖了完整语言或实现了完整后端一致性。
-
-| 领域 | 状态 | 范围 |
+| 层面 | 当前状态 | 边界 |
 |---|---|---|
-| 当前语言子集的语义基线、参考执行、bytecode VM、模块加载和有界资源记账 | `DONE` | 仅限已文档化且经过测试的子集 |
-| 原生 C17 AOT、自举前端、Typed AST/IR 流水线以及 LSP/DAP 语义集成 | `PARTIAL` | 部分实现或结构性契约；不宣称完全一致 |
-| 确定性包管理器和完整的自举编译器流水线 | `MISSING` | 尚未在仓库中交付 |
+| 源语言、lexer/parser、语义契约和诊断 | **IMPLEMENTED** | 规范支持范围由 Semantic Core 和 conformance 数据定义 |
+| CLI、REPL、Windows Studio 基础、LSP 和 DAP | **PARTIAL / AVAILABLE** | 开发工具已存在；功能覆盖单独跟踪 |
+| 原生 C17 编译器/runtime 路径 | **PARTIAL** | 有界组件与原型；尚未达到功能等价或完整 parity 验证 |
+| Bytecode VM 与类型化 IR 流程 | **IN PROGRESS** | 只有已文档化且通过验证的阶段才构成可执行保证 |
+| 特权硬件服务和目标平台 backend | **NOT COMPLETE** | 原型、manifest 或策略声明不等于硬件执行证据 |
+| Jora 应用脚手架与产品目录 | **PARTIAL / SPECIFICATION** | 脚手架和目录不意味着编辑器已完整可安装 |
 
-`DONE` 要求已有实现及相关验证。`PARTIAL` 表示仅交付了明确限定的部分。`STUB` 表示占位实现，`MISSING` 表示不存在，`DEPRECATED` 表示已被替代。详见 [Semantic Core 迁移路线图](docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md)。
+仓库中保留了用于兼容和 bootstrap 的 legacy/reference 执行路径。它不是规范语言定义，也不是生产 runtime 的权威来源。生产语义由 Reaper 自身规范和 conformance 证据决定；原生实现必须通过测试证明 parity。
 
-## 不只是另一个开发工具
+## 构建与验证
 
-- **独立的源语言。** Reaper 提供自己的词法分析器、解析器、源码诊断和 .rpr 程序参考运行时。
-- **完整的本地开发循环。** CLI、REPL 和 Windows Studio 基础界面支持编写、检查与快速迭代。
-- **编辑器集成。** 标准输入/输出 LSP 与 DAP 服务，可将语言智能和调试工作流连接到兼容编辑器。
-- **原生系统方向。** 实验性 C17 后端支持通过显式 `--cache-dir` 复用经过完整性校验的构建；目前仅加速单文件编译，并不代表功能已完全对等。
-- **明确的外部运行时边界。** NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时，而不是悄悄嵌入替代实现。
-- **可组合的应用工具。** Jora 工具链探索如何将不同能力组装为专用应用。
-- **研究扩展。** HARVEST 定义了版本化领域模块，覆盖创意研究、证据跟踪、音频注释与协作分析。
+使用仓库提供的统一验证入口：
 
-- Processor Engineering Platform v1：项目/目标清单、Typed Registry 校验、Pytyliki 只读 CPU/ISA 证据，以及当前 scalar C17 主机 AOT 工作流切片。不宣称已实现特定 ISA 代码生成或特权处理器操作。
-- 处理器后端原型 v1：五个相互独立、受限的 C17 实现——RV32I 指令编码器、flat-image 链接器、ISA 子集模拟器、组合逻辑 SystemVerilog 发射器和布尔等价性检查器。尚未声明目标处理器或真实硬件资格。
-- Reaper 源语言、词法/语法分析器、参考运行时和诊断。
-- CLI、REPL、Windows Studio 基础、LSP 与 DAP 服务。
-- 实验性 C17 原生实现；当前尚未与参考运行时功能对等。
-- NOO TAH 将 JavaScript 执行交给官方 Node.js 运行时。
-- Jora 项目脚手架和能力组合；目录中的应用包仍是规范，不是可安装的编辑器。
+```sh
+make verify-all
+```
 
-Reaper 面向重视类型、诊断、运行时行为和硬件边界的系统软件开发。参考实现与原生实现是两条独立且明确的路线；实验性原生组件不会被包装成完整兼容。硬件服务和特权操作仍需要各自的契约与实现。
+该命令运行配置的 reference/compatibility 检查和原生 CTest 测试。验证语言契约时，请从 [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) 和相关 [conformance 测试语料](conformance/README.md) 开始。测试通过只证明被测试的行为，不代表未测试的 backend 或特权 effect 已获得认证。
 
-## 开始使用 Reaper
+## Reaper Studio 与开发者界面
 
-**参考运行时：** Python 3.10–3.12。**可选兼容工具：** Node.js 22/24。**原生路线：** CMake 3.16+ 与 C17 编译器。Windows Studio 需要 Tkinter。
+仓库包含 Reaper Studio 的实际界面截图。终端与 toolchain 图示仅作为补充预览，并不表示所有编译阶段或 backend 均已完成。
 
-~~~sh
-python -m venv .venv
-python -m pip install -e .
-python -m reaper --check examples/flow.rpr
-python -m reaper examples/flow.rpr
-~~~
+![Reaper Studio UI 截图](assets/screenshots/reaper-studio.png)
 
-启动 Studio 基础界面或交互式 REPL：
+![Reaper 终端预览](assets/reaper-terminal-preview.svg)
 
-~~~sh
-python reaper_desktop.py
-python -m reaper --repl
-~~~
+![Reaper toolchain 预览](assets/reaper-toolchain-preview.svg)
 
-运行参考运行时测试：
+## 架构导航
 
-~~~sh
-python -m unittest discover -s tests -v
-~~~
+| 主题 | 规范入口 |
+|---|---|
+| 源语法、类型和语义 | [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) |
+| 支持的功能与限制 | [功能矩阵](docs/FEATURES.md) |
+| 测试用例与预期行为 | [Conformance 测试语料](conformance/README.md) |
+| 编译器/runtime 阶段职责 | [架构](docs/ARCHITECTURE.md) |
+| 执行证据与阶段追踪 | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
+| Windows 开发环境 | [Studio / IDE](docs/REAPER_IDE.md) |
+| 架构决策 | [ADR](docs/adr/README.md) |
 
-## 探索语言与工具
+## 工程边界
 
-[Engine Foundry](docs/ENGINE_FOUNDRY_V1.md) · [功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md) · [硬件语言](docs/HARDWARE_LANGUAGE.md) · [Studio 与 IDE](docs/REAPER_IDE.md) · [Kora 标准库](docs/KORA.md) · [NOO TAH 运行时桥接](docs/NOO_TAH.md) · [文档索引](docs/README.md)
+- Reaper 语义不由 Python、C17 或 JavaScript 参考实现定义。
+- 原生 backend 仅支持经过验证的子集；没有 conformance 证据时不得宣称完整语言 parity。
+- DABI64、处理器服务和硬件操作需要独立的版本化契约、实现及目标平台验证。
+- 提案、manifest、目录和路线图描述预期结构，不构成功能已交付的证明。
 
-Jora 与研究扩展见 [Jora 应用工厂](docs/JORA_APPLICATION_FACTORY.md) 和 [HARVEST 集成](docs/HARVEST_REAPER_INTEGRATION.md)。
+修改语法、语义、IR、runtime 或 backend 前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全漏洞请通过 [SECURITY.md](SECURITY.md) 报告。Reaper 采用 [Apache-2.0 License](LICENSE)。
 
-## 工程准则
-
-行为必须可检查，边界必须明确，参考执行与原生执行必须诚实区分。可组合的契约优先于隐藏的魔法。
-
-贡献前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请通过 [SECURITY.md](SECURITY.md) 报告。Reaper 采用 [Apache-2.0 License](LICENSE)。
+**显式语义。可检查执行。版本化契约。没有证据，不作声明。**

@@ -1,25 +1,28 @@
-# Mora integration
+# Reaper Studio — DAK Desktop registration
 
-This directory describes how the Reaper Studio desktop application can be registered by a future native Mora launcher.
+**Status:** specified, not activated.  
+**Purpose:** optional registration metadata for the Reaper Studio developer application.
 
-## Manifest
+This directory describes a future DAK host-desktop registration. The manifest is not a launcher, installer or execution grant.
 
-\`manifest.json\` uses the DuckOS Mora application manifest v1.0.0 contract. It points to the repository's existing \`reaper_desktop.py\` entry point and the Python 3 runtime.
+## Manifest contract
 
-The declaration is **opt-in and not an active OS integration**. The current Mora HTML shell does not start native processes. The manifest has \`maturity_status: specified\` and \`verification_status: not_run\`; no installer, process broker or launch permission is added by this file.
+`manifest.json` follows the versioned DAK host-desktop application manifest. It currently points to the repository's legacy `reaper_desktop.py` entry point and Python 3 compatibility runtime. That legacy entry point is not the normative definition of Reaper semantics and is not a substitute for the native compiler/runtime roadmap.
 
-## Local launch
+The registration remains opt-in and inactive. The DAK browser reference preview cannot start native processes. The Qt 6 host-native shell can create top-level host windows, but does not execute manifest command strings; a trusted process broker and verified package lifecycle are not connected here.
 
-From the Reaper repository root, the project's documented Studio entry point is:
+## Local compatibility launch
 
-\`\`\`sh
+From the Reaper repository root, the legacy entry point may be run directly for compatibility work:
+
+~~~sh
 python reaper_desktop.py
-\`\`\`
+~~~
 
-Install and launch using the repository's own requirements and trusted build instructions. Reaper's Python language runtime and Studio remain independently usable without Mora.
+Use the repository's own trusted setup instructions. The language Semantic Core and conformance corpus remain authoritative regardless of this optional desktop-registration record.
 
 ## Security boundary
 
-A native launcher must validate the manifest, resolve the script beneath the trusted installed project root, choose a known Python runtime, pass arguments without shell interpolation and ask the operator to approve the first launch. A manifest must never cause an automatic installation or execution.
+A future native launcher must validate the manifest, resolve the entry point beneath the trusted installed project root, select an approved runtime, pass arguments without shell interpolation and request operator approval. Registration must never trigger automatic installation or execution.
 
-Project: [Ivan-VHS/Reaper](https://github.com/Ivan-VHS/Reaper). Project author/developer: Ivan-VHS.
+[Reaper project README](../../README.md) · [DAK repository](https://github.com/Ivan-VHS/DAK)

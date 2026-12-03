@@ -1,24 +1,45 @@
 # Reaper documentation
 
+The root [README](../README.md) describes the language, current implementation maturity, build entry point and engineering boundaries. The [Reaper Studio screenshot](../assets/screenshots/reaper-studio.png) shows the editor/workbench UI; terminal and toolchain illustrations remain supplementary previews, not proof of backend completeness.
 
-## 🧸 Kids’ Corner
+## Language authority
 
-**What is this?** This is the map of Reaper’s documentation. It points to explanations of the language, tools and their limits.
+- [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
+- [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
+- [Features and maturity](FEATURES.md) — implemented, partial, experimental and planned language surfaces.
+- [Conformance corpus](../conformance/README.md) — versioned positive/negative cases, expected behavior and stable diagnostics.
+- [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — staged acceptance gates for compiler and runtime work.
+- [Spec v1.0](SPEC-REAPER-v1.0.md) and [Plan IR schema](../spec/reaper-plan-ir.v1.schema.json) — versioned language/IR interchange boundary.
 
-**How do I use it?** Choose one topic and open its page. For your first steps, return to the main README and its Quick start section.
+The Python tree-walk runtime is a temporary compatibility implementation and differential oracle. It is not the semantic authority. Native C17, typed IR, VM and self-hosting milestones remain independently gated.
 
-**Remember:** A list of documents is a map, not a promise that every described feature is already implemented.
+## Compiler and runtime
 
-**Little dictionary:** documentation = the project’s guide; index = a table of contents; limit = a boundary.
+- [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
+- [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.
+- [Typed compiler IR](NATIVE_IR_EXECUTION.md) — HIR/MIR/LIR contracts and native-emission limits.
+- [Execution Trace v1](REAPER_EXECUTION_TRACE_V1.md) — bounded source-mapped evidence stream; backend emission hooks remain incomplete.
+- [Reaper System Features](REAPER_SYSTEM_FEATURES_V1.md) — bounded systems-language contracts and maturity.
+- [DABI64 Desktop Host](DABI64_DESKTOP_HOST_V1.md) — desktop ABI and host-provider boundary.
 
+## Developer experience
 
-Start with the [project README](../README.md) for installation, first commands and current implementation status. The [documentation map](INFORMATION_ARCHITECTURE.md) links every topic area.
+- [Studio and IDE](REAPER_IDE.md) — current LSP/DAP transport and supported protocol slice.
+- [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
+- [Applications](../applications/README.md) — application-layer source and build guidance.
+- [Frameworks](../frameworks/README.md) — framework catalogue and maturity.
+- [Kontexa](../kontexa/README.md) — documentation translation subsystem.
+- [PLAGUE](PLAGUE.md) — repository evolution framework and bounded automation policy.
 
-- [Language + Studio productization v1](REAPER_LANGUAGE_STUDIO_PRODUCTIZATION_V1_RU.md) — Reaper-specific architecture for the canonical frontend, verified compiler pipeline, LSP/DAP, native Studio, ecosystem boundaries and one-pass verification.
+## Verification and governance
 
-- [Architectural restructuring program v1](ARCHITECTURAL_RESTRUCTURING_PROGRAM_V1.md) — repository-specific module boundaries, dependency direction, migration gates and acceptance criteria.
+- [Conformance suite](../conformance/README.md) — the compatibility gate for every backend claim.
+- [Architecture Decision Records](adr/README.md) — accepted changes to ownership and public contracts.
+- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) — staged native compiler/runtime work.
+- [Documentation information architecture](INFORMATION_ARCHITECTURE.md) — complete subject map.
+- [Contribution guide](../CONTRIBUTING.md) · [Security policy](../SECURITY.md).
 
-- [Source decomposition v2](SOURCE_DECOMPOSITION_V1.md) — nine native static libraries, four remaining OBJECT groups, focused test ownership and preserved aggregate.
+## Documentation rule
 
 ## Semantic authority and maturity
 
