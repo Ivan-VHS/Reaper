@@ -73,7 +73,10 @@ from .token_catalog import (
     token_is_reserved,
 )
 from .thesis import ThesisLedger, ThesisLedgerError
-from .embedded import EmbeddedError, McuProfile, RegisterBank, build_project as build_embedded_project, init_project as init_embedded_project
+from .embedded import (
+    EmbeddedTarget, embedded_targets, embedded_profile, embedded_toolchain,
+    embedded_inspect, embedded_build_plan,
+)
 from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
@@ -113,8 +116,8 @@ __all__ = [
     "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
     "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
     "PytylikiBridge", "FfiError", "RuntimeDebugger", "DebugSnapshot",
-    "DebuggerStopped", "EmbeddedError", "McuProfile", "RegisterBank",
-    "build_embedded_project", "init_embedded_project", "SyntaxProfile",
+    "DebuggerStopped", "EmbeddedTarget", "embedded_targets", "embedded_profile",
+    "embedded_toolchain", "embedded_inspect", "embedded_build_plan", "SyntaxProfile",
     "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
     "register_syntax_profile", "resolve_syntax_profile", "__version__",
 ]
