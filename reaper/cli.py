@@ -125,6 +125,9 @@ def main(argv: list[str] | None = None) -> int:
     if arguments and arguments[0] == "embedded":
         from .embedded import main as embedded_main
         return embedded_main(arguments[1:])
+    if arguments and arguments[0] == "portfolio":
+        from .portfolio_backend import main as portfolio_main
+        return portfolio_main(arguments[1:])
     if arguments and arguments[0] == "interop":
         from .interop import main as interop_main
         return interop_main(arguments[1:])
