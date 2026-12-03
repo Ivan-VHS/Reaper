@@ -47,9 +47,9 @@ from .result import (
 )
 from .evolution import EvolutionEngine, EvolutionReport
 from .clife import (
-    CLifeError, CheckpointReport, CheckpointVerification, ReflashPlan, ReflashResult,
-    RepositoryNetwork, apply_reflash_plan, create_checkpoint, plan_reflash,
-    restore_checkpoint, verify_checkpoint,
+    AwakeningBranch, CLifeError, ClifeError, FaultEvent, FaultType, RuntimeState, Snapshot,
+    branch_awakening, handle_fault, load_snapshot, restore_snapshot,
+    save_snapshot, transition_steps,
 )
 from .runtime import Interpreter, run
 from .ir import CanonicalIR, IRVerificationError, lower as lower_to_ir
@@ -89,6 +89,9 @@ __all__ = [
     "result_and_then", "result_recover", "request_context", "context_get",
     "context_with", "context_to_map", "RuntimeTransaction", "Snapshot", "TransactionConflict", "TransactionError", "TransactionLimitError", "EvolutionEngine", "EvolutionReport",
     "ThesisLedger", "ThesisLedgerError",
+    "CLifeError", "ClifeError", "FaultType", "AwakeningBranch", "RuntimeState",
+    "FaultEvent", "save_snapshot", "load_snapshot", "restore_snapshot",
+    "branch_awakening", "handle_fault", "transition_steps",
     "accumulate", "aggregate", "amplify", "cartesianize", "combine", "compute",
     "compound", "convolve", "couple", "cross_multiply", "expand", "exponentiate",
     "factor", "fuse", "multiply", "pair", "product", "scale",
