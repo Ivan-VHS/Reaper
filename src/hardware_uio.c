@@ -276,11 +276,13 @@ static bool address_to_offset(
 }
 
 static void device_io_barrier(void) {
-#if defined(__aarch64__) || (defined(__arm__) && defined(__ARM_ARCH) && __ARM_ARCH >= 7)
+#if defined(__aarch64__)
     __asm__ volatile("dmb osh" ::: "memory");
+#elif defined(__arm__) && defined(__ARM_ARCH) && __ARM_ARCH >= 7
+    __asm__ volatile("dmb" ::: "memory");
 #elif defined(__riscv)
     __asm__ volatile("fence iorw, iorw" ::: "memory");
-#elif defined(__x86_64__) || defined(__i386__)
+#elif defined(__x86_64__)
     __asm__ volatile("mfence" ::: "memory");
 #else
     atomic_thread_fence(memory_order_seq_cst);
@@ -325,7 +327,7 @@ static int uio_bus_read(
         !address_to_offset(uio, address, width_bits, &offset))
         return 0;
 
-    if (width_bits == 64U && sizeof(uintptr_t) < 8U) return 0;
+    if (width_bits == 64 && sizeof(uintptr_t) < 8U) return 0;
     device_read_barrier_before(order);
     p = uio->register_base + offset;
     switch (width_bits) {
