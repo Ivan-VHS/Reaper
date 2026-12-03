@@ -159,7 +159,7 @@ class ProductPortfolioBackendTests(unittest.TestCase):
         self.assertFalse(quote["market_price_recommendation"])
 
     def test_cost_calculator_rejects_invalid_economic_inputs(self) -> None:
-        for cost, margin in ((-1, 0.5), (10, -0.1), (10, 0.95), (math.nan, 0.5), (10, math.inf)):
+        for cost, margin in ((-1, 0.5), (10, -0.1), (10, 0.95), (math.nan, 0.5), (10, math.inf), (10**1000, 0.5)):
             with self.subTest(cost=cost, margin=margin):
                 with self.assertRaises(PortfolioError):
                     calculate_target_price(cost, margin)
@@ -194,6 +194,7 @@ class ProductPortfolioBackendTests(unittest.TestCase):
             (10, 100, 10, 0, 0.1),
             (10, 100, 10, 25, 0.95),
             (math.nan, 100, 10, 25, 0.1),
+            (10**1000, 100, 10, 25, 0.1),
         )
         for values in invalid:
             with self.subTest(values=values):
