@@ -11,6 +11,7 @@ import argparse
 import ipaddress
 import json
 import math
+import socket
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -565,6 +566,8 @@ def _make_handler(workspace: Path):
                 self._error(400, f"invalid JSON request: {error}")
             except PortfolioError as error:
                 self._error(422, str(error))
+            except ValueError as error:
+                self._error(400, f"invalid request metadata: {error}")
             except (OSError, RuntimeError) as error:
                 self._error(500, f"economics backend failure: {error}")
 
@@ -580,7 +583,13 @@ def serve(workspace: str | Path, host: str = "127.0.0.1", port: int = 8765) -> N
     if not 0 <= port <= 65535:
         raise PortfolioError("port must be between 0 and 65535")
     root = Path(workspace).expanduser().resolve(strict=True)
-    server = ThreadingHTTPServer((host, port), _make_handler(root))
+    server_type = ThreadingHTTPServer
+    if ipaddress.ip_address(host).version == 6:
+        class IPv6ThreadingHTTPServer(ThreadingHTTPServer):
+            address_family = socket.AF_INET6
+
+        server_type = IPv6ThreadingHTTPServer
+    server = server_type((host, port), _make_handler(root))
     print(f"Reaper Product Portfolio API: http://{host}:{server.server_address[1]}/v1/portfolio")
     try:
         server.serve_forever()
