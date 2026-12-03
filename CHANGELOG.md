@@ -13,7 +13,7 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 - No compatibility changes to the Reaper language or runtime contracts.
 
 ### Fixed
-- No release entries yet.
+- Updated stale top-level CLife re-exports to match the current checkpoint/recovery module, removing an import-time package failure that blocked Reaper CLI and package consumers.
 
 ### Security
 - Portfolio discovery reads bounded local JSON manifests only; it does not execute inspected project code, make network calls, or collect telemetry. The HTTP service refuses non-loopback bind addresses.
