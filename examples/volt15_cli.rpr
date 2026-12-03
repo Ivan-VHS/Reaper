@@ -1,0 +1,65 @@
+# Interactive VOLT//15 front end implemented in Reaper.
+import "../stdlib/volt15.rpr" as volt15
+
+craft show_results(results) {
+    each item in results {
+        emit "[OK] " ++ item["title"] ++ " (score=" ++ text(item["score"]) ++ "): " ++ item["summary"]
+    }
+}
+
+craft offer_export(results) {
+    make format := lower(trim(ask("Export report [json/html/none]: ")))
+    when format == "json" {
+        yield volt15["save_json"]("volt15-report.json", results)
+    }
+    when format == "html" {
+        yield volt15["save_html"]("volt15-report.html", results)
+    }
+    yield nothing
+}
+
+make action := lower(trim(ask("VOLT//15 action [list/run/all]: ")))
+vary seed := 2026
+make seed_text := trim(ask("Deterministic seed [2026]: "))
+when seed_text != "" {
+    change seed := to_int(number(seed_text))
+}
+
+when action == "list" {
+    make modules := volt15["catalog"]("")
+    each module in modules {
+        emit text(module["id"]) ++ " | " ++ module["slug"] ++ " | " ++ module["category"] ++ " | " ++ module["title"]
+    }
+} otherwise {
+    when action == "run" {
+        make selector := trim(ask("Module ID or slug: "))
+        make raw_param := trim(ask("Parameter [empty = module default]: "))
+        vary param := nothing
+        when raw_param != "" {
+            change param := raw_param
+        }
+        make result := volt15["run_one"](selector, param, seed)
+        make results := [result]
+        show_results(results)
+        make saved := offer_export(results)
+        when saved != nothing {
+            emit "Report saved: " ++ text(saved)
+        }
+    } otherwise {
+        when action == "all" {
+            make query := trim(ask("Module/category search [empty = all]: "))
+            make results := volt15["run_all"](query, nothing, seed)
+            when size(results) == 0 {
+                emit "No modules matched the requested filter."
+            } otherwise {
+                show_results(results)
+                make saved := offer_export(results)
+                when saved != nothing {
+                    emit "Report saved: " ++ text(saved)
+                }
+            }
+        } otherwise {
+            emit "Usage: choose list, run or all."
+        }
+    }
+}
