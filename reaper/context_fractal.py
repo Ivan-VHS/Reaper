@@ -638,11 +638,13 @@ class ContextFractalEngine:
         if not isinstance(policy, ContextOptions):
             raise InvalidContextError("options must be a ContextOptions instance")
 
+        # object_id is the host-issued identity of the selected object/range.
+        # Do not hash selected text into a public identifier: short selections
+        # are vulnerable to dictionary attacks against unsalted content hashes.
         context_id = _stable_id(
             snapshot.object_id,
             str(snapshot.document_version),
             snapshot.object_kind.value,
-            hashlib.sha256(snapshot.selected_text.encode("utf-8")).hexdigest(),
         )
         scene_id = f"context-root-{_stable_id(context_id, '1')}"
         specs = _catalog(snapshot)
