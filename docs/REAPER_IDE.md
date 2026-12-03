@@ -102,3 +102,10 @@ Do not present target selection, live register inspection, firmware flashing, or
 The executable v1 contracts live in [HARDWARE_WORKSPACE_V1.md](HARDWARE_WORKSPACE_V1.md) and selfhost/hardware_workspace.rpr. The Reaper source validates target tuples, MCU manifests, memory maps and linker-section placements, resource ceilings, annotated inspection IR, simulator argv plans, captured debugger snapshots, and hardware authorization preflight records. The regression fixtures are Reaper source executed by tests/test_hardware_workspace.py.
 
 The implementation is intentionally not a privileged adapter: it does not map physical addresses, execute QEMU, connect to a debug probe, flash a board, or enforce OS-level authorization. The compiler inspector consumes an explicit inspection interchange rather than claiming that the current native backend emits all typed ownership/effect data. See the contract document for exact data shapes and verification boundaries.
+
+
+## Linux UIO physical MMIO transport
+
+The checked native C MMIO descriptors now have a Linux UIO transport in `include/reaper/hardware_uio.h` and `src/hardware_uio.c`. It opens one explicitly named `/dev/uioN`, verifies the character-device identity and selected sysfs map, derives the granted physical range from `addr + offset` and `size - offset`, and maps only the pages needed for that grant. Writes require an explicit `REAPER_HW_CAP_MMIO_WRITE` grant and writable device-node permissions; there is no `/dev/mem` fallback.
+
+This is a native host transport, not a Reaper-language built-in and not a generic MCU programmer. The selected kernel driver must be reviewed to confirm it registers a `UIO_MEM_PHYS` map; UIO sysfs does not expose the memory type. The transport does not add SWD/JTAG, CMSIS-DAP, ST-Link/J-Link, flashing, interrupts or DMA. CI uses a file-backed mapping and does not claim hardware-in-the-loop qualification. See [Linux UIO physical MMIO backend](LINUX_UIO_HARDWARE_BACKEND.md).

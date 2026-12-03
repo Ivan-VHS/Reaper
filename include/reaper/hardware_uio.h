@@ -25,8 +25,8 @@ typedef struct ReaperHwUio ReaperHwUio;
 typedef struct {
     const char *device_path;       /* Exactly /dev/uioN */
     uint32_t map_index;
-    uint64_t expected_base;        /* Must match sysfs mapN/addr */
-    uint64_t expected_size;        /* Non-zero subset of sysfs mapN/size */
+    uint64_t expected_base;        /* Must match sysfs mapN/addr + mapN/offset */
+    uint64_t expected_size;        /* Non-zero, <= sysfs mapN/size - mapN/offset */
     uint32_t granted_capabilities; /* READ by default; WRITE must be explicit */
 } ReaperHwUioConfig;
 

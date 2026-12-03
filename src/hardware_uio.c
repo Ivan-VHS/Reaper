@@ -23,6 +23,14 @@
 #define REAPER_HW_UIO_MAX_MAP_BYTES (UINT64_C(64) * UINT64_C(1024) * UINT64_C(1024))
 #define REAPER_HW_UIO_MAX_ATTRIBUTE 96U
 
+#if defined(__x86_64__) || defined(__aarch64__) || \
+    (defined(__arm__) && defined(__ARM_ARCH) && __ARM_ARCH >= 7) || \
+    defined(__riscv)
+#define REAPER_HW_UIO_HAS_IO_BARRIER 1
+#else
+#define REAPER_HW_UIO_HAS_IO_BARRIER 0
+#endif
+
 struct ReaperHwUio {
     int fd;
     void *mapping;
@@ -68,7 +76,7 @@ static void uio_clear_error(ReaperHwError *error) {
 
 static bool valid_capabilities(uint32_t capabilities) {
     const uint32_t allowed = REAPER_HW_CAP_MMIO_READ | REAPER_HW_CAP_MMIO_WRITE;
-    return (capabilities & allowed) != 0U;
+    return capabilities != 0U && (capabilities & ~allowed) == 0U;
 }
 
 static bool parse_uio_device(const char *path, unsigned *device_index) {
@@ -214,15 +222,23 @@ static uint64_t convert_endian(
 }
 
 static bool valid_uio_read_order(ReaperHwMemoryOrder order) {
-    return order == REAPER_HW_ORDER_RELAXED ||
-           order == REAPER_HW_ORDER_ACQUIRE ||
+    if (order == REAPER_HW_ORDER_RELAXED) return true;
+#if REAPER_HW_UIO_HAS_IO_BARRIER
+    return order == REAPER_HW_ORDER_ACQUIRE ||
            order == REAPER_HW_ORDER_SEQ_CST;
+#else
+    return false;
+#endif
 }
 
 static bool valid_uio_write_order(ReaperHwMemoryOrder order) {
-    return order == REAPER_HW_ORDER_RELAXED ||
-           order == REAPER_HW_ORDER_RELEASE ||
+    if (order == REAPER_HW_ORDER_RELAXED) return true;
+#if REAPER_HW_UIO_HAS_IO_BARRIER
+    return order == REAPER_HW_ORDER_RELEASE ||
            order == REAPER_HW_ORDER_SEQ_CST;
+#else
+    return false;
+#endif
 }
 
 static bool valid_uio_endian(ReaperHwEndian endian) {
@@ -469,30 +485,43 @@ ReaperHwStatus reaper_hw_uio_open(
                         "cannot read UIO map identity from sysfs");
     }
 
-    if (sysfs_base != config->expected_base || sysfs_size == 0U ||
-        config->expected_size > sysfs_size || page_offset > (uint64_t)SIZE_MAX) {
-        (void)close(fd);
-        return uio_fail(error, REAPER_HW_ACCESS_DENIED, config->expected_base,
-                        "UIO physical base or map size does not match the project grant");
-    }
-
     page_size = sysconf(_SC_PAGESIZE);
     if (page_size <= 0 || page_offset >= (uint64_t)page_size) {
         (void)close(fd);
         return uio_fail(error, REAPER_HW_INVALID_REGION, config->expected_base,
                         "UIO map offset is not a valid page offset");
     }
-    if (sysfs_size > REAPER_HW_UIO_MAX_MAP_BYTES ||
-        sysfs_size > UINT64_MAX - page_offset) {
+    if (sysfs_base % (uint64_t)page_size != 0U ||
+        sysfs_size == 0U || sysfs_size % (uint64_t)page_size != 0U ||
+        page_offset >= (uint64_t)page_size ||
+        sysfs_base > UINT64_MAX - page_offset ||
+        sysfs_base + page_offset != config->expected_base ||
+        page_offset >= sysfs_size ||
+        config->expected_size > sysfs_size - page_offset) {
         (void)close(fd);
-        return uio_fail(error, REAPER_HW_INVALID_REGION, config->expected_base,
-                        "UIO map exceeds the bounded mapping size");
+        return uio_fail(error, REAPER_HW_ACCESS_DENIED, config->expected_base,
+                        "UIO map is not a page-aligned physical map or its granted range does not match sysfs");
     }
-    map_length = sysfs_size + page_offset;
-    if (map_length > (uint64_t)SIZE_MAX) {
+
+    /* Map only the pages intersecting the explicitly granted resource.
+       UIO reports a page-aligned map base; offset identifies the real
+       resource start within the first page. */
+    if (config->expected_size > UINT64_MAX - page_offset ||
+        page_offset + config->expected_size >
+            UINT64_MAX - ((uint64_t)page_size - 1U)) {
         (void)close(fd);
         return uio_fail(error, REAPER_HW_INVALID_REGION, config->expected_base,
-                        "UIO map does not fit the host address space");
+                        "granted UIO range overflows the mmap length");
+    }
+    map_length = ((page_offset + config->expected_size +
+                   (uint64_t)page_size - 1U) /
+                  (uint64_t)page_size) * (uint64_t)page_size;
+    if (map_length > sysfs_size ||
+        map_length > REAPER_HW_UIO_MAX_MAP_BYTES ||
+        map_length > (uint64_t)SIZE_MAX) {
+        (void)close(fd);
+        return uio_fail(error, REAPER_HW_INVALID_REGION, config->expected_base,
+                        "granted UIO pages exceed the bounded sysfs map");
     }
     if ((uint64_t)config->map_index >
         (uint64_t)INT64_MAX / (uint64_t)page_size) {

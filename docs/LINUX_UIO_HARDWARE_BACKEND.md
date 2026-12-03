@@ -14,13 +14,14 @@ Before mapping, it verifies all of the following:
 - the path is exactly /dev/uioN, not an arbitrary file or /dev/mem;
 - the opened object is a character device;
 - its major:minor identity matches /sys/class/uio/uioN/dev;
-- the requested map's sysfs physical base matches the project's expected_base;
-- the requested size is non-zero and is contained by the sysfs map size;
-- the sysfs page offset and map index produce a bounded, representable mmap range;
-- the requested map is at most 64 MiB;
+- the selected UIO map has a page-aligned address and page-multiple size;
+- the project's expected_base equals sysfs addr + offset;
+- the granted byte count fits within sysfs size - offset;
+- only the pages intersecting the granted range are mapped;
+- the resulting map is at most 64 MiB;
 - the caller provides an explicit non-zero capability mask.
 
-Each access is checked again against the selected physical base and size. The bus adapter also independently checks the read/write capability. Endian conversion is performed at the width requested by the register descriptor. Ordered accesses use CPU I/O barriers on x86, ARMv7+/AArch64 and RISC-V, with a C11 fence fallback for other Linux architectures.
+Each access is checked again against the selected physical base and size. The bus adapter also independently checks the read/write capability. Endian conversion is performed at the width requested by the register descriptor. Ordered accesses use CPU I/O barriers on x86_64, ARMv7+/AArch64 and RISC-V. On other Linux architectures, only relaxed access ordering is accepted; acquire/release/seq-cst requests fail closed.
 
 The backend consumes the existing ReaperHwRegion and ReaperHwRegister contracts. Width, alignment, register access mode, required capability bits and read/write memory-order validation remain enforced by reaper_hw_read / reaper_hw_write before the physical callback executes.
 
@@ -109,6 +110,7 @@ To enable writes, the host must opt in by including REAPER_HW_CAP_MMIO_WRITE in 
 
 ## Trust boundary and limits
 
+- The UIO sysfs ABI does not expose the kernel map's uio_mem.memtype. Audit the selected driver and use this physical transport only when it registers the map as UIO_MEM_PHYS. Standard uio_pci_generic and uio_pdrv_genirq drivers use UIO_MEM_PHYS; a custom UIO_MEM_LOGICAL/ UIO_MEM_VIRTUAL map is not a physical MMIO transport.
 - Linux UIO and the kernel driver are the mapping/physical-resource boundary. The Reaper library does not elevate privileges.
 - The granted_capabilities field is a host-supplied grant, not a cryptographic project identity or an authorization broker. The OS device-node permissions remain the effective process boundary. A future broker must validate the project manifest and persist the audit record before granting a writable UIO descriptor.
 - /dev/mem, arbitrary physical-address mappings, kernel module loading, board flashing and bootloader writes are not implemented.

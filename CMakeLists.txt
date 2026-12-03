@@ -451,6 +451,7 @@ install(TARGETS reaper_ffi_shared
  RUNTIME DESTINATION bin
  ARCHIVE DESTINATION lib
 )
+install(TARGETS reaper_hardware ARCHIVE DESTINATION lib)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
  install(TARGETS reaper_hardware_uio ARCHIVE DESTINATION lib)
