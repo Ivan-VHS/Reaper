@@ -1149,6 +1149,9 @@ const char *reaper_volt15_status_name(ReaperVolt15Status status) {
     case REAPER_VOLT15_CAPACITY: return "capacity";
     case REAPER_VOLT15_INVALID_RESULT: return "invalid-result";
     case REAPER_VOLT15_FORMAT_ERROR: return "format-error";
+    case REAPER_VOLT15_EFFECT_DENIED: return "effect-denied";
+    case REAPER_VOLT15_CAPABILITY_DENIED: return "capability-denied";
+    case REAPER_VOLT15_TARGET_DENIED: return "target-denied";
     default: return "unknown";
     }
 }
