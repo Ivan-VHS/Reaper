@@ -272,6 +272,7 @@ def _run_engine(rows: list[list[Any]], extra_source: str = "") -> Any:
     if not ENGINE_PATH.is_file():
         raise PortfolioError(f"Reaper portfolio engine is missing: {ENGINE_PATH}")
     source = ENGINE_PATH.read_text(encoding="utf-8")
+    source += "\nmake portfolio_output := portfolio_assess(portfolio_input)\n"
     if extra_source:
         source += "\n" + extra_source + "\n"
 
