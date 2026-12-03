@@ -39,7 +39,7 @@ The Python module reaper/context_fractal.py provides the deterministic, UI-indep
 
 1. **Root scene (depth 1)** always contains the four ordered axes: action, relations, transform and state.
 2. **Micro-scene (depth 2)** is selected from one root axis and is terminal. Its children are concrete action descriptors; attempting to expand it again raises ContextDepthError.
-3. The object adapter supplies a bounded ContextSnapshot: stable object identity, object kind, document revision, selected-text shape and readiness/counter data for local indexes. Supported first-version kinds are text, code, table column, media and generic objects.
+3. The object adapter supplies a bounded ContextSnapshot: stable ID for the selected object/range, object kind, document revision, selected-text shape and readiness/counter data for local indexes. Supported first-version kinds are text, code, table column, media and generic objects.
 4. Text actions adapt to granularity. Word-sized selections expose synonym/register/translation actions; ranges and blocks expose condensation, outlining, claim extraction and tone transformations. Code, table and media contexts have their own action catalogues.
 
 ### Preview and action safety
