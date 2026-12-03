@@ -47,6 +47,18 @@ class StaleContextError(ContextFractalError):
         )
 
 
+class StaleContextTargetError(ContextFractalError):
+    """The pointer/selection moved to another object without a document edit."""
+
+    def __init__(self, expected_object_id: str, actual_object_id: str) -> None:
+        self.expected_object_id = expected_object_id
+        self.actual_object_id = actual_object_id
+        super().__init__(
+            f"stale context target: expected {expected_object_id!r}, "
+            f"received {actual_object_id!r}"
+        )
+
+
 class UnavailableActionError(ContextFractalError):
     """An action is known, but its prerequisites or host policy are missing."""
 
@@ -94,8 +106,10 @@ class PreviewState(str, Enum):
 class ContextSnapshot:
     """Bounded facts about the object under the pointer/selection.
 
-    The snapshot is supplied by a trusted editor/domain adapter. It contains
-    counts and readiness flags rather than live widget objects or callbacks.
+    The snapshot is supplied by a trusted editor/domain adapter. object_id
+    uniquely identifies the selected object/range, not merely its containing
+    widget. It contains counts and readiness flags rather than live widget
+    objects or callbacks.
     selected_text stays inside this in-process session and is never copied
     into the serialized scene or action intent.
     """
@@ -747,11 +761,21 @@ class ContextFractalEngine:
         action_id: str,
         *,
         current_document_version: int,
+        current_object_id: str,
     ) -> ActionIntent:
         if not isinstance(session, ContextSession) or not isinstance(micro_scene, MicroScene):
             raise InvalidContextError("resolve expects a session and a micro-scene")
         self._validate_session(session)
         _validate_counter("current_document_version", current_document_version)
+        if (
+            not isinstance(current_object_id, str)
+            or not current_object_id.strip()
+            or len(current_object_id) > MAX_OBJECT_ID_LENGTH
+            or "\x00" in current_object_id
+        ):
+            raise InvalidContextError("current_object_id is invalid")
+        if current_object_id != session.snapshot.object_id:
+            raise StaleContextTargetError(session.snapshot.object_id, current_object_id)
         if micro_scene.context_id != session.root.context_id:
             raise InvalidContextError("micro-scene belongs to a different context")
         if micro_scene.parent_scene_id != session.root.scene_id or micro_scene.depth != 2:
