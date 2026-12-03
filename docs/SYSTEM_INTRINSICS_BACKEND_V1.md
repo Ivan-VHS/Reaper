@@ -1,7 +1,7 @@
 # Reaper System Intrinsic Backend v1
 
-**Status:** native C17 intrinsic catalogue and request resolver implemented; source-level intrinsic binding, full native lowering and runtime parity remain incomplete.  
-**ABI:** REAPER_INTRINSIC_ABI_VERSION = 1.  
+**Status:** native C17 intrinsic catalogue and request resolver implemented; source-level intrinsic binding, full native lowering and runtime parity remain incomplete.
+**ABI:** REAPER_INTRINSIC_ABI_VERSION = 1.
 **Scope:** the 51 foundational operations across memory/data, control flow, host I/O, concurrency, compiler metadata and presentation/runtime dispatch.
 
 ## Architecture
@@ -106,9 +106,9 @@ Canonical names are qualified by domain. The original short function names remai
 
 ### VOLT//15 runtime dispatch (entry 51)
 
-\`volt15.execute\` is the first native-runtime operation in the presentation domain. It accepts a module ID, a versioned \`ReaperVolt15Context\` and a caller-owned \`ReaperVolt15Result\`. Its gate requires a hosted target, \`memory.read\` + \`memory.write\` effects and the \`memory.access\` intrinsic capability. The route is \`runtime.reaper_volt15.execute.v1\`.
+`volt15.execute` is the first native-runtime operation in the presentation domain. It accepts a module ID, a versioned `ReaperVolt15Context` and a caller-owned `ReaperVolt15Result`. Its gate requires a hosted target, `memory.read` + `memory.write` effects and the `memory.access` intrinsic capability. The route is `runtime.reaper_volt15.execute.v1`.
 
-The implementation is split by ownership: \`reaper_volt15\` owns the fifteen handler functions and bounded serializers; \`reaper_intrinsics\` owns \`reaper_volt15_execute_authorized\`, which resolves the intrinsic plan before entering the runtime. The resolver remains a plan validator and does not itself execute handlers.
+The implementation is split by ownership: `reaper_volt15` owns the fifteen handler functions and bounded serializers; `reaper_intrinsics` owns `reaper_volt15_execute_authorized`, which resolves the intrinsic plan before entering the runtime. The resolver remains a plan validator and does not itself execute handlers.
 
 This integration does not add executable .rpr syntax or claim that the current scalar C17 AOT frontend lowers arbitrary VOLT15 source. That requires typed source operands, source maps and an explicit lowering implementation. The current backend API is callable through the native runtime boundary.
 
