@@ -104,9 +104,9 @@ export craft portfolio_gate_gaps(gates) {
                 change gaps := push(gaps, [
                     "commercial_gate",
                     gate[0],
+                    "commercial_gate",
                     gate[1],
-                    portfolio_gate_action(gate[0], gate[1]),
-                    "proposal"
+                    portfolio_gate_action(gate[0], gate[1])
                 ])
             }
         }
