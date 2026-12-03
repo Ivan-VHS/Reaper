@@ -35,7 +35,7 @@ endif()
 
 # Native VOLT//15 execution engine and compiler-facing intrinsic catalogue.
 add_library(reaper_volt15 STATIC src/volt15.c)
-target_include_directories(reaper_volt15 PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_volt15 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set_target_properties(reaper_volt15 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(UNIX)
     target_link_libraries(reaper_volt15 PUBLIC m)
@@ -47,7 +47,7 @@ else()
 endif()
 
 add_library(reaper_intrinsics STATIC src/intrinsics.c)
-target_include_directories(reaper_intrinsics PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_intrinsics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15)
 set_target_properties(reaper_intrinsics PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
