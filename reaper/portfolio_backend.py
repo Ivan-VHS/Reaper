@@ -416,6 +416,71 @@ def calculate_target_price(unit_cost: float, target_gross_margin: float) -> dict
     }
 
 
+def calculate_unit_economics(
+    unit_cost: float,
+    fixed_costs: float,
+    quantity: int,
+    selling_price: float,
+    channel_fee_rate: float = 0.0,
+) -> dict[str, Any]:
+    values = {
+        "unit_cost": unit_cost,
+        "fixed_costs": fixed_costs,
+        "selling_price": selling_price,
+        "channel_fee_rate": channel_fee_rate,
+    }
+    for name, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise PortfolioError(f"{name} must be a finite number")
+    if isinstance(quantity, bool) or not isinstance(quantity, int):
+        raise PortfolioError("quantity must be a positive integer")
+    if unit_cost < 0 or fixed_costs < 0:
+        raise PortfolioError("unit_cost and fixed_costs cannot be negative")
+    if quantity < 1:
+        raise PortfolioError("quantity must be at least one")
+    if selling_price <= 0:
+        raise PortfolioError("selling_price must be greater than zero")
+    if channel_fee_rate < 0 or channel_fee_rate >= 0.95:
+        raise PortfolioError("channel_fee_rate must be in [0, 0.95)")
+
+    interpreter = Interpreter(output=lambda _line: None, max_steps=100_000)
+    source = ENGINE_PATH.read_text(encoding="utf-8")
+    source += (
+        "\nmake portfolio_economics_output := portfolio_unit_economics("
+        "unit_cost, fixed_costs, quantity, selling_price, channel_fee_rate)\n"
+    )
+    for name, value in values.items():
+        interpreter.globals.define(name, value)
+    interpreter.globals.define("quantity", quantity)
+    interpreter.run(source, str(ENGINE_PATH), engine="treewalk")
+    result = interpreter.globals.get("portfolio_economics_output")
+    if not isinstance(result, list) or len(result) != 16:
+        raise PortfolioError("Reaper economics engine rejected the supplied scenario")
+
+    return {
+        "basis": "single-period contribution model before tax and financing",
+        "unit_cost": result[1],
+        "fixed_costs": result[7],
+        "planned_quantity": result[8],
+        "selling_price": result[0],
+        "channel_fee_rate": result[2],
+        "channel_fee_per_unit": result[3],
+        "contribution_per_unit_before_fixed_costs": result[4],
+        "contribution_margin_after_channel_fee": result[5],
+        "gross_margin_before_channel_fee": result[6],
+        "projected_revenue": result[9],
+        "projected_variable_cost": result[10],
+        "projected_channel_fees": result[11],
+        "projected_contribution_before_fixed_costs": result[12],
+        "projected_operating_result_before_tax": result[13],
+        "break_even_possible": result[14],
+        "break_even_units_exact": result[15],
+        "market_demand_validated": False,
+        "taxes_included": False,
+        "note": "Scenario arithmetic only; excludes taxes, financing, refunds, inventory loss and unmodeled channel/support costs.",
+    }
+
+
 def _loopback_host(host: str) -> bool:
     try:
         return ipaddress.ip_address(host).is_loopback
@@ -466,7 +531,11 @@ def _make_handler(workspace: Path):
 
         def do_POST(self) -> None:
             path = urlsplit(self.path).path.rstrip("/")
-            if path != "/v1/economics/target-price":
+            allowed = {
+                "/v1/economics/target-price",
+                "/v1/economics/unit-economics",
+            }
+            if path not in allowed:
                 self._error(404, "route not found")
                 return
             try:
@@ -478,11 +547,20 @@ def _make_handler(workspace: Path):
                 payload = json.loads(raw.decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise PortfolioError("request body must be a JSON object")
-                quote = calculate_target_price(
-                    payload.get("unit_cost"),
-                    payload.get("target_gross_margin"),
-                )
-                self._send(200, quote)
+                if path == "/v1/economics/target-price":
+                    result = calculate_target_price(
+                        payload.get("unit_cost"),
+                        payload.get("target_gross_margin"),
+                    )
+                else:
+                    result = calculate_unit_economics(
+                        payload.get("unit_cost"),
+                        payload.get("fixed_costs"),
+                        payload.get("quantity"),
+                        payload.get("selling_price"),
+                        payload.get("channel_fee_rate", 0.0),
+                    )
+                self._send(200, result)
             except (UnicodeError, json.JSONDecodeError) as error:
                 self._error(400, f"invalid JSON request: {error}")
             except PortfolioError as error:
@@ -530,6 +608,13 @@ def main(argv: list[str] | None = None) -> int:
     price_parser.add_argument("--unit-cost", type=float, required=True)
     price_parser.add_argument("--gross-margin", type=float, required=True)
 
+    economics_parser = subparsers.add_parser("unit-economics", help="calculate contribution, operating result and break-even for an explicit scenario")
+    economics_parser.add_argument("--unit-cost", type=float, required=True)
+    economics_parser.add_argument("--fixed-costs", type=float, required=True)
+    economics_parser.add_argument("--quantity", type=int, required=True)
+    economics_parser.add_argument("--selling-price", type=float, required=True)
+    economics_parser.add_argument("--channel-fee-rate", type=float, default=0.0)
+
     args = parser.parse_args(argv)
     try:
         if args.command == "report":
@@ -541,6 +626,14 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         elif args.command == "target-price":
             result = calculate_target_price(args.unit_cost, args.gross_margin)
+        elif args.command == "unit-economics":
+            result = calculate_unit_economics(
+                args.unit_cost,
+                args.fixed_costs,
+                args.quantity,
+                args.selling_price,
+                args.channel_fee_rate,
+            )
         else:
             parser.error("unsupported command")
             return 2
