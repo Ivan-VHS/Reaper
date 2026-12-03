@@ -31,7 +31,7 @@ static void registry_is_complete_and_stable(void) {
     assert(reaper_volt15_find_selector("999999999999999999999") == NULL);
     assert(reaper_volt15_find_selector("missing") == NULL);
     assert(reaper_volt15_module_matches(reaper_volt15_module_at(1U), "GRID"));
-    assert(reaper_volt15_module_matches(reaper_volt15_module_at(13U), "typography") == 0);
+    assert(reaper_volt15_module_matches(reaper_volt15_module_at(2U), "typography") == 0);
     assert(reaper_volt15_module_matches(reaper_volt15_module_at(13U), "POSTER"));
     assert(reaper_volt15_module_matches(reaper_volt15_module_at(0U), NULL));
 }
