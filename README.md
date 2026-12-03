@@ -26,6 +26,7 @@ Reaper treats a program as a typed flow whose operations, state transitions and 
 | Source language, lexer/parser, semantic contracts and diagnostics | **IMPLEMENTED** | The normative supported slice is defined by the Semantic Core and conformance data |
 | CLI, REPL, Windows Studio foundation, LSP and DAP services | **PARTIAL / AVAILABLE** | Developer surfaces exist; their feature coverage is tracked separately |
 | Native C17 compiler/runtime path | **PARTIAL** | Bounded components and prototypes; not yet feature-equivalent or fully parity-verified |
+| VOLT//15 native backend | **IMPLEMENTED SLICE** | Fifteen native handlers and an intrinsic-gated runtime ABI; general `.rpr` source lowering is not yet available |
 | Bytecode VM and typed IR pipeline | **IN PROGRESS** | Only documented and verified stages should be treated as executable guarantees |
 | Privileged hardware services and target-qualified backends | **NOT COMPLETE** | A prototype, manifest or policy declaration is not hardware execution evidence |
 | Jora application scaffolding and product catalogs | **PARTIAL / SPECIFICATION** | Scaffolding and catalogs do not imply installable, complete editors |
@@ -63,6 +64,7 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 | Execution evidence and stage traces | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
 | Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) |
 | Architectural decisions | [ADRs](docs/adr/README.md) |
+| VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
 
 ## Engineering boundaries
 
