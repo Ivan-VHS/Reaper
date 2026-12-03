@@ -67,12 +67,21 @@ function(reaper_add_source_module target)
     endif()
 endfunction()
 
+# The division leaf owns its public C17 API and remains independent of compiler internals.
+add_subdirectory(modules/division)
+
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
     src/parser.c
     src/typed_expression.c
     src/token_catalog.c
     src/ast_json.c
+)
+
+reaper_add_source_module(reaper_ir_objects
+    src/ir.c
+    src/optimizer.c
+    src/lower.c
 )
 
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
