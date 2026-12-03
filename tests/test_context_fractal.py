@@ -14,6 +14,7 @@ from reaper.context_fractal import (
     InvalidContextError,
     PreviewState,
     StaleContextError,
+    StaleContextTargetError,
     UnavailableActionError,
 )
 
@@ -84,20 +85,34 @@ class ContextFractalTests(unittest.TestCase):
         self.assertEqual(action.disabled_reason, "missing_relations_index")
         self.assertEqual(action.preview.state, PreviewState.UNAVAILABLE)
         with self.assertRaises(UnavailableActionError):
-            self.engine.resolve(session, micro, "find_mentions", current_document_version=0)
+            self.engine.resolve(session, micro, "find_mentions", current_document_version=0, current_object_id="text-3")
 
     def test_stale_document_version_is_rejected(self) -> None:
         session = self.engine.build(ContextSnapshot("text-4", "text", document_version=7, selected_text="A sentence."))
         micro = self.engine.expand(session, ContextAxis.TRANSFORM)
         with self.assertRaises(StaleContextError) as raised:
-            self.engine.resolve(session, micro, "condense_text", current_document_version=8)
+            self.engine.resolve(session, micro, "condense_text", current_document_version=8, current_object_id="text-4")
         self.assertEqual(raised.exception.expected_version, 7)
         self.assertEqual(raised.exception.actual_version, 8)
+
+    def test_stale_selection_target_is_rejected_without_document_edit(self) -> None:
+        session = self.engine.build(
+            ContextSnapshot("selected-range-1", "text", document_version=12, selected_text="Original range")
+        )
+        micro = self.engine.expand(session, ContextAxis.TRANSFORM)
+        with self.assertRaises(StaleContextTargetError):
+            self.engine.resolve(
+                session,
+                micro,
+                "suggest_synonyms",
+                current_document_version=12,
+                current_object_id="different-range-2",
+            )
 
     def test_transform_resolves_to_confirmation_intent_not_execution(self) -> None:
         session = self.engine.build(ContextSnapshot("text-5", "text", document_version=2, selected_text="A paragraph to refine."))
         micro = self.engine.expand(session, ContextAxis.TRANSFORM)
-        intent = self.engine.resolve(session, micro, "condense_text", current_document_version=2)
+        intent = self.engine.resolve(session, micro, "condense_text", current_document_version=2, current_object_id="text-5")
         self.assertEqual(intent.effect, ActionEffect.TRANSFORM)
         self.assertTrue(intent.requires_confirmation)
         self.assertEqual(intent.expected_document_version, 2)
@@ -140,7 +155,7 @@ class ContextFractalTests(unittest.TestCase):
         micro = self.engine.expand(session, ContextAxis.ACTION)
         forged = replace(micro, actions=())
         with self.assertRaises(InvalidContextError):
-            self.engine.resolve(session, forged, "inspect_selection", current_document_version=0)
+            self.engine.resolve(session, forged, "inspect_selection", current_document_version=0, current_object_id="forged-1")
 
     def test_external_effect_is_denied_by_default(self) -> None:
         snapshot = ContextSnapshot("sales-q2", "table_column", row_count=4, distinct_count=4)
@@ -170,8 +185,8 @@ class ContextFractalTests(unittest.TestCase):
         micro_b = self.engine.expand(session_b, ContextAxis.ACTION)
         action_a = micro_a.actions[0]
         action_b = micro_b.actions[0]
-        intent_a = self.engine.resolve(session_a, micro_a, action_a.action_id, current_document_version=4)
-        intent_b = self.engine.resolve(session_b, micro_b, action_b.action_id, current_document_version=4)
+        intent_a = self.engine.resolve(session_a, micro_a, action_a.action_id, current_document_version=4, current_object_id="code-1")
+        intent_b = self.engine.resolve(session_b, micro_b, action_b.action_id, current_document_version=4, current_object_id="code-1")
         self.assertEqual(intent_a.intent_id, intent_b.intent_id)
         self.assertEqual(intent_a.idempotency_key, intent_b.idempotency_key)
 
