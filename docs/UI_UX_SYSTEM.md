@@ -1,6 +1,6 @@
 # Reaper Studio UI/UX system
 
-**Status:** implemented in the Tkinter desktop workbench. The language runtime and CLI remain UI-independent.
+**Status:** the Tkinter desktop workbench is implemented. The FractalContext backend contract is implemented; binding it to Studio pointer events and visible cascades remains a separate UI integration step. The language runtime and CLI remain UI-independent.
 
 ## Product surface
 
@@ -30,6 +30,39 @@ Reaper Studio is a programming workbench for the MOST/Reaper language. Its core 
 - Make focus, active tabs, selected rows and output states distinguishable without color alone.
 - Support long lines, horizontal scrolling, large output and multi-size windows.
 - Keep reduced visual noise and stable contrast ahead of blur, glass or animated transitions.
+
+## FractalContext backend contract (v1)
+
+The Python module reaper/context_fractal.py provides the deterministic, UI-independent model for a two-level contextual scene. Its public entry points are ContextFractalEngine.build(), expand() and resolve(), with convenience functions build_context_scene() and expand_context_scene().
+
+### Scene model
+
+1. **Root scene (depth 1)** always contains the four ordered axes: action, relations, transform and state.
+2. **Micro-scene (depth 2)** is selected from one root axis and is terminal. Its children are concrete action descriptors; attempting to expand it again raises ContextDepthError.
+3. The object adapter supplies a bounded ContextSnapshot: stable object identity, object kind, document revision, selected-text shape and readiness/counter data for local indexes. Supported first-version kinds are text, code, table column, media and generic objects.
+4. Text actions adapt to granularity. Word-sized selections expose synonym/register/translation actions; ranges and blocks expose condensation, outlining, claim extraction and tone transformations. Code, table and media contexts have their own action catalogues.
+
+### Preview and action safety
+
+- Preview descriptors are read-only metadata built from the supplied local snapshot (for example, relation/source/history counts or a table-column profile). The backend does not run the action while constructing a preview.
+- Resolving a menu selection produces a typed ActionIntent, not an execution. It includes the action/effect, target identity, expected document revision, confirmation requirement, host capabilities and deterministic idempotency key.
+- resolve() rechecks the canonical session and child scene and rejects a changed document revision with StaleContextError. A UI or domain adapter must refresh the scene instead of applying an intent to stale selection state.
+- Effects are policy-gated. External effects are denied by default; for example, column export requires both an explicit external-effect allowance and a trusted filesystem.write capability.
+- Selected text stays in the in-process session and is not serialized into scenes or action intents. Inputs, counters, object identifiers and per-scene action counts are bounded.
+
+### Integration boundary
+
+This increment implements the backend model and its tests. It does not yet bind right-click/hover events in reaper/desktop.py, draw the cascading panels, implement pointer-trajectory grace periods, or provide the actual handlers for each action. The Studio adapter must keep Tk operations on the UI thread, route long-running work through its existing worker/queue boundary, localize the label_key/description_key values, and treat the returned intent as a request for a separately authorized handler. Hover delays, keyboard traversal, focus semantics and reduced-motion timing belong to that adapter, not to the context engine.
+
+### Verification
+
+Run the focused backend contract tests from the repository root:
+
+~~~sh
+python -m unittest discover -s tests -p 'test_context_fractal.py' -v
+~~~
+
+These tests cover the four-axis root, exactly two levels, type/granularity adaptation, preview metadata, missing-index and capability gates, stale revisions, forged-scene rejection, deterministic intents, bounded input and selection-text non-disclosure. Passing this focused suite does not by itself verify Studio UI integration or the full Reaper test suite.
 
 ## Shared visual contract
 
