@@ -37,7 +37,10 @@ typedef enum {
     REAPER_VOLT15_INVALID_PARAMETER = -4,
     REAPER_VOLT15_CAPACITY = -5,
     REAPER_VOLT15_INVALID_RESULT = -6,
-    REAPER_VOLT15_FORMAT_ERROR = -7
+    REAPER_VOLT15_FORMAT_ERROR = -7,
+    REAPER_VOLT15_EFFECT_DENIED = -8,
+    REAPER_VOLT15_CAPABILITY_DENIED = -9,
+    REAPER_VOLT15_TARGET_DENIED = -10
 } ReaperVolt15Status;
 
 /* A NULL or empty parameter selects the handler's documented default. */
@@ -98,6 +101,21 @@ int reaper_volt15_module_matches(
 ReaperVolt15Status reaper_volt15_execute(
     uint32_t module_id,
     const ReaperVolt15Context *context,
+    ReaperVolt15Result *result,
+    ReaperVolt15Error *error
+);
+
+/*
+ * Compiler/backend dispatch entry. It resolves the "volt15.execute" intrinsic
+ * against the caller's target, effect context and granted capability mask
+ * before invoking the handler. No implicit authority is added.
+ */
+ReaperVolt15Status reaper_volt15_execute_authorized(
+    uint32_t module_id,
+    const ReaperVolt15Context *context,
+    uint32_t target,
+    uint64_t available_effects,
+    uint64_t granted_capabilities,
     ReaperVolt15Result *result,
     ReaperVolt15Error *error
 );
