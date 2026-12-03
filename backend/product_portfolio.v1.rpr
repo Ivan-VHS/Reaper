@@ -224,7 +224,7 @@ export craft portfolio_assess_project(project) {
     make market := portfolio_mean_status(gate_statuses)
     make overall := (quality + execution + commercial) / 3
 
-    make gaps := portfolio_criterion_gaps(project[6]) ++ portfolio_gate_gaps(project[7])
+    make gaps := extend(portfolio_criterion_gaps(project[6]), portfolio_gate_gaps(project[7]))
     make stage := portfolio_stage(
         quality,
         execution,
