@@ -1,6 +1,6 @@
 # Reaper System Intrinsic Backend v1
 
-**Status:** native C17 intrinsic catalogue and request resolver implemented; source-level intrinsic binding, full native lowering and runtime parity remain incomplete.
+**Status:** native C17 intrinsic catalogue and request resolver implemented; the VOLT//15 intrinsic has a native runtime binding; general source-level intrinsic binding, full native lowering and runtime parity remain incomplete.
 **ABI:** REAPER_INTRINSIC_ABI_VERSION = 1.
 **Scope:** the 51 foundational operations across memory/data, control flow, host I/O, concurrency, compiler metadata and presentation/runtime dispatch.
 
