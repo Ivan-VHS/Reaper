@@ -275,7 +275,7 @@ static ReaperVolt15Status run_split_hero(
     char delta[32], contrast[32];
     int left;
     int right;
-    if (!numeric_parameter(context, 0.58, &ratio, error, 1U)) return error->code;
+    if (!numeric_parameter(context, 0.58, &ratio, error, 1U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (ratio <= 0.1 || ratio >= 0.95) ratio = 0.58;
     left = (int)floor(ratio * 100.0 + 0.5);
     right = 100 - left;
@@ -302,7 +302,7 @@ static ReaperVolt15Status run_bento_grid(
     int columns = 4;
     int cells;
     uint32_t load;
-    if (!integer_parameter(context, 4, &columns, error, 2U)) return error->code;
+    if (!integer_parameter(context, 4, &columns, error, 2U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (columns < 2 || columns > 6) columns = 4;
     cells = columns * 3;
     load = 64U + ((context->seed + (uint32_t)columns * 17U) % 31U);
@@ -349,7 +349,7 @@ static ReaperVolt15Status run_swiss_editorial(
     double leading = 1.45;
     double readability;
     char leading_text[32], score[32];
-    if (!numeric_parameter(context, 1.45, &leading, error, 4U)) return error->code;
+    if (!numeric_parameter(context, 1.45, &leading, error, 4U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (leading < 1.1 || leading > 2.2) leading = 1.45;
     readability = 100.0 - fabs(leading - 1.5) * 35.0;
     result->score = readability;
@@ -392,7 +392,7 @@ static ReaperVolt15Status run_parameter_sandbox(
     double position = 0.72;
     double eased;
     char position_text[32], eased_text[32];
-    if (!numeric_parameter(context, 0.72, &position, error, 6U)) return error->code;
+    if (!numeric_parameter(context, 0.72, &position, error, 6U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (position < 0.0) position = 0.0;
     if (position > 1.0) position = 1.0;
     eased = sin(position * 3.14159265358979323846 / 2.0) * 100.0;
@@ -418,7 +418,7 @@ static ReaperVolt15Status run_timeline_track(
     int phases = 5;
     double cadence;
     char cadence_text[32];
-    if (!integer_parameter(context, 5, &phases, error, 7U)) return error->code;
+    if (!integer_parameter(context, 5, &phases, error, 7U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (phases < 2 || phases > 12) phases = 5;
     cadence = 72.5 + (double)phases * 3.2;
     result->score = cadence;
@@ -443,7 +443,7 @@ static ReaperVolt15Status run_comparison_matrix(
     double speed_weight;
     double total;
     char contrast_text[32], speed_text[32], score[32];
-    if (!numeric_parameter(context, 0.45, &contrast_weight, error, 8U)) return error->code;
+    if (!numeric_parameter(context, 0.45, &contrast_weight, error, 8U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (contrast_weight < 0.0 || contrast_weight > 1.0) contrast_weight = 0.45;
     speed_weight = 1.0 - contrast_weight;
     total = contrast_weight * 94.0 + speed_weight * 88.0;
@@ -469,7 +469,7 @@ static ReaperVolt15Status run_inspector_drawer(
 ) {
     int tokens = 24;
     result->score = 99.4;
-    if (!integer_parameter(context, 24, &tokens, error, 9U)) return error->code;
+    if (!integer_parameter(context, 24, &tokens, error, 9U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (tokens < 4 || tokens > 128) tokens = 24;
     if (!result_summary(result,
         "Drawer synced %d design tokens (bg=%s, accent=%s, fg=%s), latency=0.4ms",
@@ -489,7 +489,7 @@ static ReaperVolt15Status run_spatial_canvas(
     int layers = 3;
     double depth;
     char score[32];
-    if (!integer_parameter(context, 3, &layers, error, 10U)) return error->code;
+    if (!integer_parameter(context, 3, &layers, error, 10U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (layers < 1 || layers > 8) layers = 3;
     depth = 70.0 + (double)layers * 6.5;
     result->score = depth;
@@ -512,7 +512,7 @@ static ReaperVolt15Status run_ticker_stream(
 ) {
     double speed = 48.0;
     char speed_text[32];
-    if (!numeric_parameter(context, 48.0, &speed, error, 11U)) return error->code;
+    if (!numeric_parameter(context, 48.0, &speed, error, 11U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (speed < 5.0 || speed > 240.0) speed = 48.0;
     result->score = speed;
     if (!fixed_ascii(speed, 1U, speed_text, sizeof speed_text)) {
@@ -535,7 +535,7 @@ static ReaperVolt15Status run_diff_comparator(
     double delta = 18.5;
     double stability;
     char delta_text[32], stability_text[32];
-    if (!numeric_parameter(context, 18.5, &delta, error, 12U)) return error->code;
+    if (!numeric_parameter(context, 18.5, &delta, error, 12U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (delta < 0.0) delta = -delta;
     if (delta > 100.0) delta = 100.0;
     stability = 100.0 - delta * 0.4;
@@ -561,7 +561,7 @@ static ReaperVolt15Status run_disclosure_stack(
     int open_index = 2;
     double focus;
     char focus_text[32];
-    if (!integer_parameter(context, 2, &open_index, error, 13U)) return error->code;
+    if (!integer_parameter(context, 2, &open_index, error, 13U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (open_index < 1 || open_index > 10) open_index = 2;
     focus = 82.0 + (double)(open_index % 4) * 4.0;
     result->score = focus;
@@ -585,7 +585,7 @@ static ReaperVolt15Status run_poster_cover(
     double scale = 1.25;
     double impact;
     char scale_text[32], impact_text[32];
-    if (!numeric_parameter(context, 1.25, &scale, error, 14U)) return error->code;
+    if (!numeric_parameter(context, 1.25, &scale, error, 14U)) return error != NULL ? error->code : REAPER_VOLT15_INVALID_PARAMETER;
     if (scale < 0.8 || scale > 2.5) scale = 1.25;
     impact = scale * 72.0;
     if (impact > 100.0) impact = 100.0;
@@ -626,15 +626,15 @@ static const Volt15Entry VOLT15_MODULES[REAPER_VOLT15_MODULE_COUNT] = {
     {{3U, "manifest-rail", "workflow", "03. Brutalist Manifest Rail", "Monospace Receipt Strip", "Tabular Ledger"}, run_manifest_rail},
     {{4U, "swiss-editorial", "typography", "04. Swiss Editorial Spread", "12-Column Baseline Grid", "Typographic Hierarchy"}, run_swiss_editorial},
     {{5U, "command-hud", "interaction", "05. Command Palette HUD", "Overlay Shortcut Shell", "Fast Action Filter"}, run_command_hud},
-    {{6U, "param-sandbox", "interaction", "06. Interactive Slider / Parameter Sandbox", "Live Control Sliders", "Dynamic Response"}, run_parameter_sandbox},
-    {{7U, "timeline-track", "planning", "07. Timeline & Release Cadence Track", "Horizontal Milestone Rail", "Chronological Phases"}, run_timeline_track},
+    {{6U, "param-sandbox", "interaction", "06. Parameter Sandbox", "Live Control Sliders", "Dynamic Response"}, run_parameter_sandbox},
+    {{7U, "timeline-track", "planning", "07. Timeline Cadence Track", "Horizontal Milestone Rail", "Chronological Phases"}, run_timeline_track},
     {{8U, "compare-matrix", "analysis", "08. Comparison Matrix", "Weighted Criteria Table", "Option Scoring"}, run_comparison_matrix},
-    {{9U, "inspector-rail", "inspection", "09. Docked Inspector Drawer", "Right-Rail Token Inspector", "Live Spec Readout"}, run_inspector_drawer},
-    {{10U, "spatial-canvas", "layout", "10. Floating Cards & Spatial Canvas", "Layered Floating Cards", "Depth & Z-Index"}, run_spatial_canvas},
-    {{11U, "ticker-stream", "stream", "11. Ticker Tape & Live Stream Strip", "Continuous Marquee Bar", "High-Speed Feed"}, run_ticker_stream},
-    {{12U, "diff-comparator", "analysis", "12. Split-Diff Comparator", "Before/After Layout Lens", "Delta Inspection"}, run_diff_comparator},
-    {{13U, "disclosure-stack", "content", "13. Accordion & Progressive Disclosure", "Expandable Rule Rows", "Progressive Depth"}, run_disclosure_stack},
-    {{14U, "poster-cover", "typography", "14. Full-Bleed Poster Cover", "Oversized Typographic Sheet", "Exhibition Impact"}, run_poster_cover},
+    {{9U, "inspector-rail", "inspection", "09. Inspector Drawer", "Right-Rail Token Inspector", "Live Spec Readout"}, run_inspector_drawer},
+    {{10U, "spatial-canvas", "layout", "10. Spatial Canvas", "Layered Floating Cards", "Depth & Z-Index"}, run_spatial_canvas},
+    {{11U, "ticker-stream", "stream", "11. Ticker Stream Strip", "Continuous Marquee Bar", "High-Speed Feed"}, run_ticker_stream},
+    {{12U, "diff-comparator", "analysis", "12. Diff Comparator", "Before/After Layout Lens", "Delta Inspection"}, run_diff_comparator},
+    {{13U, "disclosure-stack", "content", "13. Disclosure Stack", "Expandable Rule Rows", "Progressive Depth"}, run_disclosure_stack},
+    {{14U, "poster-cover", "typography", "14. Poster Cover", "Oversized Typographic Sheet", "Exhibition Impact"}, run_poster_cover},
     {{15U, "switchboard", "orchestration", "15. Master Switchboard", "15-in-1 Control Hub", "Global Routing"}, run_master_switchboard}
 };
 
