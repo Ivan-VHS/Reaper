@@ -6,15 +6,15 @@ existing runtime debugger's cooperative hook.
 """
 from __future__ import annotations
 
+import pprint
 import queue
 import re
 import subprocess
 import threading
 from pathlib import Path
 import tkinter as tk
-import threading
-import subprocess
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
+from tkinter.scrolledtext import ScrolledText
 
 from reaper.noo_tah import Runtime as NooTahRuntime
 from reaper.embedded import (
@@ -144,6 +144,7 @@ class ReaperStudio(tk.Tk):
 
         run_menu = tk.Menu(menu, tearoff=False)
         run_menu.add_command(label="Проверить синтаксис и типы", command=self.check_source, accelerator="Shift+F5")
+        run_menu.add_command(label="Инспекция AST", command=self.inspect_ast, accelerator="Ctrl+Shift+A")
         run_menu.add_command(label="Запустить", command=self.run_source, accelerator="F5")
         run_menu.add_command(label="Отладка с первого шага", command=self.debug_source)
         run_menu.add_command(label="Точка останова", command=self.toggle_breakpoint, accelerator="F9")
@@ -170,6 +171,13 @@ class ReaperStudio(tk.Tk):
         product_menu = tk.Menu(menu, tearoff=False)
         product_menu.add_command(label="Обзор внутренних продуктов…", command=self.show_internal_products)
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
+
+        research_menu = tk.Menu(menu, tearoff=False)
+        research_menu.add_command(
+            label="Открыть Kaskad Research Workbench…",
+            command=self.open_kaskad_workspace,
+        )
+        menu.add_cascade(label="Математические исследования", menu=research_menu)
         view_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
             ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
@@ -217,12 +225,14 @@ class ReaperStudio(tk.Tk):
             ("Открыть папку проекта", self.open_folder),
             ("Сохранить файл", self.save_file),
             ("Проверить исходный код", self.check_source),
+            ("Инспекция AST", self.inspect_ast),
             ("Запустить программу", self.run_source),
             ("Запустить отладку", self.debug_source),
             ("Увеличить текст редактора", lambda: self.adjust_editor_font(1)),
             ("Уменьшить текст редактора", lambda: self.adjust_editor_font(-1)),
             ("Сбросить размер текста", self.reset_editor_font),
             ("Системный язык и MMIO", self.show_hardware_overview),
+            ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
             ("Создать embedded-проект", self.embedded_new_project),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
@@ -399,11 +409,12 @@ class ReaperStudio(tk.Tk):
         bar.pack(fill="x")
         for label, command in (
             ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Сохранить", self.save_file),
+            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
         ):
             ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
         ttk.Button(bar, text="Проверить", command=self.check_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="AST", command=self.inspect_ast, style="Toolbar.TButton").pack(side="left", padx=3)
         ttk.Button(bar, text="▶ Запустить", command=self.run_source, style="Toolbar.TButton").pack(side="left", padx=3)
         ttk.Button(bar, text="JS Run", command=self.run_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
         ttk.Button(bar, text="JS Check", command=self.check_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
@@ -547,6 +558,7 @@ class ReaperStudio(tk.Tk):
             "<Control-s>": self.save_file, "<Control-Shift-S>": self.save_as,
             "<Control-f>": self.find_text, "<Control-g>": self.goto_line,
             "<F5>": self.run_source, "<Shift-F5>": self.check_source,
+            "<Control-Shift-a>": self.inspect_ast,
             "<F9>": self.toggle_breakpoint, "<F12>": self.go_to_definition,
             "<Control-Shift-R>": self.rename_symbol,
             "<Control-Alt-k>": self.show_codex66,
@@ -558,40 +570,6 @@ class ReaperStudio(tk.Tk):
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
-
-    def _build_menu(self) -> None:
-        menu = tk.Menu(self)
-        file_menu = tk.Menu(menu, tearoff=False)
-        file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
-        file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
-        file_menu.add_command(label="Сохранить", command=self.save_file, accelerator="Ctrl+S")
-        file_menu.add_separator()
-        file_menu.add_command(label="Выход", command=self.destroy)
-        menu.add_cascade(label="Файл", menu=file_menu)
-        run_menu = tk.Menu(menu, tearoff=False)
-        run_menu.add_command(label="Проверить исходный код", command=self.check_source, accelerator="Shift+F5")
-        run_menu.add_command(label="Запустить программу", command=self.run_source, accelerator="F5")
-        run_menu.add_command(label="Очистить вывод", command=self.clear_output)
-        node_menu = tk.Menu(menu, tearoff=False)
-        node_menu.add_command(label="Run JavaScript (NOO TAH)", command=self.run_node_source)
-        node_menu.add_command(label="Check JavaScript", command=self.check_node_source)
-        node_menu.add_command(label="Node.js Runtime Diagnostics", command=self.noo_tah_doctor)
-        node_menu.add_command(label="Stop Node.js Process", command=self.stop_node_source)
-        menu.add_cascade(label="NOO TAH / Node.js", menu=node_menu)
-        menu.add_cascade(label="Выполнение", menu=run_menu)
-        embedded_menu = tk.Menu(menu, tearoff=False)
-        embedded_menu.add_command(label="Создать проект встроенной C…", command=self.embedded_new_project)
-        embedded_menu.add_command(label="Проверить профиль микроконтроллера…", command=self.embedded_inspect_project)
-        embedded_menu.add_command(label="Собрать прошивку…", command=self.embedded_build)
-        menu.add_cascade(label="Встроенная C", menu=embedded_menu)
-        view_menu = tk.Menu(menu, tearoff=False)
-        for mode, label in (("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная")):
-            view_menu.add_radiobutton(
-                label=label, variable=self._theme_mode, value=mode,
-                command=self.apply_visual_theme,
-            )
-        menu.add_cascade(label="Вид", menu=view_menu)
-        self.configure(menu=menu)
 
     def apply_visual_theme(self) -> None:
         mode = self._theme_mode.get()
@@ -755,6 +733,46 @@ class ReaperStudio(tk.Tk):
         self.status.set(f"Сохранено: {path}")
         return True
 
+    def open_kaskad_workspace(self) -> None:
+        """Open a Kaskad research repository through Reaper's canonical .rpr frontend."""
+        if not self._confirm_discard():
+            return
+        folder = filedialog.askdirectory(
+            parent=self, title="Выбрать корень репозитория Kaskad"
+        )
+        if not folder:
+            return
+
+        root = Path(folder).expanduser().resolve()
+        contract = root / "research" / "experience_shell.rpr"
+        required = (
+            contract,
+            root / "tests" / "research_experience_shell.rpr",
+            root / "docs" / "NATIVE_LANGUAGE_POLICY.md",
+            root / "docs" / "KASKAD_MATHEMATICAL_LANGUAGE_AND_WORKBENCH.md",
+        )
+        missing = [str(path.relative_to(root)) for path in required if not path.is_file()]
+        if missing:
+            messagebox.showerror(
+                "Kaskad Research Workbench",
+                "Выбранная папка не соответствует структуре Kaskad.\n\n"
+                + "\n".join(missing),
+                parent=self,
+            )
+            return
+
+        self.project_root = root
+        self._populate_project_tree()
+        self._load_file(contract)
+        self.status.set("Kaskad Workbench · Reaper canonical frontend · research scope")
+        self._append_output(
+            "KASKAD WORKSPACE OPENED\n"
+            f"Root: {root}\n"
+            f"Research policy: {contract}\n"
+            "Formal proof, computational evidence and counterexamples remain separate. "
+            "Reaper owns the executable mathematical semantics; Pytyliki supplies independent native checks."
+        )
+
     def open_folder(self) -> None:
         folder = filedialog.askdirectory(parent=self, title="Открыть папку проекта")
         if not folder:
@@ -852,6 +870,48 @@ class ReaperStudio(tk.Tk):
                 ),
             )
         return errors
+
+    def inspect_ast(self) -> None:
+        """Render a bounded, read-only snapshot of the current Reaper syntax tree."""
+        source = self._source()
+        source_size = len(source.encode("utf-8"))
+        if source_size > 262_144:
+            messagebox.showwarning(
+                "AST Inspector",
+                "Инспекция ограничена 256 KiB UTF-8 исходника. Сначала сузьте документ.",
+                parent=self,
+            )
+            return
+        try:
+            tree = parse(source, self._source_name())
+            rendered = pprint.pformat(
+                tree, width=100, depth=10, compact=False, sort_dicts=False
+            )
+        except ReaperError as error:
+            self._append_output(f"AST INSPECTION FAILED: {error}")
+            self.output_tabs.select(0)
+            self.status.set("AST не построено: ошибка синтаксиса")
+            return
+        except Exception as error:
+            self._append_output(
+                f"AST INSPECTION FAILED: {type(error).__name__}: {error}"
+            )
+            self.output_tabs.select(0)
+            self.status.set("AST не построено: внутренняя ошибка frontend")
+            return
+
+        limit = 120_000
+        truncated = len(rendered) > limit
+        if truncated:
+            rendered = rendered[:limit] + "\n... AST output truncated at 120000 characters ..."
+        self._append_output(
+            f"REAPER AST · {self._source_name()} · {source_size} UTF-8 bytes"
+        )
+        self._append_output(rendered)
+        if truncated:
+            self._append_output("Инспекция ограничена по размеру вывода; исходный AST не изменён.")
+        self.output_tabs.select(0)
+        self.status.set("AST построено · read-only inspection")
 
     def check_source(self) -> None:
         if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
@@ -1305,90 +1365,6 @@ class ReaperStudio(tk.Tk):
             self._node_process.terminate()
         self._closing = True
         self.destroy()
-
-
-    def _node_file(self) -> Path | None:
-        if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
-            return self.current_file
-        filename = filedialog.askopenfilename(
-            parent=self, filetypes=[("JavaScript", "*.js *.mjs *.cjs"), ("All files", "*.*")]
-        )
-        return Path(filename) if filename else None
-
-    def check_node_source(self) -> None:
-        file = self._node_file()
-        if file is None:
-            return
-        try:
-            runtime = NooTahRuntime.discover()
-            result = runtime.command(["--check", str(file)], cwd=file.parent)
-        except (RuntimeError, OSError) as error:
-            self._append_output(f"NOO TAH: {error}")
-            self.status.set("Node.js runtime unavailable")
-            return
-        if result.stdout:
-            self._append_output(result.stdout.rstrip())
-        if result.stderr:
-            self._append_output(result.stderr.rstrip())
-        self._append_output("NOO TAH CHECK: passed" if result.returncode == 0 else f"NOO TAH CHECK: failed ({result.returncode})")
-        self.status.set("JavaScript syntax check passed" if result.returncode == 0 else "JavaScript syntax check failed")
-
-    def run_node_source(self) -> None:
-        file = self._node_file()
-        if file is None:
-            return
-        if getattr(self, "_node_process", None) and self._node_process.poll() is None:
-            messagebox.showwarning("NOO TAH", "A Node.js process is already running. Stop it first.", parent=self)
-            return
-        try:
-            runtime = NooTahRuntime.discover()
-            process = subprocess.Popen(
-                [runtime.node, str(file)], cwd=str(file.parent),
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", bufsize=1,
-            )
-        except (RuntimeError, OSError) as error:
-            self._append_output(f"NOO TAH: {error}")
-            self.status.set("Node.js process could not start")
-            return
-        self._node_process = process
-        self.status.set(f"NOO TAH running: {file.name}")
-        self._append_output(f"NOO TAH START: {file}")
-        def pump() -> None:
-            assert process.stdout is not None
-            for line in process.stdout:
-                self.after(0, self._append_output, line.rstrip("\r\n"))
-            code = process.wait()
-            self.after(0, self._node_finished, process, code)
-        threading.Thread(target=pump, name="noo-tah-process", daemon=True).start()
-
-    def _node_finished(self, process: subprocess.Popen[str], code: int) -> None:
-        if self._node_process is process:
-            self._node_process = None
-        self._append_output(f"NOO TAH EXIT: {code}")
-        self.status.set(f"Node.js process exited ({code})")
-
-    def stop_node_source(self) -> None:
-        process = getattr(self, "_node_process", None)
-        if process is None or process.poll() is not None:
-            self.status.set("No active NOO TAH process")
-            return
-        process.terminate()
-        self._append_output("NOO TAH: termination requested")
-        self.status.set("Stopping Node.js process")
-
-    def noo_tah_doctor(self) -> None:
-        def worker() -> None:
-            try:
-                runtime = NooTahRuntime.discover()
-                report = runtime.doctor()
-                import json
-                self.after(0, self._append_output, json.dumps(report, indent=2))
-                self.after(0, self.status.set, "NOO TAH runtime diagnostics completed")
-            except Exception as error:
-                self.after(0, self._append_output, f"NOO TAH DOCTOR: {error}")
-                self.after(0, self.status.set, "NOO TAH diagnostics failed")
-        threading.Thread(target=worker, name="noo-tah-doctor", daemon=True).start()
 
 
 def main() -> int:
