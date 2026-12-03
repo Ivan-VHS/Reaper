@@ -12,6 +12,7 @@ from reaper.portfolio_backend import (
     PortfolioError,
     build_report,
     calculate_target_price,
+    calculate_unit_economics,
     get_project,
     main,
     _loopback_host,
@@ -162,6 +163,53 @@ class ProductPortfolioBackendTests(unittest.TestCase):
             with self.subTest(cost=cost, margin=margin):
                 with self.assertRaises(PortfolioError):
                     calculate_target_price(cost, margin)
+
+    def test_unit_economics_calculates_contribution_and_break_even(self) -> None:
+        result = calculate_unit_economics(
+            unit_cost=10.0,
+            fixed_costs=100.0,
+            quantity=20,
+            selling_price=25.0,
+            channel_fee_rate=0.10,
+        )
+        self.assertEqual(result["channel_fee_per_unit"], 2.5)
+        self.assertEqual(result["contribution_per_unit_before_fixed_costs"], 12.5)
+        self.assertEqual(result["contribution_margin_after_channel_fee"], 0.5)
+        self.assertEqual(result["gross_margin_before_channel_fee"], 0.6)
+        self.assertEqual(result["projected_revenue"], 500.0)
+        self.assertEqual(result["projected_variable_cost"], 200.0)
+        self.assertEqual(result["projected_channel_fees"], 50.0)
+        self.assertEqual(result["projected_contribution_before_fixed_costs"], 250.0)
+        self.assertEqual(result["projected_operating_result_before_tax"], 150.0)
+        self.assertEqual(result["break_even_units_exact"], 8.0)
+        self.assertFalse(result["market_demand_validated"])
+        self.assertFalse(result["taxes_included"])
+
+    def test_unit_economics_rejects_invalid_inputs_and_unprofitable_contribution(self) -> None:
+        invalid = (
+            (-1, 100, 10, 25, 0.1),
+            (10, -1, 10, 25, 0.1),
+            (10, 100, 0, 25, 0.1),
+            (10, 100, 10.5, 25, 0.1),
+            (10, 100, 10, 0, 0.1),
+            (10, 100, 10, 25, 0.95),
+            (math.nan, 100, 10, 25, 0.1),
+        )
+        for values in invalid:
+            with self.subTest(values=values):
+                with self.assertRaises(PortfolioError):
+                    calculate_unit_economics(*values)
+
+        loss = calculate_unit_economics(
+            unit_cost=30,
+            fixed_costs=100,
+            quantity=10,
+            selling_price=25,
+            channel_fee_rate=0.1,
+        )
+        self.assertFalse(loss["break_even_possible"])
+        self.assertIsNone(loss["break_even_units_exact"])
+        self.assertLess(loss["projected_operating_result_before_tax"], 0)
 
     def test_loopback_binding_rejects_public_interfaces(self) -> None:
         self.assertTrue(_loopback_host("127.0.0.1"))
