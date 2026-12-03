@@ -272,6 +272,51 @@ export craft portfolio_assess(projects) {
     yield results
 }
 
+export craft portfolio_unit_economics(unit_cost, fixed_costs, quantity, selling_price, channel_fee_rate) {
+    when kind(unit_cost) != "number" or kind(fixed_costs) != "number" or kind(quantity) != "number" or kind(selling_price) != "number" or kind(channel_fee_rate) != "number" {
+        yield nothing
+    }
+    when unit_cost < 0 or fixed_costs < 0 or quantity < 1 or selling_price <= 0 or channel_fee_rate < 0 or channel_fee_rate >= 0.95 {
+        yield nothing
+    }
+
+    make channel_fee_per_unit := selling_price * channel_fee_rate
+    make contribution_per_unit := selling_price - unit_cost - channel_fee_per_unit
+    make total_revenue := selling_price * quantity
+    make total_variable_cost := unit_cost * quantity
+    make total_channel_fees := channel_fee_per_unit * quantity
+    make total_contribution := contribution_per_unit * quantity
+    make operating_result := total_contribution - fixed_costs
+    make break_even_possible := contribution_per_unit > 0
+    vary break_even_units := nothing
+
+    when break_even_possible and fixed_costs > 0 {
+        change break_even_units := fixed_costs / contribution_per_unit
+    }
+    when break_even_possible and fixed_costs == 0 {
+        change break_even_units := 0
+    }
+
+    yield [
+        selling_price,
+        unit_cost,
+        channel_fee_rate,
+        channel_fee_per_unit,
+        contribution_per_unit,
+        contribution_per_unit / selling_price,
+        (selling_price - unit_cost) / selling_price,
+        fixed_costs,
+        quantity,
+        total_revenue,
+        total_variable_cost,
+        total_channel_fees,
+        total_contribution,
+        operating_result,
+        break_even_possible,
+        break_even_units
+    ]
+}
+
 export craft portfolio_target_price(unit_cost, target_gross_margin) {
     when kind(unit_cost) != "number" or kind(target_gross_margin) != "number" {
         yield nothing
