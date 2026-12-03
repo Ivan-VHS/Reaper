@@ -61,7 +61,6 @@ from .semantic_ir import (
     analyze_expression_source, lower_expression as lower_semantic_ir,
     typecheck_ir, verify_semantic_ir,
 )
-from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
 from .modules import ModuleCycleError, ModuleError, ModuleLoader
 from .memory import HeapLimitError, MemoryManager, RegionError
 from .resources import ResourceHandle, ResourceManager
@@ -121,6 +120,13 @@ __all__ = [
 ]
 
 
+_VM_EXPORTS = {
+    "BytecodeProgram": "BytecodeProgram",
+    "VirtualMachine": "VirtualMachine",
+    "assemble_bytecode": "assemble",
+}
+
+
 _GIFT_PLANNER_EXPORTS = {
     "Candy", "CandyLine", "GiftPlan", "GreetingEdge", "allocate_equal",
     "allocate_weighted", "build_candy_basket", "build_greeting_graph",
@@ -132,4 +138,7 @@ def __getattr__(name: str):
     if name in _GIFT_PLANNER_EXPORTS:
         from . import gift_planner
         return getattr(gift_planner, name)
+    if name in _VM_EXPORTS:
+        from . import vm
+        return getattr(vm, _VM_EXPORTS[name])
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
