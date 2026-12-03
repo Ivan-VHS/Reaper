@@ -1,0 +1,476 @@
+# Reaper Hardware Workspace v1.
+# Executable policy contracts for targets, board manifests, maps, budgets,
+# compiler-inspection projections, simulator/debug snapshots and authorization.
+# This module validates data and prepares plans. It never maps physical memory,
+# launches a simulator, flashes firmware or dispatches privileged operations.
+
+export craft hw_text_valid(value) {
+    when kind(value) != "text" { yield false }
+    yield size(trim(value)) > 0
+}
+
+export craft hw_uint_valid(value, maximum) {
+    when kind(value) != "number" { yield false }
+    when value < 0 or value % 1 != 0 { yield false }
+    yield value <= maximum
+}
+
+export craft hw_power_of_two(value) {
+    when not hw_uint_valid(value, 4294967296) or value < 1 { yield false }
+    vary candidate := 1
+    loop while candidate < value {
+        change candidate := candidate * 2
+    }
+    yield candidate == value
+}
+
+export craft hw_string_list_valid(items, allow_empty) {
+    when kind(items) != "list" { yield false }
+    when not allow_empty and size(items) == 0 { yield false }
+    each index in range(0, size(items)) {
+        when not hw_text_valid(items[index]) { yield false }
+        each other in range(index + 1, size(items)) {
+            when items[index] == items[other] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft hw_region_valid(region) {
+    when kind(region) != "list" or size(region) != 6 { yield false }
+    when not hw_text_valid(region[0]) { yield false }
+    when not contains(["flash", "sram", "rom", "mmio", "reserved", "dma"], region[1]) { yield false }
+    when not hw_uint_valid(region[2], 18446744073709551615) { yield false }
+    when not hw_uint_valid(region[3], 18446744073709551615) or region[3] < 1 { yield false }
+    when not hw_power_of_two(region[4]) { yield false }
+    when region[2] % region[4] != 0 { yield false }
+    when region[2] + region[3] > 18446744073709551615 { yield false }
+    yield region[5] == "little" or region[5] == "big"
+}
+
+export craft hw_memory_map_valid(regions) {
+    when kind(regions) != "list" or size(regions) == 0 { yield false }
+    each index in range(0, size(regions)) {
+        when not hw_region_valid(regions[index]) { yield false }
+        each other in range(index + 1, size(regions)) {
+            make left := regions[index]
+            make right := regions[other]
+            when left[0] == right[0] { yield false }
+            when left[2] < right[2] + right[3] and right[2] < left[2] + left[3] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft hw_region_lookup(regions, region_name) {
+    when kind(regions) != "list" or not hw_text_valid(region_name) {
+        yield ["ERR", "invalid memory-map lookup"]
+    }
+    each index in range(0, size(regions)) {
+        when regions[index][0] == region_name { yield ["OK", index] }
+    }
+    yield ["ERR", "memory region not found", region_name]
+}
+
+export craft hw_range_in_region(regions, expected_kind, start, byte_count) {
+    when not hw_uint_valid(start, 18446744073709551615) { yield false }
+    when not hw_uint_valid(byte_count, 18446744073709551615) or byte_count < 1 { yield false }
+    when start + byte_count > 18446744073709551615 { yield false }
+    each region in regions {
+        when region[1] == expected_kind {
+            when start >= region[2] and start + byte_count <= region[2] + region[3] {
+                yield true
+            }
+        }
+    }
+    yield false
+}
+
+export craft hw_toolchain_valid(toolchain, triple) {
+    when kind(toolchain) != "list" or size(toolchain) != 7 { yield false }
+    each index in [0, 1, 2, 3, 4, 5] {
+        when not hw_text_valid(toolchain[index]) { yield false }
+    }
+    when toolchain[5] != triple { yield false }
+    when not hw_string_list_valid(toolchain[6], true) { yield false }
+    yield true
+}
+
+export craft hw_target_triple_valid(architecture, triple) {
+    when architecture == "avr8" { yield triple == "avr-none-elf" }
+    when architecture == "armv6-m" { yield triple == "thumbv6m-none-eabi" }
+    when architecture == "armv7-m" { yield triple == "thumbv7em-none-eabi" }
+    when architecture == "riscv32" { yield triple == "riscv32-unknown-elf" }
+    when architecture == "riscv64" { yield triple == "riscv64-unknown-elf" }
+    when architecture == "msp430" { yield triple == "msp430-none-elf" }
+    when architecture == "xtensa-lx6" { yield triple == "xtensa-esp32-elf" }
+    when architecture == "wasm32" { yield triple == "wasm32-wasi" }
+    when architecture == "x86_64" { yield triple == "x86_64-unknown-linux-gnu" or triple == "x86_64-pc-windows-msvc" }
+    when architecture == "aarch64" { yield triple == "aarch64-unknown-linux-gnu" or triple == "aarch64-none-elf" }
+    yield false
+}
+
+export craft hw_target_abi_valid(architecture, abi, triple) {
+    when architecture == "avr8" { yield abi == "avr-gcc" }
+    when architecture == "armv6-m" or architecture == "armv7-m" { yield abi == "AAPCS" or abi == "AAPCS32" }
+    when architecture == "riscv32" { yield abi == "ILP32" }
+    when architecture == "riscv64" { yield abi == "LP64" }
+    when architecture == "msp430" { yield abi == "MSP430 EABI" }
+    when architecture == "xtensa-lx6" { yield abi == "ESP-IDF Xtensa ABI" }
+    when architecture == "wasm32" { yield abi == "WASI" }
+    when architecture == "x86_64" {
+        when triple == "x86_64-unknown-linux-gnu" { yield abi == "SysV AMD64" }
+        when triple == "x86_64-pc-windows-msvc" { yield abi == "Win64" }
+        yield false
+    }
+    when architecture == "aarch64" { yield abi == "AAPCS64" }
+    yield false
+}
+
+export craft hw_target_profile_valid(profile) {
+    # [schema, id, triple, architecture, cpu_features, abi, pointer_bits,
+    #  endian, toolchain_fingerprint, linker_script, memory_regions]
+    when kind(profile) != "list" or size(profile) != 11 { yield false }
+    when profile[0] != "reaper.hardware.target.v1" { yield false }
+    when not hw_text_valid(profile[1]) or not hw_text_valid(profile[2]) { yield false }
+    when not hw_text_valid(profile[3]) or not hw_target_triple_valid(profile[3], profile[2]) { yield false }
+    when not hw_string_list_valid(profile[4], true) { yield false }
+    when not hw_text_valid(profile[5]) or not hw_target_abi_valid(profile[3], profile[5], profile[2]) { yield false }
+    when not contains([8, 16, 32, 64], profile[6]) { yield false }
+    when profile[7] != "little" and profile[7] != "big" { yield false }
+    when not hw_toolchain_valid(profile[8], profile[2]) { yield false }
+    when not hw_text_valid(profile[9]) { yield false }
+    when not hw_memory_map_valid(profile[10]) { yield false }
+    when profile[3] == "avr8" and not contains([16, 24], profile[6]) { yield false }
+    when profile[3] == "msp430" and profile[6] != 16 { yield false }
+    when profile[3] == "armv6-m" and profile[6] != 32 { yield false }
+    when profile[3] == "armv7-m" and profile[6] != 32 { yield false }
+    when profile[3] == "riscv32" and profile[6] != 32 { yield false }
+    when profile[3] == "riscv64" and profile[6] != 64 { yield false }
+    when profile[3] == "xtensa-lx6" and profile[6] != 32 { yield false }
+    when profile[3] == "wasm32" and (profile[6] != 32 or profile[7] != "little") { yield false }
+    when profile[3] == "x86_64" and (profile[6] != 64 or profile[7] != "little") { yield false }
+    when profile[3] == "aarch64" and profile[6] != 64 { yield false }
+    yield true
+}
+
+export craft hw_register_valid(register, peripheral_size, peripheral_endian) {
+    # [name, offset, width_bits, endian, reset_value, access]
+    when kind(register) != "list" or size(register) != 6 { yield false }
+    when not hw_text_valid(register[0]) { yield false }
+    when not hw_uint_valid(register[1], 18446744073709551615) { yield false }
+    when not contains([8, 16, 32, 64], register[2]) { yield false }
+    when register[3] != peripheral_endian { yield false }
+    when not hw_uint_valid(register[4], 18446744073709551615) { yield false }
+    when not contains(["read_only", "write_only", "read_write", "write_one_to_clear", "write_one_to_set"], register[5]) { yield false }
+    vary bytes := register[2] / 8
+    when register[1] % bytes != 0 or register[1] + bytes > peripheral_size { yield false }
+    when register[2] == 8 and register[4] > 255 { yield false }
+    when register[2] == 16 and register[4] > 65535 { yield false }
+    when register[2] == 32 and register[4] > 4294967295 { yield false }
+    yield true
+}
+
+export craft hw_manifest_valid(manifest, target) {
+    # Manifest: [schema, target_id, peripherals]
+    # Peripheral: [name, base, span, address_space, endian, capability, registers]
+    when not hw_target_profile_valid(target) { yield false }
+    when kind(manifest) != "list" or size(manifest) != 3 { yield false }
+    when manifest[0] != "reaper.hardware.manifest.v1" or manifest[1] != target[1] { yield false }
+    when kind(manifest[2]) != "list" { yield false }
+    each index in range(0, size(manifest[2])) {
+        make peripheral := manifest[2][index]
+        when kind(peripheral) != "list" or size(peripheral) != 7 { yield false }
+        when not hw_text_valid(peripheral[0]) { yield false }
+        when not hw_uint_valid(peripheral[1], 18446744073709551615) { yield false }
+        when not hw_uint_valid(peripheral[2], 18446744073709551615) or peripheral[2] < 1 { yield false }
+        when peripheral[3] != "mmio" { yield false }
+        when peripheral[4] != target[7] { yield false }
+        when not hw_text_valid(peripheral[5]) { yield false }
+        when not hw_range_in_region(target[10], "mmio", peripheral[1], peripheral[2]) { yield false }
+        when kind(peripheral[6]) != "list" { yield false }
+        each register_index in range(0, size(peripheral[6])) {
+            when not hw_register_valid(peripheral[6][register_index], peripheral[2], peripheral[4]) { yield false }
+            each other_register in range(register_index + 1, size(peripheral[6])) {
+                make left := peripheral[6][register_index]
+                make right := peripheral[6][other_register]
+                when left[0] == right[0] { yield false }
+                when left[1] < right[1] + right[2] / 8 and right[1] < left[1] + left[2] / 8 { yield false }
+            }
+        }
+        each other in range(index + 1, size(manifest[2])) {
+            make right_peripheral := manifest[2][other]
+            when peripheral[0] == right_peripheral[0] { yield false }
+            when peripheral[1] < right_peripheral[1] + right_peripheral[2] and right_peripheral[1] < peripheral[1] + peripheral[2] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft hw_section_valid(section, regions) {
+    # [name, kind, region_name, start, byte_count, alignment]
+    when kind(section) != "list" or size(section) != 6 { yield false }
+    when not hw_text_valid(section[0]) { yield false }
+    when not contains(["text", "rodata", "data", "bss", "stack", "heap", "irq_stack", "dma"], section[1]) { yield false }
+    when not hw_text_valid(section[2]) { yield false }
+    when not hw_uint_valid(section[3], 18446744073709551615) { yield false }
+    when not hw_uint_valid(section[4], 18446744073709551615) or section[4] < 1 { yield false }
+    when not hw_power_of_two(section[5]) or section[3] % section[5] != 0 { yield false }
+    make found := hw_region_lookup(regions, section[2])
+    when found[0] != "OK" { yield false }
+    make region := regions[found[1]]
+    when section[3] < region[2] or section[3] + section[4] > region[2] + region[3] { yield false }
+    when section[1] == "text" and region[1] != "flash" and region[1] != "rom" { yield false }
+    when section[1] == "rodata" and region[1] != "flash" and region[1] != "rom" { yield false }
+    when section[1] == "dma" and region[1] != "dma" and region[1] != "sram" { yield false }
+    when section[1] != "text" and section[1] != "rodata" and section[1] != "dma" and region[1] != "sram" { yield false }
+    yield true
+}
+
+export craft hw_layout_valid(regions, sections) {
+    when not hw_memory_map_valid(regions) or kind(sections) != "list" { yield false }
+    each index in range(0, size(sections)) {
+        when not hw_section_valid(sections[index], regions) { yield false }
+        each other in range(index + 1, size(sections)) {
+            make left := sections[index]
+            make right := sections[other]
+            when left[0] == right[0] { yield false }
+            when left[3] < right[3] + right[4] and right[3] < left[3] + left[4] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft hw_resource_budgets_valid(budgets, usage) {
+    # Ordered values: [stack, heap, static_sections, interrupt_stack, dma]
+    when kind(budgets) != "list" or kind(usage) != "list" { yield false }
+    when size(budgets) != 5 or size(usage) != 5 { yield false }
+    each index in range(0, 5) {
+        when not hw_uint_valid(budgets[index], 18446744073709551615) { yield false }
+        when not hw_uint_valid(usage[index], 18446744073709551615) { yield false }
+        when usage[index] > budgets[index] { yield false }
+    }
+    yield true
+}
+
+export craft hw_ir_span_valid(span) {
+    when kind(span) != "list" or size(span) != 5 { yield false }
+    when not hw_text_valid(span[0]) { yield false }
+    when not hw_uint_valid(span[1], 2147483647) or span[1] < 1 { yield false }
+    when not hw_uint_valid(span[2], 2147483647) or span[2] < 1 { yield false }
+    when not hw_uint_valid(span[3], 2147483647) or span[3] < span[1] { yield false }
+    when not hw_uint_valid(span[4], 2147483647) or span[4] < 1 { yield false }
+    when span[3] == span[1] and span[4] < span[2] { yield false }
+    yield true
+}
+
+export craft hw_ir_instruction_valid(instruction, index, instruction_count) {
+    # [opcode, type, effect, ownership, argument, source_span]
+    when kind(instruction) != "list" or size(instruction) != 6 { yield false }
+    when not contains(["CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION", "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT", "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY", "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT"], instruction[0]) { yield false }
+    when not hw_text_valid(instruction[1]) { yield false }
+    when not contains(["pure", "io.read", "io.write", "mmio.read", "mmio.write", "irq", "dma", "clock", "process", "filesystem", "network", "unsafe"], instruction[2]) { yield false }
+    when not contains(["copy", "owned", "borrowed", "moved", "shared", "none"], instruction[3]) { yield false }
+    when not hw_ir_span_valid(instruction[5]) { yield false }
+    when instruction[0] == "JUMP" or instruction[0] == "JUMP_IF_FALSE" or instruction[0] == "AND_JUMP" or instruction[0] == "OR_JUMP" {
+        when not hw_uint_valid(instruction[4], instruction_count) { yield false }
+    }
+    yield true
+}
+
+export craft hw_cfg_leaders(instructions) {
+    vary leaders := []
+    make instruction_count := size(instructions)
+    when instruction_count > 0 { change leaders := [0] }
+    each index in range(0, instruction_count) {
+        make op := instructions[index][0]
+        when op == "JUMP" or op == "JUMP_IF_FALSE" or op == "AND_JUMP" or op == "OR_JUMP" {
+            make destination := instructions[index][4]
+            when not contains(leaders, destination) { change leaders := leaders ++: [destination] }
+            when index + 1 < instruction_count and not contains(leaders, index + 1) {
+                change leaders := leaders ++: [index + 1]
+            }
+        }
+        when op == "RETURN" {
+            when index + 1 < instruction_count and not contains(leaders, index + 1) {
+                change leaders := leaders ++: [index + 1]
+            }
+        }
+    }
+    yield leaders
+}
+
+export craft hw_ir_inspect(ir) {
+    # Inspection interchange: [schema, source_name, instructions].
+    # Each instruction adds explicit type/effect/ownership annotations to the
+    # existing canonical opcode and retains [file,line,column,end_line,end_column].
+    when kind(ir) != "list" or size(ir) != 3 { yield ["ERR", "malformed inspection IR"] }
+    when ir[0] != "reaper.hardware.inspection-ir.v1" or not hw_text_valid(ir[1]) { yield ["ERR", "unsupported inspection IR schema"] }
+    when kind(ir[2]) != "list" { yield ["ERR", "IR instructions must be a list"] }
+    each index in range(0, size(ir[2])) {
+        when not hw_ir_instruction_valid(ir[2][index], index, size(ir[2])) {
+            yield ["ERR", "invalid typed IR instruction", index]
+        }
+    }
+    yield ["OK", ["reaper.hardware.inspector-report.v1", ir[1], size(ir[2]), hw_cfg_leaders(ir[2]), ir[2]]]
+}
+
+export craft hw_artifact_valid(artifact, target) {
+    # [kind, path, byte_count, target_triple, format, sha256, status]
+    when kind(artifact) != "list" or size(artifact) != 7 { yield false }
+    when not contains(["assembly", "object"], artifact[0]) { yield false }
+    when not hw_text_valid(artifact[1]) { yield false }
+    when not hw_uint_valid(artifact[2], 18446744073709551615) or artifact[2] < 1 { yield false }
+    when artifact[3] != target[2] { yield false }
+    when artifact[0] == "assembly" and artifact[4] != "asm" { yield false }
+    when artifact[0] == "object" and artifact[4] != "elf" and artifact[4] != "coff" and artifact[4] != "wasm" { yield false }
+    when kind(artifact[5]) != "text" or size(artifact[5]) != 64 { yield false }
+    when artifact[6] != "generated" and artifact[6] != "inspected" { yield false }
+    yield true
+}
+
+export craft hw_simulator_plan(target, engine, machine, arguments) {
+    # An argv-only launch plan. The host must explicitly approve and execute it.
+    when not hw_target_profile_valid(target) { yield ["ERR", "invalid target profile"] }
+    when not hw_text_valid(engine) or not hw_text_valid(machine) { yield ["ERR", "simulator engine and machine are required"] }
+    when engine != "fake-bus" and engine != "qemu-system-arm" and engine != "qemu-system-riscv32" and engine != "qemu-system-xtensa" {
+        yield ["ERR", "unsupported simulator engine", engine]
+    }
+    when kind(arguments) != "list" { yield ["ERR", "simulator arguments must be a list"] }
+    each argument in arguments {
+        when not hw_text_valid(argument) or contains(argument, "\n") or contains(argument, "\r") { yield ["ERR", "invalid simulator argument"] }
+    }
+    when engine == "qemu-system-arm" and target[3] != "armv6-m" and target[3] != "armv7-m" { yield ["ERR", "QEMU ARM engine does not match target"] }
+    when engine == "qemu-system-riscv32" and target[3] != "riscv32" { yield ["ERR", "QEMU RISC-V engine does not match target"] }
+    when engine == "qemu-system-xtensa" and target[3] != "xtensa-lx6" { yield ["ERR", "QEMU Xtensa engine does not match target"] }
+    yield ["OK", [engine, machine, arguments, false, false, "shell-disabled", "launch-not-performed"]]
+}
+
+export craft hw_debug_snapshot_valid(snapshot, target) {
+    # [schema, target_id, engine, adapter_id, state, registers, memory, breakpoints]
+    when not hw_target_profile_valid(target) { yield false }
+    when kind(snapshot) != "list" or size(snapshot) != 8 { yield false }
+    when snapshot[0] != "reaper.hardware.debug-snapshot.v1" or snapshot[1] != target[1] { yield false }
+    when snapshot[2] != "fake-bus" and snapshot[2] != "qemu" and snapshot[2] != "vendor-adapter" { yield false }
+    when not hw_text_valid(snapshot[3]) { yield false }
+    when snapshot[4] != "running" and snapshot[4] != "stopped" { yield false }
+    when kind(snapshot[5]) != "list" or kind(snapshot[6]) != "list" or kind(snapshot[7]) != "list" { yield false }
+    each index in range(0, size(snapshot[5])) {
+        make register := snapshot[5][index]
+        when kind(register) != "list" or size(register) != 3 { yield false }
+        when not hw_text_valid(register[0]) or not contains([8, 16, 32, 64], register[1]) { yield false }
+        when not hw_uint_valid(register[2], 18446744073709551615) { yield false }
+        when register[1] == 8 and register[2] > 255 { yield false }
+        when register[1] == 16 and register[2] > 65535 { yield false }
+        when register[1] == 32 and register[2] > 4294967295 { yield false }
+        each other in range(index + 1, size(snapshot[5])) {
+            when register[0] == snapshot[5][other][0] { yield false }
+        }
+    }
+    each memory_index in range(0, size(snapshot[6])) {
+        make memory_region := snapshot[6][memory_index]
+        when kind(memory_region) != "list" or size(memory_region) != 2 { yield false }
+        when not hw_uint_valid(memory_region[0], 18446744073709551615) { yield false }
+        when kind(memory_region[1]) != "list" { yield false }
+        when memory_region[0] + size(memory_region[1]) > 18446744073709551615 { yield false }
+        each byte in memory_region[1] {
+            when not hw_uint_valid(byte, 255) { yield false }
+        }
+        each other_memory in range(memory_index + 1, size(snapshot[6])) {
+            make right_memory := snapshot[6][other_memory]
+            when kind(right_memory) != "list" or size(right_memory) != 2 { yield false }
+            when not hw_uint_valid(right_memory[0], 18446744073709551615) or kind(right_memory[1]) != "list" { yield false }
+            when right_memory[0] + size(right_memory[1]) > 18446744073709551615 { yield false }
+            when memory_region[0] < right_memory[0] + size(right_memory[1]) and right_memory[0] < memory_region[0] + size(memory_region[1]) { yield false }
+        }
+    }
+    each breakpoint in snapshot[7] {
+        when not hw_uint_valid(breakpoint, 2147483647) or breakpoint < 1 { yield false }
+    }
+    yield true
+}
+
+export craft hw_debug_register(snapshot, target, register_name) {
+    when not hw_debug_snapshot_valid(snapshot, target) { yield ["ERR", "invalid or mismatched debug snapshot"] }
+    when not hw_text_valid(register_name) { yield ["ERR", "register name is required"] }
+    each register in snapshot[5] {
+        when register[0] == register_name { yield ["OK", register] }
+    }
+    yield ["ERR", "register not present in captured snapshot", register_name]
+}
+
+export craft hw_debug_read_memory(snapshot, target, address, byte_count) {
+    when not hw_debug_snapshot_valid(snapshot, target) { yield ["ERR", "invalid or mismatched debug snapshot"] }
+    when not hw_uint_valid(address, 18446744073709551615) { yield ["ERR", "invalid memory address"] }
+    when not hw_uint_valid(byte_count, 1048576) or byte_count < 1 { yield ["ERR", "invalid memory read length"] }
+    when address + byte_count > 18446744073709551615 { yield ["ERR", "memory read range overflows"] }
+    each region in snapshot[6] {
+        make base := region[0]
+        make bytes := region[1]
+        when address >= base and address + byte_count <= base + size(bytes) {
+            vary result := []
+            make offset := address - base
+            each index in range(offset, offset + byte_count) {
+                change result := result ++: [bytes[index]]
+            }
+            yield ["OK", result]
+        }
+    }
+    yield ["ERR", "requested bytes are outside captured memory"]
+}
+
+export craft hw_authorization_valid(policy) {
+    # [schema, project_id, adapter_id, privilege, capabilities, actions, audit_required]
+    when kind(policy) != "list" or size(policy) != 7 { yield false }
+    when policy[0] != "reaper.hardware.authorization.v1" { yield false }
+    when not hw_text_valid(policy[1]) or not hw_text_valid(policy[2]) { yield false }
+    when policy[3] != "unprivileged" and policy[3] != "brokered" { yield false }
+    when not hw_string_list_valid(policy[4], true) or not hw_string_list_valid(policy[5], true) { yield false }
+    when policy[6] != true { yield false }
+    yield true
+}
+
+export craft hw_authorize(policy, adapter_identity, action, capability) {
+    when not hw_authorization_valid(policy) { yield ["ERR", "invalid hardware authorization policy"] }
+    when adapter_identity != policy[2] { yield ["ERR", "hardware adapter identity mismatch"] }
+    when not hw_text_valid(action) or not hw_text_valid(capability) { yield ["ERR", "action and capability are required"] }
+    when not contains(policy[4], capability) { yield ["DENIED", "capability not granted", capability] }
+    when not contains(policy[5], action) { yield ["DENIED", "action not allowed by project policy", action] }
+    yield ["OK", ["reaper.hardware.audit.v1", policy[1], policy[2], action, capability, "preflight-only"]]
+}
+
+export craft hw_audit_log_valid(events) {
+    when kind(events) != "list" { yield false }
+    each index in range(0, size(events)) {
+        make event := events[index]
+        when kind(event) != "list" or size(event) != 6 { yield false }
+        when event[0] != "reaper.hardware.audit.v1" { yield false }
+        when not hw_text_valid(event[1]) or not hw_text_valid(event[2]) { yield false }
+        when not hw_text_valid(event[3]) or not hw_text_valid(event[4]) { yield false }
+        when event[5] != "preflight-only" { yield false }
+    }
+    yield true
+}
+
+export craft hw_audit_append(events, event) {
+    when not hw_audit_log_valid(events) { yield ["ERR", "existing audit log is malformed"] }
+    when kind(event) != "list" or size(event) != 6 or event[0] != "reaper.hardware.audit.v1" {
+        yield ["ERR", "audit event is malformed"]
+    }
+    yield ["OK", events ++: [event]]
+}
+
+export craft hw_project_valid(project) {
+    # [schema, target, manifest, sections, budgets, usage, authorization]
+    when kind(project) != "list" or size(project) != 7 { yield false }
+    when project[0] != "reaper.hardware.project.v1" { yield false }
+    when not hw_target_profile_valid(project[1]) { yield false }
+    when not hw_manifest_valid(project[2], project[1]) { yield false }
+    when not hw_layout_valid(project[1][10], project[3]) { yield false }
+    when not hw_resource_budgets_valid(project[4], project[5]) { yield false }
+    when not hw_authorization_valid(project[6]) { yield false }
+    each peripheral in project[2][2] {
+        when not contains(project[6][4], peripheral[5]) { yield false }
+    }
+    yield true
+}

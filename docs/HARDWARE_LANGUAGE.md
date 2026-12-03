@@ -34,6 +34,7 @@ The language is not allowed to imply that user-space code can safely access arbi
 | C17 core | native lexer, expression parser, owned AST, checked integer IR, constant folding and limited lowering | IR and parser cover only a small subset |
 | QCS | separate hardware-domain lexer/parser and JSON AST | design/validation frontend, not device execution |
 | Embedded workbench | MCU profiles, Flash/SRAM maps, linker-script generation and cross-compiler process invocation | no board flashing or physical MMIO |
+| Reaper-native Hardware Workspace v1 | Reaper-source contracts for target tuples, typed manifests, section maps, budgets, inspection IR, simulator plans, debug snapshots and authorization preflight | no target-qualified backend, live probe, physical MMIO or OS authorization |
 | Studio | Windows editor/debugger foundation plus a Systems/Hardware overview showing MCU profiles and current access limits | no live device inspector or complete hardware IDE |
 | Native capability catalogue | versioned module and operation descriptions with a small set of C primitives | catalogue entries are not automatically executable handlers |
 
@@ -206,3 +207,10 @@ A capability enters marketing copy as available only after its contract, impleme
 ## DuckOS system-service boundary
 
 The downstream DuckOS integration is specified separately in [DUCKOS_SYSTEM_SERVICE_CONTRACTS.md](DUCKOS_SYSTEM_SERVICE_CONTRACTS.md), with a machine-readable registry at [language/duckos_system_services.v1.json](../language/duckos_system_services.v1.json). These are host-call contracts only: they do not add callable functions to the current Reaper runtime. DuckOS owns the kernel, HAL, driver and service implementations; Reaper owns versioned types, effects, capabilities and ABI validation. Keep user-mode orchestration separate from privileged kernel adapters, and keep Linux-specific mechanisms behind optional target backends.
+
+
+## Hardware Workspace v1 — implemented Reaper contracts
+
+The Reaper-native contract module is `selfhost/hardware_workspace.rpr`; its versioned data shapes, checks and evidence boundaries are documented in [HARDWARE_WORKSPACE_V1.md](HARDWARE_WORKSPACE_V1.md). The new conformance fixture executes the contracts with the reference runtime and checks valid and rejected project descriptions. This adds executable validation for target/triple/ABI tuples, typed peripheral registers, region/section layout, resource budgets, annotated inspection IR, shell-free simulator plans, captured debugger data, and project authorization preflight.
+
+This is not a claim of live device access or completed compiler backends. The native C MMIO API remains the separate checked bus-adapter surface; this Reaper module does not perform physical mapping. QEMU plans are not launched, snapshots are supplied by adapters, and the host OS/driver remains the actual privilege authority.
