@@ -276,6 +276,9 @@ export craft portfolio_unit_economics(unit_cost, fixed_costs, quantity, selling_
     when kind(unit_cost) != "number" or kind(fixed_costs) != "number" or kind(quantity) != "number" or kind(selling_price) != "number" or kind(channel_fee_rate) != "number" {
         yield nothing
     }
+    when not is_finite(unit_cost) or not is_finite(fixed_costs) or not is_finite(quantity) or not is_finite(selling_price) or not is_finite(channel_fee_rate) {
+        yield nothing
+    }
     when unit_cost < 0 or fixed_costs < 0 or quantity < 1 or selling_price <= 0 or channel_fee_rate < 0 or channel_fee_rate >= 0.95 {
         yield nothing
     }
@@ -319,6 +322,9 @@ export craft portfolio_unit_economics(unit_cost, fixed_costs, quantity, selling_
 
 export craft portfolio_target_price(unit_cost, target_gross_margin) {
     when kind(unit_cost) != "number" or kind(target_gross_margin) != "number" {
+        yield nothing
+    }
+    when not is_finite(unit_cost) or not is_finite(target_gross_margin) {
         yield nothing
     }
     when unit_cost < 0 or target_gross_margin < 0 or target_gross_margin >= 0.95 {
