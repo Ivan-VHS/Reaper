@@ -24,7 +24,7 @@ This is a service layer for the current Python reference runtime. It does not cl
 | `physics_bench` | Kinetic energy, mechanical work and efficiency | `run` |
 | `bf_vm` | Bounded implementation of all eight Brainfuck commands | `code`, optional input and VM limits |
 | `content_foundry` | Offline creative content generator and read-only local-tool router | `task` plus task-specific fields |
-| `application_forge` | Requirement analysis, evidence-gap audit, deterministic repair planning and bounded scaffolding | `task`, `project`, `requirements[]`, `inventory?` |
+| `application_forge` | Requirement analysis, evidence-gap audit, deterministic repair planning and bounded scaffolding | `task`, `project`, `source_tool_ids?`, `requirements[]`, `inventory?` |
 
 The complete machine-readable registry is `reaper/apps/manifest.json`. Every CLI operation returns JSON. Applications validate input and reject non-finite numeric values or invalid record shapes.
 
@@ -103,8 +103,11 @@ This is a practical content-production layer, not a claim that Reaper replaces a
 
 ## Application Forge: requirement-to-evidence engineering
 
-`application_forge` accepts a versioned project request and returns one of four bounded operations: `catalog`, `analyze`, `plan` or `scaffold`. It checks requirement IDs, acceptance criteria, target matrices, dependency cycles, evidence artifacts and successful test/build/security checks tied to the current commit. Verification must cover every applicable target, not merely one platform.
+`application_forge` accepts a versioned project request and returns one of four bounded operations: `catalog`, `decompose`, `analyze`, `plan` or `scaffold`. It checks requirement IDs, acceptance criteria, target matrices, dependency cycles, evidence artifacts and successful test/build/security checks tied to the current commit. Verification must cover every applicable target, not merely one platform.
 
 The scaffold is returned as JSON content with per-file SHA-256 digests. It is not written to disk by the handler. Only registered Content Foundry recipes receive runnable adapter wrappers; unsupported features become explicit domain-engine implementation work, not no-op stubs. Caller-reported evidence remains unattested and the release decision is always `not-certified` until trusted host scanning, CI attestation and independent review exist.
 
 Run `python -m reaper examples/apps/application_forge.rpr` and provide `examples/apps/fixtures/application_forge.json` when prompted. See `docs/REAPER_APPLICATION_FORGE_V1.md` for the request contract, evidence semantics, safety limits and DAK ANTHEM integration boundary.
+
+
+Application Forge's source catalog is included as package data. It contains 50 distinct tool profiles and 200 capability statements extracted from the supplied Autarky encyclopedia, distributed across `publish`, `visual`, `audio`, `motion` and `foundry`. Use `task: decompose` with a project domain to expand all profiles in that domain, or pass `source_tool_ids` to select a narrower scope. The result contains stable source-tool/feature IDs and a follow-on `analyze` request.
