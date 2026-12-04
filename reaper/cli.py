@@ -55,6 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cc", metavar="COMPILER", help="GCC/Clang-compatible compiler for --native; otherwise CC or PATH is used")
     parser.add_argument("--optimization", choices=("0", "1", "2", "3", "s"), default="2", help="native build optimization level (default: 2)")
     parser.add_argument("--cache-dir", type=Path, metavar="PATH", help="opt in to a verified content-addressed native build cache")
+    parser.add_argument("--include-dir", action="append", default=[], metavar="PATH", help="add a C header search directory for --native")
+    parser.add_argument("--library-dir", action="append", default=[], metavar="PATH", help="add a native library search directory for --native")
+    parser.add_argument("--link-library", action="append", default=[], metavar="NAME", help="link a native library by name (for example sqlite3)")
 
     parser.add_argument("--module-graph", action="store_true", help="print the transitive Reaper module graph as JSON without executing code")
     parser.add_argument("--heap-bytes", type=int, default=64 * 1024 * 1024, help="managed heap ceiling in bytes")
@@ -157,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--optimization requires --native")
     if args.cache_dir is not None and args.native is None:
         parser.error("--cache-dir requires --native")
+    if (args.include_dir or args.library_dir or args.link_library) and args.native is None:
+        parser.error("--include-dir, --library-dir and --link-library require --native")
     if native_requested:
         conflicting_mode = any((
             args.check, args.repl, args.evolve, args.audit_log, args.verify_audit_log,
@@ -206,6 +211,9 @@ def main(argv: list[str] | None = None) -> int:
                     compiler=args.cc,
                     optimization=args.optimization,
                     cache_dir=args.cache_dir,
+                    include_dirs=tuple(args.include_dir),
+                    library_dirs=tuple(args.library_dir),
+                    link_libraries=tuple(args.link_library),
                 )
                 if args.json:
                     print(json.dumps({
