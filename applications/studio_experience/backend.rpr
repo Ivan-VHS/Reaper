@@ -244,6 +244,20 @@ export craft studio_session_valid(session) {
     yield true
 }
 
+export craft studio_runtime_builtin_allowlist() {
+    # Pure collection, text, numeric and output functions only.
+    # Host, filesystem, process, native, MAZA, consent and persistence effects are excluded.
+    yield [
+        "divmod_euclidean", "euclidean_divmod", "quotient", "remainder", "is_divisible",
+        "partition", "distribute", "proportional_split",
+        "size", "len", "text", "to_str", "number", "to_int", "kind",
+        "has_key", "get", "range", "push", "first", "rest", "sum", "sorted", "sort_by",
+        "map", "keep", "filter", "fold", "reduce", "chunk", "take", "drop", "flatten",
+        "reverse", "unique", "split", "join", "trim", "lower", "upper", "replace",
+        "contains", "starts_with", "ends_with", "say", "assert"
+    ]
+}
+
 export craft studio_capability_report() {
     yield [
         ["projects.list", "implemented", "Local project discovery under an explicitly selected workspace root"],
