@@ -3,6 +3,7 @@ import "../../stdlib/saas_common.rpr" as saas
 import "../../frameworks/studio_experience.rpr" as design
 import "../../frameworks/studio_evolution.rpr" as evolution
 import "../../frameworks/studio_view_model.rpr" as view
+import "../../studio/experience_shell.rpr" as shell
 
 export craft product_count() {
     yield size(design["studio_product_profiles"]())
@@ -78,4 +79,34 @@ export craft saas_experience_feature_enabled(flag_config, tenant_id, plan) {
 }
 export craft saas_experience_audit(actor_id, tenant_id, action_name, target_kind, target_id, now_epoch) {
     yield saas["build_audit_entry"](actor_id, tenant_id, action_name, target_kind, target_id, now_epoch)
+}
+
+
+# Agentic experience-shell API exposed through the Studio application domain.
+export craft shell_ephemeral_panel_valid(panel) {
+    yield shell["studio_ephemeral_panel_valid"](panel)
+}
+
+export craft shell_intent_decision(plan, current_revision, same_session, approved) {
+    yield shell["studio_intent_decision"](plan, current_revision, same_session, approved)
+}
+
+export craft shell_semantic_snapshot_valid(snapshot) {
+    yield shell["studio_semantic_snapshot_valid"](snapshot)
+}
+
+export craft shell_snapshot_restore_decision(snapshot, owner, project, confirmed) {
+    yield shell["studio_snapshot_restore_decision"](snapshot, owner, project, confirmed)
+}
+
+export craft shell_editor_undo_decision(snapshot, revision_matches, reversible, read_only) {
+    yield shell["studio_editor_undo_decision"](snapshot, revision_matches, reversible, read_only)
+}
+
+export craft shell_privacy_flow(source, destination, local_only, consent, capability) {
+    yield shell["studio_privacy_flow"](source, destination, local_only, consent, capability)
+}
+
+export craft shell_adaptive_profile_valid(profile) {
+    yield shell["studio_adaptive_profile_valid"](profile)
 }
