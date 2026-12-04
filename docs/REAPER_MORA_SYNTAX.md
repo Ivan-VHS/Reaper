@@ -56,12 +56,12 @@ The formatter emits ANSI terminal colors. Terminal palette fidelity depends on t
 ## Sublime Text, TextMate and Vim
 
 - Sublime Text: open a `.rpr` or `.most` file with `editors/sublime/Reaper.sublime-syntax`.
-- TextMate-compatible editors: load `editors/textmate/Reaper-MORA-Dark.tmTheme` as a color theme and use a grammar with the shared `source.reaper` scopes.
+- TextMate-compatible editors: install `editors/textmate/Reaper.tmLanguage.json` for `.rpr` / `.most` and load `editors/textmate/Reaper-MORA-Dark.tmTheme` as a color theme.
 - Vim/Neovim: add `editors/vim` to the runtime path, enable filetype detection, then select `reaper-mora-dark` as colorscheme.
 
 ## Native Reaper Studio
 
-The native editor uses the `highlight_spans` semantic role output and `syntax_palette_for()` from `reaper.ui_theme`. Theme mode and persona accent are independent. The accent can be selected with `MORA_UI_ACCENT=cable|harper|ging|shanks|mora`; the default is `harper`. Syntax role colors follow light/dark/high-contrast mode and do not rewrite source, parser or language-service semantics.
+The native editor uses the `highlight_spans` semantic role output and `syntax_palette_for()` from `reaper.ui_theme`. Theme mode and persona accent are independent. The accent is selectable in **View → Акцентное семейство MORA** (MORA base, Cable, Jack Harper / Призрак, Ging Freecss, Shanks) and persists beside the theme choice in the Studio UI settings. `MORA_UI_ACCENT=cable|harper|ging|shanks|mora` can override the saved choice for managed deployments; the default is `harper`. Syntax role colors follow light/dark/high-contrast mode and do not rewrite source, parser or language-service semantics.
 
 ## Platform boundaries
 
