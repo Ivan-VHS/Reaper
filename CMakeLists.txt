@@ -84,6 +84,18 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
+# Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
+add_library(reaper_typed_ir_backend STATIC
+    src/typed_ir.c
+    src/typed_ir_backend.c
+)
+target_include_directories(reaper_typed_ir_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_typed_ir_backend PRIVATE /W4)
+else()
+    target_compile_options(reaper_typed_ir_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -143,7 +155,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -307,6 +319,22 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-capability-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-capability-tests)
  add_test(NAME native-capabilities COMMAND reaper-capability-tests)
+ add_executable(reaper-typed-ir-tests tests/test_typed_ir.c)
+ target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir_backend)
+ reaper_enable_native_test_assertions(reaper-typed-ir-tests)
+ add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
+
+ add_executable(reaper-typed-ir-backend-tests
+  tests/test_typed_ir_backend.c
+  tests/fixtures/host_typed_ir_backend_fixture.c
+ )
+ target_link_libraries(reaper-typed-ir-backend-tests PRIVATE reaper_typed_ir_backend)
+ target_compile_definitions(reaper-typed-ir-backend-tests PRIVATE
+  REAPER_TYPED_IR_BACKEND_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/host_typed_ir_backend_fixture.c"
+ )
+ reaper_enable_native_test_assertions(reaper-typed-ir-backend-tests)
+ add_test(NAME native-typed-ir-c17-backend COMMAND reaper-typed-ir-backend-tests)
+
  add_executable(reaper-import-backend-tests
   tests/test_import_backend.c
   tests/fixtures/host_backend_fixture.c
@@ -427,9 +455,9 @@ endif()
  reaper_enable_native_test_assertions(reaper-ffi-tests)
  add_test(NAME native-ffi-abi COMMAND reaper-ffi-tests)
 
- add_executable(reaper-framework-tests tests/test_framework_suite.c)
- target_link_libraries(reaper-framework-tests PRIVATE reaper_frameworks)
- add_test(NAME native-framework-registry COMMAND reaper-framework-tests)
+ add_executable(reaper-framework-suite-tests tests/test_framework_suite.c)
+ target_link_libraries(reaper-framework-suite-tests PRIVATE reaper_frameworks)
+ add_test(NAME native-framework-registry COMMAND reaper-framework-suite-tests)
  find_package(Python3 COMPONENTS Interpreter)
  if(Python3_Interpreter_FOUND)
   add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)
@@ -464,6 +492,7 @@ endif()
 endif()
 install(TARGETS reaper-c reaper-godra reaper-harw RUNTIME DESTINATION bin)
 install(TARGETS reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
+install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
  LIBRARY DESTINATION lib

@@ -39,6 +39,28 @@ The implemented linear operation subset includes constants, copies, add/subtract
 
 **Boundary:** this is not a complete CFG/SSA implementation. Branch/switch construction, dominance, phi elimination, optimization, liveness, register allocation, spilling, stack frames, instruction encoding and a final machine-code emitter remain incomplete. A profile-only DAK target is rejected before ABI-dependent LIR is produced.
 
+### 3.1 Host C17 source emission from Canonical Typed IR
+
+The native backend now consumes `ReaperTypedIrModule` directly through
+`reaper_backend_host_c17_emit_typed_ir`. It first runs the canonical Typed IR
+v1 verifier and only then emits bounded C17 source. Its advertised subset is
+exactly `CONST_I64`, `ADD_I64`, `SUB_I64`, `MUL_I64` and `COPY`, ending in
+a `RETURN` terminator.
+
+The first target shape is intentionally narrow: one parameter-free function,
+one basic block and an `i64` return. Unsupported signatures, CFG shapes,
+malformed source maps and insufficient output capacity fail closed. Generated
+arithmetic checks signed overflow before mutation and leaves the caller's
+result untouched on failure. A deterministic golden fixture is compiled and
+executed by the native test target.
+
+**Boundary:** this emits portable C17 source, not machine code or an object
+file. The host C compiler still owns code generation and process ABI. Branches,
+multiple functions, parameters, aggregates, floating-point operations,
+register allocation, object writing, linking and loading are not claimed by
+this increment. The Python reference runtime and the broader Typed IR model
+remain unchanged.
+
 ## 4. Native aggregate ABI classification
 
 Source: `selfhost/native_abi.rpr`.

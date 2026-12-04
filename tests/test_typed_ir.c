@@ -102,7 +102,7 @@ static void source_map_rejects_out_of_range_and_duplicate_spans(void) {
 static void aggregate_layout_is_checked(void) {
     ReaperTypedIrError error;
     uint64_t original = fields[1].byte_offset;
-    fields[1].byte_offset = 4u;
+    fields[1].byte_offset = 0u;
     assert(!reaper_typed_ir_verify(&module, &error));
     assert(error.code == REAPER_TIR_ERROR_LAYOUT);
     assert(strstr(error.message, "overlap") != NULL);
