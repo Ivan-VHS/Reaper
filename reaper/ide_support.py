@@ -204,7 +204,7 @@ def _reaper_highlight_spans(
             role = "comment"
         elif kind == "string":
             cursor = 0
-            for escape in re.finditer(r'\\\\.', value):
+            for escape in re.finditer(r'\\.', value):
                 if escape.start() > cursor:
                     spans.append(HighlightSpan(
                         "string", match.start() + cursor,
@@ -212,7 +212,7 @@ def _reaper_highlight_spans(
                     ))
                 escape_value = escape.group()
                 escape_role = (
-                    "escape" if re.fullmatch(r'\\\\[nrt"\\\\]', escape_value)
+                    "escape" if re.fullmatch(r'\\[nrt"\\]', escape_value)
                     else "invalid"
                 )
                 spans.append(HighlightSpan(
