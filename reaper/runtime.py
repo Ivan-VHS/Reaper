@@ -1522,6 +1522,56 @@ class Interpreter:
                 return result_profile.err("DB-DECODE", "column_value expects a Stmt handle")
             return statement.column_value(index)
 
+        def database_ffi_bind_int64(statement: Any, index: Any, value: Any) -> Any:
+            try:
+                typed = sqlite_database.SqlValue.int(value)
+            except (TypeError, ValueError) as error:
+                return result_profile.err("DB-BIND", str(error))
+            return database_bind_sqlite(statement, index, typed)
+
+        def database_ffi_bind_double(statement: Any, index: Any, value: Any) -> Any:
+            try:
+                typed = sqlite_database.SqlValue.float(value)
+            except (TypeError, ValueError) as error:
+                return result_profile.err("DB-BIND", str(error))
+            return database_bind_sqlite(statement, index, typed)
+
+        def database_ffi_bind_null(statement: Any, index: Any) -> Any:
+            return database_bind_sqlite(statement, index, sqlite_database.SqlValue.null())
+
+        def database_ffi_bind_text(statement: Any, index: Any, value: Any) -> Any:
+            try:
+                typed = sqlite_database.SqlValue.text(value)
+            except (TypeError, ValueError) as error:
+                return result_profile.err("DB-BIND", str(error))
+            return database_bind_sqlite(statement, index, typed)
+
+        def database_ffi_bind_blob(statement: Any, index: Any, value: Any) -> Any:
+            try:
+                typed = sqlite_database.SqlValue.blob(value)
+            except (TypeError, ValueError) as error:
+                return result_profile.err("DB-BIND", str(error))
+            return database_bind_sqlite(statement, index, typed)
+
+        def database_ffi_column_as(statement: Any, index: Any, kind: str) -> Any:
+            value = database_ffi_column_value(statement, index)
+            if not isinstance(value, result_profile.ResultValue) or not value.succeeded:
+                return value
+            converters = {
+                "int64": value.value.as_int,
+                "double": value.value.as_float,
+                "text": value.value.as_text,
+                "blob": value.value.as_blob,
+            }
+            return converters[kind]()
+
+        def database_ffi_column_bytes(statement: Any, index: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-DECODE", "column_bytes expects a Stmt handle")
+            return statement.column_bytes(index)
+
         register("database_info", sqlite_database.database_info, 0, 0)
         register("database_symbols", sqlite_database.database_symbols, 0, 0)
         register("database_open", database_open, 1, 2)
@@ -1558,11 +1608,11 @@ class Interpreter:
         register("database_ffi_open_v2", database_open, 2, 2)
         register("database_ffi_close_v2", database_close, 1, 1)
         register("database_ffi_prepare_v2", database_prepare, 2, 2)
-        register("database_ffi_bind_int64", database_bind_sqlite, 3, 3)
-        register("database_ffi_bind_double", database_bind_sqlite, 3, 3)
-        register("database_ffi_bind_null", database_bind_sqlite, 2, 2)
-        register("database_ffi_bind_text", database_bind_sqlite, 3, 3)
-        register("database_ffi_bind_blob", database_bind_sqlite, 3, 3)
+        register("database_ffi_bind_int64", database_ffi_bind_int64, 3, 3)
+        register("database_ffi_bind_double", database_ffi_bind_double, 3, 3)
+        register("database_ffi_bind_null", database_ffi_bind_null, 2, 2)
+        register("database_ffi_bind_text", database_ffi_bind_text, 3, 3)
+        register("database_ffi_bind_blob", database_ffi_bind_blob, 3, 3)
         register("database_ffi_step", database_step, 1, 1)
         register("database_ffi_changes", database_changes, 1, 1)
         register("database_ffi_errmsg", database_errmsg, 1, 1)
@@ -1573,6 +1623,11 @@ class Interpreter:
         register("database_ffi_column_name", database_ffi_column_name, 2, 2)
         register("database_ffi_column_type", database_ffi_column_type, 2, 2)
         register("database_ffi_column_value", database_ffi_column_value, 2, 2)
+        register("database_ffi_column_int64", lambda statement, index: database_ffi_column_as(statement, index, "int64"), 2, 2)
+        register("database_ffi_column_double", lambda statement, index: database_ffi_column_as(statement, index, "double"), 2, 2)
+        register("database_ffi_column_text", lambda statement, index: database_ffi_column_as(statement, index, "text"), 2, 2)
+        register("database_ffi_column_blob", lambda statement, index: database_ffi_column_as(statement, index, "blob"), 2, 2)
+        register("database_ffi_column_bytes", database_ffi_column_bytes, 2, 2)
 
         register("absolute_path", lambda value: str(resolve_path(value)), 1, 1)
         register("path_join", path_join, 1, None)
