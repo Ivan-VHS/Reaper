@@ -91,9 +91,12 @@ def _read_json_object(path: Path, *, max_bytes: int) -> dict[str, Any]:
 
 
 def _project_root(value: str | Path) -> Path:
-    raw = Path(value).expanduser()
-    if raw.is_symlink():
-        raise JoraQualityError("project root must not be a symbolic link")
+    raw = Path(value).expanduser().absolute()
+    cursor = Path(raw.anchor)
+    for part in raw.parts[1:]:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise JoraQualityError("project path must not traverse symbolic links")
     try:
         root = raw.resolve(strict=True)
     except OSError as error:
@@ -160,9 +163,11 @@ def _inventory(root: Path) -> tuple[set[str], list[str]]:
 def _validate_manifest(manifest: dict[str, Any]) -> None:
     if manifest.get("schema") != APPLICATION_SCHEMA:
         raise JoraQualityError(f"expected application schema {APPLICATION_SCHEMA}")
-    for field in ("id", "name", "description"):
+    for field in ("id", "name"):
         if not isinstance(manifest.get(field), str) or not manifest[field].strip():
             raise JoraQualityError(f"application manifest has no valid {field}")
+    if not isinstance(manifest.get("description"), str):
+        raise JoraQualityError("application manifest has no valid description")
     formula = manifest.get("formula")
     if not isinstance(formula, dict) or not isinstance(formula.get("expression"), str) or not formula["expression"].strip():
         raise JoraQualityError("application manifest has no valid formula expression")
