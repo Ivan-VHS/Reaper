@@ -175,6 +175,7 @@ class StudioBackend:
         *,
         confirmed: bool = False,
         expected_revision: int = 0,
+        relative_path: str = "",
     ) -> str:
         """Evaluate the canonical Reaper .rpr shell and Studio policy before host effects."""
         if not isinstance(capability, str) or not capability.strip():
@@ -183,6 +184,8 @@ class StudioBackend:
             raise StudioBackendError("invalid_confirmation", "confirmed must be a boolean")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0 or expected_revision > 2_147_483_647:
             raise StudioBackendError("invalid_revision", "expected_revision must be a non-negative integer")
+        if not isinstance(relative_path, str) or len(relative_path) > 512:
+            raise StudioBackendError("invalid_path", "relative_path must be text within the 512-character bound")
 
         request = {
             "schema": "reaper.studio-operation.v1",
@@ -192,6 +195,7 @@ class StudioBackend:
             "scope": "studio_session",
             "confirmed": confirmed,
             "expected_revision": expected_revision,
+            "relative_path": relative_path,
         }
         output: list[str] = []
         interpreter = Interpreter(
@@ -567,7 +571,8 @@ class StudioBackend:
         read_only: bool = False,
     ) -> DocumentSnapshot:
         revision = self._validate_revision(revision)
-        self.authorize_operation("editor", "edit", "studio.source.edit", expected_revision=revision)
+        self._validate_relative_path(relative_path)
+        self.authorize_operation("editor", "edit", "studio.source.edit", expected_revision=revision, relative_path=relative_path)
         if not isinstance(read_only, bool):
             raise StudioBackendError("invalid_document_state", "read_only must be a boolean")
         with self._lock:
@@ -600,7 +605,8 @@ class StudioBackend:
         read_only: bool = False,
     ) -> DocumentSnapshot:
         revision = self._validate_revision(revision)
-        self.authorize_operation("editor", "save", "studio.source.edit", expected_revision=revision)
+        self._validate_relative_path(relative_path)
+        self.authorize_operation("editor", "save", "studio.source.edit", expected_revision=revision, relative_path=relative_path)
         if read_only:
             raise StudioBackendError("read_only_document", "read-only documents cannot be saved")
         if not isinstance(text, str) or "\x00" in text:
@@ -669,7 +675,7 @@ class StudioBackend:
         """Check the current editor buffer without requiring a prior disk save."""
         self._require_reaper_source(relative_path)
         revision = self._validate_revision(revision)
-        self.authorize_operation("editor", "check", "studio.source.edit", expected_revision=revision)
+        self.authorize_operation("editor", "check", "studio.source.edit", expected_revision=revision, relative_path=relative_path)
         project = self.open_project(project_id)
         if not isinstance(source, str) or "\x00" in source:
             raise StudioBackendError("invalid_document", "source must be UTF-8 text without NUL characters")
@@ -739,6 +745,7 @@ class StudioBackend:
             "reaper.runtime.execute",
             confirmed=True,
             expected_revision=revision,
+            relative_path=relative_path,
         )
         snapshot = self.read_document(project_id, relative_path, revision=revision)
         if self._contains_maza_directive(snapshot.text):
