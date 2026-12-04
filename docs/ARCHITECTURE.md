@@ -14,6 +14,7 @@ Focused native tests link to the owning static target or object group; CLI and F
 |---|---|---|
 | Reaper DSL syntax and language meaning | `reaper/lexer.py`, `reaper/parser.py`, `language/` | [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md), grammar profile and [conformance corpus](../conformance/README.md) define behavior; implementation code does not override them. |
 | Python tree-walk reference runtime | `reaper/runtime.py` | Temporary executable compatibility implementation and differential oracle; not the language authority or a permanent runtime dependency. |
+| Host capability tokens | `reaper/security/capabilities.py`, re-exported from `reaper.security` | Process-local HMAC capability tokens, revocation and context-local scopes; distinct from the repository-scanning Beelzebul policy engine and from the separate refined object-capability API in `reaper.capabilities`. |
 | Stack instruction IR and bytecode VM | `reaper/ir.py`, `reaper/vm.py` | [Reaper IR v1](REAPER_IR_V1.md) and its versioned schema; this execution representation is distinct from the semantic graph representation. |
 | Semantic graph IR | `reaper/semantic_ir.py` | Versioned semantic graph for expressions and flow pipelines; it is deliberately separate from stack instructions consumed by the VM. |
 | Native Typed IR and C17 emission | `include/reaper/typed_ir.h`, `src/typed_ir.c`, `src/typed_ir_backend.c` | CMake target `reaper_typed_ir_backend`; bounded native subset with separate conformance and maturity gates. |
