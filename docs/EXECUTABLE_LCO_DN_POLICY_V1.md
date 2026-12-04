@@ -21,4 +21,21 @@ python -m unittest tests.test_digital_estate_policy tests.test_digital_estate_la
 
 Reaper owns semantic policy and workflow decisions. DAK owns archive persistence and local APIs. Pytyliki supplies bounded native computations. OPlague supplies read-only hardware evidence. VentuSample supplies offline media operations. Kaskad owns research claims and their evidence.
 
+## Application Forge materialization
+
+The existing `application_forge` remains the requirements, architecture-gap, dependency-plan and bounded scaffold generator. Its output is now consumable by the registered `workspace_apply` app:
+
+1. Generate a scaffold with `run_app("application_forge", {"task":"scaffold", ...})`.
+2. Review the plan and generated files.
+3. Supply a caller-asserted approval bound to the exact `plan_id`, with scope `create-only` and an explicit risk acknowledgement.
+4. Run `run_app("workspace_apply", ...)` against an existing workspace.
+
+The materializer validates every file hash, rejects traversal and repository metadata paths, checks symlinked parents, refuses all existing destinations, uses exclusive file creation, verifies the written bytes and removes files it created if a write fails. It does not execute build tools, scripts, package managers, tests or arbitrary commands. The approval record is not cryptographically authenticated; the user must trust the local caller and workspace.
+
+Verification also covers the materializer:
+
+```sh
+python -m unittest tests.test_workspace_apply tests.test_apps tests.test_application_forge -v
+```
+
 The new contracts do not add language syntax, replace the Python reference runtime, create hardware authority or implement a new compiler backend. Device, medical, legal, financial and civic actions remain denied by this baseline.
