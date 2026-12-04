@@ -1,0 +1,196 @@
+# Glyphloom — deterministic glyph and type-design primitives.
+# Contract: reaper.visual.glyphloom.v1
+# The module emits bounded vector interchange (SVG + structured metrics).
+# It does not claim binary OpenType/TrueType writing or font shaping.
+
+export craft glyphloom_color_valid(color) {
+    yield contains(["#000000", "#ffffff", "#202020", "#f5f5f5", "#3157d5", "#d54231", "#16865b"], color)
+}
+
+export craft glyphloom_bitmap_validate(rows) {
+    when kind(rows) != "list" or size(rows) == 0 or size(rows) > 64 {
+        yield ["ERR", "GLYPH-0001", "bitmap must contain 1..64 rows"]
+    }
+    when kind(rows[0]) != "list" or size(rows[0]) == 0 or size(rows[0]) > 64 {
+        yield ["ERR", "GLYPH-0002", "bitmap width must be 1..64 cells"]
+    }
+    make width := size(rows[0])
+    each row in rows {
+        when kind(row) != "list" or size(row) != width {
+            yield ["ERR", "GLYPH-0003", "bitmap rows must have a consistent width"]
+        }
+        each pixel in row {
+            when pixel != 0 and pixel != 1 {
+                yield ["ERR", "GLYPH-0004", "bitmap cells must be 0 or 1"]
+            }
+        }
+    }
+    yield ["OK", [width, size(rows)]]
+}
+
+export craft glyphloom_bitmap_svg(rows, cell_size, color) {
+    make checked := glyphloom_bitmap_validate(rows)
+    when checked[0] != "OK" { yield checked }
+    when kind(cell_size) != "integer" or cell_size < 1 or cell_size > 64 {
+        yield ["ERR", "GLYPH-0005", "cell_size must be an integer in 1..64"]
+    }
+    when not glyphloom_color_valid(color) {
+        yield ["ERR", "GLYPH-0006", "color is outside the safe palette"]
+    }
+    make width := checked[1][0]
+    make height := checked[1][1]
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(width * cell_size) ++ " " ++ text(height * cell_size) ++ "\" shape-rendering=\"crispEdges\">"
+    vary y := 0
+    each row in rows {
+        vary x := 0
+        each pixel in row {
+            when pixel == 1 {
+                change svg := svg ++ "<rect x=\"" ++ text(x * cell_size) ++ "\" y=\"" ++ text(y * cell_size) ++ "\" width=\"" ++ text(cell_size) ++ "\" height=\"" ++ text(cell_size) ++ "\" fill=\"" ++ color ++ "\"/>"
+            }
+            change x := x + 1
+        }
+        change y := y + 1
+    }
+    change svg := svg ++ "</svg>"
+    yield ["OK", svg]
+}
+
+export craft glyphloom_variable_axes(weight, width, slant, grain) {
+    each value in [weight, width, slant, grain] {
+        when kind(value) != "integer" {
+            yield ["ERR", "GLYPH-0007", "variable axes must be integers"]
+        }
+    }
+    when weight < 100 or weight > 900 or width < 50 or width > 200 or slant < -20 or slant > 20 or grain < 0 or grain > 100 {
+        yield ["ERR", "GLYPH-0008", "variable axis is outside its declared range"]
+    }
+    yield ["OK", ["wght", weight, "wdth", width, "slnt", slant, "grit", grain]]
+}
+
+export craft glyphloom_font_metrics(units_per_em, ascent, descent, line_gap) {
+    when kind(units_per_em) != "integer" or units_per_em < 256 or units_per_em > 4096 {
+        yield ["ERR", "GLYPH-0009", "units_per_em must be in 256..4096"]
+    }
+    when kind(ascent) != "integer" or kind(descent) != "integer" or kind(line_gap) != "integer" {
+        yield ["ERR", "GLYPH-0010", "font metrics must be integers"]
+    }
+    when ascent <= 0 or descent < 0 or line_gap < 0 or ascent + descent + line_gap > units_per_em * 2 {
+        yield ["ERR", "GLYPH-0011", "font vertical metrics are inconsistent"]
+    }
+    yield ["OK", ["reaper.glyphloom.metrics.v1", units_per_em, ascent, descent, line_gap]]
+}
+
+export craft glyphloom_kerning_pairs(advances, pairs) {
+    when kind(advances) != "list" or size(advances) == 0 or size(advances) > 512 or kind(pairs) != "list" or size(pairs) > 4096 {
+        yield ["ERR", "GLYPH-0012", "advances or kerning pair collection exceeds bounds"]
+    }
+    each advance in advances {
+        when kind(advance) != "integer" or advance < 0 or advance > 8192 {
+            yield ["ERR", "GLYPH-0013", "glyph advance must be an integer in 0..8192"]
+        }
+    }
+    vary result := []
+    each pair in pairs {
+        when kind(pair) != "list" or size(pair) != 3 {
+            yield ["ERR", "GLYPH-0014", "kerning pair must be [left_index, right_index, adjustment]"]
+        }
+        when kind(pair[0]) != "integer" or kind(pair[1]) != "integer" or kind(pair[2]) != "integer" {
+            yield ["ERR", "GLYPH-0015", "kerning pair fields must be integers"]
+        }
+        when pair[0] < 0 or pair[0] >= size(advances) or pair[1] < 0 or pair[1] >= size(advances) or pair[2] < -2048 or pair[2] > 2048 {
+            yield ["ERR", "GLYPH-0016", "kerning pair index or adjustment is outside bounds"]
+        }
+        change result := push(result, [pair[0], pair[1], pair[2]])
+    }
+    yield ["OK", result]
+}
+
+export craft glyphloom_text_advance(glyph_indexes, advances, kerning_pairs) {
+    when kind(glyph_indexes) != "list" or size(glyph_indexes) > 2048 {
+        yield ["ERR", "GLYPH-0017", "glyph sequence must contain at most 2048 indexes"]
+    }
+    make checked := glyphloom_kerning_pairs(advances, kerning_pairs)
+    when checked[0] != "OK" { yield checked }
+    vary total := 0
+    vary previous := -1
+    each index in glyph_indexes {
+        when kind(index) != "integer" or index < 0 or index >= size(advances) {
+            yield ["ERR", "GLYPH-0018", "glyph index is outside the advance table"]
+        }
+        when previous >= 0 {
+            each pair in checked[1] {
+                when pair[0] == previous and pair[1] == index {
+                    change total := total + pair[2]
+                }
+            }
+        }
+        change total := total + advances[index]
+        change previous := index
+    }
+    yield ["OK", total]
+}
+
+export craft glyphloom_stencil_validate(bitmap, bridges) {
+    make checked := glyphloom_bitmap_validate(bitmap)
+    when checked[0] != "OK" { yield checked }
+    when kind(bridges) != "list" or size(bridges) > 256 {
+        yield ["ERR", "GLYPH-0019", "bridge list must contain at most 256 points"]
+    }
+    each bridge in bridges {
+        when kind(bridge) != "list" or size(bridge) != 2 {
+            yield ["ERR", "GLYPH-0020", "bridge point must be [x, y]"]
+        }
+        when kind(bridge[0]) != "integer" or kind(bridge[1]) != "integer" or bridge[0] < 0 or bridge[0] >= checked[1][0] or bridge[1] < 0 or bridge[1] >= checked[1][1] {
+            yield ["ERR", "GLYPH-0021", "bridge point is outside the glyph bitmap"]
+        }
+        when bitmap[bridge[1]][bridge[0]] != 1 {
+            yield ["ERR", "GLYPH-0022", "bridge must cross an occupied glyph cell"]
+        }
+    }
+    yield ["OK", ["reaper.glyphloom.stencil.v1", size(bridges), checked[1]]]
+}
+
+export craft glyphloom_modular_grid(columns, rows, module_size, gap) {
+    when kind(columns) != "integer" or kind(rows) != "integer" or kind(module_size) != "integer" or kind(gap) != "integer" {
+        yield ["ERR", "GLYPH-0023", "grid dimensions must be integers"]
+    }
+    when columns < 1 or columns > 32 or rows < 1 or rows > 32 or module_size < 1 or module_size > 256 or gap < 0 or gap > 64 {
+        yield ["ERR", "GLYPH-0024", "modular glyph grid exceeds bounds"]
+    }
+    yield ["OK", [columns, rows, module_size, gap, columns * module_size + (columns - 1) * gap, rows * module_size + (rows - 1) * gap]]
+}
+
+export craft glyphloom_handwriting_profile(nib_angle, pressure, speed, variation_seed) {
+    when kind(nib_angle) != "integer" or kind(pressure) != "integer" or kind(speed) != "integer" or kind(variation_seed) != "integer" {
+        yield ["ERR", "GLYPH-0025", "handwriting controls must be integers"]
+    }
+    when nib_angle < 0 or nib_angle > 180 or pressure < 1 or pressure > 100 or speed < 1 or speed > 1000 or variation_seed < 0 or variation_seed > 2147483646 {
+        yield ["ERR", "GLYPH-0026", "handwriting control is outside bounds"]
+    }
+    yield ["OK", ["reaper.glyphloom.handwriting.v1", nib_angle, pressure, speed, variation_seed]]
+}
+
+export craft glyphloom_diacritic_anchor(base_advance, anchor_x, anchor_y, mark_x, mark_y) {
+    each value in [base_advance, anchor_x, anchor_y, mark_x, mark_y] {
+        when kind(value) != "integer" { yield ["ERR", "GLYPH-0027", "anchor coordinates must be integers"] }
+    }
+    when base_advance < 0 or base_advance > 8192 or anchor_x < -4096 or anchor_x > 8192 or anchor_y < -4096 or anchor_y > 8192 or mark_x < -4096 or mark_x > 8192 or mark_y < -4096 or mark_y > 8192 {
+        yield ["ERR", "GLYPH-0028", "anchor coordinates exceed the supported design plane"]
+    }
+    yield ["OK", [anchor_x - mark_x, anchor_y - mark_y, base_advance]]
+}
+
+export craft glyphloom_specimen_record(name_id, glyph_count, units_per_em, axes) {
+    when kind(name_id) != "text" or size(name_id) < 1 or size(name_id) > 64 {
+        yield ["ERR", "GLYPH-0029", "specimen id must contain 1..64 characters"]
+    }
+    when kind(glyph_count) != "integer" or glyph_count < 1 or glyph_count > 4096 {
+        yield ["ERR", "GLYPH-0030", "glyph_count must be in 1..4096"]
+    }
+    make metrics := glyphloom_font_metrics(units_per_em, units_per_em * 3 // 4, units_per_em // 4, 0)
+    when metrics[0] != "OK" { yield metrics }
+    when kind(axes) != "list" or size(axes) > 16 {
+        yield ["ERR", "GLYPH-0031", "axis list must contain at most 16 entries"]
+    }
+    yield ["OK", ["reaper.glyphloom.specimen.v1", name_id, glyph_count, metrics[1], axes]]
+}
