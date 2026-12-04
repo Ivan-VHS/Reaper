@@ -222,6 +222,18 @@ class JoraQualityTests(unittest.TestCase):
         self.assertFalse((self.project / "jora.app.json").exists())
         self.assertIn("canonical jora.app.json manifest is missing", result["blocked"])
 
+    def test_manifest_cannot_claim_catalogue_component_is_implemented(self):
+        manifest_path = self.project / "jora.app.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["components"][0]["maturity"] = "implemented"
+        manifest["installable"] = True
+        manifest["executable_capabilities"] = ["text.editor"]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        report = audit_project(self.project)
+        self.assertEqual(report["structural_status"], "invalid")
+        self.assertEqual(report["functional_status"], "blocked")
+        self.assertTrue(any("canonical Jora catalogue" in error for error in report["errors"]))
+
     def test_malformed_manifest_is_reported_as_invalid(self):
         (self.project / "jora.app.json").write_text('{"schema":"wrong"}', encoding="utf-8")
         report = audit_project(self.project)
