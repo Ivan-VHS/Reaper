@@ -104,7 +104,7 @@ _HARDWARE_MEDIA_COMPONENTS = {
     "audio.editor", "speech.synthesis", "speech.recognition",
     "image.editor", "video.editor",
     "neural.image.generation", "neural.audio.generation",
-    "neural.video.generation", "neural.multimodal.generation",
+    "neural.video.generation", "neural.multimodal.generation", "content.foundry",
 }
 
 
