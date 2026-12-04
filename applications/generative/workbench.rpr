@@ -1,0 +1,69 @@
+# Reaper-native cross-studio smoke and conformance fixture v1.
+import "./glyphloom.rpr" as glyphloom
+import "./markforge.rpr" as markforge
+import "./surfacecraft.rpr" as surfacecraft
+import "./diagramica.rpr" as diagramica
+import "./kinetica.rpr" as kinetica
+
+# Glyph construction and font-metric contracts.
+make glyph_bitmap := [[0, 1, 0], [1, 1, 1], [0, 1, 0]]
+make glyph_svg := glyphloom["glyphloom_bitmap_svg"](glyph_bitmap, 8, "#000000")
+assert(glyph_svg[0] == "OK", "Glyphloom SVG export failed")
+assert(glyphloom["glyphloom_bitmap_validate"]([[1], [1, 0]])[0] == "ERR", "ragged glyph bitmap was accepted")
+assert(glyphloom["glyphloom_variable_axes"](500, 100, 0, 10)[0] == "OK", "variable font axes rejected")
+assert(glyphloom["glyphloom_font_metrics"](1000, 750, 250, 0)[0] == "OK", "font metrics rejected")
+assert(glyphloom["glyphloom_text_advance"]([0, 1, 2], [500, 600, 500], [[0, 1, -20], [1, 2, -10]]) == ["OK", 1570], "kerning advance calculation mismatch")
+assert(glyphloom["glyphloom_diacritic_anchor"](500, 200, 700, 10, 20)[0] == "OK", "diacritic anchor rejected")
+
+# Sign, identicon and emblem construction.
+assert(markforge["markforge_shape_svg"]("diamond", 128, "#3157d5")[0] == "OK", "shape SVG generation failed")
+make identicon_a := markforge["markforge_identicon"](12345, 7, 8, "#16865b")
+make identicon_b := markforge["markforge_identicon"](12345, 7, 8, "#16865b")
+assert(identicon_a[0] == "OK" and identicon_a == identicon_b, "identicon generation is not deterministic")
+assert(markforge["markforge_heraldic_shield"]("heater", "#3157d5", "#ffffff")[0] == "OK", "heraldic shield generation failed")
+assert(markforge["markforge_custom_cursor"]("crosshair", 8, 8, 32, 32)[0] == "OK", "cursor contract rejected")
+assert(markforge["markforge_badge"]("gold", 3, "#e6b84b")[0] == "OK", "badge generator failed")
+
+# Repeat tile, noise, halftone and material contracts.
+make noise_a := surfacecraft["surfacecraft_noise_field"](8, 6, 123)
+make noise_b := surfacecraft["surfacecraft_noise_field"](8, 6, 123)
+assert(noise_a[0] == "OK" and noise_a == noise_b, "noise generation is not deterministic")
+assert(surfacecraft["surfacecraft_pattern_svg"]("checker", 8, 8, 12, 3, "#000000", "#ffffff")[0] == "OK", "checker tile generation failed")
+make heightmap := [[0, 64, 128], [192, 255, 128]]
+assert(surfacecraft["surfacecraft_heightmap_validate"](heightmap)[0] == "OK", "heightmap validation failed")
+assert(surfacecraft["surfacecraft_heightmap_preview"](heightmap, 8)[0] == "OK", "heightmap SVG preview failed")
+assert(surfacecraft["surfacecraft_halftone_svg"]([[0, 25, 50], [75, 100, 25]], 12, "#202020")[0] == "OK", "halftone generation failed")
+assert(surfacecraft["surfacecraft_material_contract"]("Concrete", 1024, 1024, ["albedo", "normal", "roughness", "metallic", "ambient_occlusion"], 8)[0] == "OK", "PBR material contract failed")
+assert(surfacecraft["surfacecraft_material_contract"]("Broken", 1024, 1024, ["albedo", "normal", "roughness", "metallic", "metallic"], 8)[0] == "ERR", "duplicate PBR channels accepted")
+assert(surfacecraft["surfacecraft_frame_svg"](640, 480, 8, "#202020", "#ffffff")[0] == "OK", "frame SVG generation failed")
+
+# Graph, chart, timeline, palette, snowflake and layout primitives.
+make nodes := ["source", "process", "output"]
+make edges := [[0, 1], [1, 2]]
+assert(diagramica["diagramica_topological_order"](nodes, edges) == ["OK", ["source", "process", "output"]], "topological ordering mismatch")
+assert(diagramica["diagramica_topological_order"](["a", "b"], [[0, 1], [1, 0]])[0] == "ERR", "cyclic graph was accepted")
+assert(diagramica["diagramica_graph_svg"](nodes, edges, 640, 240)[0] == "OK", "graph SVG layout failed")
+assert(diagramica["diagramica_chart_svg"]([10, 20, 15, 30], 640, 320, "#3157d5")[0] == "OK", "chart SVG generation failed")
+assert(diagramica["diagramica_timeline_validate"]([["clip-a", 0, 1000, 0], ["clip-b", 1000, 500, 1]], 2000)[0] == "OK", "timeline validation failed")
+assert(diagramica["diagramica_layout_grid"](1440, 12, 24, 32)[0] == "OK", "layout grid calculation failed")
+assert(diagramica["diagramica_palette_tokens"](["#000000", "#ffffff", "#3157d5"], "#ffffff")[0] == "OK", "palette contract failed")
+assert(diagramica["diagramica_snowflake_svg"](512, 3, "#3157d5")[0] == "OK", "snowflake generation failed")
+assert(diagramica["diagramica_visual_password"](98765, 8)[0] == "OK", "visual symbol sequence generation failed")
+
+# MIDI event plans, envelopes, keyframes, particles, OBJ and shader source.
+make envelope := kinetica["kinetica_envelope_validate"](100, 100, 50, 100)
+assert(envelope[0] == "OK", "ADSR envelope validation failed")
+assert(kinetica["kinetica_envelope_value"](envelope[1], 50, 1000) == ["OK", 5000], "ADSR attack evaluation mismatch")
+make melody := kinetica["kinetica_melody_events"](123, 48, "minor", 16, 120)
+assert(melody[0] == "OK" and size(melody[1][3]) == 16, "deterministic note event generation failed")
+assert(kinetica["kinetica_sfx_profile"]("impact", 0, 350, 0, 120, 80, 15, 123)[0] == "OK", "SFX profile validation failed")
+assert(kinetica["kinetica_motion_keyframes"]([[0, 0, 0, 0], [500, 100, 50, 100]])[0] == "OK", "motion keyframes rejected")
+assert(kinetica["kinetica_ease_value"]("smoothstep", 5000) == ["OK", 5000], "smoothstep interpolation mismatch")
+make particles := kinetica["kinetica_particle_system"](123, 32, 640, 480, 1000, 2, 12)
+assert(particles[0] == "OK" and size(particles[1][4]) == 32, "particle generation failed")
+make cube := kinetica["kinetica_cube_obj"](100, 80, 60)
+assert(cube[0] == "OK" and contains(cube[1], "f 1 2 3 4"), "parametric OBJ generation failed")
+assert(kinetica["kinetica_shader_source"]("grayscale")[0] == "OK", "shader template generation failed")
+assert(kinetica["kinetica_storyboard_layout"](6, 1280, 720, 12)[0] == "OK", "storyboard layout failed")
+
+emit "GENERATIVE_STUDIOS_V1_OK"
