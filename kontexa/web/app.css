@@ -8,3 +8,106 @@
 .ambiguity-card{border-top:1px solid #2d333b;padding-bottom:10px}.ambiguity-card:first-of-type{border-top:0}.ambiguity-action{margin:0 12px 8px 70px;height:28px}.ambiguity-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 12px 8px 70px}.alternative-option{background:#20262c;border:1px solid #39434a;border-radius:8px;padding:11px}.alternative-number{font:8px var(--mono);letter-spacing:.8px;color:var(--accent);margin-bottom:7px}.alternative-option strong{font-size:11px;line-height:1.5;display:block}.alternative-option p{font-size:9px;line-height:1.5;color:#a7b1ba;margin:7px 0}.alternative-option small{font-size:8px;color:#7f8a94;line-height:1.5;display:block}.alternative-option .subtle-button{margin-top:9px;height:25px;font-size:8px}@media(max-width:600px){.ambiguity-options{grid-template-columns:1fr;padding-left:12px}.ambiguity-action{margin-left:12px}}
 
 .editor-panel.drag-active{outline:2px dashed var(--accent);outline-offset:-7px;background:rgba(157,178,132,.06)}
+
+
+/* Retro-future Kontexa shell: precision chrome, tactile navigation and premium metal edges.
+   The editor, translation text and provider outputs remain opaque content surfaces. */
+:root {
+  --kontexa-frame: #111923;
+  --kontexa-metal: #26323D;
+  --kontexa-metal-edge: #536575;
+  --kontexa-chrome-shadow: 0 18px 48px rgba(0,0,0,.30), inset 0 1px rgba(255,255,255,.05);
+}
+.sidebar {
+  background: linear-gradient(160deg,#151C24 0%,#11161D 54%,#0E141B 100%);
+  border-right-color:var(--kontexa-metal-edge);
+  box-shadow:inset -1px 0 rgba(255,255,255,.035);
+}
+.brand { padding-top:4px; }
+.brand-mark { filter:drop-shadow(0 3px 8px rgba(184,237,98,.14)); }
+.workspace-chip {
+  min-height:40px;
+  border-color:var(--kontexa-metal-edge);
+  background:linear-gradient(180deg,#202B36,#171F28);
+  box-shadow:inset 0 1px rgba(255,255,255,.06);
+}
+.nav-item {
+  min-height:44px;
+  border:1px solid transparent;
+  border-radius:9px;
+  transition:background .12s ease,border-color .12s ease,color .12s ease;
+}
+.nav-item:hover { border-color:rgba(130,201,219,.22); background:#202B35; }
+.nav-item.active {
+  background:linear-gradient(100deg,var(--accent-dim),rgba(146,144,255,.07));
+  border-color:rgba(185,228,109,.24);
+  box-shadow:inset 2px 0 var(--accent),inset 0 1px rgba(255,255,255,.045);
+}
+.topbar {
+  background:linear-gradient(180deg,rgba(21,28,36,.86),rgba(17,22,29,.54));
+  border-bottom-color:var(--kontexa-metal-edge);
+  backdrop-filter:blur(14px);
+}
+.icon-button,.modal-close,.toolbar-button,.subtle-button,.secondary-button {
+  min-height:36px;
+  border-color:var(--kontexa-metal-edge);
+  background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.06));
+}
+.icon-button:hover,.modal-close:hover,.toolbar-button:hover,.subtle-button:hover,.secondary-button:hover {
+  border-color:var(--accent);
+  box-shadow:inset 0 1px rgba(255,255,255,.06),0 4px 14px rgba(0,0,0,.12);
+}
+.primary-small,.translate-button {
+  min-height:42px;
+  border:1px solid color-mix(in srgb,var(--accent) 50%,var(--kontexa-metal-edge));
+  border-radius:8px;
+  box-shadow:inset 0 1px rgba(255,255,255,.2),0 5px 15px rgba(0,0,0,.16);
+}
+.translation-controls,.editor-panel,.feature-strip,.progress-panel,.privacy-card {
+  box-shadow:var(--kontexa-chrome-shadow);
+}
+.translation-controls {
+  border-radius:12px;
+  border-color:var(--kontexa-metal-edge);
+}
+.translation-controls select,.settings-form input {
+  min-height:40px;
+  border-radius:7px;
+}
+.editor-panel {
+  border-color:var(--kontexa-metal-edge);
+  border-radius:12px;
+  background:#151C24;
+}
+.panel-heading {
+  background:linear-gradient(180deg,#26323D,#1B252F);
+  border-bottom-color:var(--kontexa-metal-edge);
+}
+.editor-panel textarea {
+  background:#101820;
+}
+.page-heading h1,.section-heading h1 { text-wrap:balance; }
+:focus-visible { outline:2px solid var(--color-focus,#D1F59B); outline-offset:3px; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns:1fr; }
+  .sidebar {
+    position:relative; top:auto; height:auto; min-height:0;
+    padding:13px 16px; border-right:0; border-bottom:1px solid var(--line);
+  }
+  .brand { padding:0 8px 12px; }
+  .workspace-chip { margin:0 0 10px; }
+  .side-nav { flex-direction:row; overflow-x:auto; padding-bottom:3px; }
+  .nav-caption { display:none; }
+  .nav-caption-spaced { display:none; }
+  .nav-item { flex:0 0 auto; padding-inline:14px; }
+  .sidebar-bottom { display:none; }
+  .main { padding:0 20px 18px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .nav-item,.icon-button,.toolbar-button,.subtle-button,.secondary-button,.primary-small,.translate-button {
+    transition:none!important;
+  }
+  .nav-item:hover,.icon-button:hover,.toolbar-button:hover,.subtle-button:hover {
+    transform:none!important;
+  }
+}
