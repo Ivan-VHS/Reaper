@@ -41,7 +41,7 @@ export craft content_suite_catalog() {
                 "document-conversion"
             ],
             [
-                "FontForge", "BirdFont", "Glyphr Studio",
+                "FontForge", "BirdFont", "Glyphr Studio (Desktop Version)",
                 "Typeface.js", "OpenType.js", "LibreOffice Writer",
                 "Scribus", "LaTeX (TeX Live / MiKTeX)", "Obsidian",
                 "Vim", "Emacs", "Pandoc"

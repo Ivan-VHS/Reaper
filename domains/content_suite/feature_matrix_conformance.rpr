@@ -1,0 +1,27 @@
+# Exact 59-tool parity inventory and cross-catalog completeness checks.
+import "domains/content_suite/feature_matrix.rpr" as matrix
+
+make records := matrix.CONTENT_FEATURE_MATRIX
+make supercollider := matrix.content_feature_matrix_find("audio", "SuperCollider")
+make bad_tool_record := ["unknown-app", "Unknown Tool", ["feature-one"]]
+make duplicate_feature_record := ["publish", "FontForge", ["font-create", "font-create"]]
+make empty_feature_record := ["publish", "FontForge", []]
+make truncated_matrix := take(records, 58)
+
+assert(matrix.CONTENT_FEATURE_MATRIX_SCHEMA == "reaper.content-suite-feature-matrix/v1", "feature matrix is versioned")
+assert(size(records) == 59, "all 59 source tools have feature mappings")
+assert(matrix.content_feature_matrix_valid(), "feature matrix and application catalog have exact coverage")
+assert(matrix.content_feature_count_for(records, "publish") == 12, "all typography/document tools mapped")
+assert(matrix.content_feature_count_for(records, "visual") == 10, "all graphics/3D tools mapped")
+assert(matrix.content_feature_count_for(records, "audio") == 7, "all audio tools mapped")
+assert(matrix.content_feature_count_for(records, "motion") == 9, "all video/animation tools mapped")
+assert(matrix.content_feature_count_for(records, "foundry") == 21, "all development/knowledge/utility tools mapped")
+assert(supercollider[0] == "audio", "tool lookup returns the proper owner domain")
+assert(contains(supercollider[2], "real-time-audio-synthesis"), "feature IDs preserve source-described real-time synthesis")
+assert(matrix.content_feature_matrix_find("audio", "not-a-tool") == nothing, "unknown tool lookup returns nothing")
+assert(not matrix.content_feature_record_valid(bad_tool_record), "unknown app is rejected")
+assert(not matrix.content_feature_record_valid(duplicate_feature_record), "duplicate feature IDs are rejected")
+assert(not matrix.content_feature_record_valid(empty_feature_record), "empty tool feature sets are rejected")
+assert(not matrix.content_feature_records_valid(truncated_matrix), "incomplete source coverage is rejected")
+
+emit "CONTENT_SUITE_FEATURE_MATRIX:PASS"

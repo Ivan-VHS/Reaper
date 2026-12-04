@@ -43,14 +43,20 @@
 | 9 | Foundry workflows and secure OS adapters | IDE/language/debug workflows, local web/database/container, offline knowledge/search, spaced repetition, archive and vault tests | Privileged operations; capability-deny-by-default, no ambient shell or secret access | Medium | Predicted |
 | 10 | Cross-app hardening and parity release gate | CI matrix, offline soak, fuzzing, performance, security, accessibility, reproducible build and per-feature parity evidence | Too broad for one monolithic release; ship per-app maturity and block unsupported parity claims | High | Predicted |
 
+## Feature coverage baseline
+
+The versioned feature matrix tracks 59 source tools/editions across the five application domains (12 Publish, 10 Visual, 7 Audio, 9 Motion, 21 Foundry). It checks exact catalog target coverage, unique tool names, and non-empty unique feature IDs. The mapped feature descriptions are derived from the supplied encyclopedia's scope and should be expanded into behavioral acceptance tests before engine parity is claimed.
+
 ## Current evidence
 
 - Branch: feat/offline-content-suite-backend-v1
 - Catalog source: domains/content_suite/contract.rpr
 - Catalog fixture: domains/content_suite/conformance.rpr
+- Feature matrix: domains/content_suite/feature_matrix.rpr (59 tool/edition records)
 - Shared records: domains/content_suite/backend_records.rpr
 - Shared record fixture: domains/content_suite/backend_records_conformance.rpr
 - Catalog schema: schemas/reaper.content-suite.v1.schema.json
+- Feature matrix schema: schemas/reaper.content-suite-feature-matrix.v1.schema.json
 - Shared record schema: schemas/reaper.content-suite-records.v1.schema.json
 - Focused tests: tests/test_content_suite_contract.py and tests/test_content_suite_records.py
 - CI workflow: .github/workflows/content-suite-contract.yml

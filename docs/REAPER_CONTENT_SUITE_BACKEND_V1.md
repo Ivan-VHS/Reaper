@@ -10,7 +10,7 @@
 
 Deliver five separate local applications whose feature sets cover the full functional scope attributed to the software in the supplied offline-tools encyclopedia. The goal is functional replacement, not a launcher that merely opens the existing tools and not a bundle of unverified wrappers.
 
-The five domains are Publishing and Typography, Graphics and 3D, Audio Production, Video/Animation/VFX, and Development/Knowledge/Utilities. Exact source-tool coverage and stable feature IDs are in the Reaper-native catalog and domains/content_suite/README.md.
+The five domains are Publishing and Typography, Graphics and 3D, Audio Production, Video/Animation/VFX, and Development/Knowledge/Utilities. Exact source-tool coverage and stable feature IDs are in the Reaper-native catalog, domains/content_suite/feature_matrix.rpr and domains/content_suite/README.md. The feature matrix contains 59 unique source-tool/edition records, with per-app allocation 12/10/7/9/21.
 
 ## 2. Reaper backend role
 
@@ -64,7 +64,11 @@ Source programs: VS Code Portable, JetBrains Community IDEs, Sublime Text, XAMPP
 
 Boundary: filesystem, process, container and secret operations are explicit OS capabilities. Reaper language syntax or a plugin manifest cannot grant privileges.
 
-## 4. Shared backend records
+## 4. Feature-level coverage matrix
+
+The versioned feature matrix maps each of the 59 individually tracked tools/editions to one of the five applications and to stable feature IDs. Alternative tools and bundled product editions (for example Typeface.js/OpenType.js, Vim/Emacs, and the JetBrains IDE editions) are tracked as separate records. The matrix validator enforces the total, per-app counts, unique tool names and feature IDs, and exact agreement with the catalog's replacement-target lists. A passing matrix fixture confirms inventory consistency only; it does not assert that a mapped feature is implemented.
+
+## 5. Shared backend records
 
 The Reaper source module domains/content_suite/backend_records.rpr validates six stable positional records. Their wire representation is defined in schemas/reaper.content-suite-records.v1.schema.json.
 
@@ -79,7 +83,7 @@ The Reaper source module domains/content_suite/backend_records.rpr validates six
 
 The Reaper conformance fixture exercises valid and invalid values, including negative/fractional generations, unknown app/asset values, duplicate metadata keys, malformed hashes, unknown effects, missing host capability grants, zero budgets, unknown job/trust states and malformed snapshots. Privileged effects require mapped capabilities: filesystem_read → host.fs.read, filesystem_write → host.fs.write, process_launch → host.process.spawn, container_control → host.container.manage, secret_access → host.secret.access, audio_device → host.audio.device, gpu_compute → host.gpu.compute. The CI workflow runs the fixture on both the reference tree-walk engine and the bytecode VM. This validates record semantics only; it is not a durable store, queue, snapshot engine or plugin sandbox.
 
-## 5. Engine adapter contract
+## 6. Engine adapter contract
 
 An adapter is registered only when its implementation and tests exist. It declares:
 
@@ -94,7 +98,7 @@ An adapter is registered only when its implementation and tests exist. It declar
 
 The default state is unavailable. Unknown adapters fail explicitly as unsupported_operation or unavailable. No ambient filesystem, shell, process, device, network or native-library access is allowed.
 
-## 6. Shared runtime requirements still outstanding
+## 7. Shared runtime requirements still outstanding
 
 The six records are not a substitute for the following actual runtime services:
 
@@ -106,14 +110,14 @@ The six records are not a substitute for the following actual runtime services:
 - local full-text and metadata search, previews and content-addressed caches;
 - audit history, localization, accessibility, performance budgets and offline soak tests.
 
-## 7. Completion gates
+## 8. Completion gates
 
 A product may be marked implemented only after every feature ID has an operation contract, a working engine path, a supported-format matrix, user-visible interaction, persistent project behavior, resource and security limits, and tests on the advertised platforms.
 
 Parity evidence must be feature-based, not line-count-based. Compare observable outputs and workflows against documented behavior of each source program. Include malformed files, large inputs, conversion fidelity, crash recovery, undo/redo, deterministic repeatability, performance budgets, accessibility and offline operation. A wrapper launch, parser pass, registry entry or green catalog test is not parity evidence.
 
-## 8. Current implementation status
+## 9. Current implementation status
 
-Implemented by the current branch increment: five Reaper-native application records; source-tool inventory; stable feature IDs; shared project/asset/operation/job/plugin/snapshot record validators; a versioned JSON Schema; positive/negative/boundary fixtures; focused unit tests; and a GitHub Actions workflow targeting the reference runtime and bytecode VM.
+Implemented by the current branch increment: five Reaper-native application records; a versioned 59-tool feature mapping; exact catalog-to-matrix completeness checks; shared project/asset/operation/job/plugin/snapshot record validators; versioned JSON Schemas; positive/negative/boundary fixtures; focused unit tests; and a GitHub Actions workflow targeting the reference runtime and bytecode VM.
 
 Not delivered: five application UIs, full engines, format codecs, persistent content store, bounded scheduler implementation, plugin sandbox, renderer/DSP hosts, real external adapters or feature parity. Those remain implementation work and must not be described as complete.

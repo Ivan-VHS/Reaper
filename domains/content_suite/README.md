@@ -1,6 +1,6 @@
 # Offline Content Suite — Reaper domain contract v1
 
-This domain defines the backend boundary for five independent offline-first applications. The canonical application catalog is contract.rpr; backend_records.rpr defines the shared record validators; the two conformance files provide positive, negative and boundary fixtures.
+This domain defines the backend boundary for five independent offline-first applications. The canonical application catalog is contract.rpr; feature_matrix.rpr maps every source tool to stable feature IDs; backend_records.rpr defines the shared record validators; the three conformance files provide positive, negative and boundary fixtures.
 
 **Current maturity: product catalog and shared record contracts only.** No full replacement engine is claimed by this increment. Each application remains planned until its operation contracts, processing engines, adapters, persistence, UI integration and feature-parity tests are implemented.
 
@@ -15,6 +15,12 @@ This domain defines the backend boundary for five independent offline-first appl
 | foundry | Development, Knowledge and Utilities | VS Code Portable, JetBrains Community IDEs, Sublime Text, XAMPP, Laragon, SQLite, Docker Desktop, Hugo, Jekyll, Eleventy, Kiwix, Zeal, Dash, Anki, 7-Zip, Total Commander, Double Commander, VeraCrypt, KeePassXC |
 
 Blender is intentionally cross-listed: its modeling and CAD-adjacent creative workflows belong to Visual; animation and compositing workflows belong to Motion. FFmpeg and Pandoc are shared conversion foundations even though each has one primary product home.
+
+## Feature-level coverage matrix
+
+feature_matrix.rpr is the machine-readable source-tool ledger. It contains exactly 59 unique tool records, grouped as Publish 12, Visual 10, Audio 7, Motion 9 and Foundry 21. Each row contains the exact source-tool label and stable feature IDs derived from the supplied encyclopedia's described functionality. Its validator checks the total, per-app counts, unique source-tool names, non-empty unique feature IDs, and exact set equality with each application's replacement_targets in contract.rpr. This prevents a listed source program from silently disappearing between the catalog and the detailed parity plan.
+
+The matrix is a parity planning baseline, not proof that the feature IDs have functioning implementations.
 
 ## Canonical application record
 
@@ -32,7 +38,7 @@ The catalog is a Reaper-native domain inventory, not an execution dispatcher. A 
 
 ## Shared backend records
 
-backend_records.rpr owns deterministic validation for six versioned records. schemas/reaper.content-suite-records.v1.schema.json defines the corresponding positional JSON wire shapes.
+backend_records.rpr owns deterministic validation for six versioned records. schemas/reaper.content-suite-records.v1.schema.json defines the corresponding positional JSON wire shapes. schemas/reaper.content-suite-feature-matrix.v1.schema.json pins the 59-tool matrix.
 
 | Record | Contract | Main invariants |
 |---|---|---|
