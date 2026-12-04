@@ -105,7 +105,8 @@
       "implementation_modules": [
         "Neural Systems",
         "Neural Contract System",
-        "NeuroLink adapter contracts"
+        "NeuroLink adapter contracts",
+        "reaper/apps/application_forge.py"
       ],
       "maturity": "contract_only"
     },
@@ -221,5 +222,47 @@
         "publicly_selectable": false
       }
     ]
-  }
+  },
+  "neural_applications": [
+    {
+      "id": "content_foundry",
+      "component_id": "content.foundry",
+      "source": "reaper/apps/content_foundry.py",
+      "frameworks": [
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1",
+        "jora.framework.odin-odin.v1",
+        "jora.framework.hwgx.v1",
+        "jora.framework.zozo.v1"
+      ],
+      "maturity": "partial_provider_discovery_and_non_executable_plan"
+    },
+    {
+      "id": "kontexa",
+      "component_id": "kontexa.workspace",
+      "source": "kontexa",
+      "frameworks": [
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1",
+        "jora.framework.odin-odin.v1",
+        "jora.framework.zozo.v1"
+      ],
+      "maturity": "implemented_provider_dependent"
+    },
+    {
+      "id": "application_forge",
+      "component_id": "application.forge",
+      "source": "reaper/apps/application_forge.py",
+      "frameworks": [
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1",
+        "jora.framework.odin-odin.v1",
+        "jora.framework.zozo.v1"
+      ],
+      "maturity": "plan_only"
+    }
+  ]
 }
