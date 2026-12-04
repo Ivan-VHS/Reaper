@@ -71,6 +71,18 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 | Architectural decisions | [ADRs](docs/adr/README.md) |
 | VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
 
+## Reaper Generative Studios
+
+The repository now contains five Reaper-native generator engines: [Glyphloom, Markforge, Surfacecraft, Diagramica and Kinetica](docs/GENERATIVE_STUDIOS_V1.md). Their `.rpr` sources and contracts are bundled under `reaper.generative`. The coverage ledger maps all 100 source ideas to an explicit maturity state; a module or metadata record is not treated as proof of a complete editor, renderer or media backend.
+
+Run the integrated reference-runtime workbench with:
+
+```sh
+python -m reaper applications/generative/workbench.rpr
+python -m unittest tests.test_generative_studios -v
+```
+
+
 ## Engineering boundaries
 
 - Reaper's semantics are not defined by a Python, C17 or JavaScript reference implementation.
