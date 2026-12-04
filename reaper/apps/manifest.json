@@ -130,6 +130,14 @@
       "description": "Offline-first typography, SVG, procedural PNG, PCM WAV, video recipes, local text/data generation and local toolchain routing.",
       "input": "task: catalog|toolchain|route|font|svg|raster|audio|video|text|neural",
       "scope": "bounded-local-generation-and-read-only-tool-discovery"
+    },
+    {
+      "id": "application_forge",
+      "title": "Application Forge",
+      "category": "developer-tools",
+      "description": "Decompose 50 offline creative-tool profiles into feature requirements, analyze implementation and evidence gaps, produce deterministic repair plans and bounded scaffolds.",
+      "input": "task: catalog|decompose|analyze|plan|scaffold; project, source_tool_ids? (decompose), requirements[], inventory?",
+      "scope": "offline-requirements-gap-analysis-and-plan-only-scaffold"
     }
   ]
 }

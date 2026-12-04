@@ -9,11 +9,21 @@ from reaper.apps import ApplicationInputError, describe_app, list_apps, run_app
 
 
 class ReaperApplicationSuiteTests(unittest.TestCase):
-    def test_registry_has_all_sixteen_handlers(self):
+    def test_registry_has_all_seventeen_handlers(self):
         catalog = list_apps()
         self.assertEqual(catalog["schema"], "reaper.application-suite.v1")
-        self.assertEqual(catalog["count"], 16)
-        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 16)
+        self.assertEqual(catalog["count"], 17)
+        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 17)
+
+    def test_application_forge_is_registered_and_executes_catalog(self):
+        result = run_app("application_forge", {"task": "catalog"})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["app_id"], "application_forge")
+        self.assertEqual(result["result"]["schema"], "reaper.application-forge.catalog.v1")
+        self.assertEqual(
+            [item["id"] for item in result["result"]["domains"]],
+            ["publish", "visual", "audio", "motion", "foundry"],
+        )
 
     def test_describe_rejects_unknown_application(self):
         with self.assertRaises(ApplicationInputError):
@@ -222,7 +232,7 @@ class ReaperApplicationSuiteTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1] / "examples" / "apps"
         wrappers = sorted(root.glob("*.rpr"))
-        self.assertEqual(len(wrappers), 16)
+        self.assertEqual(len(wrappers), 17)
         for wrapper in wrappers:
             tree = parse(wrapper.read_text(encoding="utf-8"), str(wrapper))
             checked = TypeChecker(str(wrapper)).check(tree)
