@@ -22,8 +22,19 @@ class NativeTypedIRTests(unittest.TestCase):
         self.assertEqual(RUNTIME_CALLS["i64.add"].c_symbol, "rpr_add")
         self.assertEqual(RUNTIME_CALLS["array.release"].argument_ownership, (Ownership.OWNED,))
 
-    def test_verifier_checks_ssa_order_and_runtime_signatures(self) -> None:
-        values = (
+    def test_verifier_accepts_fixed_width_scalar_values(self) -> None:
+        for native_type in (
+            NativeType.I8, NativeType.U8, NativeType.I16, NativeType.U16,
+            NativeType.I32, NativeType.U32, NativeType.U64,
+        ):
+            with self.subTest(native_type=native_type):
+                verify_native_ir(NativeIRModule((
+                    NativeIRValue(0, "CONST", native_type, symbol="1"),
+                    NativeIRValue(1, "CONST", native_type, symbol="2"),
+                    NativeIRValue(2, "BINARY", native_type, (0, 1)),
+                ), "fixed-width.rpr"))
+
+    def test_verifier_checks_ssa_order_and_runtime_signatures(self) -> None:        values = (
             NativeIRValue(0, "CONST", NativeType.I64, symbol="20"),
             NativeIRValue(1, "CONST", NativeType.I64, symbol="22"),
             NativeIRValue(2, "BINARY", NativeType.I64, (0, 1), runtime_call="i64.add"),
