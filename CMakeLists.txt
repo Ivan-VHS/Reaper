@@ -337,7 +337,6 @@ if(REAPER_BUILD_TESTS)
 
  add_executable(reaper-typed-ir-u32-backend-tests
   tests/test_typed_ir_u32_backend.c
-  tests/fixtures/host_typed_ir_u32_backend_fixture.c
  )
  target_link_libraries(reaper-typed-ir-u32-backend-tests PRIVATE reaper_typed_ir_backend)
  target_compile_definitions(reaper-typed-ir-u32-backend-tests PRIVATE
