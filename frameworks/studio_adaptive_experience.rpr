@@ -14,8 +14,14 @@ export craft studio_ad_text_valid(value) {
 
 export craft studio_ad_number_between(value, minimum, maximum) {
     when kind(value) != "number" { yield false }
+    when value != value { yield false }
     when value < minimum or value > maximum { yield false }
     yield true
+}
+
+export craft studio_ad_integer_between(value, minimum, maximum) {
+    when not studio_ad_number_between(value, minimum, maximum) { yield false }
+    yield value % 1 == 0
 }
 
 export craft studio_ad_unique(values) {
@@ -86,9 +92,9 @@ export craft studio_ephemeral_surface_valid(surface) {
     when kind(surface) != "list" or size(surface) != 8 { yield false }
     when surface[0] != "reaper.studio.ephemeral-surface.v1" { yield false }
     when not studio_ad_text_valid(surface[1]) or not studio_ad_text_valid(surface[2]) { yield false }
-    when not studio_ad_number_between(surface[4], 1, 3600000) { yield false }
+    when not studio_ad_integer_between(surface[4], 1, 3600000) { yield false }
     when surface[5] != "active" and surface[5] != "destroyed" { yield false }
-    when not studio_ad_number_between(surface[7], 1, 1000000) or surface[7] % 1 != 0 { yield false }
+    when not studio_ad_integer_between(surface[7], 1, 1000000) { yield false }
     when kind(surface[3]) != "list" { yield false }
     when surface[5] == "destroyed" {
         when size(surface[3]) != 0 or not studio_ad_text_valid(surface[6]) { yield false }
@@ -134,6 +140,7 @@ export craft studio_context_surface_valid(surface) {
     when surface[0] != "reaper.studio.context-surface.v1" { yield false }
     when not studio_ad_text_valid(surface[1]) or not studio_ad_text_valid(surface[2]) { yield false }
     when kind(surface[3]) != "list" or size(surface[3]) < 1 or size(surface[3]) > 8 { yield false }
+    when not studio_ad_unique(surface[3]) { yield false }
     each action in surface[3] {
         when not contains(["trim", "crop", "color_grade", "annotate", "extract_metadata", "rename", "compress", "share_preview"], action) { yield false }
     }
@@ -159,7 +166,7 @@ export craft studio_intent_plan_valid(plan) {
     when not studio_ad_text_valid(plan[1]) { yield false }
     when kind(plan[2]) != "list" or size(plan[2]) < 1 or size(plan[2]) > 64 { yield false }
     when plan[3] != "preview" and plan[3] != "accepted_for_host" { yield false }
-    when kind(plan[4]) != "number" or plan[4] < 1 { yield false }
+    when not studio_ad_integer_between(plan[4], 1, 1000000) { yield false }
     when kind(plan[5]) != "list" { yield false }
     vary ids := []
     each step in plan[2] {
@@ -240,6 +247,9 @@ export craft studio_entropy_weight(age_days, use_count, pinned) {
 # 06 — Semantic Gravity. Dice overlap is a deterministic contextual affinity score.
 export craft studio_semantic_gravity(left_tags, right_tags) {
     when kind(left_tags) != "list" or kind(right_tags) != "list" { yield ["ERR", "tags must be lists"] }
+    when not studio_ad_unique(left_tags) or not studio_ad_unique(right_tags) { yield ["ERR", "tag lists must be unique"] }
+    each tag in left_tags { when not studio_ad_text_valid(tag) { yield ["ERR", "tags must be non-empty text"] } }
+    each tag in right_tags { when not studio_ad_text_valid(tag) { yield ["ERR", "tags must be non-empty text"] } }
     when size(left_tags) == 0 or size(right_tags) == 0 { yield ["OK", [0, 0]] }
     vary matches := 0
     each tag in left_tags {
@@ -256,9 +266,9 @@ export craft studio_temporal_layer_valid(layer) {
     when kind(layer) != "list" or size(layer) != 6 { yield false }
     when layer[0] != "reaper.studio.temporal-layer.v1" { yield false }
     when not studio_ad_text_valid(layer[1]) or not studio_ad_text_valid(layer[3]) { yield false }
-    when not studio_ad_number_between(layer[2], 0, 9007199254740991) { yield false }
+    when not studio_ad_integer_between(layer[2], 0, 9007199254740991) { yield false }
     when kind(layer[4]) != "list" or size(layer[4]) < 1 { yield false }
-    when not studio_ad_number_between(layer[5], 0, 1000000) { yield false }
+    when not studio_ad_integer_between(layer[5], 0, 1000000) { yield false }
     each reference in layer[4] {
         when not studio_ad_text_valid(reference) { yield false }
     }
@@ -290,7 +300,9 @@ export craft studio_temporal_select(layers, snapshot_id) {
 # 08 — Ambient Anchoring. The descriptor never claims that a physical anchor exists.
 export craft studio_ambient_anchor_plan(window_id, anchor_id, anchor_kind, adapter_id) {
     when not studio_ad_text_valid(window_id) or not studio_ad_text_valid(anchor_id) { yield ["ERR", "window and anchor IDs are required"] }
+    when not studio_ad_text_valid(anchor_kind) { yield ["ERR", "unsupported physical anchor kind"] }
     when not contains(["desk", "wall", "speaker", "display", "room_surface"], anchor_kind) { yield ["ERR", "unsupported physical anchor kind"] }
+    when kind(adapter_id) != "text" { yield ["ERR", "adapter identity must be text"] }
     vary adapter_state := "host_required"
     when studio_ad_text_valid(adapter_id) { change adapter_state := "adapter_declared_not_verified" }
     yield ["OK", ["reaper.studio.ambient-anchor.v1", window_id, anchor_id, anchor_kind, adapter_id, adapter_state]]
@@ -298,7 +310,7 @@ export craft studio_ambient_anchor_plan(window_id, anchor_id, anchor_kind, adapt
 
 # 09 — Elastic Collision. Equal-mass one-dimensional impulse, bounded restitution.
 export craft studio_collision_rebound(velocity_a, velocity_b, restitution) {
-    when kind(velocity_a) != "number" or kind(velocity_b) != "number" { yield ["ERR", "velocities must be numeric"] }
+    when not studio_ad_number_between(velocity_a, -100000, 100000) or not studio_ad_number_between(velocity_b, -100000, 100000) { yield ["ERR", "velocities are outside the supported range"] }
     when not studio_ad_number_between(restitution, 0, 1) { yield ["ERR", "restitution must be between zero and one"] }
     make next_a := (((1 - restitution) * velocity_a) + ((1 + restitution) * velocity_b)) / 2
     make next_b := (((1 + restitution) * velocity_a) + ((1 - restitution) * velocity_b)) / 2
@@ -325,7 +337,7 @@ export craft studio_agent_cursor_valid(cursor) {
     when cursor[0] != "reaper.studio.agent-cursor.v1" { yield false }
     when not studio_ad_text_valid(cursor[1]) or not studio_ad_text_valid(cursor[2]) { yield false }
     when not studio_ad_number_between(cursor[3], 0, 100) { yield false }
-    when kind(cursor[4]) != "number" or kind(cursor[5]) != "number" { yield false }
+    when not studio_ad_number_between(cursor[4], -1000000, 1000000) or not studio_ad_number_between(cursor[5], -1000000, 1000000) { yield false }
     when not studio_ad_text_valid(cursor[6]) { yield false }
     when not contains(["running", "paused", "completed", "failed"], cursor[7]) { yield false }
     when kind(cursor[8]) != "boolean" { yield false }
@@ -438,7 +450,7 @@ export craft studio_state_capsule_valid(capsule) {
     when not studio_ad_text_valid(capsule[1]) or not studio_ad_text_valid(capsule[2]) { yield false }
     when not studio_ad_number_between(capsule[3], 0, 100) { yield false }
     when not contains(["queued", "running", "completed", "failed", "cancelled"], capsule[4]) { yield false }
-    when not studio_ad_number_between(capsule[5], 0, 9007199254740991) { yield false }
+    when not studio_ad_integer_between(capsule[5], 0, 9007199254740991) { yield false }
     when capsule[6] != "expanded" and capsule[6] != "pill" { yield false }
     yield true
 }
@@ -474,7 +486,7 @@ export craft studio_device_handoff_valid(handoff) {
     when not studio_ad_text_valid(handoff[3]) or not studio_ad_text_valid(handoff[4]) { yield false }
     when size(handoff[4]) != 64 { yield false }
     when kind(handoff[5]) != "boolean" or not handoff[5] { yield false }
-    when not studio_ad_number_between(handoff[6], 1, 9007199254740991) { yield false }
+    when not studio_ad_integer_between(handoff[6], 1, 9007199254740991) { yield false }
     when handoff[7] != "handoff_pending_host" { yield false }
     when handoff[2] == handoff[3] { yield false }
     yield true
@@ -540,7 +552,7 @@ export craft studio_privacy_aura(window_id, hold_active, flows) {
         when kind(flow) != "list" or size(flow) != 5 { yield ["ERR", "malformed data-flow record"] }
         when not contains(["microphone", "camera", "clipboard", "network", "location", "filesystem", "screen_capture"], flow[0]) { yield ["ERR", "unknown data source"] }
         when not studio_ad_text_valid(flow[1]) or not studio_ad_text_valid(flow[2]) { yield ["ERR", "flow destination and purpose are required"] }
-        when not studio_ad_number_between(flow[3], 0, 9007199254740991) { yield ["ERR", "invalid flow byte count"] }
+        when not studio_ad_integer_between(flow[3], 0, 9007199254740991) { yield ["ERR", "invalid flow byte count"] }
         when not contains(["active", "idle", "blocked"], flow[4]) { yield ["ERR", "invalid flow state"] }
     }
     when not hold_active { yield ["OK", ["reaper.studio.privacy-aura.v1", window_id, false, []]] }
@@ -554,7 +566,7 @@ export craft studio_semantic_snapshot_valid(snapshot) {
     when kind(snapshot) != "list" or size(snapshot) != 7 { yield false }
     when snapshot[0] != "reaper.studio.semantic-snapshot.v1" { yield false }
     when not studio_ad_text_valid(snapshot[1]) or not studio_ad_text_valid(snapshot[3]) { yield false }
-    when not studio_ad_number_between(snapshot[2], 0, 9007199254740991) { yield false }
+    when not studio_ad_integer_between(snapshot[2], 0, 9007199254740991) { yield false }
     when kind(snapshot[4]) != "list" or size(snapshot[4]) < 1 { yield false }
     when snapshot[5] != "complete" and snapshot[5] != "partial" { yield false }
     when not studio_ad_text_valid(snapshot[6]) or size(snapshot[6]) != 64 { yield false }
@@ -580,7 +592,7 @@ export craft studio_eco_render_profile(battery_percent, thermal_state, foregroun
     when not studio_ad_number_between(foreground_fps, 1, 240) or not studio_ad_number_between(background_fps, 0, 120) {
         yield ["ERR", "invalid frame-rate budget"]
     }
-    when not studio_ad_number_between(network_budget, 0, 1000000) { yield ["ERR", "invalid network budget"] }
+    when not studio_ad_integer_between(network_budget, 0, 1000000) { yield ["ERR", "invalid network budget"] }
     vary quality := "balanced"
     vary bg_fps := background_fps
     vary net_budget := network_budget
@@ -620,8 +632,8 @@ export craft studio_wal_operation_pair_valid(operation, inverse_operation) {
 export craft studio_wal_transaction_valid(transaction) {
     when kind(transaction) != "list" or size(transaction) != 14 { yield false }
     when transaction[0] != STUDIO_WAL_MAGIC { yield false }
-    when not studio_ad_number_between(transaction[1], 1, 9007199254740991) { yield false }
-    when not studio_ad_number_between(transaction[2], 1, 9007199254740991) { yield false }
+    when not studio_ad_integer_between(transaction[1], 1, 9007199254740991) { yield false }
+    when not studio_ad_integer_between(transaction[2], 1, 9007199254740991) { yield false }
     when not studio_ad_text_valid(transaction[3]) or not studio_ad_text_valid(transaction[4]) { yield false }
     when not contains(["SET", "INC", "DEC", "DEL", "INSTALL", "UNINSTALL", "GRANT", "REVOKE", "AGENT_ACTION", "PACKAGE_UPDATE", "SNAPSHOT_RESTORE"], transaction[5]) { yield false }
     when not studio_ad_text_valid(transaction[6]) or not studio_ad_text_valid(transaction[7]) { yield false }
