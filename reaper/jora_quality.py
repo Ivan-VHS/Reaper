@@ -458,14 +458,19 @@ def _expected_artifacts(manifest: dict[str, Any]) -> dict[str, str]:
     return result
 
 
-def _load_requirements(root: Path, supplied: str | Path | None) -> dict[str, Any] | None:
+def _load_requirements(
+    root: Path,
+    supplied: str | Path | None,
+    *,
+    component_ids: set[str],
+) -> dict[str, Any] | None:
     candidate = Path(supplied).expanduser() if supplied is not None else root / "jora.requirements.json"
     if supplied is None and not candidate.exists() and not candidate.is_symlink():
         return None
     requirements = _read_json_object(candidate, max_bytes=MAX_REQUIREMENTS_BYTES)
     if requirements.get("schema") != REQUIREMENTS_SCHEMA:
         raise JoraQualityError(f"expected requirements schema {REQUIREMENTS_SCHEMA}")
-    if requirements.get("version") != 1:
+    if type(requirements.get("version")) is not int or requirements["version"] != 1:
         raise JoraQualityError("unsupported Jora requirements version")
     if set(requirements) - {"schema", "version", "requirements"}:
         raise JoraQualityError("requirements contract contains unknown top-level fields")
@@ -493,14 +498,15 @@ def _load_requirements(root: Path, supplied: str | Path | None) -> dict[str, Any
             raise JoraQualityError(f"{requirement_id} has an unsupported requirement kind")
         if item.get("priority") not in _PRIORITIES:
             raise JoraQualityError(f"{requirement_id} has an unsupported priority")
-        component_ids = item.get("component_ids", [])
+        linked_components = item.get("component_ids", [])
         if (
-            not isinstance(component_ids, list)
-            or len(component_ids) > 24
-            or any(not isinstance(component_id, str) or not _COMPONENT_ID.fullmatch(component_id) for component_id in component_ids)
-            or len(set(component_ids)) != len(component_ids)
+            not isinstance(linked_components, list)
+            or len(linked_components) > 24
+            or any(not isinstance(component_id, str) or not _COMPONENT_ID.fullmatch(component_id) for component_id in linked_components)
+            or len(set(linked_components)) != len(linked_components)
+            or not set(linked_components).issubset(component_ids)
         ):
-            raise JoraQualityError(f"{requirement_id} has invalid component_ids")
+            raise JoraQualityError(f"{requirement_id} has invalid or unknown component_ids")
         criteria = item.get("acceptance_criteria")
         if (
             not isinstance(criteria, list)
@@ -534,10 +540,13 @@ def _load_requirements(root: Path, supplied: str | Path | None) -> dict[str, Any
             paths = criterion.get("evidence_paths", [])
             if not isinstance(paths, list) or len(paths) > MAX_EVIDENCE_PATHS:
                 raise JoraQualityError(f"{requirement_id}/{criterion_id} has too many evidence paths")
-            criterion["evidence_paths"] = [
+            normalized_paths = [
                 _safe_relative_path(path, f"{requirement_id}/{criterion_id} evidence path")
                 for path in paths
             ]
+            if len(set(normalized_paths)) != len(normalized_paths):
+                raise JoraQualityError(f"{requirement_id}/{criterion_id} has duplicate evidence paths")
+            criterion["evidence_paths"] = normalized_paths
     return requirements
 
 
@@ -647,13 +656,28 @@ def audit_project(
 
     requirements_error: str | None = None
     try:
-        requirements = _load_requirements(root, requirements_path)
+        requirements = _load_requirements(
+            root,
+            requirements_path,
+            component_ids={item["id"] for item in manifest["components"]},
+        )
     except (JoraQualityError, OSError, TypeError, ValueError) as error:
         requirements = None
         requirements_error = str(error)
 
     required_paths = ["jora.app.json", *sorted(expected)]
     missing = [path for path in expected if path not in files]
+    modified: list[str] = []
+    for relative_path, expected_content in expected.items():
+        if relative_path not in files:
+            continue
+        try:
+            actual_content = root.joinpath(*PurePosixPath(relative_path).parts).read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            modified.append(relative_path)
+        else:
+            if actual_content != expected_content:
+                modified.append(relative_path)
     present = len(required_paths) - len(missing)
     static_check: dict[str, Any]
     if unsafe:
@@ -688,6 +712,8 @@ def audit_project(
     )
     if unsafe:
         structural_status = "unsafe"
+    elif modified:
+        structural_status = "inconsistent"
     elif missing:
         structural_status = "incomplete"
     else:
@@ -700,6 +726,10 @@ def audit_project(
         else "blocked"
     )
     gaps = [{"kind": "missing_artifact", "path": path, "auto_repairable": True} for path in missing]
+    gaps.extend(
+        {"kind": "modified_generated_artifact", "path": path, "auto_repairable": False}
+        for path in modified
+    )
     if unsafe:
         gaps.extend({"kind": "unsafe_entry", "detail": item, "auto_repairable": False} for item in unsafe)
     if not implemented_components:
@@ -756,6 +786,7 @@ def audit_project(
             "required": len(required_paths),
             "present": present,
             "missing": sorted(missing),
+            "modified": sorted(modified),
             "auto_repairable": sorted(missing) if not unsafe else [],
         },
         "static_check": static_check,
@@ -789,17 +820,17 @@ def repair_project(
     _validate_manifest(manifest)
     expected = _expected_artifacts(manifest)
     created: list[str] = []
-    conflicts: list[str] = []
+    conflicts: list[str] = sorted(initial["artifacts"].get("modified", []))
     blocked: list[str] = []
     missing = sorted(initial["artifacts"]["auto_repairable"])
     if not apply:
         return {
             "schema": "reaper.jora.repair-result.v1",
             "mode": "dry_run",
-            "status": "planned" if missing else "no_changes",
+            "status": "planned" if missing else "conflicts" if conflicts else "no_changes",
             "planned": missing,
             "created": [],
-            "conflicts": [],
+            "conflicts": conflicts,
             "blocked": [],
             "audit": initial,
         }
@@ -830,7 +861,13 @@ def repair_project(
             blocked.append(f"{relative}: {error}")
 
     final_audit = audit_project(root, requirements_path)
-    successful = not blocked and not conflicts and not final_audit["artifacts"]["missing"]
+    conflicts = sorted(set(conflicts) | set(final_audit["artifacts"].get("modified", [])))
+    successful = (
+        not blocked
+        and not conflicts
+        and not final_audit["artifacts"]["missing"]
+        and not final_audit["artifacts"].get("modified", [])
+    )
     return {
         "schema": "reaper.jora.repair-result.v1",
         "mode": "apply",
