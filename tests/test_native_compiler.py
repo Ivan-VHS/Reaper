@@ -144,10 +144,15 @@ emit 0 or 5
 emit 1 and 7
 emit false and (1 // 0 == 0)
 emit 0 and 99
+vary left := 0
+vary one := 1
+emit 0 or one
+emit left or 9
+emit one and 8
 """
         result = self._run_native_source(source, "short-circuit.rpr")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "5\n7\nfalse\n0\n")
+        self.assertEqual(result.stdout, "5\n7\nfalse\n0\n1\n9\n8\n")
         self.assertEqual(result.stderr, "")
 
     def test_short_circuit_loop_condition_is_recomputed_each_iteration(self) -> None:

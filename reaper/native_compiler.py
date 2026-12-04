@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .fixed_width import fixed_integer_fits, is_fixed_integer_type
 from .parser import Node, parse
 from .syntax_profiles import supported_source_extensions
 
@@ -58,6 +59,32 @@ _C_MAX = {
     "u32": "UINT32_MAX",
     "u64": "UINT64_MAX",
 }
+
+
+def _integer_literal_value(node: Node) -> int | None:
+    """Return a signed integer value for an integer literal expression."""
+    if node.kind == "literal" and type(node.value) is int:
+        return node.value
+    if node.kind == "unary" and node.value in {"-", "MINUS"}:
+        children = node.children or []
+        if len(children) == 1:
+            value = _integer_literal_value(children[0])
+            return -value if value is not None else None
+    return None
+
+
+def _fixed_integer_c_literal(value: int, type_name: str) -> str:
+    """Render an in-range integer literal without relying on C overflow."""
+    if not fixed_integer_fits(value, type_name):
+        raise ValueError(f"integer literal is outside the {type_name} range")
+    c_type = _C_TYPES[type_name]
+    if type_name == "i64" and value == -(1 << 63):
+        return "INT64_MIN"
+    if type_name.startswith("u"):
+        return f"(({c_type})UINT64_C({value}))"
+    if value < 0:
+        return f"(({c_type})(-INT64_C({-value})))"
+    return f"(({c_type})INT64_C({value}))"
 
 
 @dataclass(slots=True)
@@ -674,13 +701,12 @@ rpr_cleanup:
             output.append(self._line("}"))
 
     def _c_type(self, type_name: str) -> str:
-        return {
-            _I64: "int64_t",
+        return _C_TYPES.get(type_name, {
             _BOOL: "int64_t",
             _STRING: "const char *",
             "array<i64>": "RprArray *",
             "map<string,i64>": "RprMap *",
-        }.get(type_name, "void *")
+        }.get(type_name, "void *"))
 
     def _compile_declaration(
         self,
@@ -786,6 +812,39 @@ rpr_cleanup:
             self._expression_preludes.pop()
         return expression, type_name, prelude
 
+    def _record_fixed_width_literal(
+        self, node: Node, type_name: str, value: int
+    ) -> str:
+        """Add a contextual integer literal to Native IR with its resolved width."""
+        from .native_ir import NativeIRValue, NativeType, Ownership
+
+        type_map = {
+            "i64": NativeType.I64,
+            "i8": NativeType.I8,
+            "u8": NativeType.U8,
+            "i16": NativeType.I16,
+            "u16": NativeType.U16,
+            "i32": NativeType.I32,
+            "u32": NativeType.U32,
+            "u64": NativeType.U64,
+        }
+        result_type = type_map.get(type_name)
+        if result_type is None or not fixed_integer_fits(value, type_name):
+            self._fail(node, f"integer literal is outside the {type_name} range")
+        token = node.token
+        value_id = len(self._native_ir_values)
+        self._native_ir_values.append(NativeIRValue(
+            value_id=value_id,
+            operation="CONST",
+            result_type=result_type,
+            symbol=str(value),
+            ownership=Ownership.SCALAR,
+            source_line=token.line,
+            source_column=token.column,
+        ))
+        self._native_value_ids[id(node)] = value_id
+        return _fixed_integer_c_literal(value, type_name)
+
     def _compile_expression(self, node: Node, scope: Scope) -> tuple[str, str]:
         expression, type_name = self._compile_expression_inner(node, scope)
         from .native_ir import NativeIRValue, NativeType, Ownership, runtime_call
@@ -794,6 +853,13 @@ rpr_cleanup:
             _I64: NativeType.I64,
             _BOOL: NativeType.BOOL,
             _STRING: NativeType.STRING,
+            "i8": NativeType.I8,
+            "u8": NativeType.U8,
+            "i16": NativeType.I16,
+            "u16": NativeType.U16,
+            "i32": NativeType.I32,
+            "u32": NativeType.U32,
+            "u64": NativeType.U64,
             "array<i64>": NativeType.ARRAY,
             "map<string,i64>": NativeType.MAP,
         }
@@ -834,7 +900,7 @@ rpr_cleanup:
 
         runtime_call_id = None
         if node.kind == "binary":
-            runtime_call_id = {
+            candidate = {
                 "+": "i64.add",
                 "-": "i64.sub",
                 "*": "i64.mul",
@@ -843,6 +909,14 @@ rpr_cleanup:
                 "**": "i64.pow",
                 "++": "string.concat",
             }.get(str(node.value))
+            if candidate is not None:
+                descriptor = runtime_call(candidate)
+                operand_types = tuple(
+                    self._native_ir_values[operand].result_type
+                    for operand in operands
+                )
+                if operand_types == descriptor.arguments and result_type == descriptor.result:
+                    runtime_call_id = candidate
         elif node.kind == "index" and operands:
             collection_type = self._native_ir_values[operands[0]].result_type.value
             runtime_call_id = {
@@ -975,11 +1049,11 @@ rpr_cleanup:
                 return "INT64_MIN", _I64
             expression, operand_type = self._compile_expression(operand, scope)
             if operator in {"-", "MINUS"}:
-                if type_name in {"i8", "i16", "i32"}:
-                    minimum = _C_MIN[type_name]
-                    maximum = _C_MAX[type_name]
-                    return f"({_C_TYPES[type_name]})rpr_ssub(INT64_C(0), (int64_t)({expression}), {minimum}, {maximum})", type_name
-                if type_name != _I64:
+                if operand_type in {"i8", "i16", "i32"}:
+                    minimum = _C_MIN[operand_type]
+                    maximum = _C_MAX[operand_type]
+                    return f"({_C_TYPES[operand_type]})rpr_ssub(INT64_C(0), (int64_t)({expression}), {minimum}, {maximum})", operand_type
+                if operand_type != _I64:
                     self._fail(node, "unary '-' requires a signed integer")
                 return f"rpr_sub(INT64_C(0), (int64_t)({expression}))", _I64
             if operator in {"NOT", "not", "!"}:
@@ -1014,12 +1088,12 @@ rpr_cleanup:
                 if is_fixed_integer_type(right_type) and left_literal is not None:
                     if not fixed_integer_fits(left_literal, right_type):
                         self._fail(left_node, f"integer literal is outside the {right_type} range")
-                    left = _fixed_integer_c_literal(left_literal, right_type)
+                    left = self._record_fixed_width_literal(left_node, right_type, left_literal)
                     left_type = right_type
                 elif is_fixed_integer_type(left_type) and right_literal is not None:
                     if not fixed_integer_fits(right_literal, left_type):
                         self._fail(right_node, f"integer literal is outside the {left_type} range")
-                    right = _fixed_integer_c_literal(right_literal, left_type)
+                    right = self._record_fixed_width_literal(right_node, left_type, right_literal)
                     right_type = left_type
 
                 if right_type != left_type:
@@ -1064,14 +1138,14 @@ rpr_cleanup:
             if is_fixed_integer_type(right_known) and left_literal is not None:
                 if not fixed_integer_fits(left_literal, right_known):
                     self._fail(left_node, f"integer literal is outside the {right_known} range")
-                left = _fixed_integer_c_literal(left_literal, right_known)
+                left = self._record_fixed_width_literal(left_node, right_known, left_literal)
                 left_type = right_known
             else:
                 left, left_type = self._compile_expression(left_node, scope)
             if is_fixed_integer_type(left_type) and right_literal is not None:
                 if not fixed_integer_fits(right_literal, left_type):
                     self._fail(right_node, f"integer literal is outside the {left_type} range")
-                right = _fixed_integer_c_literal(right_literal, left_type)
+                right = self._record_fixed_width_literal(right_node, left_type, right_literal)
                 right_type = left_type
             else:
                 right, right_type = self._compile_expression(right_node, scope)
