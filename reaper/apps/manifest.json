@@ -146,6 +146,14 @@
       "description": "Materialize a verified Application Forge scaffold into an existing workspace after explicit plan-bound approval; create-only, no process execution.",
       "input": "workspace_root, scaffold, approval",
       "scope": "explicit-create-only-file-materialization-no-process-execution"
+    },
+    {
+      "id": "workspace_verify",
+      "title": "Workspace Verify",
+      "category": "build-tools",
+      "description": "Run an explicit allow-listed Python, Rust, CMake/CTest or Node build/test preset in a trusted local workspace after plan-bound approval.",
+      "input": "workspace_root, scaffold, approval, preset",
+      "scope": "explicit-plan-bound-build-test-execution-not-sandboxed"
     }
   ]
 }
