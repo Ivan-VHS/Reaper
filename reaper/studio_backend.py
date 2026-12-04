@@ -157,6 +157,7 @@ class StudioBackend:
                 "Reaper Studio .rpr policy modules are unavailable; the host adapter fails closed",
             )
         self._lock = threading.RLock()
+        self._studio_runtime_builtin_allowlist: frozenset[str] | None = None
         self._language = BackendService(
             max_steps=max_steps,
             max_call_depth=max_call_depth,
@@ -207,6 +208,7 @@ class StudioBackend:
         interpreter.globals.define("studio_granted_capabilities", [capability])
         dispatch_source = (
             'import "backend.rpr" as studio_policy\n'
+            'make studio_runtime_builtin_names := studio_policy["studio_runtime_builtin_allowlist"]()\n'
             'emit(studio_policy["studio_operation_decision"]('
             'studio_operation_request, studio_granted_capabilities))\n'
         )
@@ -223,6 +225,19 @@ class StudioBackend:
                 "studio_policy_error",
                 "Reaper Studio policy returned an invalid decision envelope",
             )
+        runtime_builtin_names = interpreter.globals.get("studio_runtime_builtin_names")
+        if (
+            not isinstance(runtime_builtin_names, list)
+            or not runtime_builtin_names
+            or len(runtime_builtin_names) > 128
+            or any(not isinstance(name, str) or not name for name in runtime_builtin_names)
+            or len(set(runtime_builtin_names)) != len(runtime_builtin_names)
+        ):
+            raise StudioBackendError(
+                "studio_policy_error",
+                "Reaper Studio runtime allowlist is missing, duplicated or malformed",
+            )
+        self._studio_runtime_builtin_allowlist = frozenset(runtime_builtin_names)
         decision = output[0]
         if decision != "dispatch-studio-service":
             code = {
@@ -736,7 +751,17 @@ class StudioBackend:
                 },
             }
         else:
-            status, result = self._language.run_source(snapshot.text, engine)
+            allowed_builtins = self._studio_runtime_builtin_allowlist
+            if allowed_builtins is None:
+                raise StudioBackendError(
+                    "studio_policy_error",
+                    "Reaper Studio runtime allowlist was not initialized",
+                )
+            status, result = self._language.run_source(
+                snapshot.text,
+                engine,
+                allowed_builtins=allowed_builtins,
+            )
         return status, {
             "api_version": API_VERSION,
             "operation": "language.run",
