@@ -12,7 +12,7 @@
 
 Reaper Studio needs a service layer between the desktop presentation and language/runtime/host effects. This increment establishes that seam without turning the existing local HTTP runtime into a second product API.
 
-- **Reaper source** owns Studio domain schemas, project-relative path checks, operation policy, page/action validation, capability admission, asynchronous job transitions, stale-result rejection, session shape and evidence requirements. The Python adapter evaluates `studio_operation_decision()` through the Reaper reference runtime before each project/document/check/run host operation; a policy load/runtime failure denies the operation.
+- **Reaper source** owns Studio domain schemas, project-relative path checks, operation policy, page/action validation, capability admission, asynchronous job transitions, stale-result rejection, session shape and evidence requirements. The Python adapter includes each document-relative path in a versioned operation request and evaluates `studio_operation_decision()` through the Reaper reference runtime before each document/check/run host operation; a policy load/runtime failure denies the operation.
 - **Python reference host adapter** temporarily supplies bounded local project/document filesystem operations and delegates check/restricted-run work to the existing Reaper BackendService. It does not create an independent permission model: operation admission is dispatched into `applications/studio_experience/backend.rpr` and the existing shell policy. The adapter remains compatibility infrastructure, not new product-language authority.
 - **Native host** remains responsible for windowing, display, input, durable desktop sessions, compiler process integration and target-specific services. The relevant DABI64 contract/catalogue is not equivalent to a live host service.
 
@@ -26,8 +26,8 @@ The backend.rpr module exports:
 |---|---|
 | studio_project_manifest_valid | Validate versioned project manifest shape and bounded fields |
 | studio_document_snapshot_valid | Validate session document snapshot, revision, digest and read-only state |
-| studio_operation_valid | Validate operation ID, Studio page/action, local session scope, confirmation and revision |
-| studio_operation_decision | Resolve the required capability through the existing shell policy and admit/deny the operation |
+| studio_operation_valid | Validate operation ID, Studio page/action, local session scope, confirmation, revision and the supplied normalized project-relative document path |
+| studio_operation_decision | Reject unsafe document paths before host dispatch, then resolve the required capability through the existing shell policy and admit/deny the operation |
 | studio_job_transition_valid | Permit only queued → running/cancelled and running → completed/failed/cancelled |
 | studio_worker_result_decision | Reject invalid, failed or stale asynchronous worker output |
 | studio_result_envelope_valid | Require stable operation identity, source/result revisions and source/test references for valid evidence |
@@ -67,7 +67,7 @@ Implemented operations:
 - delegate Reaper source checking for .rpr, .most, .most-uk, .rclass and .rflow to the existing parser and conservative type checker, including the current unsaved editor buffer;
 - optionally delegate restricted reference-runtime execution only after the session opts into `allow_execution=True` **and** the individual call passes `confirmed=True` through Reaper's dedicated `reaper.runtime.execute` capability.
 
-Project IDs are constrained lowercase identifiers. Document paths must be normalized relative POSIX paths; absolute paths, drive paths, parent traversal, NUL bytes, symlink components and non-regular files are rejected both by the Reaper domain validator (before dispatch) and the host adapter (at the filesystem boundary). Manifest JSON rejects duplicate keys, non-finite numbers, unknown fields and unsupported schemas. The default document limit is 2 MiB. Project creation is explicit and does not overwrite an existing project.
+Project IDs are constrained lowercase identifiers. Document paths must be normalized relative POSIX paths; absolute paths, drive paths and parent traversal are rejected by the Reaper domain validator before dispatch, then checked again by the host adapter. NUL bytes, symlink components and non-regular files are additionally rejected at the filesystem boundary. Manifest JSON rejects duplicate keys, non-finite numbers, unknown fields and unsupported schemas. The default document limit is 2 MiB. Project creation is explicit and does not overwrite an existing project.
 
 Document revision numbers describe the caller's open-buffer session and are bounded to positive 32-bit integers; saves reject counter exhaustion.  The persisted SHA-256 digest is the optimistic write token. The adapter serializes mutations inside one process; it does not claim cross-process locking. External editors are detected when their content changes before a save.
 
