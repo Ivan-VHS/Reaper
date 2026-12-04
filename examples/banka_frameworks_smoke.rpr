@@ -65,6 +65,8 @@ make route_record := ["banka.logistol.asset-route.v1", "asset:generator-1", "zon
 assert(logistol["validate_record"](route_record) == "", "Logistol asset route should validate")
 make person_route := ["banka.logistol.asset-route.v1", "person", "zone:a", "zone:b", "route:1", "reservation:1"]
 assert(logistol["validate_record"](person_route) == "ERR_LOGISTOL_HUMAN_TARGETING", "Logistol must reject person routing")
+make typed_person_route := ["banka.logistol.asset-route.v1", "person:123", "zone:a", "zone:b", "route:1", "reservation:1"]
+assert(logistol["validate_record"](typed_person_route) == "ERR_LOGISTOL_HUMAN_TARGETING", "Logistol must reject typed person references")
 
 make taxon_record := ["banka.taxon.asset-classification.v1", "ontology:facility-assets", "asset:compressor-1", "class:compressor", "source:inventory-1", "non-sensitive"]
 assert(taxon["validate_record"](taxon_record) == "", "Taxon asset classification should validate")
@@ -89,6 +91,10 @@ make invalid_mode := ["REQ-2", "asset:node-2", "test", "authority:test", ["evide
 assert(not krios_asm["validate_request"](invalid_mode)[0], "execute mode must be rejected")
 make no_evidence := ["REQ-3", "asset:node-3", "test", "authority:test", [], "inspect"]
 assert(not krios_asm["validate_request"](no_evidence)[0], "evidence-free requests must fail")
+make blank_authority := ["REQ-5", "asset:node-5", "test", "   ", ["evidence:test"], "inspect"]
+assert(not krios_asm["validate_request"](blank_authority)[0], "whitespace-only authority must fail")
+make blank_evidence := ["REQ-6", "asset:node-6", "test", "authority:test", [" \t "], "inspect"]
+assert(not krios_asm["validate_request"](blank_evidence)[0], "whitespace-only evidence must fail")
 make population_request := ["REQ-4", "population", "bulk policy", "authority:none", ["evidence:test"], "plan"]
 assert(not polisy["validate_request"](population_request)[0], "population targeting must fail")
 
