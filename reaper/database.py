@@ -796,6 +796,21 @@ class Statement:
         except _DbFailure as failure:
             return _failure(failure.error)
 
+    def column_bytes(self, index: int) -> ResultValue:
+        try:
+            with self.connection._lock:
+                self._ensure_open()
+                index = _integer(index, "column index", 0, MAX_COLUMNS - 1)
+                count = int(self.connection._api.column_count(self._raw))
+                if index >= count:
+                    raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f"column index {index} is out of range", self.sql))
+                size = int(self.connection._api.column_bytes(self._raw, index))
+                if size < 0 or size > MAX_COLUMN_BYTES:
+                    raise _DbFailure(DbError(DbErrorKind.DECODE, 0, "column byte count exceeds configured limit", self.sql))
+                return ok(size)
+        except _DbFailure as failure:
+            return _failure(failure.error)
+
     def column_value(self, index: int) -> ResultValue:
         try:
             with self.connection._lock:
