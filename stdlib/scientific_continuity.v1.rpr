@@ -187,8 +187,7 @@ export craft digital_representation_valid(record) {
         not contains(["not_claimed", "not_assessed", "unresolved"], record.subjective_continuity_status) {
         yield false
     }
-    when not ("consent_status" in record) or
-        not contains(["documented", "withdrawn", "not_obtained", "not_applicable_with_reason"], record.consent_status) {
+    when not ("governance_ref" in record) or not _sc_text(record.governance_ref, 160) {
         yield false
     }
     when not ("limitations" in record) or not _sc_list(record.limitations, 128, 1) { yield false }
