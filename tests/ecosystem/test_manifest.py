@@ -17,6 +17,10 @@ def valid_manifest():
         "ecosystem_version": "1.0.0",
         "release_train": "saas-backend-v1",
         "runtime_contract": "rforge.saas-control-plane.v1",
+        "design_system": {
+            "name": "MORA", "version": 3,
+            "manifest": "Future Dirty Swag & Uptown Bounce 2026"
+        },
         "runtime": {"repository": "Ivan-VHS/Reaper", "ref": RUNTIME_SHA},
         "release_policy": {
             "channel": "preview",
@@ -31,6 +35,7 @@ def valid_manifest():
                 "component_version": "1.0.0", "compatibility_profile": "rforge.saas-control-plane.v1",
                 "descriptor": ".ecosystem/component.json", "contract_file": "contract.rpr",
                 "test_file": "contract_tests.rpr", "workflow_file": ".github/workflows/reaper.yml",
+                "theme_file": "mora/theme.json", "design_system_version": 3,
                 "requires": [], "release_channel": "preview", "pass_marker": "REAPER:PASS", "engine": "default"
             },
             {
@@ -38,6 +43,7 @@ def valid_manifest():
                 "component_version": "1.0.0", "compatibility_profile": "rforge.saas-control-plane.v1",
                 "descriptor": ".ecosystem/component.json", "contract_file": "compute.rpr",
                 "test_file": "compute_tests.rpr", "workflow_file": ".github/workflows/compute.yml",
+                "theme_file": "mora/theme.json", "design_system_version": 3,
                 "requires": ["reaper.control-plane"], "release_channel": "preview",
                 "pass_marker": "PYTYLIKI:PASS", "engine": "vm"
             }
@@ -53,6 +59,11 @@ class ManifestValidationTests(unittest.TestCase):
         manifest = valid_manifest()
         manifest["components"][1]["ref"] = "main"
         self.assertTrue(any("immutable commit SHA" in error for error in validate_manifest(manifest)))
+
+    def test_mora_design_system_version_is_mandatory(self):
+        manifest = valid_manifest()
+        manifest["components"][1]["design_system_version"] = 2
+        self.assertTrue(any("MORA v3" in error for error in validate_manifest(manifest)))
 
     def test_duplicate_component_id_is_rejected(self):
         manifest = valid_manifest()
