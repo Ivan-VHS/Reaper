@@ -100,7 +100,7 @@ export craft claim_valid(record) {
     when not ("epistemic_status" in record) or
         not contains(SC_EPISTEMIC_STATUSES, record.epistemic_status) { yield false }
     when not ("scope" in record) or not _sc_text(record.scope, 2048) { yield false }
-    when not ("assumptions" in record) or not kind(record.assumptions) == "list" { yield false }
+    when not ("assumptions" in record) or kind(record.assumptions) != "list" { yield false }
     when not ("limitations" in record) or not _sc_list(record.limitations, 128, 1) { yield false }
     when not ("evidence_refs" in record) or kind(record.evidence_refs) != "list" { yield false }
     yield true
@@ -129,10 +129,44 @@ export craft protocol_valid(record) {
     when not ("subject_category" in record.ethics) or not contains([
         "none", "human", "animal", "human_derived_material", "environmental", "digital_identity"
     ], record.ethics.subject_category) { yield false }
+    when not ("review_decision" in record.ethics) or not contains([
+        "approved", "exempt", "not_required_with_reason", "pending", "rejected"
+    ], record.ethics.review_decision) { yield false }
+    when not ("consent_status" in record.ethics) or not contains([
+        "documented", "withdrawn", "not_obtained", "not_applicable_with_reason"
+    ], record.ethics.consent_status) { yield false }
     when contains(["human", "animal", "human_derived_material", "digital_identity"], record.ethics.subject_category) and
         not contains(["approved", "exempt"], record.ethics.review_decision) { yield false }
     when contains(["human", "animal", "human_derived_material", "digital_identity"], record.ethics.subject_category) and
         not contains(["documented", "not_applicable_with_reason"], record.ethics.consent_status) { yield false }
+    yield true
+}
+
+export craft preservation_case_valid(record) {
+    when kind(record) != "map" { yield false }
+    when not ("schema" in record) or record.schema != SC_SCHEMA { yield false }
+    when not ("record_type" in record) or record.record_type != "preservation_case" { yield false }
+    when not ("id" in record) or not _sc_text(record.id, 160) { yield false }
+    when not ("target_type" in record) or not contains([
+        "cell", "tissue", "organ", "neural_tissue", "whole_organism", "human_remains", "digital_object"
+    ], record.target_type) { yield false }
+    when not ("method" in record) or not contains([
+        "controlled_cooling", "vitrification", "cryopreservation", "chemical_fixation",
+        "dry_storage", "digital_archiving", "other_research_method"
+    ], record.method) { yield false }
+    when not ("research_intent" in record) or record.research_intent != "research_only" { yield false }
+    when not ("material_record" in record) or kind(record.material_record) != "map" { yield false }
+    when not ("preservation_endpoints" in record) or not _sc_list(record.preservation_endpoints, 128, 1) { yield false }
+    when not ("monitoring_plan" in record) or not _sc_list(record.monitoring_plan, 128, 1) { yield false }
+    when not ("ethics" in record) or kind(record.ethics) != "map" { yield false }
+    when contains(["whole_organism", "human_remains"], record.target_type) and
+        not contains(["approved", "exempt"], record.ethics.review_decision) { yield false }
+    when contains(["whole_organism", "human_remains"], record.target_type) and
+        not contains(["documented", "not_applicable_with_reason"], record.ethics.consent_status) { yield false }
+    when not ("claim_refs" in record) or kind(record.claim_refs) != "list" { yield false }
+    when not ("status" in record) or not contains([
+        "draft", "under_review", "approved_research", "suspended", "completed", "abandoned"
+    ], record.status) { yield false }
     yield true
 }
 
