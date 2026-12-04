@@ -3,6 +3,7 @@ import "../../stdlib/saas_common.rpr" as saas
 import "../../frameworks/studio_experience.rpr" as design
 import "../../frameworks/studio_evolution.rpr" as evolution
 import "../../frameworks/studio_view_model.rpr" as view
+import "../../frameworks/studio_adaptive_experience.rpr" as adaptive
 
 export craft product_count() {
     yield size(design["studio_product_profiles"]())
@@ -16,8 +17,20 @@ export craft evolution_stage_count() {
     yield size(evolution["studio_evolution_stages"]())
 }
 
+export craft adaptive_feature_count() {
+    yield size(adaptive["studio_adaptive_feature_catalog"]())
+}
+
+export craft adaptive_contract_valid() {
+    yield adaptive["studio_adaptive_contract_valid"]()
+}
+
+export craft adaptive_feature_catalog() {
+    yield adaptive["studio_adaptive_feature_catalog"]()
+}
+
 export craft contract_valid() {
-    yield design["studio_contract_valid"]() and view["studio_view_model_contract_valid"]()
+    yield design["studio_contract_valid"]() and view["studio_view_model_contract_valid"]() and adaptive_contract_valid()
 }
 
 export craft view_model_valid(product_id) {
@@ -37,6 +50,8 @@ export craft experience_report() {
         ["spacing_scale", design["studio_spacing_scale"]()],
         ["host_boundaries", size(design["studio_host_boundaries"]())],
         ["semantic_view_nodes", view["studio_view_model_node_count"]("reaper")],
+        ["adaptive_feature_contracts", adaptive_feature_count()],
+        ["adaptive_contract", "valid"],
         ["contract", "valid"],
         ["native_rendering", "host_adapter_required"],
         ["source_evolution", "review_gated"]
