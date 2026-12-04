@@ -1,0 +1,92 @@
+{
+  "schema": "mora.fds-uptown-bounce.tokens.v1",
+  "system": "MORA",
+  "version": 1,
+  "direction": "Future Dirty Swag & Uptown Bounce 2026",
+  "themes": {
+    "dark": {
+      "canvas": "#050505",
+      "shell": "#070707",
+      "surface": "#111315",
+      "elevated": "#1A1C20",
+      "text": "#F5F5F5",
+      "secondary": "#D8DADF",
+      "muted": "#979BA4",
+      "brand": "#FFD700",
+      "brandHover": "#FFE36A",
+      "onBrand": "#070707",
+      "border": "#34373D",
+      "selection": "#332A00",
+      "success": "#22C55E",
+      "warning": "#FFD700",
+      "danger": "#EF4444",
+      "info": "#3B82F6",
+      "wood": "#24180F",
+      "glass": "rgba(17,19,21,.88)",
+      "bevelTop": "rgba(255,255,255,.12)",
+      "bevelBottom": "rgba(0,0,0,.72)"
+    },
+    "light": {
+      "canvas": "#F4F1E8",
+      "shell": "#231911",
+      "surface": "#FFFDF8",
+      "elevated": "#EAE4D8",
+      "text": "#211C17",
+      "secondary": "#51483F",
+      "muted": "#756B60",
+      "brand": "#805400",
+      "brandHover": "#966B24",
+      "onBrand": "#FFFFFF",
+      "border": "#D5CABB",
+      "selection": "#F2E6D1",
+      "success": "#147A47",
+      "warning": "#805400",
+      "danger": "#B42332",
+      "info": "#245F9E",
+      "wood": "#231911",
+      "glass": "rgba(255,253,248,.94)",
+      "bevelTop": "rgba(255,255,255,.96)",
+      "bevelBottom": "rgba(35,25,17,.18)"
+    }
+  },
+  "geometry": {
+    "spacingPx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48
+    ],
+    "windowRadiusPx": 10,
+    "panelRadiusPx": 8,
+    "cardRadiusPx": 6,
+    "controlRadiusPx": 4,
+    "minTargetPx": 44,
+    "denseRowPx": 36,
+    "controlHeightPx": 44,
+    "focusWidthPx": 2
+  },
+  "typography": {
+    "ui": "Segoe UI, Inter, system-ui, sans-serif",
+    "code": "Cascadia Mono, Consolas, ui-monospace, monospace",
+    "uiSizePx": 14,
+    "compactSizePx": 12,
+    "codeSizePx": 12
+  },
+  "motion": {
+    "instantMs": 0,
+    "microMs": 100,
+    "fastMs": 140,
+    "standardMs": 180,
+    "spatialMs": 220,
+    "contextMs": 320,
+    "maxMs": 380,
+    "reducedMaxMs": 80,
+    "ecoMaxMs": 80,
+    "snappy": "cubic-bezier(0.20, 0.80, 0.20, 1)",
+    "spring": "cubic-bezier(0.22, 1.18, 0.36, 1)",
+    "water": "cubic-bezier(0.37, 0, 0.63, 1)"
+  }
+}
