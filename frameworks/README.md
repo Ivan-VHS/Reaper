@@ -20,9 +20,10 @@ The legacy Reaper-source modules remain in place for source compatibility and in
 
 ## Reaper entry points
 
-- `frameworks/family.rpr`: exports all ten framework namespaces.
-- `stdlib/frameworks.rpr`: Reaper-source facade for applications that want to discover and import a framework by name.
-- `frameworks/smoke.rpr`: positive and negative source-level integration checks; CI invokes it with the current reference runtime.
+- `frameworks/family.rpr`: exposes only the six final Jora family descriptors.
+- `frameworks/legacy_family.v1.rpr`: retained ten-module import facade for migration-only compatibility.
+- `stdlib/frameworks.rpr`: public six-family descriptor facade; it does not return executable module handles.
+- `frameworks/smoke.rpr`: checks the six-family public facade and the retained lower-level module behavior; CI invokes it with the current reference runtime.
 - `language/framework-adoption.v1.json`: traceability for all 666 API contracts in the existing registry and the current 22 language feature records.
 
 ## Source budget
@@ -53,8 +54,10 @@ Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks 
 | Kapsul | Sealise, Blebby, Centen, Kaso |
 | ESTROMO | Shinnn, Porteo |
 | PZERO | SWO |
-| Odin-Odin | Neural/model provider contracts introduced through Jora and the neural systems subsystem |
+| Odin-Odin | `stdlib/neural_systems.rpr`, `stdlib/neural_contract.rpr`, Content Foundry neural routing and Kontexa provider integration |
 | HWGX | Portable Bortable |
 | Zozo | Lokaliza, ScoHOPE |
 
 The existing ten-module facade remains a legacy compatibility surface. New application manifests must name only the six canonical IDs, and all new framework dependencies must resolve through the six-family catalogue.
+
+The machine-readable framework manifest is version 2. Its `public_frameworks` list is the sole canonical public family list. The previous ten source trees are preserved for compatibility and implementation reuse; they are explicitly classified as internal modules and are no longer returned by the public family facade.
