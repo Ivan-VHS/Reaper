@@ -383,6 +383,8 @@ def _reaper_highlight_spans(
     awaiting_function_name = False
     awaiting_parameters = False
     parameter_depth = 0
+    type_context = False
+    generic_depth = 0
 
     for match in _REAPER_TOKEN_PATTERN.finditer(source):
         value = match.group()
@@ -422,8 +424,26 @@ def _reaper_highlight_spans(
             role = "number"
         elif kind == "operator":
             role = "pipeline" if value == "::" else "operator"
+            if value == "->":
+                type_context = True
+                generic_depth = 0
+            elif type_context and value == "<":
+                generic_depth += 1
+            elif type_context and value == ">" and generic_depth:
+                generic_depth -= 1
+            elif value == ":=":
+                type_context = False
+                generic_depth = 0
         elif kind == "punctuation":
             role = "punctuation"
+            if value == ":":
+                type_context = True
+                generic_depth = 0
+            elif value == "{":
+                type_context = False
+                generic_depth = 0
+            elif type_context and value in {",", ")"} and generic_depth == 0:
+                type_context = False
             if value == "(" and awaiting_parameters:
                 parameter_depth = 1
                 awaiting_parameters = False
@@ -441,7 +461,7 @@ def _reaper_highlight_spans(
                 role = "control"
             elif canonical in _REAPER_IMPORTS:
                 role = "import"
-            elif canonical in _REAPER_TYPES or (canonical[:1].isupper() and canonical in {"Int","Float","Number","Text","Bool","Unit","Result","Option","List","Map"}):
+            elif type_context or canonical in _REAPER_TYPES or (canonical[:1].isupper() and canonical in {"Int","Float","Number","Text","Bool","Unit","Result","Option","List","Map"}):
                 role = "type"
             elif canonical in _REAPER_BUILTINS:
                 role = "builtin"
