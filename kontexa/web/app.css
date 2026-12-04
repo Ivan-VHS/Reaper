@@ -28,3 +28,12 @@
 .coverage-card small{display:block;font:10px/1.5 var(--sans);color:#78848e}
 .feature-matrix-note{font:11px/1.6 var(--sans);color:#75818b;margin:16px 0 0}
 @media(max-width:800px){.feature-matrix{grid-template-columns:1fr}.feature-matrix-toolbar{grid-template-columns:1fr 1fr}.feature-matrix-toolbar>span{grid-column:1/-1;text-align:left}.feature-coverage-summary{grid-template-columns:repeat(2,1fr)}}
+
+/* Keep view navigation reachable on narrow screens. */
+@media(max-width:800px){
+  .sidebar{position:sticky;top:0;z-index:8;background:#15191e}
+  .side-nav{display:flex;align-items:center;gap:5px;overflow-x:auto;white-space:nowrap;padding:7px 0 2px;scrollbar-width:thin}
+  .side-nav .nav-caption{display:none}
+  .nav-item{width:auto;flex:none;padding:8px 11px;font-size:11px}
+  .nav-count{margin-left:3px}
+}

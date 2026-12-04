@@ -15,14 +15,23 @@
 | # | Stage / outcome | Dependency | Acceptance gate | Risk / contingency | Confidence | Status |
 |---|---|---|---|---|---|---|
 | 1 | Read app, runtime, standards, tests and packaging | None | Sources inspected | Scope large; constrain to Kontexa | High | Verified |
-| 2 | Add Reaper request policy and bounded adapter | 1 | positive/negative tests | DSL syntax risk; simplify policy | Medium | In progress |
-| 3 | Enforce policy before enqueue; expose preflight | 2 | rejected requests never queue | preserve current API behavior | High | Predicted |
-| 4 | Expose actual runtime mode in health/API | 2 | no secret/path leakage | standalone mode reported | High | Predicted |
-| 5 | Add exact ordered 100-category registry | 1 | count/order + conservative statuses | no inflated support claims | High | Predicted |
-| 6 | Add searchable responsive capability view | 5 | JS syntax + safe escaping | bounded local registry | High | Predicted |
-| 7 | Add boundary, runtime and API tests | 2–6 | focussed CI suite passes | hosted CI unavailable here | Medium | Predicted |
-| 8 | Update both package-data manifests and docs | 2–7 | .rpr + registry in both builds | preserve standalone wheel | High | Predicted |
-| 9 | Run checks and review final diff | 2–8 | tests, compile, JS syntax, wheel smoke | report unavailable checks | Medium | Predicted |
-| 10 | Publish reviewable branch and PR | 9 | PR head contains all changes | branch policy remains authoritative | High | Predicted |
+| 2 | Add Reaper request policy and bounded adapter | 1 | positive/negative tests | DSL syntax risk; simplify policy | Medium | In progress — runtime CI pending |
+| 3 | Enforce policy before enqueue; expose preflight | 2 | rejected requests never queue | preserve current API behavior | High | In progress — route + admission hook added |
+| 4 | Expose actual runtime mode in health/API | 2 | no secret/path leakage | standalone mode reported | High | In progress — health + backend route added |
+| 5 | Add exact ordered 100-category registry | 1 | count/order + conservative statuses | no inflated support claims | High | In progress — data generated; API gate pending |
+| 6 | Add searchable responsive capability view | 5 | JS syntax + safe escaping | bounded local registry | High | In progress — view + mobile navigation added |
+| 7 | Add boundary, runtime and API tests | 2–6 | focussed CI suite passes | hosted CI unavailable here | Medium | In progress — tests added; CI queued |
+| 8 | Update both package-data manifests and docs | 2–7 | .rpr + registry in both builds | preserve standalone wheel | High | In progress — package smoke assertion added |
+| 9 | Run checks and review final diff | 2–8 | tests, compile, JS syntax, wheel smoke | report unavailable checks | Medium | In progress — Actions runs queued |
+| 10 | Publish reviewable branch and PR | 9 | PR head contains all changes | branch policy remains authoritative | High | In progress — draft PR #615 opened |
 
 **Initial evidence:** main HEAD `b95bb7a3c04a6decec7e22de6465bdf851cac0fc`; branch `feat/kontexa-reaper-domain-backend`.
+
+
+## Receding-horizon update — 2026-12-04
+
+- Implemented: Reaper policy module, bounded adapter, preflight endpoint, job-admission enforcement, backend-mode endpoint, feature registry, searchable UI view and package-data declarations.
+- Added: direct policy tests, feature API tests, preflight positive/negative tests, and standalone wheel assertions for the `.rpr` policy and 100-feature registry.
+- Evidence: feature registry serialized with 100 ordered entries and status totals **1 implemented / 56 partial / 43 planned**. Draft PR #615 contains the implementation; head commit is currently `6aa87ee0a1ab85224a20b4fc9730905b4e83bc5c`.
+- Not yet verified: Reaper parser/runtime execution, Python matrix, browser syntax, wheel installation and security workflows. GitHub Actions reported these runs as **queued**, not passed.
+- Scope note: mobile navigation was previously hidden below 800px; it is now exposed as a horizontally scrollable nav so the new and existing views remain reachable on narrow screens.
