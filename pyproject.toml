@@ -32,6 +32,7 @@ classifiers = [
 
 [project.scripts]
 reaper = "reaper.cli:main"
+reaper-portfolio = "reaper.portfolio_backend:main"
 reaper-os = "reaper.os_toolchain:main"
 reaper-lsp = "reaper.lsp:serve"
 reaper-dap = "reaper.dap:serve"

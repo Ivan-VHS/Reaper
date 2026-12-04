@@ -47,9 +47,9 @@ from .result import (
 )
 from .evolution import EvolutionEngine, EvolutionReport
 from .clife import (
-    CLifeError, CheckpointReport, CheckpointVerification, ReflashPlan, ReflashResult,
-    RepositoryNetwork, apply_reflash_plan, create_checkpoint, plan_reflash,
-    restore_checkpoint, verify_checkpoint,
+    AwakeningBranch, CLifeError, ClifeError, FaultEvent, FaultType, RuntimeState, Snapshot,
+    branch_awakening, handle_fault, load_snapshot, restore_snapshot,
+    save_snapshot, transition_steps,
 )
 from .runtime import Interpreter, run
 from .ir import CanonicalIR, IRVerificationError, lower as lower_to_ir
@@ -61,7 +61,6 @@ from .semantic_ir import (
     analyze_expression_source, lower_expression as lower_semantic_ir,
     typecheck_ir, verify_semantic_ir,
 )
-from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
 from .modules import ModuleCycleError, ModuleError, ModuleLoader
 from .memory import HeapLimitError, MemoryManager, RegionError
 from .resources import ResourceHandle, ResourceManager
@@ -74,7 +73,10 @@ from .token_catalog import (
     token_is_reserved,
 )
 from .thesis import ThesisLedger, ThesisLedgerError
-from .embedded import EmbeddedError, McuProfile, RegisterBank, build_project as build_embedded_project, init_project as init_embedded_project
+from .embedded import (
+    EmbeddedTarget, embedded_targets, embedded_profile, embedded_toolchain,
+    embedded_inspect, embedded_build_plan,
+)
 from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
@@ -89,6 +91,9 @@ __all__ = [
     "result_and_then", "result_recover", "request_context", "context_get",
     "context_with", "context_to_map", "RuntimeTransaction", "Snapshot", "TransactionConflict", "TransactionError", "TransactionLimitError", "EvolutionEngine", "EvolutionReport",
     "ThesisLedger", "ThesisLedgerError",
+    "CLifeError", "ClifeError", "FaultType", "AwakeningBranch", "RuntimeState",
+    "FaultEvent", "save_snapshot", "load_snapshot", "restore_snapshot",
+    "branch_awakening", "handle_fault", "transition_steps",
     "accumulate", "aggregate", "amplify", "cartesianize", "combine", "compute",
     "compound", "convolve", "couple", "cross_multiply", "expand", "exponentiate",
     "factor", "fuse", "multiply", "pair", "product", "scale",
@@ -111,11 +116,18 @@ __all__ = [
     "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
     "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
     "PytylikiBridge", "FfiError", "RuntimeDebugger", "DebugSnapshot",
-    "DebuggerStopped", "EmbeddedError", "McuProfile", "RegisterBank",
-    "build_embedded_project", "init_embedded_project", "SyntaxProfile",
+    "DebuggerStopped", "EmbeddedTarget", "embedded_targets", "embedded_profile",
+    "embedded_toolchain", "embedded_inspect", "embedded_build_plan", "SyntaxProfile",
     "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
     "register_syntax_profile", "resolve_syntax_profile", "__version__",
 ]
+
+
+_VM_EXPORTS = {
+    "BytecodeProgram": "BytecodeProgram",
+    "VirtualMachine": "VirtualMachine",
+    "assemble_bytecode": "assemble",
+}
 
 
 _GIFT_PLANNER_EXPORTS = {
@@ -129,4 +141,7 @@ def __getattr__(name: str):
     if name in _GIFT_PLANNER_EXPORTS:
         from . import gift_planner
         return getattr(gift_planner, name)
+    if name in _VM_EXPORTS:
+        from . import vm
+        return getattr(vm, _VM_EXPORTS[name])
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
