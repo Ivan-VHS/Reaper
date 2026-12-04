@@ -99,7 +99,7 @@ export craft kinetica_motion_keyframes(frames) {
     }
     vary previous_time := -1
     each frame in frames {
-        when kind(frame) != "list" or size(frame) != 4 or not kinetica_integer(frame[0], 0, 600000) or kind(frame[1]) != "number" or kind(frame[2]) != "number" or not kinetica_integer(frame[3], 0, 100) {
+        when kind(frame) != "list" or size(frame) != 4 or not kinetica_integer(frame[0], 0, 600000) or kind(frame[1]) != "number" or kind(frame[2]) != "number" or frame[1] != frame[1] or frame[2] != frame[2] or not kinetica_integer(frame[3], 0, 100) {
             yield ["ERR", "KIN-0010", "keyframe must be [time_ms, x, y, opacity_percent]"]
         }
         when frame[0] <= previous_time {
