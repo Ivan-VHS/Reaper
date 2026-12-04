@@ -13,6 +13,8 @@ The current Reaper parser accepts the `craft`, `make`, `vary`, `change`, `yield`
 
 No Rust or C++ implementation is introduced by this integration. Existing Python reference-runtime and C17 compiler components are left unchanged. The planned system source surface remains Reaper; kernel and driver services are external DuckOS providers behind a versioned ABI.
 
+Application-level workflows such as Infernal OS water analysis, capsule lifecycle and dashboard projections stay in Reaper domain/application modules. They do not create additional kernel operation IDs in this system-service registry; see [Infernal OS Domain Architecture v1](INFERNAL_OS_DOMAIN_ARCHITECTURE_V1.md).
+
 ## Architecture
 
 The integration has four explicit boundaries:
