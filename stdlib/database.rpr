@@ -117,12 +117,20 @@ export craft errmsg(connection) {
 # Transaction(callback) commits only when callback returns Ok. An Err result
 # or runtime exception triggers ROLLBACK. The callback receives an opaque tx
 # handle; its SQL operations are routed through the same prepared API.
-export craft begin_transaction(connection, immediate) {
-    yield database_begin_transaction(connection, immediate)
+export craft begin_transaction(connection) {
+    yield database_begin_transaction(connection, false)
 }
 
-export craft transaction(connection, body, immediate) {
-    yield database_transaction(connection, body, immediate)
+export craft begin_immediate_transaction(connection) {
+    yield database_begin_transaction(connection, true)
+}
+
+export craft transaction(connection, body) {
+    yield database_transaction(connection, body, false)
+}
+
+export craft transaction_immediate(connection, body) {
+    yield database_transaction(connection, body, true)
 }
 
 export craft commit(transaction) {
