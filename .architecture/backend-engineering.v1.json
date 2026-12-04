@@ -20,7 +20,7 @@
       "id": "boundaries-contracts",
       "title": "Module boundaries and versioned contracts",
       "status": "partial",
-      "assessment": "The language modules, runtime APIs and transactional snapshot contract define explicit component boundaries. A separately buildable native C17 backend library now consumes verified Canonical Typed IR v1 for a parameter-free, single-block i64 subset and is linked into reaper_core; broader cross-file semantic, CFG and ABI guarantees remain staged.",
+      "assessment": "The language modules, runtime APIs and transactional snapshot contract define explicit component boundaries. A separately buildable native C17 backend library consumes verified Canonical Typed IR v1 for bounded i64 and u32 scalar subsets, including checked u32 arithmetic; broader cross-file semantic, CFG and ABI guarantees remain staged.",
       "evidence": [
         "reaper/modules.py",
         "docs/ARCHITECTURE.md",
@@ -28,19 +28,23 @@
         "include/reaper/backend.h",
         "src/typed_ir_backend.c",
         "src/typed_ir.c",
-        "CMakeLists.txt"
+        "CMakeLists.txt",
+        "tests/test_typed_ir_u32_backend.c",
+        "tests/fixtures/host_typed_ir_u32_backend_fixture.c"
       ],
       "verification": [
         "tests/test_language.py",
         "tests/test_transactions.py",
         "tests/test_typed_ir.c",
         "tests/test_typed_ir_backend.c",
-        ".github/workflows/typed-ir-host-c17-backend.yml"
+        ".github/workflows/typed-ir-host-c17-backend.yml",
+        "tests/test_typed_ir_u32_backend.c"
       ],
       "limitations": [
-        "The Python reference runtime remains the compatibility implementation; the C17 Typed IR emitter supports only one parameter-free function, one block, i64 return and its five declared value opcodes.",
+        "The Python reference runtime remains the compatibility implementation; the C17 Typed IR emitter still supports only one parameter-free function and one basic block. It supports i64 CONST/ADD/SUB/MUL/COPY and u32 CONST/ADD/SUB/MUL/DIV/COPY operations.",
+        "The u32 test harness transports its result through an int64_t output carrier; this is not a public Reaper function ABI or source-level u32 compiler path.",
         "The emitter produces C17 source only. Machine code, object emission, linking, loading, complete CFG handling and final target ABI lowering are not established.",
-        "The repository-wide native C build currently has independent pre-existing compiler errors outside this typed-IR target; the focused workflow qualifies this target only."
+        "The repository-wide native C build currently has independent pre-existing compiler errors outside this typed-IR target; the focused workflow qualifies the typed-IR targets only."
       ]
     },
     {

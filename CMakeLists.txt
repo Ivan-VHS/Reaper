@@ -335,6 +335,17 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-typed-ir-backend-tests)
  add_test(NAME native-typed-ir-c17-backend COMMAND reaper-typed-ir-backend-tests)
 
+ add_executable(reaper-typed-ir-u32-backend-tests
+  tests/test_typed_ir_u32_backend.c
+  tests/fixtures/host_typed_ir_u32_backend_fixture.c
+ )
+ target_link_libraries(reaper-typed-ir-u32-backend-tests PRIVATE reaper_typed_ir_backend)
+ target_compile_definitions(reaper-typed-ir-u32-backend-tests PRIVATE
+  REAPER_TYPED_IR_U32_BACKEND_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/host_typed_ir_u32_backend_fixture.c"
+ )
+ reaper_enable_native_test_assertions(reaper-typed-ir-u32-backend-tests)
+ add_test(NAME native-typed-ir-u32-c17-backend COMMAND reaper-typed-ir-u32-backend-tests)
+
  add_executable(reaper-import-backend-tests
   tests/test_import_backend.c
   tests/fixtures/host_backend_fixture.c

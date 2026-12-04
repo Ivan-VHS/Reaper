@@ -11,6 +11,8 @@ on:
       - "tests/test_typed_ir.c"
       - "tests/test_typed_ir_backend.c"
       - "tests/fixtures/host_typed_ir_backend_fixture.c"
+      - "tests/test_typed_ir_u32_backend.c"
+      - "tests/fixtures/host_typed_ir_u32_backend_fixture.c"
       - "CMakeLists.txt"
       - ".github/workflows/typed-ir-host-c17-backend.yml"
   pull_request:
@@ -22,6 +24,8 @@ on:
       - "tests/test_typed_ir.c"
       - "tests/test_typed_ir_backend.c"
       - "tests/fixtures/host_typed_ir_backend_fixture.c"
+      - "tests/test_typed_ir_u32_backend.c"
+      - "tests/fixtures/host_typed_ir_u32_backend_fixture.c"
       - "CMakeLists.txt"
       - ".github/workflows/typed-ir-host-c17-backend.yml"
   workflow_dispatch:
@@ -38,6 +42,6 @@ jobs:
       - name: Configure isolated typed backend targets
         run: cmake -S . -B build -DREAPER_BUILD_TESTS=ON
       - name: Build the Typed IR verifier and C17 backend tests
-        run: cmake --build build --target reaper-typed-ir-tests reaper-typed-ir-backend-tests --parallel 2
+        run: cmake --build build --target reaper-typed-ir-tests reaper-typed-ir-backend-tests reaper-typed-ir-u32-backend-tests --parallel 2
       - name: Run Typed IR and generated C17 execution tests
-        run: ctest --test-dir build --output-on-failure -R "^native-typed-ir(-c17-backend)?$"
+        run: ctest --test-dir build --output-on-failure -R "^native-typed-ir(-u32)?(-c17-backend)?$"

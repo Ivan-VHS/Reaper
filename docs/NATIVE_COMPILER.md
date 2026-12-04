@@ -99,3 +99,18 @@ The fixed-width contract now travels through the source AST, Canonical IR declar
 The scalar C17 AOT backend lowers the same annotated bindings to fixed-width C types. Unsigned arithmetic checks overflow, underflow, division by zero and exponentiation at each step. Narrow signed arithmetic checks its declared minimum/maximum before returning a value. Generated C includes source `#line` directives, while Canonical IR and the VM retain explicit source-map entries.
 
 **Current boundary:** this is scalar binding and expression support. Function parameters and return types remain the existing integer subset; records/struct layout, bounded aggregate types, ownership/borrow checking, regions, ABI lowering for aggregates, freestanding startup/runtime, target-specific object writing and direct ELF emission are not part of this change. Host AOT still uses the installed C compiler and linker.
+
+
+## Canonical Typed IR host C17 backend — checked u32 scalar subset
+
+The isolated Canonical Typed IR v1 host C17 emitter now accepts these additional value operations:
+
+- `const.u32` with an immediate in the inclusive `0..UINT32_MAX` range;
+- `add.u32`, `sub.u32`, `mul.u32` and `div.u32`, each requiring two earlier values of the same `u32` type;
+- `copy` for values of the same verified scalar type.
+
+The verifier rejects out-of-range constants, wrong operand types, missing or forward operands, and values outside the backend's declared scalar subset. Generated C17 checks addition overflow, subtraction underflow, multiplication overflow and division by zero before producing a result. The existing checked i64 operations remain supported.
+
+The dedicated `native-typed-ir-u32-c17-backend` test compares generated output with a checked-in golden fixture and executes the fixture through the host C test harness.
+
+**Boundary:** this remains a deliberately narrow backend slice: one parameter-free function, one basic block, and an i64 or u32 return. The test harness transports the u32 result through its existing `int64_t *` result carrier; this does not define a public Reaper function ABI. The emitter produces C17 source for a host compiler, not machine code or an object file. It does not add source-level `u32` expressions to the canonical `.rpr` parser, general CFG/phi lowering, MMIO, inline assembly, interrupt handling, privileged execution or physical device access.
