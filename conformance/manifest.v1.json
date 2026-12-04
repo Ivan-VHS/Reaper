@@ -144,17 +144,22 @@
     },
     {
       "id": "short-circuit-operands",
-      "source": "emit 0 or 5\nemit 1 and 7\nemit false and (1 // 0 == 0)\nemit 0 and 99\n",
+      "source": "vary left := 0\nvary one := 1\nemit 0 or 5\nemit 1 and 7\nemit false and (1 // 0 == 0)\nemit 0 and 99\nemit 0 or one\nemit left or 9\nemit one and 8\n",
       "features": [
         "short-circuit",
         "operand-valued-boolean-operators",
-        "division-by-zero-avoidance"
+        "division-by-zero-avoidance",
+        "i64-typed-operands",
+        "contextual-integer-literals"
       ],
       "expected_stdout": [
         "5",
         "7",
         "false",
-        "0"
+        "0",
+        "1",
+        "9",
+        "8"
       ],
       "expected_exit_code": 0,
       "native": {

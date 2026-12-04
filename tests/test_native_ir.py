@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from reaper.native_ir import (
+    NATIVE_IR_VERSION,
     NativeIRModule,
     NativeIRValue,
     NativeType,
@@ -12,13 +13,20 @@ from reaper.native_ir import (
     allocate_registers,
     optimize_native_ir,
     ownership_drop_plan,
+    serialize_native_ir,
     verify_native_ir,
 )
 
 
 class NativeTypedIRTests(unittest.TestCase):
-    def test_runtime_call_table_has_unique_stable_ids_and_c_symbols(self) -> None:
-        self.assertEqual(len(RUNTIME_CALLS), len(set(RUNTIME_CALLS)))
+    def test_fixed_width_type_extension_uses_native_ir_v2(self) -> None:
+        self.assertEqual(NATIVE_IR_VERSION, 2)
+        module = NativeIRModule((
+            NativeIRValue(0, "CONST", NativeType.U8, symbol="7"),
+        ), "native-ir-v2.rpr")
+        self.assertEqual(serialize_native_ir(module)["version"], 2)
+
+    def test_runtime_call_table_has_unique_stable_ids_and_c_symbols(self) -> None:        self.assertEqual(len(RUNTIME_CALLS), len(set(RUNTIME_CALLS)))
         self.assertEqual(RUNTIME_CALLS["i64.add"].c_symbol, "rpr_add")
         self.assertEqual(RUNTIME_CALLS["array.release"].argument_ownership, (Ownership.OWNED,))
 

@@ -78,6 +78,8 @@ def _fixed_integer_c_literal(value: int, type_name: str) -> str:
     if not fixed_integer_fits(value, type_name):
         raise ValueError(f"integer literal is outside the {type_name} range")
     c_type = _C_TYPES[type_name]
+    if type_name == "i64" and value == -(1 << 63):
+        return "INT64_MIN"
     if type_name.startswith("u"):
         return f"(({c_type})UINT64_C({value}))"
     if value < 0:
@@ -817,6 +819,7 @@ rpr_cleanup:
         from .native_ir import NativeIRValue, NativeType, Ownership
 
         type_map = {
+            "i64": NativeType.I64,
             "i8": NativeType.I8,
             "u8": NativeType.U8,
             "i16": NativeType.I16,

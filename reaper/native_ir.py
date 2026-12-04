@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 
-NATIVE_IR_VERSION = 1
+NATIVE_IR_VERSION = 2
 
 
 class NativeType(str, Enum):
