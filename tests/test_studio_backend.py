@@ -89,6 +89,13 @@ class StudioBackendProjectTests(unittest.TestCase):
             self.backend.open_project("demo")
         self.assertEqual(invalid.exception.code, "unsupported_project_schema")
 
+    def test_project_manifest_rejects_missing_entrypoint(self) -> None:
+        project = self.create_project()
+        (project.root / "src" / "main.rpr").unlink()
+        with self.assertRaises(StudioBackendError) as invalid:
+            self.backend.open_project("demo")
+        self.assertEqual(invalid.exception.code, "invalid_project")
+
     def test_workspace_listing_skips_unrelated_files_and_symlinks(self) -> None:
         project = self.create_project()
         (self.workspace / "notes.txt").write_text("not a project", encoding="utf-8")
