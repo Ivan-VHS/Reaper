@@ -4,6 +4,10 @@ on:
   push:
     branches: [main, "feat/**", "integration/**"]
     paths:
+      - "selfhost/compiler.rpr"
+      - "selfhost/compiler_pipeline.rpr"
+      - "selfhost/compiler_c17_smoke.rpr"
+      - "tests/test_selfhost_c17_codegen.py"
       - "selfhost/typed_ir.rpr"
       - "selfhost/generic_types.rpr"
       - "selfhost/typed_lowering.rpr"
@@ -14,6 +18,10 @@ on:
       - ".github/workflows/typed-compiler-pipeline.yml"
   pull_request:
     paths:
+      - "selfhost/compiler.rpr"
+      - "selfhost/compiler_pipeline.rpr"
+      - "selfhost/compiler_c17_smoke.rpr"
+      - "tests/test_selfhost_c17_codegen.py"
       - "selfhost/typed_ir.rpr"
       - "selfhost/generic_types.rpr"
       - "selfhost/typed_lowering.rpr"
@@ -38,6 +46,10 @@ jobs:
           python-version: "3.12"
       - name: Execute Canonical Typed IR and SourceMap checks
         run: python -m reaper selfhost/typed_ir_tests.rpr
+      - name: Execute Reaper-authored CFG and C17 compiler conformance
+        run: python -m reaper selfhost/compiler_pipeline.rpr
+      - name: Compile and execute the generated C17 control-flow program
+        run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
       - name: Execute generic, constraint and interface checks
         run: python -m reaper selfhost/generic_types_tests.rpr
       - name: Execute HIR, MIR and LIR lowering checks
