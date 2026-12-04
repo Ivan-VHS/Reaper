@@ -58,6 +58,18 @@ Every generated Jora application includes the core families Kapsul, ESTROMO, PZE
 
 This does not alter Jora's existing application maturity gate: specification-only components keep `installable=false` and `executable_capabilities=[]`. No scaffold, framework descriptor, provider discovery result or manifest declaration is implementation evidence.
 
+## Legacy inventories are internal modules, not extra families
+
+All retained implementation inventories now resolve to one of the six stable owner IDs:
+
+- The 60-item language/runtime/module portfolio uses `owner_framework_id` on every record in `frameworks/portfolio.v1.json`.
+- The former 39 foundation, governance and Banka records use `framework_registry_legacy_ownership()` in `frameworks/catalog.rpr`; the registry validator requires every owner to be one of the six canonical IDs.
+- The 20 RForge experimental profiles use the `legacy_profile_ownership()` mapping in `frameworks/rforge/all.rpr`; their original import facade remains in `frameworks/rforge/legacy_all.v1.rpr`.
+- The former 20 C17 namespace IDs/names are accepted as compatibility aliases to five final families; enumeration and statistics expose only six.
+- The 10-module family facade and its original source trees are retained as internal implementation references under `frameworks/legacy_family.v1.rpr`.
+
+The proposal catalogue `frameworks/catalog.v1.json` is now explicitly marked as a historical evidence/proposal archive. Its open PR records are not accepted product capabilities and cannot be selected as additional public frameworks.
+
 ## Verification gates
 
 - Exactly six unique public framework IDs and slugs.
