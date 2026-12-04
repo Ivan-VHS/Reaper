@@ -1,6 +1,6 @@
 import unittest
 
-from reaper.ui_theme import PALETTES, contrast_ratio, palette_for
+from reaper.ui_theme import PALETTES, contrast_ratio, palette_for, resolve_theme
 
 
 class UiThemeConstitutionTests(unittest.TestCase):
@@ -61,3 +61,9 @@ class UiThemeConstitutionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_mora_environment_mode_resolves_before_saved_default(self) -> None:
+        self.assertEqual(resolve_theme(inherited_theme="light", saved_theme="mora"), "light")
+        self.assertEqual(resolve_theme(inherited_theme="dark", saved_theme="dawn"), "dark")
+        self.assertEqual(resolve_theme(explicit_theme="mora", inherited_theme="light"), "mora")
