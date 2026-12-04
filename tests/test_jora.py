@@ -226,7 +226,7 @@ class JoraCompositionTests(unittest.TestCase):
             self.assertEqual(len(framework_payload["available"]), 6)
             self.assertEqual(
                 [item["slug"] for item in framework_payload["selected"]],
-                ["kapsul", "estromo", "pzero", "odin-odin", "hwgx", "zozo"],
+                ["kapsul", "estromo", "pzero", "hwgx", "zozo"],
             )
             graph_payload = json.loads((output / "jora.graphs.json").read_text(encoding="utf-8"))
             self.assertEqual(graph_payload["schema"], "reaper.jora.graph-set.v1")
