@@ -48,12 +48,15 @@ class Node:
     metadata: dict[str, Any] | None = None
     end_token: Token | None = field(default=None, repr=False, compare=False)
     span: SourceSpan | None = field(default=None, repr=False, compare=False)
+    start_token: Token | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.span is not None:
             return
         children = self.children or []
-        if self.kind in {"binary", "index"} and children and children[0].span is not None:
+        if self.start_token is not None:
+            start_span = getattr(self.start_token, "span", None)
+        elif self.kind in {"binary", "index"} and children and children[0].span is not None:
             start_span = children[0].span
         else:
             start_span = getattr(self.token, "span", None)
