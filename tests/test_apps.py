@@ -9,7 +9,7 @@ from reaper.apps import ApplicationInputError, describe_app, list_apps, run_app
 
 
 class ReaperApplicationSuiteTests(unittest.TestCase):
-    def test_registry_has_all_fifteen_handlers(self):
+    def test_registry_has_all_sixteen_handlers(self):
         catalog = list_apps()
         self.assertEqual(catalog["schema"], "reaper.application-suite.v1")
         self.assertEqual(catalog["count"], 16)
