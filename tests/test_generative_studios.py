@@ -8,7 +8,7 @@ from reaper import Interpreter
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR_ROOT = ROOT / "applications" / "generative"
+GENERATOR_ROOT = ROOT / "applications" / "generative"\nENGINE_ROOT = ROOT / "reaper" / "generative"
 
 
 class GenerativeStudiosTests(unittest.TestCase):
@@ -23,7 +23,7 @@ class GenerativeStudiosTests(unittest.TestCase):
 
     def test_manifest_has_five_independent_products(self) -> None:
         manifest = json.loads(
-            (GENERATOR_ROOT / "manifest.v1.json").read_text(encoding="utf-8")
+            (ENGINE_ROOT / "manifest.v1.json").read_text(encoding="utf-8")
         )
         self.assertEqual(manifest["schema"], "reaper.generative-studios.manifest.v1")
         self.assertEqual(len(manifest["products"]), 5)
@@ -35,7 +35,7 @@ class GenerativeStudiosTests(unittest.TestCase):
 
     def test_source_ideas_have_individual_coverage_records(self) -> None:
         coverage = json.loads(
-            (GENERATOR_ROOT / "capability-map.v1.json").read_text(encoding="utf-8")
+            (ENGINE_ROOT / "capability-map.v1.json").read_text(encoding="utf-8")
         )
         capabilities = coverage["capabilities"]
         self.assertEqual(len(capabilities), 100)
@@ -45,7 +45,7 @@ class GenerativeStudiosTests(unittest.TestCase):
         self.assertTrue(all(item["studio"] for item in capabilities))
 
     def test_generators_do_not_claim_host_execution_or_privileged_access(self) -> None:
-        for path in GENERATOR_ROOT.glob("*.rpr"):
+        for path in ENGINE_ROOT.glob("*.rpr"):
             source = path.read_text(encoding="utf-8")
             self.assertNotIn("ffi_open(", source, path.name)
             self.assertNotIn("system_exec(", source, path.name)
