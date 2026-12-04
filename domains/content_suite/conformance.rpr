@@ -1,0 +1,36 @@
+# Positive, negative and boundary fixtures for the five-application suite catalog.
+import "domains/content_suite/contract.rpr" as content_suite
+
+make catalog := content_suite.content_suite_catalog()
+make publish := content_suite.content_suite_find("publish")
+make visual := content_suite.content_suite_find("visual")
+make audio := content_suite.content_suite_find("audio")
+make motion := content_suite.content_suite_find("motion")
+make foundry := content_suite.content_suite_find("foundry")
+
+assert(content_suite.CONTENT_SUITE_SCHEMA == "reaper.content-suite/v1", "catalog schema is versioned")
+assert(size(catalog) == 5, "exactly five product applications are registered")
+assert(content_suite.content_suite_catalog_valid(), "the canonical five-application catalog is valid")
+assert(publish[0] == "publish", "publishing app resolves")
+assert(visual[0] == "visual", "visual app resolves")
+assert(audio[0] == "audio", "audio app resolves")
+assert(motion[0] == "motion", "motion app resolves")
+assert(foundry[0] == "foundry", "foundry app resolves")
+assert(audio[2] == "ventusample", "audio engine ownership remains with VentuSample")
+assert(audio[4] == "federation-reconciliation-required", "audio runtime integration remains gated")
+
+make duplicate_catalog := [
+    catalog[0], catalog[0], catalog[2], catalog[3], catalog[4]
+]
+make short_catalog := [catalog[0], catalog[1], catalog[2], catalog[3]]
+make malformed_app := [
+    "unknown", "Unknown application", "reaper+duckos", "planned",
+    "os-capability-adapters-required", ["feature"], ["tool"]
+]
+
+assert(not content_suite.content_suite_records_valid(duplicate_catalog), "duplicate application IDs are rejected")
+assert(not content_suite.content_suite_records_valid(short_catalog), "incomplete catalogs are rejected")
+assert(not content_suite.content_suite_app_valid(malformed_app), "unknown application IDs are rejected")
+assert(content_suite.content_suite_find("not-registered") == nothing, "unknown applications do not resolve")
+
+emit "CONTENT_SUITE_CONTRACT:PASS"

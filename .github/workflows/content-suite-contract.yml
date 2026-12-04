@@ -1,0 +1,45 @@
+name: Content Suite Contract
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "domains/content_suite/**"
+      - "schemas/reaper.content-suite.v1.schema.json"
+      - "tests/test_content_suite_contract.py"
+      - ".github/workflows/content-suite-contract.yml"
+  pull_request:
+    paths:
+      - "domains/content_suite/**"
+      - "schemas/reaper.content-suite.v1.schema.json"
+      - "tests/test_content_suite_contract.py"
+      - ".github/workflows/content-suite-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Validate Reaper catalog and both execution engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate catalog source
+        run: python -m reaper --check domains/content_suite/conformance.rpr
+      - name: Execute with reference tree-walk runtime
+        run: |
+          python -m reaper domains/content_suite/conformance.rpr | tee content-suite-treewalk.txt
+          grep -qx "CONTENT_SUITE_CONTRACT:PASS" content-suite-treewalk.txt
+      - name: Execute with bytecode VM
+        run: |
+          python -m reaper --engine vm domains/content_suite/conformance.rpr | tee content-suite-vm.txt
+          grep -qx "CONTENT_SUITE_CONTRACT:PASS" content-suite-vm.txt
+      - name: Run focused unit tests
+        run: python -m unittest tests.test_content_suite_contract -v
