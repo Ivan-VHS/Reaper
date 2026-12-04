@@ -35,6 +35,7 @@ The language is not allowed to imply that user-space code can safely access arbi
 | QCS | separate hardware-domain lexer/parser and JSON AST | design/validation frontend, not device execution |
 | Embedded workbench | MCU profiles, Flash/SRAM maps, linker-script generation and cross-compiler process invocation | no board flashing or physical MMIO |
 | Reaper-native Hardware Workspace v1 | Reaper-source contracts for target tuples, typed manifests, section maps, budgets, inspection IR, simulator plans, debug snapshots and authorization preflight | no target-qualified backend, live probe, physical MMIO or OS authorization |
+| Reaper Firmware Backend v1 | Fifteen Reaper firmware domains and a C17 adapter-driven full-image update transaction with backup, bounded write, read-back and rollback | no production vendor adapter, source-level .rpr lowering or physical-board qualification |
 | Studio | Windows editor/debugger foundation plus a Systems/Hardware overview showing MCU profiles and current access limits | no live device inspector or complete hardware IDE |
 | Native capability catalogue | versioned module and operation descriptions with a small set of C primitives | catalogue entries are not automatically executable handlers |
 
