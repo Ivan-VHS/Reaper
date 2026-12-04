@@ -54,23 +54,13 @@ def contrast_ratio(foreground: str, background: str) -> float:
 def _install_semantic_status_tokens() -> None:
     """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
     for theme_name, palette in PALETTES.items():
-        dark = theme_name in {"dark", "night", "mora"}
+        dark = theme_name == "dark"
         palette.update({
             "success": "#2EAD68" if dark else "#187A45",
             "warning": "#FFD700" if dark else "#8A5A00",
             "error": "#FF6B72" if dark else "#B5122D",
             "info": "#6CA8FF" if dark else "#0039A6",
         })
-        if theme_name == "mora":
-            palette.update({
-                "success": "#6EDAA3", "warning": "#FFD700",
-                "error": "#FF7777", "info": "#79B8FF",
-                "brand": "#FFD700", "brand_hover": "#FFE36E",
-                "on_brand": "#070707", "brand_secondary": "#79B8FF",
-                "on_brand_secondary": "#070707",
-            })
-            continue
-
         palette.update({
             "brand": palette["blue"],
             "brand_hover": palette["blue_hover"],
@@ -299,7 +289,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         "TButton", background=palette["surface"], foreground=palette["fg"],
         bordercolor=palette["border"], lightcolor=palette["surface"], darkcolor=palette["border"],
         borderwidth=1, relief="flat", focusthickness=2, focuscolor=palette["focus"],
-        padding=(14, 13),
+        padding=(14, 15),
     )
     style.map(
         "TButton",
@@ -309,7 +299,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure(
         "Primary.TButton", background=palette["brand"], foreground=palette["on_brand"],
         bordercolor=palette["brand"], lightcolor=palette["brand"], darkcolor=palette["brand"],
-        padding=(15, 13),
+        padding=(14, 15),
     )
     style.map(
         "Primary.TButton",
@@ -326,10 +316,10 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["surface"])],
         foreground=[("disabled", palette["disabled"]), ("!disabled", palette["fg"])],
     )
-    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(8, 7))
+    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(10, 10))
     style.map("TEntry", fieldbackground=[("focus", palette["surface"])], bordercolor=[("focus", palette["focus"])])
     style.configure("TNotebook", background=palette["bg"], borderwidth=0, tabmargins=(0, 3, 0, 0))
-    style.configure("TNotebook.Tab", background=palette["elevated"], foreground=palette["secondary"], padding=(16, 13))
+    style.configure("TNotebook.Tab", background=palette["elevated"], foreground=palette["secondary"], padding=(14, 14))
     style.map(
         "TNotebook.Tab",
         background=[("selected", palette["surface"]), ("active", palette["selection"])],
@@ -362,7 +352,10 @@ def toggle_theme(root: tk.Misc, app_key: str) -> str:
 
 
 def apply_ui_theme(root: tk.Misc, mode: str = "system") -> dict[str, str]:
-    """Legacy API retained for callers that explicitly choose a theme mode."""
+    """Apply inherited MORA Light/Dark unless the session explicitly selects a mode."""
+    inherited = os.environ.get("MORA_THEME_MODE", "").strip().casefold()
+    if mode == "system" and inherited in {"light", "dark"}:
+        mode = inherited
     colors = palette_for(mode)
     apply_theme(root, "reaper-studio", colors["mode"])
     return colors
