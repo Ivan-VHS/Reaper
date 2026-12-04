@@ -1,0 +1,711 @@
+# Reaper Studio Adaptive Experience v1.
+# Twenty-five executable policy contracts for adaptive, contextual and reversible UX.
+# Reaper validates intent and state. Native rendering, sensors and privileged effects
+# remain explicit host-adapter responsibilities.
+
+export make STUDIO_ADAPTIVE_SCHEMA := "reaper.studio-adaptive-experience.v1"
+export make STUDIO_ADAPTIVE_VERSION := 1
+export make STUDIO_WAL_MAGIC := 1381450060
+
+export craft studio_ad_text_valid(value) {
+    when kind(value) != "text" { yield false }
+    yield size(trim(value)) > 0
+}
+
+export craft studio_ad_number_between(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft studio_ad_unique(values) {
+    when kind(values) != "list" { yield false }
+    each index in range(0, size(values)) {
+        each other in range(index + 1, size(values)) {
+            when values[index] == values[other] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft studio_ad_id_in(ids, candidate) {
+    when kind(ids) != "list" { yield false }
+    when not studio_ad_text_valid(candidate) { yield false }
+    yield contains(ids, candidate)
+}
+
+# Stable catalogue: status describes the Reaper policy slice, not host integration.
+export craft studio_adaptive_feature_catalog() {
+    yield [
+        ["ephemeral_ui", "Transient controls created for one task and destroyed on completion", "policy_implemented", "native_surface_host"],
+        ["liquid_app_dissolution", "Context actions projected around a selected asset", "policy_implemented", "native_toolkit"],
+        ["intent_negotiation", "Editable preview plan with explicit acceptance", "policy_implemented", "host_action_dispatch"],
+        ["optical_liquid_glass", "Validated optical surface parameters", "policy_implemented", "gpu_compositor"],
+        ["entropy_decay_ui", "Usage-age based visual weight and pin override", "policy_implemented", "usage_telemetry"],
+        ["semantic_gravity", "Tag-overlap scoring for contextual clusters", "policy_implemented", "workspace_graph_renderer"],
+        ["temporal_z_axis", "Ordered semantic snapshot layers and selection", "policy_implemented", "snapshot_store"],
+        ["ambient_anchoring", "Physical-anchor descriptors and adapter gating", "host_adapter_required", "ar_mr_or_multidisplay"],
+        ["elastic_collision", "Deterministic one-dimensional rebound model", "policy_implemented", "animation_and_haptics"],
+        ["adaptive_lighting", "Sensor-input presentation profile", "adapter_input_required", "light_sensor_or_camera"],
+        ["agent_ghost_cursor", "Visible agent state, takeover and inverse-action trail", "policy_implemented", "agent_host"],
+        ["dual_semantic_layer", "Validated visual-tree and semantic-graph projection", "policy_implemented", "accessibility_and_agent_bridge"],
+        ["anticipatory_clipboard", "Reference-only prediction with sensitivity gating", "policy_implemented", "clipboard_provider"],
+        ["reactive_pipelines", "Validated acyclic visual workflow graph", "policy_implemented", "workflow_executor"],
+        ["state_capsules", "Process lifecycle and compact capsule state", "policy_implemented", "notification_host"],
+        ["gaze_pinch", "Consented gaze focus plus deliberate pinch confirmation", "adapter_input_required", "gaze_and_gesture_sensors"],
+        ["anti_midas_dwell", "Glance rejection and dwell-confidence threshold", "policy_implemented", "gaze_sensor"],
+        ["cross_device_continuum", "Consent-bound handoff descriptor", "adapter_input_required", "device_discovery_and_transport"],
+        ["contextual_whisper", "Object and recipient resolution before confirmation", "policy_implemented", "microphone_and_context_provider"],
+        ["cognitive_calm", "Transient load score and notification suppression policy", "policy_implemented", "optional_user_consented_wearable"],
+        ["perceptual_adaptation", "Contrast, font, parallax and motion policy", "policy_implemented", "accessibility_profile"],
+        ["privacy_aura", "Hold-to-reveal live access-flow projection", "policy_implemented", "audited_host_telemetry"],
+        ["semantic_time_machine", "Whole-workspace snapshot and restore preview", "policy_implemented", "durable_snapshot_store"],
+        ["eco_adaptive_canvas", "Battery and thermal render-budget profile", "policy_implemented", "power_and_gpu_telemetry"],
+        ["universal_rollback", "WAL-gated inverse transaction plan", "policy_implemented", "durable_host_transaction_executor"]
+    ]
+}
+
+export craft studio_adaptive_contract_valid() {
+    when STUDIO_ADAPTIVE_VERSION != 1 { yield false }
+    make features := studio_adaptive_feature_catalog()
+    when size(features) != 25 { yield false }
+    vary ids := []
+    each feature in features {
+        when kind(feature) != "list" or size(feature) != 4 { yield false }
+        when not studio_ad_text_valid(feature[0]) or not studio_ad_text_valid(feature[1]) { yield false }
+        when not studio_ad_text_valid(feature[2]) or not studio_ad_text_valid(feature[3]) { yield false }
+        change ids := push(ids, feature[0])
+    }
+    yield studio_ad_unique(ids)
+}
+
+# 01 — Ephemeral UI.
+# Control row: [stable_id, control_kind, accessible_label, initial_value].
+# Surface row: [schema, request_id, context_id, controls, ttl_ms, state, outcome, revision].
+export craft studio_ephemeral_surface_valid(surface) {
+    when kind(surface) != "list" or size(surface) != 8 { yield false }
+    when surface[0] != "reaper.studio.ephemeral-surface.v1" { yield false }
+    when not studio_ad_text_valid(surface[1]) or not studio_ad_text_valid(surface[2]) { yield false }
+    when not studio_ad_number_between(surface[4], 1, 3600000) { yield false }
+    when surface[5] != "active" and surface[5] != "destroyed" { yield false }
+    when not studio_ad_text_valid(surface[7] == nothing ? "1" : text(surface[7])) { yield false }
+    when kind(surface[3]) != "list" { yield false }
+    when surface[5] == "destroyed" {
+        when size(surface[3]) != 0 or not studio_ad_text_valid(surface[6]) { yield false }
+        yield true
+    }
+    when size(surface[3]) < 1 or size(surface[3]) > 32 { yield false }
+    vary ids := []
+    each control in surface[3] {
+        when kind(control) != "list" or size(control) != 4 { yield false }
+        when not studio_ad_text_valid(control[0]) or not studio_ad_text_valid(control[2]) { yield false }
+        when not contains(["button", "slider", "toggle", "select", "text"], control[1]) { yield false }
+        when contains(ids, control[0]) { yield false }
+        change ids := push(ids, control[0])
+    }
+    yield true
+}
+
+export craft studio_ephemeral_surface_create(request_id, context_id, controls, ttl_ms) {
+    make surface := [
+        "reaper.studio.ephemeral-surface.v1", request_id, context_id,
+        controls, ttl_ms, "active", "", 1
+    ]
+    when not studio_ephemeral_surface_valid(surface) { yield ["ERR", "invalid ephemeral surface"] }
+    yield ["OK", surface]
+}
+
+export craft studio_ephemeral_surface_finish(surface, outcome) {
+    when not studio_ephemeral_surface_valid(surface) or surface[5] != "active" {
+        yield ["ERR", "surface is not active"]
+    }
+    when not studio_ad_text_valid(outcome) { yield ["ERR", "completion outcome is required"] }
+    # Controls are discarded; only the minimal completion record survives.
+    yield ["OK", [
+        surface[0], surface[1], surface[2], [], surface[4],
+        "destroyed", outcome, surface[7] + 1
+    ]]
+}
+
+# 02 — Liquid App Dissolution.
+# The selected asset receives a small contextual tool surface; no second app is launched.
+export craft studio_context_surface_valid(surface) {
+    when kind(surface) != "list" or size(surface) != 6 { yield false }
+    when surface[0] != "reaper.studio.context-surface.v1" { yield false }
+    when not studio_ad_text_valid(surface[1]) or not studio_ad_text_valid(surface[2]) { yield false }
+    when kind(surface[3]) != "list" or size(surface[3]) < 1 or size(surface[3]) > 8 { yield false }
+    each action in surface[3] {
+        when not contains(["trim", "crop", "color_grade", "annotate", "extract_metadata", "rename", "compress", "share_preview"], action) { yield false }
+    }
+    when surface[4] != "transient" or surface[5] != "host_action_required" { yield false }
+    yield true
+}
+
+export craft studio_context_surface_create(asset_ref, context_id, actions) {
+    make surface := [
+        "reaper.studio.context-surface.v1", asset_ref, context_id,
+        actions, "transient", "host_action_required"
+    ]
+    when not studio_context_surface_valid(surface) { yield ["ERR", "invalid contextual tool surface"] }
+    yield ["OK", surface]
+}
+
+# 03 — Intent Negotiation Shell.
+# Step row: [id, action, target_ref, precondition_ref, rollback_ref, approval_required].
+# Plan row: [schema, goal, steps, state, revision, approved_step_ids].
+export craft studio_intent_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 6 { yield false }
+    when plan[0] != "reaper.studio.intent-plan.v1" { yield false }
+    when not studio_ad_text_valid(plan[1]) { yield false }
+    when kind(plan[2]) != "list" or size(plan[2]) < 1 or size(plan[2]) > 64 { yield false }
+    when plan[3] != "preview" and plan[3] != "accepted_for_host" { yield false }
+    when kind(plan[4]) != "number" or plan[4] < 1 { yield false }
+    when kind(plan[5]) != "list" { yield false }
+    vary ids := []
+    each step in plan[2] {
+        when kind(step) != "list" or size(step) != 6 { yield false }
+        when not studio_ad_text_valid(step[0]) or not studio_ad_text_valid(step[1]) { yield false }
+        when not studio_ad_text_valid(step[2]) or not studio_ad_text_valid(step[3]) { yield false }
+        when not studio_ad_text_valid(step[4]) { yield false }
+        when kind(step[5]) != "boolean" { yield false }
+        when contains(ids, step[0]) { yield false }
+        change ids := push(ids, step[0])
+    }
+    each approved_id in plan[5] {
+        when not contains(ids, approved_id) { yield false }
+    }
+    yield studio_ad_unique(plan[5])
+}
+
+export craft studio_intent_plan_preview(goal, steps) {
+    make plan := ["reaper.studio.intent-plan.v1", goal, steps, "preview", 1, []]
+    when not studio_intent_plan_valid(plan) { yield ["ERR", "invalid intent plan"] }
+    yield ["OK", plan]
+}
+
+export craft studio_intent_plan_edit(plan, replacement_steps) {
+    when not studio_intent_plan_valid(plan) or plan[3] != "preview" {
+        yield ["ERR", "only a preview plan can be edited"]
+    }
+    make updated := [plan[0], plan[1], replacement_steps, "preview", plan[4] + 1, []]
+    when not studio_intent_plan_valid(updated) { yield ["ERR", "replacement steps failed validation"] }
+    yield ["OK", updated]
+}
+
+export craft studio_intent_plan_accept(plan, approved_step_ids) {
+    when not studio_intent_plan_valid(plan) or plan[3] != "preview" {
+        yield ["ERR", "intent plan is not awaiting approval"]
+    }
+    make accepted := [plan[0], plan[1], plan[2], "accepted_for_host", plan[4] + 1, approved_step_ids]
+    when not studio_intent_plan_valid(accepted) { yield ["ERR", "approval references an unknown step"] }
+    yield ["OK", accepted]
+}
+
+# 04 — Optical Liquid Glass. Values are compositor inputs, not rendered pixels.
+export craft studio_optical_glass_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 6 { yield false }
+    when profile[0] != "reaper.studio.optical-glass.v1" { yield false }
+    when not studio_ad_number_between(profile[1], 0, 1) { yield false }
+    when not studio_ad_number_between(profile[2], 1, 2) { yield false }
+    when not studio_ad_number_between(profile[3], 0, 1) { yield false }
+    when profile[4] != "idle" and profile[4] != "pressed" { yield false }
+    when not studio_ad_number_between(profile[5], 0, 3) { yield false }
+    yield true
+}
+
+export craft studio_optical_glass_profile(opacity, refraction, viscosity, touch_state, depth) {
+    make profile := ["reaper.studio.optical-glass.v1", opacity, refraction, viscosity, touch_state, depth]
+    when not studio_optical_glass_valid(profile) { yield ["ERR", "invalid optical surface parameters"] }
+    yield ["OK", profile]
+}
+
+# 05 — Entropy Decay UI.
+# Pinned controls keep full weight; inactivity affects prominence, never availability.
+export craft studio_entropy_weight(age_days, use_count, pinned) {
+    when not studio_ad_number_between(age_days, 0, 36500) { yield ["ERR", "invalid inactivity age"] }
+    when not studio_ad_number_between(use_count, 0, 1000000000) { yield ["ERR", "invalid use count"] }
+    when kind(pinned) != "boolean" { yield ["ERR", "pin state must be boolean"] }
+    vary weight := 1.0
+    when not pinned and age_days > 7 {
+        change weight := 1 - (age_days / 180)
+        when weight < 0.15 { change weight := 0.15 }
+        when age_days >= 90 and use_count == 0 { change weight := 0.15 }
+    }
+    vary prominence := "primary"
+    when weight < 0.75 { change prominence := "subdued" }
+    when weight < 0.3 { change prominence := "tucked_but_available" }
+    yield ["OK", ["reaper.studio.entropy-weight.v1", weight, prominence, pinned, "not_deleted"]]
+}
+
+# 06 — Semantic Gravity. Dice overlap is a deterministic contextual affinity score.
+export craft studio_semantic_gravity(left_tags, right_tags) {
+    when kind(left_tags) != "list" or kind(right_tags) != "list" { yield ["ERR", "tags must be lists"] }
+    when size(left_tags) == 0 or size(right_tags) == 0 { yield ["OK", [0, 0]] }
+    vary matches := 0
+    each tag in left_tags {
+        when contains(right_tags, tag) { change matches := matches + 1 }
+    }
+    make denominator := size(left_tags) + size(right_tags)
+    make score := (matches * 200) / denominator
+    yield ["OK", [matches, score]]
+}
+
+# 07 — Temporal Z-axis.
+# Layer row: [schema, snapshot_id, timestamp_ms, state_hash, entity_refs, layer_index].
+export craft studio_temporal_layer_valid(layer) {
+    when kind(layer) != "list" or size(layer) != 6 { yield false }
+    when layer[0] != "reaper.studio.temporal-layer.v1" { yield false }
+    when not studio_ad_text_valid(layer[1]) or not studio_ad_text_valid(layer[3]) { yield false }
+    when not studio_ad_number_between(layer[2], 0, 9007199254740991) { yield false }
+    when kind(layer[4]) != "list" or size(layer[4]) < 1 { yield false }
+    when not studio_ad_number_between(layer[5], 0, 1000000) { yield false }
+    each reference in layer[4] {
+        when not studio_ad_text_valid(reference) { yield false }
+    }
+    yield true
+}
+
+export craft studio_temporal_stack_valid(layers) {
+    when kind(layers) != "list" { yield false }
+    vary previous_time := -1
+    vary seen_ids := []
+    each layer in layers {
+        when not studio_temporal_layer_valid(layer) { yield false }
+        when contains(seen_ids, layer[1]) { yield false }
+        when layer[2] < previous_time { yield false }
+        change previous_time := layer[2]
+        change seen_ids := push(seen_ids, layer[1])
+    }
+    yield true
+}
+
+export craft studio_temporal_select(layers, snapshot_id) {
+    when not studio_temporal_stack_valid(layers) { yield ["ERR", "invalid temporal stack"] }
+    each layer in layers {
+        when layer[1] == snapshot_id { yield ["OK", [layer, "selected_preview_only"]] }
+    }
+    yield ["ERR", "snapshot not found"]
+}
+
+# 08 — Ambient Anchoring. The descriptor never claims that a physical anchor exists.
+export craft studio_ambient_anchor_plan(window_id, anchor_id, anchor_kind, adapter_id) {
+    when not studio_ad_text_valid(window_id) or not studio_ad_text_valid(anchor_id) { yield ["ERR", "window and anchor IDs are required"] }
+    when not contains(["desk", "wall", "speaker", "display", "room_surface"], anchor_kind) { yield ["ERR", "unsupported physical anchor kind"] }
+    make adapter_state := "host_required"
+    when studio_ad_text_valid(adapter_id) { change adapter_state := "adapter_declared_not_verified" }
+    yield ["OK", ["reaper.studio.ambient-anchor.v1", window_id, anchor_id, anchor_kind, adapter_id, adapter_state]]
+}
+
+# 09 — Elastic Collision. Equal-mass one-dimensional impulse, bounded restitution.
+export craft studio_collision_rebound(velocity_a, velocity_b, restitution) {
+    when kind(velocity_a) != "number" or kind(velocity_b) != "number" { yield ["ERR", "velocities must be numeric"] }
+    when not studio_ad_number_between(restitution, 0, 1) { yield ["ERR", "restitution must be between zero and one"] }
+    make next_a := (((1 - restitution) * velocity_a) + ((1 + restitution) * velocity_b)) / 2
+    make next_b := (((1 + restitution) * velocity_a) + ((1 - restitution) * velocity_b)) / 2
+    yield ["OK", [next_a, next_b, "haptic_adapter_hint"]]
+}
+
+# 10 — Adaptive Lighting. Sensor values must arrive from a declared host adapter.
+export craft studio_light_adaptation(lux, color_temperature, sensor_state) {
+    when sensor_state != "measured" { yield ["HOST_REQUIRED", "no live light measurement was supplied"] }
+    when not studio_ad_number_between(lux, 0, 200000) { yield ["ERR", "invalid illuminance"] }
+    when not studio_ad_number_between(color_temperature, 1000, 12000) { yield ["ERR", "invalid color temperature"] }
+    vary contrast := "normal"
+    vary opacity := 0.3
+    when lux < 50 or lux > 20000 { change contrast := "high" }
+    when lux < 100 { change opacity := 0.48 }
+    when lux > 10000 { change opacity := 0.22 }
+    yield ["OK", ["reaper.studio.light-profile.v1", lux, color_temperature, contrast, opacity, "host_compositor_required"]]
+}
+
+# 11 — Agent Ghost Cursor.
+# Cursor row: [schema, task_id, action_id, progress, x, y, inverse_ref, state, visible].
+export craft studio_agent_cursor_valid(cursor) {
+    when kind(cursor) != "list" or size(cursor) != 9 { yield false }
+    when cursor[0] != "reaper.studio.agent-cursor.v1" { yield false }
+    when not studio_ad_text_valid(cursor[1]) or not studio_ad_text_valid(cursor[2]) { yield false }
+    when not studio_ad_number_between(cursor[3], 0, 100) { yield false }
+    when kind(cursor[4]) != "number" or kind(cursor[5]) != "number" { yield false }
+    when not studio_ad_text_valid(cursor[6]) { yield false }
+    when not contains(["running", "paused", "completed", "failed"], cursor[7]) { yield false }
+    when kind(cursor[8]) != "boolean" { yield false }
+    yield true
+}
+
+export craft studio_agent_cursor_create(task_id, action_id, progress, x, y, inverse_ref) {
+    make cursor := ["reaper.studio.agent-cursor.v1", task_id, action_id, progress, x, y, inverse_ref, "running", true]
+    when not studio_agent_cursor_valid(cursor) { yield ["ERR", "invalid agent cursor"] }
+    yield ["OK", cursor]
+}
+
+export craft studio_agent_takeover(cursor) {
+    when not studio_agent_cursor_valid(cursor) or cursor[7] != "running" { yield ["ERR", "agent is not running"] }
+    yield ["OK", [cursor[0], cursor[1], cursor[2], cursor[3], cursor[4], cursor[5], cursor[6], "paused", true]]
+}
+
+export craft studio_agent_inverse_trail_valid(trail) {
+    when kind(trail) != "list" { yield false }
+    each entry in trail {
+        when kind(entry) != "list" or size(entry) != 4 { yield false }
+        when not studio_ad_text_valid(entry[0]) or not studio_ad_text_valid(entry[1]) { yield false }
+        when entry[2] != "planned" and entry[2] != "applied" and entry[2] != "reverted" { yield false }
+        when entry[2] == "applied" and not studio_ad_text_valid(entry[3]) { yield false }
+    }
+    yield true
+}
+
+# 12 — MX + UX Dual Layer. Relations use [from_id, to_id, relation_kind].
+export craft studio_dual_projection_valid(projection) {
+    when kind(projection) != "list" or size(projection) != 4 { yield false }
+    when projection[0] != "reaper.studio.dual-projection.v1" { yield false }
+    when kind(projection[1]) != "list" or kind(projection[2]) != "list" { yield false }
+    when not studio_ad_text_valid(projection[3]) { yield false }
+    vary ids := []
+    each node in projection[1] {
+        when kind(node) != "list" or size(node) < 5 { yield false }
+        when not studio_ad_text_valid(node[0]) or not studio_ad_text_valid(node[4]) { yield false }
+        when contains(ids, node[0]) { yield false }
+        change ids := push(ids, node[0])
+    }
+    each edge in projection[2] {
+        when kind(edge) != "list" or size(edge) != 3 { yield false }
+        when not contains(ids, edge[0]) or not contains(ids, edge[1]) { yield false }
+        when not studio_ad_text_valid(edge[2]) { yield false }
+    }
+    yield true
+}
+
+export craft studio_dual_projection_create(view_nodes, semantic_edges, revision_ref) {
+    make projection := ["reaper.studio.dual-projection.v1", view_nodes, semantic_edges, revision_ref]
+    when not studio_dual_projection_valid(projection) { yield ["ERR", "visual and semantic projections do not agree"] }
+    yield ["OK", projection]
+}
+
+# 13 — Anticipatory Clipboard. Only references are stored; content is never copied implicitly.
+export craft studio_clipboard_suggestion(candidate_ref, source_window, target_window, confidence, sensitivity) {
+    when not studio_ad_text_valid(candidate_ref) or not studio_ad_text_valid(source_window) or not studio_ad_text_valid(target_window) { yield ["ERR", "candidate references are required"] }
+    when not studio_ad_number_between(confidence, 0, 1) { yield ["ERR", "confidence must be between zero and one"] }
+    when not contains(["public", "internal", "sensitive", "secret"], sensitivity) { yield ["ERR", "unknown sensitivity class"] }
+    vary state := "confirmation_required"
+    when sensitivity == "secret" { change state := "suppressed" }
+    when sensitivity == "public" or sensitivity == "internal" {
+        when confidence >= 0.65 { change state := "suggested_not_copied" }
+    }
+    yield ["OK", ["reaper.studio.clipboard-candidate.v1", candidate_ref, source_window, target_window, confidence, sensitivity, state]]
+}
+
+# 14 — Reactive Pipelines. Kahn ordering rejects missing references and every directed cycle.
+# Node row: [id, node_kind]. Edge row: [source_id, target_id].
+export craft studio_pipeline_order(nodes, edges) {
+    when kind(nodes) != "list" or kind(edges) != "list" { yield ["ERR", "pipeline nodes and edges must be lists"] }
+    when size(nodes) < 1 or size(nodes) > 128 or size(edges) > 512 { yield ["ERR", "pipeline exceeds bounded graph limits"] }
+    vary ids := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 2 { yield ["ERR", "malformed pipeline node"] }
+        when not studio_ad_text_valid(node[0]) or not studio_ad_text_valid(node[1]) { yield ["ERR", "invalid pipeline node"] }
+        when contains(ids, node[0]) { yield ["ERR", "duplicate pipeline node"] }
+        change ids := push(ids, node[0])
+    }
+    each edge in edges {
+        when kind(edge) != "list" or size(edge) != 2 { yield ["ERR", "malformed pipeline edge"] }
+        when not contains(ids, edge[0]) or not contains(ids, edge[1]) or edge[0] == edge[1] {
+            yield ["ERR", "pipeline edge has an unknown endpoint or self-cycle"]
+        }
+    }
+    vary ordered := []
+    each round in range(0, size(nodes)) {
+        each node in nodes {
+            when not contains(ordered, node[0]) {
+                vary ready := true
+                each edge in edges {
+                    when edge[1] == node[0] and not contains(ordered, edge[0]) {
+                        change ready := false
+                    }
+                }
+                when ready { change ordered := push(ordered, node[0]) }
+            }
+        }
+    }
+    when size(ordered) != size(nodes) { yield ["ERR", "pipeline contains a dependency cycle"] }
+    yield ["OK", ordered]
+}
+
+# 15 — Interactive State Capsules.
+# Capsule row: [schema, id, process_kind, progress, process_state, expires_at_ms, presentation].
+export craft studio_state_capsule_valid(capsule) {
+    when kind(capsule) != "list" or size(capsule) != 7 { yield false }
+    when capsule[0] != "reaper.studio.state-capsule.v1" { yield false }
+    when not studio_ad_text_valid(capsule[1]) or not studio_ad_text_valid(capsule[2]) { yield false }
+    when not studio_ad_number_between(capsule[3], 0, 100) { yield false }
+    when not contains(["queued", "running", "completed", "failed", "cancelled"], capsule[4]) { yield false }
+    when not studio_ad_number_between(capsule[5], 0, 9007199254740991) { yield false }
+    when capsule[6] != "expanded" and capsule[6] != "pill" { yield false }
+    yield true
+}
+
+export craft studio_state_capsule_compact(capsule) {
+    when not studio_state_capsule_valid(capsule) { yield ["ERR", "invalid process capsule"] }
+    yield ["OK", [capsule[0], capsule[1], capsule[2], capsule[3], capsule[4], capsule[5], "pill"]]
+}
+
+# 16 + 17 — Gaze + Pinch and Anti-Midas Dwell Filter.
+# Gaze alone never activates a control. A deliberate pinch is always required.
+export craft studio_anti_midas_dwell(dwell_ms, stability, glance_detected) {
+    when not studio_ad_number_between(dwell_ms, 0, 60000) { yield ["ERR", "invalid dwell duration"] }
+    when not studio_ad_number_between(stability, 0, 1) { yield ["ERR", "invalid gaze stability"] }
+    when kind(glance_detected) != "boolean" { yield ["ERR", "glance flag must be boolean"] }
+    when glance_detected or dwell_ms < 600 or stability < 0.8 { yield ["REJECT", "glance_or_unstable_focus"] }
+    yield ["OK", "await_deliberate_pinch"]
+}
+
+export craft studio_gaze_pinch_gate(target_id, dwell_ms, stability, glance_detected, pinch_confirmed) {
+    when not studio_ad_text_valid(target_id) or kind(pinch_confirmed) != "boolean" { yield ["ERR", "invalid gaze interaction"] }
+    make dwell := studio_anti_midas_dwell(dwell_ms, stability, glance_detected)
+    when dwell[0] != "OK" { yield ["REJECT", dwell[1]] }
+    when not pinch_confirmed { yield ["PENDING", "deliberate pinch is required"] }
+    yield ["OK", [target_id, "activation_authorized_by_user_gesture"]]
+}
+
+# 18 — Cross-Device Continuum. Transfer requires matching content identity and explicit consent.
+export craft studio_device_handoff_valid(handoff) {
+    when kind(handoff) != "list" or size(handoff) != 8 { yield false }
+    when handoff[0] != "reaper.studio.device-handoff.v1" { yield false }
+    when not studio_ad_text_valid(handoff[1]) or not studio_ad_text_valid(handoff[2]) { yield false }
+    when not studio_ad_text_valid(handoff[3]) or not studio_ad_text_valid(handoff[4]) { yield false }
+    when size(handoff[4]) != 64 { yield false }
+    when kind(handoff[5]) != "boolean" or not handoff[5] { yield false }
+    when not studio_ad_number_between(handoff[6], 1, 9007199254740991) { yield false }
+    when handoff[7] != "handoff_pending_host" { yield false }
+    when handoff[2] == handoff[3] { yield false }
+    yield true
+}
+
+export craft studio_device_handoff_plan(session_id, source_device, target_device, content_hash, consent, sequence) {
+    make handoff := ["reaper.studio.device-handoff.v1", session_id, source_device, target_device, content_hash, consent, sequence, "handoff_pending_host"]
+    when not studio_device_handoff_valid(handoff) { yield ["ERR", "handoff requires consent, distinct devices and a content hash"] }
+    yield ["OK", handoff]
+}
+
+# 19 — Contextual Whisper. Pronouns are resolved to explicit object and recipient references before action.
+export craft studio_contextual_whisper_plan(utterance, object_ref, recipient_ref, confidence) {
+    when not studio_ad_text_valid(utterance) or not studio_ad_text_valid(object_ref) or not studio_ad_text_valid(recipient_ref) {
+        yield ["ERR", "ambiguous object or recipient; no action planned"]
+    }
+    when not studio_ad_number_between(confidence, 0, 1) { yield ["ERR", "invalid intent confidence"] }
+    when confidence < 0.85 { yield ["PENDING", "context resolution requires clarification"] }
+    yield ["OK", ["reaper.studio.contextual-command.v1", utterance, object_ref, recipient_ref, confidence, "awaiting_user_confirmation"]]
+}
+
+# 20 — Cognitive Calm. Inputs are short-lived measurements; no biometric value is persisted.
+# [typing_variance, window_switches, optional_arousal_delta, wearable_consent].
+export craft studio_cognitive_calm_profile(typing_variance, window_switches, arousal_delta, wearable_consent) {
+    when not studio_ad_number_between(typing_variance, 0, 100) or not studio_ad_number_between(window_switches, 0, 300) {
+        yield ["ERR", "invalid interaction telemetry"]
+    }
+    when kind(wearable_consent) != "boolean" { yield ["ERR", "wearable consent must be explicit"] }
+    when wearable_consent and not studio_ad_number_between(arousal_delta, 0, 100) { yield ["ERR", "invalid consented wearable delta"] }
+    vary score := (typing_variance * 0.3) + (window_switches * 0.7)
+    when wearable_consent { change score := score + (arousal_delta * 0.2) }
+    when score > 100 { change score := 100 }
+    vary mode := "normal"
+    vary suppress_secondary := false
+    when score >= 60 {
+        change mode := "quiet"
+        change suppress_secondary := true
+    }
+    yield ["OK", ["reaper.studio.cognitive-calm.v1", score, mode, suppress_secondary, "transient_measurement_only"]]
+}
+
+# 21 — Perceptual Adaptation. High contrast and Reduce Motion override decorative preferences.
+export craft studio_perceptual_profile(reduce_motion, vestibular_sensitive, large_text, preferred_contrast) {
+    when kind(reduce_motion) != "boolean" or kind(vestibular_sensitive) != "boolean" or kind(large_text) != "boolean" {
+        yield ["ERR", "accessibility preferences must be booleans"]
+    }
+    when not studio_ad_number_between(preferred_contrast, 4.5, 21) { yield ["ERR", "text contrast must be at least 4.5:1"] }
+    vary parallax := 0.2
+    vary motion_ms := 200
+    vary font_scale := 1.0
+    when vestibular_sensitive { change parallax := 0 }
+    when reduce_motion or vestibular_sensitive { change motion_ms := 0 }
+    when large_text { change font_scale := 1.25 }
+    yield ["OK", ["reaper.studio.perceptual-profile.v1", parallax, preferred_contrast, font_scale, motion_ms, reduce_motion, vestibular_sensitive]]
+}
+
+# 22 — Live Data Flow Aura. Holding the privacy key is required to disclose active access flows.
+# Flow row: [source, destination, purpose, byte_count, state].
+export craft studio_privacy_aura(window_id, hold_active, flows) {
+    when not studio_ad_text_valid(window_id) or kind(hold_active) != "boolean" { yield ["ERR", "invalid privacy aura request"] }
+    when kind(flows) != "list" { yield ["ERR", "flow telemetry must be a list"] }
+    each flow in flows {
+        when kind(flow) != "list" or size(flow) != 5 { yield ["ERR", "malformed data-flow record"] }
+        when not contains(["microphone", "camera", "clipboard", "network", "location", "filesystem", "screen_capture"], flow[0]) { yield ["ERR", "unknown data source"] }
+        when not studio_ad_text_valid(flow[1]) or not studio_ad_text_valid(flow[2]) { yield ["ERR", "flow destination and purpose are required"] }
+        when not studio_ad_number_between(flow[3], 0, 9007199254740991) { yield ["ERR", "invalid flow byte count"] }
+        when not contains(["active", "idle", "blocked"], flow[4]) { yield ["ERR", "invalid flow state"] }
+    }
+    when not hold_active { yield ["OK", ["reaper.studio.privacy-aura.v1", window_id, false, []]] }
+    yield ["OK", ["reaper.studio.privacy-aura.v1", window_id, true, flows]]
+}
+
+# 23 — Semantic Time Machine.
+# Entity row: [entity_kind, stable_reference, content_hash, owner_reference].
+# Snapshot row: [schema, id, timestamp_ms, workspace_id, entities, completeness, snapshot_hash].
+export craft studio_semantic_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 7 { yield false }
+    when snapshot[0] != "reaper.studio.semantic-snapshot.v1" { yield false }
+    when not studio_ad_text_valid(snapshot[1]) or not studio_ad_text_valid(snapshot[3]) { yield false }
+    when not studio_ad_number_between(snapshot[2], 0, 9007199254740991) { yield false }
+    when kind(snapshot[4]) != "list" or size(snapshot[4]) < 1 { yield false }
+    when snapshot[5] != "complete" and snapshot[5] != "partial" { yield false }
+    when not studio_ad_text_valid(snapshot[6]) or size(snapshot[6]) != 64 { yield false }
+    each entity in snapshot[4] {
+        when kind(entity) != "list" or size(entity) != 4 { yield false }
+        when not studio_ad_text_valid(entity[0]) or not studio_ad_text_valid(entity[1]) { yield false }
+        when not studio_ad_text_valid(entity[2]) or size(entity[2]) != 64 { yield false }
+        when not studio_ad_text_valid(entity[3]) { yield false }
+    }
+    yield true
+}
+
+export craft studio_semantic_restore_preview(snapshot) {
+    when not studio_semantic_snapshot_valid(snapshot) { yield ["ERR", "invalid semantic workspace snapshot"] }
+    when snapshot[5] != "complete" { yield ["ERR", "partial snapshots cannot be restored as a whole workspace"] }
+    yield ["OK", ["reaper.studio.semantic-restore-preview.v1", snapshot[1], snapshot[4], "preview_only", "explicit_confirmation_and_host_executor_required"]]
+}
+
+# 24 — Eco-Adaptive Canvas. The profile changes budgets; a host renderer must apply them smoothly.
+export craft studio_eco_render_profile(battery_percent, thermal_state, foreground_fps, background_fps, network_budget) {
+    when not studio_ad_number_between(battery_percent, 0, 100) { yield ["ERR", "invalid battery percentage"] }
+    when not contains(["cool", "warm", "hot", "critical"], thermal_state) { yield ["ERR", "invalid thermal state"] }
+    when not studio_ad_number_between(foreground_fps, 1, 240) or not studio_ad_number_between(background_fps, 0, 120) {
+        yield ["ERR", "invalid frame-rate budget"]
+    }
+    when not studio_ad_number_between(network_budget, 0, 1000000) { yield ["ERR", "invalid network budget"] }
+    vary quality := "balanced"
+    vary bg_fps := background_fps
+    vary net_budget := network_budget
+    when battery_percent < 25 or thermal_state == "hot" {
+        change quality := "reduced"
+        change bg_fps := 5
+        change net_budget := 0
+    }
+    when battery_percent < 10 or thermal_state == "critical" {
+        change quality := "minimal"
+        change bg_fps := 1
+        change net_budget := 0
+    }
+    yield ["OK", ["reaper.studio.eco-render.v1", quality, foreground_fps, bg_fps, net_budget, "host_renderer_must_apply_without_frame_jump"]]
+}
+
+# 25 — Universal Rollback and durable Write-Ahead Log.
+# Transaction row:
+# [magic, lsn, lamport, session_id, key, operation, before_ref, after_ref,
+#  inverse_operation, inverse_ref, effect, durability, index_published, network_published].
+# A host must durably append the row before either publication flag can be acknowledged.
+export craft studio_wal_operation_pair_valid(operation, inverse_operation) {
+    when operation == "SET" and (inverse_operation == "SET" or inverse_operation == "DEL") { yield true }
+    when operation == "INC" and inverse_operation == "DEC" { yield true }
+    when operation == "DEC" and inverse_operation == "INC" { yield true }
+    when operation == "DEL" and inverse_operation == "SET" { yield true }
+    when operation == "INSTALL" and inverse_operation == "UNINSTALL" { yield true }
+    when operation == "UNINSTALL" and inverse_operation == "INSTALL" { yield true }
+    when operation == "GRANT" and inverse_operation == "REVOKE" { yield true }
+    when operation == "REVOKE" and inverse_operation == "GRANT" { yield true }
+    when operation == "AGENT_ACTION" and inverse_operation == "AGENT_UNDO" { yield true }
+    when operation == "PACKAGE_UPDATE" and inverse_operation == "PACKAGE_ROLLBACK" { yield true }
+    when operation == "SNAPSHOT_RESTORE" and inverse_operation == "SNAPSHOT_RESTORE" { yield true }
+    yield false
+}
+
+export craft studio_wal_transaction_valid(transaction) {
+    when kind(transaction) != "list" or size(transaction) != 14 { yield false }
+    when transaction[0] != STUDIO_WAL_MAGIC { yield false }
+    when not studio_ad_number_between(transaction[1], 1, 9007199254740991) { yield false }
+    when not studio_ad_number_between(transaction[2], 1, 9007199254740991) { yield false }
+    when not studio_ad_text_valid(transaction[3]) or not studio_ad_text_valid(transaction[4]) { yield false }
+    when not contains(["SET", "INC", "DEC", "DEL", "INSTALL", "UNINSTALL", "GRANT", "REVOKE", "AGENT_ACTION", "PACKAGE_UPDATE", "SNAPSHOT_RESTORE"], transaction[5]) { yield false }
+    when not studio_ad_text_valid(transaction[6]) or not studio_ad_text_valid(transaction[7]) { yield false }
+    when not studio_wal_operation_pair_valid(transaction[5], transaction[8]) { yield false }
+    when not studio_ad_text_valid(transaction[9]) or not studio_ad_text_valid(transaction[10]) { yield false }
+    when transaction[11] != "pending" and transaction[11] != "durable" { yield false }
+    when kind(transaction[12]) != "boolean" or kind(transaction[13]) != "boolean" { yield false }
+    when transaction[11] != "durable" and (transaction[12] or transaction[13]) { yield false }
+    yield true
+}
+
+export craft studio_wal_prepare(lsn, lamport, session_id, key, operation, before_ref, after_ref, inverse_operation, inverse_ref, effect) {
+    make transaction := [
+        STUDIO_WAL_MAGIC, lsn, lamport, session_id, key, operation,
+        before_ref, after_ref, inverse_operation, inverse_ref, effect,
+        "pending", false, false
+    ]
+    when not studio_wal_transaction_valid(transaction) { yield ["ERR", "invalid WAL transaction"] }
+    yield ["OK", transaction]
+}
+
+export craft studio_wal_ack_durable(transaction) {
+    when not studio_wal_transaction_valid(transaction) or transaction[11] != "pending" {
+        yield ["ERR", "WAL row is not awaiting durable acknowledgement"]
+    }
+    # This is a host acknowledgement transition, not a disk write performed by Reaper.
+    yield ["OK", [
+        transaction[0], transaction[1], transaction[2], transaction[3], transaction[4],
+        transaction[5], transaction[6], transaction[7], transaction[8], transaction[9],
+        transaction[10], "durable", false, false
+    ]]
+}
+
+export craft studio_wal_publishable(transaction) {
+    when not studio_wal_transaction_valid(transaction) { yield false }
+    yield transaction[11] == "durable"
+}
+
+export craft studio_wal_ack_index_published(transaction) {
+    when not studio_wal_publishable(transaction) { yield ["ERR", "durable WAL acknowledgement is required before index publication"] }
+    yield ["OK", [
+        transaction[0], transaction[1], transaction[2], transaction[3], transaction[4],
+        transaction[5], transaction[6], transaction[7], transaction[8], transaction[9],
+        transaction[10], transaction[11], true, transaction[13]
+    ]]
+}
+
+export craft studio_wal_ack_network_published(transaction) {
+    when not studio_wal_publishable(transaction) { yield ["ERR", "durable WAL acknowledgement is required before network publication"] }
+    yield ["OK", [
+        transaction[0], transaction[1], transaction[2], transaction[3], transaction[4],
+        transaction[5], transaction[6], transaction[7], transaction[8], transaction[9],
+        transaction[10], transaction[11], transaction[12], true
+    ]]
+}
+
+export craft studio_wal_journal_valid(journal) {
+    when kind(journal) != "list" { yield false }
+    vary previous_lsn := 0
+    each transaction in journal {
+        when not studio_wal_transaction_valid(transaction) { yield false }
+        when transaction[1] <= previous_lsn { yield false }
+        change previous_lsn := transaction[1]
+    }
+    yield true
+}
+
+export craft studio_universal_rollback_plan(journal, target_lsn) {
+    when not studio_wal_journal_valid(journal) { yield ["ERR", "invalid WAL journal"] }
+    when not studio_ad_number_between(target_lsn, 1, 9007199254740991) { yield ["ERR", "invalid target LSN"] }
+    vary target := nothing
+    each transaction in journal {
+        when transaction[1] == target_lsn { change target := transaction }
+    }
+    when target == nothing { yield ["ERR", "transaction not found"] }
+    when target[11] != "durable" { yield ["ERR", "transaction is not durable"] }
+    each transaction in journal {
+        when transaction[4] == target[4] and transaction[1] > target[1] {
+            yield ["ERR", "a newer transaction touches the same key; rollback must be rebased"]
+        }
+    }
+    yield ["OK", [
+        "reaper.studio.universal-rollback-preview.v1",
+        target[1], target[3], target[4], target[8], target[9],
+        "preview_only", "host_executor_and_new_wal_record_required"
+    ]]
+}
