@@ -402,3 +402,46 @@ def apply_native_backdrop(root: tk.Misc) -> bool:
         return result == 0
     except (AttributeError, OSError, tk.TclError, TypeError, ValueError):
         return False
+
+MORA_SYNTAX_PALETTES: dict[str, dict[str, str]] = {
+    "dark": {
+        "declaration":"#79B8FF", "control":"#FF8A80", "import":"#E8C477",
+        "reserved":"#B88B78", "type":"#8ED7E8", "function":"#E6AE78",
+        "builtin":"#FFD36E", "string":"#A9C981", "escape":"#D9A5ED",
+        "number":"#F4BD73", "constant":"#84DCC6", "operator":"#E18A9A",
+        "pipeline":"#73BCE0", "punctuation":"#B5BEC7", "comment":"#A4ADB5",
+        "identifier":"#F2F2F2", "property":"#B5D0BC", "parameter":"#D9C29B",
+        "invalid":"#FF7777",
+    },
+    "light": {
+        "declaration":"#155D9B", "control":"#9A3449", "import":"#795A17",
+        "reserved":"#76564B", "type":"#126477", "function":"#894A1B",
+        "builtin":"#75520C", "string":"#496C2B", "escape":"#744F8C",
+        "number":"#875015", "constant":"#17695B", "operator":"#923B58",
+        "pipeline":"#1D5D89", "punctuation":"#52606A", "comment":"#596A73",
+        "identifier":"#17212B", "property":"#385D50", "parameter":"#684C39",
+        "invalid":"#B42332",
+    },
+    "high_contrast": {
+        "declaration":"#75D2FF", "control":"#FF9999", "import":"#FFE28A",
+        "reserved":"#FFC29A", "type":"#A8F0FF", "function":"#FFD6A5",
+        "builtin":"#FFEBAA", "string":"#D3F18B", "escape":"#F1B5FF",
+        "number":"#FFD27A", "constant":"#91FFC0", "operator":"#FFB3B3",
+        "pipeline":"#8BD9FF", "punctuation":"#E0E0E0", "comment":"#C5C5C5",
+        "identifier":"#FFFFFF", "property":"#B9F0D5", "parameter":"#FFE0B8",
+        "invalid":"#FFFFFF",
+    },
+}
+
+
+def syntax_palette_for(mode: str = "dark") -> dict[str, str]:
+    """Return the MORA semantic syntax spectrum without changing theme settings."""
+    selected = str(mode or "dark").casefold()
+    if selected in {"light", "dawn", "sunset"}:
+        key = "light"
+    elif selected in {"high-contrast", "high_contrast", "contrast"}:
+        key = "high_contrast"
+    else:
+        key = "dark"
+    return dict(MORA_SYNTAX_PALETTES[key])
+
