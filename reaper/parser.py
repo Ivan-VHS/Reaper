@@ -10,15 +10,9 @@ from .lexer import Token, tokenize
 from .source import SourceSpan
 from .source_profile import localize_parse_message, span_for_token
 
-# Keep recursive descent below Python's recursion ceiling while matching the
-# reference C parser's 256-level expression limit. Block nesting is stricter
-# because each level also owns a statement-list frame.
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 128
-
 
 def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
-    """Cover a collection of token/source spans without losing UTF-8 coordinates."""
+    """Return the smallest source span covering the supplied token spans."""
     valid = [span for span in spans if span is not None]
     if not valid:
         return None
@@ -69,6 +63,10 @@ class Node:
         self.span = _cover_spans(start_span, end_span)
 
 
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 128
+
+
 _PRECEDENCE = {
     "::": 1, "->": 1,
     "OR": 2,
@@ -97,6 +95,7 @@ class Parser:
         self.current = 0
         self._expression_depth = 0
         self._block_depth = 0
+        self.loop_depth = 0
 
     def parse(self) -> Node:
         statements = self._parse_statements("EOF")
@@ -284,10 +283,357 @@ class Parser:
                 return ("variant", name, tuple(items))
             return ("bind", name)
         if self._match("["):
+            items = []
+            self._skip_newlines()
+            if not self._check("]"):
+                while True:
+                    items.append(self._pattern())
+                    self._skip_newlines()
+                    if not self._match(","):
+                        break
+                    self._skip_newlines()
+            self._consume("]", "expected ']' after list pattern")
+            return ("list", tuple(items))
+        if self._match("{"):
+            items = []
+            self._skip_newlines()
+            if not self._check("}"):
+                while True:
+                    key_token = self._advance()
+                    if key_token.kind not in {"IDENT", "STRING"}:
+                        raise self._error(key_token, "map pattern keys must be names or text literals")
+                    self._consume(":", "expected ':' after map pattern key")
+                    items.append((key_token.value, self._pattern()))
+                    self._skip_newlines()
+                    if not self._match(","):
+                        break
+                    self._skip_newlines()
+            self._consume("}", "expected '}' after map pattern")
+            return ("map", tuple(items))
+        raise self._error(self._peek(), "expected a literal, binding, list, map or variant pattern")
+
+    def _function_declaration(self, token: Token) -> Node:
+        name = self._consume("IDENT", "expected a function name after 'craft'")
+
+        type_parameters: list[str] = []
+        trait_bounds: dict[str, tuple[str, ...]] = {}
+        if self._match("<"):
+            while True:
+                parameter = self._consume("IDENT", "expected a generic type parameter")
+                if parameter.value in type_parameters:
+                    raise self._error(parameter, f"duplicate generic type parameter '{parameter.value}'")
+                type_parameters.append(parameter.value)
+                bounds: list[str] = []
+                if self._match(":"):
+                    bounds.append(self._consume("IDENT", "expected a trait bound").value)
+                    while self._match("+"):
+                        bounds.append(self._consume("IDENT", "expected a trait bound after '+'").value)
+                trait_bounds[parameter.value] = tuple(bounds)
+                if not self._match(","):
+                    break
+            self._consume(">", "expected '>' after generic type parameters")
+
+        self._consume("(", "expected '(' after function name")
+
+        params: list[str] = []
+        parameter_types: list[str | None] = []
+        self._skip_newlines()
+
+        if not self._check(")"):
+            while True:
+                parameter = self._consume("IDENT", "expected a parameter name")
+                if parameter.value in params:
+                    raise self._error(parameter, f"duplicate parameter '{parameter.value}'")
+                params.append(parameter.value)
+                parameter_types.append(self._type_expression() if self._match(":") else None)
+                self._skip_newlines()
+
+                if not self._match(","):
+                    break
+
+                self._skip_newlines()
+
+        self._consume(")", "expected ')' after parameters")
+
+        return_type = self._type_expression() if self._match("->") else None
+        effects: tuple[str, ...] | None = None
+        if self._check("IDENT") and self._peek().value == "effects":
+            self._advance()
+            self._consume("(", "expected '(' after effects")
+            declared_effects: list[str] = []
+            self._skip_newlines()
+            if not self._check(")"):
+                while True:
+                    effect = self._consume("IDENT", "expected an effect name")
+                    if effect.value in declared_effects:
+                        raise self._error(effect, f"duplicate effect '{effect.value}'")
+                    declared_effects.append(effect.value)
+                    self._skip_newlines()
+                    if not self._match(","):
+                        break
+                    self._skip_newlines()
+            self._consume(")", "expected ')' after effects")
+            effects = tuple(declared_effects)
+
+        previous_loop_depth = self.loop_depth
+        self.loop_depth = 0
+        try:
+            body = self._block()
+        finally:
+            self.loop_depth = previous_loop_depth
+        metadata = {
+            "type_parameters": tuple(type_parameters),
+            "trait_bounds": trait_bounds,
+            "parameter_types": tuple(parameter_types),
+            "return_type": return_type,
+            "effects": effects,
+        }
+        return Node("function", token, value=(name.value, params), children=[body], metadata=metadata)
+
+    def _type_expression(self) -> str:
+        borrowed = self._match("&")
+        mutable_borrow = False
+        if borrowed and self._check("IDENT") and self._peek().value == "mut":
+            self._advance()
+            mutable_borrow = True
+
+        name = self._consume("IDENT", "expected a type name")
+        type_name = name.value
+        arguments: list[str] = []
+        if self._match("<"):
+            self._skip_newlines()
+            if self._check(">"):
+                raise self._error(self._peek(), "generic type arguments cannot be empty")
+            while True:
+                arguments.append(self._type_expression())
+                self._skip_newlines()
+                if not self._match(",", ";"):
+                    break
+                self._skip_newlines()
+            self._consume(">", "expected '>' after generic type arguments")
+
+        if arguments:
+            type_name = f"{type_name}<{', '.join(arguments)}>"
+        if borrowed:
+            type_name = ("&mut " if mutable_borrow else "&") + type_name
+        return type_name
+
+    def _when(self, token: Token) -> Node:
+        condition = self._expression()
+        then_branch = self._block()
+
+        newline_position = self.current
+        self._skip_newlines()
+        else_branch = None
+
+        if self._match("OTHERWISE"):
+            else_branch = self._block()
+        else:
+            self.current = newline_position
+
+        branches = [condition, then_branch]
+        if else_branch is not None:
+            branches.append(else_branch)
+
+        return Node("when", token, children=branches)
+
+    def _each(self, token: Token) -> Node:
+        name = self._consume("IDENT", "expected an iteration variable after 'each'")
+        self._consume("IN", "expected 'in' after iteration variable")
+
+        iterable = self._expression()
+        self.loop_depth += 1
+        try:
+            body = self._block()
+        finally:
+            self.loop_depth -= 1
+        return Node("each", token, value=name.value, children=[iterable, body])
+
+    def _attempt(self, token: Token) -> Node:
+        body = self._block()
+        boundary = self.current
+        recover_name: str | None = None
+        recover: Node | None = None
+        final_block: Node | None = None
+
+        self._skip_newlines()
+        if self._match("RECOVER"):
+            recover_name = self._consume(
+                "IDENT", "expected an error binding after 'recover'"
+            ).value
+            recover = self._block()
+            boundary = self.current
+        else:
+            self.current = boundary
+
+        self._skip_newlines()
+        if self._match("FINALLY"):
+            final_block = self._block()
+        else:
+            self.current = boundary
+
+        if recover is None and final_block is None:
+            raise self._error(
+                self._peek(), "an attempt block needs a 'recover' or 'finally' clause"
+            )
+
+        children = [body]
+        if recover is not None:
+            children.append(recover)
+        if final_block is not None:
+            children.append(final_block)
+        return Node(
+            "attempt",
+            token,
+            value=(recover_name, recover is not None, final_block is not None),
+            children=children,
+        )
+
+    def _block(self) -> Node:
+        if self._block_depth >= MAX_BLOCK_DEPTH:
+            raise self._error(
+                self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded"
+            )
+        self._block_depth += 1
+        try:
+            opening = self._consume("{", "expected '{' to start a block")
+            statements = self._parse_statements("}")
+            closing = self._consume("}", "expected '}' after block")
+            return Node(
+                "block",
+                closing,
+                children=statements,
+                end_token=closing,
+                start_token=opening,
+            )
+        finally:
+            self._block_depth -= 1
+
+    def _expression(self, minimum: int = 1) -> Node:
+        if self._expression_depth >= MAX_EXPRESSION_DEPTH:
+            raise self._error(
+                self._peek(), f"expression nesting limit ({MAX_EXPRESSION_DEPTH}) exceeded"
+            )
+        self._expression_depth += 1
+        try:
+            return self._expression_inner(minimum)
+        finally:
+            self._expression_depth -= 1
+
+    def _expression_inner(self, minimum: int = 1) -> Node:
+        left = self._prefix()
+
+        while True:
+            # Newlines may separate flow stages, but remain statement
+            # boundaries when they are not followed by a pipe operator.
+            if self._check("NEWLINE"):
+                newline_position = self.current
+                self._skip_newlines()
+                if not self._check("::") and not self._check("->"):
+                    self.current = newline_position
+                    break
+            if self._match("("):
+                left = self._call(left, self._previous())
+                continue
+
+            if self._match("["):
+                token = self._previous()
+                index = self._expression()
+                closing = self._consume("]", "expected ']' after index")
+                left = Node(
+                    "index", token, children=[left, index],
+                    end_token=closing,
+                )
+                continue
+
+            if self._check("CATALOG_OPERATOR"):
+                raise self._error(
+                    self._peek(),
+                    "catalogue operator is reserved; executable semantics are not registered",
+                )
+
+            operator = self._peek().kind
+            if operator == "->" and not self.flow_arrows:
+                raise self._error(self._peek(), "flow arrow requires the 'flow-first' syntax profile")
+            precedence = _PRECEDENCE.get(operator, 0)
+
+            if precedence < minimum:
+                break
+
+            token = self._advance()
+            self._skip_newlines()
+            next_minimum = precedence if operator in {"**", "??"} else precedence + 1
+            right = self._expression(next_minimum)
+            left = Node(
+                "binary", token, value=operator, children=[left, right],
+                end_token=right.end_token or right.token,
+            )
+        left.end_token = self._previous()
+        return left
+
+    def _call(self, callee: Node, token: Token) -> Node:
+        arguments: list[Node] = []
+        self._skip_newlines()
+
+        if not self._check(")"):
+            while True:
+                arguments.append(self._expression())
+                self._skip_newlines()
+                if not self._match(",", ";"):
+                    break
+
+                self._skip_newlines()
+        closing = self._consume(")", "expected ')' after arguments")
+        return Node(
+            "call", token, children=[callee, *arguments],
+            start_token=callee.token,
+            end_token=closing,
+        )
+
+    def _prefix(self) -> Node:
+        if self._check("CATALOG_OPERATOR"):
+            raise self._error(
+                self._peek(),
+                "catalogue operator is reserved; executable semantics are not registered",
+            )
+
+        if self._match("NUMBER"):
+            token = self._previous()
+            value = float(token.value) if "." in token.value else int(token.value)
+            return Node("literal", token, value=value)
+
+        if self._match("STRING"):
+            token = self._previous()
+            return Node("literal", token, value=token.value)
+
+        if self._match("TRUE", "FALSE", "NOT", "-", "("):
+            token = self._previous()
+
+            if token.kind == "(":
+                expression = self._expression()
+                closing = self._consume(")", "expected ')' after expression")
+                expression.start_token = token
+                expression.end_token = closing
+                expression.span = _cover_spans(token.span, closing.span)
+                return expression
+
+            if token.kind in {"TRUE", "FALSE"}:
+                return Node("literal", token, value=token.kind == "TRUE")
+
+            return Node("unary", token, value=token.kind, children=[self._expression(9)])
+
+        if self._match("NOTHING"):
+            token = self._previous()
+            return Node("literal", token, value=None)
+
+        if self._match("IDENT"):
+            token = self._previous()
+            return Node("name", token, value=token.value)
+
+        if self._match("["):
             token = self._previous()
             items: list[Node] = []
             self._skip_newlines()
-
             if not self._check("]"):
                 while True:
                     items.append(self._expression())
@@ -295,7 +641,6 @@ class Parser:
                     if not self._match(","):
                         break
                     self._skip_newlines()
-
             closing = self._consume("]", "expected ']' after list")
             return Node("list", token, children=items, end_token=closing)
 
@@ -303,7 +648,6 @@ class Parser:
             token = self._previous()
             entries: list[Node] = []
             self._skip_newlines()
-
             if not self._check("}"):
                 while True:
                     key = self._expression()
@@ -314,9 +658,9 @@ class Parser:
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-
             closing = self._consume("}", "expected '}' after dictionary")
             return Node("map", token, children=entries, end_token=closing)
+
         raise self._error(self._peek(), "expected an expression")
 
     def _statement_end(self) -> None:
