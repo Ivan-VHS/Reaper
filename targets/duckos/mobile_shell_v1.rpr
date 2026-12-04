@@ -84,8 +84,10 @@ export craft mobile_app_transition(app, next_state, reason) {
 
 export craft mobile_surface_valid(profile, app, surface) {
     when not mobile_profile_valid(profile) or not mobile_app_valid(app) { yield false }
-    when app[3] != "foreground" or surface[2] != app[2] { yield false }
-    yield ui["ui_surface_valid"](surface, profile[9])
+    when app[3] != "foreground" { yield false }
+    when not ui["ui_surface_valid"](surface, profile[9]) { yield false }
+    when surface[2] != app[2] { yield false }
+    yield true
 }
 
 export craft mobile_touch_route(app, event) {
