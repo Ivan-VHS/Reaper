@@ -64,7 +64,7 @@ Implemented operations:
 - create and open projects with a strict reaper.project.json manifest;
 - read project-relative UTF-8 documents within a configurable byte limit;
 - atomically save documents with a same-directory temporary file and SHA-256 optimistic conflict check;
-- delegate Reaper source checking to the existing parser and conservative type checker;
+- delegate Reaper source checking to the existing parser and conservative type checker, including the current unsaved editor buffer;
 - optionally delegate restricted reference-runtime execution only when the backend was constructed with allow_execution=True **and** the call passes confirmed=True.
 
 Project IDs are constrained lowercase identifiers. Document paths must be normalized relative POSIX paths; absolute paths, drive paths, parent traversal, NUL bytes, symlink components and non-regular files are rejected. Manifest JSON rejects duplicate keys, non-finite numbers, unknown fields and unsupported schemas. The default document limit is 2 MiB. Project creation is explicit and does not overwrite an existing project.
@@ -92,7 +92,7 @@ The adapter does not follow project/document symlinks and does not accept caller
 | DABI64 authenticated IPC / native host provider | Not bound |
 | Cloud, LAN, remote collaboration or web API | Not in scope |
 
-The UI must not turn an unbound capability into an enabled action or display synthetic success. Build, test, debugger, target, hardware and desktop session features require their own executable service contracts, adapters and acceptance evidence before their maturity changes.
+The managed-project editor runs source checks off the UI thread and rejects results whose source digest no longer matches the active buffer. The UI must not turn an unbound capability into an enabled action or display synthetic success. Build, test, debugger, target, hardware and desktop session features require their own executable service contracts, adapters and acceptance evidence before their maturity changes.
 
 ## Verification
 
