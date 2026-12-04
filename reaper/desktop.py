@@ -1025,10 +1025,32 @@ class ReaperStudio(tk.Tk):
             self._append_output("CHECK FAILED: invalid backend response")
             self.status.set("Проверка проекта завершилась ошибкой")
             return
+
+        requested_digest = payload.get("source_sha256")
+        returned_digest = response.get("document_sha256")
+        try:
+            current_source = self._source().encode("utf-8")
+        except UnicodeEncodeError:
+            current_source = b""
+        current_digest = hashlib.sha256(current_source).hexdigest()
+        if (
+            not isinstance(requested_digest, str)
+            or not isinstance(returned_digest, str)
+            or not hmac.compare_digest(requested_digest, returned_digest)
+            or not hmac.compare_digest(current_digest, requested_digest)
+        ):
+            self.status.set("Результат проверки устарел · исходник изменился")
+            return
+
         if status_code != 200:
             error = response.get("error", {})
             if not isinstance(error, dict):
                 error = {}
+            nested_result = response.get("result", {})
+            if not error and isinstance(nested_result, dict):
+                nested_error = nested_result.get("error", {})
+                if isinstance(nested_error, dict):
+                    error = nested_error
             self.type_view.delete(*self.type_view.get_children())
             self._append_output(
                 f"CHECK FAILED [{error.get('code', 'source_error')}]: "
@@ -1036,16 +1058,6 @@ class ReaperStudio(tk.Tk):
             )
             self.status.set("Проверка проекта не пройдена")
             self.output_tabs.select(0)
-            return
-
-        expected_digest = response.get("document_sha256")
-        try:
-            current_source = self._source().encode("utf-8")
-        except UnicodeEncodeError:
-            current_source = b""
-        current_digest = hashlib.sha256(current_source).hexdigest()
-        if not isinstance(expected_digest, str) or not hmac.compare_digest(current_digest, expected_digest):
-            self.status.set("Результат проверки устарел · исходник изменился")
             return
 
         checked = response.get("result", {})
