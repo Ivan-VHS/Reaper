@@ -20,5 +20,7 @@
     "job-lifecycle",
     "audit-evidence",
     "ecosystem-coordination"
-  ]
+  ],
+  "theme_file": "mora/theme.json",
+  "design_system_version": 3
 }
