@@ -46,6 +46,9 @@ class MoraDesignSystemTests(unittest.TestCase):
             for shade in ("50", "100", "200", "300", "400", "500", "600", "700", "800", "900"):
                 color = palette[shade]
                 self.assertRegex(color, r"^#[0-9A-Fa-f]{6}$")
+            self.assertRegex(palette["light_text"], r"^#[0-9A-Fa-f]{6}$")
+            self.assertGreaterEqual(contrast(palette["light_text"], "#F2F5F7"), 4.5)
+            self.assertGreaterEqual(contrast(palette["400"], "#101010"), 4.5)
         self.assertIn("windows_xp", self.tokens["heritage"])
         self.assertIn("blue title chrome", self.tokens["heritage"]["windows_xp"]["visual_cues"])
 
