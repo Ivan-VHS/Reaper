@@ -27,7 +27,8 @@ The modules are:
 - focus ownership and monotonic event sequencing;
 - surface metadata and explicit memory-budget validation;
 - user-consent scope, identity and expiry decisions;
-- portable policy code and its tree-walk/VM conformance fixtures.
+- portable policy code and its tree-walk/VM conformance fixtures;
+- responsive presentation decisions shared through the MORA Light / MORA Dark visual identity.
 
 ### DuckOS native platform owns
 
@@ -50,6 +51,10 @@ A positive Reaper policy result is not an authorization token. The native provid
 - Input events require a strictly increasing sequence number and an explicit target.
 - Portal decisions require an exact caller, target and scope match, explicit allow decision, non-revoked grant and unexpired logical deadline.
 - No function reads ambient time, device state, files, the network or process-global input.
+
+## MORA presentation policy
+
+The MORA module computes a deterministic responsive layout descriptor from platform kind, logical viewport, density, theme, motion preference and accessibility scale. It selects compact/medium/wide desktop layouts, compact/medium/expanded mobile layouts, column count and navigation presentation. It also validates safe-area insets. The result is a layout decision only; no pixels are drawn and no GPU surface is allocated by Reaper.
 
 ## Desktop policy
 
