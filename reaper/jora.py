@@ -22,6 +22,7 @@ from .jora_frameworks import (
     FRAMEWORK_CATALOG_SCHEMA,
     FRAMEWORK_SET_SCHEMA,
     list_frameworks,
+    list_legacy_inventories,
     resolve_frameworks,
 )
 from .jora_neural_apps import (
@@ -1375,6 +1376,7 @@ def build_application(request: dict[str, Any], output: str | Path) -> dict[str, 
             "catalog_schema": FRAMEWORK_CATALOG_SCHEMA,
             "available": list_frameworks(),
             "selected": application["frameworks"],
+            "legacy_compatibility": list_legacy_inventories(),
         }
         _write_text(
             staging,
@@ -1508,6 +1510,7 @@ def main(argv: list[str] | None = None) -> int:
                 "components": list_components(),
                 "framework_schema": FRAMEWORK_CATALOG_SCHEMA,
                 "frameworks": list_frameworks(),
+                "legacy_framework_inventories": list_legacy_inventories(),
                 "neural_applications_schema": NEURAL_APPLICATIONS_SCHEMA,
                 "neural_applications": list_neural_applications(),
                 "neural_backend_modules": list_neural_backend_modules(),
