@@ -127,9 +127,21 @@
       "id": "content_foundry",
       "title": "Content Foundry",
       "category": "creative-tools",
-      "description": "Offline-first typography, SVG, procedural PNG, PCM WAV, video recipes, local text/data generation and local toolchain routing.",
-      "input": "task: catalog|toolchain|route|font|svg|raster|audio|video|text|neural",
-      "scope": "bounded-local-generation-and-read-only-tool-discovery"
+      "description": "Unified creative workspace for deterministic assets and modality-aware local neural provider discovery across text, image, speech/audio, video, code and multimodal tasks.",
+      "input": "task: catalog|toolchain|route|font|svg|raster|audio|video|text|neural; neural capability: text|image|audio|video|code|multimodal",
+      "scope": "bounded-local-generation-and-read-only-tool-discovery",
+      "jora": {
+        "component_id": "content.foundry",
+        "framework_ids": [
+          "jora.framework.kapsul.v1",
+          "jora.framework.estromo.v1",
+          "jora.framework.pzero.v1",
+          "jora.framework.odin-odin.v1",
+          "jora.framework.hwgx.v1",
+          "jora.framework.zozo.v1"
+        ],
+        "integration_status": "partial_provider_discovery_and_invocation_plan_only"
+      }
     },
     {
       "id": "application_forge",
