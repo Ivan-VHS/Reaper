@@ -37,6 +37,14 @@ class JoraFinalFrameworkTests(unittest.TestCase):
             "neural.text.generation", "neural.image.generation", "neural.video.generation",
         ])
 
+    def test_kontexa_and_content_foundry_map_to_the_right_families(self):
+        kontexa = resolve_frameworks(["kontexa.workspace"])
+        self.assertIn("odin-odin", [row["slug"] for row in kontexa])
+        self.assertNotIn("hwgx", [row["slug"] for row in kontexa])
+        foundry = resolve_frameworks(["content.foundry"])
+        self.assertIn("odin-odin", [row["slug"] for row in foundry])
+        self.assertIn("hwgx", [row["slug"] for row in foundry])
+
     def test_media_apps_add_hwgx_without_claiming_neural_runtime(self):
         rows = resolve_frameworks(["audio.editor"])
         slugs = [row["slug"] for row in rows]
