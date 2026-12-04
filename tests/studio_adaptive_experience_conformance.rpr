@@ -1,0 +1,191 @@
+# Reaper-native conformance fixtures for Studio Adaptive Experience v1.
+
+assert(studio_adaptive_contract_valid(), "all 25 adaptive experience contracts must be registered")
+assert(size(studio_adaptive_feature_catalog()) == 25, "feature catalog must contain 25 contracts")
+
+# 01 Ephemeral UI: completing a task destroys its controls.
+make transient_controls := [
+    ["trim.amount", "slider", "Trim amount", 12],
+    ["trim.apply", "button", "Apply trim", false]
+]
+make transient_surface := studio_ephemeral_surface_create("request:trim-01", "asset:clip-01", transient_controls, 30000)
+assert(transient_surface[0] == "OK", "valid ephemeral surface rejected")
+assert(studio_ephemeral_surface_valid(transient_surface[1]), "ephemeral surface failed validation")
+make finished_surface := studio_ephemeral_surface_finish(transient_surface[1], "trim_applied")
+assert(finished_surface[0] == "OK" and finished_surface[1][5] == "destroyed", "ephemeral surface was not destroyed")
+assert(size(finished_surface[1][3]) == 0, "ephemeral controls must not survive completion")
+
+# 02 Context dissolution: project only relevant tools around the selected media asset.
+make context_tools := studio_context_surface_create("asset:video-01", "project:release-01", ["trim", "crop", "color_grade"])
+assert(context_tools[0] == "OK" and studio_context_surface_valid(context_tools[1]), "contextual tool surface rejected")
+assert(context_tools[1][4] == "transient", "context tools must remain transient")
+
+# 03 Intent negotiation: preview, edit, then explicitly accept.
+make release_steps := [
+    ["step.backup", "create_backup", "workspace:release", "workspace_is_open", "rollback:backup", true],
+    ["step.tests", "run_tests", "workspace:release", "backup_exists", "rollback:none", true]
+]
+make release_plan := studio_intent_plan_preview("Prepare workspace for release", release_steps)
+assert(release_plan[0] == "OK", "intent preview rejected")
+make edited_plan := studio_intent_plan_edit(release_plan[1], release_steps)
+assert(edited_plan[0] == "OK" and edited_plan[1][4] == 2, "intent preview could not be edited")
+make accepted_plan := studio_intent_plan_accept(edited_plan[1], ["step.backup", "step.tests"])
+assert(accepted_plan[0] == "OK" and accepted_plan[1][3] == "accepted_for_host", "explicit plan approval failed")
+assert(studio_intent_plan_accept(edited_plan[1], ["step.backup"])[0] == "ERR", "approval-required release step was accepted without approval")
+
+# 04 Optical glass parameters are bounded.
+make glass_profile := studio_optical_glass_profile(0.35, 1.25, 0.4, "pressed", 2)
+assert(glass_profile[0] == "OK" and studio_optical_glass_valid(glass_profile[1]), "valid glass profile rejected")
+assert(studio_optical_glass_profile(1.5, 1.2, 0.4, "idle", 1)[0] == "ERR", "out-of-range opacity accepted")
+
+# 05 Entropy decay changes prominence, not availability; pinning overrides decay.
+make decayed := studio_entropy_weight(120, 0, false)
+make pinned := studio_entropy_weight(120, 0, true)
+assert(decayed[0] == "OK" and decayed[1][2] == "tucked_but_available", "unused controls must recede but remain available")
+assert(pinned[1][1] == 1 and pinned[1][3], "pinned controls must retain full prominence")
+
+# 06 Semantic gravity uses repeatable tag affinity.
+make affinity := studio_semantic_gravity(["reaper", "release"], ["release", "studio", "reaper"])
+assert(affinity[0] == "OK" and affinity[1][0] == 2 and affinity[1][1] > 0, "semantic affinity was not computed")
+assert(studio_semantic_gravity(["reaper", "reaper"], ["reaper"])[0] == "ERR", "duplicate semantic tags must be rejected")
+
+# 07 Temporal layers preserve ordering and support non-destructive selection.
+make temporal_layers := [
+    ["reaper.studio.temporal-layer.v1", "snapshot:01", 100, "hash:before", ["window:editor"], 0],
+    ["reaper.studio.temporal-layer.v1", "snapshot:02", 200, "hash:after", ["window:editor", "terminal:build"], 1]
+]
+assert(studio_temporal_stack_valid(temporal_layers), "ordered temporal layers rejected")
+assert(studio_temporal_select(temporal_layers, "snapshot:01")[0] == "OK", "temporal layer selection failed")
+assert(not studio_temporal_stack_valid([temporal_layers[1], temporal_layers[0]]), "out-of-order temporal history accepted")
+
+# 08 Ambient anchors are plans; native placement is not fabricated.
+make anchor_plan := studio_ambient_anchor_plan("window:player", "anchor:speaker-left", "speaker", "")
+assert(anchor_plan[0] == "OK" and anchor_plan[1][5] == "host_required", "ambient anchor must require a host adapter")
+
+# 09 Elastic collision response is deterministic.
+make rebound := studio_collision_rebound(10, -10, 1)
+assert(rebound[0] == "OK" and rebound[1][0] == -10 and rebound[1][1] == 10, "collision rebound calculation failed")
+
+# 10 Lighting adapts only from explicit sensor evidence.
+assert(studio_light_adaptation(0, 6500, "unavailable")[0] == "HOST_REQUIRED", "missing light telemetry must not be invented")
+make light_profile := studio_light_adaptation(20, 4200, "measured")
+assert(light_profile[0] == "OK" and light_profile[1][3] == "high", "low-light contrast policy failed")
+
+# 11 Agent cursor is visible and takeover pauses the agent.
+make ghost_cursor := studio_agent_cursor_create("task:organize", "action:move-01", 40, 320, 180, "undo:move-01")
+assert(ghost_cursor[0] == "OK" and studio_agent_cursor_valid(ghost_cursor[1]), "agent ghost cursor rejected")
+make takeover := studio_agent_takeover(ghost_cursor[1])
+assert(takeover[0] == "OK" and takeover[1][7] == "paused", "human takeover did not pause the agent")
+assert(studio_agent_inverse_trail_valid([["entry:1", "action:move-01", "applied", "undo:move-01"]]), "agent inverse trail rejected")
+
+# 12 Visual and semantic layers must refer to the same known nodes.
+make dual_projection := studio_dual_projection_create(
+    [["studio.root", "", "root", "shell", "Reaper Studio"], ["studio.editor", "studio.root", "editor", "section_primary", "Source editor"]],
+    [["studio.root", "studio.editor", "contains"]],
+    "revision:studio-01"
+)
+assert(dual_projection[0] == "OK" and studio_dual_projection_valid(dual_projection[1]), "dual projection failed")
+
+# 13 Clipboard suggestions never move raw content or auto-copy secrets.
+make clipboard_hint := studio_clipboard_suggestion("candidate:terminal-path", "window:terminal", "window:editor", 0.9, "internal")
+assert(clipboard_hint[0] == "OK" and clipboard_hint[1][6] == "suggested_not_copied", "safe clipboard suggestion rejected")
+assert(studio_clipboard_suggestion("candidate:credential", "window:terminal", "window:editor", 0.99, "secret")[1][6] == "suppressed", "secret clipboard candidate was exposed")
+
+# 14 Reactive pipelines are topologically ordered; cycles fail closed.
+make workflow_nodes := [["downloads", "folder"], ["convert", "converter"], ["message", "messenger"]]
+make workflow_edges := [["downloads", "convert"], ["convert", "message"]]
+make workflow_order := studio_pipeline_order(workflow_nodes, workflow_edges)
+assert(workflow_order[0] == "OK" and workflow_order[1][0] == "downloads" and workflow_order[1][2] == "message", "valid pipeline order failed")
+assert(studio_pipeline_order(workflow_nodes, [["downloads", "convert"], ["convert", "message"], ["message", "downloads"]])[0] == "ERR", "cyclic workflow accepted")
+
+# 15 Process capsules preserve real process state and can compact.
+make process_capsule := ["reaper.studio.state-capsule.v1", "capsule:build-01", "build", 55, "running", 9000, "expanded"]
+make compact_capsule := studio_state_capsule_compact(process_capsule)
+assert(compact_capsule[0] == "OK" and compact_capsule[1][6] == "pill", "state capsule did not compact")
+
+# 16 + 17 Gaze requires stable dwell and explicit pinch; a glance is rejected.
+assert(studio_anti_midas_dwell(100, 0.95, true)[0] == "REJECT", "brief glance was not rejected")
+assert(studio_gaze_pinch_gate("control:save", 800, 0.9, false, false)[0] == "PENDING", "gaze alone must not activate")
+assert(studio_gaze_pinch_gate("control:save", 800, 0.9, false, true)[0] == "OK", "deliberate gaze-pinch confirmation failed")
+
+# 18 Cross-device handoff requires explicit consent and content identity.
+make handoff_hash := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make handoff := studio_device_handoff_plan("session:01", "tablet:01", "desktop:01", handoff_hash, true, 1)
+assert(handoff[0] == "OK" and studio_device_handoff_valid(handoff[1]), "consented device handoff rejected")
+assert(studio_device_handoff_plan("session:01", "tablet:01", "desktop:01", handoff_hash, false, 1)[0] == "ERR", "handoff without consent accepted")
+
+# 19 Contextual whisper resolves object and recipient but waits for user confirmation.
+make whisper_plan := studio_contextual_whisper_plan("Make this darker and send it to him", "asset:selected-image", "contact:resolved-01", 0.92)
+assert(whisper_plan[0] == "OK" and whisper_plan[1][5] == "awaiting_user_confirmation", "contextual whisper bypassed confirmation")
+assert(studio_contextual_whisper_plan("Send it", "", "contact:unknown", 0.99)[0] == "ERR", "ambiguous pronouns accepted")
+
+# 20 Cognitive calm is transient and wearable input is explicitly consented.
+make calm := studio_cognitive_calm_profile(90, 100, 20, true)
+assert(calm[0] == "OK" and calm[1][2] == "quiet" and calm[1][3], "high-load quiet policy failed")
+make no_wearable := studio_cognitive_calm_profile(0, 0, 100, false)
+assert(no_wearable[0] == "OK" and no_wearable[1][1] == 0, "unconsented wearable metric influenced the result")
+
+# 21 Accessibility settings override decorative motion and parallax.
+make perceptual := studio_perceptual_profile(true, true, true, 7)
+assert(perceptual[0] == "OK" and perceptual[1][1] == 0 and perceptual[1][4] == 0, "vestibular accessibility was not applied")
+assert(studio_perceptual_profile(false, false, false, 3)[0] == "ERR", "insufficient contrast accepted")
+
+# 22 Privacy aura discloses flows only while the hold action is active.
+make flows := [["camera", "local-preview", "video thumbnail", 2048, "active"]]
+make hidden_aura := studio_privacy_aura("window:preview", false, flows)
+make visible_aura := studio_privacy_aura("window:preview", true, flows)
+assert(hidden_aura[0] == "OK" and size(hidden_aura[1][3]) == 0, "privacy aura should remain hidden without hold")
+assert(visible_aura[0] == "OK" and size(visible_aura[1][3]) == 1, "privacy aura did not reveal active flow")
+
+# 23 Whole-workspace snapshots must be complete before restore can be previewed.
+make workspace_hash := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make entity_hash := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+make semantic_snapshot := [
+    "reaper.studio.semantic-snapshot.v1", "snapshot:workspace-01", 1700000000,
+    "workspace:release", [["window", "window:editor", entity_hash, "session:01"], ["terminal", "terminal:build", entity_hash, "session:01"]],
+    "complete", workspace_hash
+]
+assert(studio_semantic_snapshot_valid(semantic_snapshot), "complete workspace snapshot rejected")
+assert(studio_semantic_restore_preview(semantic_snapshot)[0] == "OK", "whole-workspace restore preview failed")
+assert(studio_semantic_restore_preview([
+    semantic_snapshot[0], semantic_snapshot[1], semantic_snapshot[2], semantic_snapshot[3],
+    semantic_snapshot[4], "partial", semantic_snapshot[6]
+])[0] == "ERR", "partial snapshot accepted for whole-workspace restore")
+
+# 24 Eco rendering budgets respond to battery and thermal pressure.
+make eco := studio_eco_render_profile(5, "hot", 60, 30, 1000)
+assert(eco[0] == "OK" and eco[1][1] == "minimal" and eco[1][3] == 1 and eco[1][4] == 0, "critical eco budget was not applied")
+
+# 25 Universal rollback: durable WAL append precedes index/network publication.
+make wal_pending_result := studio_wal_prepare(
+    1, 1, "session:01", "file:config", "SET",
+    "state:before", "state:after", "SET", "state:before", "filesystem.write"
+)
+assert(wal_pending_result[0] == "OK", "valid WAL transaction could not be prepared")
+assert(studio_wal_prepare(1.5, 1, "session:01", "file:fractional", "SET", "state:a", "state:b", "SET", "state:a", "filesystem.write")[0] == "ERR", "fractional LSN accepted")
+make wal_pending := wal_pending_result[1]
+assert(not studio_wal_publishable(wal_pending), "uncommitted WAL entry became publishable")
+assert(studio_wal_ack_index_published(wal_pending)[0] == "ERR", "index publication occurred before durable WAL")
+assert(studio_wal_ack_network_published(wal_pending)[0] == "ERR", "network publication occurred before durable WAL")
+make wal_durable_result := studio_wal_ack_durable(wal_pending)
+assert(wal_durable_result[0] == "OK" and studio_wal_publishable(wal_durable_result[1]), "durable WAL acknowledgement failed")
+make wal_index_result := studio_wal_ack_index_published(wal_durable_result[1])
+make wal_published_result := studio_wal_ack_network_published(wal_index_result[1])
+assert(wal_published_result[0] == "OK", "post-durability publication acknowledgements failed")
+make wal_journal := [wal_published_result[1]]
+assert(studio_wal_journal_valid(wal_journal), "valid WAL journal rejected")
+make rollback_plan := studio_universal_rollback_plan(wal_journal, 1)
+assert(rollback_plan[0] == "OK" and rollback_plan[1][6] == "preview_only", "universal rollback preview failed")
+assert(studio_universal_rollback_plan([wal_pending], 1)[0] == "ERR", "non-durable WAL entry accepted for rollback")
+
+make wal_second_pending := studio_wal_prepare(
+    2, 2, "session:01", "file:config", "SET",
+    "state:after", "state:later", "SET", "state:after", "filesystem.write"
+)
+make wal_second_durable := studio_wal_ack_durable(wal_second_pending[1])
+make wal_journal_with_newer := [wal_published_result[1], wal_second_durable[1]]
+assert(studio_wal_journal_valid(wal_journal_with_newer), "monotonic multi-entry WAL rejected")
+assert(not studio_wal_journal_valid([wal_published_result[1], [wal_second_durable[1][0], wal_second_durable[1][1], 1, wal_second_durable[1][3], wal_second_durable[1][4], wal_second_durable[1][5], wal_second_durable[1][6], wal_second_durable[1][7], wal_second_durable[1][8], wal_second_durable[1][9], wal_second_durable[1][10], wal_second_durable[1][11], false, false]]), "non-monotonic Lamport timestamp accepted")
+assert(studio_universal_rollback_plan(wal_journal_with_newer, 1)[0] == "ERR", "stale rollback bypassed newer mutation")
+
+emit "REAPER_STUDIO_ADAPTIVE_EXPERIENCE_V1_OK"

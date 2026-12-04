@@ -2,9 +2,9 @@
 
 **Schema:** reaper.studio-experience.v1  
 **Evolution schema:** reaper.studio-evolution.v1  
-**Executable source:** frameworks/studio_experience.rpr and frameworks/studio_evolution.rpr  
+**Executable source:** frameworks/studio_experience.rpr, frameworks/studio_evolution.rpr, frameworks/studio_view_model.rpr and frameworks/studio_adaptive_experience.rpr  
 **Runnable application:** applications/studio_experience  
-**Maturity:** executable Reaper reference contracts; native presentation and desktop host integration remain pending
+**Maturity:** executable Reaper reference contracts; native presentation and desktop host integration remain pending. The 25 adaptive interaction contracts are specified in [Studio Adaptive Experience v1](STUDIO_ADAPTIVE_EXPERIENCE_V1.md).
 
 ## Purpose
 
@@ -109,6 +109,10 @@ The main API is exposed by three Reaper framework modules:
 - studio_proposal_create(...), studio_proposal_valid(proposal), studio_proposal_advance(...)
 - studio_evolution_transition(...)
 - studio_promotion_gate(...), studio_learning_record_valid(record)
+- studio_adaptive_feature_catalog(), studio_adaptive_contract_valid()
+- ephemeral surfaces, contextual tool projections, editable intent plans, semantic gravity and temporal layers
+- agent takeover trails, privacy aura, cross-device handoff preflight, cognitive/accessibility profiles and eco render budgets
+- WAL durability gates and universal rollback preview
 
 Run the application and its deterministic checks from the repository root:
 
