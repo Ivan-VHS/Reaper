@@ -395,3 +395,165 @@ class Store:
                 raise ValueError("unknown transition")
         return self.get(sticker_id)
 
+   def _would_cycle(self, db: sqlite3.Connection, source_id: str, target_id: str) -> bool:
+        # A depends_on edge source -> target means source waits for target.
+        # A cycle makes the release condition impossible, so reject it.
+        graph: dict[str, list[str]] = {}
+        for row in db.execute("SELECT source_id,target_id FROM links WHERE relation='depends_on'"):
+            graph.setdefault(row["source_id"], []).append(row["target_id"])
+        stack = [target_id]
+        visited: set[str] = set()
+        while stack:
+            node = stack.pop()
+            if node == source_id:
+                return True
+            if node not in visited:
+                visited.add(node)
+                stack.extend(graph.get(node, []))
+        return False
+
+    def add_link(self, source_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        target_id = payload.get("target_id")
+        relation = payload.get("relation", "related")
+        if not isinstance(target_id, str) or relation not in RELATIONS or source_id == target_id:
+            raise ValueError("valid target_id and relation are required")
+        with self.session() as db:
+            for sticker_id in (source_id, target_id):
+                if not db.execute("SELECT 1 FROM stickers WHERE id=?", (sticker_id,)).fetchone():
+                    raise KeyError("sticker not found")
+            if relation == "depends_on" and self._would_cycle(db, source_id, target_id):
+                raise ConflictError("dependency would create a cycle")
+            db.execute("INSERT OR IGNORE INTO links(source_id,target_id,relation,created_at) VALUES(?,?,?,?)", (source_id, target_id, relation, iso_now()))
+            if relation == "depends_on" and not self._dependencies_complete(db, source_id):
+                db.execute("UPDATE stickers SET state='waiting',updated_at=?,revision=revision+1 WHERE id=? AND state='active'", (iso_now(), source_id))
+            self._event(db, source_id, "linked", {"target_id": target_id, "relation": relation})
+        return self.get(source_id)
+
+    def events(self, sticker_id: str) -> list[dict[str, Any]]:
+        with self.session() as db:
+            if not db.execute("SELECT 1 FROM stickers WHERE id=?", (sticker_id,)).fetchone():
+                raise KeyError("sticker not found")
+            rows = db.execute("SELECT id,event_type,details_json,created_at FROM events WHERE sticker_id=? ORDER BY id DESC LIMIT 100", (sticker_id,)).fetchall()
+            return [{"id": r["id"], "type": r["event_type"], "details": json.loads(r["details_json"]), "created_at": r["created_at"]} for r in rows]
+
+    def dispatch_due(self) -> int:
+        now = iso_now()
+        with self.session() as db:
+            rows = db.execute(
+                """SELECT s.id,s.title,s.body,s.due_at FROM stickers s
+                   WHERE s.state IN ('active','waiting') AND s.due_at IS NOT NULL AND s.due_at<=?
+                     AND (s.snooze_until IS NULL OR s.snooze_until<=?)""",
+                (now, now),
+            ).fetchall()
+            inserted = 0
+            for row in rows:
+                if not self._dependencies_complete(db, row["id"]):
+                    continue
+                cursor = db.execute(
+                    "INSERT OR IGNORE INTO notifications(sticker_id,due_at,title,body,created_at) VALUES(?,?,?,?,?)",
+                    (row["id"], row["due_at"], row["title"], row["body"][:220], now),
+                )
+                inserted += cursor.rowcount
+            return inserted
+
+    def notifications(self, after: int = 0) -> list[dict[str, Any]]:
+        self.dispatch_due()
+        with self.session() as db:
+            rows = db.execute("SELECT id,sticker_id,due_at,title,body,created_at FROM notifications WHERE id>? ORDER BY id LIMIT 50", (max(0, after),)).fetchall()
+            return [dict(row) for row in rows]
+
+    def summary(self) -> dict[str, int]:
+        with self.session() as db:
+            row = db.execute(
+                "SELECT SUM(state='active') active,SUM(state='waiting') waiting,SUM(state='completed') completed,SUM(state='archived') archived FROM stickers"
+            ).fetchone()
+            due = db.execute("SELECT COUNT(*) FROM stickers WHERE state='active' AND due_at IS NOT NULL AND due_at<=?", (iso_now(),)).fetchone()[0]
+            return {key: int(row[key] or 0) for key in ("active", "waiting", "completed", "archived")} | {"due": int(due)}
+
+    def seed_demo(self) -> None:
+        with self.session() as db:
+            exists = db.execute("SELECT COUNT(*) FROM stickers").fetchone()[0]
+        if exists:
+            return
+        now = utc_now()
+        self.create({
+            "title": "Превратить мысль в маршрут",
+            "body": "MEMENTO не хранит заметку в плоском списке — она меняет состояние, когда меняется контекст. Следующий шаг: связать карточку с проектом.",
+            "kind": "note", "color": "mint", "priority": 3, "tags": ["идея", "система"], "pinned": True,
+        })
+        self.create({
+            "title": "Проверить первую гипотезу",
+            "body": "Короткая задача с точкой возврата. Закрой цикл — и история останется внутри стикера.",
+            "kind": "task", "color": "sun", "priority": 2, "tags": ["фокус", "сегодня"],
+            "due_at": (now + timedelta(hours=2)).isoformat().replace("+00:00", "Z"),
+        })
+        self.create({
+            "title": "Ждём внешний сигнал",
+            "body": "Карточка не исчезает и не теряется. Она ждёт, пока зависимость будет завершена.",
+            "kind": "event", "color": "lilac", "priority": 1, "tags": ["ожидание", "связи"], "state": "waiting",
+            "due_at": (now + timedelta(days=1)).isoformat().replace("+00:00", "Z"),
+        })
+        self.create({
+            "title": "Вернуться к вопросу",
+            "body": "Вопрос не обязан становиться задачей прямо сейчас. Задай ему дату следующего осмысленного возвращения.",
+            "kind": "question", "color": "coral", "priority": 1, "tags": ["рефлексия"],
+            "due_at": (now + timedelta(days=2)).isoformat().replace("+00:00", "Z"),
+        })
+
+
+class MementoHandler(BaseHTTPRequestHandler):
+    server_version = "MEMENTO/1.0"
+    store: Store
+    access_token: str | None
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        sys.stderr.write("MEMENTO · " + (fmt % args) + "\n")
+
+    def _authorized(self) -> bool:
+        token = self.access_token
+        if not token:
+            return True
+        supplied = self.headers.get("Authorization", "")
+        return hmac.compare_digest(supplied, "Bearer " + token)
+
+    def _send(self, status: int, body: bytes, content_type: str, *, extra: dict[str, str] | None = None) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store" if content_type == "application/json; charset=utf-8" else "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+        if extra:
+            for name, value in extra.items():
+                self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, status: int, value: Any) -> None:
+        body = json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        self._send(status, body, 'application/json; charset=utf-8')
+
+    def _read_json(self) -> dict[str, Any]:
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError as exc:
+            raise ValueError('invalid content length') from exc
+        if length < 0 or length > MAX_BODY_BYTES:
+            raise ValueError('request body is too large')
+        raw = self.rfile.read(length)
+        try:
+            value = json.loads(raw.decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError('request body must be valid UTF-8 JSON') from exc
+        if not isinstance(value, dict):
+            raise ValueError('JSON request must be an object')
+        return value
+
+    def _api_guard(self) -> bool:
+        if self._authorized():
+            return True
+        self._json(401, {'error': 'access_code_required', 'message': 'Введите код доступа устройства.'})
+        return False
+
