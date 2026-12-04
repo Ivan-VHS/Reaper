@@ -7,6 +7,10 @@ on:
       - ".ecosystem/**"
       - "ecosystem/**"
       - "schemas/ivan-vhs.ecosystem-manifest.v1.schema.json"
+      - "schemas/mora.theme.v1.schema.json"
+      - "mora/**"
+      - "scripts/mora/**"
+      - "tests/mora/**"
       - "docs/ECOSYSTEM_CROSS_REPO_V1.md"
       - "scripts/ecosystem/**"
       - "tests/ecosystem/**"
@@ -18,6 +22,10 @@ on:
       - ".ecosystem/**"
       - "ecosystem/**"
       - "schemas/ivan-vhs.ecosystem-manifest.v1.schema.json"
+      - "schemas/mora.theme.v1.schema.json"
+      - "mora/**"
+      - "scripts/mora/**"
+      - "tests/mora/**"
       - "scripts/ecosystem/**"
       - "tests/ecosystem/**"
       - "frameworks/rforge/saas_*.rpr"
@@ -48,11 +56,20 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest discover -s tests/ecosystem -p 'test_*.py' -v
+      - name: Run MORA design-system contract tests
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests/mora -p 'test_*.py' -v
       - name: Validate the ecosystem JSON Schema
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check jsonschema==4.23.0
           python -c "import json; from pathlib import Path; from jsonschema import Draft202012Validator; schema=json.loads(Path('schemas/ivan-vhs.ecosystem-manifest.v1.schema.json').read_text()); manifest=json.loads(Path('ecosystem/manifest.v1.json').read_text()); Draft202012Validator.check_schema(schema); Draft202012Validator(schema).validate(manifest); print('Ivan-VHS ecosystem manifest schema: valid')"
+      - name: Validate the MORA v3 theme JSON Schema and Reaper palette
+        run: |
+          set -euo pipefail
+          python -c "import json; from pathlib import Path; from jsonschema import Draft202012Validator; schema=json.loads(Path('schemas/mora.theme.v1.schema.json').read_text()); theme=json.loads(Path('mora/theme.json').read_text()); Draft202012Validator.check_schema(schema); Draft202012Validator(schema).validate(theme); print('Reaper MORA v3 JSON Schema: valid')"
+          python scripts/mora/validate_theme.py --theme mora/theme.json
       - name: Validate the Reaper control-plane descriptor and manifest
         run: |
           set -euo pipefail
@@ -100,6 +117,10 @@ jobs:
             --manifest ecosystem/manifest.v1.json \
             --component-id "${{ matrix.id }}" \
             --component-root "components/${{ matrix.id }}"
+      - name: Validate component MORA v3 design tokens
+        run: |
+          set -euo pipefail
+          python scripts/mora/validate_theme.py --theme "components/${{ matrix.id }}/${{ matrix.theme_file }}"
       - name: Execute component policy regression suite on the pinned Reaper runtime
         working-directory: components/${{ matrix.id }}
         env:
