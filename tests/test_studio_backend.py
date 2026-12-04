@@ -374,6 +374,22 @@ class StudioBackendExecutionTests(unittest.TestCase):
             backend.run_document("demo", "src/main.rpr", engine="shell", confirmed=True)
         self.assertEqual(invalid.exception.code, "invalid_engine")
 
+    def test_restricted_execution_rejects_maza_links(self) -> None:
+        backend = StudioBackend(self.workspace, allow_execution=True)
+        backend.create_project("demo", "Studio Demo")
+        source = 'maza "src/library.rpr" as library\\nsay("blocked")\\n'
+        original = backend.read_document("demo", "src/main.rpr")
+        backend.save_document(
+            "demo",
+            "src/main.rpr",
+            source,
+            expected_sha256=original.sha256,
+            revision=original.revision,
+        )
+        status, response = backend.run_document("demo", "src/main.rpr", confirmed=True)
+        self.assertEqual(status, 422)
+        self.assertEqual(response["result"]["error"]["code"], "restricted_effect")
+
     def test_capability_report_does_not_claim_missing_native_services(self) -> None:
         backend = StudioBackend(self.workspace)
         report = {item["id"]: item["status"] for item in backend.capability_report()}
