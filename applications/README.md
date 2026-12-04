@@ -1,6 +1,6 @@
-# Six Reaper application foundations for DAK
+# Seven Reaper application foundations for DAK
 
-This directory contains six independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications.
+This directory contains seven independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications.
 
 | Product | Responsibility |
 |---|---|
@@ -10,6 +10,7 @@ This directory contains six independent Reaper-language application foundations.
 | PePe | File and digital-asset organization |
 | Hyper-kinetic Charge | Read-only telemetry and safe performance recommendations |
 | Judo | Permission review and security-posture reporting |
+| CHRONO-SYNAPSE | Local, consent-gated interaction/motion metadata resonance |
 
 ## Layout and ownership
 

@@ -175,3 +175,23 @@ jobs:
         run: |
           python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
           grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
+
+      - name: Validate CHRONO-SYNAPSE policy sources
+        run: |
+          set -euo pipefail
+          python -m reaper --check applications/chrono_synapse/domain.rpr
+          python -m reaper --check applications/chrono_synapse/main.rpr
+          python -m reaper --check applications/chrono_synapse/checks.rpr
+      - name: Execute CHRONO-SYNAPSE policy on reference runtime and VM
+        run: |
+          set -euo pipefail
+          python -m reaper applications/chrono_synapse/checks.rpr | tee chrono-reference.txt
+          python -m reaper --engine vm applications/chrono_synapse/checks.rpr | tee chrono-vm.txt
+          for result in chrono-reference.txt chrono-vm.txt; do
+            grep -qx "PASS chrono.local_consent" "$result"
+            grep -qx "PASS chrono.default_off" "$result"
+            grep -qx "PASS chrono.no_global_hooks" "$result"
+            grep -qx "PASS chrono.no_content" "$result"
+            grep -qx "PASS chrono.peer_replay_gate" "$result"
+            grep -qx "PASS chrono.audio_rt_allocation_gate" "$result"
+          done
