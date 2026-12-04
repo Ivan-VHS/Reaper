@@ -41,6 +41,16 @@ The authoritative ecosystem language contract is [VHS Language Fabric](https://g
 - A language catalogue entry, syntax parser, installed compiler or successful metadata validation does not by itself establish executable support.
 - Preserve public interfaces, ABI, file formats, numeric semantics, resource bounds, provenance and existing evidence. Any migration must be incremental and independently verifiable.
 
+## Operating-system repository ownership
+
+Reaper is the programming language and its toolchain repository. It is not the owner or implementation repository for DAK or any other operating system.
+
+- The OS project owns its kernel, boot protocol, drivers, devices, system services, filesystem, networking, security policy, desktop/mobile shell, OS-specific examples, tests, target/service manifests and release/image tooling, regardless of whether those files use Reaper syntax.
+- DAK is the canonical owner of DAK/DuckOS OS behavior and source. DAK-specific `.rpr` files belong in the DAK repository and are compiled, checked or executed using the DAK-pinned Reaper toolchain.
+- Reaper may own reusable language/compiler mechanisms and generic target-lowering implementation. A DAK-specific ABI definition, service catalogue, boot contract or OS policy remains DAK-owned; Reaper consumes it only through an explicit versioned interface.
+- Do not add DAK-specific kernel, service, desktop/mobile or OS policy source to this repository. Do not use a language source extension or compiler backend as a reason to move OS ownership into Reaper.
+- A language/compiler feature required by an OS project belongs here only when it is a reusable capability of the language/toolchain. Keep the feature request, OS acceptance fixtures, native provider and OS documentation in the owning OS repository.
+
 ## NEXT-10 Development Forecast (mandatory)
 
 For every non-trivial coding, architecture, debugging, migration, research-tooling or release task, follow [NEXT-10 Development Forecast](NEXT10_DEVELOPMENT_FORECAST.md). Before writing, forecast ten evidence-backed, project-specific next stages; execute only ready work; refresh the rolling horizon after discoveries and milestones. Track dependencies, acceptance gates, confidence, risks and Known/Inferred/Unknown. Never present predictions as completed work or fabricate verification. Preserve this repository's existing domain, language, architecture and safety rules.
