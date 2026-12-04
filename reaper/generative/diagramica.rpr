@@ -1,0 +1,285 @@
+# Diagramica — graph, diagram, chart, timeline and visual-layout engines.
+# Contract: reaper.visual.diagramica.v1
+# All geometry is bounded and deterministically serializable.
+
+export craft diagramica_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft diagramica_array_replace(values, target, replacement) {
+    vary result := []
+    vary index := 0
+    each value in values {
+        when index == target {
+            change result := push(result, replacement)
+        } otherwise {
+            change result := push(result, value)
+        }
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft diagramica_graph_validate(nodes, edges) {
+    when kind(nodes) != "list" or size(nodes) < 1 or size(nodes) > 64 or kind(edges) != "list" or size(edges) > 512 {
+        yield ["ERR", "DIA-0001", "graph bounds are 1..64 nodes and at most 512 edges"]
+    }
+    each node in nodes {
+        when kind(node) != "text" or size(trim(node)) == 0 or size(node) > 64 {
+            yield ["ERR", "DIA-0002", "node identifiers must be non-empty text up to 64 characters"]
+        }
+    }
+    when size(unique(nodes)) != size(nodes) {
+        yield ["ERR", "DIA-0003", "node identifiers must be unique"]
+    }
+    vary seen := []
+    each edge in edges {
+        when kind(edge) != "list" or size(edge) != 2 {
+            yield ["ERR", "DIA-0004", "edge must be [source_index, target_index]"]
+        }
+        when not diagramica_integer(edge[0], 0, size(nodes) - 1) or not diagramica_integer(edge[1], 0, size(nodes) - 1) or edge[0] == edge[1] {
+            yield ["ERR", "DIA-0005", "edge indices are invalid or self-referential"]
+        }
+        make edge_key := text(edge[0]) ++ ":" ++ text(edge[1])
+        when contains(seen, edge_key) {
+            yield ["ERR", "DIA-0006", "duplicate graph edge"]
+        }
+        change seen := push(seen, edge_key)
+    }
+    yield ["OK", ["reaper.diagramica.graph.v1", nodes, edges]]
+}
+
+export craft diagramica_topological_order(nodes, edges) {
+    make checked := diagramica_graph_validate(nodes, edges)
+    when checked[0] != "OK" { yield checked }
+    vary indegree := []
+    vary done := []
+    vary index := 0
+    loop while index < size(nodes) {
+        change indegree := push(indegree, 0)
+        change done := push(done, false)
+        change index := index + 1
+    }
+    each edge in edges {
+        change indegree := diagramica_array_replace(indegree, edge[1], indegree[edge[1]] + 1)
+    }
+    vary ordered := []
+    vary visited := 0
+    loop while visited < size(nodes) {
+        vary selected := -1
+        vary candidate := 0
+        loop while candidate < size(nodes) {
+            when not done[candidate] and indegree[candidate] == 0 and selected == -1 {
+                change selected := candidate
+            }
+            change candidate := candidate + 1
+        }
+        when selected == -1 {
+            yield ["ERR", "DIA-0007", "synchronous graph contains a cycle"]
+        }
+        change done := diagramica_array_replace(done, selected, true)
+        change ordered := push(ordered, nodes[selected])
+        each edge in edges {
+            when edge[0] == selected {
+                change indegree := diagramica_array_replace(indegree, edge[1], indegree[edge[1]] - 1)
+            }
+        }
+        change visited := visited + 1
+    }
+    yield ["OK", ordered]
+}
+
+export craft diagramica_graph_svg(nodes, edges, width, height) {
+    make order := diagramica_topological_order(nodes, edges)
+    when order[0] != "OK" { yield order }
+    when not diagramica_integer(width, 160, 4096) or not diagramica_integer(height, 120, 4096) {
+        yield ["ERR", "DIA-0008", "graph canvas must be 160..4096 by 120..4096"]
+    }
+    make count := size(nodes)
+    make step_x := (width - 80) // count
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(width) ++ " " ++ text(height) ++ "\"><g fill=\"none\" stroke=\"#64748b\" stroke-width=\"2\">"
+    each edge in edges {
+        make x1 := 40 + edge[0] * step_x + step_x // 2
+        make x2 := 40 + edge[1] * step_x + step_x // 2
+        make y1 := height // 2
+        make y2 := height // 2
+        change svg := svg ++ "<path d=\"M" ++ text(x1) ++ " " ++ text(y1) ++ "L" ++ text(x2) ++ " " ++ text(y2) ++ "\"/>"
+    }
+    change svg := svg ++ "</g><g fill=\"#f5f5f5\" stroke=\"#3157d5\" stroke-width=\"2\">"
+    vary index := 0
+    each node in nodes {
+        make x := 40 + index * step_x + step_x // 2
+        change svg := svg ++ "<rect x=\"" ++ text(x - 32) ++ "\" y=\"" ++ text(height // 2 - 18) ++ "\" width=\"64\" height=\"36\" rx=\"6\"/>"
+        change index := index + 1
+    }
+    change svg := svg ++ "</g></svg>"
+    yield ["OK", svg]
+}
+
+export craft diagramica_chart_svg(values, width, height, color) {
+    when kind(values) != "list" or size(values) < 2 or size(values) > 128 or not diagramica_integer(width, 160, 4096) or not diagramica_integer(height, 120, 4096) or not contains(["#000000", "#202020", "#3157d5", "#d54231", "#16865b", "#8b5cf6"], color) {
+        yield ["ERR", "DIA-0009", "chart inputs or canvas dimensions are invalid"]
+    }
+    each value in values {
+        when not diagramica_integer(value, -1000000, 1000000) {
+            yield ["ERR", "DIA-0010", "chart values must be bounded integers"]
+        }
+    }
+    vary min_value := values[0]
+    vary max_value := values[0]
+    each value in values {
+        when value < min_value { change min_value := value }
+        when value > max_value { change max_value := value }
+    }
+    make span := max_value - min_value
+    when span == 0 { change span := 1 }
+    make plot_width := width - 32
+    make plot_height := height - 32
+    vary points := ""
+    vary index := 0
+    each value in values {
+        make x := 16 + index * plot_width // (size(values) - 1)
+        make y := 16 + (max_value - value) * plot_height // span
+        when index > 0 { change points := points ++ " " }
+        change points := points ++ text(x) ++ "," ++ text(y)
+        change index := index + 1
+    }
+    yield ["OK", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(width) ++ " " ++ text(height) ++ "\"><polyline points=\"" ++ points ++ "\" fill=\"none\" stroke=\"" ++ color ++ "\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"]
+}
+
+export craft diagramica_timeline_validate(events, duration) {
+    when kind(events) != "list" or size(events) > 256 or not diagramica_integer(duration, 1, 86400000) {
+        yield ["ERR", "DIA-0011", "timeline must contain at most 256 events and a bounded duration"]
+    }
+    vary ids := []
+    each event in events {
+        when kind(event) != "list" or size(event) != 4 or kind(event[0]) != "text" or size(event[0]) == 0 or not diagramica_integer(event[1], 0, duration) or not diagramica_integer(event[2], 1, duration) or not diagramica_integer(event[3], 0, 63) {
+            yield ["ERR", "DIA-0012", "event must be [id, start, duration, track] within timeline bounds"]
+        }
+        when event[1] + event[2] > duration {
+            yield ["ERR", "DIA-0013", "event extends beyond timeline duration"]
+        }
+        when contains(ids, event[0]) {
+            yield ["ERR", "DIA-0014", "timeline event identifiers must be unique"]
+        }
+        change ids := push(ids, event[0])
+    }
+    yield ["OK", ["reaper.diagramica.timeline.v1", duration, events, size(events)]]
+}
+
+export craft diagramica_layout_grid(canvas_width, columns, gutter, margin) {
+    when not diagramica_integer(canvas_width, 160, 16384) or not diagramica_integer(columns, 1, 64) or not diagramica_integer(gutter, 0, 256) or not diagramica_integer(margin, 0, 1024) {
+        yield ["ERR", "DIA-0015", "layout grid parameters are outside bounds"]
+    }
+    make usable := canvas_width - 2 * margin - (columns - 1) * gutter
+    when usable < columns {
+        yield ["ERR", "DIA-0016", "margins and gutters leave no usable column width"]
+    }
+    yield ["OK", ["reaper.diagramica.grid.v1", canvas_width, columns, gutter, margin, usable // columns, usable % columns]]
+}
+
+export craft diagramica_palette_tokens(colors, text_color) {
+    when kind(colors) != "list" or size(colors) < 2 or size(colors) > 10 or not contains(["#000000", "#202020", "#ffffff", "#f5f5f5"], text_color) {
+        yield ["ERR", "DIA-0017", "palette requires 2..10 colors and a supported text color"]
+    }
+    each color in colors {
+        when not contains(["#000000", "#ffffff", "#202020", "#f5f5f5", "#3157d5", "#d54231", "#16865b", "#e6b84b", "#8b5cf6", "#64748b"], color) {
+            yield ["ERR", "DIA-0018", "palette contains an unsupported color"]
+        }
+    }
+    when size(unique(colors)) != size(colors) {
+        yield ["ERR", "DIA-0019", "palette colors must be unique"]
+    }
+    yield ["OK", ["reaper.diagramica.palette.v1", text_color, colors, "contrast_ratio_requires_external_wcag_audit"]]
+}
+
+export craft diagramica_snowflake_svg(size, branches, color) {
+    when not diagramica_integer(size, 64, 2048) or not diagramica_integer(branches, 1, 8) or not contains(["#000000", "#ffffff", "#202020", "#3157d5", "#d54231", "#16865b", "#8b5cf6"], color) {
+        yield ["ERR", "DIA-0020", "snowflake dimensions or branch count are invalid"]
+    }
+    make center := size // 2
+    make radius := size * 2 // 5
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(size) ++ " " ++ text(size) ++ "\"><g stroke=\"" ++ color ++ "\" stroke-width=\"3\" stroke-linecap=\"round\">"
+    vary index := 0
+    loop while index < 6 {
+        change svg := svg ++ "<g transform=\"rotate(" ++ text(index * 60) ++ " " ++ text(center) ++ " " ++ text(center) ++ ")\"><path d=\"M" ++ text(center) ++ " " ++ text(center) ++ "V" ++ text(center - radius) ++ "\"/>"
+        vary branch := 1
+        loop while branch <= branches {
+            make y := center - radius * branch // (branches + 1)
+            make offset := (radius - (center - y)) // 3
+            change svg := svg ++ "<path d=\"M" ++ text(center) ++ " " ++ text(y) ++ "l-" ++ text(offset) ++ " " ++ text(offset) ++ "m" ++ text(offset) ++ " -" ++ text(offset) ++ "l" ++ text(offset) ++ " " ++ text(offset) ++ "\"/>"
+            change branch := branch + 1
+        }
+        change svg := svg ++ "</g>"
+        change index := index + 1
+    }
+    change svg := svg ++ "</g></svg>"
+    yield ["OK", svg]
+}
+
+export craft diagramica_constellation_svg(points, edges, width, height) {
+    when kind(points) != "list" or size(points) < 1 or size(points) > 256 or not diagramica_integer(width, 160, 4096) or not diagramica_integer(height, 120, 4096) {
+        yield ["ERR", "DIA-0021", "constellation point or canvas bounds are invalid"]
+    }
+    each point in points {
+        when kind(point) != "list" or size(point) != 2 or kind(point[0]) != "number" or kind(point[1]) != "number" or point[0] < 0 or point[0] > width or point[1] < 0 or point[1] > height {
+            yield ["ERR", "DIA-0022", "constellation coordinates must be within the canvas"]
+        }
+    }
+    when kind(edges) != "list" or size(edges) > 512 {
+        yield ["ERR", "DIA-0023", "constellation edge count exceeds 512"]
+    }
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(width) ++ " " ++ text(height) ++ "\"><g stroke=\"#64748b\" stroke-width=\"1\" fill=\"none\">"
+    each edge in edges {
+        when kind(edge) != "list" or size(edge) != 2 or not diagramica_integer(edge[0], 0, size(points) - 1) or not diagramica_integer(edge[1], 0, size(points) - 1) or edge[0] == edge[1] {
+            yield ["ERR", "DIA-0024", "constellation edge indices are invalid"]
+        }
+        change svg := svg ++ "<path d=\"M" ++ text(points[edge[0]][0]) ++ " " ++ text(points[edge[0]][1]) ++ "L" ++ text(points[edge[1]][0]) ++ " " ++ text(points[edge[1]][1]) ++ "\"/>"
+    }
+    change svg := svg ++ "</g><g fill=\"#f5f5f5\" stroke=\"#3157d5\">"
+    each point in points {
+        change svg := svg ++ "<circle cx=\"" ++ text(point[0]) ++ "\" cy=\"" ++ text(point[1]) ++ "\" r=\"3\"/>"
+    }
+    change svg := svg ++ "</g></svg>"
+    yield ["OK", svg]
+}
+
+export craft diagramica_mindmap_layout(root_label, branches, width, height) {
+    when kind(root_label) != "text" or size(trim(root_label)) == 0 or size(root_label) > 64 or kind(branches) != "list" or size(branches) > 32 or not diagramica_integer(width, 320, 4096) or not diagramica_integer(height, 200, 4096) {
+        yield ["ERR", "DIA-0025", "mind map labels, branches or canvas are outside bounds"]
+    }
+    each label in branches {
+        when kind(label) != "text" or size(trim(label)) == 0 or size(label) > 64 {
+            yield ["ERR", "DIA-0026", "mind map branch labels must contain 1..64 characters"]
+        }
+    }
+    yield ["OK", ["reaper.diagramica.mindmap.v1", root_label, branches, width, height, "radial-layout-contract"]]
+}
+
+export craft diagramica_visual_password(seed, length) {
+    when not diagramica_integer(seed, 0, 2147483646) or not diagramica_integer(length, 4, 32) {
+        yield ["ERR", "DIA-0027", "visual password seed or length is invalid"]
+    }
+    make alphabet := ["circle", "square", "triangle", "diamond", "cross", "arc", "spiral", "grid"]
+    vary state := seed + 1
+    vary symbols := []
+    vary index := 0
+    loop while index < length {
+        change state := (state * 48271 + 1) % 2147483647
+        change symbols := push(symbols, alphabet[state % size(alphabet)])
+        change index := index + 1
+    }
+    yield ["OK", ["reaper.diagramica.visual-password.v1", symbols, "not-a-cryptographic-authenticator"]]
+}
+
+export craft diagramica_poster_layout(title, subtitle, width, height, columns, gap) {
+    when kind(title) != "text" or size(trim(title)) == 0 or size(title) > 120 or kind(subtitle) != "text" or size(subtitle) > 240 {
+        yield ["ERR", "DIA-0028", "poster text exceeds bounded metadata fields"]
+    }
+    make grid := diagramica_layout_grid(width, columns, gap, gap)
+    when grid[0] != "OK" { yield grid }
+    when not diagramica_integer(height, 240, 8192) {
+        yield ["ERR", "DIA-0029", "poster height must be 240..8192"]
+    }
+    yield ["OK", ["reaper.diagramica.poster.v1", title, subtitle, width, height, grid[1]]]
+}
