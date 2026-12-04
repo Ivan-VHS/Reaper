@@ -153,7 +153,7 @@ _REAPER_IMPLEMENTED_KEYWORDS = frozenset({
     "when", "otherwise", "each", "in", "loop", "while", "continue",
     "true", "false", "nothing", "and", "or", "not", "import", "export", "as",
 })
-_REAPER_DECLARATIONS = frozenset({"make", "vary", "reg", "change", "craft", "scenario"})
+_REAPER_DECLARATIONS = frozenset({"make", "vary", "change", "craft"})
 _REAPER_CONTROL = frozenset({
     "yield", "emit", "when", "otherwise", "each", "in", "loop", "while",
     "continue", "and", "or", "not",
@@ -245,6 +245,31 @@ def _reaper_highlight_spans(
                 role = "function"
             else:
                 role = "identifier"
+
+        if kind == "string":
+            cursor = 0
+            for escape in re.finditer(r"\\\\.", value):
+                if escape.start() > cursor:
+                    spans.append(HighlightSpan(
+                        "string", match.start() + cursor, match.start() + escape.start(), "string"
+                    ))
+                escape_value = escape.group()
+                escape_role = (
+                    "escape" if re.fullmatch(r"\\\\[nrt""\\\\]", escape_value) else "invalid"
+                )
+                spans.append(HighlightSpan(
+                    escape_role, match.start() + escape.start(),
+                    match.start() + escape.end(), escape_role
+                ))
+                cursor = escape.end()
+            if cursor < len(value):
+                spans.append(HighlightSpan(
+                    "string", match.start() + cursor, match.end(), "string"
+                ))
+            if cursor == 0:
+                spans.append(HighlightSpan("string", match.start(), match.end(), "string"))
+            previous_word = ""
+            continue
 
         if role is not None:
             broad_kind = (
