@@ -34,6 +34,15 @@ make duplicate_plan := [
         512, "", "fs.read", false, "idem-inspect-1"
     ]]
 ]
+make target_collision_plan := [
+    file_workbench.FILE_WORKBENCH_SCHEMA,
+    "plan-003", "samples", 1796428800000,
+    [confirmed_rename, [
+        file_workbench.FILE_WORKBENCH_ENTRY_SCHEMA,
+        "op-rename-2", "rename", "samples/snare.wav", "samples/kick-final.wav",
+        8192, "", "fs.write", true, "idem-rename-2"
+    ]]
+]
 
 assert(file_workbench.fw_entry_valid(read_entry), "read-only inspection entry accepted")
 assert(file_workbench.fw_entry_valid(confirmed_rename), "explicitly confirmed rename accepted")
@@ -41,6 +50,7 @@ assert(not file_workbench.fw_entry_valid(unconfirmed_rename), "unconfirmed write
 assert(not file_workbench.fw_entry_valid(traversal), "path traversal rejected")
 assert(file_workbench.fw_plan_valid(valid_plan), "valid read-only plan accepted")
 assert(not file_workbench.fw_plan_valid(duplicate_plan), "duplicate idempotency key rejected")
+assert(not file_workbench.fw_plan_valid(target_collision_plan), "duplicate target and source cycle rejected")
 assert(file_workbench.fw_path_within_scope("samples/kick.wav", "samples"), "child path remains in scope")
 assert(not file_workbench.fw_path_within_scope("samples-old/kick.wav", "samples"), "prefix sibling is outside scope")
 assert(file_workbench.fw_admission("inspect", "fs.read", false, true) == "admit-read-only", "read-only admission uses read capability")
