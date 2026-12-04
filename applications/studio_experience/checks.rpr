@@ -190,9 +190,25 @@ make valid_save_operation := {
     "action": "save",
     "scope": "studio_session",
     "confirmed": false,
-    "expected_revision": 2
+    "expected_revision": 2,
+    "relative_path": "src/main.rpr"
 }
 assert(backend["studio_operation_valid"](valid_save_operation), "editor save operation must match the shell contract")
+make traversal_save_operation := {
+    "schema": "reaper.studio-operation.v1",
+    "operation_id": "save-demo-escape",
+    "page": "editor",
+    "action": "save",
+    "scope": "studio_session",
+    "confirmed": false,
+    "expected_revision": 2,
+    "relative_path": "src/../outside.rpr"
+}
+assert(not backend["studio_operation_valid"](traversal_save_operation), "operation admission must reject path traversal before host dispatch")
+assert(
+    backend["studio_operation_decision"](traversal_save_operation, ["studio.source.edit"]) == "deny-invalid-operation",
+    "unsafe document paths must fail closed at the Reaper policy gate"
+)
 assert(
     backend["studio_operation_decision"](valid_save_operation, ["studio.source.edit"]) == "dispatch-studio-service",
     "granted editor capability must admit the save operation"
@@ -209,7 +225,8 @@ make unconfirmed_build_operation := {
     "action": "compile",
     "scope": "studio_session",
     "confirmed": false,
-    "expected_revision": 2
+    "expected_revision": 2,
+    "relative_path": ""
 }
 assert(
     backend["studio_operation_decision"](unconfirmed_build_operation, ["reaper.compiler.inspect"]) == "deny-confirmation",
@@ -223,7 +240,8 @@ make confirmed_build_operation := {
     "action": "compile",
     "scope": "studio_session",
     "confirmed": true,
-    "expected_revision": 2
+    "expected_revision": 2,
+    "relative_path": ""
 }
 assert(
     backend["studio_operation_decision"](confirmed_build_operation, ["reaper.compiler.inspect"]) == "dispatch-studio-service",
@@ -295,7 +313,8 @@ make unconfirmed_runtime_operation := {
     "action": "run",
     "scope": "studio_session",
     "confirmed": false,
-    "expected_revision": 1
+    "expected_revision": 1,
+    "relative_path": "src/main.rpr"
 }
 assert(
     backend["studio_operation_decision"](unconfirmed_runtime_operation, ["reaper.runtime.execute"]) == "deny-confirmation",
@@ -308,7 +327,8 @@ make runtime_operation_without_capability := {
     "action": "run",
     "scope": "studio_session",
     "confirmed": true,
-    "expected_revision": 1
+    "expected_revision": 1,
+    "relative_path": "src/main.rpr"
 }
 assert(
     backend["studio_operation_decision"](runtime_operation_without_capability, ["studio.source.edit"]) == "deny-capability",
