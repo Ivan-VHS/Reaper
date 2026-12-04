@@ -42,6 +42,9 @@ class DigitalDirective:
     def __post_init__(self) -> None:
         if not isinstance(self.directive_id, str) or not self.directive_id.strip():
             raise EstatePolicyError("directive_id is required")
+        if not all(isinstance(value, frozenset) for value in
+                   (self.permitted_purposes, self.prohibited_purposes, self.allowed_modalities)):
+            raise EstatePolicyError("purpose and modality scopes must be immutable frozensets")
         if self.permitted_purposes - PURPOSES or self.prohibited_purposes - PURPOSES:
             raise EstatePolicyError("directive contains an unsupported purpose")
         if self.allowed_modalities - MODALITIES:
@@ -75,6 +78,8 @@ class PersonaManifest:
         if not all(isinstance(v, str) and v.strip() for v in
                    (self.persona_id, self.estate_id, self.model_source_ref)):
             raise EstatePolicyError("persona identifiers and model source are required")
+        if not isinstance(self.capabilities, frozenset):
+            raise EstatePolicyError("persona capabilities must be an immutable frozenset")
         if self.capabilities - ACTIONS:
             raise EstatePolicyError("persona manifest contains unknown capabilities")
         if (self.continuity_claim != "not_claimed" or self.root_access or
