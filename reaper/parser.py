@@ -417,8 +417,26 @@ class Parser:
             self._block_depth -= 1
 
     def _block_inner(self) -> Node:
-        self._consume("{", "expected '{' to start a block")
-        statements: list[Node] = []
+        opening = self._consume("{", "expected '{' to start a block")
+        statements = self._parse_statements("}")
+        closing = self._consume("}", "expected '}' after block")
+        # Preserve the historical closing-brace token while retaining the
+        # opening brace for precise source-span construction.
+        return Node(
+            "block",
+            closing,
+            children=statements,
+            end_token=closing,
+            start_token=opening,
+        )
+
+    def _attempt(self, token: Token) -> Node:
+        body = self._block()
+        boundary = self.current
+        recover_name: str | None = None
+        recover: Node | None = None
+        final_block: Node | None = None
+
         self._skip_newlines()
         if self._match("RECOVER"):
             recover_name = self._consume(
@@ -446,23 +464,10 @@ class Parser:
         if final_block is not None:
             children.append(final_block)
         return Node(
-            "attempt", token,
+            "attempt",
+            token,
             value=(recover_name, recover is not None, final_block is not None),
             children=children,
-        )
-
-    def _block(self) -> Node:
-        opening = self._consume("{", "expected '{' to start a block")
-        statements = self._parse_statements("}")
-        closing = self._consume("}", "expected '}' after block")
-        # Preserve the historical node.token = closing-brace convention while
-        # retaining the opening brace for complete source-span construction.
-        return Node(
-            "block",
-            closing,
-            children=statements,
-            end_token=closing,
-            start_token=opening,
         )
 
     def _expression(self, minimum: int = 1) -> Node:
