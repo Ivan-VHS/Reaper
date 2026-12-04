@@ -25,8 +25,14 @@ class NativeTypedIRTests(unittest.TestCase):
             NativeIRValue(0, "CONST", NativeType.U8, symbol="7"),
         ), "native-ir-v2.rpr")
         self.assertEqual(serialize_native_ir(module)["version"], 2)
+        legacy_module = NativeIRModule((
+            NativeIRValue(0, "CONST", NativeType.U8, symbol="7"),
+        ), "native-ir-v1.rpr", version=1)
+        with self.assertRaisesRegex(NativeIRVerificationError, "unsupported native IR version"):
+            verify_native_ir(legacy_module)
 
-    def test_runtime_call_table_has_unique_stable_ids_and_c_symbols(self) -> None:        self.assertEqual(len(RUNTIME_CALLS), len(set(RUNTIME_CALLS)))
+    def test_runtime_call_table_has_unique_stable_ids_and_c_symbols(self) -> None:
+        self.assertEqual(len(RUNTIME_CALLS), len(set(RUNTIME_CALLS)))
         self.assertEqual(RUNTIME_CALLS["i64.add"].c_symbol, "rpr_add")
         self.assertEqual(RUNTIME_CALLS["array.release"].argument_ownership, (Ownership.OWNED,))
 
