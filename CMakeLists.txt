@@ -99,6 +99,16 @@ endif()
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Strict, statically typed C17 representations for fixed domain contracts.
+add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
+target_include_directories(reaper_strict_types_v1 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_strict_types_v1 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_strict_types_v1 PRIVATE /W4)
+else()
+    target_compile_options(reaper_strict_types_v1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
@@ -242,6 +252,11 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+ add_executable(reaper-strict-types-v1-tests tests/test_strict_types_v1.c)
+ target_link_libraries(reaper-strict-types-v1-tests PRIVATE reaper_strict_types_v1)
+ reaper_enable_native_test_assertions(reaper-strict-types-v1-tests)
+ add_test(NAME native-strict-domain-types-v1 COMMAND reaper-strict-types-v1-tests)
+
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lexer-tests)
@@ -469,6 +484,8 @@ endif()
  target_link_libraries(reaper-framework-suite-tests PRIVATE reaper_frameworks)
  add_test(NAME native-framework-registry COMMAND reaper-framework-suite-tests)
  find_package(Python3 COMPONENTS Interpreter)
+  add_test(NAME python-seven-scenario-backend-parity COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_backend_parity_seven)
+  set_tests_properties(python-seven-scenario-backend-parity PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  if(Python3_Interpreter_FOUND)
   add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)
   add_test(NAME python-token-catalog COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_token_catalog.py)
@@ -503,6 +520,7 @@ endif()
 install(TARGETS reaper-c reaper-godra reaper-harw RUNTIME DESTINATION bin)
 install(TARGETS reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
+install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
  LIBRARY DESTINATION lib
@@ -511,4 +529,4 @@ install(TARGETS reaper_ffi_shared
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h DESTINATION include/reaper)
