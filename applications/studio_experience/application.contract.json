@@ -2,7 +2,7 @@
   "schema": "reaper.application.foundation.v1",
   "id": "reaper.studio-experience",
   "name": "Reaper Studio Experience",
-  "purpose": "Executable design-system contracts, six product profiles, UI invariants and evidence-governed evolution.",
+  "purpose": "Executable design-system, local Studio backend domain and evidence-governed evolution contracts.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
@@ -23,6 +23,7 @@
     "versioned Studio project, document, operation, session, job-transition and evidence contracts"
   ],
   "pending": [
+    "Native compiler/build, test discovery and unified debugger services",
     "Reaper/Pytyliki native project/document persistence adapter and cross-process coordination",
     "Reaper source-level DABI64 desktop service bindings",
     "trusted native host window, display, input, session and compositor adapters",
