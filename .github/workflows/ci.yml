@@ -96,7 +96,7 @@ jobs:
       - name: Build wheel and verify bundled contract data
         run: |
           python -m pip wheel . --no-deps --wheel-dir dist
-          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'"
+          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl'); assert len(wheel)==1; z=zipfile.ZipFile(wheel[0]); names=set(z.namelist()); chunks=[f'reaper/harvest_bundle/chunk-{i:03d}.b64' for i in range(1,17)]; missing=[name for name in chunks if name not in names]; assert not missing, f'HARVEST wheel data missing: {missing}'; assert 'reaper/mathematical_research.v1.json' in names, 'mathematical research catalog missing from wheel'; assert 'reaper/studio_policy/applications/studio_experience/backend.rpr' in names, 'Studio backend policy missing from wheel'; assert 'reaper/studio_policy/studio/experience_shell.rpr' in names, 'Studio shell policy missing from wheel'"
       - name: Run Semantic Core conformance seed (treewalk, VM, AST/IR goldens, native subset)
         run: python -m unittest tests.test_conformance -v
       - name: Run unit tests
