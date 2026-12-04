@@ -6,6 +6,8 @@ existing runtime debugger's cooperative hook.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import pprint
 import queue
 import re
@@ -74,6 +76,8 @@ class ReaperStudio(tk.Tk):
         self._debug_wait = False
         self._debug_signal = tk.BooleanVar(value=False)
         self._run_queue: queue.Queue[tuple[str, object]] = queue.Queue()
+        self._studio_check_generation = 0
+        self._studio_check_running = False
         self._running = False
         self._node_process: subprocess.Popen[str] | None = None
         self._closing = False
@@ -676,6 +680,8 @@ class ReaperStudio(tk.Tk):
             return
         self.current_file = None
         self._document_snapshot = None
+        self._studio_check_generation += 1
+        self._studio_check_running = False
         self.editor.delete("1.0", "end")
         self._dirty = False
         self._refresh_title()
@@ -702,6 +708,8 @@ class ReaperStudio(tk.Tk):
         return relative.as_posix()
 
     def _load_file(self, path: Path) -> None:
+        self._studio_check_generation += 1
+        self._studio_check_running = False
         snapshot: DocumentSnapshot | None = None
         try:
             managed_path = self._managed_relative_path(path)
@@ -858,6 +866,8 @@ class ReaperStudio(tk.Tk):
         self._studio_backend = backend
         self._studio_project = project
         self._document_snapshot = None
+        self._studio_check_generation += 1
+        self._studio_check_running = False
         self.project_root = project.root if project is not None else selected_root
         self._populate_project_tree()
         label = f"Reaper Studio · {project.name}" if project is not None else f"Проект: {self.project_root}"
@@ -995,43 +1005,141 @@ class ReaperStudio(tk.Tk):
         self.output_tabs.select(0)
         self.status.set("AST построено · read-only inspection")
 
+    def _finish_studio_check(self, payload: dict[str, object] | None) -> None:
+        if payload is None:
+            return
+        generation = payload.get("generation")
+        if generation != self._studio_check_generation:
+            return
+        self._studio_check_running = False
+        source_path = payload.get("path")
+        if self.current_file is None or not isinstance(source_path, str):
+            return
+        if self._managed_relative_path(self.current_file) != source_path:
+            self.status.set("Результат проверки устарел · открыт другой документ")
+            return
+
+        response = payload.get("response")
+        status_code = payload.get("status_code")
+        if not isinstance(response, dict):
+            self._append_output("CHECK FAILED: invalid backend response")
+            self.status.set("Проверка проекта завершилась ошибкой")
+            return
+        if status_code != 200:
+            error = response.get("error", {})
+            if not isinstance(error, dict):
+                error = {}
+            self.type_view.delete(*self.type_view.get_children())
+            self._append_output(
+                f"CHECK FAILED [{error.get('code', 'source_error')}]: "
+                f"{error.get('message', 'language service rejected the source')}"
+            )
+            self.status.set("Проверка проекта не пройдена")
+            self.output_tabs.select(0)
+            return
+
+        expected_digest = response.get("document_sha256")
+        try:
+            current_source = self._source().encode("utf-8")
+        except UnicodeEncodeError:
+            current_source = b""
+        current_digest = hashlib.sha256(current_source).hexdigest()
+        if not isinstance(expected_digest, str) or not hmac.compare_digest(current_digest, expected_digest):
+            self.status.set("Результат проверки устарел · исходник изменился")
+            return
+
+        checked = response.get("result", {})
+        if not isinstance(checked, dict):
+            self._append_output("CHECK FAILED: invalid language-service result")
+            self.status.set("Проверка проекта завершилась ошибкой")
+            return
+        diagnostics = list(checked.get("diagnostics", []))
+        error_count = self._show_type_diagnostics(diagnostics, source_file=self._source_name())
+        self._append_output(
+            f"CHECK: {self._source_name()} — синтаксис обработан; "
+            f"типовых ошибок: {error_count}; диагностик: {len(diagnostics)}"
+        )
+        if error_count or not checked.get("ok", False):
+            self.output_tabs.select(3)
+            self.status.set(f"Проверка типов не пройдена · {error_count} ошибок")
+            return
+        self.output_tabs.select(0)
+        self.status.set("Синтаксис и поддерживаемые типы проверены · Studio Backend")
+
     def check_source(self) -> None:
         if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
             self.check_node_source()
             return
         managed_path = self._managed_relative_path(self.current_file) if self.current_file is not None else None
         if managed_path is not None and self._studio_backend is not None and self._studio_project is not None:
+            if self._studio_check_running:
+                self.status.set("Проверка этого проекта уже выполняется")
+                return
+            source = self._source()
             try:
-                status_code, response = self._studio_backend.check_document(
-                    self._studio_project.project_id,
-                    managed_path,
-                )
-            except StudioBackendError as error:
-                self.type_view.delete(*self.type_view.get_children())
-                self._append_output(f"CHECK FAILED [{error.code}]: {error.message}")
-                self.status.set("Проверка проекта не пройдена")
-                self.output_tabs.select(0)
+                source_bytes = source.encode("utf-8")
+            except UnicodeEncodeError:
+                self.status.set("Проверка отклонена · некорректный UTF-8")
                 return
-            if status_code != 200:
-                detail = response.get("result", {}).get("error", {})
-                self.type_view.delete(*self.type_view.get_children())
-                self._append_output(f"CHECK FAILED: {detail.get('message', 'language service rejected the source')}")
-                self.status.set("Проверка проекта не пройдена")
-                self.output_tabs.select(0)
-                return
-            checked = response.get("result", {})
-            diagnostics = list(checked.get("diagnostics", []))
-            error_count = self._show_type_diagnostics(diagnostics, source_file=self._source_name())
-            self._append_output(
-                f"CHECK: {self._source_name()} — синтаксис обработан; "
-                f"типовых ошибок: {error_count}; диагностик: {len(diagnostics)}"
+            source_sha256 = hashlib.sha256(source_bytes).hexdigest()
+            snapshot = self._document_snapshot
+            revision = (
+                snapshot.revision
+                if snapshot is not None and snapshot.relative_path == managed_path
+                else 1
             )
-            if error_count or not checked.get("ok", False):
-                self.output_tabs.select(3)
-                self.status.set(f"Проверка типов не пройдена · {error_count} ошибок")
-                return
-            self.output_tabs.select(0)
-            self.status.set("Синтаксис и поддерживаемые типы проверены · Studio Backend")
+            backend = self._studio_backend
+            project_id = self._studio_project.project_id
+            self._studio_check_generation += 1
+            generation = self._studio_check_generation
+            self._studio_check_running = True
+            self.status.set("Проверка текущего буфера в фоновом потоке…")
+
+            def worker() -> None:
+                try:
+                    status_code, response = backend.check_source_text(
+                        project_id,
+                        managed_path,
+                        source,
+                        revision=revision,
+                    )
+                    self._run_queue.put((
+                        "studio-check",
+                        {
+                            "generation": generation,
+                            "path": managed_path,
+                            "source_sha256": source_sha256,
+                            "status_code": status_code,
+                            "response": response,
+                        },
+                    ))
+                except StudioBackendError as error:
+                    self._run_queue.put((
+                        "studio-check",
+                        {
+                            "generation": generation,
+                            "path": managed_path,
+                            "status_code": 400,
+                            "response": {"error": error.as_dict()},
+                        },
+                    ))
+                except Exception as error:
+                    self._run_queue.put((
+                        "studio-check",
+                        {
+                            "generation": generation,
+                            "path": managed_path,
+                            "status_code": 500,
+                            "response": {
+                                "error": {
+                                    "code": "internal",
+                                    "message": f"{type(error).__name__}: {error}",
+                                }
+                            },
+                        },
+                    ))
+
+            threading.Thread(target=worker, name="reaper-studio-check", daemon=True).start()
             return
         try:
             tree = parse(self._source(), self._source_name())
@@ -1108,6 +1216,8 @@ class ReaperStudio(tk.Tk):
                     self._finish_embedded_build(payload if isinstance(payload, dict) else None, None)
                 elif kind == "embedded-error":
                     self._finish_embedded_build(None, str(payload))
+                elif kind == "studio-check":
+                    self._finish_studio_check(payload if isinstance(payload, dict) else None)
         except queue.Empty:
             pass
         if not self._closing:
