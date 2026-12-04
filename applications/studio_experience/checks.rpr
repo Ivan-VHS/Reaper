@@ -126,4 +126,14 @@ make promotion_proposal := evolution["studio_proposal_advance"](reviewed_proposa
 assert(promotion_proposal[8] == "promotion_ready", "proposal must progress only through the full evidence-gated lifecycle")
 assert(size(promotion_proposal[3]) == 8, "proposal must retain evidence from all eight lifecycle records")
 
+
+# The application domain exposes its preview-first shell policy to product hosts.
+assert(studio["shell_ephemeral_panel_valid"](["context", "editor", 3, 45, true]), "Studio application exposes bounded ephemeral panels")
+make app_intent := ["reaper.studio.intent.v1", 2, true, true, true, 7]
+assert(studio["shell_intent_decision"](app_intent, 7, true, false) == "deny-user-approval", "application-level agent intent requires approval")
+assert(studio["shell_semantic_snapshot_valid"](["reaper.studio.snapshot.v1", "owner-1", "project-1", 7, 1000, false, false]), "Studio application validates local semantic snapshots")
+assert(studio["shell_snapshot_restore_decision"](["reaper.studio.snapshot.v1", "owner-1", "project-1", 7, 1000, false, false], "owner-1", "project-1", true) == "restore-studio-view-state", "Studio application restores only matching project view state")
+assert(studio["shell_privacy_flow"]("editor-state", "remote-network", true, true, true) == "deny-external-transfer", "Studio application denies undeclared remote transfer")
+assert(studio["shell_adaptive_profile_valid"]([true, false, 30, true]), "Studio application exposes bounded adaptive rendering")
+
 emit "REAPER_STUDIO_EXPERIENCE_OK"
