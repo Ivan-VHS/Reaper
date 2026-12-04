@@ -7,7 +7,7 @@
 | 1 | Repository reconnaissance | Owner maps, grammar, mobile host and audio boundaries inspected | Missing source paths; re-fetch exact files | High | Verified |
 | 2 | Event and privacy contract | Schema rejects content-bearing fields; app consent is default-off | Global hooks conflict with privacy; retain app scope | High | In progress |
 | 3 | Reaper policy foundation | Existing grammar only; positive and negative policy fixtures | Parser may not execute new files yet | High | Added, unverified |
-| 4 | Pytyliki fixed-point model | Bounded integer inputs/outputs and deterministic vectors | Language/runtime support uncertain | Medium | Added, unverified |
+| 4 | Pytyliki fixed-point model | C17 native library plus Reaper reference share an exact fixed-point vector | C17 target and Reaper runtime CI still pending | Medium | Added, unverified |
 | 5 | Android local sensor host | Foreground opt-in, bounded ring, no persistence or network | Device sensor availability varies | Medium | Planned |
 | 6 | Desktop scoped input host | First-party window/surface only; content-free intervals | Cross-platform OS adapters and lifecycle | Low | Planned |
 | 7 | Paired desktop/mobile bridge | QUIC, mutual authentication, replay defense, revocation | Key lifecycle is a critical design dependency | Low | Planned |
@@ -17,9 +17,9 @@
 
 ## Known / Inferred / Unknown
 
-- **Known:** Reaper Flow syntax is proposal-only; current supported .rpr language remains the authority. DAK has a native mobile bridge and Android companion scaffold. VentuSample's SPSC queue is a transport primitive, not a live engine. Pytyliki has bounded sensor-reading reference functions.
+- **Known:** Reaper Flow syntax is proposal-only; current supported .rpr language remains the authority. Pytyliki now has a standalone C17 fixed-point implementation and a matching Reaper reference vector. DAK has an opt-in Android motion collector and a Qt application-scoped desktop timing adapter in source. VentuSample's SPSC queue is a transport primitive, not a live engine.
 - **Inferred:** A first-party foreground sensor session is the narrowest low-risk mobile capture surface. Content-free interaction intervals can support cadence features without collecting text.
-- **Unknown:** Native Pytyliki executable support for the new source, Android sensor rate on target devices, desktop adapter coverage, QUIC pairing/key lifecycle, audio/haptic latency and release signing.
+- **Unknown:** DAK native linkage to the Pytyliki C17 ABI, actual target allocator/latency evidence, Android sensor rate on devices, secure QUIC pairing/key lifecycle, graph/audio/haptic latency and release signing.
 
 ## Execution record
 
