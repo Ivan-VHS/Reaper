@@ -116,6 +116,23 @@ class ApplicationForgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ApplicationInputError, "cycle"):
             run(request(requirements=cyclic))
 
+    def test_scaffold_includes_an_empty_workspace_evidence_manifest(self):
+        result = run(request(task="scaffold"))
+        files = {item["path"]: item for item in result["files"]}
+        path = ".reaper/application-forge-evidence.json"
+        self.assertIn(path, files)
+        evidence = json.loads(files[path]["content"])
+        self.assertEqual(evidence, {
+            "schema": "reaper.application-forge.evidence.v1",
+            "version": 1,
+            "artifacts": [],
+            "checks": [],
+        })
+        self.assertEqual(
+            files[path]["sha256"],
+            hashlib.sha256(files[path]["content"].encode("utf-8")).hexdigest(),
+        )
+
     def test_scaffold_returns_hashed_files_and_only_registered_adapter_code(self):
         result = run(request(task="scaffold"))
         files = {item["path"]: item for item in result["files"]}
