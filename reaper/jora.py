@@ -313,6 +313,14 @@ _COMPONENTS: dict[str, dict[str, Any]] = {
         "requires": ["neural.runtime", "translation.provider", "document.model", "localization.catalog"],
         "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only",
     },
+    "application.forge": {
+        "name": "Application Forge", "domain": "development", "version": "1.0.0",
+        "summary": "Offline requirements and implementation-gap analysis with an optional Content Foundry local neural planning adapter.",
+        "provides": ["application.forge.workspace", "requirements.analysis", "implementation.gap.analysis", "neural.scaffold.plan"],
+        "consumes": ["text.document", "code.workspace"],
+        "requires": ["neural.runtime", "code.model", "document.model", "storage.local"],
+        "conflicts": [], "preferred_languages": ["python", "reaper"], "maturity": "specification_only",
+    },
     "neural.text.generation": {
         "name": "Neural Text Generation", "domain": "language", "version": "1.0.0",
         "summary": "Contract pack for local or explicitly approved text-generation providers and structured text outputs.",
