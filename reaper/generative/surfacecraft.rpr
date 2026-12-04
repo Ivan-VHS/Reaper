@@ -159,7 +159,7 @@ export craft surfacecraft_halftone_svg(matrix, cell_size, color) {
                 yield ["ERR", "SURF-0013", "halftone intensity must be 0..100"]
             }
             when value > 0 {
-                make radius := value * cell_size // 200
+                vary radius := value * cell_size // 200
                 when radius < 1 { change radius := 1 }
                 change svg := svg ++ "<circle cx=\"" ++ text(x * cell_size + cell_size // 2) ++ "\" cy=\"" ++ text(y * cell_size + cell_size // 2) ++ "\" r=\"" ++ text(radius) ++ "\" fill=\"" ++ color ++ "\"/>"
             }
