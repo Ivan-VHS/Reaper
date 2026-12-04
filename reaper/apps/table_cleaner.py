@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import re
 from typing import Any
 
-from .common import ApplicationInputError, require_array, require_object, require_text
+from .application_input import ApplicationInputError, require_array, require_object, require_text
 
 
 def _price(value: Any, label: str) -> str:

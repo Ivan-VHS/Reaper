@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
-from .common import require_array, require_text
+from .application_input import require_array, require_text
 
 
 def run(payload: dict[str, Any]) -> dict[str, Any]:

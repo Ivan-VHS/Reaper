@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .common import require_array, require_text
+from .application_input import require_array, require_text
 
 _URL = re.compile(r"https?://\S+", re.IGNORECASE)
 

@@ -13,7 +13,7 @@ import re
 from typing import Any
 from pathlib import Path
 
-from .common import ApplicationInputError, require_object
+from .application_input import ApplicationInputError, require_object
 
 CATALOG_SCHEMA = "reaper.application-forge.catalog.v1"
 REQUEST_SCHEMA = "reaper.application-forge.request.v1"

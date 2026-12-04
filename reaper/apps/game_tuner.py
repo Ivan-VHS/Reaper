@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .common import optional_number, require_object
+from .application_input import optional_number, require_object
 
 
 def run(payload: dict[str, Any]) -> dict[str, Any]:

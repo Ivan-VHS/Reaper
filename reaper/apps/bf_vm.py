@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .common import ApplicationInputError, require_integer, require_text
+from .application_input import ApplicationInputError, require_integer, require_text
 
 _COMMANDS = set("><+-.,[]")
 
