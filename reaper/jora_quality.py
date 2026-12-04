@@ -18,7 +18,10 @@ from typing import Any
 from .jora import (
     APPLICATION_SCHEMA,
     LOCALES,
+    _COMPONENTS,
+    _DEPENDENCIES,
     _render_mermaid_graph,
+    _resolve_dependencies,
     _validate_generated_sources,
 )
 
@@ -109,7 +112,7 @@ def _project_root(value: str | Path) -> Path:
 def _safe_relative_path(value: Any, field: str) -> str:
     if not isinstance(value, str) or not value or len(value) > 240:
         raise JoraQualityError(f"{field} must be a non-empty relative path")
-    if "\\" in value or "\x00" in value:
+    if "\\" in value or "\x00" in value or ":" in value:
         raise JoraQualityError(f"{field} contains an unsupported path character")
     path = PurePosixPath(value)
     if path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
@@ -129,6 +132,8 @@ def _inventory(root: Path) -> tuple[set[str], list[str]]:
             relative = path.relative_to(root).as_posix()
             if path.is_symlink():
                 unsafe.append(f"symbolic link directory: {relative}")
+            elif name in {".git", ".hg", ".svn"}:
+                continue
             else:
                 retained.append(name)
         directories[:] = retained
@@ -174,8 +179,16 @@ def _safe_generated_text(value: Any, field: str, *, maximum: int) -> str:
 
 
 def _validate_manifest(manifest: dict[str, Any]) -> None:
-    if manifest.get("schema") != APPLICATION_SCHEMA:
-        raise JoraQualityError(f"expected application schema {APPLICATION_SCHEMA}")
+    allowed_manifest_fields = {
+        "schema", "version", "id", "name", "description", "formula", "components",
+        "dependency_order", "dependencies", "locales", "preferred_locale", "syntax",
+        "implementation", "installable", "executable_capabilities", "limitations",
+        "naming", "graphs",
+    }
+    if set(manifest) != allowed_manifest_fields:
+        raise JoraQualityError("application manifest has missing or unknown top-level fields")
+    if manifest.get("schema") != APPLICATION_SCHEMA or type(manifest.get("version")) is not int or manifest["version"] != 1:
+        raise JoraQualityError(f"expected application schema/version {APPLICATION_SCHEMA}/1")
     for field in ("id", "name"):
         if not isinstance(manifest.get(field), str) or not manifest[field].strip():
             raise JoraQualityError(f"application manifest has no valid {field}")
@@ -211,14 +224,26 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
         if component_id in seen:
             raise JoraQualityError(f"duplicate component id in manifest: {component_id}")
         seen.add(component_id)
+        if component_id not in _COMPONENTS:
+            raise JoraQualityError(f"component is not registered in the Reaper Jora catalogue: {component_id}")
+        spec = _COMPONENTS[component_id]
         expected_unit = f"src/components/{component_id.replace('.', '_')}.rpr"
-        if component.get("generated_unit") != expected_unit:
+        expected_component = {
+            "id": component_id,
+            "name": spec["name"],
+            "version": spec["version"],
+            "domain": spec["domain"],
+            "summary": spec["summary"],
+            "provides": list(spec["provides"]),
+            "consumes": list(spec.get("consumes", [])),
+            "requires": list(spec["requires"]),
+            "maturity": spec["maturity"],
+            "generated_unit": expected_unit,
+        }
+        if component != expected_component:
             raise JoraQualityError(
-                f"component {component_id} has an unexpected generated_unit path"
+                f"component {component_id} does not match the canonical Jora catalogue contract"
             )
-        for field in ("name", "version", "maturity"):
-            if not isinstance(component.get(field), str) or not component[field].strip():
-                raise JoraQualityError(f"component {component_id} has no valid {field}")
         _safe_generated_text(component["maturity"], f"component {component_id} maturity", maximum=64)
 
     locales = manifest.get("locales")
@@ -288,8 +313,56 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
         raise JoraQualityError("application manifest dependency_order must contain strings")
     if not isinstance(manifest.get("installable"), bool):
         raise JoraQualityError("application manifest installable state must be boolean")
-    if not isinstance(manifest.get("executable_capabilities"), list):
-        raise JoraQualityError("application manifest executable_capabilities must be an array")
+    if (
+        not isinstance(manifest.get("executable_capabilities"), list)
+        or any(not isinstance(item, str) or not item for item in manifest["executable_capabilities"])
+    ):
+        raise JoraQualityError("application manifest executable_capabilities must be an array of non-empty strings")
+    if (
+        not isinstance(manifest.get("limitations"), list)
+        or any(not isinstance(item, str) for item in manifest["limitations"])
+    ):
+        raise JoraQualityError("application manifest limitations must be an array of strings")
+    implementation = manifest.get("implementation")
+    syntax = manifest.get("syntax")
+    if (
+        not isinstance(implementation, dict)
+        or implementation.get("canonical_language") != "reaper"
+        or not isinstance(implementation.get("targets"), list)
+        or not isinstance(implementation.get("runtime"), str)
+        or not isinstance(implementation.get("maturity"), str)
+        or not isinstance(syntax, dict)
+        or syntax.get("mode") != "flow"
+        or syntax.get("status") != "implemented"
+    ):
+        raise JoraQualityError("application manifest implementation or syntax contract is malformed")
+
+    expected_component_ids = [item["id"] for item in components]
+    formula = manifest["formula"]
+    expected_expression = " + ".join(_COMPONENTS[item]["name"] for item in expected_component_ids) + " → " + manifest["name"]
+    if (
+        formula.get("components") != expected_component_ids
+        or formula.get("result") != manifest["name"]
+        or formula.get("expression") != expected_expression
+    ):
+        raise JoraQualityError("application formula does not match the canonical component selection")
+
+    expected_dependency_order = _resolve_dependencies(expected_component_ids)
+    dependency_order = manifest["dependency_order"]
+    if dependency_order != expected_dependency_order:
+        raise JoraQualityError("application dependency_order does not match the canonical dependency graph")
+    expected_dependencies = []
+    for dependency_id in expected_dependency_order:
+        if dependency_id in _DEPENDENCIES:
+            spec = _DEPENDENCIES[dependency_id]
+            expected_dependencies.append({
+                "id": dependency_id,
+                "version": spec["version"],
+                "maturity": spec["maturity"],
+                "requires": list(spec["requires"]),
+            })
+    if manifest["dependencies"] != expected_dependencies:
+        raise JoraQualityError("application dependencies do not match the canonical dependency catalogue")
 
 
 def _json_text(value: Any, *, sort_keys: bool = True) -> str:
