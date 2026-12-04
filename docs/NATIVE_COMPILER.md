@@ -122,3 +122,14 @@ The verifier rejects out-of-range constants, wrong operand types, missing or for
 The dedicated `native-typed-ir-u32-c17-backend` test compares generated output with a checked-in golden fixture, executes the generated fixture through the host C test harness, and exercises the checked helpers at overflow, underflow and divide-by-zero boundaries.
 
 **Boundary:** this remains a deliberately narrow backend slice: one parameter-free function, one basic block, and an i64 or u32 return. The test harness transports the u32 result through its existing `int64_t *` result carrier; this does not define a public Reaper function ABI. The emitter produces C17 source for a host compiler, not machine code or an object file. It does not add source-level `u32` expressions to the canonical `.rpr` parser, general CFG/phi lowering, MMIO, inline assembly, interrupt handling, privileged execution or physical device access.
+
+
+## Backend structural markers — specified, not yet executable
+
+[Backend Structural Markers v1](BACKEND_STRUCTURAL_MARKERS_V1.md) defines three future source-level contracts that will affect native lowering:
+
+- `-` binds a logical function to a registered target-specific implementation. The native compiler must resolve the target, verify signature/effect/ownership/ABI parity and reject duplicate or missing bindings before emission.
+- `:` introduces a typed aggregate or named cluster. Lowering requires verified element/field types, size arithmetic, alignment, field offsets, ownership and lifetime. Runtime-sized storage must use an explicit bounded allocator/arena; it must not lower to a variable-length automatic array.
+- `--` introduces a statically resolved class-composition stack. Lowering requires compatible layouts, deterministic composition order and a verified dispatch table; dynamic class injection is not implied.
+
+All three remain `specified`. They are not accepted by the current reference parser or the native C17 compiler, and they do not extend the currently implemented AOT subset. The native backend must not infer executable support from this design document or from token recognition alone.
