@@ -232,7 +232,7 @@ class ReaperApplicationSuiteTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1] / "examples" / "apps"
         wrappers = sorted(root.glob("*.rpr"))
-        self.assertEqual(len(wrappers), 16)
+        self.assertEqual(len(wrappers), 17)
         for wrapper in wrappers:
             tree = parse(wrapper.read_text(encoding="utf-8"), str(wrapper))
             checked = TypeChecker(str(wrapper)).check(tree)
