@@ -84,6 +84,13 @@ export craft fw_entry_valid(entry) {
 }
 
 # Plan layout: [schema, plan_id, root_scope, created_at_ms, entries]
+export craft fw_path_within_scope(path, root) {
+    when not fw_relative_path_valid(path) or not fw_relative_path_valid(root) {
+        yield false
+    }
+    yield path == root or starts_with(path, root ++ "/")
+}
+
 export craft fw_plan_valid(plan) {
     when kind(plan) != "list" or size(plan) != 5 { yield false }
     when plan[0] != FILE_WORKBENCH_SCHEMA or
@@ -96,27 +103,34 @@ export craft fw_plan_valid(plan) {
     }
     vary seen_ids := []
     vary seen_idempotency := []
+    vary seen_sources := []
     each entry in plan[4] {
         when not fw_entry_valid(entry) { yield false }
-        when contains(seen_ids, entry[1]) or contains(seen_idempotency, entry[9]) {
+        when contains(seen_ids, entry[1]) or
+             contains(seen_idempotency, entry[9]) or
+             contains(seen_sources, entry[3]) {
             yield false
         }
         change seen_ids := push(seen_ids, entry[1])
         change seen_idempotency := push(seen_idempotency, entry[9])
+        change seen_sources := push(seen_sources, entry[3])
         when not fw_path_within_scope(entry[3], plan[2]) { yield false }
         when entry[4] != "" and not fw_path_within_scope(entry[4], plan[2]) {
             yield false
         }
     }
+    vary seen_targets := []
+    each entry in plan[4] {
+        when entry[4] != "" {
+            when contains(seen_targets, entry[4]) or contains(seen_sources, entry[4]) {
+                yield false
+            }
+            change seen_targets := push(seen_targets, entry[4])
+        }
+    }
     yield true
 }
 
-export craft fw_path_within_scope(path, root) {
-    when not fw_relative_path_valid(path) or not fw_relative_path_valid(root) {
-        yield false
-    }
-    yield path == root or starts_with(path, root ++ "/")
-}
 
 export craft fw_admission(action, capability, confirmed, scoped) {
     when not scoped { yield "deny-out-of-scope" }
