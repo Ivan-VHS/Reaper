@@ -21,7 +21,7 @@
     "accepted Reaper Flow grammar, parser, typed lowering and runtime",
     "desktop adapter graph integration and cross-platform event-loop verification",
     "connect the initial Android motion collector to the resonance graph and verify it on target devices",
-    "cross-platform native Pytyliki hot-loop implementation and allocator evidence",
+    "DAK-to-Pytyliki C17 ABI integration and per-target allocator/latency evidence",
     "authenticated QUIC pairing and replay protection",
     "persistent graph lifecycle and user-controlled deletion",
     "native graph renderer",
