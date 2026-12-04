@@ -2,11 +2,12 @@
   "schema": "reaper.application.foundation.v1",
   "id": "reaper.studio-experience",
   "name": "Reaper Studio Experience",
-  "purpose": "Executable design-system contracts, six product profiles, UI invariants and evidence-governed evolution.",
+  "purpose": "Executable design-system, local Studio backend domain and evidence-governed evolution contracts.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
     "domain.rpr",
+    "backend.rpr",
     "main.rpr",
     "checks.rpr"
   ],
@@ -18,15 +19,23 @@
     "graph provenance and truthful evidence-state validation",
     "local-only effect checks through the existing Reaper system module",
     "proposal, regression, rollback and human-review gates",
-    "validated Reaper declarative component tree for the nine-region shell"
+    "validated Reaper declarative component tree for the nine-region shell",
+    "versioned Studio project, document, operation, session, job-transition and evidence contracts",
+    "Reaper domain validation for normalized project-relative paths",
+    "Reaper-owned positive builtin allowlist for restricted Studio execution",
+    "Packaged Studio policy resources with canonical-source parity validation"
   ],
   "pending": [
+    "Native compiler/build, test discovery and unified debugger services",
+    "Reaper/Pytyliki native project/document persistence adapter and cross-process coordination",
     "Reaper source-level DABI64 desktop service bindings",
     "trusted native host window, display, input, session and compositor adapters",
     "native toolkit integration in each owning repository",
     "manual screen-reader, high-DPI and physical-display acceptance",
     "independent self-hosted compiler and runtime conformance",
-    "host-side protected branch and merge evidence"
+    "host-side protected branch and merge evidence",
+    "Reaper policy runtime packaging for installed builds",
+    "Installed-wheel Reaper Studio backend smoke test on supported Python and Windows targets"
   ],
   "safety": {
     "ambient_filesystem_access": false,

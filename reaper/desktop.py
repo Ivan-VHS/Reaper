@@ -6,6 +6,8 @@ existing runtime debugger's cooperative hook.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import pprint
 import queue
 import re
@@ -29,6 +31,7 @@ from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
 from reaper.plugins import PluginError, PluginManager
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
+from reaper.studio_backend import DocumentSnapshot, ProjectInfo, StudioBackend, StudioBackendError
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
@@ -65,11 +68,16 @@ class ReaperStudio(tk.Tk):
         self._theme_mode = tk.StringVar(value=self._theme_name)
         self.current_file: Path | None = None
         self.project_root: Path | None = None
+        self._studio_backend: StudioBackend | None = None
+        self._studio_project: ProjectInfo | None = None
+        self._document_snapshot: DocumentSnapshot | None = None
         self.breakpoints: set[int] = set()
         self.debugger: RuntimeDebugger | None = None
         self._debug_wait = False
         self._debug_signal = tk.BooleanVar(value=False)
         self._run_queue: queue.Queue[tuple[str, object]] = queue.Queue()
+        self._studio_check_generation = 0
+        self._studio_check_running = False
         self._running = False
         self._node_process: subprocess.Popen[str] | None = None
         self._closing = False
@@ -125,6 +133,7 @@ class ReaperStudio(tk.Tk):
         file_menu = tk.Menu(menu, tearoff=False)
         file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
         file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
+        file_menu.add_command(label="Создать проект Reaper Studio…", command=self.create_managed_project)
         file_menu.add_command(label="Открыть папку проекта…", command=self.open_folder)
         file_menu.add_command(label="Сохранить", command=self.save_file, accelerator="Ctrl+S")
         file_menu.add_command(label="Сохранить как…", command=self.save_as, accelerator="Ctrl+Shift+S")
@@ -670,6 +679,9 @@ class ReaperStudio(tk.Tk):
         if not self._confirm_discard():
             return
         self.current_file = None
+        self._document_snapshot = None
+        self._studio_check_generation += 1
+        self._studio_check_running = False
         self.editor.delete("1.0", "end")
         self._dirty = False
         self._refresh_title()
@@ -686,13 +698,34 @@ class ReaperStudio(tk.Tk):
         if filename:
             self._load_file(Path(filename))
 
-    def _load_file(self, path: Path) -> None:
+    def _managed_relative_path(self, path: Path) -> str | None:
+        if self._studio_backend is None or self._studio_project is None:
+            return None
         try:
-            content = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as error:
+            relative = path.absolute().relative_to(self._studio_project.root)
+        except ValueError:
+            return None
+        return relative.as_posix()
+
+    def _load_file(self, path: Path) -> None:
+        self._studio_check_generation += 1
+        self._studio_check_running = False
+        snapshot: DocumentSnapshot | None = None
+        try:
+            managed_path = self._managed_relative_path(path)
+            if managed_path is not None and self._studio_backend is not None and self._studio_project is not None:
+                snapshot = self._studio_backend.read_document(
+                    self._studio_project.project_id,
+                    managed_path,
+                )
+                content = snapshot.text
+            else:
+                content = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError, StudioBackendError) as error:
             messagebox.showerror("Не удалось открыть файл", str(error), parent=self)
             return
         self.current_file = path
+        self._document_snapshot = snapshot
         self.editor.delete("1.0", "end")
         self.editor.insert("1.0", content)
         self.editor.edit_modified(False)
@@ -722,9 +755,23 @@ class ReaperStudio(tk.Tk):
 
     def _write_file(self, path: Path) -> bool:
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(self._source(), encoding="utf-8", newline="\n")
-        except OSError as error:
+            managed_path = self._managed_relative_path(path)
+            if managed_path is not None and self._studio_backend is not None and self._studio_project is not None:
+                previous = self._document_snapshot
+                same_document = previous is not None and previous.relative_path == managed_path
+                saved = self._studio_backend.save_document(
+                    self._studio_project.project_id,
+                    managed_path,
+                    self._source(),
+                    expected_sha256=previous.sha256 if same_document else None,
+                    revision=previous.revision if same_document else 1,
+                )
+                self._document_snapshot = saved
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(self._source(), encoding="utf-8", newline="\n")
+                self._document_snapshot = None
+        except (OSError, StudioBackendError) as error:
             messagebox.showerror("Не удалось сохранить файл", str(error), parent=self)
             return False
         self._dirty = False
@@ -773,13 +820,58 @@ class ReaperStudio(tk.Tk):
             "Reaper owns the executable mathematical semantics; Pytyliki supplies independent native checks."
         )
 
+    def create_managed_project(self) -> None:
+        if not self._confirm_discard():
+            return
+        workspace = filedialog.askdirectory(parent=self, title="Выбрать корень рабочих проектов Reaper Studio")
+        if not workspace:
+            return
+        project_id = simpledialog.askstring("Новый проект Reaper Studio", "Project ID (lowercase):", parent=self)
+        if project_id is None:
+            return
+        project_name = simpledialog.askstring("Новый проект Reaper Studio", "Название проекта:", parent=self)
+        if project_name is None:
+            return
+        try:
+            backend = StudioBackend(Path(workspace))
+            project = backend.create_project(project_id, project_name)
+        except (OSError, StudioBackendError, ValueError) as error:
+            messagebox.showerror("Не удалось создать проект", str(error), parent=self)
+            return
+        self._studio_backend = backend
+        self._studio_project = project
+        self.project_root = project.root
+        self._document_snapshot = None
+        self._populate_project_tree()
+        self._load_file(project.root / project.entrypoint)
+        self.status.set(f"Reaper Studio · проект создан: {project.name}")
+
     def open_folder(self) -> None:
+        if not self._confirm_discard():
+            return
         folder = filedialog.askdirectory(parent=self, title="Открыть папку проекта")
         if not folder:
             return
-        self.project_root = Path(folder)
+        selected_root = Path(folder).expanduser()
+        backend: StudioBackend | None = None
+        project: ProjectInfo | None = None
+        manifest_path = selected_root / "reaper.project.json"
+        if manifest_path.exists() or manifest_path.is_symlink():
+            try:
+                backend = StudioBackend(selected_root.parent)
+                project = backend.open_project(selected_root.name)
+            except (OSError, StudioBackendError, ValueError) as error:
+                messagebox.showerror("Проект Reaper Studio повреждён или недоступен", str(error), parent=self)
+                return
+        self._studio_backend = backend
+        self._studio_project = project
+        self._document_snapshot = None
+        self._studio_check_generation += 1
+        self._studio_check_running = False
+        self.project_root = project.root if project is not None else selected_root
         self._populate_project_tree()
-        self.status.set(f"Проект: {self.project_root}")
+        label = f"Reaper Studio · {project.name}" if project is not None else f"Проект: {self.project_root}"
+        self.status.set(label)
 
     def _populate_project_tree(self) -> None:
         self.project_tree.delete(*self.project_tree.get_children())
@@ -913,9 +1005,155 @@ class ReaperStudio(tk.Tk):
         self.output_tabs.select(0)
         self.status.set("AST построено · read-only inspection")
 
+    def _finish_studio_check(self, payload: dict[str, object] | None) -> None:
+        if payload is None:
+            return
+        generation = payload.get("generation")
+        if generation != self._studio_check_generation:
+            return
+        self._studio_check_running = False
+        source_path = payload.get("path")
+        if self.current_file is None or not isinstance(source_path, str):
+            return
+        if self._managed_relative_path(self.current_file) != source_path:
+            self.status.set("Результат проверки устарел · открыт другой документ")
+            return
+
+        response = payload.get("response")
+        status_code = payload.get("status_code")
+        if not isinstance(response, dict):
+            self._append_output("CHECK FAILED: invalid backend response")
+            self.status.set("Проверка проекта завершилась ошибкой")
+            return
+
+        requested_digest = payload.get("source_sha256")
+        returned_digest = response.get("document_sha256", requested_digest)
+        try:
+            current_source = self._source().encode("utf-8")
+        except UnicodeEncodeError:
+            current_source = b""
+        current_digest = hashlib.sha256(current_source).hexdigest()
+        if (
+            not isinstance(requested_digest, str)
+            or not isinstance(returned_digest, str)
+            or not hmac.compare_digest(requested_digest, returned_digest)
+            or not hmac.compare_digest(current_digest, requested_digest)
+        ):
+            self.type_view.delete(*self.type_view.get_children())
+            self.status.set("Результат проверки устарел · исходник изменился")
+            return
+
+        if status_code != 200:
+            error = response.get("error", {})
+            if not isinstance(error, dict):
+                error = {}
+            nested_result = response.get("result", {})
+            if not error and isinstance(nested_result, dict):
+                nested_error = nested_result.get("error", {})
+                if isinstance(nested_error, dict):
+                    error = nested_error
+            self.type_view.delete(*self.type_view.get_children())
+            self._append_output(
+                f"CHECK FAILED [{error.get('code', 'source_error')}]: "
+                f"{error.get('message', 'language service rejected the source')}"
+            )
+            self.status.set("Проверка проекта не пройдена")
+            self.output_tabs.select(0)
+            return
+
+        checked = response.get("result", {})
+        if not isinstance(checked, dict):
+            self._append_output("CHECK FAILED: invalid language-service result")
+            self.status.set("Проверка проекта завершилась ошибкой")
+            return
+        diagnostics = list(checked.get("diagnostics", []))
+        error_count = self._show_type_diagnostics(diagnostics, source_file=self._source_name())
+        self._append_output(
+            f"CHECK: {self._source_name()} — синтаксис обработан; "
+            f"типовых ошибок: {error_count}; диагностик: {len(diagnostics)}"
+        )
+        if error_count or not checked.get("ok", False):
+            self.output_tabs.select(3)
+            self.status.set(f"Проверка типов не пройдена · {error_count} ошибок")
+            return
+        self.output_tabs.select(0)
+        self.status.set("Синтаксис и поддерживаемые типы проверены · Studio Backend")
+
     def check_source(self) -> None:
         if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
             self.check_node_source()
+            return
+        managed_path = self._managed_relative_path(self.current_file) if self.current_file is not None else None
+        if managed_path is not None and self._studio_backend is not None and self._studio_project is not None:
+            if self._studio_check_running:
+                self.status.set("Проверка этого проекта уже выполняется")
+                return
+            source = self._source()
+            try:
+                source_bytes = source.encode("utf-8")
+            except UnicodeEncodeError:
+                self.status.set("Проверка отклонена · некорректный UTF-8")
+                return
+            source_sha256 = hashlib.sha256(source_bytes).hexdigest()
+            self.type_view.delete(*self.type_view.get_children())
+            snapshot = self._document_snapshot
+            revision = (
+                snapshot.revision
+                if snapshot is not None and snapshot.relative_path == managed_path
+                else 1
+            )
+            backend = self._studio_backend
+            project_id = self._studio_project.project_id
+            self._studio_check_generation += 1
+            generation = self._studio_check_generation
+            self._studio_check_running = True
+            self.status.set("Проверка текущего буфера в фоновом потоке…")
+
+            def worker() -> None:
+                try:
+                    status_code, response = backend.check_source_text(
+                        project_id,
+                        managed_path,
+                        source,
+                        revision=revision,
+                    )
+                    self._run_queue.put((
+                        "studio-check",
+                        {
+                            "generation": generation,
+                            "path": managed_path,
+                            "source_sha256": source_sha256,
+                            "status_code": status_code,
+                            "response": response,
+                        },
+                    ))
+                except StudioBackendError as error:
+                    self._run_queue.put((
+                        "studio-check",
+                        {
+                            "generation": generation,
+                            "path": managed_path,
+                            "status_code": 400,
+                            "response": {"error": error.as_dict()},
+                        },
+                    ))
+                except Exception as error:
+                    self._run_queue.put((
+                        "studio-check",
+                        {
+                            "generation": generation,
+                            "path": managed_path,
+                            "status_code": 500,
+                            "response": {
+                                "error": {
+                                    "code": "internal",
+                                    "message": f"{type(error).__name__}: {error}",
+                                }
+                            },
+                        },
+                    ))
+
+            threading.Thread(target=worker, name="reaper-studio-check", daemon=True).start()
             return
         try:
             tree = parse(self._source(), self._source_name())
@@ -954,6 +1192,68 @@ class ReaperStudio(tk.Tk):
         if self._running:
             self.status.set("Программа уже выполняется")
             return
+
+        managed_path = self._managed_relative_path(self.current_file) if self.current_file is not None else None
+        if managed_path is not None and self._studio_backend is not None and self._studio_project is not None:
+            if self._dirty and not self.save_file():
+                return
+            confirmed = messagebox.askyesno(
+                "Подтверждение выполнения",
+                "Запустить сохранённый Reaper Studio source в ограниченном reference runtime?\n\n"
+                "Импорты модулей, файловый ввод-вывод и native FFI отключены. "
+                "Это ограничение runtime, а не изоляция отдельным процессом.",
+                parent=self,
+            )
+            if not confirmed:
+                return
+            backend = self._studio_backend
+            backend.allow_execution = True
+            project_id = self._studio_project.project_id
+            snapshot = self._document_snapshot
+            revision = (
+                snapshot.revision
+                if snapshot is not None and snapshot.relative_path == managed_path
+                else 1
+            )
+            self.clear_output()
+            self._running = True
+            self.status.set("Ограниченное выполнение Reaper Studio в фоновом потоке…")
+
+            def managed_worker() -> None:
+                try:
+                    status_code, response = backend.run_document(
+                        project_id,
+                        managed_path,
+                        confirmed=True,
+                        revision=revision,
+                    )
+                    result = response.get("result", {})
+                    if status_code != 200 or not isinstance(result, dict) or not result.get("ok", False):
+                        error = result.get("error", {}) if isinstance(result, dict) else {}
+                        if not isinstance(error, dict):
+                            error = {}
+                        self._run_queue.put((
+                            "error",
+                            f"[{error.get('code', 'runtime_error')}] "
+                            f"{error.get('message', 'restricted runtime rejected the source')}",
+                        ))
+                        return
+                    output_lines = result.get("output", [])
+                    if isinstance(output_lines, list):
+                        for line in output_lines:
+                            self._run_queue.put(("line", str(line)))
+                    self._run_queue.put((
+                        "done",
+                        f"Выполнение завершено · {result.get('steps', 0)} шагов · Studio Backend",
+                    ))
+                except StudioBackendError as error:
+                    self._run_queue.put(("error", f"[{error.code}] {error.message}"))
+                except Exception as error:
+                    self._run_queue.put(("error", f"{type(error).__name__}: {error}"))
+
+            threading.Thread(target=managed_worker, name="reaper-studio-managed-runner", daemon=True).start()
+            return
+
         source, filename = self._source(), self._source_name()
         self.clear_output()
         self._running = True
@@ -992,6 +1292,8 @@ class ReaperStudio(tk.Tk):
                     self._finish_embedded_build(payload if isinstance(payload, dict) else None, None)
                 elif kind == "embedded-error":
                     self._finish_embedded_build(None, str(payload))
+                elif kind == "studio-check":
+                    self._finish_studio_check(payload if isinstance(payload, dict) else None)
         except queue.Empty:
             pass
         if not self._closing:
@@ -1071,6 +1373,16 @@ class ReaperStudio(tk.Tk):
     def debug_source(self) -> None:
         if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
             self.run_node_source(inspect=True)
+            return
+        managed_path = self._managed_relative_path(self.current_file) if self.current_file is not None else None
+        if managed_path is not None:
+            messagebox.showinfo(
+                "Отладчик Reaper Studio",
+                "Нативная debug-session ещё не подключена к Studio Backend. "
+                "Для безопасного запуска используйте команду «Запустить» через ограниченный reference runtime.",
+                parent=self,
+            )
+            self.status.set("Studio debugger: not bound")
             return
         self._run_with_debugger(first_step=True)
 

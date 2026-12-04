@@ -55,7 +55,13 @@ class BackendService:
                 "error": {"code": "source_limit", "message": str(error)},
             }
 
-    def run_source(self, source: str, engine: str) -> tuple[int, dict[str, Any]]:
+    def run_source(
+        self,
+        source: str,
+        engine: str,
+        *,
+        allowed_builtins: frozenset[str] | None = None,
+    ) -> tuple[int, dict[str, Any]]:
         try:
             tree = parse(source, "<backend-request>")
             type_result = TypeChecker("<backend-request>").check(tree)
@@ -99,6 +105,32 @@ class BackendService:
                 max_heap_bytes=self.max_heap_bytes,
                 max_open_resources=1,
             )
+            if allowed_builtins is not None:
+                if not isinstance(allowed_builtins, frozenset) or any(
+                    not isinstance(name, str) or not name for name in allowed_builtins
+                ):
+                    return 500, {
+                        "api_version": API_VERSION,
+                        "ok": False,
+                        "error": {
+                            "code": "invalid_runtime_profile",
+                            "message": "allowed_builtins must be a frozenset of non-empty names",
+                        },
+                    }
+                unknown_builtins = allowed_builtins.difference(interpreter.globals.values)
+                if unknown_builtins:
+                    return 500, {
+                        "api_version": API_VERSION,
+                        "ok": False,
+                        "error": {
+                            "code": "invalid_runtime_profile",
+                            "message": "runtime profile names unknown builtins: "
+                            + ", ".join(sorted(unknown_builtins)),
+                        },
+                    }
+                for name in tuple(interpreter.globals.values):
+                    if name not in allowed_builtins:
+                        interpreter.globals.values.pop(name, None)
             forbidden_builtins = {
                 "ask",
                 "file_open",

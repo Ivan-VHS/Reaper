@@ -127,3 +127,225 @@ assert(promotion_proposal[8] == "promotion_ready", "proposal must progress only 
 assert(size(promotion_proposal[3]) == 8, "proposal must retain evidence from all eight lifecycle records")
 
 emit "REAPER_STUDIO_EXPERIENCE_OK"
+
+
+# Reaper Studio Backend v1: versioned domain, permission and lifecycle checks.
+import "backend.rpr" as backend
+
+make valid_project_manifest := {
+    "schema": "reaper.studio-project.v1",
+    "project_id": "demo",
+    "name": "Studio Demo",
+    "revision": 1,
+    "entrypoint": "src/main.rpr"
+}
+assert(backend["studio_project_manifest_valid"](valid_project_manifest), "valid Studio project manifest must pass")
+
+make path_traversal_manifest := {
+    "schema": "reaper.studio-project.v1",
+    "project_id": "demo",
+    "name": "Studio Demo",
+    "revision": 1,
+    "entrypoint": "src/../outside.rpr"
+}
+assert(not backend["studio_project_manifest_valid"](path_traversal_manifest), "Reaper domain policy must reject parent traversal")
+
+make invalid_project_manifest := {
+    "schema": "reaper.studio-project.v1",
+    "project_id": "demo",
+    "name": "Studio Demo",
+    "revision": 0,
+    "entrypoint": "src/main.rpr"
+}
+assert(not backend["studio_project_manifest_valid"](invalid_project_manifest), "zero project revision must be rejected")
+
+make valid_document_snapshot := {
+    "schema": "reaper.studio-document.v1",
+    "document_id": "src/main.rpr",
+    "project_id": "demo",
+    "path": "src/main.rpr",
+    "revision": 2,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "byte_length": 18,
+    "read_only": false
+}
+assert(backend["studio_document_snapshot_valid"](valid_document_snapshot), "bounded document snapshot must pass")
+
+make invalid_document_path := {
+    "schema": "reaper.studio-document.v1",
+    "document_id": "src/../outside.rpr",
+    "project_id": "demo",
+    "path": "src/../outside.rpr",
+    "revision": 2,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "byte_length": 18,
+    "read_only": false
+}
+assert(not backend["studio_document_snapshot_valid"](invalid_document_path), "document snapshots must reject parent traversal")
+
+make valid_save_operation := {
+    "schema": "reaper.studio-operation.v1",
+    "operation_id": "save-demo-01",
+    "page": "editor",
+    "action": "save",
+    "scope": "studio_session",
+    "confirmed": false,
+    "expected_revision": 2,
+    "relative_path": "src/main.rpr"
+}
+assert(backend["studio_operation_valid"](valid_save_operation), "editor save operation must match the shell contract")
+make traversal_save_operation := {
+    "schema": "reaper.studio-operation.v1",
+    "operation_id": "save-demo-escape",
+    "page": "editor",
+    "action": "save",
+    "scope": "studio_session",
+    "confirmed": false,
+    "expected_revision": 2,
+    "relative_path": "src/../outside.rpr"
+}
+assert(not backend["studio_operation_valid"](traversal_save_operation), "operation admission must reject path traversal before host dispatch")
+assert(
+    backend["studio_operation_decision"](traversal_save_operation, ["studio.source.edit"]) == "deny-invalid-path",
+    "unsafe document paths must fail closed at the Reaper policy gate"
+)
+assert(
+    backend["studio_operation_decision"](valid_save_operation, ["studio.source.edit"]) == "dispatch-studio-service",
+    "granted editor capability must admit the save operation"
+)
+assert(
+    backend["studio_operation_decision"](valid_save_operation, []) == "deny-capability",
+    "missing editor capability must deny the save operation"
+)
+
+make unconfirmed_build_operation := {
+    "schema": "reaper.studio-operation.v1",
+    "operation_id": "build-demo-01",
+    "page": "compiler",
+    "action": "compile",
+    "scope": "studio_session",
+    "confirmed": false,
+    "expected_revision": 2,
+    "relative_path": ""
+}
+assert(
+    backend["studio_operation_decision"](unconfirmed_build_operation, ["reaper.compiler.inspect"]) == "deny-confirmation",
+    "compiler operations require explicit confirmation"
+)
+
+make confirmed_build_operation := {
+    "schema": "reaper.studio-operation.v1",
+    "operation_id": "build-demo-02",
+    "page": "compiler",
+    "action": "compile",
+    "scope": "studio_session",
+    "confirmed": true,
+    "expected_revision": 2,
+    "relative_path": ""
+}
+assert(
+    backend["studio_operation_decision"](confirmed_build_operation, ["reaper.compiler.inspect"]) == "dispatch-studio-service",
+    "confirmed compiler request may reach the existing service boundary"
+)
+
+assert(backend["studio_job_transition_valid"]("queued", "running"), "queued job may start")
+assert(backend["studio_job_transition_valid"]("queued", "cancelled"), "queued job may be cancelled")
+assert(backend["studio_job_transition_valid"]("running", "completed"), "running job may complete")
+assert(backend["studio_job_transition_valid"]("running", "failed"), "running job may fail")
+assert(backend["studio_job_transition_valid"]("running", "cancelled"), "running job may be cancelled")
+assert(not backend["studio_job_transition_valid"]("completed", "running"), "terminal job state must not restart")
+
+assert(
+    backend["studio_worker_result_decision"](4, 4, true) == "accept-current-result",
+    "worker output for the active source revision may be accepted"
+)
+assert(
+    backend["studio_worker_result_decision"](5, 4, true) == "deny-stale-result",
+    "stale worker output must be rejected"
+)
+assert(
+    backend["studio_worker_result_decision"](4, 4, false) == "deny-failed-result",
+    "failed worker output must not be accepted"
+)
+
+make valid_studio_result := {
+    "schema": "reaper.studio-result.v1",
+    "operation_id": "check-demo-01",
+    "action": "language.check",
+    "state": "completed",
+    "source_revision": 4,
+    "result_revision": 4,
+    "result_valid": true,
+    "source_ref": "src/main.rpr@sha256:aaaaaaaa",
+    "test_ref": "tests/test_studio_backend.py::test_check_document"
+}
+assert(backend["studio_result_envelope_valid"](valid_studio_result), "verified result envelope must include source and test evidence")
+
+make invalid_studio_result := {
+    "schema": "reaper.studio-result.v1",
+    "operation_id": "check-demo-02",
+    "action": "language.check",
+    "state": "completed",
+    "source_revision": 4,
+    "result_revision": 3,
+    "result_valid": true,
+    "source_ref": "",
+    "test_ref": ""
+}
+assert(not backend["studio_result_envelope_valid"](invalid_studio_result), "result without provenance must be rejected")
+
+make valid_studio_session := {
+    "schema": "reaper.studio-backend.v1",
+    "session_id": "session-local-01",
+    "project_id": "demo",
+    "revision": 1,
+    "active_page": "editor",
+    "open_documents": ["src/main.rpr", "src/lib.rpr"]
+}
+assert(backend["studio_session_valid"](valid_studio_session), "bounded local Studio session must pass")
+
+assert(backend["studio_backend_contract_valid"](), "Studio backend schema and capability registry must remain valid")
+
+make unconfirmed_runtime_operation := {
+    "schema": "reaper.studio-operation.v1",
+    "operation_id": "run-demo-01",
+    "page": "editor",
+    "action": "run",
+    "scope": "studio_session",
+    "confirmed": false,
+    "expected_revision": 1,
+    "relative_path": "src/main.rpr"
+}
+assert(
+    backend["studio_operation_decision"](unconfirmed_runtime_operation, ["reaper.runtime.execute"]) == "deny-confirmation",
+    "runtime execution must require explicit per-operation confirmation"
+)
+make runtime_operation_without_capability := {
+    "schema": "reaper.studio-operation.v1",
+    "operation_id": "run-demo-02",
+    "page": "editor",
+    "action": "run",
+    "scope": "studio_session",
+    "confirmed": true,
+    "expected_revision": 1,
+    "relative_path": "src/main.rpr"
+}
+assert(
+    backend["studio_operation_decision"](runtime_operation_without_capability, ["studio.source.edit"]) == "deny-capability",
+    "runtime execution must require the dedicated runtime capability"
+)
+assert(
+    backend["studio_operation_decision"](runtime_operation_without_capability, ["reaper.runtime.execute"]) == "dispatch-studio-service",
+    "confirmed runtime execution with its dedicated capability may be dispatched"
+)
+assert(size(backend["studio_capability_report"]()) == 11, "capability report must disclose implemented and unbound services")
+make runtime_allowlist := backend["studio_runtime_builtin_allowlist"]()
+assert(kind(runtime_allowlist) == "list", "restricted runtime allowlist must be a list")
+assert(contains(runtime_allowlist, "say"), "restricted runtime must permit bounded output")
+assert(contains(runtime_allowlist, "map"), "restricted runtime must permit pure collection transforms")
+assert(not contains(runtime_allowlist, "file_open"), "restricted runtime must deny filesystem handles")
+assert(not contains(runtime_allowlist, "app_run"), "restricted runtime must deny process launch")
+assert(not contains(runtime_allowlist, "ffi_open"), "restricted runtime must deny native FFI")
+assert(not contains(runtime_allowlist, "maza_refresh"), "restricted runtime must deny MAZA host access")
+assert(not contains(runtime_allowlist, "consent_revoke"), "restricted runtime must deny consent mutation")
+emit "REAPER_STUDIO_BACKEND_OK"
