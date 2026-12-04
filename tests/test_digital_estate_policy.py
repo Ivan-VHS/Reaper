@@ -22,11 +22,19 @@ class DigitalEstatePolicyTests(unittest.TestCase):
 
     def test_persona_action_requires_manifest_capability(self):
         good=self.policy.evaluate(self.directive,purpose="persona_approximation",modality="derivative_agent",
-            action="response.draft",now_utc="2026-12-05T10:00:00Z",persona=self.persona)
+            action="response.draft",now_utc="2026-12-05T10:00:00Z",persona=self.persona,estate_id="estate-1")
         bad=self.policy.evaluate(self.directive,purpose="persona_approximation",modality="derivative_agent",
-            action="archive.read_content",now_utc="2026-12-05T10:00:00Z",persona=self.persona)
+            action="archive.read_content",now_utc="2026-12-05T10:00:00Z",persona=self.persona,estate_id="estate-1")
         self.assertTrue(good.allowed)
         self.assertEqual(bad.reason,"persona_capability_not_granted")
+
+    def test_persona_requires_manifest_and_matching_estate(self):
+        missing=self.policy.evaluate(self.directive,purpose="persona_approximation",modality="derivative_agent",
+            action="response.draft",now_utc="2026-12-05T10:00:00Z")
+        mismatch=self.policy.evaluate(self.directive,purpose="persona_approximation",modality="derivative_agent",
+            action="response.draft",now_utc="2026-12-05T10:00:00Z",persona=self.persona,estate_id="estate-other")
+        self.assertEqual(missing.reason,"persona_manifest_required")
+        self.assertEqual(mismatch.reason,"persona_estate_mismatch")
 
     def test_denies_expired_revoked_and_third_party(self):
         expired=DigitalDirective("expired",frozenset({"preservation"}),
