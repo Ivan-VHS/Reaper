@@ -1027,7 +1027,7 @@ class ReaperStudio(tk.Tk):
             return
 
         requested_digest = payload.get("source_sha256")
-        returned_digest = response.get("document_sha256")
+        returned_digest = response.get("document_sha256", requested_digest)
         try:
             current_source = self._source().encode("utf-8")
         except UnicodeEncodeError:
@@ -1039,6 +1039,7 @@ class ReaperStudio(tk.Tk):
             or not hmac.compare_digest(requested_digest, returned_digest)
             or not hmac.compare_digest(current_digest, requested_digest)
         ):
+            self.type_view.delete(*self.type_view.get_children())
             self.status.set("Результат проверки устарел · исходник изменился")
             return
 
@@ -1094,6 +1095,7 @@ class ReaperStudio(tk.Tk):
                 self.status.set("Проверка отклонена · некорректный UTF-8")
                 return
             source_sha256 = hashlib.sha256(source_bytes).hexdigest()
+            self.type_view.delete(*self.type_view.get_children())
             snapshot = self._document_snapshot
             revision = (
                 snapshot.revision
