@@ -29,6 +29,7 @@ Reaper treats a program as a typed flow whose operations, state transitions and 
 | VOLT//15 native backend | **IMPLEMENTED SLICE** | Fifteen native handlers and an intrinsic-gated runtime ABI; general `.rpr` source lowering is not yet available |
 | Bytecode VM and typed IR pipeline | **IN PROGRESS** | Only documented and verified stages should be treated as executable guarantees |
 | Privileged hardware services and target-qualified backends | **NOT COMPLETE** | A prototype, manifest or policy declaration is not hardware execution evidence |
+| Firmware update transaction service | **IMPLEMENTED ADAPTER SLICE** | Full-image backup/write/read-back/rollback is available through an explicit trusted adapter; no production device adapter or physical-board qualification is implied |
 | Jora application scaffolding and product catalogs | **PARTIAL / SPECIFICATION** | Scaffolding and catalogs do not imply installable, complete editors |
 
 A legacy/reference execution path remains in the repository for compatibility and bootstrap work. It is not the normative language definition or the production runtime authority. Production semantics are governed by Reaper's own specifications and conformance evidence; the native implementation must earn parity through tests rather than inherit it by assertion.
@@ -65,6 +66,7 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 | Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) |
 | Architectural decisions | [ADRs](docs/adr/README.md) |
 | VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
+| Firmware domains and update backend | [Firmware Backend v1](docs/REAPER_FIRMWARE_BACKEND_V1.md) · [Domain registry](backend/firmware_domains.rpr) |
 
 ## Engineering boundaries
 
