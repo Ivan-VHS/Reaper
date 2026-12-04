@@ -982,12 +982,13 @@ def open_database(
     create: bool = True,
     busy_timeout_ms: int = DEFAULT_BUSY_TIMEOUT_MS,
     library_path: str | os.PathLike[str] | None = None,
+    flags: int | None = None,
 ) -> ResultValue:
     if not isinstance(path, str) or not path or "\0" in path:
         return _failure(DbError(DbErrorKind.CONNECTION, 0, "database path must be non-empty text without NUL"))
     if not isinstance(read_only, bool) or not isinstance(create, bool):
         return _failure(DbError(DbErrorKind.CONNECTION, 0, "read_only and create flags must be boolean"))
-    if read_only and create:
+    if read_only and create and flags is None:
         return _failure(DbError(DbErrorKind.CONNECTION, 0, "a read-only connection cannot use CREATE"))
     try:
         timeout = _integer(busy_timeout_ms, "busy_timeout_ms", 0, 2_147_483_647)
@@ -995,15 +996,25 @@ def open_database(
         filename = path.encode("utf-8")
         if len(filename) > 4096:
             raise _DbFailure(DbError(DbErrorKind.CONNECTION, 0, "database path exceeds 4096 UTF-8 bytes"))
-        flags = SQLITE_OPEN_FULLMUTEX | (SQLITE_OPEN_READONLY if read_only else SQLITE_OPEN_READWRITE)
-        if create:
-            flags |= SQLITE_OPEN_CREATE
+        if flags is None:
+            open_flags = SQLITE_OPEN_FULLMUTEX | (SQLITE_OPEN_READONLY if read_only else SQLITE_OPEN_READWRITE)
+            if create:
+                open_flags |= SQLITE_OPEN_CREATE
+        else:
+            open_flags = _integer(flags, "open flags", 0, 2_147_483_647)
+            allowed = SQLITE_OPEN_READONLY | SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_URI | SQLITE_OPEN_FULLMUTEX
+            access = open_flags & (SQLITE_OPEN_READONLY | SQLITE_OPEN_READWRITE)
+            if open_flags & ~allowed or access not in (SQLITE_OPEN_READONLY, SQLITE_OPEN_READWRITE):
+                raise _DbFailure(DbError(DbErrorKind.CONNECTION, 0, "unsupported or contradictory SQLite open flags"))
+            if access == SQLITE_OPEN_READONLY and open_flags & SQLITE_OPEN_CREATE:
+                raise _DbFailure(DbError(DbErrorKind.CONNECTION, 0, "SQLITE_OPEN_CREATE cannot be combined with READONLY"))
+            open_flags |= SQLITE_OPEN_FULLMUTEX
         filename_buffer = ctypes.create_string_buffer(filename + b"\0")
         raw = ctypes.c_void_p()
         code = int(api.open_v2(
             ctypes.cast(filename_buffer, ctypes.c_char_p),
             ctypes.byref(raw),
-            flags,
+            open_flags,
             None,
         ))
         if code != SQLITE_OK:
