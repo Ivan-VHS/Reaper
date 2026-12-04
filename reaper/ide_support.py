@@ -171,7 +171,7 @@ _REAPER_BUILTINS = frozenset({
 })
 _REAPER_TOKEN_PATTERN = re.compile(
     r'(?P<comment>\#[^\n]*)'
-    r'|(?P<string>"(?:\\[nrt"\\]|[^"\\\n])*")'
+    r'|(?P<string>"(?:\\.|[^"\\\n])*")'
     r'|(?P<number>[0-9]+(?:\.[0-9]+)?)'
     r'|(?P<identifier>[^\W\d]\w*)'
     r'|(?P<operator>::|:=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|\|>|[+\-*/%<>=!])'
@@ -185,10 +185,10 @@ def _reaper_highlight_spans(
     filename: str,
     syntax: str | None,
 ) -> tuple[HighlightSpan, ...]:
-    """Color the implemented Reaper slice separately from reserved catalogue words."""
+    """Color implemented Reaper syntax separately from catalogued reserved words."""
     profile = resolve_syntax_profile(syntax, filename)
     aliases = profile.keyword_aliases
-        spans: list[HighlightSpan] = []
+    spans: list[HighlightSpan] = []
     previous_word = ""
     awaiting_function_name = False
     awaiting_parameters = False
@@ -197,13 +197,37 @@ def _reaper_highlight_spans(
     for match in _REAPER_TOKEN_PATTERN.finditer(source):
         value = match.group()
         kind = match.lastgroup or "identifier"
-        role: str | None = None
         canonical = aliases.get(value, value)
+        role: str | None = None
 
         if kind == "comment":
             role = "comment"
         elif kind == "string":
-            role = "string"
+            cursor = 0
+            for escape in re.finditer(r'\\\\.', value):
+                if escape.start() > cursor:
+                    spans.append(HighlightSpan(
+                        "string", match.start() + cursor,
+                        match.start() + escape.start(), "string"
+                    ))
+                escape_value = escape.group()
+                escape_role = (
+                    "escape" if re.fullmatch(r'\\\\[nrt"\\\\]', escape_value)
+                    else "invalid"
+                )
+                spans.append(HighlightSpan(
+                    escape_role, match.start() + escape.start(),
+                    match.start() + escape.end(), escape_role
+                ))
+                cursor = escape.end()
+            if cursor < len(value):
+                spans.append(HighlightSpan(
+                    "string", match.start() + cursor, match.end(), "string"
+                ))
+            if cursor == 0:
+                spans.append(HighlightSpan("string", match.start(), match.end(), "string"))
+            previous_word = ""
+            continue
         elif kind == "number":
             role = "number"
         elif kind == "operator":
@@ -241,35 +265,10 @@ def _reaper_highlight_spans(
                 role = "parameter"
             elif previous_word == ".":
                 role = "property"
-            elif re.match(r"\s*\(", source[match.end():]):
+            elif re.match(r'\\s*\\(', source[match.end():]):
                 role = "function"
             else:
                 role = "identifier"
-
-        if kind == "string":
-            cursor = 0
-            for escape in re.finditer(r"\\\\.", value):
-                if escape.start() > cursor:
-                    spans.append(HighlightSpan(
-                        "string", match.start() + cursor, match.start() + escape.start(), "string"
-                    ))
-                escape_value = escape.group()
-                escape_role = (
-                    "escape" if re.fullmatch(r"\\\\[nrt""\\\\]", escape_value) else "invalid"
-                )
-                spans.append(HighlightSpan(
-                    escape_role, match.start() + escape.start(),
-                    match.start() + escape.end(), escape_role
-                ))
-                cursor = escape.end()
-            if cursor < len(value):
-                spans.append(HighlightSpan(
-                    "string", match.start() + cursor, match.end(), "string"
-                ))
-            if cursor == 0:
-                spans.append(HighlightSpan("string", match.start(), match.end(), "string"))
-            previous_word = ""
-            continue
 
         if role is not None:
             broad_kind = (
@@ -289,7 +288,6 @@ def _reaper_highlight_spans(
             previous_word = ""
 
     return tuple(spans)
-
 
 def highlight_spans(
     source: str,
