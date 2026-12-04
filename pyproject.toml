@@ -31,6 +31,7 @@ classifiers = [
 ]
 
 [project.scripts]
+reaper-compatibility = "reaper.compatibility:main"
 reaper = "reaper.cli:main"
 reaper-os = "reaper.os_toolchain:main"
 reaper-lsp = "reaper.lsp:serve"
