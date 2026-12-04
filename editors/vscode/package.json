@@ -1,53 +1,23 @@
 {
   "name": "reaper-most-language",
-  "displayName": "REAPER / MOST / GENREFLOW Language Support",
-  "description": "Syntax highlighting and editor configuration for MOST, Reaper and GENREFLOW source files.",
-  "version": "0.1.0",
+  "displayName": "Reaper Language Support — Ghost & Cable",
+  "description": "Syntax highlighting for Reaper and related language profiles, with the Ghost & Cable color theme.",
+  "version": "0.2.0",
   "publisher": "reaper-project",
-  "engines": {
-    "vscode": "^1.80.0"
-  },
-  "categories": [
-    "Programming Languages"
-  ],
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages", "Themes"],
   "contributes": {
     "languages": [
-      {
-        "id": "most",
-        "aliases": [
-          "MOST",
-          "most"
-        ],
-        "extensions": [
-          ".most",
-          ".rpr"
-        ],
-        "configuration": "./language-configuration.json"
-      },
-      {
-        "id": "genreflow",
-        "aliases": [
-          "GENREFLOW",
-          "GenreFlow",
-          "genreflow"
-        ],
-        "extensions": [
-          ".gen"
-        ],
-        "configuration": "./language-configuration.json"
-      }
+      { "id": "most", "aliases": ["Reaper", "Reaper / MOST", "MOST", "most"], "extensions": [".rpr", ".most"], "configuration": "./language-configuration.json" },
+      { "id": "genreflow", "aliases": ["GENREFLOW", "GenreFlow", "genreflow"], "extensions": [".gen"], "configuration": "./language-configuration.json" }
     ],
     "grammars": [
-      {
-        "language": "most",
-        "scopeName": "source.most",
-        "path": "./syntaxes/most.tmLanguage.json"
-      },
-      {
-        "language": "genreflow",
-        "scopeName": "source.genreflow",
-        "path": "./syntaxes/genreflow.tmLanguage.json"
-      }
+      { "language": "most", "scopeName": "source.reaper", "path": "./syntaxes/reaper.tmLanguage.json" },
+      { "language": "genreflow", "scopeName": "source.genreflow", "path": "./syntaxes/genreflow.tmLanguage.json" }
+    ],
+    "themes": [
+      { "label": "MOST White Red Blue", "uiTheme": "vs", "path": "./themes/most-white-red-blue-color-theme.json" },
+      { "label": "Reaper — Ghost & Cable", "uiTheme": "vs-dark", "path": "./themes/reaper-ghost-cable-color-theme.json" }
     ]
   }
 }

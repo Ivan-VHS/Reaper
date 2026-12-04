@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-gc-theme="dark" data-gc-accent="harper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>GHOST CABLE — LEGACY FUTURE 2026</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+body{min-height:100vh}.specimen{max-width:1600px;margin:auto}.hero{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:22px}.hero h1{margin:0;font-size:clamp(24px,3vw,38px);letter-spacing:-.035em}.hero p{max-width:600px;color:var(--gc-text-secondary);line-height:1.55}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.metrics strong{display:block;font-size:27px;margin-top:8px;font-variant-numeric:tabular-nums}.persona-row{display:flex;gap:8px;flex-wrap:wrap}.persona-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--gc-persona-accent);margin-right:7px}
+@media(max-width:639px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="gc-app">
+<header>
+<div class="gc-titlebar"><span class="gc-titlebar__brand">◈ GHOST CABLE</span><span class="gc-titlebar__context">LEGACY FUTURE / Design system specimen</span><div class="gc-window-controls" aria-label="Window controls"><button class="gc-window-control" aria-label="Minimize">–</button><button class="gc-window-control" aria-label="Maximize">□</button><button class="gc-window-control gc-window-control--close" aria-label="Close">×</button></div></div>
+<div class="gc-topbar"><strong>Workbench overview</strong><div class="persona-row"><span class="gc-chip"><span class="persona-dot"></span>Harper command blue</span><span class="gc-badge gc-badge--success">SYSTEM READY</span></div></div>
+</header>
+<div class="gc-workspace specimen">
+<nav class="gc-nav" aria-label="Primary navigation"><a class="gc-nav__item is-active" aria-current="page" href="#overview"><span class="gc-nav__icon">▦</span>Today</a><a class="gc-nav__item" href="#projects"><span class="gc-nav__icon">▣</span>Projects</a><a class="gc-nav__item" href="#files"><span class="gc-nav__icon">▤</span>Files</a><a class="gc-nav__item" href="#settings"><span class="gc-nav__icon">⚙</span>Settings</a></nav>
+<main class="gc-main">
+<section class="hero"><div><h1>Command center</h1><p>A calm tactical shell with XP-era warmth, Pocket command grammar and modern responsive behavior.</p></div><button class="gc-button gc-button--primary">＋ Create workspace</button></section>
+<section class="gc-grid">
+<article class="gc-card gc-card--command span-3"><div class="gc-label">ACTIVE PROJECTS</div><div class="metrics"><strong>12</strong></div><span class="gc-badge gc-badge--success">+2 this week</span></article>
+<article class="gc-card span-3"><div class="gc-label">BUILD HEALTH</div><strong style="display:block;font-size:27px;margin:8px 0">98.6%</strong><span class="gc-badge gc-badge--success">Nominal</span></article>
+<article class="gc-card span-3"><div class="gc-label">OPEN REVIEWS</div><strong style="display:block;font-size:27px;margin:8px 0">04</strong><span class="gc-badge gc-badge--warning">2 need attention</span></article>
+<article class="gc-card span-3"><div class="gc-label">SYNC STATUS</div><strong style="display:block;font-size:27px;margin:8px 0">Online</strong><span class="gc-badge gc-badge--info">Last sync 09:41</span></article>
+<article class="gc-card span-8"><div class="gc-card__header"><div><h2 class="gc-card__title">Project activity</h2><p class="gc-card__description">A glanceable Today-style summary, not a feed that demands attention.</p></div><button class="gc-button">View all</button></div><div class="gc-list"><div class="gc-list__row" aria-selected="true"><span>◈</span><strong>Reaper syntax fabric</strong><span class="gc-badge gc-badge--success">Verified</span><span class="gc-list__meta">09:22</span></div><div class="gc-list__row"><span>▣</span><strong>Desktop shell adaptation</strong><span class="gc-badge gc-badge--warning">In review</span><span class="gc-list__meta">Yesterday</span></div><div class="gc-list__row"><span>◇</span><strong>Mobile navigation</strong><span class="gc-badge gc-badge--info">In progress</span><span class="gc-list__meta">Dec 03</span></div></div><hr class="gc-divider"><label class="gc-label">Deployment progress</label><div class="gc-progress" style="margin-top:8px"><div class="gc-progress__value" style="width:72%"></div></div><p class="gc-helper" style="margin-top:7px">72% · 18 of 25 release gates completed</p></article>
+<article class="gc-card span-4"><div class="gc-card__header"><div><h2 class="gc-card__title">Field notes</h2><p class="gc-card__description">Warm olive and amber accent family.</p></div></div><div class="gc-alert gc-alert--warning"><strong>!</strong><span><b>Attention required</b><br>Two integration checks need review.</span></div><div class="gc-field" style="margin-top:16px"><label class="gc-label" for="sample-search">Search workspace</label><input class="gc-input" id="sample-search" placeholder="Find a project or file…"><span class="gc-helper">Search is available from keyboard and touch.</span></div></article>
+<article class="gc-card span-6"><h2 class="gc-card__title">Action controls</h2><div class="persona-row" style="margin-top:14px"><button class="gc-button gc-button--primary">Primary action</button><button class="gc-button gc-button--olive">Field action</button><button class="gc-button">Secondary</button><button class="gc-button gc-button--danger">Destructive</button></div></article>
+<article class="gc-card span-6"><h2 class="gc-card__title">Code spectrum</h2><pre class="gc-code"><span class="kw">craft</span> <span class="fn">build_profile</span>(value) {
+  <span class="kw">make</span> total := <span class="num">42</span>
+  <span class="flow">when</span> value &gt; total {
+    <span class="imp">emit</span> <span class="str">"Command accepted"</span>
+  }
+  <span class="comment"># Tactical state is explicit</span>
+}</pre></article>
+</section>
+</main>
+<aside class="gc-inspector"><h2 class="gc-card__title">Inspector</h2><p class="gc-card__description">Persistent details on desktop; becomes a sheet or detail page on mobile.</p><hr class="gc-divider"><div class="gc-field"><span class="gc-label">Appearance</span><div class="gc-chip">Graphite / Harper blue</div></div><div class="gc-field" style="margin-top:14px"><span class="gc-label">Density</span><div class="gc-chip">Comfortable</div></div><div class="gc-field" style="margin-top:14px"><span class="gc-label">Input modes</span><div class="gc-chip">Mouse · Touch · Keyboard · Pen</div></div></aside>
+</div>
+<div class="gc-commandbar" role="toolbar" aria-label="Context commands"><button class="gc-button gc-commandbar__softkey">Back</button><span class="gc-commandbar__spacer"></span><button class="gc-button gc-commandbar__softkey">More ▾</button><button class="gc-button gc-button--primary gc-commandbar__softkey">Open</button></div>
+<div class="gc-statusbar"><div class="gc-statusbar__group"><span>Ready</span><span class="gc-statusbar__optional">GHOST CABLE / 2026</span></div><div class="gc-statusbar__group"><span>Secure session</span><span>09:41</span></div></div>
+<div class="gc-taskbar"><button class="gc-start">Start</button><button class="gc-taskbar__item">Workbench</button><button class="gc-taskbar__item">Reaper Studio</button><span class="gc-taskbar__tray">◉ 09:41</span></div>
+</div>
+</body></html>

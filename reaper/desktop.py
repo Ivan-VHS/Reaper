@@ -182,6 +182,9 @@ class ReaperStudio(tk.Tk):
         for mode, label in (
             ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
             ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
+            ("ghost-cable-dark", "Ghost Cable — тёмная"),
+            ("ghost-cable-light", "Ghost Cable — светлая"),
+            ("ghost-cable-contrast", "Ghost Cable — высокая контрастность"),
         ):
             view_menu.add_radiobutton(label=label, variable=self._theme_mode, value=mode, command=self.apply_visual_theme)
         view_menu.add_separator()
@@ -584,7 +587,7 @@ class ReaperStudio(tk.Tk):
         """Keep the code editor, syntax colors and line gutter in the active theme."""
         palette = getattr(self, "_dak_palette", {})
         theme_name = getattr(self, "_dak_theme", self._theme_name)
-        dark = theme_name in {"dark", "night"}
+        dark = theme_name in {"dark", "night", "ghost-cable-dark", "ghost-cable-contrast"}
 
         editor_bg = palette.get("surface", "#0F2A45" if dark else "#FFFFFF")
         editor_fg = palette.get("fg", "#E8EDF2" if dark else "#122C45")
@@ -612,13 +615,29 @@ class ReaperStudio(tk.Tk):
             highlightthickness=1,
         )
 
-        syntax = (
-            {"keyword": "#C4B5FD", "string": "#5EEAD4",
-             "number": "#FCD34D", "comment": "#A7B4C7"}
-            if dark else
-            {"keyword": "#6D28D9", "string": "#0F766E",
-             "number": "#92400E", "comment": "#64748B"}
-        )
+        if theme_name == "ghost-cable-dark":
+            syntax = {
+                "keyword": "#73C2F0", "string": "#AFC58A",
+                "number": "#F0BD72", "comment": "#91A0AA",
+            }
+        elif theme_name == "ghost-cable-contrast":
+            syntax = {
+                "keyword": "#75D2FF", "string": "#D3F18B",
+                "number": "#FFD27A", "comment": "#C5C5C5",
+            }
+        elif theme_name == "ghost-cable-light":
+            syntax = {
+                "keyword": "#145F8B", "string": "#4D6B30",
+                "number": "#8A4D0C", "comment": "#60717C",
+            }
+        else:
+            syntax = (
+                {"keyword": "#C4B5FD", "string": "#5EEAD4",
+                 "number": "#FCD34D", "comment": "#A7B4C7"}
+                if dark else
+                {"keyword": "#6D28D9", "string": "#0F766E",
+                 "number": "#92400E", "comment": "#64748B"}
+            )
         for token, color in syntax.items():
             self.editor.tag_configure(token, foreground=color)
         self.editor.tag_configure(

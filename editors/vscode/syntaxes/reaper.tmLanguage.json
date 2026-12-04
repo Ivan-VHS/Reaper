@@ -1,0 +1,196 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Reaper",
+  "scopeName": "source.reaper",
+  "fileTypes": [
+    "rpr"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#function-definitions"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#control"
+    },
+    {
+      "include": "#imports"
+    },
+    {
+      "include": "#reserved"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#function-calls"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.reaper",
+          "match": "#[^\\n]*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.reaper",
+          "begin": "\"",
+          "end": "\"|(?=\\n)",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.reaper"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.reaper"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.reaper",
+              "match": "\\\\(?:[nrt\"\\\\])"
+            },
+            {
+              "name": "invalid.illegal.escape.reaper",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "function-definitions": {
+      "patterns": [
+        {
+          "name": "meta.function.definition.reaper",
+          "begin": "\\b(craft|функция)(\\s+)([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "end": "(?=\\s*\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.declaration.reaper"
+            },
+            "3": {
+              "name": "entity.name.function.reaper"
+            }
+          }
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.reaper",
+          "match": "(?<![A-Za-z_])[0-9]+(?:\\.[0-9]+)?(?![A-Za-z_])"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.reaper",
+          "match": "\\b(?:true|false|nothing|истина|ложь|ничего)\\b"
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "keyword.declaration.reaper",
+          "match": "\\b(?:make|vary|change|craft|пусть|переменная|изменить|функция)\\b"
+        }
+      ]
+    },
+    "control": {
+      "patterns": [
+        {
+          "name": "keyword.control.reaper",
+          "match": "\\b(?:yield|emit|when|otherwise|each|in|loop|while|and|or|not|вернуть|вывести|если|иначе|для|в|цикл|пока|и|или|не)\\b"
+        }
+      ]
+    },
+    "imports": {
+      "patterns": [
+        {
+          "name": "keyword.import.reaper",
+          "match": "\\b(?:import|export|as|импорт|экспорт|как)\\b"
+        }
+      ]
+    },
+    "reserved": {
+      "patterns": [
+        {
+          "name": "keyword.other.reserved.reaper",
+          "match": "\\b(?:module|pub|fn|struct|enum|trait|impl|type|const|let|mut|return|if|else|match|region|raw|arena|signal|async|await|test|comptime|requires|ensures|unsafe|extern|drop|where|for|break|continue|defer|модуль|публичный|процедура|структура|перечисление|типаж|реализация|тип|константа|связать|изменяемый|возврат|условие|альтернатива|выбор|область|сырой|арена|сигнал|асинхронно|ожидать|тест|вычислить_при_сборке|требует|гарантирует|небезопасно|внешний|где|уничтожить|для_каждого|прервать|продолжить|отложить)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.reaper",
+          "match": "\\b(?:i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|unit|option|result)\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.reaper",
+          "match": "\\b(?:text|number|length|range|map|keep|fold|sum|min|max|sort|reverse|unique|join|split|maza_status|maza_links|maza_refresh|maza_detach)\\b"
+        }
+      ]
+    },
+    "function-calls": {
+      "patterns": [
+        {
+          "name": "entity.name.function.call.reaper",
+          "match": "\\b[\\p{L}_][\\p{L}\\p{N}_]*(?=\\s*\\()"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.reaper",
+          "match": "(?::=|::|==|!=|<=|>=|\\/\\/|\\*\\*|\\+\\+|\\.\\.|->|\\|>|[+*\\/%<>=!-])"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.reaper",
+          "match": "[(){}\\[\\],;]"
+        }
+      ]
+    }
+  }
+}
