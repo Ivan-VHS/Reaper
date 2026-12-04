@@ -57,6 +57,12 @@ class JoraFinalFrameworkTests(unittest.TestCase):
         self.assertIn("odin-odin", [row["slug"] for row in foundry])
         self.assertIn("hwgx", [row["slug"] for row in foundry])
 
+    def test_application_forge_uses_odin_odin_without_hwgx(self):
+        rows = resolve_frameworks(["application.forge"])
+        slugs = [row["slug"] for row in rows]
+        self.assertIn("odin-odin", slugs)
+        self.assertNotIn("hwgx", slugs)
+
     def test_media_apps_add_hwgx_without_claiming_neural_runtime(self):
         rows = resolve_frameworks(["audio.editor"])
         slugs = [row["slug"] for row in rows]
