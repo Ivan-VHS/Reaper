@@ -36,12 +36,14 @@
       "pass_marker": "RFORGE_SAAS_BACKEND_V1:PASS",
       "engine": "default",
       "theme_file": "mora/theme.json",
-      "design_system_version": 3
+      "design_system_version": 3,
+      "icon_sprite": "assets/identity/mora-icons.svg",
+      "iconography_version": 1
     },
     {
       "id": "pytyliki.compute-policy",
       "repository": "Ivan-VHS/Pytyliki",
-      "ref": "22ede1b85530304ff4d65bd0fb705bb87c9b760e",
+      "ref": "adf54b10004fd8a80cbf616ededc523224c5782d",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
@@ -55,12 +57,14 @@
       "pass_marker": "PYTYLIKI_SAAS_COMPUTE_POLICY_V1:PASS",
       "engine": "vm",
       "theme_file": "mora/theme.json",
-      "design_system_version": 3
+      "design_system_version": 3,
+      "icon_sprite": "assets/identity/mora-icons.svg",
+      "iconography_version": 1
     },
     {
       "id": "dak.tenant-service-boundary",
       "repository": "Ivan-VHS/DAK",
-      "ref": "94ccc67bf6a1ebf2ef2378dd1b23612e98b2ee8c",
+      "ref": "06ace210f218cff8ed58b2e2b860f93edf4612c0",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
@@ -74,12 +78,14 @@
       "pass_marker": "DAK_SAAS_TENANT_CONTEXT_V1:PASS",
       "engine": "default",
       "theme_file": "mora/theme.json",
-      "design_system_version": 3
+      "design_system_version": 3,
+      "icon_sprite": "assets/identity/mora-icons.svg",
+      "iconography_version": 1
     },
     {
       "id": "oplague.evidence-policy",
       "repository": "Ivan-VHS/OPlague",
-      "ref": "a15cdd6522dc294dbbe85acc68295e5a99f32ce8",
+      "ref": "a91c2e94461efaf9cd805cede78e109e0d9b72d1",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
@@ -93,12 +99,14 @@
       "pass_marker": "OPLAGUE_SAAS_TENANT_EVIDENCE_V1:PASS",
       "engine": "vm",
       "theme_file": "mora/theme.json",
-      "design_system_version": 3
+      "design_system_version": 3,
+      "icon_sprite": "assets/identity/mora-icons.svg",
+      "iconography_version": 1
     },
     {
       "id": "ventusample.audio-workspace",
       "repository": "Ivan-VHS/VentuSample",
-      "ref": "7994fd7ebc6080563ffe7f8a800990ca9515f99b",
+      "ref": "89098a3fc3a421d2dbfd152932042b817c2ede5a",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
@@ -112,12 +120,14 @@
       "pass_marker": "VENTUSAMPLE_SAAS_AUDIO_WORKSPACE_V1:PASS",
       "engine": "vm",
       "theme_file": "mora/theme.json",
-      "design_system_version": 3
+      "design_system_version": 3,
+      "icon_sprite": "assets/identity/mora-icons.svg",
+      "iconography_version": 1
     },
     {
       "id": "kaskad.research-workspace",
       "repository": "Ivan-VHS/Kaskad",
-      "ref": "8ad7e43c08c989e2272a9c35ba5e81ac0b8f79c7",
+      "ref": "dcc777ac93b5fa12a087259f2a5839cebf269121",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
@@ -131,12 +141,19 @@
       "pass_marker": "KASKAD_SAAS_RESEARCH_WORKSPACE_V1:PASS",
       "engine": "vm",
       "theme_file": "mora/theme.json",
-      "design_system_version": 3
+      "design_system_version": 3,
+      "icon_sprite": "assets/identity/mora-icons.svg",
+      "iconography_version": 1
     }
   ],
   "design_system": {
     "name": "MORA",
     "version": 3,
     "manifest": "Future Dirty Swag & Uptown Bounce 2026"
+  },
+  "iconography": {
+    "name": "MORA",
+    "version": 1,
+    "sprite": "assets/identity/mora-icons.svg"
   }
 }
