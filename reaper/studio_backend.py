@@ -9,6 +9,7 @@ It is not an OS sandbox, a remote API, or the native DABI64 desktop host.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -518,7 +519,7 @@ class StudioBackend:
                     raise StudioBackendError("unsafe_document_path", "document must be a regular file")
                 current = self._read_regular_file(path, self.max_document_bytes, error_code="document_io")
                 current_hash = self._sha256(current)
-                if expected_sha256 is None or not hashlib.compare_digest(current_hash, expected_sha256):
+                if expected_sha256 is None or not hmac.compare_digest(current_hash, expected_sha256):
                     raise StudioBackendError("write_conflict", "document changed since it was opened; reload before saving")
             elif expected_sha256 is not None:
                 raise StudioBackendError("write_conflict", "document no longer exists; reload before saving")
