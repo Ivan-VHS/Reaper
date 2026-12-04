@@ -185,6 +185,6 @@ int main(void) {
     test_u32_constant_range_is_verified();
     test_unsupported_signature_fails_closed();
     test_output_capacity_is_bounded();
-    puts("typed IR u32 host C17 backend tests: 4 groups passed");
+    puts("typed IR u32 host C17 backend tests: 5 groups passed");
     return 0;
 }
