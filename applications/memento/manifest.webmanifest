@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "MEMENTO — живые стикеры",
+  "short_name": "MEMENTO",
+  "description": "Локальная система живых стикеров с контекстом, связями и уведомлениями.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f2ed",
+  "theme_color": "#f4f2ed",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "assets/memento-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

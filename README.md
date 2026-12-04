@@ -58,6 +58,10 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 
 ![Reaper toolchain preview](assets/reaper-toolchain-preview.svg)
 
+## MEMENTO — Living Stickers
+
+MEMENTO is a local-first desktop/mobile PWA for evolving notes. Stickers carry lifecycle state, scheduled return moments, typed relationships, recurrence and a per-card event trail. The Reaper application layer exposes it as `reaper-memento`; the SQLite store uses WAL and full synchronous commits. See [MEMENTO v1](docs/MEMENTO_LIVING_STICKERS_V1.md) for launch instructions, release identity, security and notification boundaries.
+
 ## Architecture map
 
 | Concern | Canonical reference |
