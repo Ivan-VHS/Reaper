@@ -311,8 +311,9 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     persona_name = getattr(root, "_mora_persona_name", None) or _load_persona(app_key)
     root._mora_persona_name = persona_name  # type: ignore[attr-defined]
     persona = persona_palette_for(persona_name)
+    persona_accent = persona["accent_light"] if selected == "light" else persona["accent"]
     palette.update({
-        "persona_accent": persona["accent"],
+        "persona_accent": persona_accent,
         "persona_deep": persona["deep"],
         "persona_secondary": persona["secondary"],
         "persona_highlight": persona["highlight"],
@@ -478,11 +479,11 @@ MORA_SYNTAX_PALETTES: dict[str, dict[str, str]] = {
 
 
 MORA_PERSONA_PALETTES: dict[str, dict[str, str]] = {
-    "cable": {"accent":"#E4AF65", "deep":"#28343F", "secondary":"#718052", "highlight":"#CB714F"},
-    "harper": {"accent":"#66B9EC", "deep":"#142B40", "secondary":"#A5D9F1", "highlight":"#C7AA7D"},
-    "ging": {"accent":"#A5B27D", "deep":"#2F4A3D", "secondary":"#A89A73", "highlight":"#82AFC4"},
-    "shanks": {"accent":"#CB645A", "deep":"#4C202B", "secondary":"#F0E8DC", "highlight":"#D2AD6F"},
-    "mora": {"accent":"#A78BFA", "deep":"#181818", "secondary":"#55C9B5", "highlight":"#FFD700"},
+    "cable": {"accent":"#E4AF65", "accent_light":"#7A4A18", "deep":"#28343F", "secondary":"#718052", "highlight":"#CB714F"},
+    "harper": {"accent":"#66B9EC", "accent_light":"#1D5D86", "deep":"#142B40", "secondary":"#A5D9F1", "highlight":"#C7AA7D"},
+    "ging": {"accent":"#A5B27D", "accent_light":"#465D37", "deep":"#2F4A3D", "secondary":"#A89A73", "highlight":"#82AFC4"},
+    "shanks": {"accent":"#CB645A", "accent_light":"#94343D", "deep":"#4C202B", "secondary":"#F0E8DC", "highlight":"#D2AD6F"},
+    "mora": {"accent":"#A78BFA", "accent_light":"#5842A1", "deep":"#181818", "secondary":"#55C9B5", "highlight":"#FFD700"},
 }
 
 
