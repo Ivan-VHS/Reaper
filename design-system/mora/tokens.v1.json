@@ -1,0 +1,874 @@
+{
+  "schema": "ivan-vhs.mora.design-tokens.v1",
+  "version": "1.0.0",
+  "system": "MORA",
+  "product": "Reaper Studio",
+  "themes": {
+    "dark": {
+      "label": "MORA Dark",
+      "canvas": "#050505",
+      "surface": "#101010",
+      "elevated": "#181818",
+      "overlay": "#222222",
+      "text": "#FFFFFF",
+      "text_secondary": "#D8D8D8",
+      "text_muted": "#A3A3A3",
+      "text_disabled": "#858585",
+      "border": "#343434",
+      "border_strong": "#555555",
+      "border_subtle": "#252525",
+      "action": "#FFD700",
+      "action_hover": "#FFE36E",
+      "on_action": "#070707",
+      "action_subtle": "#3B3000",
+      "product_accent": "#A78BFA",
+      "product_secondary": "#55C9B5",
+      "focus": "#FFD700",
+      "selection": "#3B3000",
+      "selection_text": "#FFFFFF",
+      "success": "#6EDAA3",
+      "success_surface": "#102D20",
+      "warning": "#FFD700",
+      "warning_surface": "#332900",
+      "error": "#FF7777",
+      "error_surface": "#351414",
+      "info": "#79B8FF",
+      "info_surface": "#112A42",
+      "editor": "#101010",
+      "editor_gutter": "#181818",
+      "editor_line": "#1A1A1A",
+      "syntax": {
+        "declaration": "#79B8FF",
+        "control": "#FF8A80",
+        "import": "#E8C477",
+        "reserved": "#B88B78",
+        "type": "#8ED7E8",
+        "function": "#E6AE78",
+        "builtin": "#FFD36E",
+        "string": "#A9C981",
+        "escape": "#D9A5ED",
+        "number": "#F4BD73",
+        "constant": "#84DCC6",
+        "operator": "#E18A9A",
+        "pipeline": "#73BCE0",
+        "punctuation": "#B5BEC7",
+        "comment": "#A4ADB5",
+        "identifier": "#F2F2F2",
+        "property": "#B5D0BC",
+        "parameter": "#D9C29B",
+        "invalid": "#FF7777"
+      }
+    },
+    "light": {
+      "label": "MORA Light",
+      "canvas": "#F2F5F7",
+      "surface": "#FFFFFF",
+      "elevated": "#E9EEF2",
+      "overlay": "#FFFFFF",
+      "text": "#17212B",
+      "text_secondary": "#35434F",
+      "text_muted": "#5D6B76",
+      "text_disabled": "#687680",
+      "border": "#C6D0D7",
+      "border_strong": "#8999A5",
+      "border_subtle": "#DFE5E9",
+      "action": "#795B00",
+      "action_hover": "#614800",
+      "on_action": "#FFFFFF",
+      "action_subtle": "#F4E8B9",
+      "product_accent": "#5746A8",
+      "product_secondary": "#176E65",
+      "focus": "#155D9B",
+      "selection": "#D8E9F7",
+      "selection_text": "#17212B",
+      "success": "#17643E",
+      "success_surface": "#E1F2E8",
+      "warning": "#795B00",
+      "warning_surface": "#F8F0D8",
+      "error": "#A52632",
+      "error_surface": "#F9E4E5",
+      "info": "#155D9B",
+      "info_surface": "#E2EFF8",
+      "editor": "#FFFFFF",
+      "editor_gutter": "#F1F4F6",
+      "editor_line": "#F4F7F9",
+      "syntax": {
+        "declaration": "#155D9B",
+        "control": "#9A3449",
+        "import": "#795A17",
+        "reserved": "#76564B",
+        "type": "#126477",
+        "function": "#894A1B",
+        "builtin": "#75520C",
+        "string": "#496C2B",
+        "escape": "#744F8C",
+        "number": "#875015",
+        "constant": "#17695B",
+        "operator": "#923B58",
+        "pipeline": "#1D5D89",
+        "punctuation": "#52606A",
+        "comment": "#596A73",
+        "identifier": "#17212B",
+        "property": "#385D50",
+        "parameter": "#684C39",
+        "invalid": "#B42332"
+      }
+    },
+    "high_contrast": {
+      "label": "MORA High Contrast",
+      "canvas": "#000000",
+      "surface": "#000000",
+      "elevated": "#101010",
+      "overlay": "#181818",
+      "text": "#FFFFFF",
+      "text_secondary": "#FFFFFF",
+      "text_muted": "#E6E6E6",
+      "text_disabled": "#C8C8C8",
+      "border": "#FFFFFF",
+      "border_strong": "#FFFFFF",
+      "border_subtle": "#BFBFBF",
+      "action": "#FFE66D",
+      "action_hover": "#FFF2A6",
+      "on_action": "#000000",
+      "action_subtle": "#493900",
+      "product_accent": "#C6B7FF",
+      "product_secondary": "#79F0D8",
+      "focus": "#FFFFFF",
+      "selection": "#004C7A",
+      "selection_text": "#FFFFFF",
+      "success": "#91FFC0",
+      "success_surface": "#003B20",
+      "warning": "#FFE28A",
+      "warning_surface": "#4A3200",
+      "error": "#FF9999",
+      "error_surface": "#4C0000",
+      "info": "#91DFFF",
+      "info_surface": "#002A45",
+      "editor": "#000000",
+      "editor_gutter": "#101010",
+      "editor_line": "#161616",
+      "syntax": {
+        "declaration": "#75D2FF",
+        "control": "#FF9999",
+        "import": "#FFE28A",
+        "reserved": "#FFC29A",
+        "type": "#A8F0FF",
+        "function": "#FFD6A5",
+        "builtin": "#FFEBAA",
+        "string": "#D3F18B",
+        "escape": "#F1B5FF",
+        "number": "#FFD27A",
+        "constant": "#91FFC0",
+        "operator": "#FFB3B3",
+        "pipeline": "#8BD9FF",
+        "punctuation": "#E0E0E0",
+        "comment": "#C5C5C5",
+        "identifier": "#FFFFFF",
+        "property": "#B9F0D5",
+        "parameter": "#FFE0B8",
+        "invalid": "#FFFFFF"
+      }
+    }
+  },
+  "persona_accents": {
+    "cable": {
+      "source": "Cable — Deadpool 2",
+      "use": "hardware, diagnostics, measured state, restrained tactical emphasis",
+      "palette": {
+        "50": "#F4F6F7",
+        "100": "#DDE3E7",
+        "200": "#B8C4CC",
+        "300": "#8C9BA6",
+        "400": "#667783",
+        "500": "#465763",
+        "600": "#34434F",
+        "700": "#28343F",
+        "800": "#1A252E",
+        "900": "#0E161D",
+        "olive": "#718052",
+        "field_green": "#A5B27D",
+        "brass": "#B8844D",
+        "amber": "#E4AF65",
+        "ember": "#CB714F"
+      }
+    },
+    "harper": {
+      "source": "Jack Harper / The Illusive Man — Mass Effect",
+      "use": "primary product focus, navigation, command and precise selection",
+      "palette": {
+        "50": "#F0F7FB",
+        "100": "#D5EAF4",
+        "200": "#ACD4E8",
+        "300": "#82BFDF",
+        "400": "#66B9EC",
+        "500": "#428FBF",
+        "600": "#28658E",
+        "700": "#1C4A6B",
+        "800": "#142B40",
+        "900": "#091522",
+        "ice": "#A5D9F1",
+        "frost": "#E1EDF3",
+        "champagne": "#C7AA7D"
+      }
+    },
+    "ging": {
+      "source": "Ging Freecss — Hunter × Hunter",
+      "use": "exploration, collections, discovery, knowledge and low-pressure surfaces",
+      "palette": {
+        "50": "#F5F7F1",
+        "100": "#E3E9D8",
+        "200": "#C7D3B4",
+        "300": "#A5B78D",
+        "400": "#879D70",
+        "500": "#778A62",
+        "600": "#5C7353",
+        "700": "#4C6850",
+        "800": "#2F4A3D",
+        "900": "#1D3028",
+        "moss": "#778A62",
+        "khaki": "#A89A73",
+        "parchment": "#E4DDC9",
+        "sky": "#82AFC4"
+      }
+    },
+    "shanks": {
+      "source": "Shanks — One Piece",
+      "use": "rare high-value emphasis, destructive actions and editorial warmth",
+      "palette": {
+        "50": "#FBF4F2",
+        "100": "#F1DFDC",
+        "200": "#E5C0BC",
+        "300": "#D69A94",
+        "400": "#CB645A",
+        "500": "#A13D4B",
+        "600": "#842F40",
+        "700": "#672A38",
+        "800": "#4C202B",
+        "900": "#2D121A",
+        "wine": "#672A38",
+        "oxblood": "#4C202B",
+        "linen": "#F0E8DC",
+        "gold": "#D2AD6F"
+      }
+    }
+  },
+  "heritage": {
+    "pocket_pc_windows_mobile_2003": {
+      "layout_grammar": [
+        "compact title/context bar",
+        "single primary task surface",
+        "context-sensitive command bar",
+        "left/right softkey actions",
+        "short hierarchical navigation",
+        "explicit Back/Close action",
+        "small-screen list/detail navigation"
+      ],
+      "preserve": [
+        "clear focus order",
+        "text labels for softkeys",
+        "non-modal task continuity",
+        "stylus and directional-key operation"
+      ],
+      "modernize": [
+        "minimum 48px touch targets",
+        "responsive reflow",
+        "safe-area and software-keyboard handling",
+        "screen-reader names",
+        "searchable commands",
+        "undo/confirmation for destructive actions"
+      ],
+      "do_not_copy": [
+        "240px fixed viewport layouts",
+        "tiny legacy text sizes",
+        "hover-only actions",
+        "stylus-only interactions"
+      ]
+    },
+    "windows_xp": {
+      "visual_cues": [
+        "blue title chrome",
+        "subtle dimensional gradients",
+        "soft inset and outset bevels",
+        "discoverable button affordances",
+        "clear selected and pressed states",
+        "compact taskbar and status bar"
+      ],
+      "constraints": [
+        "use chrome at shell boundaries, not every card",
+        "no permanent glossy gradients on content panels",
+        "red close/destructive control stays semantically unambiguous",
+        "keep the interface quiet and modern"
+      ]
+    }
+  },
+  "layout": {
+    "spacing_unit_px": 4,
+    "spacing_scale_px": [
+      0,
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      32,
+      40,
+      48,
+      64,
+      80,
+      96
+    ],
+    "breakpoints_px": {
+      "compact_max": 639,
+      "medium_min": 640,
+      "medium_max": 1023,
+      "desktop_min": 1024,
+      "wide_min": 1366,
+      "ultrawide_min": 1920
+    },
+    "grid_columns": {
+      "compact": 4,
+      "medium": 8,
+      "desktop": 12
+    },
+    "content_max_width_px": 1600,
+    "sidebar_width_px": {
+      "compact": 0,
+      "medium": 240,
+      "desktop": 280
+    },
+    "inspector_width_px": {
+      "medium": 288,
+      "desktop": 320
+    },
+    "safe_area": true
+  },
+  "density": {
+    "compact": {
+      "row_px": 36,
+      "control_px": 36,
+      "toolbar_px": 40
+    },
+    "comfortable": {
+      "row_px": 44,
+      "control_px": 44,
+      "toolbar_px": 48
+    },
+    "touch": {
+      "row_px": 52,
+      "control_px": 48,
+      "toolbar_px": 56
+    }
+  },
+  "typography": {
+    "ui": [
+      "Segoe UI Variable",
+      "Segoe UI",
+      "Inter",
+      "system-ui",
+      "sans-serif"
+    ],
+    "display": [
+      "Segoe UI Variable Display",
+      "Segoe UI",
+      "Inter",
+      "sans-serif"
+    ],
+    "code": [
+      "Cascadia Code",
+      "JetBrains Mono",
+      "Consolas",
+      "monospace"
+    ],
+    "legacy_metadata": [
+      "Tahoma",
+      "Segoe UI",
+      "sans-serif"
+    ],
+    "scale_px": {
+      "caption": 12,
+      "label": 13,
+      "body_small": 14,
+      "body": 16,
+      "body_large": 18,
+      "title_small": 20,
+      "title": 24,
+      "title_large": 32,
+      "display": 40,
+      "hero": 48
+    },
+    "line_height": {
+      "compact": 1.25,
+      "normal": 1.5,
+      "relaxed": 1.65
+    },
+    "rules": [
+      "Respect operating-system text scaling.",
+      "No essential text below 12px.",
+      "Use tabular figures for measurements and line numbers.",
+      "Use sentence case for controls."
+    ]
+  },
+  "shape": {
+    "radius_xs": 4,
+    "radius_control": 8,
+    "radius_card": 12,
+    "radius_panel": 16,
+    "radius_window": 18,
+    "border_px": 1,
+    "focus_ring_px": 2
+  },
+  "motion": {
+    "fast_ms": 100,
+    "standard_ms": 180,
+    "emphasized_ms": 240,
+    "easing": "cubic-bezier(.2,0,0,1)",
+    "rules": [
+      "Motion communicates state changes.",
+      "Respect reduced motion.",
+      "No mandatory parallax, auto-advancing content or animated layout."
+    ]
+  },
+  "interaction": {
+    "touch_target_min_px": 48,
+    "pointer_target_min_px": 24,
+    "keyboard_focus_visible": true,
+    "no_color_only_status": true,
+    "long_press_optional": true,
+    "drag_drop_alternative_required": true,
+    "safe_area_insets": true,
+    "software_keyboard_avoidance": true,
+    "supports": [
+      "mouse",
+      "keyboard",
+      "touch",
+      "stylus",
+      "screen reader",
+      "voice control",
+      "switch access"
+    ],
+    "zoom_reflow_percent": [
+      100,
+      200,
+      300,
+      400
+    ]
+  },
+  "components": {
+    "shell": [
+      "desktop titlebar",
+      "window controls",
+      "toolbar",
+      "navigation rail",
+      "workspace sidebar",
+      "inspector",
+      "bottom drawer",
+      "status bar",
+      "taskbar",
+      "mobile top bar",
+      "mobile bottom navigation",
+      "softkey command bar"
+    ],
+    "navigation": [
+      "breadcrumb",
+      "tree",
+      "tabs",
+      "segmented control",
+      "back action",
+      "command palette"
+    ],
+    "actions": [
+      "primary button",
+      "secondary button",
+      "quiet button",
+      "danger button",
+      "split button",
+      "icon button",
+      "toggle"
+    ],
+    "data": [
+      "list row",
+      "table",
+      "tree row",
+      "card",
+      "metric",
+      "timeline",
+      "empty state",
+      "skeleton"
+    ],
+    "input": [
+      "text",
+      "search",
+      "select",
+      "checkbox",
+      "radio",
+      "switch",
+      "slider",
+      "date time",
+      "file"
+    ],
+    "feedback": [
+      "badge",
+      "inline alert",
+      "toast",
+      "progress",
+      "validation",
+      "diagnostic"
+    ],
+    "overlay": [
+      "popover",
+      "context menu",
+      "command palette",
+      "dialog",
+      "bottom sheet",
+      "drawer"
+    ]
+  },
+  "validation": {
+    "syntax_color_background_pairs": [
+      {
+        "mode": "dark",
+        "role": "declaration",
+        "color": "#79B8FF",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "control",
+        "color": "#FF8A80",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "import",
+        "color": "#E8C477",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "reserved",
+        "color": "#B88B78",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "type",
+        "color": "#8ED7E8",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "function",
+        "color": "#E6AE78",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "builtin",
+        "color": "#FFD36E",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "string",
+        "color": "#A9C981",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "escape",
+        "color": "#D9A5ED",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "number",
+        "color": "#F4BD73",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "constant",
+        "color": "#84DCC6",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "operator",
+        "color": "#E18A9A",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "pipeline",
+        "color": "#73BCE0",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "punctuation",
+        "color": "#B5BEC7",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "comment",
+        "color": "#A4ADB5",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "identifier",
+        "color": "#F2F2F2",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "property",
+        "color": "#B5D0BC",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "parameter",
+        "color": "#D9C29B",
+        "background": "#101010"
+      },
+      {
+        "mode": "dark",
+        "role": "invalid",
+        "color": "#FF7777",
+        "background": "#101010"
+      },
+      {
+        "mode": "light",
+        "role": "declaration",
+        "color": "#155D9B",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "control",
+        "color": "#9A3449",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "import",
+        "color": "#795A17",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "reserved",
+        "color": "#76564B",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "type",
+        "color": "#126477",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "function",
+        "color": "#894A1B",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "builtin",
+        "color": "#75520C",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "string",
+        "color": "#496C2B",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "escape",
+        "color": "#744F8C",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "number",
+        "color": "#875015",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "constant",
+        "color": "#17695B",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "operator",
+        "color": "#923B58",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "pipeline",
+        "color": "#1D5D89",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "punctuation",
+        "color": "#52606A",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "comment",
+        "color": "#596A73",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "identifier",
+        "color": "#17212B",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "property",
+        "color": "#385D50",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "parameter",
+        "color": "#684C39",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "light",
+        "role": "invalid",
+        "color": "#B42332",
+        "background": "#FFFFFF"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "declaration",
+        "color": "#75D2FF",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "control",
+        "color": "#FF9999",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "import",
+        "color": "#FFE28A",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "reserved",
+        "color": "#FFC29A",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "type",
+        "color": "#A8F0FF",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "function",
+        "color": "#FFD6A5",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "builtin",
+        "color": "#FFEBAA",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "string",
+        "color": "#D3F18B",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "escape",
+        "color": "#F1B5FF",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "number",
+        "color": "#FFD27A",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "constant",
+        "color": "#91FFC0",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "operator",
+        "color": "#FFB3B3",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "pipeline",
+        "color": "#8BD9FF",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "punctuation",
+        "color": "#E0E0E0",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "comment",
+        "color": "#C5C5C5",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "identifier",
+        "color": "#FFFFFF",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "property",
+        "color": "#B9F0D5",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "parameter",
+        "color": "#FFE0B8",
+        "background": "#000000"
+      },
+      {
+        "mode": "high_contrast",
+        "role": "invalid",
+        "color": "#FFFFFF",
+        "background": "#000000"
+      }
+    ],
+    "minimum_text_contrast_ratio": 4.5
+  }
+}
