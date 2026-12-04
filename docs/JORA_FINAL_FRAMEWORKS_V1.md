@@ -1,0 +1,58 @@
+# Jora — final framework architecture
+
+**Registry:** `reaper.jora.framework-catalog.v1`  
+**Canonical public families:** exactly six  
+**Application factory:** Jora  
+**Runtime authority:** Reaper / ДОМ contracts and evidence
+
+## Final six
+
+| Framework | Canonical responsibility | Public boundary |
+|---|---|---|
+| **Kapsul** | Application composition and packaging | Capability catalogues, dependency closure, manifests, lockfiles and deterministic project composition |
+| **ESTROMO** | Workflow and job orchestration | Workflow graphs, bounded queues, task lifecycle, event routing and back-pressure |
+| **PZERO** | Security and trust | Default-deny policy, capability grants, provenance, validation, fault containment and release evidence |
+| **Odin-Odin** | Neural and model systems | Model/provider contracts, prompt policy, text/image/audio/video/code/multimodal routing and inference jobs |
+| **HWGX** | Hardware and media backends | Native/media/accelerator adapters, device lifecycle, explicit permissions and target qualification |
+| **Zozo** | Application experience | Application shells, navigation, interaction contracts, diagnostics presentation and accessibility policy |
+
+The canonical IDs are `jora.framework.kapsul.v1`, `jora.framework.estromo.v1`, `jora.framework.pzero.v1`, `jora.framework.odin-odin.v1`, `jora.framework.hwgx.v1` and `jora.framework.zozo.v1`. The machine-readable authority is `frameworks/jora-final-six.v1.json`; the Reaper-native discovery surface is `frameworks/jora_final_six.rpr`.
+
+## Layering and migration rule
+
+Jora remains the application catalogue, naming, composition and generation platform. A generated application is still an independently named product and must not contain the platform name in its product name.
+
+The six families are the only public top-level framework choices. The previous foundation, governance, Banka, RForge and framework-federation modules are not deleted or falsely represented as six implementations already completed. Their useful operations are grouped beneath the six families as internal implementation modules. The legacy 39-entry catalogue and its component subcatalogues remain available through explicitly named compatibility functions. Public discovery returns only the six final families; legacy lookups remain available to prevent data loss during migration.
+
+The existing C17 framework-suite registry is a lower-level operation-contract ABI, not a competing Jora application framework catalogue. Its operation descriptors remain internal implementation contracts and must not be reported as six fully implemented C17 domain backends. Odin-Odin, HWGX and the other families remain `contract_only` until native handlers, host adapters and target conformance evidence exist.
+
+## Neural generation is one Jora capability family
+
+The following first-party capability IDs are registered in Jora:
+
+- `neural.text.generation`
+- `neural.image.generation`
+- `neural.audio.generation`
+- `neural.video.generation`
+- `neural.code.generation`
+- `neural.multimodal.generation`
+
+All six bind to Odin-Odin. Media generation also selects HWGX. ESTROMO owns their asynchronous job and event lifecycle; PZERO gates providers, local model paths, data transfer and output publication; Kapsul resolves and locks component dependencies; Zozo exposes the user-facing generation workflow.
+
+A Jora manifest records the framework closure and generation capabilities selected by the application formula. This is a declarative integration contract, not proof that a model or provider is installed. Content Foundry performs read-only local tool discovery and produces an invocation plan only. It does not launch tools, download weights, call hosted APIs, execute generated code or grant device/network permissions. A provider is considered executable only after its adapter, model identity/digest, input/output contract, authorization and conformance tests exist.
+
+## Application binding
+
+Every generated Jora application includes the core families Kapsul, ESTROMO, PZERO and Zozo. Odin-Odin is added when the formula includes a neural generation component or the knowledge graph component. HWGX is added when the formula contains media, speech, image, video or media-generation components. Framework dependencies are resolved deterministically and written to `jora.app.json`, `jora.frameworks.json` and `jora.lock.json`.
+
+This does not alter Jora's existing application maturity gate: specification-only components keep `installable=false` and `executable_capabilities=[]`. No scaffold, framework descriptor, provider discovery result or manifest declaration is implementation evidence.
+
+## Verification gates
+
+- Exactly six unique public framework IDs and slugs.
+- No dangling framework dependencies or cycles.
+- Every legacy implementation namespace maps to one final family.
+- Every neural modality is mapped to Odin-Odin; media modalities also bind HWGX.
+- Request and application schemas enumerate the six new capability IDs.
+- Content Foundry validates modality and prompt bounds, performs PATH-only provider discovery, and never invokes external commands.
+- Reaper parsing/type checking, Python unit tests, native C tests and repository CI remain separate required evidence.
