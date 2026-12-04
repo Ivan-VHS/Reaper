@@ -187,6 +187,35 @@ class FixedWidthIrAndNativeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, f"255\n42\n{U64_MAX}\n-128\n")
 
+    def test_native_short_circuit_preserves_fixed_width_operand_values(self) -> None:
+        try:
+            compiler = find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+
+        source = """\
+make byte: u8 := 0
+make one: i8 := 1
+make zero: u8 := 0
+emit byte or 5
+emit one and 7
+emit zero and (one // zero)
+emit byte or one
+"""
+        with tempfile.TemporaryDirectory(prefix="reaper-fixed-width-short-circuit-") as folder:
+            executable = build_executable(
+                source,
+                Path(folder) / ("short-circuit.exe" if os.name == "nt" else "short-circuit"),
+                filename="fixed-width-short-circuit.rpr",
+                compiler=compiler,
+            )
+            result = subprocess.run(
+                [str(executable)], capture_output=True, text=True, check=False
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "5\\n7\\n0\\n1\\n")
+        self.assertEqual(result.stderr, "")
+
     def test_native_unsigned_and_signed_overflow_fail_at_runtime(self) -> None:
         try:
             compiler = find_c_compiler()

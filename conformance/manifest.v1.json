@@ -2,7 +2,7 @@
   "schema": "reaper.conformance/v1",
   "semantic_core": "reaper.semantic-core/v1",
   "suite_version": "1.0.0",
-  "description": "Seed corpus with native C17 operand-valued short-circuit and loop-condition conformance; this is not a complete language coverage claim.",
+  "description": "Seed corpus with native C17 operand-valued short-circuit, loop-condition and fixed-width conformance; this is not a complete language coverage claim.",
   "cases": [
     {
       "id": "ast-ir-basic-output",
@@ -178,6 +178,28 @@
       "native": {
         "supported": true,
         "reason": "native C17 emits the lazy condition prelude inside each loop iteration and skips the right operand when the left operand is falsey"
+      }
+    },
+    {
+      "id": "short-circuit-fixed-width",
+      "source": "make byte: u8 := 0\nmake one: i8 := 1\nmake zero: u8 := 0\nemit byte or 5\nemit one and 7\nemit zero and (one // zero)\nemit byte or one\n",
+      "features": [
+        "short-circuit",
+        "fixed-width-integers",
+        "u8",
+        "i8",
+        "operand-valued-logical-operators"
+      ],
+      "expected_stdout": [
+        "5",
+        "7",
+        "0",
+        "1"
+      ],
+      "expected_exit_code": 0,
+      "native": {
+        "supported": true,
+        "reason": "native C17 supports matching fixed-width scalar operands and skips the division-by-zero right operand when the u8 left operand is falsey"
       }
     },
     {
