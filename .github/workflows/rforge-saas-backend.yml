@@ -8,6 +8,15 @@ on:
       - "tests/rforge/saas_backend_tests.rpr"
       - "schemas/rforge.saas-control-plane.v1.schema.json"
       - "docs/RFORGE_SAAS_BACKEND_V1.md"
+      - "mora/theme.json"
+      - "schemas/mora.theme.v1.schema.json"
+      - "assets/identity/**"
+      - "reaper/ui_theme.py"
+      - "reaper/desktop.py"
+      - "kontexa/web/app.css"
+      - "docs/MORA_FUTURE_DIRTY_SWAG_UPTOWN_BOUNCE_2026.md"
+      - "scripts/mora/**"
+      - "tests/mora/**"
       - ".github/workflows/rforge-saas-backend.yml"
   pull_request:
     paths:
@@ -15,6 +24,15 @@ on:
       - "tests/rforge/saas_backend_tests.rpr"
       - "schemas/rforge.saas-control-plane.v1.schema.json"
       - "docs/RFORGE_SAAS_BACKEND_V1.md"
+      - "mora/theme.json"
+      - "schemas/mora.theme.v1.schema.json"
+      - "assets/identity/**"
+      - "reaper/ui_theme.py"
+      - "reaper/desktop.py"
+      - "kontexa/web/app.css"
+      - "docs/MORA_FUTURE_DIRTY_SWAG_UPTOWN_BOUNCE_2026.md"
+      - "scripts/mora/**"
+      - "tests/mora/**"
       - ".github/workflows/rforge-saas-backend.yml"
   workflow_dispatch:
 
@@ -30,6 +48,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Validate MORA design tokens and accessibility contract
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests/mora -p 'test_*.py' -v
+          python scripts/mora/validate_theme.py --theme mora/theme.json
       - name: Check Reaper SaaS policy sources
         run: |
           set -euo pipefail
