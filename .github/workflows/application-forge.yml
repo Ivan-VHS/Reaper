@@ -7,11 +7,14 @@ on:
       - "reaper/apps/application_forge.py"
       - "reaper/apps/__init__.py"
       - "reaper/apps/manifest.json"
+      - "reaper/apps/offline_content_catalog.v1.json"
+      - "pyproject.toml"
       - "tests/test_application_forge.py"
       - "tests/test_apps.py"
       - "schemas/reaper.application-forge.v1.schema.json"
       - "examples/apps/application_forge.rpr"
       - "examples/apps/fixtures/application_forge.json"
+      - "examples/apps/fixtures/application_forge_decompose.json"
       - ".github/workflows/application-forge.yml"
   pull_request:
     paths:
@@ -22,6 +25,9 @@ on:
       - "tests/test_apps.py"
       - "schemas/reaper.application-forge.v1.schema.json"
       - "examples/apps/application_forge.rpr"
+      - "reaper/apps/offline_content_catalog.v1.json"
+      - "pyproject.toml"
+      - "examples/apps/fixtures/application_forge_decompose.json"
   workflow_dispatch:
 
 permissions:
@@ -52,3 +58,9 @@ jobs:
         run: |
           printf '%s\n%s\n' 'examples/apps/fixtures/application_forge.json' "$RUNNER_TEMP/application-forge-vm.json" | python -m reaper --engine vm examples/apps/application_forge.rpr
           python -c "import json,sys; d=json.load(open(sys.argv[1], encoding='utf-8')); assert d['ok'] and d['app_id']=='application_forge' and d['result']['schema']=='reaper.application-forge.scaffold.v1'" "$RUNNER_TEMP/application-forge-vm.json"
+      - name: Execute source-catalog decomposition with tree-walk and VM
+        run: |
+          printf '%s\n%s\n' 'examples/apps/fixtures/application_forge_decompose.json' "$RUNNER_TEMP/application-forge-decompose-treewalk.json" | python -m reaper examples/apps/application_forge.rpr
+          python -c "import json,sys; d=json.load(open(sys.argv[1], encoding='utf-8')); assert d['ok'] and d['result']['schema']=='reaper.application-forge.decomposition.v1' and d['result']['requirement_count'] > 0" "$RUNNER_TEMP/application-forge-decompose-treewalk.json"
+          printf '%s\n%s\n' 'examples/apps/fixtures/application_forge_decompose.json' "$RUNNER_TEMP/application-forge-decompose-vm.json" | python -m reaper --engine vm examples/apps/application_forge.rpr
+          python -c "import json,sys; d=json.load(open(sys.argv[1], encoding='utf-8')); assert d['ok'] and d['result']['schema']=='reaper.application-forge.decomposition.v1' and d['result']['requirement_count'] > 0" "$RUNNER_TEMP/application-forge-decompose-vm.json"
