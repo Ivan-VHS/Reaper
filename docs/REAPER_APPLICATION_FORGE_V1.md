@@ -15,18 +15,19 @@ Application Forge is the requirement-to-evidence engineering service for Reaper-
 4. a repair DAG that distinguishes scaffoldable assets, registered bounded adapters, missing domain engines, runner work and independent review;
 5. a bounded project scaffold (manifest, normalized requirements, requirements documentation, acceptance matrix, repair plan and eligible adapter wrappers).
 
-The five domain identifiers `publish`, `visual`, `audio`, `motion` and `foundry` align with the Reaper offline content-suite taxonomy. The tool list and parity scope remain owned by that source catalog; Application Forge does not create a second source-tool registry.
+The five domain identifiers `publish`, `visual`, `audio`, `motion` and `foundry` align with the Reaper offline content-suite taxonomy. The versioned `offline_content_catalog.v1.json` contains 50 source-tool profiles and 200 capability statements derived from the user-supplied Autarky encyclopedia, including separate Blender 3D and Grease Pencil profiles and an Audacity effects-stack profile. Application Forge records this catalog's SHA-256 in every decomposition result and preserves source-tool/feature IDs in downstream requirements.
 
 ## Request and operations
 
 The JSON entry point is `reaper.apps.run_app("application_forge", payload)`:
 
-- `catalog`: list domain ownership and registered bounded Content Foundry recipes.
+- `catalog`: list domain ownership, registered bounded Content Foundry recipes and the full offline-source functional catalog.
+- `decompose`: convert all or selected source-tool profiles in a domain into stable feature requirements, each linked to its source tool and capability ID; returns a follow-on `analyze` request.
 - `analyze`: validate the project/requirements/inventory and return missing implementation and evidence components.
 - `plan`: produce a deterministic repair DAG and topological execution order.
 - `scaffold`: return project manifest, requirements, docs, acceptance matrix, repair plan and adapters for registered recipes only.
 
-Each requirement has a stable ID, title, description, optional registered `capability_id`, acceptance criteria, dependencies, priority, target scope and required evidence. The minimum gate cannot be weakened by input: every requirement needs contract, source, test and documentation artifacts plus current-commit test, build and security checks. Every required check must cover every applicable target.
+Each requirement has a stable ID, title, description, optional registered `capability_id`, optional `source_tool_id` / `source_feature_id`, acceptance criteria, dependencies, priority, target scope and required evidence. The minimum gate cannot be weakened by input: every requirement needs contract, source, test and documentation artifacts plus current-commit test, build and security checks. Every required check must cover every applicable target.
 
 ## Evidence semantics
 
@@ -75,3 +76,25 @@ python -m reaper --check examples/apps/application_forge.rpr
 ```
 
 The dedicated CI workflow runs the wrapper against the reference tree-walk runtime and bytecode VM. A passing contract catalog or scaffold test is not feature-parity evidence.
+
+
+## Source-catalog decomposition
+
+To derive requirements for every visual tool profile in the supplied encyclopedia:
+
+```json
+{
+  "task": "decompose",
+  "project": {
+    "id": "visual-suite",
+    "name": "Offline Visual Suite",
+    "domain": "visual",
+    "version": "0.1.0",
+    "targets": ["windows-x86_64", "linux-x86_64"]
+  }
+}
+```
+
+Set `source_tool_ids` to a unique subset to focus the request. When omitted, every profile in the selected domain is expanded. Each capability becomes one requirement with a stable `tool-id.feature-id`, acceptance starter set, source provenance, and a ready-to-submit follow-on `analyze` request. The initial acceptance statements are scaffolding: each feature still needs product-specific fixtures, file-format conformance tests, interaction tests and a parity decision before implementation can be certified.
+
+The catalog is a functional target map, not a dependency recommendation list. Licensing, edition availability, supported file formats and platform compatibility require independent review; no upstream code, assets, installers, model weights or proprietary content are copied. The JetBrains row intentionally preserves the source document's grouped entry while requiring edition/licensing verification for each IDE.
