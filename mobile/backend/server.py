@@ -10,7 +10,7 @@ VERSION = "0.1.0"
 ROOT = Path(os.environ.get("IVAN_VHS_MOBILE_WORKSPACE", str(Path.home() / "IvanVHS"))).resolve()
 MAX_BODY = 65536
 import re
-TOKEN = re.compile(r'(?P<ws>\\s+)|(?P<comment>#[^\\n]*)|(?P<number>\\b\\d+(?:\\.\\d+)?\\b)|(?P<ident>[A-Za-z_][A-Za-z0-9_]*)|(?P<op>==|!=|<=|>=|[+*/=<>()-])|(?P<other>.)')
+TOKEN = re.compile(r'(?P<ws>\s+)|(?P<comment>#[^\n]*)|(?P<number>\b\d+(?:\.\d+)?\b)|(?P<ident>[A-Za-z_][A-Za-z0-9_]*)|(?P<op>==|!=|<=|>=|[+*/=<>()-])|(?P<other>.)')
 def execute(req):
     if req["operation"] != "language.tokenize": raise ValueError("unsupported operation")
     text=req.get("source")
