@@ -1,0 +1,39 @@
+/* MORA Reaper browser syntax adapter. Colours mirror tokens.v1.json. */
+.reaper-highlighted .reaper-token-identifier{color:var(--mora-browser-identifier,#F2F2F2)!important}
+.reaper-highlighted .reaper-token-declaration{color:var(--mora-browser-declaration,#79B8FF)!important;font-weight:700}
+.reaper-highlighted .reaper-token-control{color:var(--mora-browser-control,#FF8A80)!important;font-weight:700}
+.reaper-highlighted .reaper-token-import{color:var(--mora-browser-import,#E8C477)!important}
+.reaper-highlighted .reaper-token-reserved{color:var(--mora-browser-reserved,#B88B78)!important;font-style:italic}
+.reaper-highlighted .reaper-token-string{color:var(--mora-browser-string,#A9C981)!important}
+.reaper-highlighted .reaper-token-escape{color:var(--mora-browser-escape,#D9A5ED)!important;font-weight:700}
+.reaper-highlighted .reaper-token-invalid{color:var(--mora-browser-invalid,#FF7777)!important;text-decoration:underline wavy}
+.reaper-highlighted .reaper-token-number{color:var(--mora-browser-number,#F4BD73)!important}
+.reaper-highlighted .reaper-token-constant{color:var(--mora-browser-constant,#84DCC6)!important;font-weight:700}
+.reaper-highlighted .reaper-token-function,.reaper-highlighted .reaper-token-function-declaration{color:var(--mora-browser-function,#E6AE78)!important}
+.reaper-highlighted .reaper-token-builtin{color:var(--mora-browser-builtin,#FFD36E)!important}
+.reaper-highlighted .reaper-token-type{color:var(--mora-browser-type,#8ED7E8)!important}
+.reaper-highlighted .reaper-token-property{color:var(--mora-browser-property,#B5D0BC)!important}
+.reaper-highlighted .reaper-token-operator{color:var(--mora-browser-operator,#E18A9A)!important}
+.reaper-highlighted .reaper-token-pipeline{color:var(--mora-browser-pipeline,#73BCE0)!important;font-weight:700}
+.reaper-highlighted .reaper-token-punctuation{color:var(--mora-browser-punctuation,#B5BEC7)!important}
+.reaper-highlighted .reaper-token-comment{color:var(--mora-browser-comment,#A4ADB5)!important;font-style:italic}
+@media(prefers-color-scheme:light){
+ .reaper-highlighted .reaper-token-identifier{color:#17212B!important}
+ .reaper-highlighted .reaper-token-declaration{color:#155D9B!important}
+ .reaper-highlighted .reaper-token-control{color:#9A3449!important}
+ .reaper-highlighted .reaper-token-import{color:#795A17!important}
+ .reaper-highlighted .reaper-token-reserved{color:#76564B!important}
+ .reaper-highlighted .reaper-token-string{color:#496C2B!important}
+ .reaper-highlighted .reaper-token-escape{color:#744F8C!important}
+ .reaper-highlighted .reaper-token-invalid{color:#B42332!important}
+ .reaper-highlighted .reaper-token-number{color:#875015!important}
+ .reaper-highlighted .reaper-token-constant{color:#17695B!important}
+ .reaper-highlighted .reaper-token-function,.reaper-highlighted .reaper-token-function-declaration{color:#894A1B!important}
+ .reaper-highlighted .reaper-token-builtin{color:#75520C!important}
+ .reaper-highlighted .reaper-token-type{color:#126477!important}
+ .reaper-highlighted .reaper-token-property{color:#385D50!important}
+ .reaper-highlighted .reaper-token-operator{color:#923B58!important}
+ .reaper-highlighted .reaper-token-pipeline{color:#1D5D89!important}
+ .reaper-highlighted .reaper-token-punctuation{color:#52606A!important}
+ .reaper-highlighted .reaper-token-comment{color:#596A73!important}
+}
