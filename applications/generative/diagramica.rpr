@@ -109,7 +109,7 @@ export craft diagramica_graph_svg(nodes, edges, width, height) {
     vary index := 0
     each node in nodes {
         make x := 40 + index * step_x + step_x // 2
-        change svg := svg ++ "<rect x=\"" ++ text(x - 32) ++ "\" y=\"" ++ text(height // 2 - 18) ++ "\" width=\"64\" height=\"36\" rx=\"6\"/><text x=\"" ++ text(x) ++ "\" y=\"" ++ text(height // 2 + 4) ++ "\" text-anchor=\"middle\" fill=\"#202020\" stroke=\"none\" font-size=\"10\">" ++ node ++ "</text>"
+        change svg := svg ++ "<rect x=\"" ++ text(x - 32) ++ "\" y=\"" ++ text(height // 2 - 18) ++ "\" width=\"64\" height=\"36\" rx=\"6\"/>"
         change index := index + 1
     }
     change svg := svg ++ "</g></svg>"
