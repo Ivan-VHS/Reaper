@@ -1,0 +1,159 @@
+# Positive, negative and boundary fixtures for shared content-suite backend records.
+import "domains/content_suite/backend_records.rpr" as records
+
+make project := [
+    records.CONTENT_PROJECT_SCHEMA,
+    "project-publish-001", "publish", 4,
+    "workspace-token:publish-main",
+    [["language", "en"], ["layout-unit", "pt"]],
+    nothing
+]
+make invalid_project_generation := [
+    records.CONTENT_PROJECT_SCHEMA,
+    "project-publish-001", "publish", -1,
+    "workspace-token:publish-main", [], nothing
+]
+make invalid_project_fractional_generation := [
+    records.CONTENT_PROJECT_SCHEMA,
+    "project-publish-fractional", "publish", 0.5,
+    "workspace-token:publish-main", [], nothing
+]
+make invalid_project_app := [
+    records.CONTENT_PROJECT_SCHEMA,
+    "project-unknown-001", "unknown", 0,
+    "workspace-token:invalid", [], nothing
+]
+make invalid_project_duplicate_setting := [
+    records.CONTENT_PROJECT_SCHEMA,
+    "project-publish-duplicate", "publish", 0,
+    "workspace-token:invalid",
+    [["language", "en"], ["language", "uk"]], nothing
+]
+
+make asset := [
+    records.CONTENT_ASSET_SCHEMA,
+    "asset-font-001", "project-publish-001", "font", 4096,
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "font/otf", [["family", "Example Sans"]], ["brand", "type"],
+    "local-import"
+]
+make invalid_asset_hash := [
+    records.CONTENT_ASSET_SCHEMA,
+    "asset-bad-hash", "project-publish-001", "font", 10,
+    "not-a-sha256", "font/otf", [], [], "local-import"
+]
+make invalid_asset_non_hex_hash := [
+    records.CONTENT_ASSET_SCHEMA,
+    "asset-non-hex-hash", "project-publish-001", "font", 10,
+    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "font/otf", [], [], "local-import"
+]
+make invalid_asset_kind := [
+    records.CONTENT_ASSET_SCHEMA,
+    "asset-bad-kind", "project-publish-001", "unknown", 10,
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "unknown/format", [], [], "local-import"
+]
+make invalid_asset_metadata := [
+    records.CONTENT_ASSET_SCHEMA,
+    "asset-bad-meta", "project-publish-001", "font", 10,
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "font/otf", [["family"], ["family", "Duplicate"]], [], "local-import"
+]
+
+make operation := [
+    records.CONTENT_OPERATION_SCHEMA,
+    "operation-export-001", "publish.document.export", 1, "publish",
+    "export_pdf", ["asset-font-001"], 4,
+    ["metadata_read", "document_layout", "filesystem_write"],
+    ["workspace.read", "workspace.write", "host.fs.write"], 1710000000000000,
+    [268435456, 100000, 4, 67108864]
+]
+make invalid_operation_effect := [
+    records.CONTENT_OPERATION_SCHEMA,
+    "operation-export-bad", "publish.document.export", 1, "publish",
+    "export_pdf", ["asset-font-001"], 4,
+    ["network"], [], 1710000000000000,
+    [268435456, 100000, 4, 67108864]
+]
+make invalid_operation_missing_capability := [
+    records.CONTENT_OPERATION_SCHEMA,
+    "operation-export-capability", "publish.document.export", 1, "publish",
+    "export_pdf", ["asset-font-001"], 4,
+    ["metadata_read", "filesystem_write"], ["workspace.read"], 1710000000000000,
+    [268435456, 100000, 4, 67108864]
+]
+make invalid_operation_budget := [
+    records.CONTENT_OPERATION_SCHEMA,
+    "operation-export-budget", "publish.document.export", 1, "publish",
+    "export_pdf", [], nothing,
+    ["metadata_read"], [], 1710000000000000,
+    [0, 100000, 4, 67108864]
+]
+
+make queued_job := [
+    records.CONTENT_JOB_SCHEMA, "job-export-001",
+    "operation-export-001", "queued", 0, nothing, []
+]
+make invalid_job_state := [
+    records.CONTENT_JOB_SCHEMA, "job-export-bad",
+    "operation-export-001", "sleeping", 0, nothing, []
+]
+
+make plugin := [
+    records.CONTENT_PLUGIN_SCHEMA, "plugin-pdf-001", "publisher-local",
+    "1.0.0", "reaper-plugin-abi-v1",
+    ["document_layout"], [
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    ],
+    "untrusted", ["no_network", "no_process_escape", "deny_unlisted_capabilities"]
+]
+make invalid_plugin_trust := [
+    records.CONTENT_PLUGIN_SCHEMA, "plugin-pdf-bad", "publisher-local",
+    "1.0.0", "reaper-plugin-abi-v1",
+    ["document_layout"], [
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    ],
+    "trusted-by-default", ["no_network"]
+]
+make invalid_plugin_hash := [
+    records.CONTENT_PLUGIN_SCHEMA, "plugin-pdf-bad-hash", "publisher-local",
+    "1.0.0", "reaper-plugin-abi-v1",
+    ["document_layout"], ["zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"],
+    "untrusted", ["no_network"]
+]
+
+make snapshot := [
+    records.CONTENT_SNAPSHOT_SCHEMA, "snapshot-publish-004",
+    "project-publish-001", 4,
+    "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+    ["asset-font-001"], 1710000000000100
+]
+make invalid_snapshot_manifest := [
+    records.CONTENT_SNAPSHOT_SCHEMA, "snapshot-publish-bad",
+    "project-publish-001", 4, "bad-hash", ["asset-font-001"], 1710000000000100
+]
+
+assert(records.content_project_valid(project), "valid project record passes")
+assert(not records.content_project_valid(invalid_project_generation), "negative project generation is rejected")
+assert(not records.content_project_valid(invalid_project_fractional_generation), "fractional project generation is rejected")
+assert(not records.content_project_valid(invalid_project_app), "unknown product application is rejected")
+assert(not records.content_project_valid(invalid_project_duplicate_setting), "duplicate project setting keys are rejected")
+assert(records.content_asset_valid(asset), "valid asset record passes")
+assert(not records.content_asset_valid(invalid_asset_hash), "malformed asset hash is rejected")
+assert(not records.content_asset_valid(invalid_asset_non_hex_hash), "non-hex asset hash is rejected")
+assert(not records.content_asset_valid(invalid_asset_kind), "unknown asset kind is rejected")
+assert(not records.content_asset_valid(invalid_asset_metadata), "malformed asset metadata is rejected")
+assert(records.content_operation_valid(operation), "valid operation and bounded budget pass")
+assert(not records.content_operation_valid(invalid_operation_effect), "unlisted network effect is rejected")
+assert(not records.content_operation_valid(invalid_operation_missing_capability), "filesystem write without host.fs.write is rejected")
+assert(not records.content_operation_valid(invalid_operation_budget), "zero memory budget is rejected")
+assert(records.content_job_valid(queued_job), "valid queued job passes")
+assert(not records.content_job_valid(invalid_job_state), "unknown job state is rejected")
+assert(records.content_plugin_valid(plugin), "untrusted plugin with explicit policy passes")
+assert(not records.content_plugin_valid(invalid_plugin_trust), "unknown trust state is rejected")
+assert(not records.content_plugin_valid(invalid_plugin_hash), "non-hex plugin hash is rejected")
+assert(records.content_snapshot_valid(snapshot), "valid snapshot passes")
+assert(not records.content_snapshot_valid(invalid_snapshot_manifest), "malformed snapshot manifest hash is rejected")
+
+emit "CONTENT_SUITE_RECORDS:PASS"
