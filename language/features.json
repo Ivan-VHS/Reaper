@@ -795,6 +795,61 @@
         "counterexample-report",
         "unknown-outside-bound"
       ]
+    },
+    {
+      "id": "REAPER-BSM-001",
+      "name": "contextual function-to-backend implementation binding with hyphen marker",
+      "area": "compiler",
+      "status": "specified",
+      "depends_on": [
+        "MOST-SYN-002",
+        "REAPER-PEW-003"
+      ],
+      "acceptance": [
+        "versioned-function-header-grammar",
+        "backend-target-resolution",
+        "duplicate-binding-rejection",
+        "canonical-signature-and-abi-parity",
+        "no-backend-fallback",
+        "reference-vm-native-conformance"
+      ]
+    },
+    {
+      "id": "REAPER-BSM-002",
+      "name": "typed aggregate and named-cluster constructor with colon marker",
+      "area": "types",
+      "status": "specified",
+      "depends_on": [
+        "MOST-TYP-001",
+        "REAPER-PEW-003"
+      ],
+      "acceptance": [
+        "sequence-and-record-shape",
+        "element-and-field-type-checks",
+        "deterministic-layout",
+        "alignment-and-size-overflow",
+        "ownership-and-lifetime",
+        "bounded-storage",
+        "typed-ir-verification"
+      ]
+    },
+    {
+      "id": "REAPER-BSM-003",
+      "name": "static class-composition stack prefix with double-hyphen marker",
+      "area": "compiler",
+      "status": "specified",
+      "depends_on": [
+        "MOST-TYP-001",
+        "REAPER-PEW-003"
+      ],
+      "acceptance": [
+        "static-class-resolution",
+        "composition-order",
+        "duplicate-and-cycle-rejection",
+        "layout-compatibility",
+        "explicit-dispatch-conflict-policy",
+        "deterministic-dispatch-table"
+      ]
     }
   ],
   "profile": "МОСТ — exact Russian keyword aliases; no separate parser, semantics, runtime or backend"

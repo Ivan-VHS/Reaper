@@ -95,6 +95,12 @@ Prefix `not` and unary `-` are part of the reference expression grammar. The can
 
 This table describes the reference grammar. Native frontend support is a separate implementation-maturity question and MUST be tested against the same fixtures.
 
+### 3.4 Backend structural markers — specified extension
+
+Reaper defines a versioned design contract for three context-sensitive backend markers: `-` binds a function declaration to an explicit backend implementation target, `:` introduces a typed aggregate/cluster layout, and `--` prefixes a statically resolved class-composition stack. Their detailed grammar, AST/IR responsibilities, compatibility rules and backend gates are specified in [Backend Structural Markers v1](BACKEND_STRUCTURAL_MARKERS_V1.md).
+
+**Maturity:** specified only. The implemented grammar profile v1 does not accept these productions, and no runtime or native-backend support is claimed. Existing subtraction/unary negation, type annotations, generic bounds, map separators, collection literals and the canonical `::` flow operator retain their current meanings. Adoption requires a versioned profile and complete lexer/parser, typed-IR, diagnostics and backend conformance evidence.
+
 ## 4. One semantic core, not competing dialects
 
 Reaper has one semantic core:
