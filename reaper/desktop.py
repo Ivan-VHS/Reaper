@@ -617,6 +617,20 @@ class ReaperStudio(tk.Tk):
         )
 
         syntax = syntax_palette_for(theme_name)
+        # Preserve the generic JavaScript/editor highlighter while Reaper files
+        # use the richer role-specific syntax_* tags.
+        legacy_syntax = {
+            "keyword": syntax["declaration"],
+            "string": syntax["string"],
+            "number": syntax["number"],
+            "comment": syntax["comment"],
+        }
+        for token, color in legacy_syntax.items():
+            self.editor.tag_configure(token, foreground=color)
+        self.editor.tag_configure(
+            "comment", foreground=syntax["comment"],
+            font=("Cascadia Code", 10, "italic")
+        )
         for token, color in syntax.items():
             self.editor.tag_configure(f"syntax_{token}", foreground=color)
         self.editor.tag_configure(
