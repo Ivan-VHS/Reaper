@@ -287,5 +287,36 @@ make valid_studio_session := {
 assert(backend["studio_session_valid"](valid_studio_session), "bounded local Studio session must pass")
 
 assert(backend["studio_backend_contract_valid"](), "Studio backend schema and capability registry must remain valid")
+
+make unconfirmed_runtime_operation := {
+    "schema": "reaper.studio-operation.v1",
+    "operation_id": "run-demo-01",
+    "page": "editor",
+    "action": "run",
+    "scope": "studio_session",
+    "confirmed": false,
+    "expected_revision": 1
+}
+assert(
+    backend["studio_operation_decision"](unconfirmed_runtime_operation, ["reaper.runtime.execute"]) == "deny-confirmation",
+    "runtime execution must require explicit per-operation confirmation"
+)
+make runtime_operation_without_capability := {
+    "schema": "reaper.studio-operation.v1",
+    "operation_id": "run-demo-02",
+    "page": "editor",
+    "action": "run",
+    "scope": "studio_session",
+    "confirmed": true,
+    "expected_revision": 1
+}
+assert(
+    backend["studio_operation_decision"](runtime_operation_without_capability, ["studio.source.edit"]) == "deny-capability",
+    "runtime execution must require the dedicated runtime capability"
+)
+assert(
+    backend["studio_operation_decision"](runtime_operation_without_capability, ["reaper.runtime.execute"]) == "dispatch-studio-service",
+    "confirmed runtime execution with its dedicated capability may be dispatched"
+)
 assert(size(backend["studio_capability_report"]()) == 11, "capability report must disclose implemented and unbound services")
 emit "REAPER_STUDIO_BACKEND_OK"
