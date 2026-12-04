@@ -30,8 +30,8 @@
 
 ## Receding-horizon update — 2026-12-04
 
-- Implemented: Reaper policy module, bounded adapter, preflight endpoint, job-admission enforcement, backend-mode endpoint, feature registry, searchable UI view and package-data declarations.
+- Implemented: Reaper policy module, bounded adapter, preflight endpoint, job-admission enforcement, backend-mode endpoint, feature registry, searchable UI view, package-data declarations and manifest formula alignment.
 - Added: direct policy tests, feature API tests, preflight positive/negative tests, and standalone wheel assertions for the `.rpr` policy and 100-feature registry.
-- Evidence: feature registry serialized with 100 ordered entries and status totals **1 implemented / 56 partial / 43 planned**. Draft PR #615 contains the implementation; head commit is currently `6aa87ee0a1ab85224a20b4fc9730905b4e83bc5c`.
+- Evidence: feature registry serialized with 100 ordered entries and status totals **1 implemented / 56 partial / 43 planned**. Manifest formula and component list now both include the Reaper policy. Draft PR #615 contains the implementation; head commit is currently `7b90622841e8aa880253e4a4b5dc435a0344c3c3`.
 - Not yet verified: Reaper parser/runtime execution, Python matrix, browser syntax, wheel installation and security workflows. GitHub Actions reported these runs as **queued**, not passed.
 - Scope note: mobile navigation was previously hidden below 800px; it is now exposed as a horizontally scrollable nav so the new and existing views remain reachable on narrow screens.
