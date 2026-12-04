@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from reaper import FfiError, Interpreter, PytylikiBridge, native
 
+
 class FakeFunction:
     def __init__(self, callback):
         self.callback = callback
