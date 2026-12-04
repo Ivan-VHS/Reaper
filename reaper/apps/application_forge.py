@@ -227,6 +227,10 @@ def _requirements(value: Any, domain: str, project_targets: list[str]) -> list[d
                 source_tool_id = source_value
             else:
                 source_feature_id = source_value
+        if (source_tool_id is None) != (source_feature_id is None):
+            raise ApplicationInputError(f"requirements[{index}] must provide both source_tool_id and source_feature_id")
+        if source_tool_id is not None and requirement_id != f"{source_tool_id}.{source_feature_id}":
+            raise ApplicationInputError(f"requirements[{index}].id must equal source_tool_id + '.' + source_feature_id")
         capability_id = row.get("capability_id")
         if capability_id is not None:
             capability_id = _text(capability_id, f"requirements[{index}].capability_id", maximum=128)
@@ -730,6 +734,8 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
     _reject_unknown_keys(data, {"task", "project", "requirements", "inventory", "source_tool_ids"}, "request")
     task = data.get("task", "analyze")
     if task == "catalog":
+        if "source_tool_ids" in data:
+            raise ApplicationInputError("source_tool_ids is only valid for decompose")
         return _catalog()
     if task == "decompose":
         project = _project_record(data.get("project"))
