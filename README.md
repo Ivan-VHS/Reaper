@@ -6,7 +6,7 @@ Reaper is a flow-first systems language with its own source syntax (`.rpr`), lan
 
 The language definition lives in the Semantic Core and its conformance corpus. Compiler prototypes, reference tools and editor surfaces are implementation paths; none of them independently defines the language.
 
-[Technical Atlas design standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) · [Build and verify](#build-and-verify) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Language features](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Documentation index](docs/README.md)
+[Visual system 1993–2026](docs/INFERNAL_VISUAL_SYSTEM.md) · [Technical Atlas design standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) · [Build and verify](#build-and-verify) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Language features](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Documentation index](docs/README.md)
 
 ## Language contract
 
