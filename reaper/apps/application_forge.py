@@ -751,6 +751,8 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
     if task == "decompose":
         project = _project_record(data.get("project"))
         return _decompose(project, data.get("source_tool_ids"))
+    if "source_tool_ids" in data:
+        raise ApplicationInputError("source_tool_ids is only valid for decompose")
     if task not in {"analyze", "plan", "scaffold"}:
         raise ApplicationInputError("task must be catalog, decompose, analyze, plan or scaffold")
     project = _project_record(data.get("project"))
