@@ -47,9 +47,25 @@ from .result import (
 )
 from .evolution import EvolutionEngine, EvolutionReport
 from .clife import (
-    CLifeError, CheckpointReport, CheckpointVerification, ReflashPlan, ReflashResult,
-    RepositoryNetwork, apply_reflash_plan, create_checkpoint, plan_reflash,
-    restore_checkpoint, verify_checkpoint,
+    AwakeningBranch,
+    CLifeError,
+    FaultEvent,
+    FaultType,
+    RuntimeState,
+    Snapshot as CLifeSnapshot,
+    branch_awakening,
+    handle_fault,
+    load_snapshot,
+    restore_snapshot,
+    save_snapshot,
+    transition_steps,
+)
+from .transactions import (
+    RuntimeTransaction,
+    Snapshot,
+    TransactionConflict,
+    TransactionError,
+    TransactionLimitError,
 )
 from .runtime import Interpreter, run
 from .ir import CanonicalIR, IRVerificationError, lower as lower_to_ir
@@ -114,7 +130,11 @@ __all__ = [
     "DebuggerStopped", "EmbeddedError", "McuProfile", "RegisterBank",
     "build_embedded_project", "init_embedded_project", "SyntaxProfile",
     "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
-    "register_syntax_profile", "resolve_syntax_profile", "__version__",
+    "register_syntax_profile", "resolve_syntax_profile",
+    "CLifeError", "CLifeSnapshot", "FaultType", "AwakeningBranch",
+    "FaultEvent", "RuntimeState", "save_snapshot", "load_snapshot",
+    "restore_snapshot", "branch_awakening", "handle_fault", "transition_steps",
+    "__version__",
 ]
 
 

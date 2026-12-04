@@ -4,7 +4,7 @@ import os
 import unittest
 from pathlib import Path
 
-from reaper import native
+from reaper import PytylikiBridge, native
 
 
 class LivePytylikiAbiTests(unittest.TestCase):
@@ -22,6 +22,16 @@ class LivePytylikiAbiTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         native._load_library.cache_clear()
+
+    def test_public_bridge_uses_the_real_abi_v1_library(self) -> None:
+        bridge = PytylikiBridge(self.library_path)
+        try:
+            self.assertEqual(bridge.norm([3, 4]), 5.0)
+            self.assertEqual(bridge.dot([3, 4], [1, 2]), 11.0)
+            self.assertEqual(bridge.distance([3, 4], [0, 0]), 5.0)
+            self.assertTrue(bridge.orthogonal([1, 0], [0, 1], 1e-12))
+        finally:
+            bridge.close()
 
     def test_real_native_metrics_and_embedded_target_contract(self) -> None:
         self.assertEqual(native.pytyliki_norm([3, 4], self.library_path), 5.0)
