@@ -126,4 +126,4 @@ The smoke suite contains four positive/negative assertions for each framework pl
 
 The legacy aggregate `frameworks/rforge/legacy_all.v1.rpr` preserves the twenty experimental profile imports and their inventory/pair helpers. The current public facade `frameworks/rforge/all.rpr` exposes the six final family IDs and a 20-entry legacy-profile ownership map.
 
-The machine-readable catalogue is `examples/rforge/frameworks.v1.json`; its schema is `schemas/rforge.framework-catalog.v1.schema.json`.
+The current six-family machine-readable catalogue is `examples/rforge/frameworks.v2.json`. The former twenty-profile catalogue remains as the explicitly non-public archive `examples/rforge/frameworks.v1.json`; its legacy schema is `schemas/rforge/framework-catalog.v1.schema.json`.
