@@ -1,0 +1,123 @@
+# Reaper's opaque, specialized C ABI facade for libsqlite3.
+# Raw sqlite3* / sqlite3_stmt* values never enter Reaper source. The runtime
+# owns the C pointers and exposes checked Connection / Stmt handles.
+
+export make SQLITE_OK := 0
+export make SQLITE_ERROR := 1
+export make SQLITE_BUSY := 5
+export make SQLITE_LOCKED := 6
+export make SQLITE_ROW := 100
+export make SQLITE_DONE := 101
+
+export make SQLITE_INTEGER := 1
+export make SQLITE_FLOAT := 2
+export make SQLITE_TEXT := 3
+export make SQLITE_BLOB := 4
+export make SQLITE_NULL := 5
+
+export make SQLITE_OPEN_READONLY := 1
+export make SQLITE_OPEN_READWRITE := 2
+export make SQLITE_OPEN_CREATE := 4
+export make SQLITE_OPEN_URI := 64
+export make SQLITE_OPEN_FULLMUTEX := 65536
+export make SQLITE_OPEN_DEFAULT := 65542
+export make SQLITE_OPEN_READONLY_FULLMUTEX := 65537
+
+# sqlite3_bind_text/blob use (sqlite3_destructor_type)-1.
+# The adapter keeps the sentinel inside the native boundary and passes it as
+# SQLITE_TRANSIENT so SQLite copies Python-owned buffers before the call returns.
+export make SQLITE_TRANSIENT_PTR := 18446744073709551615
+
+export make SQLITE3_SYMBOLS := database_symbols()
+export make ABI_INFO := database_info()
+
+export craft open_v2(filename, flags) {
+    yield database_ffi_open_v2(filename, flags)
+}
+
+export craft close_v2(connection) {
+    yield database_ffi_close_v2(connection)
+}
+
+# Reaper source accepts SQL text only. The native adapter rejects multiple
+# statements and enforces the documented SQL byte limit.
+export craft prepare_v2(connection, sql) {
+    yield database_ffi_prepare_v2(connection, sql)
+}
+
+# FFI-compatible bind indexes are one-based, matching SQLite C API.
+export craft bind_int64(statement, index, value) {
+    yield database_ffi_bind_int64(statement, index, value)
+}
+
+export craft bind_double(statement, index, value) {
+    yield database_ffi_bind_double(statement, index, value)
+}
+
+export craft bind_null(statement, index) {
+    yield database_ffi_bind_null(statement, index)
+}
+
+export craft bind_text(statement, index, value) {
+    yield database_ffi_bind_text(statement, index, value)
+}
+
+export craft bind_blob(statement, index, value) {
+    yield database_ffi_bind_blob(statement, index, value)
+}
+
+export craft step(statement) {
+    yield database_ffi_step(statement)
+}
+
+export craft column_count(statement) {
+    yield database_ffi_column_count(statement)
+}
+
+export craft column_name(statement, index) {
+    yield database_ffi_column_name(statement, index)
+}
+
+export craft column_type(statement, index) {
+    yield database_ffi_column_type(statement, index)
+}
+
+export craft column_int64(statement, index) {
+    yield database_ffi_column_int64(statement, index)
+}
+
+export craft column_double(statement, index) {
+    yield database_ffi_column_double(statement, index)
+}
+
+export craft column_text(statement, index) {
+    yield database_ffi_column_text(statement, index)
+}
+
+export craft column_blob(statement, index) {
+    yield database_ffi_column_blob(statement, index)
+}
+
+export craft column_bytes(statement, index) {
+    yield database_ffi_column_bytes(statement, index)
+}
+
+export craft finalize(statement) {
+    yield database_ffi_finalize(statement)
+}
+
+export craft reset(statement) {
+    yield database_ffi_reset(statement)
+}
+
+export craft clear_bindings(statement) {
+    yield database_ffi_clear_bindings(statement)
+}
+
+export craft errmsg(connection) {
+    yield database_ffi_errmsg(connection)
+}
+
+export craft changes(connection) {
+    yield database_ffi_changes(connection)
+}
