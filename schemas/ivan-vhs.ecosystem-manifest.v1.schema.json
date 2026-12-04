@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ivan-vhs.github.io/schemas/ivan-vhs.ecosystem-manifest.v1.schema.json",
+  "title": "Ivan-VHS Ecosystem Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ecosystem_id",
+    "ecosystem_version",
+    "release_train",
+    "runtime_contract",
+    "runtime",
+    "release_policy",
+    "components"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ivan-vhs.ecosystem-manifest.v1"
+    },
+    "ecosystem_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ecosystem_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "release_train": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtime_contract": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "ref"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "ref": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
+    },
+    "release_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "channel",
+        "require_all_components",
+        "allow_mutable_refs",
+        "auto_publish",
+        "required_gates"
+      ],
+      "properties": {
+        "channel": {
+          "const": "preview"
+        },
+        "require_all_components": {
+          "const": true
+        },
+        "allow_mutable_refs": {
+          "const": false
+        },
+        "auto_publish": {
+          "const": false
+        },
+        "required_gates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "components": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "repository",
+          "ref",
+          "component_version",
+          "compatibility_profile",
+          "descriptor",
+          "contract_file",
+          "test_file",
+          "workflow_file",
+          "requires",
+          "release_channel",
+          "pass_marker",
+          "engine"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "component_version": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          },
+          "compatibility_profile": {
+            "type": "string"
+          },
+          "descriptor": {
+            "type": "string"
+          },
+          "contract_file": {
+            "type": "string"
+          },
+          "test_file": {
+            "type": "string"
+          },
+          "workflow_file": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "release_channel": {
+            "const": "preview"
+          },
+          "pass_marker": {
+            "type": "string",
+            "minLength": 1
+          },
+          "engine": {
+            "enum": [
+              "default",
+              "vm"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

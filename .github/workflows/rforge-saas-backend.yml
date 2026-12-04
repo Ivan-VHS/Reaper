@@ -1,0 +1,47 @@
+name: RForge SaaS backend policy conformance
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "frameworks/rforge/saas_*.rpr"
+      - "tests/rforge/saas_backend_tests.rpr"
+      - "schemas/rforge.saas-control-plane.v1.schema.json"
+      - "docs/RFORGE_SAAS_BACKEND_V1.md"
+      - ".github/workflows/rforge-saas-backend.yml"
+  pull_request:
+    paths:
+      - "frameworks/rforge/saas_*.rpr"
+      - "tests/rforge/saas_backend_tests.rpr"
+      - "schemas/rforge.saas-control-plane.v1.schema.json"
+      - "docs/RFORGE_SAAS_BACKEND_V1.md"
+      - ".github/workflows/rforge-saas-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Reaper SaaS policy sources
+        run: |
+          set -euo pipefail
+          for source in frameworks/rforge/saas_identity.rpr frameworks/rforge/saas_capacity.rpr frameworks/rforge/saas_jobs.rpr frameworks/rforge/saas_evidence.rpr frameworks/rforge/saas_backend.rpr tests/rforge/saas_backend_tests.rpr; do
+            python -m reaper --check "$source"
+          done
+      - name: Execute SaaS policy regression corpus
+        run: |
+          set -euo pipefail
+          python -m reaper tests/rforge/saas_backend_tests.rpr | tee saas-backend.txt
+          grep -qx "RFORGE_SAAS_BACKEND_V1:PASS" saas-backend.txt
+      - name: Validate the versioned SaaS control-plane schema
+        run: |
+          python -m pip install --disable-pip-version-check jsonschema==4.23.0
+          python -c "import json; from pathlib import Path; from jsonschema import Draft202012Validator; schema=json.loads(Path('schemas/rforge.saas-control-plane.v1.schema.json').read_text()); Draft202012Validator.check_schema(schema); print('RForge SaaS schema: valid')"
