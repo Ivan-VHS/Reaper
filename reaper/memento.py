@@ -395,7 +395,7 @@ class Store:
                 raise ValueError("unknown transition")
         return self.get(sticker_id)
 
-   def _would_cycle(self, db: sqlite3.Connection, source_id: str, target_id: str) -> bool:
+    def _would_cycle(self, db: sqlite3.Connection, source_id: str, target_id: str) -> bool:
         # A depends_on edge source -> target means source waits for target.
         # A cycle makes the release condition impossible, so reject it.
         graph: dict[str, list[str]] = {}
