@@ -390,6 +390,34 @@ class StudioBackendExecutionTests(unittest.TestCase):
         self.assertEqual(status, 422)
         self.assertEqual(response["result"]["error"]["code"], "restricted_effect")
 
+    def test_restricted_execution_uses_reaper_pure_builtin_allowlist(self) -> None:
+        backend = StudioBackend(self.workspace, allow_execution=True)
+        backend.create_project("demo", "Studio Demo")
+        allowlist = backend._studio_runtime_builtin_allowlist
+        self.assertIsNotNone(allowlist)
+        self.assertIn("say", allowlist)
+        self.assertIn("map", allowlist)
+        for forbidden in ("file_open", "app_run", "ffi_open", "maza_refresh", "consent_revoke"):
+            with self.subTest(builtin=forbidden):
+                self.assertNotIn(forbidden, allowlist)
+
+    def test_restricted_execution_cannot_call_filesystem_builtins(self) -> None:
+        backend = StudioBackend(self.workspace, allow_execution=True)
+        backend.create_project("demo", "Studio Demo")
+        source = 'say(file_open("src/private.txt"))\\n'
+        original = backend.read_document("demo", "src/main.rpr")
+        backend.save_document(
+            "demo",
+            "src/main.rpr",
+            source,
+            expected_sha256=original.sha256,
+            revision=original.revision,
+        )
+        status, response = backend.run_document("demo", "src/main.rpr", confirmed=True)
+        self.assertEqual(status, 422)
+        self.assertEqual(response["result"]["error"]["code"], "runtime_error")
+        self.assertIn("file_open", response["result"]["error"]["message"])
+
     def test_capability_report_does_not_claim_missing_native_services(self) -> None:
         backend = StudioBackend(self.workspace)
         report = {item["id"]: item["status"] for item in backend.capability_report()}
