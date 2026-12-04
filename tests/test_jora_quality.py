@@ -86,8 +86,22 @@ class JoraQualityTests(unittest.TestCase):
         source.write_text(custom_source, encoding="utf-8")
         (self.project / "README.md").unlink()
         result = repair_project(self.project, apply=True)
-        self.assertEqual(result["status"], "repaired")
+        self.assertEqual(result["status"], "partial")
         self.assertEqual(result["created"], ["README.md"])
+        self.assertIn("src/main.rpr", result["conflicts"])
+        self.assertEqual(source.read_text(encoding="utf-8"), custom_source)
+
+    def test_audit_detects_modified_generated_artifact_without_overwriting_it(self):
+        source = self.project / "src" / "main.rpr"
+        custom_source = 'emit "User-owned application entry point"\\n'
+        source.write_text(custom_source, encoding="utf-8")
+        report = audit_project(self.project)
+        self.assertEqual(report["structural_status"], "inconsistent")
+        self.assertIn("src/main.rpr", report["artifacts"]["modified"])
+        self.assertNotIn("src/main.rpr", report["artifacts"]["auto_repairable"])
+        result = repair_project(self.project, apply=True)
+        self.assertEqual(result["status"], "partial")
+        self.assertIn("src/main.rpr", result["conflicts"])
         self.assertEqual(source.read_text(encoding="utf-8"), custom_source)
 
     def test_symlink_in_project_blocks_repair(self):
