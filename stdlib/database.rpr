@@ -54,6 +54,10 @@ export craft sql_value(value) {
     yield database_sql_value(value)
 }
 
+export craft sql_kind(value) {
+    yield database_sql_kind(value)
+}
+
 # Prepared statements. Public bind indexes are zero-based and converted to
 # SQLite's one-based parameter indexes inside Statement.bind().
 export craft prepare(connection, sql) {
