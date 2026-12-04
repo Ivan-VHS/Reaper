@@ -1,14 +1,15 @@
-# RForge framework collection
+# RForge legacy profile collection
 > **Current public API:** RForge now exposes the six canonical Jora framework families through `frameworks/rforge/all.rpr`. The former twenty profile modules remain implementation-level legacy assets and are available through `frameworks/rforge/legacy_all.v1.rpr`. Their names are not independently selectable public frameworks.
 
 
-**Contract:** `reaper.rforge.framework-catalog.v1`  
+**Public facade:** `reaper.rforge.framework-facade.v2`  
+**Legacy profile archive:** `reaper.rforge.framework-catalog.v1`  
 **Language:** Reaper `.rpr`  
 **Current runtime:** Reaper reference runtime  
 **Maturity:** source files present; runtime smoke execution pending  
 **Native AOT:** not supported for these modules by the current backend
 
-The collection contains twenty independently importable Reaper framework modules arranged in ten ordered mirror pairs. Each module exports a small, explicit API. The reverse member of a pair has a different composition emphasis; it is not an alias.
+The legacy implementation archive contains twenty independently importable Reaper profile modules arranged in ten ordered mirror pairs. These remain callable implementation modules with separate contracts, but the public selector exposes only the six final Jora families. Each old profile is assigned to one final family in `legacy_profile_ownership()`.
 
 ## Pair map
 
