@@ -37,3 +37,8 @@ The 666-entry function registry is a catalogue of contracts, not a claim that ev
 Package provenance metadata is not signature verification. Target/ABI validation does not perform cross-compilation. Resource ledgers are policy models, not a physical memory allocator. These boundaries remain explicit.
 
 ДОМ remains the shared runtime owner. The framework family does not introduce a competing scheduler, resource manager or application lifecycle runtime.
+
+
+## Banka domain frameworks
+
+Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
