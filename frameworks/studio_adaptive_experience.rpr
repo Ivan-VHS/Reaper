@@ -88,7 +88,7 @@ export craft studio_ephemeral_surface_valid(surface) {
     when not studio_ad_text_valid(surface[1]) or not studio_ad_text_valid(surface[2]) { yield false }
     when not studio_ad_number_between(surface[4], 1, 3600000) { yield false }
     when surface[5] != "active" and surface[5] != "destroyed" { yield false }
-    when not studio_ad_text_valid(surface[7] == nothing ? "1" : text(surface[7])) { yield false }
+    when not studio_ad_number_between(surface[7], 1, 1000000) or surface[7] % 1 != 0 { yield false }
     when kind(surface[3]) != "list" { yield false }
     when surface[5] == "destroyed" {
         when size(surface[3]) != 0 or not studio_ad_text_valid(surface[6]) { yield false }
@@ -291,7 +291,7 @@ export craft studio_temporal_select(layers, snapshot_id) {
 export craft studio_ambient_anchor_plan(window_id, anchor_id, anchor_kind, adapter_id) {
     when not studio_ad_text_valid(window_id) or not studio_ad_text_valid(anchor_id) { yield ["ERR", "window and anchor IDs are required"] }
     when not contains(["desk", "wall", "speaker", "display", "room_surface"], anchor_kind) { yield ["ERR", "unsupported physical anchor kind"] }
-    make adapter_state := "host_required"
+    vary adapter_state := "host_required"
     when studio_ad_text_valid(adapter_id) { change adapter_state := "adapter_declared_not_verified" }
     yield ["OK", ["reaper.studio.ambient-anchor.v1", window_id, anchor_id, anchor_kind, adapter_id, adapter_state]]
 }
