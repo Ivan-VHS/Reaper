@@ -1,7 +1,6 @@
 # Reaper Studio Backend Contract v1.
 # Domain policy only: no filesystem, process, network, clock or window effects.
 import "../../studio/experience_shell.rpr" as shell
-import "../../frameworks/studio_experience.rpr" as experience
 
 export make STUDIO_BACKEND_SCHEMA := "reaper.studio-backend.v1"
 export make STUDIO_PROJECT_SCHEMA := "reaper.studio-project.v1"
@@ -219,7 +218,7 @@ export craft studio_session_valid(session) {
 export craft studio_capability_report() {
     yield [
         ["projects.list", "implemented", "Local project discovery under an explicitly selected workspace root"],
-        ["projects.create", "implemented", "Atomic project folder creation with a versioned manifest"],
+        ["projects.create", "implemented", "Local project creation with rollback cleanup and a versioned manifest"],
         ["documents.read", "implemented", "Bounded UTF-8 read of a project-relative source path"],
         ["documents.save", "implemented", "Atomic write with optimistic SHA-256 conflict detection"],
         ["language.check", "implemented", "Existing Reaper parser and conservative type checker"],
