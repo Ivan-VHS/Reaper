@@ -23,6 +23,9 @@ export craft kinetica_envelope_value(envelope, time_ms, gate_ms) {
     when not kinetica_integer(time_ms, 0, 240000) or not kinetica_integer(gate_ms, 1, 180000) {
         yield ["ERR", "KIN-0004", "envelope sample time or gate duration is invalid"]
     }
+    when gate_ms < envelope[1] + envelope[2] {
+        yield ["ERR", "KIN-0021", "gate duration must cover the attack and decay phases"]
+    }
     make envelope_check := kinetica_envelope_validate(envelope[1], envelope[2], envelope[3], envelope[4])
     when envelope_check[0] != "OK" { yield envelope_check }
     make attack := envelope[1]
