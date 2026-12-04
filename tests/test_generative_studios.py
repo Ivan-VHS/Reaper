@@ -8,7 +8,8 @@ from reaper import Interpreter
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATOR_ROOT = ROOT / "applications" / "generative"\nENGINE_ROOT = ROOT / "reaper" / "generative"
+GENERATOR_ROOT = ROOT / "applications" / "generative"
+ENGINE_ROOT = ROOT / "reaper" / "generative"
 
 
 class GenerativeStudiosTests(unittest.TestCase):
