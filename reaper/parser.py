@@ -10,6 +10,12 @@ from .lexer import Token, tokenize
 from .source import SourceSpan
 from .source_profile import localize_parse_message, span_for_token
 
+# Keep recursive descent below Python's recursion ceiling while matching the
+# reference C parser's 256-level expression limit. Block nesting is stricter
+# because each level also owns a statement-list frame.
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 128
+
 
 @dataclass(slots=True)
 class Node:
