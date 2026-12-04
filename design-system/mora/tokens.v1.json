@@ -189,7 +189,8 @@
         "field_green": "#A5B27D",
         "brass": "#B8844D",
         "amber": "#E4AF65",
-        "ember": "#CB714F"
+        "ember": "#CB714F",
+        "light_text": "#7A4A18"
       }
     },
     "harper": {
@@ -208,7 +209,8 @@
         "900": "#091522",
         "ice": "#A5D9F1",
         "frost": "#E1EDF3",
-        "champagne": "#C7AA7D"
+        "champagne": "#C7AA7D",
+        "light_text": "#1D5D86"
       }
     },
     "ging": {
@@ -228,7 +230,8 @@
         "moss": "#778A62",
         "khaki": "#A89A73",
         "parchment": "#E4DDC9",
-        "sky": "#82AFC4"
+        "sky": "#82AFC4",
+        "light_text": "#465D37"
       }
     },
     "shanks": {
@@ -248,7 +251,8 @@
         "wine": "#672A38",
         "oxblood": "#4C202B",
         "linen": "#F0E8DC",
-        "gold": "#D2AD6F"
+        "gold": "#D2AD6F",
+        "light_text": "#94343D"
       }
     }
   },
