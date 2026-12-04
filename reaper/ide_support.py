@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any, Iterator
 
-from .syntax_profiles import keyword_spellings
+from .syntax_profiles import CORE_KEYWORDS, keyword_spellings, resolve_syntax_profile
 
 SOURCE_EXTENSIONS = frozenset({".rpr", ".most", ".most-uk", ".rclass", ".rflow", ".js", ".mjs", ".cjs"})
 IGNORED_DIRECTORIES = frozenset({"__pycache__", "node_modules", "build", "dist", ".venv"})
@@ -138,6 +138,7 @@ class HighlightSpan:
     kind: str
     start: int
     end: int
+    role: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,12 +148,164 @@ class ProjectEntry:
     depth: int
 
 
+_REAPER_TOKEN_PATTERN = re.compile(
+    r'(?P<comment>\#[^\n]*)'
+    r'|(?P<string>"(?:\\.|[^"\\\n])*")'
+    r'|(?P<number>[0-9]+(?:\.[0-9]+)?)'
+    r'|(?P<identifier>[^\W\d]\w*)'
+    r'|(?P<operator>::|:=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|\|>|[+\-*/%<>=!])'
+    r'|(?P<punctuation>[()\\[\\]{},;.:])',
+    re.UNICODE,
+)
+
+
+def _reaper_highlight_spans(
+    source: str,
+    filename: str,
+    syntax: str | None,
+) -> tuple[HighlightSpan, ...]:
+    """Color implemented Reaper syntax separately from catalogued reserved words."""
+    profile = resolve_syntax_profile(syntax, filename)
+    aliases = profile.keyword_aliases
+    spans: list[HighlightSpan] = []
+    previous_word = ""
+    awaiting_function_name = False
+    awaiting_parameters = False
+    parameter_depth = 0
+    type_context = False
+    generic_depth = 0
+
+    for match in _REAPER_TOKEN_PATTERN.finditer(source):
+        value = match.group()
+        kind = match.lastgroup or "identifier"
+        canonical = aliases.get(value, value)
+        role: str | None = None
+
+        if kind == "comment":
+            role = "comment"
+        elif kind == "string":
+            cursor = 0
+            for escape in re.finditer(r'\\.', value):
+                if escape.start() > cursor:
+                    spans.append(HighlightSpan(
+                        "string", match.start() + cursor,
+                        match.start() + escape.start(), "string"
+                    ))
+                escape_value = escape.group()
+                escape_role = (
+                    "escape" if re.fullmatch(r'\\[nrt"\\]', escape_value)
+                    else "invalid"
+                )
+                spans.append(HighlightSpan(
+                    escape_role, match.start() + escape.start(),
+                    match.start() + escape.end(), escape_role
+                ))
+                cursor = escape.end()
+            if cursor == 0:
+                spans.append(HighlightSpan("string", match.start(), match.end(), "string"))
+            elif cursor < len(value):
+                spans.append(HighlightSpan(
+                    "string", match.start() + cursor, match.end(), "string"
+                ))
+            previous_word = ""
+            continue
+        elif kind == "number":
+            role = "number"
+        elif kind == "operator":
+            role = "pipeline" if value == "::" else "operator"
+            if value == "->":
+                type_context = True
+                generic_depth = 0
+            elif type_context and value == "<":
+                generic_depth += 1
+            elif type_context and value == ">" and generic_depth:
+                generic_depth -= 1
+            elif value == ":=":
+                type_context = False
+                generic_depth = 0
+        elif kind == "punctuation":
+            role = "punctuation"
+            if value == ":":
+                type_context = True
+                generic_depth = 0
+            elif value == "{":
+                type_context = False
+                generic_depth = 0
+            elif type_context and value in {",", ")"} and generic_depth == 0:
+                type_context = False
+            if value == "(" and awaiting_parameters:
+                parameter_depth = 1
+                awaiting_parameters = False
+            elif value == "(" and parameter_depth:
+                parameter_depth += 1
+            elif value == ")" and parameter_depth:
+                parameter_depth -= 1
+        elif kind == "identifier":
+            if canonical in _REAPER_CONSTANTS:
+                role = "constant"
+            elif canonical in _REAPER_DECLARATIONS:
+                role = "declaration"
+                awaiting_function_name = canonical in {"craft", "scenario"}
+            elif canonical in _REAPER_CONTROL:
+                role = "control"
+            elif canonical in _REAPER_IMPORTS:
+                role = "import"
+            elif type_context or canonical in _REAPER_TYPES or (canonical[:1].isupper() and canonical in {"Int","Float","Number","Text","Bool","Unit","Result","Option","List","Map"}):
+                role = "type"
+            elif canonical in _REAPER_BUILTINS:
+                role = "builtin"
+            elif canonical in CORE_KEYWORDS or value in KEYWORDS:
+                role = "reserved"
+            elif awaiting_function_name:
+                role = "function"
+                awaiting_function_name = False
+                awaiting_parameters = True
+            elif parameter_depth:
+                role = "parameter"
+            elif previous_word == ".":
+                role = "property"
+            elif re.match(r'\\s*\\(', source[match.end():]):
+                role = "function"
+            else:
+                role = "identifier"
+
+        if role is not None:
+            broad_kind = (
+                "keyword" if role in {
+                    "declaration", "control", "import", "reserved"
+                } else role
+            )
+            spans.append(HighlightSpan(broad_kind, match.start(), match.end(), role))
+
+        if kind == "identifier":
+            previous_word = canonical
+        elif kind == "punctuation" and value == ".":
+            previous_word = "."
+        elif kind == "punctuation" and value in {",", ";", "(", ")", "[", "]", "{", "}"}:
+            previous_word = ""
+        elif kind == "operator":
+            previous_word = ""
+
+    return tuple(spans)
+
 def highlight_spans(
     source: str,
     filename: str = "<memory>",
     syntax: str | None = None,
 ) -> tuple[HighlightSpan, ...]:
-    """Return profile-aware, non-overlapping spans without changing source text."""
+    """Return profile-aware, non-overlapping spans with optional semantic roles.
+
+    The historical generic highlighter remains unchanged for in-memory and
+    non-Reaper documents. Reaper-family files use the canonical lexical comment
+    marker (#) and distinguish executable syntax from catalog-only reserved words.
+    """
+    extension = Path(filename).suffix.casefold()
+    selected = str(syntax or "").casefold()
+    if extension in {".rpr", ".most", ".most-uk", ".rflow"} or selected in {
+        "reaper", "reaper-flow", "most-ru", "most-uk"
+    }:
+        return _reaper_highlight_spans(source, filename, syntax)
+
     spans: list[HighlightSpan] = []
     active_keywords = KEYWORDS | keyword_spellings(syntax, filename)
     for match in _TOKEN_PATTERN.finditer(source):
