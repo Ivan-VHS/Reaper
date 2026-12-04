@@ -214,5 +214,57 @@ class ApplicationForgeTests(unittest.TestCase):
             run(duplicate_targets)
 
 
+    def test_catalog_contains_the_50_source_profiles_and_feature_inventory(self):
+        result = run({"task": "catalog"})
+        source = result["offline_content_source_catalog"]
+        self.assertEqual(source["schema"], "reaper.offline-content-source-catalog.v1")
+        self.assertEqual(len(source["tools"]), 50)
+        self.assertEqual(
+            {item["id"] for item in source["domains"]},
+            {"publish", "visual", "audio", "motion", "foundry"},
+        )
+        self.assertGreaterEqual(sum(len(item["capabilities"]) for item in source["tools"]), 180)
+        self.assertIn("blender-3d", {item["id"] for item in source["tools"]})
+        self.assertIn("blender-grease-pencil", {item["id"] for item in source["tools"]})
+        self.assertIn("audacity-plugin-stack", {item["id"] for item in source["tools"]})
+
+    def test_decompose_creates_traceable_visual_requirements_and_follow_on_request(self):
+        result = run({
+            "task": "decompose",
+            "project": {
+                "id": "visual-suite", "name": "Visual Suite", "domain": "visual",
+                "version": "0.1.0", "targets": ["windows-x86_64", "linux-x86_64"],
+            },
+            "source_tool_ids": ["gimp", "krita"],
+        })
+        self.assertEqual(result["schema"], "reaper.application-forge.decomposition.v1")
+        self.assertEqual({item["id"] for item in result["selected_tools"]}, {"gimp", "krita"})
+        self.assertEqual(result["requirement_count"], 9)
+        self.assertTrue(all(item["source_tool_id"] in {"gimp", "krita"} for item in result["requirements"]))
+        self.assertTrue(all(item["source_feature_id"].startswith("cap-") for item in result["requirements"]))
+        self.assertEqual(result["follow_on_request"]["task"], "analyze")
+        analysis = run(result["follow_on_request"])
+        self.assertEqual(analysis["summary"]["requirement_count"], result["requirement_count"])
+        self.assertEqual(analysis["requirements"][0]["source_tool_id"], result["requirements"][0]["source_tool_id"])
+
+    def test_decompose_defaults_to_all_tool_profiles_in_the_selected_domain(self):
+        result = run({
+            "task": "decompose",
+            "project": {"id": "audio-suite", "name": "Audio Suite", "domain": "audio"},
+        })
+        self.assertEqual(result["domain"], "audio")
+        self.assertGreaterEqual(len(result["selected_tools"]), 6)
+        self.assertEqual(
+            len(result["requirements"]),
+            sum(item["capability_count"] for item in result["selected_tools"]),
+        )
+
+    def test_decompose_rejects_unknown_or_wrong_domain_source_profiles(self):
+        base = {"task": "decompose", "project": {"id": "visual-suite", "name": "Visual", "domain": "visual"}}
+        with self.assertRaisesRegex(ApplicationInputError, "unknown source tool"):
+            run({**base, "source_tool_ids": ["not-a-tool"]})
+        with self.assertRaisesRegex(ApplicationInputError, "do not belong to project domain"):
+            run({**base, "source_tool_ids": ["audacity-editor"]})
+
 if __name__ == "__main__":
     unittest.main()
