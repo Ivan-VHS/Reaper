@@ -9,7 +9,7 @@
   },
   "formula": {
     "revision": 3,
-    "expression": "document.parser@1 + semantic.chunker@1 + structural.shield@1 + terminology.contract@1 + translation.provider.openai-compatible@1 + consistency.audit@1 + cognitive.timeline@1 + acoustic.score@1 + editorial.resonance-contract@1 + translation.counterfactual-branches@1",
+    "expression": "document.parser@1 + semantic.chunker@1 + structural.shield@1 + translation.policy.reaper-rpr@1.0.0 + terminology.contract@1 + translation.provider.openai-compatible@1 + consistency.audit@1 + cognitive.timeline@1 + acoustic.score@1 + editorial.resonance-contract@1 + translation.counterfactual-branches@1",
     "components": [
       {
         "id": "translation.policy.reaper-rpr",
