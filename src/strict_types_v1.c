@@ -16,11 +16,13 @@ static rpr_status rpr_ok_status(void) {
 }
 
 rpr_bool rpr_str_is_valid(rpr_str value) {
-    return value.len == UINT64_C(0) || value.data != NULL;
+    return value.len <= (rpr_u64)SIZE_MAX &&
+        (value.len == UINT64_C(0) || value.data != NULL);
 }
 
 rpr_bool rpr_bytes_is_valid(rpr_bytes value) {
-    return value.len == UINT64_C(0) || value.data != NULL;
+    return value.len <= (rpr_u64)SIZE_MAX &&
+        (value.len == UINT64_C(0) || value.data != NULL);
 }
 
 rpr_bool rpr_str_equal(rpr_str left, rpr_str right) {
@@ -270,7 +272,9 @@ rpr_status rpr_calculate_invoice_totals(
     rpr_i64 intermediate;
     rpr_status status;
 
-    if (out_totals == NULL || (count > UINT64_C(0) && items == NULL) || tax_bps < 0) {
+    if (out_totals == NULL ||
+        count > (rpr_u64)(SIZE_MAX / sizeof(*items)) ||
+        (count > UINT64_C(0) && items == NULL) || tax_bps < 0) {
         return rpr_make_status(RPR_ERR_INVALID_ARGUMENT, "invoice arguments are invalid");
     }
     if (discount_pct < 0) {
@@ -339,7 +343,8 @@ rpr_status rpr_dequeue_next_job(rpr_job_queue *queue, rpr_job *out_job) {
 
     if (queue == NULL || out_job == NULL ||
         (queue->count > UINT64_C(0) && queue->jobs == NULL) ||
-        queue->count > queue->capacity) {
+        queue->count > queue->capacity ||
+        queue->count > (rpr_u64)(SIZE_MAX / sizeof(*queue->jobs))) {
         return rpr_make_status(RPR_ERR_INVALID_ARGUMENT, "job queue is invalid");
     }
     if (queue->count == UINT64_C(0)) {
@@ -384,7 +389,8 @@ rpr_status rpr_mark_job_failed(
 }
 
 static rpr_status rpr_validate_str_array(const rpr_str *values, rpr_u64 count) {
-    if (count > UINT64_C(0) && values == NULL) {
+    if (count > (rpr_u64)(SIZE_MAX / sizeof(*values)) ||
+        (count > UINT64_C(0) && values == NULL)) {
         return rpr_make_status(RPR_ERR_INVALID_ARGUMENT, "string allowlist storage is missing");
     }
     for (rpr_u64 index = UINT64_C(0); index < count; ++index) {
