@@ -197,10 +197,11 @@ class FixedWidthIrAndNativeTests(unittest.TestCase):
 make byte: u8 := 0
 make one: i8 := 1
 make zero: u8 := 0
+make unsigned_one: u8 := 1
 emit byte or 5
 emit one and 7
-emit zero and (one // zero)
-emit byte or one
+emit zero and (unsigned_one // zero)
+emit byte or unsigned_one
 """
         with tempfile.TemporaryDirectory(prefix="reaper-fixed-width-short-circuit-") as folder:
             executable = build_executable(

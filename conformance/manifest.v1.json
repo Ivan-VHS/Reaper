@@ -182,7 +182,7 @@
     },
     {
       "id": "short-circuit-fixed-width",
-      "source": "make byte: u8 := 0\nmake one: i8 := 1\nmake zero: u8 := 0\nemit byte or 5\nemit one and 7\nemit zero and (one // zero)\nemit byte or one\n",
+      "source": "make byte: u8 := 0\nmake one: i8 := 1\nmake zero: u8 := 0\nmake unsigned_one: u8 := 1\nemit byte or 5\nemit one and 7\nemit zero and (unsigned_one // zero)\nemit byte or unsigned_one\n",
       "features": [
         "short-circuit",
         "fixed-width-integers",
