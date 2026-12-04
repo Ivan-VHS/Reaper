@@ -365,7 +365,7 @@ _REAPER_TOKEN_PATTERN = re.compile(
     r'|(?P<number>[0-9]+(?:\.[0-9]+)?)'
     r'|(?P<identifier>[^\W\d]\w*)'
     r'|(?P<operator>::|:=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|\|>|[+\-*/%<>=!])'
-    r'|(?P<punctuation>[()\[\]{},;.])',
+    r'|(?P<punctuation>[()\\[\\]{},;.:])',
     re.UNICODE,
 )
 
