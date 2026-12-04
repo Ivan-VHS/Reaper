@@ -232,8 +232,9 @@ BUILTINS = (
 )
 CONSTANTS = ("true", "false", "nothing", "истина", "ложь", "ничего")
 TYPES = (
-    "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
-    "f32", "f64", "bool", "string", "unit", "option", "result",\n    "Int", "Float", "Number", "Text", "Bool", "Unit", "Result", "Option", "List", "Map",\n    "Int", "Float", "Number", "Text", "Bool", "Unit", "Result", "Option", "List", "Map",
+    "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "isize", "usize",
+    "f32", "f64", "bool", "string", "unit", "option", "result",
+    "Int", "Float", "Number", "Text", "Bool", "Unit", "Result", "Option", "List", "Map",
 )
 
 
