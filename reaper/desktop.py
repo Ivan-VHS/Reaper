@@ -182,8 +182,7 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="Математические исследования", menu=research_menu)
         view_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
-            ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
-            ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
+            ("light", "MORA Light"), ("dark", "MORA Dark"),
         ):
             view_menu.add_radiobutton(label=label, variable=self._theme_mode, value=mode, command=self.apply_visual_theme)
         view_menu.add_separator()
