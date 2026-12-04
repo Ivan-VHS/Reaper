@@ -82,15 +82,16 @@ export craft mobile_app_transition(app, next_state, reason) {
         app[4] + 1, app[5], app[6], app[7], fault_reason]]
 }
 
-export craft mobile_surface_valid(profile, surface) {
-    when not mobile_profile_valid(profile) { yield false }
+export craft mobile_surface_valid(profile, app, surface) {
+    when not mobile_profile_valid(profile) or not mobile_app_valid(app) { yield false }
+    when app[3] != "foreground" or surface[2] != app[2] { yield false }
     yield ui["ui_surface_valid"](surface, profile[9])
 }
 
 export craft mobile_touch_route(app, event) {
     when not mobile_app_valid(app) { yield ["ERR", "mobile app invariant failed"] }
     when app[3] != "foreground" { yield ["ERR", "only a foreground app may receive touch input"] }
-    when not ui["ui_input_event_valid"](app[4], event) { yield ["ERR", "touch event is stale or malformed"] }
+    when not ui["ui_input_event_valid"](app[5], event) { yield ["ERR", "touch event is stale or malformed"] }
     when event[2] != app[2] { yield ["ERR", "touch event does not target this app process"] }
     when event[3] != "touch.start" and event[3] != "touch.move" and event[3] != "touch.end" {
         yield ["ERR", "mobile input route accepts touch events only"]
