@@ -13,7 +13,8 @@
     "design_system",
     "runtime",
     "release_policy",
-    "components"
+    "components",
+    "iconography"
   ],
   "properties": {
     "schema_version": {
@@ -107,7 +108,9 @@
           "pass_marker",
           "engine",
           "theme_file",
-          "design_system_version"
+          "design_system_version",
+          "icon_sprite",
+          "iconography_version"
         ],
         "properties": {
           "id": {
@@ -166,6 +169,13 @@
           },
           "design_system_version": {
             "const": 3
+          },
+          "icon_sprite": {
+            "type": "string",
+            "minLength": 1
+          },
+          "iconography_version": {
+            "const": 1
           }
         }
       }
@@ -187,6 +197,27 @@
         },
         "manifest": {
           "const": "Future Dirty Swag & Uptown Bounce 2026"
+        }
+      }
+    },
+    "iconography": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "sprite"
+      ],
+      "properties": {
+        "name": {
+          "const": "MORA"
+        },
+        "version": {
+          "const": 1
+        },
+        "sprite": {
+          "type": "string",
+          "minLength": 1
         }
       }
     }
