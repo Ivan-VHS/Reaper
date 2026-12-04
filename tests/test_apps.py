@@ -9,11 +9,11 @@ from reaper.apps import ApplicationInputError, describe_app, list_apps, run_app
 
 
 class ReaperApplicationSuiteTests(unittest.TestCase):
-    def test_registry_has_all_fifteen_handlers(self):
+    def test_registry_has_all_sixteen_handlers(self):
         catalog = list_apps()
         self.assertEqual(catalog["schema"], "reaper.application-suite.v1")
-        self.assertEqual(catalog["count"], 15)
-        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 15)
+        self.assertEqual(catalog["count"], 16)
+        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 16)
 
     def test_describe_rejects_unknown_application(self):
         with self.assertRaises(ApplicationInputError):
@@ -222,7 +222,7 @@ class ReaperApplicationSuiteTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1] / "examples" / "apps"
         wrappers = sorted(root.glob("*.rpr"))
-        self.assertEqual(len(wrappers), 15)
+        self.assertEqual(len(wrappers), 16)
         for wrapper in wrappers:
             tree = parse(wrapper.read_text(encoding="utf-8"), str(wrapper))
             checked = TypeChecker(str(wrapper)).check(tree)
