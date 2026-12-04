@@ -41,6 +41,17 @@ All six bind to Odin-Odin. Media generation also selects HWGX. ESTROMO owns thei
 
 A Jora manifest records the framework closure and generation capabilities selected by the application formula. This is a declarative integration contract, not proof that a model or provider is installed. Content Foundry performs read-only local tool discovery and produces an invocation plan only. It does not launch tools, download weights, call hosted APIs, execute generated code or grant device/network permissions. A provider is considered executable only after its adapter, model identity/digest, input/output contract, authorization and conformance tests exist.
 
+## Existing neural backend and integrated applications
+
+Jora brings the two existing model-capable application surfaces into one application catalogue without flattening their different execution models:
+
+- **Content Foundry** (`reaper.apps.content_foundry`) is a Reaper application-suite module. It generates deterministic assets and supports PATH-only discovery plus non-executable local provider plans for text, image, audio/speech, video, code and multimodal tasks.
+- **Kontexa** (`kontexa`) remains independently packaged. It uses a user-configured OpenAI-compatible provider for context-aware translation, with HTTPS or explicitly configured loopback transport. Jora does not copy provider secrets or automatically submit source documents.
+
+The Odin-Odin backend group also includes the existing `stdlib/neural_systems.rpr` and `stdlib/neural_contract.rpr` modules. The Reaper Neural Systems contract currently has a bounded reference-runtime slice for dense feed-forward inference and online/batch training. Native AOT, GPU and distributed-training parity are not implied. The neural contract module validates model admission/policy; it does not load weights or launch an accelerator. The separate DAK-owned neural profile catalogue remains under its existing ownership.
+
+The app-level registry is maintained in `reaper/jora_neural_apps.py`; generated projects record selected integrations in `jora.neural-apps.json`. Integration metadata is not a model-execution permission and does not alter the maturity of either application.
+
 ## Application binding
 
 Every generated Jora application includes the core families Kapsul, ESTROMO, PZERO and Zozo. Odin-Odin is added when the formula includes a neural generation component or the knowledge graph component. HWGX is added when the formula contains media, speech, image, video or media-generation components. Framework dependencies are resolved deterministically and written to `jora.app.json`, `jora.frameworks.json` and `jora.lock.json`.
