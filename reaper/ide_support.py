@@ -252,10 +252,10 @@ def _reaper_highlight_spans(
                 role = "import"
             elif type_context or canonical in _REAPER_TYPES or (canonical[:1].isupper() and canonical in {"Int","Float","Number","Text","Bool","Unit","Result","Option","List","Map"}):
                 role = "type"
-            elif canonical in _REAPER_BUILTINS:
-                role = "builtin"
             elif canonical in CORE_KEYWORDS or value in KEYWORDS:
                 role = "reserved"
+            elif canonical in _REAPER_BUILTINS:
+                role = "builtin"
             elif awaiting_function_name:
                 role = "function"
                 awaiting_function_name = False
