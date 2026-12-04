@@ -56,7 +56,7 @@
     {
       "id": "dak.tenant-service-boundary",
       "repository": "Ivan-VHS/DAK",
-      "ref": "db3e82046c5a0c83d3c798d83ef1117523f300d6",
+      "ref": "deca2e7c19d98c6c12a6633ab7b76e2204f001e2",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
