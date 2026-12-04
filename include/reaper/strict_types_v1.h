@@ -285,10 +285,18 @@ rpr_status rpr_webhook_subscription_accepts_event(
 }
 #endif
 
+#if defined(__cplusplus)
+static_assert(sizeof(rpr_i64) == 8, "rpr_i64 must be exactly 64 bits");
+static_assert(sizeof(rpr_u64) == 8, "rpr_u64 must be exactly 64 bits");
+static_assert(sizeof(rpr_f64) == 8, "rpr_f64 must be exactly 64 bits");
+static_assert(offsetof(rpr_session, expires_at) > offsetof(rpr_session, created_at),
+              "session time fields must retain their declared order");
+#else
 _Static_assert(sizeof(rpr_i64) == 8, "rpr_i64 must be exactly 64 bits");
 _Static_assert(sizeof(rpr_u64) == 8, "rpr_u64 must be exactly 64 bits");
 _Static_assert(sizeof(rpr_f64) == 8, "rpr_f64 must be exactly 64 bits");
 _Static_assert(offsetof(rpr_session, expires_at) > offsetof(rpr_session, created_at),
                "session time fields must retain their declared order");
+#endif
 
 #endif
