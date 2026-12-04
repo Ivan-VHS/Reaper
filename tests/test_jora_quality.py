@@ -93,7 +93,7 @@ class JoraQualityTests(unittest.TestCase):
 
     def test_audit_detects_modified_generated_artifact_without_overwriting_it(self):
         source = self.project / "src" / "main.rpr"
-        custom_source = 'emit "User-owned application entry point"\\n'
+        custom_source = 'emit "User-owned application entry point"\n'
         source.write_text(custom_source, encoding="utf-8")
         report = audit_project(self.project)
         self.assertEqual(report["structural_status"], "inconsistent")
@@ -205,6 +205,33 @@ class JoraQualityTests(unittest.TestCase):
                             "description": "Must not escape package root.",
                             "verification": "artifact",
                             "evidence_paths": ["../outside.txt"],
+                        }
+                    ],
+                }
+            ],
+        })
+        report = audit_project(self.project)
+        self.assertEqual(report["structural_status"], "complete")
+        self.assertEqual(report["requirements"]["status"], "invalid")
+        self.assertTrue(any(gap["kind"] == "invalid_requirements" for gap in report["gaps"]))
+
+    def test_requirements_cannot_link_unknown_components(self):
+        self.write_requirements({
+            "schema": REQUIREMENTS_SCHEMA,
+            "version": 1,
+            "requirements": [
+                {
+                    "id": "REQ-UNKNOWN",
+                    "title": "Unknown component must not be accepted",
+                    "kind": "functional",
+                    "priority": "must",
+                    "component_ids": ["unknown.component"],
+                    "acceptance_criteria": [
+                        {
+                            "id": "AC-UNKNOWN",
+                            "description": "Unknown links are rejected.",
+                            "verification": "artifact",
+                            "evidence_paths": ["README.md"],
                         }
                     ],
                 }
