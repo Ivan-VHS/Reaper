@@ -206,7 +206,7 @@ make traversal_save_operation := {
 }
 assert(not backend["studio_operation_valid"](traversal_save_operation), "operation admission must reject path traversal before host dispatch")
 assert(
-    backend["studio_operation_decision"](traversal_save_operation, ["studio.source.edit"]) == "deny-invalid-operation",
+    backend["studio_operation_decision"](traversal_save_operation, ["studio.source.edit"]) == "deny-invalid-path",
     "unsafe document paths must fail closed at the Reaper policy gate"
 )
 assert(
