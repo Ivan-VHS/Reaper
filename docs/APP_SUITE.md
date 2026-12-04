@@ -23,7 +23,7 @@ This is a service layer for the current Python reference runtime. It does not cl
 | `text_shield` | Explainable spam score and action recommendation | `text`, optional `links` and `banned_phrases` |
 | `physics_bench` | Kinetic energy, mechanical work and efficiency | `run` |
 | `bf_vm` | Bounded implementation of all eight Brainfuck commands | `code`, optional input and VM limits |
-| `content_foundry` | Offline creative content generator and read-only local-tool router | `task` plus task-specific fields |
+| `content_foundry` | Unified creative content workspace; deterministic assets and read-only six-modality local neural-provider routing | `task` plus task-specific fields |
 | `application_forge` | Requirement analysis, evidence-gap audit, deterministic repair planning and bounded scaffolding | `task`, `project`, `source_tool_ids?`, `requirements[]`, `inventory?` |
 
 The complete machine-readable registry is `reaper/apps/manifest.json`. Every CLI operation returns JSON. Applications validate input and reject non-finite numeric values or invalid record shapes.
@@ -111,3 +111,10 @@ Run `python -m reaper examples/apps/application_forge.rpr` and provide `examples
 
 
 Application Forge's source catalog is included as package data. It contains 50 distinct tool profiles and 200 capability statements extracted from the supplied Autarky encyclopedia, distributed across `publish`, `visual`, `audio`, `motion` and `foundry`. Use `task: decompose` with a project domain to expand all profiles in that domain, or pass `source_tool_ids` to select a narrower scope. The result contains stable source-tool/feature IDs and a follow-on `analyze` request.
+
+
+## Jora neural application integration
+
+Jora catalogues Content Foundry as `content.foundry` and Kontexa as `kontexa.workspace`. Content Foundry routes text, image, audio/speech, video, code and multimodal generation requests through read-only local provider discovery; an installed executable does not prove that its weights or workflow are usable. Kontexa remains an independently packaged, model-assisted translation application with a user-configured OpenAI-compatible provider. Jora composes their contracts and framework dependencies but does not take over provider credentials, execute models or silently transfer documents.
+
+Both integrations bind to Odin-Odin; Content Foundry additionally binds HWGX. ESTROMO owns the bounded workflow/job contract, PZERO owns the policy boundary, Kapsul resolves the component package and Zozo owns the application surface. The remaining Reaper application suite stays unchanged unless it explicitly selects a Jora capability pack.
