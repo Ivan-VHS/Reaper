@@ -2,39 +2,29 @@
 
 # Reaper syntax support for Visual Studio Code
 
-This folder contains syntax-only VS Code language support for `.rpr`, `.most` and `.gen` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax grammars.
+This extension folder provides syntax-only editor support for canonical Reaper `.rpr` sources, Russian MOST `.most` sources and GENREFLOW `.gen` sources. The `.rpr` extension is registered to the dedicated `reaper` language ID and `source.reaper` TextMate grammar; it is no longer treated as MOST.
 
-GENREFLOW uses its own `genreflow` language ID, `.gen` extension and genre-aware TextMate grammar. The existing Reaper/MOST registration continues to own `.rpr`.
+## Ghost & Cable theme
 
-[Reaper README](../../README.md) · [Studio and IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md) · [GENREFLOW domain](../../domains/genreflow/README.md)
-
-## GENREFLOW source support
-
-The GENREFLOW contribution highlights genre declarations, composition sections, timing and acoustic units, musical roles, mode names, seeds and flow operators. It is editor presentation only. The C17 bootstrap compiler and Reaper domain contract live under `domains/genreflow/`; this grammar does not claim semantic completion, live diagnostics or MIDI generation inside VS Code.
+Select **Reaper — Ghost & Cable** from `Preferences: Color Theme`. The palette combines the Illusive Man's near-black tailoring and cold blue eye-light with Cable's graphite cybernetics, tactical olive, worn steel and amber hardware. Supported syntax constructs and catalog-only reserved words intentionally use different colors.
 
 ## Install and develop
 
-Open this directory as an extension-development folder in VS Code. Review the checked-in `package.json` and grammar configuration before packaging. No Marketplace publication is claimed.
+1. Open this directory in VS Code.
+2. Run `Developer: Install Extension from Location...` and choose this directory, or press `F5` to launch an Extension Development Host.
+3. Open a `.rpr` file and select `Reaper` as its language mode if VS Code has not detected it.
+4. Select `Reaper — Ghost & Cable` in the color-theme picker.
 
-## Feature boundary
+The extension is a syntax/theme package. It does not automatically start the Reaper language server, compiler, debugger or runtime. Those services retain their separate contracts.
 
-| Surface | Available here | Not included here |
+## Supported surfaces
+
+| Surface | Included integration | Boundary |
 |---|---|---|
-| Language registration | `.rpr`, `.most`, `.gen` | Runtime execution |
-| Syntax presentation | Comments, strings, brackets, indentation and TextMate grammar | Semantic AST or project-wide type analysis |
-| Runtime language tools | Separate Reaper stdio services | Automatically activated extension client |
+| VS Code | `.rpr` language ID, TextMate grammar, dark theme | No automatically activated LSP client |
+| TextMate-compatible editors | Shared TextMate grammar | Each editor must load the grammar bundle |
+| Browser | Separate optional browser extension | User must install/enable the extension |
+| Terminal and static docs | Pygments lexer/style and Sublime syntax for `bat` | Pygments must be installed and configured |
+| GitHub | Linguist contribution guidance | GitHub does not load an arbitrary grammar from a project repository |
 
-## Related Reaper services
-
-The main Reaper package exposes local stdio services:
-
-- `reaper-lsp` — document-local diagnostics, completion, hover, symbols, lexical navigation and formatting in the implemented subset.
-- `reaper-dap` — the implemented line-breakpoint and statement-step subset.
-
-These services are not packaged as a VS Code client in this folder and are not activated automatically by this syntax package. Do not claim cross-file type inference, AST refactoring, conditional breakpoints, expression evaluation, profiling or full native C17 parity.
-
-## Security and accessibility
-
-Syntax highlighting grants no runtime, hardware or driver permissions. Keep grammar rules aligned with the canonical language contract, preserve keyboard and theme accessibility, and do not execute project files as part of syntax presentation.
-
-**Maintainer rule:** source, extension manifest and tests define the actual extension surface. Roadmap entries do not expand it.
+See [REAPER_SYNTAX_DISTRIBUTION.md](../../docs/REAPER_SYNTAX_DISTRIBUTION.md) for setup instructions and platform limits.
