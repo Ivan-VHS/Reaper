@@ -149,3 +149,7 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 ## Repository structure
 
 - [Repository structure profile](REPOSITORY_STRUCTURE_PROFILE.md) — maps the shared standard to Reaper language sources, runtime/compiler, native interfaces, registries and tests.
+
+## Human continuity research
+
+- [HC-CRG policy core v1](HC_CRG_POLICY_V1.md) — voluntary participation, evidence maturity, lifecycle review gates and explicit separation from biological device operation.
