@@ -11,7 +11,7 @@ make glyph_svg := glyphloom["glyphloom_bitmap_svg"](glyph_bitmap, 8, "#000000")
 assert(glyph_svg[0] == "OK", "Glyphloom SVG export failed")
 assert(glyphloom["glyphloom_bitmap_validate"]([[1], [1, 0]])[0] == "ERR", "ragged glyph bitmap was accepted")
 assert(glyphloom["glyphloom_variable_axes"](500, 100, 0, 10)[0] == "OK", "variable font axes rejected")
-assert(glyphloom["glyphloom_font_metrics"](1000, 750, 250, 0)[0] == "OK", "font metrics rejected")
+assert(glyphloom["glyphloom_font_metrics"](1000, 750, 250, 0)[0] == "OK", "font metrics rejected")\nassert(glyphloom["glyphloom_modular_grid"](8, 8, 12, 2)[0] == "OK", "modular glyph grid rejected")
 assert(glyphloom["glyphloom_text_advance"]([0, 1, 2], [500, 600, 500], [[0, 1, -20], [1, 2, -10]]) == ["OK", 1570], "kerning advance calculation mismatch")
 assert(glyphloom["glyphloom_diacritic_anchor"](500, 200, 700, 10, 20)[0] == "OK", "diacritic anchor rejected")
 
@@ -47,7 +47,7 @@ assert(diagramica["diagramica_chart_svg"]([10, 20, 15, 30], 640, 320, "#3157d5")
 assert(diagramica["diagramica_timeline_validate"]([["clip-a", 0, 1000, 0], ["clip-b", 1000, 500, 1]], 2000)[0] == "OK", "timeline validation failed")
 assert(diagramica["diagramica_layout_grid"](1440, 12, 24, 32)[0] == "OK", "layout grid calculation failed")
 assert(diagramica["diagramica_palette_tokens"](["#000000", "#ffffff", "#3157d5"], "#ffffff")[0] == "OK", "palette contract failed")
-assert(diagramica["diagramica_snowflake_svg"](512, 3, "#3157d5")[0] == "OK", "snowflake generation failed")
+assert(diagramica["diagramica_snowflake_svg"](512, 3, "#3157d5")[0] == "OK", "snowflake generation failed")\nassert(diagramica["diagramica_constellation_svg"]([[10, 10], [100, 80], [140, 30]], [[0, 1], [1, 2]], 320, 200)[0] == "OK", "constellation SVG failed")
 assert(diagramica["diagramica_visual_password"](98765, 8)[0] == "OK", "visual symbol sequence generation failed")
 
 # MIDI event plans, envelopes, keyframes, particles, OBJ and shader source.
