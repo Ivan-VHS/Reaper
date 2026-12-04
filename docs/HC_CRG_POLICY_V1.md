@@ -1,9 +1,9 @@
 # HC-CRG policy core v1
 
-**Owner:** Reaper  
-**Status:** policy contract and Reaper-source conformance fixture; not a clinical system  
-**Schema:** [hc-crg-participation.v1.schema.json](../schemas/hc-crg-participation.v1.schema.json)  
-**Policy source:** [hc_crg_policy.rpr](../domains/human_continuity/hc_crg_policy.rpr)  
+**Owner:** Reaper
+**Status:** policy contract and Reaper-source conformance fixture; not a clinical system
+**Schema:** [hc-crg-participation.v1.schema.json](../schemas/hc-crg-participation.v1.schema.json)
+**Policy source:** [hc_crg_policy.rpr](../domains/human_continuity/hc_crg_policy.rpr)
 **Conformance fixture:** [hc_crg_policy_conformance.rpr](../examples/hc_crg_policy_conformance.rpr)
 
 ## Purpose and boundary
