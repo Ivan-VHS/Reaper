@@ -1,0 +1,65 @@
+# RForge SaaS quota and admission policy.
+# Limits are deterministic starter defaults, not commercial commitments.
+export make SAAS_CAPACITY_ID := "rforge.saas_capacity"
+export make SAAS_CAPACITY_VERSION := "1.0.0"
+
+export craft saas_plan_limit(plan, resource) {
+    when plan == "free" {
+        when resource == "concurrent_frames" { yield 3 }
+        when resource == "active_jobs" { yield 2 }
+        when resource == "workers" { yield 1 }
+        when resource == "storage_mib" { yield 1024 }
+        when resource == "monthly_jobs" { yield 1000 }
+    }
+    when plan == "pro" {
+        when resource == "concurrent_frames" { yield 20 }
+        when resource == "active_jobs" { yield 16 }
+        when resource == "workers" { yield 4 }
+        when resource == "storage_mib" { yield 10240 }
+        when resource == "monthly_jobs" { yield 100000 }
+    }
+    when plan == "enterprise" {
+        when resource == "concurrent_frames" { yield 100 }
+        when resource == "active_jobs" { yield 128 }
+        when resource == "workers" { yield 32 }
+        when resource == "storage_mib" { yield 102400 }
+        when resource == "monthly_jobs" { yield 1000000 }
+    }
+    yield 0
+}
+
+export craft saas_quota_decision(plan, resource, used, requested) {
+    when kind(used) != "number" or kind(requested) != "number" { yield "deny-invalid-usage" }
+    when used % 1 != 0 or requested % 1 != 0 or used < 0 or requested < 1 { yield "deny-invalid-usage" }
+    make limit := saas_plan_limit(plan, resource)
+    when limit < 1 { yield "deny-unknown-plan-resource" }
+    when used > limit { yield "deny-existing-overcommit" }
+    when requested > limit - used { yield "deny-quota-exceeded" }
+    yield "admit"
+}
+
+export craft saas_rate_bucket_valid(bucket) {
+    when kind(bucket) != "list" or size(bucket) != 5 { yield false }
+    when kind(bucket[0]) != "number" or kind(bucket[1]) != "number" or kind(bucket[2]) != "number" or kind(bucket[3]) != "number" or kind(bucket[4]) != "number" { yield false }
+    when bucket[0] % 1 != 0 or bucket[1] % 1 != 0 or bucket[2] % 1 != 0 or bucket[3] % 1 != 0 or bucket[4] % 1 != 0 { yield false }
+    when bucket[0] < 1 or bucket[1] < 0 or bucket[1] > bucket[0] or bucket[2] < 1 or bucket[2] > bucket[0] { yield false }
+    yield bucket[3] > 0 and bucket[4] > bucket[3]
+}
+
+export craft saas_rate_decision(bucket, now_ms) {
+    when not saas_rate_bucket_valid(bucket) { yield "deny-invalid-rate-bucket" }
+    when kind(now_ms) != "number" or now_ms % 1 != 0 or now_ms < 1 { yield "deny-invalid-clock" }
+    when now_ms >= bucket[4] { yield "deny-stale-rate-bucket" }
+    when bucket[1] < bucket[2] { yield "deny-rate-limit" }
+    yield "admit"
+}
+
+export craft saas_capacity_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 8 { yield false }
+    when kind(snapshot[0]) != "text" or size(trim(snapshot[0])) == 0 { yield false }
+    each index in [1, 2, 3, 4, 5, 6, 7] {
+        when kind(snapshot[index]) != "number" or snapshot[index] % 1 != 0 or snapshot[index] < 0 { yield false }
+    }
+    when snapshot[1] > snapshot[2] or snapshot[3] > snapshot[4] or snapshot[5] > snapshot[6] { yield false }
+    yield snapshot[7] > 0
+}

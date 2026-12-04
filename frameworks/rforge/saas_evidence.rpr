@@ -1,0 +1,44 @@
+# RForge SaaS audit and operational evidence records.
+# Sequence and provenance are validated; cryptographic signing is a separate provider.
+export make SAAS_EVIDENCE_ID := "rforge.saas_evidence"
+export make SAAS_EVIDENCE_VERSION := "1.0.0"
+
+export craft saas_audit_event_valid(event) {
+    when kind(event) != "list" or size(event) != 9 { yield false }
+    when kind(event[0]) != "text" or kind(event[1]) != "text" or kind(event[2]) != "number" { yield false }
+    when kind(event[3]) != "text" or kind(event[4]) != "text" or kind(event[5]) != "text" or kind(event[6]) != "text" { yield false }
+    when kind(event[7]) != "number" or kind(event[8]) != "text" { yield false }
+    when size(trim(event[0])) == 0 or size(event[0]) > 96 or size(trim(event[1])) == 0 or size(event[1]) > 128 { yield false }
+    when event[2] % 1 != 0 or event[2] < 1 or event[7] % 1 != 0 or event[7] < 1 { yield false }
+    when size(trim(event[3])) == 0 or size(event[3]) > 128 or size(trim(event[4])) == 0 or size(event[4]) > 96 { yield false }
+    when size(trim(event[5])) == 0 or size(event[5]) > 128 { yield false }
+    when event[6] != "accepted" and event[6] != "denied" and event[6] != "completed" and event[6] != "failed" { yield false }
+    when size(trim(event[8])) < 7 or size(event[8]) > 64 { yield false }
+    yield true
+}
+
+export craft saas_audit_append_decision(previous_sequence, event) {
+    when kind(previous_sequence) != "number" or previous_sequence % 1 != 0 or previous_sequence < 0 { yield "deny-invalid-sequence" }
+    when not saas_audit_event_valid(event) { yield "deny-invalid-audit-event" }
+    when previous_sequence >= 2147483647 { yield "deny-sequence-exhausted" }
+    when event[2] != previous_sequence + 1 { yield "deny-audit-sequence-gap" }
+    yield "admit-append-only-record"
+}
+
+export craft saas_metrics_sample_valid(sample) {
+    when kind(sample) != "list" or size(sample) != 5 { yield false }
+    each index in [0, 1, 2, 3, 4] {
+        when kind(sample[index]) != "number" or sample[index] % 1 != 0 or sample[index] < 0 { yield false }
+    }
+    when sample[0] < 1 or sample[2] > sample[1] { yield false }
+    yield true
+}
+
+export craft saas_external_export_decision(destination, consent, redaction_complete) {
+    when kind(destination) != "text" or kind(consent) != "boolean" or kind(redaction_complete) != "boolean" { yield "deny-invalid-export-request" }
+    when destination == "local" { yield "admit-local-export" }
+    when destination != "external" { yield "deny-unknown-destination" }
+    when consent != true { yield "deny-explicit-consent-required" }
+    when redaction_complete != true { yield "deny-redaction-required" }
+    yield "admit-external-export-policy-only"
+}

@@ -1,0 +1,89 @@
+# RForge SaaS identity and tenant authorization core.
+# Policy only: transport authenticates subjects; DAK enforces native grants.
+export make SAAS_IDENTITY_ID := "rforge.saas_identity"
+export make SAAS_IDENTITY_VERSION := "1.0.0"
+
+export craft saas_key_valid(value, max_length) {
+    when kind(value) != "text" or kind(max_length) != "number" { yield false }
+    when max_length < 1 or max_length > 256 { yield false }
+    yield size(trim(value)) > 0 and size(value) <= max_length
+}
+
+export craft saas_tenant_record_valid(tenant) {
+    when kind(tenant) != "list" or size(tenant) != 5 { yield false }
+    when not saas_key_valid(tenant[0], 96) { yield false }
+    when tenant[1] != "active" and tenant[1] != "suspended" and tenant[1] != "closed" { yield false }
+    when kind(tenant[2]) != "number" or tenant[2] % 1 != 0 or tenant[2] < 1 { yield false }
+    when tenant[3] != "free" and tenant[3] != "pro" and tenant[3] != "enterprise" { yield false }
+    when kind(tenant[4]) != "number" or tenant[4] % 1 != 0 or tenant[4] < 1 { yield false }
+    yield true
+}
+
+export craft saas_membership_record_valid(membership) {
+    when kind(membership) != "list" or size(membership) != 5 { yield false }
+    when not saas_key_valid(membership[0], 96) or not saas_key_valid(membership[1], 128) { yield false }
+    when membership[2] != "owner" and membership[2] != "admin" and membership[2] != "operator" and membership[2] != "viewer" and membership[2] != "auditor" { yield false }
+    when membership[3] != "active" and membership[3] != "revoked" and membership[3] != "pending" { yield false }
+    when kind(membership[4]) != "number" or membership[4] % 1 != 0 or membership[4] < 1 { yield false }
+    yield true
+}
+
+export craft saas_session_record_valid(session) {
+    when kind(session) != "list" or size(session) != 6 { yield false }
+    when not saas_key_valid(session[0], 96) or not saas_key_valid(session[1], 128) { yield false }
+    when kind(session[2]) != "number" or session[2] % 1 != 0 or session[2] < 1 { yield false }
+    when kind(session[3]) != "number" or session[3] % 1 != 0 or session[3] < 1 { yield false }
+    when session[4] != "active" and session[4] != "revoked" and session[4] != "expired" { yield false }
+    when kind(session[5]) != "number" or session[5] % 1 != 0 or session[5] < 1 { yield false }
+    yield true
+}
+
+export craft saas_resource_record_valid(resource) {
+    when kind(resource) != "list" or size(resource) != 5 { yield false }
+    when not saas_key_valid(resource[0], 96) or not saas_key_valid(resource[1], 64) or not saas_key_valid(resource[2], 128) { yield false }
+    when kind(resource[3]) != "number" or resource[3] % 1 != 0 or resource[3] < 1 { yield false }
+    when resource[4] != "active" and resource[4] != "suspended" and resource[4] != "deleted" { yield false }
+    yield true
+}
+
+export craft saas_role_action_allowed(role, action) {
+    when kind(role) != "text" or kind(action) != "text" { yield false }
+    when role == "owner" {
+        yield action == "read" or action == "write" or action == "manage" or action == "billing" or action == "audit.read"
+    }
+    when role == "admin" {
+        yield action == "read" or action == "write" or action == "manage" or action == "audit.read"
+    }
+    when role == "operator" {
+        yield action == "read" or action == "write"
+    }
+    when role == "viewer" {
+        yield action == "read"
+    }
+    when role == "auditor" {
+        yield action == "read" or action == "audit.read"
+    }
+    yield false
+}
+
+export craft saas_session_live_for(tenant, membership, session, now_ms) {
+    when not saas_tenant_record_valid(tenant) or not saas_membership_record_valid(membership) or not saas_session_record_valid(session) { yield false }
+    when kind(now_ms) != "number" or now_ms % 1 != 0 or now_ms < 1 { yield false }
+    when tenant[1] != "active" or membership[3] != "active" or session[4] != "active" { yield false }
+    when membership[0] != tenant[0] or session[0] != tenant[0] or session[1] != membership[1] { yield false }
+    when session[2] != membership[4] or session[3] != tenant[2] { yield false }
+    yield session[5] > now_ms
+}
+
+export craft saas_access_decision(tenant, membership, session, resource, action, now_ms) {
+    when not saas_tenant_record_valid(tenant) { yield "deny-invalid-tenant" }
+    when not saas_membership_record_valid(membership) { yield "deny-invalid-membership" }
+    when not saas_session_record_valid(session) { yield "deny-invalid-session" }
+    when not saas_resource_record_valid(resource) { yield "deny-invalid-resource" }
+    when tenant[1] != "active" { yield "deny-tenant-inactive" }
+    when membership[0] != tenant[0] or resource[0] != tenant[0] { yield "deny-tenant-scope" }
+    when not saas_session_live_for(tenant, membership, session, now_ms) { yield "deny-stale-or-expired-session" }
+    when resource[4] != "active" { yield "deny-resource-inactive" }
+    when not saas_role_action_allowed(membership[2], action) { yield "deny-role-action" }
+    yield "admit-policy-only"
+}
