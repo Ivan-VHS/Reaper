@@ -1,0 +1,57 @@
+name: Resource runtime and IR contract
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "contracts/resource-runtime.v1.json"
+      - "schemas/reaper.resource-runtime.v1.schema.json"
+      - "schemas/reaper.resource-ir.v2.schema.json"
+      - "include/reaper/resource_runtime.h"
+      - "tests/test_resource_runtime_abi.c"
+      - "tests/test_resource_runtime_contract.py"
+      - "docs/RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md"
+      - "CMakeLists.txt"
+      - ".github/workflows/resource-runtime-contract.yml"
+  pull_request:
+    paths:
+      - "contracts/resource-runtime.v1.json"
+      - "schemas/reaper.resource-runtime.v1.schema.json"
+      - "schemas/reaper.resource-ir.v2.schema.json"
+      - "include/reaper/resource_runtime.h"
+      - "tests/test_resource_runtime_abi.c"
+      - "tests/test_resource_runtime_contract.py"
+      - "docs/RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md"
+      - "CMakeLists.txt"
+      - ".github/workflows/resource-runtime-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Resource ABI and schema contract (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install JSON Schema validator
+        run: python -m pip install --disable-pip-version-check jsonschema
+      - name: Validate resource runtime catalog and IR v2 schema
+        run: python -m unittest discover -s tests -p test_resource_runtime_contract.py -v
+      - name: Configure C17 ABI test
+        run: cmake -S . -B build -DREAPER_BUILD_TESTS=ON
+      - name: Compile resource runtime ABI layout checks
+        run: cmake --build build --target reaper-resource-runtime-abi-tests --parallel 2
+      - name: Execute resource runtime ABI checks
+        run: ctest --test-dir build --output-on-failure -R "^native-resource-runtime-abi-v1$"
