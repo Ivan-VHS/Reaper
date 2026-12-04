@@ -123,6 +123,10 @@
             "minLength": 1,
             "maxLength": 128
           }
+        },
+        "source_catalog_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       }
     },
