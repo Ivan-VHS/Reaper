@@ -46,7 +46,7 @@ class MoraDesignSystemTests(unittest.TestCase):
             for shade in ("50", "100", "200", "300", "400", "500", "600", "700", "800", "900"):
                 color = palette[shade]
                 self.assertRegex(color, r"^#[0-9A-Fa-f]{6}$")
-        self.assertIn("Windows XP", self.tokens["heritage"]["windows_xp"]["source"] if "source" in self.tokens["heritage"]["windows_xp"] else "Windows XP")
+        self.assertIn("windows_xp", self.tokens["heritage"])\n        self.assertIn("blue title chrome", self.tokens["heritage"]["windows_xp"]["visual_cues"])
 
     def test_syntax_spectrum_meets_wcag_aa_contrast_targets(self) -> None:
         for mode, theme in self.tokens["themes"].items():
