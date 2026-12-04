@@ -95,6 +95,17 @@ class ContentFoundryTests(unittest.TestCase):
         self.assertEqual(route["preferred_builtin"], "video")
         self.assertFalse(route["automatic_external_execution"])
 
+    def test_invalid_option_types_fail_with_application_input_errors(self):
+        with self.assertRaisesRegex(ApplicationInputError, "pattern"):
+            self.run_task("raster", pattern=[])
+        with self.assertRaisesRegex(ApplicationInputError, "generic"):
+            self.run_task("font", generic=[])
+
+    def test_route_prefers_an_explicit_neural_image_intent(self):
+        route = self.run_task("route", intent="generate an image with stable diffusion")
+        self.assertEqual(route["category"], "neural-image")
+        self.assertEqual(route["preferred_builtin"], "neural")
+
     def test_neural_task_only_discovers_and_prepares_local_route(self):
         result = self.run_task("neural", capability="text", model="local-model", prompt="Draft a project summary")
         self.assertFalse(result["executed"])
