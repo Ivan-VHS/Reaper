@@ -264,7 +264,14 @@ def main() -> int:
             "manifest_sha256": hashlib.sha256(raw).hexdigest(),
             "runtime": data["runtime"],
             "components": [{"id": x["id"], "repository": x["repository"], "ref": x["ref"]} for x in data["components"]],
-            "status": "ready",
+            "status": "ci-ready",
+            "promotion_status": "not-promoted",
+            "promotion_requirements": [
+                "all-component-prs-merged",
+                "manifest-pins-refreshed-to-main-commits",
+                "dak-global-release-audit-passed",
+                "human-approval",
+            ],
         }
         Path(args.write_report).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if args.validate_self:
