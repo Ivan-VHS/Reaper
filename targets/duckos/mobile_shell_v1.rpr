@@ -32,37 +32,37 @@ export craft mobile_profile_viewport(profile, width, height) {
     yield ["OK", [width, height]]
 }
 
-export craft mobile_app_make(app_id, memory_quota, cpu_quota_milli) {
-    when size(app_id) == 0 or size(app_id) > 64 { yield ["ERR", "mobile app id is invalid"] }
+export craft mobile_app_make(app_id, owner_pid, memory_quota, cpu_quota_milli) {
+    when size(app_id) == 0 or size(app_id) > 64 or owner_pid < 1 { yield ["ERR", "mobile app identity is invalid"] }
     when memory_quota < 16777216 or memory_quota > 1073741824 {
         yield ["ERR", "mobile app memory quota is outside supported bounds"]
     }
     when cpu_quota_milli < 1 or cpu_quota_milli > 1000 {
         yield ["ERR", "mobile app CPU quota is outside supported bounds"]
     }
-    yield ["OK", ["reaper.duckos.mobile.app.v1", app_id, "created", 1, 0,
+    yield ["OK", ["reaper.duckos.mobile.app.v1", app_id, owner_pid, "created", 1, 0,
         memory_quota, cpu_quota_milli, ""]]
 }
 
 export craft mobile_app_valid(app) {
-    when size(app) != 8 or app[0] != "reaper.duckos.mobile.app.v1" { yield false }
-    when size(app[1]) == 0 or app[3] < 1 or app[4] < 0 { yield false }
-    when app[5] < 16777216 or app[5] > 1073741824 or app[6] < 1 or app[6] > 1000 {
+    when size(app) != 9 or app[0] != "reaper.duckos.mobile.app.v1" { yield false }
+    when size(app[1]) == 0 or app[2] < 1 or app[4] < 1 or app[5] < 0 { yield false }
+    when app[6] < 16777216 or app[6] > 1073741824 or app[7] < 1 or app[7] > 1000 {
         yield false
     }
-    when app[2] != "created" and app[2] != "foreground" and
-        app[2] != "inactive" and app[2] != "background" and
-        app[2] != "suspended" and app[2] != "terminated" and app[2] != "faulted" {
+    when app[3] != "created" and app[3] != "foreground" and
+        app[3] != "inactive" and app[3] != "background" and
+        app[3] != "suspended" and app[3] != "terminated" and app[3] != "faulted" {
         yield false
     }
-    when app[2] == "faulted" and size(app[7]) == 0 { yield false }
-    when app[2] != "faulted" and size(app[7]) != 0 { yield false }
+    when app[3] == "faulted" and size(app[8]) == 0 { yield false }
+    when app[3] != "faulted" and size(app[8]) != 0 { yield false }
     yield true
 }
 
 export craft mobile_app_transition(app, next_state, reason) {
     when not mobile_app_valid(app) { yield ["ERR", "mobile app invariant failed"] }
-    make current := app[2]
+    make current := app[3]
     make allowed := (current == "created" and (next_state == "foreground" or next_state == "terminated")) or
         (current == "foreground" and (next_state == "inactive" or next_state == "background" or next_state == "faulted")) or
         (current == "inactive" and (next_state == "foreground" or next_state == "background" or next_state == "suspended" or next_state == "faulted")) or
@@ -78,8 +78,8 @@ export craft mobile_app_transition(app, next_state, reason) {
     }
     vary fault_reason := ""
     when next_state == "faulted" { change fault_reason := reason }
-    yield ["OK", ["reaper.duckos.mobile.app.v1", app[1], next_state,
-        app[3] + 1, app[4], app[5], app[6], fault_reason]]
+    yield ["OK", ["reaper.duckos.mobile.app.v1", app[1], app[2], next_state,
+        app[4] + 1, app[5], app[6], app[7], fault_reason]]
 }
 
 export craft mobile_surface_valid(profile, surface) {
@@ -89,14 +89,14 @@ export craft mobile_surface_valid(profile, surface) {
 
 export craft mobile_touch_route(app, event) {
     when not mobile_app_valid(app) { yield ["ERR", "mobile app invariant failed"] }
-    when app[2] != "foreground" { yield ["ERR", "only a foreground app may receive touch input"] }
+    when app[3] != "foreground" { yield ["ERR", "only a foreground app may receive touch input"] }
     when not ui["ui_input_event_valid"](app[4], event) { yield ["ERR", "touch event is stale or malformed"] }
-    when event[2] != 1 and event[2] != 2 and event[2] != 3 { yield ["ERR", "touch target class is invalid"] }
+    when event[2] != app[2] { yield ["ERR", "touch event does not target this app process"] }
     when event[3] != "touch.start" and event[3] != "touch.move" and event[3] != "touch.end" {
         yield ["ERR", "mobile input route accepts touch events only"]
     }
-    make updated := ["reaper.duckos.mobile.app.v1", app[1], app[2],
-        app[3] + 1, event[1], app[5], app[6], ""]
+    make updated := ["reaper.duckos.mobile.app.v1", app[1], app[2], app[3],
+        app[4] + 1, event[1], app[6], app[7], ""]
     yield ["OK", updated, [event[2], event[3], event[4]]]
 }
 
