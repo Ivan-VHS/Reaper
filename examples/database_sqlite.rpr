@@ -34,7 +34,7 @@ craft rollback_example(tx) {
     yield err("APP-ROLLBACK", "intentional transaction failure")
 }
 
-make rolled_back := database["transaction"](connection, rollback_example, true)
+make rolled_back := database["transaction_immediate"](connection, rollback_example)
 assert(is_err(rolled_back), "transaction callback Err must be returned")
 make after_rollback := database["query"](
     connection,
