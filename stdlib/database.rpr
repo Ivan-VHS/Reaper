@@ -3,7 +3,7 @@
 # All fallible operations return ResultValue (ok/err). SQLite native pointers
 # stay private to std.database.ffi and the Reaper runtime.
 
-import "database.ffi.rpr" as ffi
+import "std.database.ffi" as ffi
 
 export make DbErrorKind := [
     "Connection", "Query", "Bind", "Transaction", "Decode", "Closed"
