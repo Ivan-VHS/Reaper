@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 from typing import Any
+from pathlib import Path
 
 from .common import ApplicationInputError, require_object
 
@@ -27,6 +28,7 @@ MAX_TARGETS = 32
 MAX_OUTPUT_FILES = 2048
 MAX_OUTPUT_BYTES = 8 * 1024 * 1024
 MAX_SINGLE_FILE_BYTES = 1024 * 1024
+MAX_SOURCE_CATALOG_BYTES = 1024 * 1024
 
 _ID_RE = re.compile(r"^[a-z][a-z0-9._-]{0,63}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -208,12 +210,23 @@ def _requirements(value: Any, domain: str, project_targets: list[str]) -> list[d
     by_id: dict[str, dict[str, Any]] = {}
     for index, item in enumerate(value):
         row = require_object(item, f"requirements[{index}]")
-        _reject_unknown_keys(row, {"id", "title", "description", "capability_id", "acceptance", "depends_on", "priority", "required_artifacts", "required_checks", "targets"}, f"requirements[{index}]")
+        _reject_unknown_keys(row, {"id", "title", "description", "capability_id", "source_tool_id", "source_feature_id", "acceptance", "depends_on", "priority", "required_artifacts", "required_checks", "targets"}, f"requirements[{index}]")
         requirement_id = _text(row.get("id"), f"requirements[{index}].id", maximum=64)
         if not _ID_RE.fullmatch(requirement_id):
             raise ApplicationInputError(f"requirements[{index}].id has an invalid format")
         if requirement_id in by_id:
             raise ApplicationInputError(f"duplicate requirement id: {requirement_id}")
+        source_tool_id = row.get("source_tool_id")
+        source_feature_id = row.get("source_feature_id")
+        for source_field, source_value in (("source_tool_id", source_tool_id), ("source_feature_id", source_feature_id)):
+            if source_value is not None:
+                source_value = _text(source_value, f"requirements[{index}].{source_field}", maximum=64)
+                if not _ID_RE.fullmatch(source_value):
+                    raise ApplicationInputError(f"requirements[{index}].{source_field} has an invalid format")
+            if source_field == "source_tool_id":
+                source_tool_id = source_value
+            else:
+                source_feature_id = source_value
         capability_id = row.get("capability_id")
         if capability_id is not None:
             capability_id = _text(capability_id, f"requirements[{index}].capability_id", maximum=128)
@@ -250,6 +263,8 @@ def _requirements(value: Any, domain: str, project_targets: list[str]) -> list[d
             "title": _text(row.get("title"), f"requirements[{index}].title", maximum=240),
             "description": _text(row.get("description", ""), f"requirements[{index}].description", maximum=4000, allow_empty=True),
             "capability_id": capability_id,
+            "source_tool_id": source_tool_id,
+            "source_feature_id": source_feature_id,
             "acceptance": acceptance,
             "depends_on": depends_on,
             "priority": priority,
@@ -410,6 +425,7 @@ def _analyze(request: dict[str, Any]) -> dict[str, Any]:
         status_counts[status] = status_counts.get(status, 0) + 1
         reports.append({
             "id": req["id"], "title": req["title"], "capability_id": req["capability_id"],
+            "source_tool_id": req["source_tool_id"], "source_feature_id": req["source_feature_id"],
             "status": status, "priority": req["priority"],
             "acceptance_criteria_count": len(req["acceptance"]),
             "reported_artifacts": [{"path": item["path"], "kind": item["kind"], "sha256": item["sha256"]} for item in linked_artifacts],
@@ -527,7 +543,7 @@ def _scaffold(request: dict[str, Any], analysis: dict[str, Any], plan: dict[str,
     acceptance_matrix = {
         "schema": "reaper.application-forge.acceptance-matrix.v1", "project_id": project["id"],
         "requirements": [{
-            "id": req["id"], "acceptance": req["acceptance"],
+            "id": req["id"], "source_tool_id": req["source_tool_id"], "source_feature_id": req["source_feature_id"], "acceptance": req["acceptance"],
             "required_artifacts": req["required_artifacts"], "required_checks": req["required_checks"],
             "status": next(row["status"] for row in analysis["requirements"] if row["id"] == req["id"]),
         } for req in request["requirements"]],
@@ -573,14 +589,137 @@ def _scaffold(request: dict[str, Any], analysis: dict[str, Any], plan: dict[str,
     }
 
 
+def _load_source_catalog() -> dict[str, Any]:
+    path = Path(__file__).with_name("offline_content_catalog.v1.json")
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_SOURCE_CATALOG_BYTES:
+            raise ApplicationInputError("offline content source catalog is missing, linked or oversized")
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ApplicationInputError(f"cannot load offline content source catalog: {error}") from error
+    if not isinstance(value, dict) or value.get("schema") != "reaper.offline-content-source-catalog.v1":
+        raise ApplicationInputError("offline content source catalog has an unsupported schema")
+    tools = value.get("tools")
+    domains = value.get("domains")
+    if not isinstance(tools, list) or not isinstance(domains, list):
+        raise ApplicationInputError("offline content source catalog is incomplete")
+    seen: set[str] = set()
+    for item in tools:
+        if not isinstance(item, dict):
+            raise ApplicationInputError("offline content source catalog contains an invalid tool profile")
+        tool_id = item.get("id")
+        if not isinstance(tool_id, str) or not _ID_RE.fullmatch(tool_id) or tool_id in seen:
+            raise ApplicationInputError("offline content source catalog contains an invalid or duplicate tool id")
+        seen.add(tool_id)
+        if item.get("domain") not in _SUPPORTED_DOMAINS or not isinstance(item.get("capabilities"), list):
+            raise ApplicationInputError(f"offline content source profile {tool_id} is malformed")
+        feature_ids: set[str] = set()
+        for feature in item["capabilities"]:
+            if not isinstance(feature, dict):
+                raise ApplicationInputError(f"offline content source profile {tool_id} has an invalid feature")
+            feature_id = feature.get("id")
+            if not isinstance(feature_id, str) or not _ID_RE.fullmatch(feature_id) or feature_id in feature_ids:
+                raise ApplicationInputError(f"offline content source profile {tool_id} has an invalid feature id")
+            if not isinstance(feature.get("description"), str) or not feature["description"].strip():
+                raise ApplicationInputError(f"offline content source feature {tool_id}.{feature_id} has no description")
+            feature_ids.add(feature_id)
+    return value
+
+
+def _decompose(project: dict[str, Any], source_tool_ids: Any = None) -> dict[str, Any]:
+    catalog = _load_source_catalog()
+    requested = _string_list(source_tool_ids if source_tool_ids is not None else [], "source_tool_ids", maximum=128, item_maximum=64)
+    by_id = {item["id"]: item for item in catalog["tools"]}
+    if requested:
+        unknown = set(requested) - by_id.keys()
+        if unknown:
+            raise ApplicationInputError(f"unknown source tool profile(s): {', '.join(sorted(unknown))}")
+        selected = [by_id[item] for item in requested]
+        wrong_domain = [item["id"] for item in selected if item["domain"] != project["domain"]]
+        if wrong_domain:
+            raise ApplicationInputError(
+                f"source tool profiles do not belong to project domain {project['domain']}: {', '.join(wrong_domain)}"
+            )
+    else:
+        selected = [item for item in catalog["tools"] if item["domain"] == project["domain"]]
+    if not selected:
+        raise ApplicationInputError(f"no source tool profiles are registered for domain {project['domain']}")
+    requirements: list[dict[str, Any]] = []
+    domain_acceptance = {
+        "publish": [
+            "A fixture verifies the requested authoring, editing or typesetting behavior.",
+            "Supported document/font outputs are validated and retain their declared structure.",
+            "The workflow can be completed with a local workspace and preinstalled resources.",
+        ],
+        "visual": [
+            "A fixture verifies the requested image, vector, diagram or CAD operation.",
+            "Geometry, color, dimensions and exported-file structure are validated at boundaries.",
+            "The project can be reopened without losing the declared editable state.",
+        ],
+        "audio": [
+            "A fixture verifies the requested recording, sequencing, synthesis or DSP behavior.",
+            "Audio output has validated format, sample rate, channel layout and bounded duration.",
+            "Project and processing state can be reproduced from local assets and settings.",
+        ],
+        "motion": [
+            "A fixture verifies the requested timeline, animation, compositing or rendering behavior.",
+            "Frame dimensions, timing, media references and output encoding are validated.",
+            "The project can be reopened and rendered reproducibly from local dependencies.",
+        ],
+        "foundry": [
+            "A fixture verifies the requested developer, infrastructure, knowledge or utility operation.",
+            "Formats, paths, dependencies and failure cases are validated without implicit network access.",
+            "Operations disclose host effects and require explicit permissions for writes or process execution.",
+        ],
+    }
+    for tool in selected:
+        for feature in tool["capabilities"]:
+            requirements.append({
+                "id": f"{tool['id']}.{feature['id']}",
+                "title": f"{tool['name']}: {feature.get('name') or feature['description'][:96]}",
+                "description": (
+                    f"Source tool profile: {tool['name']}. {tool['purpose']} "
+                    f"Required functional capability: {feature['description']}"
+                ),
+                "source_tool_id": tool["id"],
+                "source_feature_id": feature["id"],
+                "acceptance": list(domain_acceptance[project["domain"]]),
+                "priority": "normal",
+            })
+    source_bytes = _canonical(catalog).encode("utf-8")
+    return {
+        "schema": "reaper.application-forge.decomposition.v1",
+        "project": project,
+        "source_catalog_sha256": hashlib.sha256(source_bytes).hexdigest(),
+        "source_catalog_provenance": catalog.get("provenance", {}),
+        "domain": project["domain"],
+        "selected_tools": [{"id": item["id"], "name": item["name"], "capability_count": len(item["capabilities"])} for item in selected],
+        "requirement_count": len(requirements),
+        "requirements": requirements,
+        "follow_on_request": {
+            "task": "analyze",
+            "project": project,
+            "requirements": requirements,
+            "inventory": {},
+        },
+        "notes": [
+            "This is requirement decomposition, not implementation or parity evidence.",
+            "Each generated requirement must be refined with product-specific acceptance fixtures before release.",
+            "No source code, assets, model weights, installers or proprietary application content are copied by this operation.",
+        ],
+    }
+
+
 def _catalog() -> dict[str, Any]:
     domains = [{"id": domain, "owner": owner, "profile_version": 1} for domain, owner in _DOMAIN_OWNERS.items()]
     recipes = [{"id": key, "domain": item["domain"], "content_foundry_task": item["task"],
                 "maturity": item["maturity"], "summary": item["summary"]}
                for key, item in sorted(_CAPABILITY_RECIPES.items())]
+    source_catalog = _load_source_catalog()
     return {
         "schema": CATALOG_SCHEMA, "version": 1, "domains": domains,
         "registered_capability_recipes": recipes,
+        "offline_content_source_catalog": source_catalog,
         "generator_boundary": "Requirements, plans, contracts, docs, acceptance matrices and registered adapters only; no arbitrary native engine generation or build/test execution.",
     }
 
@@ -588,12 +727,15 @@ def _catalog() -> dict[str, Any]:
 def run(payload: dict[str, Any]) -> dict[str, Any]:
     """Run one bounded Application Forge operation."""
     data = require_object(payload)
-    _reject_unknown_keys(data, {"task", "project", "requirements", "inventory"}, "request")
+    _reject_unknown_keys(data, {"task", "project", "requirements", "inventory", "source_tool_ids"}, "request")
     task = data.get("task", "analyze")
     if task == "catalog":
         return _catalog()
+    if task == "decompose":
+        project = _project_record(data.get("project"))
+        return _decompose(project, data.get("source_tool_ids"))
     if task not in {"analyze", "plan", "scaffold"}:
-        raise ApplicationInputError("task must be catalog, analyze, plan or scaffold")
+        raise ApplicationInputError("task must be catalog, decompose, analyze, plan or scaffold")
     project = _project_record(data.get("project"))
     requirements = _requirements(data.get("requirements"), project["domain"], project["targets"])
     inventory = _inventory(data.get("inventory", {}), {item["id"] for item in requirements})
