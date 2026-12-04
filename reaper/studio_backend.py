@@ -17,11 +17,14 @@ import shutil
 import stat
 import tempfile
 import threading
+import uuid
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from .backend_service import API_VERSION, BackendService
+from .errors import ReaperError
+from .runtime import Interpreter
 _REAPER_SOURCE_EXTENSIONS = frozenset({'.rpr', '.most', '.most-uk', '.rclass', '.rflow'})
 
 PROJECT_SCHEMA = "reaper.studio-project.v1"
@@ -143,6 +146,15 @@ class StudioBackend:
         self.max_document_bytes = max_document_bytes
         self.max_projects = max_projects
         self.allow_execution = allow_execution
+        repository_root = Path(__file__).resolve().parents[1]
+        self._policy_root = repository_root / "applications" / "studio_experience"
+        self._policy_file = self._policy_root / "backend.rpr"
+        self._shell_policy_file = repository_root / "studio" / "experience_shell.rpr"
+        if not self._policy_file.is_file() or not self._shell_policy_file.is_file():
+            raise StudioBackendError(
+                "studio_policy_unavailable",
+                "Reaper Studio .rpr policy modules are unavailable; the host adapter fails closed",
+            )
         self._lock = threading.RLock()
         self._language = BackendService(
             max_steps=max_steps,
@@ -152,6 +164,75 @@ class StudioBackend:
             max_heap_bytes=max_heap_bytes,
             max_output_chars=max_output_chars,
         )
+
+    def authorize_operation(
+        self,
+        page: str,
+        action: str,
+        capability: str,
+        *,
+        confirmed: bool = False,
+        expected_revision: int = 0,
+    ) -> str:
+        """Evaluate the canonical Reaper .rpr shell and Studio policy before host effects."""
+        if not isinstance(capability, str) or not capability.strip():
+            raise StudioBackendError("invalid_capability", "a non-empty service capability is required")
+        if not isinstance(confirmed, bool):
+            raise StudioBackendError("invalid_confirmation", "confirmed must be a boolean")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise StudioBackendError("invalid_revision", "expected_revision must be a non-negative integer")
+
+        request = {
+            "schema": "reaper.studio-operation.v1",
+            "operation_id": f"studio-{uuid.uuid4().hex}",
+            "page": page,
+            "action": action,
+            "scope": "studio_session",
+            "confirmed": confirmed,
+            "expected_revision": expected_revision,
+        }
+        output: list[str] = []
+        interpreter = Interpreter(
+            output=output.append,
+            max_steps=20_000,
+            max_call_depth=64,
+            max_collection_items=1_024,
+            max_text_length=8_192,
+            allow_native_ffi=False,
+            max_heap_bytes=4 * 1024 * 1024,
+            max_open_resources=4,
+        )
+        interpreter.globals.define("studio_operation_request", request)
+        interpreter.globals.define("studio_granted_capabilities", [capability])
+        dispatch_source = (
+            'import "backend.rpr" as studio_policy\n'
+            'emit(studio_policy["studio_operation_decision"]('
+            'studio_operation_request, studio_granted_capabilities))\n'
+        )
+        dispatch_file = self._policy_root / "_host_dispatch.rpr"
+        try:
+            interpreter.run(dispatch_source, filename=str(dispatch_file))
+        except (ReaperError, OSError, ValueError, RecursionError) as error:
+            raise StudioBackendError(
+                "studio_policy_error",
+                f"Reaper Studio policy evaluation failed closed: {error}",
+            ) from error
+        if len(output) != 1:
+            raise StudioBackendError(
+                "studio_policy_error",
+                "Reaper Studio policy returned an invalid decision envelope",
+            )
+        decision = output[0]
+        if decision != "dispatch-studio-service":
+            code = {
+                "deny-capability": "capability_denied",
+                "deny-confirmation": "confirmation_required",
+                "deny-scope": "scope_denied",
+                "deny-invalid-operation": "invalid_operation",
+                "deny-invalid-capability-set": "invalid_capability_set",
+            }.get(decision, "operation_denied")
+            raise StudioBackendError(code, f"Reaper Studio denied {page}.{action}: {decision}")
+        return decision
 
     @staticmethod
     def _validate_project_id(project_id: str) -> str:
@@ -402,6 +483,7 @@ class StudioBackend:
         return ProjectInfo(project_id, name, revision, entrypoint, project_dir)
 
     def create_project(self, project_id: str, name: str) -> ProjectInfo:
+        self.authorize_operation("projects", "create-local", "studio.project.read", confirmed=True)
         project_id = self._validate_project_id(project_id)
         name = self._validate_project_name(name)
         with self._lock:
@@ -437,11 +519,13 @@ class StudioBackend:
             return self.open_project(project_id)
 
     def open_project(self, project_id: str) -> ProjectInfo:
+        self.authorize_operation("projects", "open-local", "studio.project.read")
         with self._lock:
             project_dir = self._project_directory(project_id)
             return self._load_manifest(project_dir, project_id)
 
     def list_projects(self) -> tuple[ProjectInfo, ...]:
+        self.authorize_operation("projects", "list", "studio.project.read")
         with self._lock:
             try:
                 entries = sorted(self.workspace_root.iterdir(), key=lambda item: item.name.casefold())
@@ -467,6 +551,7 @@ class StudioBackend:
         read_only: bool = False,
     ) -> DocumentSnapshot:
         revision = self._validate_revision(revision)
+        self.authorize_operation("editor", "edit", "studio.source.edit", expected_revision=revision)
         if not isinstance(read_only, bool):
             raise StudioBackendError("invalid_document_state", "read_only must be a boolean")
         with self._lock:
@@ -499,6 +584,7 @@ class StudioBackend:
         read_only: bool = False,
     ) -> DocumentSnapshot:
         revision = self._validate_revision(revision)
+        self.authorize_operation("editor", "save", "studio.source.edit", expected_revision=revision)
         if read_only:
             raise StudioBackendError("read_only_document", "read-only documents cannot be saved")
         if not isinstance(text, str) or "\x00" in text:
@@ -567,6 +653,7 @@ class StudioBackend:
         """Check the current editor buffer without requiring a prior disk save."""
         self._require_reaper_source(relative_path)
         revision = self._validate_revision(revision)
+        self.authorize_operation("editor", "check", "studio.source.edit", expected_revision=revision)
         project = self.open_project(project_id)
         if not isinstance(source, str) or "\\x00" in source:
             raise StudioBackendError("invalid_document", "source must be UTF-8 text without NUL characters")
@@ -612,6 +699,12 @@ class StudioBackend:
         if engine not in {"treewalk", "vm"}:
             raise StudioBackendError("invalid_engine", "engine must be treewalk or vm")
         self._require_reaper_source(relative_path)
+        self.authorize_operation(
+            "debugger",
+            "start",
+            "reaper.debug.session",
+            confirmed=True,
+        )
         snapshot = self.read_document(project_id, relative_path)
         status, result = self._language.run_source(snapshot.text, engine)
         return status, {
