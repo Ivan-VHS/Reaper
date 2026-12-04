@@ -170,12 +170,12 @@ _REAPER_BUILTINS = frozenset({
     "maza_status", "maza_links", "maza_refresh", "maza_detach",
 })
 _REAPER_TOKEN_PATTERN = re.compile(
-    r'(?P<comment>\#[^\\n]*)'
-    r'|(?P<string>"(?:\\\\[nrt"\\\\]|[^"\\\\\\n])*")'
-    r'|(?P<number>[0-9]+(?:\\.[0-9]+)?)'
-    r'|(?P<identifier>[^\\W\\d]\\w*)'
-    r'|(?P<operator>::|:=|==|!=|<=|>=|//|\\*\\*|\\+\\+|\\.\\.|->|\\|>|[+\\-*/%<>=!])'
-    r'|(?P<punctuation>[()\\[\\]{},;.])',
+    r'(?P<comment>\#[^\n]*)'
+    r'|(?P<string>"(?:\\[nrt"\\]|[^"\\\n])*")'
+    r'|(?P<number>[0-9]+(?:\.[0-9]+)?)'
+    r'|(?P<identifier>[^\W\d]\w*)'
+    r'|(?P<operator>::|:=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|\|>|[+\-*/%<>=!])'
+    r'|(?P<punctuation>[()\[\]{},;.])',
     re.UNICODE,
 )
 
@@ -188,8 +188,7 @@ def _reaper_highlight_spans(
     """Color the implemented Reaper slice separately from reserved catalogue words."""
     profile = resolve_syntax_profile(syntax, filename)
     aliases = profile.keyword_aliases
-    active_spellings = KEYWORDS | keyword_spellings(profile, filename)
-    spans: list[HighlightSpan] = []
+        spans: list[HighlightSpan] = []
     previous_word = ""
     awaiting_function_name = False
     awaiting_parameters = False
@@ -242,7 +241,7 @@ def _reaper_highlight_spans(
                 role = "parameter"
             elif previous_word == ".":
                 role = "property"
-            elif re.match(r"\\s*\\(", source[match.end():]):
+            elif re.match(r"\s*\(", source[match.end():]):
                 role = "function"
             else:
                 role = "identifier"
