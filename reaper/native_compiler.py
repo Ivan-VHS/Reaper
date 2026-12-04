@@ -118,6 +118,7 @@ class NativeCompiler:
         self._native_value_ids: dict[int, int] = {}
         self._owned_scopes: list[list[tuple[str, str]]] = []
         self._global_owned: list[tuple[str, str]] = []
+        self._expression_preludes: list[list[str]] = []
 
     def _fail(self, node: Node | None, message: str) -> None:
         token = getattr(node, "token", None)
@@ -492,8 +493,9 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) != 1:
                 self._fail(node, "emit requires one expression")
-            expression, type_name = self._compile_expression(children[0], scope)
+            expression, type_name, prelude = self._capture_expression(children[0], scope)
             self._emit_tick_guard(output)
+            output.extend(prelude)
             temporary = self._name("emit")
             if type_name == _STRING:
                 output.append(self._line(f"const char *{temporary} = {expression};"))
@@ -534,9 +536,10 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) != 1:
                 self._fail(node, "native craft functions must yield one integer expression")
-            expression, type_name = self._compile_expression(children[0], scope)
+            expression, type_name, prelude = self._capture_expression(children[0], scope)
             if type_name != _I64:
                 self._fail(node, "native craft functions must yield an integer")
+            output.extend(prelude)
             temporary = self._name("return")
             output.append(self._line(f"int64_t {temporary} = (int64_t)({expression});"))
             self._emit_failure_guard(output)
@@ -547,10 +550,11 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) not in {2, 3}:
                 self._fail(node, "when requires a condition and one or two blocks")
-            condition, condition_type = self._compile_expression(children[0], scope)
+            condition, condition_type, prelude = self._capture_expression(children[0], scope)
             self._require_condition(children[0], condition_type)
             tick = "if (!rpr_tick()) return 0;" if self._inside_function else "if (!rpr_tick()) return EXIT_FAILURE;"
             output.append(self._line(tick))
+            output.extend(prelude)
             output.append(self._line(f"if (({condition}) != 0) {{"))
             self._indent += 1
             self._compile_block(children[1], scope, output)
@@ -566,10 +570,17 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) != 2:
                 self._fail(node, "loop while requires a condition and body")
-            condition, condition_type = self._compile_expression(children[0], scope)
-            self._require_condition(children[0], condition_type)
-            output.append(self._line(f"while (!rpr_failed && (({condition}) != 0)) {{"))
+            previous_indent = self._indent
             self._indent += 1
+            try:
+                condition, condition_type, prelude = self._capture_expression(children[0], scope)
+            finally:
+                self._indent = previous_indent
+            self._require_condition(children[0], condition_type)
+            output.append(self._line("for (;;) {"))
+            self._indent += 1
+            output.extend(prelude)
+            output.append(self._line(f"if (rpr_failed || (({condition}) == 0)) break;"))
             output.append(self._line("if (!rpr_tick()) break;"))
             self._compile_block(children[1], scope, output)
             self._indent -= 1
@@ -579,8 +590,9 @@ rpr_cleanup:
             children = self._children(node)
             if len(children) != 1:
                 self._fail(node, "expression statement requires one expression")
-            expression, expression_type = self._compile_expression(children[0], scope)
+            expression, expression_type, prelude = self._capture_expression(children[0], scope)
             self._emit_tick_guard(output)
+            output.extend(prelude)
             if expression_type in {"array<i64>", "map<string,i64>"}:
                 kind = "array" if expression_type == "array<i64>" else "map"
                 temporary = self._name("discard")
@@ -682,6 +694,7 @@ rpr_cleanup:
         if global_scope and source_name in self.function_table:
             self._fail(node, f"'{source_name}' is already declared as a function")
         initializer = self._children(node)[0]
+        prelude: list[str] = []
         literal_value = _integer_literal_value(initializer)
         if declared_type is not None and literal_value is not None:
             if not fixed_integer_fits(literal_value, declared_type):
@@ -689,7 +702,7 @@ rpr_cleanup:
             expression = _fixed_integer_c_literal(literal_value, declared_type)
             type_name = declared_type
         else:
-            expression, type_name = self._compile_expression(initializer, scope)
+            expression, type_name, prelude = self._capture_expression(initializer, scope)
             if declared_type is not None and type_name != declared_type:
                 self._fail(node, f"cannot initialize {declared_type} with {type_name}; use a value of the same fixed-width type")
         if declared_type is None and type_name not in {_I64, _BOOL, _STRING, *_FIXED_TYPES}:
@@ -701,6 +714,7 @@ rpr_cleanup:
             self._fail(node, f"'{source_name}' is already declared in this scope")
 
         c_type = self._c_type(type_name)
+        output.extend(prelude)
         if global_scope:
             self.global_declarations.append(f"static {c_type} {c_name};")
             output.append(self._line(f"{c_name} = {expression};"))
@@ -725,6 +739,7 @@ rpr_cleanup:
             self._fail(node, "native craft functions cannot mutate global bindings")
         self._append_source_map(output, node)
         value_node = self._children(node)[0]
+        prelude: list[str] = []
         literal_value = _integer_literal_value(value_node)
         if is_fixed_integer_type(symbol.type_name) and literal_value is not None:
             if not fixed_integer_fits(literal_value, symbol.type_name):
@@ -732,10 +747,11 @@ rpr_cleanup:
             expression = _fixed_integer_c_literal(literal_value, symbol.type_name)
             type_name = symbol.type_name
         else:
-            expression, type_name = self._compile_expression(value_node, scope)
+            expression, type_name, prelude = self._capture_expression(value_node, scope)
         if type_name != symbol.type_name:
             self._fail(node, f"cannot assign {type_name} to {symbol.type_name} variable '{node.value}'")
         self._emit_tick_guard(output)
+        output.extend(prelude)
 
         if type_name in {"array<i64>", "map<string,i64>"}:
             kind = "array" if type_name == "array<i64>" else "map"
@@ -749,6 +765,18 @@ rpr_cleanup:
             output.append(self._line(f"{self._c_type(type_name)} {temporary} = {expression};"))
             self._emit_failure_guard(output)
             output.append(self._line(f"{symbol.c_name} = {temporary};"))
+
+    def _capture_expression(
+        self, node: Node, scope: Scope
+    ) -> tuple[str, str, list[str]]:
+        """Compile an expression and capture statements needed before its value is read."""
+        prelude: list[str] = []
+        self._expression_preludes.append(prelude)
+        try:
+            expression, type_name = self._compile_expression(node, scope)
+        finally:
+            self._expression_preludes.pop()
+        return expression, type_name, prelude
 
     def _compile_expression(self, node: Node, scope: Scope) -> tuple[str, str]:
         expression, type_name = self._compile_expression_inner(node, scope)
@@ -958,6 +986,69 @@ rpr_cleanup:
                 self._fail(node, "malformed binary expression")
             operator = str(node.value)
             left_node, right_node = children
+            if operator in {"AND", "OR"}:
+                left, left_type, left_prelude = self._capture_expression(left_node, scope)
+                if left_type not in {_I64, _BOOL} and not is_fixed_integer_type(left_type):
+                    self._fail(node, f"'{operator.lower()}' requires integer or boolean operands")
+
+                previous_indent = self._indent
+                self._indent += 1
+                try:
+                    right, right_type, right_prelude = self._capture_expression(right_node, scope)
+                finally:
+                    self._indent = previous_indent
+
+                if right_type not in {_I64, _BOOL} and not is_fixed_integer_type(right_type):
+                    self._fail(node, f"'{operator.lower()}' requires integer or boolean operands")
+
+                left_literal = _integer_literal_value(left_node)
+                right_literal = _integer_literal_value(right_node)
+                if is_fixed_integer_type(right_type) and left_literal is not None:
+                    if not fixed_integer_fits(left_literal, right_type):
+                        self._fail(left_node, f"integer literal is outside the {right_type} range")
+                    left = _fixed_integer_c_literal(left_literal, right_type)
+                    left_type = right_type
+                elif is_fixed_integer_type(left_type) and right_literal is not None:
+                    if not fixed_integer_fits(right_literal, left_type):
+                        self._fail(right_node, f"integer literal is outside the {left_type} range")
+                    right = _fixed_integer_c_literal(right_literal, left_type)
+                    right_type = left_type
+
+                if right_type != left_type:
+                    self._fail(
+                        node,
+                        f"native '{operator.lower()}' requires matching operand types, "
+                        f"got {left_type} and {right_type}",
+                    )
+                if not self._expression_preludes:
+                    self._fail(node, "internal error: logical expression has no statement context")
+
+                prelude = self._expression_preludes[-1]
+                prelude.extend(left_prelude)
+                c_type = _C_TYPES.get(left_type, self._c_type(left_type))
+                left_temp = self._name("logic_left")
+                result_temp = self._name("logic_result")
+                prelude.append(self._line(f"{c_type} {left_temp} = ({left});"))
+                prelude.append(self._line(f"{c_type} {result_temp};"))
+                prelude.append(self._line(f"if (({left_temp}) != 0) {{"))
+                self._indent += 1
+                if operator == "AND":
+                    prelude.extend(right_prelude)
+                    prelude.append(self._line(f"{result_temp} = ({right});"))
+                else:
+                    prelude.append(self._line(f"{result_temp} = {left_temp};"))
+                self._indent -= 1
+                prelude.append(self._line("} else {"))
+                self._indent += 1
+                if operator == "AND":
+                    prelude.append(self._line(f"{result_temp} = {left_temp};"))
+                else:
+                    prelude.extend(right_prelude)
+                    prelude.append(self._line(f"{result_temp} = ({right});"))
+                self._indent -= 1
+                prelude.append(self._line("}"))
+                return result_temp, left_type
+
             left_literal = _integer_literal_value(left_node)
             right_literal = _integer_literal_value(right_node)
             left_known = self._known_expression_type(left_node, scope)
@@ -976,13 +1067,6 @@ rpr_cleanup:
                 right_type = left_type
             else:
                 right, right_type = self._compile_expression(right_node, scope)
-            if operator in {"AND", "OR"}:
-                if left_type not in {_I64, _BOOL} and not is_fixed_integer_type(left_type):
-                    self._fail(node, f"'{operator.lower()}' requires integer or boolean operands")
-                if right_type not in {_I64, _BOOL} and not is_fixed_integer_type(right_type):
-                    self._fail(node, f"'{operator.lower()}' requires integer or boolean operands")
-                c_operator = "&&" if operator == "AND" else "||"
-                return f"((({left}) != 0) {c_operator} (({right}) != 0))", _BOOL
             if operator in {"==", "!="} and left_type == right_type == _STRING:
                 comparison = "== 0" if operator == "==" else "!= 0"
                 return f"(strcmp({left}, {right}) {comparison})", _BOOL

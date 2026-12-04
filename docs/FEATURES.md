@@ -14,7 +14,7 @@
 | Rivet composition | Reaper-native catalogue, dependency closure, deterministic ordering, profile/capability/conflict checks and permission inventory | partial; planning only, no project source emission or package backend |
 | Studio | Windows editor/debugger, command palette, MCU profile and hardware-boundary overview | desktop app; no live device inspector |
 | CODEX-66 | searchable 66-item native feature catalogue with JSON export and maturity labels | implemented metadata/UI; feature statuses remain evidence-based |
-| Native C17 | lexer, expression Pratt parser, owned AST, checked i64 IR, constant folding and limited lowering | partial |
+| Native C17 | lexer, expression Pratt parser, owned AST, checked integer IR, constant folding, limited AOT lowering and operand-valued lazy `and`/`or` for matching scalar integer/boolean types | partial |
 | VOLT//15 native backend | fifteen C17 handlers, immutable registry, versioned context/result ABI, intrinsic-gated dispatch, bounded JSON/HTML serializers | native backend slice; source-language lowering not yet implemented |
 | Programming Code Engine | PCE-001…PCE-020 capability registry, shared compiler-stage vocabulary and cross-repo ownership map | registry implemented; compiler/backend parity remains partial; no general machine-code backend |
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
