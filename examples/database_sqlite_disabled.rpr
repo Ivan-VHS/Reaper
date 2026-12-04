@@ -1,5 +1,5 @@
 # SQLite is a native library and remains unavailable unless the host opts in.
-import "../stdlib/database.rpr" as database
+import "std.database" as database
 
 make opened := database["open_in_memory"]()
 assert(is_err(opened), "SQLite FFI must be disabled by default")
