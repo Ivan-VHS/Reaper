@@ -1,8 +1,8 @@
 # NEXT-10 — MORA Reaper desktop and mobile UX 2026
 
-**Branch:** `feat/reaper-mora-ui-ux-2026`  
+**Branch:** `feat/mora-reaper-ux-2026`  
 **Scope:** MORA token architecture, expanded Reaper syntax highlighting, desktop/tablet/mobile component grammar and host integrations.  
-**Status:** implementation in progress; gates below are evidence-driven.
+**Status:** implementation assembled on a fresh `main`-based branch; automated and host-runtime validation remains a release gate.
 
 ## Known / inferred / unknown
 
@@ -16,18 +16,22 @@
 
 | # | Stage | Acceptance gate | Risk / mitigation | Confidence | Status |
 |---:|---|---|---|---|---|
-| 1 | Re-read MORA naming, Reaper grammar and theme contracts | Record existing theme IDs, extension ownership, semantic lexicon and native renderer boundaries | Avoid importing stale branch assumptions | High | Complete |
-| 2 | Define canonical MORA Light/Dark, contrast and persona accent tokens | Valid token schema; four reference families; semantic status remains independent | Color semantics collide; keep roles separate | High | In progress |
-| 3 | Define Windows Mobile 2003 Pocket command grammar and XP shell heritage | Desktop, tablet and compact compositions documented without fixed legacy dimensions | Nostalgia can reduce usability; modernize sizes and reflow | High | In progress |
-| 4 | Implement responsive component and shell primitives | Desktop/mobile states, safe-area, keyboard, density, focus and overlays present | CSS is not native UI; keep adapter boundary explicit | Medium | Planned |
-| 5 | Expand native Reaper lexical roles | Declarations, control, import, constants, strings, numbers, types, builtins, functions, operators, punctuation, comments and reserved roles are distinct | Reserved tokens may look executable; muted separate role | High | Planned |
-| 6 | Align native Studio and VS Code/TextMate palette | Same semantic roles in native editor and VS Code; .rpr/.most language ownership unchanged | Shared .most mode; test compatibility explicitly | Medium | Planned |
-| 7 | Add contrast and interaction regression tests | Validate syntax pairs, semantic UI pairs, touch sizing and responsive selectors | Static checks do not replace visual audit | Medium | Planned |
-| 8 | Run targeted tests and full affected Python suite | Exact command results recorded; failures diagnosed, no unverified claims | Optional host UI unavailable in CI; separate smoke test | Medium | Planned |
-| 9 | Document installation, integration and platform limitations | Native/web ownership, accessibility and packaging boundaries are explicit | No OS-wide automatic theme injection | High | Planned |
-| 10 | Review diff and open pull request | PR based on current main, no merge or release without checks/review | Main may advance; use focused branch and review | High | Planned |
+| 1 | Re-read MORA naming, Reaper grammar and theme contracts | Existing theme IDs, extension ownership, semantic lexicon and native renderer boundaries recorded | Avoid stale branch assumptions | High | Complete |
+| 2 | Define canonical MORA Light/Dark, contrast and persona accent tokens | Versioned token schema, four character families, neutral MORA accent and independent semantic status colors | Keep status semantics separate | High | Implemented |
+| 3 | Define Windows Mobile 2003 Pocket command grammar and XP shell heritage | Desktop, tablet and compact compositions, title chrome, softkeys and reflow rules documented | Modernize legacy dimensions and input expectations | High | Implemented |
+| 4 | Implement responsive component and shell primitives | Responsive HTML/CSS specimen includes desktop/tablet/mobile shell, safe areas, bottom commands, task/status bars, controls, dialogs and sheets | CSS specimen is not a native mobile renderer | Medium | Implemented as web adapter |
+| 5 | Expand native Reaper lexical roles | Native scanner distinguishes declaration, control, import, constants, strings/escapes, numbers, types, functions, runtime builtins, operators, comments, punctuation and reserved roles | Reserved words must not imply parser support | High | Implemented; CI pending |
+| 6 | Align native Studio and VS Code/TextMate palette | Reaper Studio selects MORA colors and persona accents; VS Code, browser/GitHub, Pygments, Sublime, TextMate and Vim adapters are present; `.rpr`/`.most` ownership retained | Host applications require separate smoke tests | Medium | Implemented; host smoke tests pending |
+| 7 | Add contrast and interaction regression tests | Test token roles, contrast, accent scales, responsive selector coverage, persistence and compatibility | Static tests do not replace visual review | High | Tests added; CI pending |
+| 8 | Run targeted tests and full affected Python suite | Exact CI results recorded and failures diagnosed | Host UI unavailable in headless CI | Medium | Pending CI result |
+| 9 | Document installation, integration and platform limitations | Native/web ownership, accessibility requirements, adapter setup and boundaries are explicit | No OS-wide automatic injection | High | Complete |
+| 10 | Review diff and open pull request | PR based on current `main`; no merge or release without checks/review | Watch `main` movement and run review | High | Ready for PR |
 
 ## Execution log
 
-- New branch created from the current `main` ref: `feat/reaper-mora-ui-ux-2026`.
-- The earlier syntax PR #603 is separate and has diverged from current `main`; this work is intentionally based on a fresh branch.
+- Created fresh branch `feat/mora-reaper-ux-2026` from current `main` after auditing mainline drift.
+- Added canonical MORA tokens, responsive CSS components, interactive preview and implementation documentation.
+- Added semantic Reaper highlighting in Studio plus VS Code, GitHub/Gist browser, Pygments, Sublime, TextMate and Vim/Neovim adapters.
+- Added persisted MORA accent selection in Reaper Studio: MORA base, Cable, Jack Harper / Призрак, Ging Freecss and Shanks.
+- Preserved the existing `most` VS Code language ID and `.rpr` / `.most` extension ownership.
+- Local structure checks and syntax-token contrast calculations completed; automated suite and host-specific runtime checks remain pending.
