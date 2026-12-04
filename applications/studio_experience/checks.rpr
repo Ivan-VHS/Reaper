@@ -319,4 +319,13 @@ assert(
     "confirmed runtime execution with its dedicated capability may be dispatched"
 )
 assert(size(backend["studio_capability_report"]()) == 11, "capability report must disclose implemented and unbound services")
+make runtime_allowlist := backend["studio_runtime_builtin_allowlist"]()
+assert(kind(runtime_allowlist) == "list", "restricted runtime allowlist must be a list")
+assert(contains(runtime_allowlist, "say"), "restricted runtime must permit bounded output")
+assert(contains(runtime_allowlist, "map"), "restricted runtime must permit pure collection transforms")
+assert(not contains(runtime_allowlist, "file_open"), "restricted runtime must deny filesystem handles")
+assert(not contains(runtime_allowlist, "app_run"), "restricted runtime must deny process launch")
+assert(not contains(runtime_allowlist, "ffi_open"), "restricted runtime must deny native FFI")
+assert(not contains(runtime_allowlist, "maza_refresh"), "restricted runtime must deny MAZA host access")
+assert(not contains(runtime_allowlist, "consent_revoke"), "restricted runtime must deny consent mutation")
 emit "REAPER_STUDIO_BACKEND_OK"
