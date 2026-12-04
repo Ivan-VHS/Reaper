@@ -31,5 +31,29 @@ class EditorThemeTests(unittest.TestCase):
         self.assertTrue(theme["tokenColors"])
 
 
+class RetroFutureShellTokenTests(unittest.TestCase):class RetroFutureShellTokenTests(unittest.TestCase):
+    def test_retro_future_material_tokens_preserve_reaper_identity(self) -> None:
+        tokens = (ROOT / "assets" / "identity" / "tokens.css").read_text(encoding="utf-8")
+        self.assertIn("--color-frame: #111923", tokens)
+        self.assertIn("--color-metal-edge: #536575", tokens)
+        self.assertIn("--color-glass-chrome:", tokens)
+        self.assertIn("--target-softkey: 44px", tokens)
+        self.assertIn("--color-brand:#B9E46D", tokens)
+        self.assertIn("--color-accent:#9290FF", tokens)
+
+    def test_kontexa_uses_adaptive_tactile_shell_without_touching_content_plane(self) -> None:
+        css = (ROOT / "kontexa" / "web" / "app.css").read_text(encoding="utf-8")
+        for contract in (
+            ".nav-item {",
+            "min-height:44px",
+            ".panel-heading {",
+            ".editor-panel textarea {",
+            "@media (max-width: 900px)",
+            "@media (prefers-reduced-motion:reduce)",
+            "var(--kontexa-metal-edge)",
+        ):
+            self.assertIn(contract, css)
+
+
 if __name__ == "__main__":
     unittest.main()
