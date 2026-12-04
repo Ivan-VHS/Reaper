@@ -148,11 +148,6 @@ class ProjectEntry:
     depth: int
 
 
-_REAPER_IMPLEMENTED_KEYWORDS = frozenset({
-    "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit",
-    "when", "otherwise", "each", "in", "loop", "while", "continue",
-    "true", "false", "nothing", "and", "or", "not", "import", "export", "as",
-})
 _REAPER_DECLARATIONS = frozenset({"make", "vary", "change", "craft"})
 _REAPER_CONTROL = frozenset({
     "yield", "emit", "when", "otherwise", "each", "in", "loop", "while",
@@ -220,12 +215,12 @@ def _reaper_highlight_spans(
                     match.start() + escape.end(), escape_role
                 ))
                 cursor = escape.end()
-            if cursor < len(value):
+            if cursor == 0:
+                spans.append(HighlightSpan("string", match.start(), match.end(), "string"))
+            elif cursor < len(value):
                 spans.append(HighlightSpan(
                     "string", match.start() + cursor, match.end(), "string"
                 ))
-            if cursor == 0:
-                spans.append(HighlightSpan("string", match.start(), match.end(), "string"))
             previous_word = ""
             continue
         elif kind == "number":
