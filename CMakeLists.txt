@@ -84,12 +84,17 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
-# Verified typed IR importer and bounded native C17 source-emission backend.
-reaper_add_source_module(reaper_backend_objects
+# Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
+add_library(reaper_typed_ir_backend STATIC
     src/typed_ir.c
-    src/import.c
-    src/backend.c
+    src/typed_ir_backend.c
 )
+target_include_directories(reaper_typed_ir_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_typed_ir_backend PRIVATE /W4)
+else()
+    target_compile_options(reaper_typed_ir_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -145,13 +150,12 @@ endif()
 add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
-    $<TARGET_OBJECTS:reaper_backend_objects>
     $<TARGET_OBJECTS:reaper_data_objects>
     $<TARGET_OBJECTS:reaper_language_services_objects>
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -316,7 +320,7 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-capability-tests)
  add_test(NAME native-capabilities COMMAND reaper-capability-tests)
  add_executable(reaper-typed-ir-tests tests/test_typed_ir.c)
- target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir_backend)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
  add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
 
@@ -324,7 +328,7 @@ if(REAPER_BUILD_TESTS)
   tests/test_typed_ir_backend.c
   tests/fixtures/host_typed_ir_backend_fixture.c
  )
- target_link_libraries(reaper-typed-ir-backend-tests PRIVATE reaper_core)
+ target_link_libraries(reaper-typed-ir-backend-tests PRIVATE reaper_typed_ir_backend)
  target_compile_definitions(reaper-typed-ir-backend-tests PRIVATE
   REAPER_TYPED_IR_BACKEND_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/host_typed_ir_backend_fixture.c"
  )
@@ -488,6 +492,7 @@ endif()
 endif()
 install(TARGETS reaper-c reaper-godra reaper-harw RUNTIME DESTINATION bin)
 install(TARGETS reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
+install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
  LIBRARY DESTINATION lib

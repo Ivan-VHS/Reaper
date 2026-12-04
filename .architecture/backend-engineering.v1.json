@@ -20,13 +20,13 @@
       "id": "boundaries-contracts",
       "title": "Module boundaries and versioned contracts",
       "status": "partial",
-      "assessment": "The language modules, runtime APIs and transactional snapshot contract define explicit component boundaries. The native C17 source backend now consumes verified Canonical Typed IR v1 for a parameter-free, single-block i64 subset; broader cross-file semantic, CFG and ABI guarantees remain staged.",
+      "assessment": "The language modules, runtime APIs and transactional snapshot contract define explicit component boundaries. A separately buildable native C17 backend library now consumes verified Canonical Typed IR v1 for a parameter-free, single-block i64 subset and is linked into reaper_core; broader cross-file semantic, CFG and ABI guarantees remain staged.",
       "evidence": [
         "reaper/modules.py",
         "docs/ARCHITECTURE.md",
         "docs/TRANSACTIONAL_RUNTIME.md",
         "include/reaper/backend.h",
-        "src/backend.c",
+        "src/typed_ir_backend.c",
         "src/typed_ir.c",
         "CMakeLists.txt"
       ],
@@ -34,12 +34,13 @@
         "tests/test_language.py",
         "tests/test_transactions.py",
         "tests/test_typed_ir.c",
-        "tests/test_typed_ir_backend.c"
+        "tests/test_typed_ir_backend.c",
+        ".github/workflows/typed-ir-host-c17-backend.yml"
       ],
       "limitations": [
         "The Python reference runtime remains the compatibility implementation; the C17 Typed IR emitter supports only one parameter-free function, one block, i64 return and its five declared value opcodes.",
         "The emitter produces C17 source only. Machine code, object emission, linking, loading, complete CFG handling and final target ABI lowering are not established.",
-        "Module and host APIs are not a claim of a fully native compiler/runtime or stable external ABI."
+        "The repository-wide native C build currently has independent pre-existing compiler errors outside this typed-IR target; the focused workflow qualifies this target only."
       ]
     },
     {
