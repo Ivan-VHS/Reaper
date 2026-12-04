@@ -33,3 +33,7 @@ Python remains the compatibility reference. Native C17 is not yet a full interpr
 
 
 Native typed IR v2 adds explicit signed/unsigned fixed-width scalar type tags. Consumers must reject unsupported IR versions rather than interpreting unknown type tags as i64.
+
+## Native typed IR v2
+
+Native typed IR v2 adds explicit signed and unsigned fixed-width scalar type tags. Consumers must reject unsupported IR versions rather than interpreting unknown type tags as i64.
