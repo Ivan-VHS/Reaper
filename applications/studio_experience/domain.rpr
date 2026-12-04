@@ -1,3 +1,4 @@
+import "../../stdlib/saas_common.rpr" as saas
 # Reaper Studio Experience application domain.
 import "../../frameworks/studio_experience.rpr" as design
 import "../../frameworks/studio_evolution.rpr" as evolution
@@ -69,4 +70,12 @@ export craft promotion_check(verification_passed, review_approved, rollback_avai
         test_evidence_ref,
         reviewer_ref
     )
+}
+
+# SaaS Common v1 bridge: tenant-gated experience flags and structured audit data.
+export craft saas_experience_feature_enabled(flag_config, tenant_id, plan) {
+    yield saas["is_feature_enabled"](flag_config, tenant_id, plan)
+}
+export craft saas_experience_audit(actor_id, tenant_id, action_name, target_kind, target_id, now_epoch) {
+    yield saas["build_audit_entry"](actor_id, tenant_id, action_name, target_kind, target_id, now_epoch)
 }
