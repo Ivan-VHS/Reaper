@@ -65,7 +65,6 @@ BUILTINS = (
     "de_gua_area",
     "distribute",
     "divmod_euclidean",
-    "drop",
     "embedded_build_plan",
     "embedded_inspect",
     "embedded_profile",
