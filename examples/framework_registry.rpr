@@ -2,6 +2,7 @@ import "../frameworks/catalog.rpr" as catalog
 
 assert(size(catalog["framework_registry_catalog"]()) == 6, "public framework registry must expose exactly the six final Jora families")
 assert(size(catalog["framework_registry_legacy_catalog"]()) == 39, "legacy framework modules must remain available through compatibility discovery")
+assert(size(catalog["framework_registry_legacy_ownership"]()) == 39, "all legacy foundation, governance and Banka entries must map to a final family")
 make expected_final_ids := [
     "jora.framework.kapsul.v1", "jora.framework.estromo.v1",
     "jora.framework.pzero.v1", "jora.framework.odin-odin.v1",
@@ -10,6 +11,7 @@ make expected_final_ids := [
 assert(catalog["framework_registry_ids"]() == expected_final_ids, "public IDs must be the six canonical framework IDs")
 assert(catalog["framework_registry_find"]("Kapsul") != nothing, "Kapsul must be discoverable")
 assert(catalog["framework_registry_find"]("Odin-Odin") != nothing, "Odin-Odin must be discoverable")
+assert(catalog["framework_registry_validate"](), "final and legacy registry ownership must validate")
 assert(size(catalog["framework_registry_foundations"]()) == 5, "the foundational catalog must remain unchanged")
 assert(size(catalog["framework_registry_governance"]()) == 19, "the governance domain catalog must contain nineteen frameworks")
 assert(size(catalog["framework_registry_workframe_kinds"]()) == 60, "workframe kinds must remain a separate sixty-entry catalog")
