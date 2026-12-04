@@ -338,6 +338,25 @@ static void test_invalid_geometry_and_small_backup(void) {
     assert(fake.erase_calls == 0);
 }
 
+static void test_overlapping_transaction_buffers_are_rejected(void) {
+    FakeDevice fake;
+    ReaperFirmwareTarget target;
+    ReaperFirmwareFlashRegion region;
+    ReaperFirmwareImage image;
+    ReaperFirmwareAdapter adapter;
+    ReaperFirmwareRequest request;
+    ReaperFirmwareReport report;
+    ReaperFirmwareError error;
+    uint8_t image_bytes[16], scratch[8];
+
+    setup(&fake, &target, &region, &image, &adapter, &request,
+          image_bytes, image_bytes, scratch);
+    request.backup_buffer = image_bytes;
+    assert(reaper_firmware_update(&target, &region, &image, &adapter,
+                                  &request, &report, &error) == REAPER_FIRMWARE_INVALID_ARGUMENT);
+    assert(fake.inspect_calls == 0 && fake.erase_calls == 0);
+}
+
 static void test_abi_mismatch_is_rejected_before_probe(void) {
     FakeDevice fake;
     ReaperFirmwareTarget target;
@@ -388,6 +407,7 @@ int main(void) {
     test_rollback_failure_is_explicit();
     test_invalid_geometry_and_small_backup();
     test_abi_mismatch_is_rejected_before_probe();
+    test_overlapping_transaction_buffers_are_rejected();
     test_reset_failure_is_reported_after_verified_write();
     puts("FIRMWARE_BACKEND_OK");
     return 0;
