@@ -386,6 +386,14 @@ def _load_requirements(root: Path, supplied: str | Path | None) -> dict[str, Any
             raise JoraQualityError(f"{requirement_id} has an unsupported requirement kind")
         if item.get("priority") not in _PRIORITIES:
             raise JoraQualityError(f"{requirement_id} has an unsupported priority")
+        component_ids = item.get("component_ids", [])
+        if (
+            not isinstance(component_ids, list)
+            or len(component_ids) > 24
+            or any(not isinstance(component_id, str) or not _COMPONENT_ID.fullmatch(component_id) for component_id in component_ids)
+            or len(set(component_ids)) != len(component_ids)
+        ):
+            raise JoraQualityError(f"{requirement_id} has invalid component_ids")
         criteria = item.get("acceptance_criteria")
         if (
             not isinstance(criteria, list)
@@ -472,6 +480,7 @@ def _requirements_report(
             "title": requirement["title"],
             "kind": requirement["kind"],
             "priority": requirement["priority"],
+            "component_ids": requirement.get("component_ids", []),
             "status": requirement_status,
             "acceptance_criteria": criterion_rows,
         })
