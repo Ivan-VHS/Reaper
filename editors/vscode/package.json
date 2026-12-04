@@ -2,7 +2,7 @@
   "name": "reaper-most-language",
   "displayName": "REAPER / MOST / GENREFLOW Language Support",
   "description": "Syntax highlighting and editor configuration for MOST, Reaper and GENREFLOW source files.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "reaper-project",
   "engines": {
     "vscode": "^1.80.0"
@@ -40,13 +40,30 @@
     "grammars": [
       {
         "language": "most",
-        "scopeName": "source.most",
-        "path": "./syntaxes/most.tmLanguage.json"
+        "scopeName": "source.reaper",
+        "path": "./syntaxes/reaper.tmLanguage.json"
       },
       {
         "language": "genreflow",
         "scopeName": "source.genreflow",
         "path": "./syntaxes/genreflow.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "MORA Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/reaper-mora-dark-color-theme.json"
+      },
+      {
+        "label": "MORA Light",
+        "uiTheme": "vs",
+        "path": "./themes/reaper-mora-light-color-theme.json"
+      },
+      {
+        "label": "MOST White Red Blue",
+        "uiTheme": "vs",
+        "path": "./themes/most-white-red-blue-color-theme.json"
       }
     ]
   }
