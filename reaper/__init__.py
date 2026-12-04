@@ -68,7 +68,7 @@ from .transactions import (
     TransactionLimitError,
 )
 from .runtime import Interpreter, run
-from .ir import CanonicalIR, IRVerificationError, lower as lower_to_ir
+from .ir import CanonicalIR, IRVerificationError, SourceMapEntry, lower as lower_to_ir
 from .source import LineIndex, SourceSpan, Span, format_source_diagnostic
 from .semantic_ir import (
     FunctionSignature, IRCall, IRDiagnostic, IRIndex, IRIntrinsic, IRList,
