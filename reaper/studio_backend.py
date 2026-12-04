@@ -1,4 +1,4 @@
-""""Local, capability-bounded host adapter for Reaper Studio.
+"""Local, capability-bounded host adapter for Reaper Studio.
 
 Reaper-owned workflow policy lives in applications/studio_experience/backend.rpr.
 This module supplies only bounded local project/document effects and delegates
@@ -393,6 +393,12 @@ class StudioBackend:
         parts = self._validate_relative_path(entrypoint)
         if Path(parts[-1]).suffix.lower() not in _REAPER_SOURCE_EXTENSIONS:
             raise StudioBackendError("invalid_project", "project entrypoint must use a supported source extension")
+        try:
+            entrypoint_path = self._resolve_document_path(project_dir, entrypoint)
+            if not entrypoint_path.is_file():
+                raise StudioBackendError("invalid_project", "project entrypoint does not exist as a regular file")
+        except StudioBackendError as error:
+            raise StudioBackendError("invalid_project", f"project entrypoint is unsafe or missing: {error.message}") from error
         return ProjectInfo(project_id, name, revision, entrypoint, project_dir)
 
     def create_project(self, project_id: str, name: str) -> ProjectInfo:
