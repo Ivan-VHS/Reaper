@@ -211,6 +211,9 @@ class Interpreter:
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
         maza_poll_interval_ms: int = 1_000,
+        capsule_root: str | None = None,
+        max_capsule_bytes: int = 8 * 1024 * 1024,
+        max_capsule_snapshots: int = 16,
     ) -> None:
         if (
             max_steps < 1
