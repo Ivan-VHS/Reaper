@@ -5,6 +5,7 @@ import unittest
 from reaper.jora_frameworks import (
     FRAMEWORK_CATALOG_SCHEMA,
     list_frameworks,
+    list_legacy_inventories,
     resolve_frameworks,
     validate_framework_catalog,
 )
@@ -19,6 +20,17 @@ class JoraFinalFrameworkTests(unittest.TestCase):
         ])
         self.assertEqual(len({row["id"] for row in rows}), 6)
         self.assertTrue(validate_framework_catalog())
+
+    def test_legacy_inventories_are_mapped_and_not_public_families(self):
+        inventories = list_legacy_inventories()
+        self.assertEqual(len(inventories), 6)
+        by_id = {item["id"]: item for item in inventories}
+        self.assertEqual(by_id["portfolio-implementation-modules"]["record_count"], 60)
+        self.assertEqual(by_id["foundation-governance-banka"]["record_count"], 39)
+        self.assertEqual(by_id["rforge-profile-pairs"]["record_count"], 20)
+        self.assertEqual(by_id["c17-legacy-namespaces"]["public_registry_count"], 6)
+        self.assertFalse(by_id["framework-proposal-archive"]["publicly_selectable"])
+        self.assertEqual(len(list_frameworks()), 6)
 
     def test_every_application_gets_only_the_core_framework_closure(self):
         rows = resolve_frameworks(["text.editor"])
