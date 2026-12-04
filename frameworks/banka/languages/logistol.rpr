@@ -36,7 +36,7 @@ export craft validate_record(record) {
 when not common["record_shape"](record, 6) { yield "ERR_LOGISTOL_RECORD_SHAPE" }
 when record[0] != "banka.logistol.asset-route.v1" { yield "ERR_LOGISTOL_SCHEMA" }
 when not common["text_nonempty"](record[1]) or not common["text_nonempty"](record[2]) or not common["text_nonempty"](record[3]) or not common["text_nonempty"](record[4]) or not common["text_nonempty"](record[5]) { yield "ERR_LOGISTOL_REQUIRED_FIELDS" }
-when record[1] == "person" or record[1] == "population" or record[1] == "all-people" { yield "ERR_LOGISTOL_HUMAN_TARGETING" }
+when starts_with(trim(record[1]), "person:") or starts_with(trim(record[1]), "population:") or starts_with(trim(record[1]), "human:") or starts_with(trim(record[1]), "military-person:") or record[1] == "person" or record[1] == "population" or record[1] == "all-people" { yield "ERR_LOGISTOL_HUMAN_TARGETING" }
 yield ""
 }
 export craft check_effect(effect) {
