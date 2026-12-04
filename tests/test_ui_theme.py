@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 
 from reaper.ui_theme import (
     _load_persona, _load_theme, _save_persona, _save_theme,
