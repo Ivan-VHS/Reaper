@@ -61,7 +61,7 @@ const policy = readFileSync(join(output, "policy.rpr"), "utf8");
 if (!policy.includes("craft evaluate_memento") || !policy.includes("yield [\"friction\", \"replan\", 0]") || !policy.includes("follow_up_due")) {
   throw new Error("MEMENTO Reaper policy is missing the deferral-reframe contract.");
 }
-const screenshotFiles = readdirSync(join(output, "screenshots")).filter((name) => name.endsWith(".png")).length;
+const screenshotFiles = readdirSync(join(output, "screenshots")).filter((name) => /\.(?:png|webp)$/.test(name)).length;
 const files = required.length + supporting.length + screenshotFiles + 2;
 console.log(`MEMENTO_BUILD:PASS ${version.build_code}`);
 console.log(`MEMENTO_RELEASE:${version.release_code}`);
