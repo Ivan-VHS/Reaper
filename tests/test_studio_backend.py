@@ -307,6 +307,38 @@ class StudioBackendDocumentTests(unittest.TestCase):
         self.assertEqual(invalid.exception.code, "invalid_document")
 
 
+    def test_reaper_policy_denies_missing_capability(self) -> None:
+        with self.assertRaises(StudioBackendError) as denied:
+            self.backend.authorize_operation(
+                "editor",
+                "save",
+                "studio.project.read",
+                expected_revision=1,
+            )
+        self.assertEqual(denied.exception.code, "capability_denied")
+
+    def test_reaper_policy_requires_confirmation_for_compiler_operations(self) -> None:
+        with self.assertRaises(StudioBackendError) as denied:
+            self.backend.authorize_operation(
+                "compiler",
+                "compile",
+                "reaper.compiler.inspect",
+                confirmed=False,
+                expected_revision=1,
+            )
+        self.assertEqual(denied.exception.code, "confirmation_required")
+
+    def test_reaper_policy_rejects_unknown_actions(self) -> None:
+        with self.assertRaises(StudioBackendError) as denied:
+            self.backend.authorize_operation(
+                "editor",
+                "delete-project-root",
+                "studio.source.edit",
+                expected_revision=1,
+            )
+        self.assertEqual(denied.exception.code, "operation_denied")
+
+
 class StudioBackendExecutionTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
