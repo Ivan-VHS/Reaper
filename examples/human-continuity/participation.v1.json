@@ -1,0 +1,12 @@
+{
+  "schema": "ivan-vhs.hc-crg.participation.v1",
+  "version": 1,
+  "participant_ref": "participant-ref-example-001",
+  "consent_status": "granted",
+  "method": "whole_body_cryonics_speculative",
+  "evidence_maturity": "speculative",
+  "lifecycle_state": "recovery_feasibility_review",
+  "independent_review_passed": false,
+  "recovery_scope": "feasibility_research_only",
+  "evidence_ref": "evidence:example-not-a-clinical-record"
+}

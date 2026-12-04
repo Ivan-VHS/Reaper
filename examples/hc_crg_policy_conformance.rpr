@@ -1,0 +1,56 @@
+# HC-CRG policy conformance fixture.
+# All cases validate voluntary governance records only; no medical operation runs.
+
+import "../domains/human_continuity/hc_crg_policy.rpr" as hc
+
+make valid_biobank := [
+    "participant-ref-001",
+    "granted",
+    "cellular_biobank",
+    "established_for_specific_material",
+    "stored",
+    true,
+    "none",
+    "evidence:review-001"
+]
+make valid_speculative_record := [
+    "participant-ref-002",
+    "granted",
+    "whole_body_cryonics_speculative",
+    "speculative",
+    "recovery_feasibility_review",
+    false,
+    "feasibility_research_only",
+    "evidence:review-002"
+]
+make invalid_whole_body_claim := [
+    "participant-ref-003",
+    "granted",
+    "whole_body_cryonics_speculative",
+    "experimental",
+    "stored",
+    true,
+    "none",
+    "evidence:review-003"
+]
+make invalid_recovery_approval := [
+    "participant-ref-004",
+    "pending",
+    "whole_body_cryonics_speculative",
+    "speculative",
+    "recovery_research_approved",
+    false,
+    "feasibility_research_only",
+    "evidence:review-004"
+]
+
+assert(hc["hc_record_valid"](valid_biobank), "valid material-specific biobank record")
+assert(hc["hc_record_valid"](valid_speculative_record), "whole-body preservation remains speculative")
+assert(not hc["hc_record_valid"](invalid_whole_body_claim), "whole-body claim cannot be promoted to experimental")
+assert(not hc["hc_record_valid"](invalid_recovery_approval), "recovery research requires consent and review")
+assert(hc["hc_transition_valid"]("stored", "recovery_feasibility_review", "granted", false, false), "consented feasibility review may be opened")
+assert(not hc["hc_transition_valid"]("stored", "recovery_feasibility_review", "pending", false, false), "feasibility review requires consent")
+assert(hc["hc_transition_valid"]("recovery_feasibility_review", "recovery_research_approved", "granted", true, true), "reviewed research gate")
+assert(not hc["hc_transition_valid"]("recovery_feasibility_review", "recovery_research_approved", "granted", false, true), "independent review is mandatory")
+assert(not hc["hc_transition_valid"]("stored", "rewarm", "granted", true, true), "no physical rewarming command exists")
+emit "HC_CRG_POLICY_CONFORMANCE:PASS"
