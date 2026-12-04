@@ -21,14 +21,13 @@ class ReaperSyntaxDistributionTests(unittest.TestCase):
         self.assertIn("keyword.control.reaper", repository["keywords"]["patterns"][0]["name"])
         self.assertIn("keyword.other.reserved.reaper", repository["reserved"]["patterns"][0]["name"])
 
-    def test_vscode_owns_rpr_with_reaper_and_keeps_most_separate(self) -> None:
+    def test_vscode_preserves_reaper_most_file_ownership_and_uses_reaper_grammar(self) -> None:
         package = json.loads((VSCODE / "package.json").read_text(encoding="utf-8"))
         languages = {item["id"]: item for item in package["contributes"]["languages"]}
-        self.assertEqual(languages["reaper"]["extensions"], [".rpr"])
-        self.assertEqual(languages["most"]["extensions"], [".most"])
+        self.assertEqual(languages["most"]["extensions"], [".rpr", ".most"])
         grammars = {item["language"]: item for item in package["contributes"]["grammars"]}
-        self.assertEqual(grammars["reaper"]["scopeName"], "source.reaper")
-        self.assertTrue((VSCODE / grammars["reaper"]["path"].removeprefix("./")).is_file())
+        self.assertEqual(grammars["most"]["scopeName"], "source.reaper")
+        self.assertTrue((VSCODE / grammars["most"]["path"].removeprefix("./")).is_file())
 
     def test_ghost_cable_theme_is_registered_and_has_distinct_token_colors(self) -> None:
         package = json.loads((VSCODE / "package.json").read_text(encoding="utf-8"))

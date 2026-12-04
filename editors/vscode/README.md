@@ -2,7 +2,7 @@
 
 # Reaper syntax support for Visual Studio Code
 
-This extension folder provides syntax-only editor support for canonical Reaper `.rpr` sources, Russian MOST `.most` sources and GENREFLOW `.gen` sources. The `.rpr` extension is registered to the dedicated `reaper` language ID and `source.reaper` TextMate grammar; it is no longer treated as MOST.
+This extension folder provides syntax-only editor support for canonical Reaper `.rpr` sources, the compatible `.most` alias extension and GENREFLOW `.gen` sources. The existing `most` VS Code language ID intentionally retains both `.rpr` and `.most` extensions for compatibility, while its TextMate scope is `source.reaper`; this changes syntax coloring without changing file ownership.
 
 ## Ghost & Cable theme
 

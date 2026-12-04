@@ -29,7 +29,7 @@ The reference is The Illusive Man (called «Призрак» in Russian Mass Eff
 
 ### VS Code
 
-Open `editors/vscode` as the extension folder and install from location, or use it as an Extension Development Host. Open a `.rpr` file and choose the **Reaper — Ghost & Cable** theme. The package registers `.rpr` as `reaper` with `source.reaper`; `.most` remains owned by the existing MOST grammar.
+Open `editors/vscode` as the extension folder and install from location, or use it as an Extension Development Host. Open a `.rpr` file and choose the **Reaper — Ghost & Cable** theme. The package preserves the established `most` language ID and both `.rpr` / `.most` file associations for compatibility, while attaching the new Reaper `source.reaper` TextMate grammar to that language mode.
 
 ### TextMate-compatible editors and JetBrains IDEs
 
