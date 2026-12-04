@@ -60,5 +60,5 @@ jobs:
         env:
           PYTHONPATH: wheel-smoke
         run: |
-          python -c "from pathlib import Path; import kontexa; from kontexa.server import WEB_DIR; assert kontexa.__version__ == '0.2.0'; assert (WEB_DIR / 'index.html').is_file(); assert (WEB_DIR / 'app.js').is_file(); assert (WEB_DIR / 'cognition.js').is_file(); assert (WEB_DIR / 'cognition.css').is_file(); print('wheel import and browser assets verified')"
+          python -c "from pathlib import Path; import kontexa; from kontexa.server import APP_DIR, WEB_DIR; assert kontexa.__version__ == '0.2.0'; assert (WEB_DIR / 'index.html').is_file(); assert (WEB_DIR / 'app.js').is_file(); assert (WEB_DIR / 'cognition.js').is_file(); assert (WEB_DIR / 'cognition.css').is_file(); assert (APP_DIR / 'features.v1.json').is_file(); assert (APP_DIR / 'reaper' / 'translation_policy.v1.rpr').is_file(); print('wheel import, browser assets, Reaper policy and feature registry verified')"
           python -m kontexa --help
