@@ -691,6 +691,180 @@ craft compiler_cfg(module) {
     yield ["OK", ["reaper.cfg.v1", nodes]]
 }
 
+craft compiler_c_i64(value) {
+    when value == -9223372036854775808 { yield "INT64_MIN" }
+    when value < 0 { yield "(-INT64_C(" ++ compiler_int_text(0 - value) ++ "))" }
+    yield "INT64_C(" ++ compiler_int_text(value) ++ ")"
+}
+
+craft compiler_ir_value_type(module, value_name) {
+    each block in module[3] {
+        each instruction in block[1] {
+            when instruction[1] == value_name and (
+                instruction[0] == "const" or instruction[0] == "copy" or
+                instruction[0] == "load" or instruction[0] == "add" or
+                instruction[0] == "sub" or instruction[0] == "mul" or
+                instruction[0] == "div" or instruction[0] == "mod" or
+                instruction[0] == "compare"
+            ) {
+                yield ["OK", instruction[3]]
+            }
+        }
+    }
+    yield ["ERR", "IR value has no typed producer", value_name]
+}
+
+craft compiler_c17_instruction(module, instruction) {
+    make opcode := instruction[0]
+    make destination := instruction[1]
+    make operands := instruction[2]
+
+    when opcode == "alloc" {
+        yield ["OK", "    " ++ destination ++ " = 0;\n"]
+    }
+
+    when opcode == "const" {
+        when instruction[3] == "i64" {
+            yield ["OK", "    " ++ destination ++ " = " ++ compiler_c_i64(operands[0]) ++ ";\n"]
+        }
+        when instruction[3] == "bool" {
+            vary literal := "0"
+            when operands[0] { change literal := "1" }
+            yield ["OK", "    " ++ destination ++ " = " ++ literal ++ ";\n"]
+        }
+        yield ["ERR", "RPR-E5002", "C17 backend currently emits i64 and bool constants only", 1, 1, instruction[3]]
+    }
+
+    when opcode == "load" {
+        yield ["OK", "    " ++ destination ++ " = " ++ operands[0] ++ ";\n"]
+    }
+
+    when opcode == "store" {
+        yield ["OK", "    " ++ destination ++ " = " ++ operands[0] ++ ";\n"]
+    }
+
+    when opcode == "copy" {
+        yield ["OK", "    " ++ destination ++ " = " ++ operands[0] ++ ";\n"]
+    }
+
+    when opcode == "add" or opcode == "sub" or opcode == "mul" or opcode == "div" or opcode == "mod" {
+        vary helper := "rpr_add_i64"
+        when opcode == "sub" { change helper := "rpr_sub_i64" }
+        when opcode == "mul" { change helper := "rpr_mul_i64" }
+        when opcode == "div" { change helper := "rpr_div_i64" }
+        when opcode == "mod" { change helper := "rpr_mod_i64" }
+        yield ["OK", "    if (!" ++ helper ++ "(" ++ operands[0] ++ ", " ++ operands[1] ++ ", &" ++ destination ++ ")) return 2;\n"]
+    }
+
+    when opcode == "compare" {
+        yield ["OK", "    " ++ destination ++ " = (" ++ operands[0] ++ " " ++ operands[2] ++ " " ++ operands[1] ++ ") ? 1 : 0;\n"]
+    }
+
+    when opcode == "emit" {
+        make operand_type := compiler_ir_value_type(module, operands[0])
+        when operand_type[0] != "OK" { yield operand_type }
+        when operand_type[1] != "i64" and operand_type[1] != "bool" {
+            yield ["ERR", "RPR-E5003", "native C17 emit currently supports i64 and bool values only", 1, 1, operand_type[1]]
+        }
+        yield ["OK", "    if (printf(\"%lld\\n\", (long long)(" ++ operands[0] ++ ")) < 0) return 3;\n"]
+    }
+
+    when opcode == "jump" {
+        yield ["OK", "    goto L" ++ compiler_int_text(operands[0]) ++ ";\n"]
+    }
+
+    when opcode == "branch" {
+        yield ["OK", "    if (" ++ operands[0] ++ " != 0) goto L" ++ compiler_int_text(operands[1]) ++ ";\n    goto L" ++ compiler_int_text(operands[2]) ++ ";\n"]
+    }
+
+    when opcode == "return" {
+        when size(operands) != 0 {
+            yield ["ERR", "RPR-E5004", "C17 program entry currently supports unit return only", 1, 1]
+        }
+        yield ["OK", "    return 0;\n"]
+    }
+
+    yield ["ERR", "RPR-E5005", "IR opcode has no host C17 implementation", 1, 1, opcode]
+}
+
+craft compiler_emit_c17(module, source_length) {
+    make valid := ir["ir_module_validate"](module, source_length)
+    when valid[0] != "OK" {
+        yield ["ERR", "RPR-E5001", "C17 emission requires verified control-flow IR", 1, 1, valid]
+    }
+
+    vary slots := []
+    vary temporaries := []
+    each block in module[3] {
+        each instruction in block[1] {
+            when instruction[0] == "alloc" {
+                when not compiler_effect_has(slots, instruction[1]) {
+                    change slots := push(slots, instruction[1])
+                }
+            }
+            when instruction[0] == "const" or instruction[0] == "copy" or
+                 instruction[0] == "load" or instruction[0] == "add" or
+                 instruction[0] == "sub" or instruction[0] == "mul" or
+                 instruction[0] == "div" or instruction[0] == "mod" or
+                 instruction[0] == "compare" {
+                when not compiler_effect_has(temporaries, instruction[1]) {
+                    change temporaries := push(temporaries, instruction[1])
+                }
+            }
+        }
+    }
+
+    vary output := "#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\n#include <limits.h>\n\n"
+    change output := output ++ "static int rpr_add_i64(int64_t a, int64_t b, int64_t *out) {\n"
+    change output := output ++ "    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) return 0;\n"
+    change output := output ++ "    *out = a + b; return 1;\n}\n"
+    change output := output ++ "static int rpr_sub_i64(int64_t a, int64_t b, int64_t *out) {\n"
+    change output := output ++ "    if ((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b)) return 0;\n"
+    change output := output ++ "    *out = a - b; return 1;\n}\n"
+    change output := output ++ "static int rpr_mul_i64(int64_t a, int64_t b, int64_t *out) {\n"
+    change output := output ++ "    if (a == 0 || b == 0) { *out = 0; return 1; }\n"
+    change output := output ++ "    if ((a == -1 && b == INT64_MIN) || (b == -1 && a == INT64_MIN)) return 0;\n"
+    change output := output ++ "    if (a > 0) {\n"
+    change output := output ++ "        if ((b > 0 && a > INT64_MAX / b) || (b < 0 && b < INT64_MIN / a)) return 0;\n"
+    change output := output ++ "    } else {\n"
+    change output := output ++ "        if ((b > 0 && a < INT64_MIN / b) || (b < 0 && a < INT64_MAX / b)) return 0;\n"
+    change output := output ++ "    }\n"
+    change output := output ++ "    *out = a * b; return 1;\n}\n"
+    change output := output ++ "static int rpr_div_i64(int64_t a, int64_t b, int64_t *out) {\n"
+    change output := output ++ "    if (b == 0 || (a == INT64_MIN && b == -1)) return 0;\n"
+    change output := output ++ "    int64_t q = a / b; int64_t r = a % b;\n"
+    change output := output ++ "    if (r != 0 && ((r < 0) != (b < 0))) --q;\n"
+    change output := output ++ "    *out = q; return 1;\n}\n"
+    change output := output ++ "static int rpr_mod_i64(int64_t a, int64_t b, int64_t *out) {\n"
+    change output := output ++ "    if (b == 0) return 0;\n"
+    change output := output ++ "    if (a == INT64_MIN && b == -1) { *out = 0; return 1; }\n"
+    change output := output ++ "    int64_t r = a % b;\n"
+    change output := output ++ "    if (r != 0 && ((r < 0) != (b < 0))) r += b;\n"
+    change output := output ++ "    *out = r; return 1;\n}\n\n"
+    change output := output ++ "int main(void) {\n"
+
+    each slot in slots {
+        change output := output ++ "    int64_t " ++ slot ++ ";\n"
+    }
+    each temporary in temporaries {
+        change output := output ++ "    int64_t " ++ temporary ++ ";\n"
+    }
+
+    change output := output ++ "    goto L" ++ compiler_int_text(module[2]) ++ ";\n"
+    each block in module[3] {
+        change output := output ++ "\nL" ++ compiler_int_text(block[0]) ++ ": ;\n"
+        each instruction in block[1] {
+            make emitted := compiler_c17_instruction(module, instruction)
+            when emitted[0] != "OK" { yield emitted }
+            change output := output ++ emitted[1]
+        }
+    }
+    when size(output) > 4000000 {
+        yield ["ERR", "RPR-E5006", "generated C17 source exceeds the 4 MiB output limit", 1, 1]
+    }
+    yield ["OK", output]
+}
+
 craft compile_source(source, source_id) {
     when size(source_id) == 0 {
         yield ["ERR", "RPR-E0001", "source identity must be non-empty", 1, 1]
@@ -741,4 +915,21 @@ craft compile_source(source, source_id) {
     ]]
 }
 
+craft compile_c17(source, source_id) {
+    make pipeline := compile_source(source, source_id)
+    when pipeline[0] != "OK" { yield pipeline }
+    make module := pipeline[1][8]
+    make generated := compiler_emit_c17(module, size(source))
+    when generated[0] != "OK" { yield generated }
+    yield ["OK", [
+        "reaper.c17-artifact.v1",
+        source_id,
+        module,
+        generated[1],
+        pipeline[1][7],
+        pipeline[1][9]
+    ]]
+}
+
 export compile_source
+export compile_c17
