@@ -480,6 +480,15 @@ class Connection:
         except _DbFailure as failure:
             return _failure(failure.error)
 
+    def errmsg(self) -> ResultValue:
+        try:
+            with self._lock:
+                self._ensure_open()
+                message = self._api.errmsg(self._raw) or b""
+                return ok(message.decode("utf-8", errors="replace"))
+        except _DbFailure as failure:
+            return _failure(failure.error)
+
     def begin_transaction(self, immediate: bool = False, *, managed: bool = False) -> ResultValue:
         if not isinstance(immediate, bool):
             return _failure(DbError(DbErrorKind.TRANSACTION, 0, "immediate must be boolean"))
@@ -747,6 +756,55 @@ class Statement:
                 raise _DbFailure(self.connection._error(DbErrorKind.QUERY, code, self.sql))
         except _DbFailure as failure:
             return _failure(failure.error)
+
+    def column_count(self) -> ResultValue:
+        try:
+            with self.connection._lock:
+                self._ensure_open()
+                count = int(self.connection._api.column_count(self._raw))
+                if count < 0 or count > MAX_COLUMNS:
+                    raise _DbFailure(DbError(DbErrorKind.DECODE, 0, "column count exceeds configured limit", self.sql))
+                return ok(count)
+        except _DbFailure as failure:
+            return _failure(failure.error)
+
+    def column_name(self, index: int) -> ResultValue:
+        try:
+            with self.connection._lock:
+                self._ensure_open()
+                index = _integer(index, "column index", 0, MAX_COLUMNS - 1)
+                count = int(self.connection._api.column_count(self._raw))
+                if index >= count:
+                    raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f"column index {index} is out of range", self.sql))
+                raw_name = self.connection._api.column_name(self._raw, index) or b""
+                try:
+                    return ok(raw_name.decode("utf-8"))
+                except UnicodeDecodeError as error:
+                    raise _DbFailure(DbError(DbErrorKind.DECODE, 0, "column name is not valid UTF-8", self.sql)) from error
+        except _DbFailure as failure:
+            return _failure(failure.error)
+
+    def column_type(self, index: int) -> ResultValue:
+        try:
+            with self.connection._lock:
+                self._ensure_open()
+                index = _integer(index, "column index", 0, MAX_COLUMNS - 1)
+                count = int(self.connection._api.column_count(self._raw))
+                if index >= count:
+                    raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f"column index {index} is out of range", self.sql))
+                return ok(int(self.connection._api.column_type(self._raw, index)))
+        except _DbFailure as failure:
+            return _failure(failure.error)
+
+    def column_value(self, index: int) -> ResultValue:
+        try:
+            with self.connection._lock:
+                self._ensure_open()
+                row = self._row()
+                return row.get(index)
+        except _DbFailure as failure:
+            return _failure(failure.error)
+
 
     def exec(self) -> ResultValue:
         stepped = self.step()
