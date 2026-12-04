@@ -25,3 +25,17 @@ The module provides validation, RBAC/tenant policy, billing arithmetic, quota ca
 in-memory queue helpers, pagination, feature flags, audit data shapes and webhook envelopes.
 It is not a network, storage, authentication or payment provider. See
 `docs/SAAS_COMMON_V1.md` for capability boundaries and conformance tests.
+
+
+## SQLite Database v1
+
+Import the local SQLite layer with canonical module names:
+
+    import "std.database" as database
+    import "std.database.ffi" as sqlite_ffi
+
+It exposes typed SQL values, parameterized prepared statements, structured Result errors,
+row decoding, explicit resource cleanup and rollback-capable transactions. Native SQLite
+access is opt-in through the host's `--allow-native-ffi` setting. The adapter keeps raw
+SQLite pointers inside the runtime. See `docs/STD_DATABASE_SQLITE_V1.md` and
+`examples/database_sqlite.rpr` for the full contract and executable example.
