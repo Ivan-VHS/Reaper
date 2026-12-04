@@ -22,5 +22,7 @@
     "ecosystem-coordination"
   ],
   "theme_file": "mora/theme.json",
-  "design_system_version": 3
+  "design_system_version": 3,
+  "icon_sprite": "assets/identity/mora-icons.svg",
+  "iconography_version": 1
 }
