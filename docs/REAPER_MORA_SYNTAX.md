@@ -13,7 +13,7 @@
 | Control | Implemented control/expression words, including `continue` | High-visibility control tone |
 | Import | `import`, `export`, `as` | Warm contextual tone |
 | Constants | `true`, `false`, `nothing` and localized spellings | Green/cyan family |
-| Types | Recognized primitive/type names | Cyan |
+| Types | Primitive names and names in typed-signature positions | Cyan |
 | Function | Function declarations and call sites | Warm copper |
 | Builtin | Registered runtime functions that are not reserved grammar words | Golden amber |
 | String / escape | String contents, valid escapes, invalid escapes | Green / violet / explicit error |
@@ -24,7 +24,7 @@
 | Reserved | Catalogued words without an implemented parser production | Muted, italicized; not styled as executable syntax |
 | Identifier / parameter / property | Ordinary names, function parameters and property names | Neutral, sand and green-gray |
 
-The theme classifies tokens for presentation only. It does not authorize new syntax or turn reserved catalogue entries into parser productions. The Reaper `.rpr` lexical comment marker is `#`; legacy generic-language highlighting remains separate.
+The typed-signature milestone is partial: type names are colored when the scanner sees signature annotation positions, while the highlighter remains a presentation layer rather than a full type checker. The theme classifies tokens for presentation only. It does not authorize new syntax or turn reserved catalogue entries into parser productions. The Reaper `.rpr` lexical comment marker is `#`; legacy generic-language highlighting remains separate.
 
 ## VS Code
 
