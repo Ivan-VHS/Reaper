@@ -2,7 +2,11 @@
 
 **Contract:** `vhs.scientific-continuity.v1`  
 **Canonical owner:** Reaper  
-**Status:** research-domain specification and first validator surface; not a medical device, clinical protocol, cryogenic controller, or demonstrated immortality system.
+**Status:** research-domain extension and first validator surface for the existing Life Continuity Observatory (LCO); not a medical device, clinical protocol, cryogenic controller, or demonstrated immortality system.
+
+## 1. Purpose and relationship to existing LCO/HC-CRG contracts
+
+This document is an evidence/protocol layer, not a replacement for the existing domain profiles. Reaper's LCO domain contract remains the domain workflow profile; DAK's LCO Observation v1 remains the operational non-identifying observation envelope; and Reaper's HC-CRG policy module remains the participant-consent and lifecycle governance state machine. The scientific-continuity records add claim, evidence, protocol, preservation-case and digital-representation objects. Adapters must preserve IDs, units, timestamps, quality states, provenance and uncertainty when mapping LCO observations into this record model. Participant consent is referenced through HC-CRG and is not re-invented as a second enrollment state machine.
 
 ## 1. Purpose and non-claims
 
@@ -178,3 +182,11 @@ This domain is designed to align with:
 - PREMIS 3.0 for preservation metadata.
 
 These references are alignment targets, not a claim of formal certification. See the source links in the pull request description.
+
+## 14. Existing canonical contracts and integration
+
+- LCO remains the single climate/water/thermal/biological observation workflow profile.
+- DAK LCO Observation v1 is the external observation envelope for the information board; this schema is the richer research/evidence record model, not a second sensor payload format.
+- HC-CRG remains the canonical human participation and consent lifecycle. Digital representation records carry a governance reference rather than duplicating consent state.
+- The Kaskad LCO document and claim register remain authoritative for scientific definitions and hypothesis status.
+- No new Reaper grammar keywords or parser markers are introduced by this extension. The existing accepted .rpr grammar is used; any future syntax change requires separate semantic and backend conformance work.
