@@ -93,7 +93,7 @@ export craft studio_document_snapshot_valid(snapshot) {
 }
 
 export craft studio_operation_valid(request) {
-    when kind(request) != "map" or size(request) != 7 {
+    when kind(request) != "map" or size(request) != 8 {
         yield false
     }
     when not ("schema" in request) or request.schema != STUDIO_OPERATION_SCHEMA {
@@ -115,6 +115,12 @@ export craft studio_operation_valid(request) {
         yield false
     }
     when not ("expected_revision" in request) or not _studio_revision_valid(request.expected_revision) {
+        yield false
+    }
+    when not ("relative_path" in request) or kind(request.relative_path) != "text" or size(request.relative_path) > 512 {
+        yield false
+    }
+    when size(request.relative_path) > 0 and not _studio_relative_path_valid(request.relative_path, 512) {
         yield false
     }
     yield shell["action_valid"](request.page, request.action)
