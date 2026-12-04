@@ -8,7 +8,7 @@
 
 ## Backend service boundary
 
-Reaper-native Studio operation, capability, session, job-transition, stale-result and evidence policies are implemented in applications/studio_experience/backend.rpr. A local Python reference host adapter in reaper/studio_backend.py currently provides bounded project/document storage and delegates language checking to the existing BackendService. The desktop Studio exposes explicit managed-project creation/opening, managed saves and service-backed language checks.
+Reaper-native Studio operation, capability, session, job-transition, stale-result and evidence policies are implemented in applications/studio_experience/backend.rpr. A local Python reference host adapter in reaper/studio_backend.py currently provides bounded project/document storage and delegates language checking to the existing BackendService. The desktop Studio exposes explicit managed-project creation/opening, managed saves and asynchronous service-backed checks over the live editor buffer; stale worker results are rejected.
 
 This adapter is a transition host boundary, not the final native implementation. It has no remote listener, process launcher or hardware access; native DABI64 bindings, cross-process session coordination, compiler/build service, test discovery and unified debug sessions remain pending. See [Reaper Studio Backend v1](REAPER_STUDIO_BACKEND_V1.md) for the exact API, safety limits and verification scope.
 
