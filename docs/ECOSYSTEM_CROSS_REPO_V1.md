@@ -30,6 +30,8 @@ Each repository carries `.ecosystem/component.json`. The central `ecosystem/mani
 - `ref: self` is reserved for the Reaper control-plane component. Every other component and the shared runtime must use a full 40-character commit SHA; mutable names such as `main`, tags or `latest` are rejected.
 - The current manifest is a preview snapshot of the six open PR branches. After those PRs are reviewed and merged, refresh the manifest to the resulting canonical main-branch commit SHAs and rerun the entire matrix before creating a release tag.
 - A passing readiness artifact proves only the declared source snapshot passed its manifest and policy gates. It does not deploy hosted infrastructure or claim production SaaS availability.
+The generated record uses `status=ci-ready` and `promotion_status=not-promoted`; this workflow does not perform stable promotion. The listed promotion requirements must be satisfied by the global release process before a stable version is declared.
+
 - Auto-publishing is disabled. Promotion requires all component gates and explicit human approval.
 
 ## Security boundaries
