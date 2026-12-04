@@ -36,6 +36,7 @@ class BytecodeProgram:
     code: tuple[BytecodeInstruction, ...]
     source_name: str
     source_map: tuple[SourceMapEntry, ...] = ()
+    syntax_mode: str = "classic"
 
 
 @dataclass(slots=True)
@@ -62,7 +63,12 @@ def assemble(module: CanonicalIR) -> BytecodeProgram:
             ))
         return tuple(result)
 
-    return BytecodeProgram(encode(module.code), module.source_name, module.source_map)
+    return BytecodeProgram(
+        encode(module.code),
+        module.source_name,
+        module.source_map,
+        module.syntax_mode,
+    )
 
 
 class VirtualMachine:
