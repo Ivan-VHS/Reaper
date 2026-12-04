@@ -31,11 +31,7 @@ class EditorThemeTests(unittest.TestCase):
         self.assertTrue(theme["tokenColors"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-class RetroFutureShellTokenTests(unittest.TestCase):
+class RetroFutureShellTokenTests(unittest.TestCase):class RetroFutureShellTokenTests(unittest.TestCase):
     def test_retro_future_material_tokens_preserve_reaper_identity(self) -> None:
         tokens = (ROOT / "assets" / "identity" / "tokens.css").read_text(encoding="utf-8")
         self.assertIn("--color-frame: #111923", tokens)
@@ -57,3 +53,7 @@ class RetroFutureShellTokenTests(unittest.TestCase):
             "var(--kontexa-metal-edge)",
         ):
             self.assertIn(contract, css)
+
+
+if __name__ == "__main__":
+    unittest.main()
