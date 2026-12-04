@@ -24,7 +24,7 @@ export craft operation_catalog() {
  ]
 }
 export craft capability_allowlist() {
- yield ["data.read", "evidence.read", "evidence.validate", "policy.evaluate", "plan.verify", "audit.append"]
+ yield ["data.read", "evidence.read", "evidence.validate", "policy.evaluate", "plan.verify", "audit.append", "plan.create"]
 }
 export craft blocked_operations() {
  yield ["safety_certify", "physical_safety_claim", "actuator_dispatch"]

@@ -45,7 +45,15 @@ export craft banka_validate_catalog() {
  vary ids := []
  vary slugs := []
  vary valid := size(rows) == BANKA_CATALOG_COUNT
- each row in rows { when size(row) != 8 { change valid := false } when size(row) == 8 { change ids := push(ids, row[0]) change slugs := push(slugs, row[1]) } }
+ each row in rows {
+  when size(row) != 8 {
+   change valid := false
+  }
+  when size(row) == 8 {
+   change ids := push(ids, row[0])
+   change slugs := push(slugs, row[1])
+  }
+ }
  when size(unique(ids)) != size(ids) or size(unique(slugs)) != size(slugs) { change valid := false }
  yield valid
 }
