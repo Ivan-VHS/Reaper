@@ -1,0 +1,162 @@
+# Scientific Continuity domain contract v1.
+# Validation and record construction only; no clinical procedure, device access,
+# cryogenic control, identity inference or claim of consciousness transfer.
+
+export make SC_SCHEMA := "reaper.scientific-continuity.v1"
+export make SC_EPISTEMIC_STATUSES := [
+    "proposed", "assumption", "axiom", "definition", "claim",
+    "finite_evidence", "proof_record", "reviewed", "disputed",
+    "rejected", "open_hypothesis", "application_model_not_theorem"
+]
+export make SC_RECORD_TYPES := [
+    "observation", "evidence", "claim", "protocol",
+    "preservation_case", "digital_representation"
+]
+
+craft _sc_text(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+craft _sc_hash(value) {
+    yield kind(value) == "text" and size(value) == 64
+}
+
+craft _sc_number(value) {
+    yield kind(value) == "number" and value == value and
+        value > -1e300 and value < 1e300
+}
+
+craft _sc_list(value, maximum, minimum) {
+    yield kind(value) == "list" and size(value) >= minimum and size(value) <= maximum
+}
+
+craft _sc_map_has(record, key) {
+    yield kind(record) == "map" and key in record
+}
+
+export craft observation_valid(record) {
+    when kind(record) != "map" { yield false }
+    when not ("schema" in record) or record.schema != SC_SCHEMA { yield false }
+    when not ("record_type" in record) or record.record_type != "observation" { yield false }
+    when not ("id" in record) or not _sc_text(record.id, 160) { yield false }
+    when not ("measurand" in record) or not _sc_text(record.measurand, 2048) { yield false }
+    when not ("value" in record) or not _sc_number(record.value) { yield false }
+    when not ("unit_ucum" in record) or not _sc_text(record.unit_ucum, 80) { yield false }
+    when not ("uncertainty" in record) or kind(record.uncertainty) != "map" { yield false }
+    when not ("kind" in record.uncertainty) or
+        not contains(["standard", "expanded", "interval", "qualitative", "unknown"], record.uncertainty.kind) {
+        yield false
+    }
+    when not ("observed_at_utc" in record) or not _sc_text(record.observed_at_utc, 80) { yield false }
+    when not ("time_source" in record) or kind(record.time_source) != "map" { yield false }
+    when not ("synchronization_status" in record.time_source) or
+        not contains(["synchronized", "estimated", "unsynchronized", "unknown"], record.time_source.synchronization_status) {
+        yield false
+    }
+    when not ("method_id" in record) or not _sc_text(record.method_id, 160) { yield false }
+    when not ("instrument" in record) or kind(record.instrument) != "map" { yield false }
+    when not ("instrument_id" in record.instrument) or not _sc_text(record.instrument.instrument_id, 160) { yield false }
+    when not ("sample_id" in record) or not _sc_text(record.sample_id, 160) { yield false }
+    when not ("conditions" in record) or kind(record.conditions) != "map" { yield false }
+    when not ("provenance" in record) or kind(record.provenance) != "map" { yield false }
+    when not ("source_sha256" in record.provenance) or not _sc_hash(record.provenance.source_sha256) { yield false }
+    when not ("quality_state" in record) or
+        not contains(["accepted", "flagged", "rejected", "provisional"], record.quality_state) {
+        yield false
+    }
+    yield true
+}
+
+export craft evidence_valid(record) {
+    when kind(record) != "map" { yield false }
+    when not ("schema" in record) or record.schema != SC_SCHEMA { yield false }
+    when not ("record_type" in record) or record.record_type != "evidence" { yield false }
+    when not ("id" in record) or not _sc_text(record.id, 160) { yield false }
+    when not ("evidence_kind" in record) or not contains([
+        "peer_reviewed_study", "systematic_review", "experimental_observation",
+        "observational_study", "preclinical_study", "clinical_study",
+        "materials_test", "simulation", "finite_computation", "formal_proof",
+        "expert_assessment", "engineering_test", "archival_record"
+    ], record.evidence_kind) { yield false }
+    when not ("source_title" in record) or not _sc_text(record.source_title, 512) { yield false }
+    when not ("source_sha256" in record) or not _sc_hash(record.source_sha256) { yield false }
+    when not ("method_or_basis" in record) or not _sc_text(record.method_or_basis, 4096) { yield false }
+    when not ("limitations" in record) or not _sc_list(record.limitations, 128, 1) { yield false }
+    when not ("provenance" in record) or kind(record.provenance) != "map" { yield false }
+    yield true
+}
+
+export craft claim_valid(record) {
+    when kind(record) != "map" { yield false }
+    when not ("schema" in record) or record.schema != SC_SCHEMA { yield false }
+    when not ("record_type" in record) or record.record_type != "claim" { yield false }
+    when not ("id" in record) or not _sc_text(record.id, 160) { yield false }
+    when not ("statement" in record) or not _sc_text(record.statement, 4096) { yield false }
+    when not ("claim_kind" in record) or not contains([
+        "definition", "physical", "chemical", "biological", "neural",
+        "computational", "engineering", "clinical", "ethical",
+        "philosophical", "application_model"
+    ], record.claim_kind) { yield false }
+    when not ("epistemic_status" in record) or
+        not contains(SC_EPISTEMIC_STATUSES, record.epistemic_status) { yield false }
+    when not ("scope" in record) or not _sc_text(record.scope, 2048) { yield false }
+    when not ("assumptions" in record) or not kind(record.assumptions) == "list" { yield false }
+    when not ("limitations" in record) or not _sc_list(record.limitations, 128, 1) { yield false }
+    when not ("evidence_refs" in record) or kind(record.evidence_refs) != "list" { yield false }
+    yield true
+}
+
+export craft protocol_valid(record) {
+    when kind(record) != "map" { yield false }
+    when not ("schema" in record) or record.schema != SC_SCHEMA { yield false }
+    when not ("record_type" in record) or record.record_type != "protocol" { yield false }
+    when not ("id" in record) or not _sc_text(record.id, 160) { yield false }
+    when not ("version" in record) or not _sc_text(record.version, 32) { yield false }
+    when not ("objective" in record) or not _sc_text(record.objective, 2048) { yield false }
+    when not ("design_type" in record) or not contains([
+        "in_vitro", "ex_vivo", "in_vivo", "observational",
+        "materials_test", "engineering_qualification", "computational",
+        "simulation", "archival_validation"
+    ], record.design_type) { yield false }
+    when not ("hypothesis_ids" in record) or not _sc_list(record.hypothesis_ids, 64, 1) { yield false }
+    when not ("methods" in record) or not _sc_list(record.methods, 128, 1) { yield false }
+    when not ("endpoints" in record) or not _sc_list(record.endpoints, 128, 1) { yield false }
+    when not ("sample_plan" in record) or kind(record.sample_plan) != "map" { yield false }
+    when not ("analysis_plan" in record) or kind(record.analysis_plan) != "map" { yield false }
+    when not ("data_plan" in record) or kind(record.data_plan) != "map" { yield false }
+    when not ("risk_assessment" in record) or not _sc_list(record.risk_assessment, 128, 1) { yield false }
+    when not ("ethics" in record) or kind(record.ethics) != "map" { yield false }
+    when not ("subject_category" in record.ethics) or not contains([
+        "none", "human", "animal", "human_derived_material", "environmental", "digital_identity"
+    ], record.ethics.subject_category) { yield false }
+    when contains(["human", "animal", "human_derived_material", "digital_identity"], record.ethics.subject_category) and
+        not contains(["approved", "exempt"], record.ethics.review_decision) { yield false }
+    when contains(["human", "animal", "human_derived_material", "digital_identity"], record.ethics.subject_category) and
+        not contains(["documented", "not_applicable_with_reason"], record.ethics.consent_status) { yield false }
+    yield true
+}
+
+export craft digital_representation_valid(record) {
+    when kind(record) != "map" { yield false }
+    when not ("schema" in record) or record.schema != SC_SCHEMA { yield false }
+    when not ("record_type" in record) or record.record_type != "digital_representation" { yield false }
+    when not ("id" in record) or not _sc_text(record.id, 160) { yield false }
+    when not ("representation_kind" in record) or not contains([
+        "biographical_archive", "behavioral_model", "cognitive_model",
+        "neural_emulation_candidate", "media_legacy_archive"
+    ], record.representation_kind) { yield false }
+    when not ("source_subject_ref" in record) or not _sc_text(record.source_subject_ref, 160) { yield false }
+    when not ("data_lineage" in record) or not _sc_list(record.data_lineage, 256, 1) { yield false }
+    when not ("coverage_boundary" in record) or not _sc_text(record.coverage_boundary, 2048) { yield false }
+    when not ("evaluation_plan" in record) or not _sc_list(record.evaluation_plan, 128, 1) { yield false }
+    when not ("subjective_continuity_status" in record) or
+        not contains(["not_claimed", "not_assessed", "unresolved"], record.subjective_continuity_status) {
+        yield false
+    }
+    when not ("consent_status" in record) or
+        not contains(["documented", "withdrawn", "not_obtained", "not_applicable_with_reason"], record.consent_status) {
+        yield false
+    }
+    when not ("limitations" in record) or not _sc_list(record.limitations, 128, 1) { yield false }
+    yield true
+}
