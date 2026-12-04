@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = join(root, "dist");
 const version = JSON.parse(readFileSync(join(root, "version.json"), "utf8"));
-const required = ["index.html", "styles.css", "app.js", "policy.js", "policy.rpr", "policy-vectors.v1.json", "sw.js", "manifest.webmanifest", "assets/memento-mark.svg"];
+const required = ["index.html", "styles.css", "styles-part-2.css", "styles-part-3.css", "styles-part-4.css", "app.js", "policy.js", "policy.rpr", "policy-vectors.v1.json", "sw.js", "manifest.webmanifest", "assets/memento-mark.svg"];
 const supporting = ["README.md", "VERIFICATION.md", "BUILDINFO.md", "application.contract.json", "version.json"];
 
 for (const path of [...required, ...supporting]) {
