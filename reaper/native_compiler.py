@@ -555,7 +555,11 @@ rpr_cleanup:
             tick = "if (!rpr_tick()) return 0;" if self._inside_function else "if (!rpr_tick()) return EXIT_FAILURE;"
             output.append(self._line(tick))
             output.extend(prelude)
-            output.append(self._line(f"if (({condition}) != 0) {{"))
+            condition_temp = self._name("condition")
+            condition_c_type = _C_TYPES.get(condition_type, self._c_type(condition_type))
+            output.append(self._line(f"{condition_c_type} {condition_temp} = ({condition});"))
+            self._emit_failure_guard(output)
+            output.append(self._line(f"if (({condition_temp}) != 0) {{"))
             self._indent += 1
             self._compile_block(children[1], scope, output)
             self._indent -= 1
@@ -579,8 +583,12 @@ rpr_cleanup:
             self._require_condition(children[0], condition_type)
             output.append(self._line("for (;;) {"))
             self._indent += 1
+            output.append(self._line("if (rpr_failed) break;"))
             output.extend(prelude)
-            output.append(self._line(f"if (rpr_failed || (({condition}) == 0)) break;"))
+            condition_temp = self._name("loop_condition")
+            condition_c_type = _C_TYPES.get(condition_type, self._c_type(condition_type))
+            output.append(self._line(f"{condition_c_type} {condition_temp} = ({condition});"))
+            output.append(self._line(f"if (rpr_failed || (({condition_temp}) == 0)) break;"))
             output.append(self._line("if (!rpr_tick()) break;"))
             self._compile_block(children[1], scope, output)
             self._indent -= 1
