@@ -1600,6 +1600,7 @@ class Interpreter:
         register("database_sql_text", sqlite_database.SqlValue.text, 1, 1)
         register("database_sql_blob", sqlite_database.SqlValue.blob, 1, 1)
         register("database_sql_value", sqlite_database.SqlValue.coerce, 1, 1)
+        register("database_sql_kind", lambda value: value.type_name() if isinstance(value, sqlite_database.SqlValue) else result_profile.err("DB-DECODE", "sql_kind expects a SqlValue"), 1, 1)
         register("database_row_get", database_row_get, 2, 2)
         register("database_row_get_by_name", database_row_get_by_name, 2, 2)
         register("database_row_get_text", database_row_get_text, 2, 2)
