@@ -63,10 +63,11 @@ _TOOL_CATALOG = (
     ("obsidian", "text", ("obsidian",), "knowledge-base"),
     ("logseq", "text", ("logseq",), "knowledge-base"),
     ("code", "text", ("code", "code-insiders"), "editor"),
-    ("ollama", "neural-text", ("ollama",), "local-llm-runtime"),
-    ("llama-cli", "neural-text", ("llama-cli", "main"), "local-llm-runtime"),
-    ("llama-server", "neural-text", ("llama-server",), "local-llm-runtime"),
-    ("comfyui", "neural-image", ("comfy", "comfyui"), "local-image-workflow"),
+    ("ollama", "neural-text,neural-code", ("ollama",), "local-llm-runtime"),
+    ("llama-cli", "neural-text,neural-code", ("llama-cli", "main"), "local-llm-runtime"),
+    ("llama-server", "neural-text,neural-code", ("llama-server",), "local-llm-runtime"),
+    ("comfyui", "neural-image,neural-video,neural-multimodal", ("comfy", "comfyui"), "local-workflow-runtime"),
+    ("piper", "neural-audio", ("piper",), "local-speech-synthesis-runtime"),
 )
 
 _FONT_DEFAULTS = (
@@ -81,8 +82,12 @@ _ROUTE_KEYWORDS = {
     "audio": ("audio", "sound", "music", "wav", "sfx", "звук", "музык", "аудио"),
     "video": ("video", "animation", "movie", "ffmpeg", "capture", "видео", "анимац", "запис"),
     "text": ("text", "document", "markdown", "csv", "copy", "текст", "документ", "таблиц"),
-    "neural-text": ("llm", "language model", "text model", "нейросет", "языковая модель"),
-    "neural-image": ("image model", "diffusion", "stable diffusion", "comfy", "генерация изображ"),
+    "neural-text": ("llm", "language model", "text model", "нейросет", "языковая модель", "text generation", "генерация текста нейросетью"),
+    "neural-image": ("image model", "diffusion", "stable diffusion", "comfy", "генерация изображ", "text to image", "нейрогенерация изображений"),
+    "neural-audio": ("audio model", "text to speech", "speech synthesis", "генерация аудио", "синтез речи", "нейрогенерация звука"),
+    "neural-video": ("video model", "text to video", "image to video", "generate a video", "генерация видео", "нейровидео"),
+    "neural-code": ("code model", "generate code", "coding assistant", "генерация кода", "нейрокод", "код через ии"),
+    "neural-multimodal": ("multimodal", "multi-modal", "cross-modal", "мультимодаль", "межмодальная генерация"),
 }
 
 
@@ -126,7 +131,7 @@ def _catalog() -> dict[str, Any]:
             {"id": "video", "outputs": ["FFmpeg argv recipe", "render settings; no process launch"]},
             {"id": "text", "outputs": ["Markdown", "CSV", "local deterministic sample records", "dictionary substitutions"]},
             {"id": "toolchain", "outputs": ["read-only inventory of local creative and AI tools"]},
-            {"id": "neural", "outputs": ["local model runtime discovery and explicit invocation plan"]},
+            {"id": "neural", "outputs": ["read-only local provider discovery and explicit modality-specific invocation plan"]},
             {"id": "route", "outputs": ["keyword-based task and installed-tool routing"]},
         ],
         "limits": {
@@ -623,6 +628,10 @@ def _route_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[st
         "text": "text",
         "neural-text": "neural",
         "neural-image": "neural",
+        "neural-audio": "neural",
+        "neural-video": "neural",
+        "neural-code": "neural",
+        "neural-multimodal": "neural",
     }
     return {
         "kind": "route",
@@ -638,45 +647,97 @@ def _route_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[st
 
 
 def _neural_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[str, Any]:
+    """Resolve a neural generation request to a read-only local provider plan."""
     capability = payload.get("capability", "text")
-    if not isinstance(capability, str) or capability not in {"text", "image"}:
-        raise ApplicationInputError("'capability' must be text or image")
+    modalities = {"text", "image", "audio", "video", "code", "multimodal"}
+    if not isinstance(capability, str) or capability not in modalities:
+        raise ApplicationInputError(
+            "'capability' must be text, image, audio, video, code or multimodal"
+        )
     model = require_text(payload.get("model"), "model")
     prompt = require_text(payload.get("prompt"), "prompt", allow_empty=True)
-    wanted = "neural-text" if capability == "text" else "neural-image"
-    candidates = [item for item in tools if wanted in item["categories"]]
-    available = [item for item in candidates if item["available"]]
-    if not available:
-        return {
-            "kind": "local-neural-route",
-            "capability": capability,
-            "model": model,
-            "available": False,
-            "fallback": "built-in deterministic generators",
-            "executed": False,
-            "network_used": False,
-            "note": "Install a local runtime and place model weights on disk; this application does not download models or call hosted APIs.",
-        }
-    selected = available[0]
-    argv = None
-    if selected["id"] == "ollama":
-        argv = [selected["path"], "run", model, prompt]
-    elif selected["id"] == "llama-cli":
-        model_path = require_text(payload.get("model_path"), "model_path")
+    if len(prompt.encode("utf-8")) > MAX_TEXT_BYTES:
+        raise ApplicationInputError("'prompt' exceeds the 2 MiB text limit")
+    model_path = payload.get("model_path")
+    if model_path is not None:
+        model_path = require_text(model_path, "model_path")
         if "://" in model_path:
             raise ApplicationInputError("model_path must be a local file path, not a URL")
-        argv = [selected["path"], "-m", model_path, "-p", prompt]
-    return {
+
+    wanted = "neural-" + capability
+    priority = {
+        "text": ("ollama", "llama-server", "llama-cli"),
+        "code": ("ollama", "llama-server", "llama-cli"),
+        "image": ("comfyui",),
+        "audio": ("piper",),
+        "video": ("comfyui",),
+        "multimodal": ("comfyui", "ollama", "llama-server"),
+    }[capability]
+    candidates = [item for item in tools if wanted in item["categories"]]
+    available_by_id = {item["id"]: item for item in candidates if item["available"]}
+    selected = next((available_by_id[item] for item in priority if item in available_by_id), None)
+
+    base = {
         "kind": "local-neural-route",
+        "schema": "reaper.content-foundry.neural-plan.v2",
+        "framework": "jora.framework.odin-odin.v1",
+        "orchestrator": "jora.framework.estromo.v1",
+        "policy_gate": "jora.framework.pzero.v1",
         "capability": capability,
         "model": model,
-        "backend": selected["id"],
-        "executable": selected["path"],
-        "argv": argv,
+        "prompt_bytes": len(prompt.encode("utf-8")),
+        "model_artifact_verified": False,
+        "provider_adapter_status": "discovery_only",
         "executed": False,
         "network_used": False,
+        "hosted_provider_calls": 0,
         "requires_user_approval": True,
-        "note": "Local runtime discovery only. The argv plan is not executed; confirm that model weights are already installed and the requested model is local.",
+    }
+    if selected is None:
+        return {
+            **base,
+            "available": False,
+            "provider_candidates": [item["id"] for item in candidates],
+            "fallback": "built-in deterministic generators where a matching deterministic task exists",
+            "note": (
+                "No matching local provider executable was discovered. Install and explicitly configure a local "
+                "runtime and local model artifacts; this discovery path never downloads models or calls hosted APIs."
+            ),
+        }
+
+    argv = None
+    adapter_note = "Provider discovery only; model files, workflow graphs and modality support are not verified."
+    if selected["id"] == "ollama" and capability in {"text", "code"}:
+        argv = [selected["path"], "run", model, prompt]
+        adapter_note = "Ollama argv preview only; it is not executed and model availability is not verified."
+    elif selected["id"] == "llama-cli" and capability in {"text", "code"}:
+        if model_path is not None:
+            argv = [selected["path"], "-m", model_path, "-p", prompt]
+        else:
+            adapter_note = "llama.cpp discovered; supply a local model_path before an invocation preview can be built."
+    elif selected["id"] == "piper":
+        adapter_note = (
+            "Piper can synthesize speech, not arbitrary music/audio. Its model-specific invocation remains adapter-gated."
+        )
+    elif selected["id"] == "comfyui":
+        adapter_note = (
+            "ComfyUI workflow runtime discovered. A validated local workflow, checkpoint and node inventory are "
+            "required before an invocation plan can be promoted."
+        )
+
+    return {
+        **base,
+        "available": True,
+        "backend": selected["id"],
+        "backend_role": selected["role"],
+        "executable": selected["path"],
+        "argv": argv,
+        "provider_candidates": [item["id"] for item in candidates],
+        "adapter_note": adapter_note,
+        "note": (
+            "The returned plan is non-executable metadata. Jora does not launch external processes, "
+            "open sockets, download weights, grant permissions or publish artifacts."
+        ),
     }
 
 

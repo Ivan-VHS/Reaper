@@ -1,6 +1,7 @@
-# Reaper standard-library facade for the ten-framework suite.
+# Reaper standard-library facade for the canonical six-framework Jora suite.
 import "../frameworks/family.rpr" as suite
 
+export make FRAMEWORK_FACADE_SCHEMA := "reaper.framework-family.v2"
 export make framework_names := suite["framework_names"]
 
 export craft framework_count() {
@@ -11,10 +12,18 @@ export craft framework_name(index) {
     yield suite["framework_name"](index)
 }
 
-export craft get_framework(name) {
-    yield suite["framework_get"](name)
+export craft get_framework(name_or_id) {
+    yield suite["framework_get"](name_or_id)
 }
 
-export craft framework_available(name) {
-    yield suite["framework_get"](name) != nothing
+export craft framework_available(name_or_id) {
+    yield suite["framework_available"](name_or_id)
+}
+
+export craft framework_catalog() {
+    yield suite["framework_catalog"]()
+}
+
+export craft framework_validate() {
+    yield suite["framework_validate"]()
 }

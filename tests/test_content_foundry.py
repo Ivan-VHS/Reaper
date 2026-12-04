@@ -106,6 +106,34 @@ class ContentFoundryTests(unittest.TestCase):
         self.assertEqual(route["category"], "neural-image")
         self.assertEqual(route["preferred_builtin"], "neural")
 
+    def test_neural_task_routes_all_six_generation_modalities_without_execution(self):
+        for capability in ("text", "image", "audio", "video", "code", "multimodal"):
+            with self.subTest(capability=capability):
+                result = self.run_task(
+                    "neural", capability=capability, model="local-model", prompt="Create a bounded sample"
+                )
+                self.assertEqual(result["framework"], "jora.framework.odin-odin.v1")
+                self.assertEqual(result["policy_gate"], "jora.framework.pzero.v1")
+                self.assertEqual(result["orchestrator"], "jora.framework.estromo.v1")
+                self.assertFalse(result["executed"])
+                self.assertFalse(result["network_used"])
+                self.assertFalse(result["model_artifact_verified"])
+                self.assertEqual(result["provider_adapter_status"], "discovery_only")
+
+    def test_neural_capability_rejects_unknown_modalities_and_remote_model_paths(self):
+        with self.assertRaisesRegex(ApplicationInputError, "capability"):
+            self.run_task("neural", capability="telepathy", model="x", prompt="x")
+        with self.assertRaisesRegex(ApplicationInputError, "not a URL"):
+            self.run_task(
+                "neural", capability="code", model="x", prompt="x",
+                model_path="https://example.invalid/model.gguf",
+            )
+
+    def test_route_recognizes_neural_video_generation(self):
+        route = self.run_task("route", intent="generate a video with a local video model")
+        self.assertEqual(route["category"], "neural-video")
+        self.assertEqual(route["preferred_builtin"], "neural")
+
     def test_neural_task_only_discovers_and_prepares_local_route(self):
         result = self.run_task("neural", capability="text", model="local-model", prompt="Draft a project summary")
         self.assertFalse(result["executed"])

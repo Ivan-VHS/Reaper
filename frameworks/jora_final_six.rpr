@@ -1,0 +1,59 @@
+# Canonical public Jora framework families.
+# Lower-level Reaper modules remain implementation units, not extra public families.
+
+export make FINAL_FRAMEWORK_SCHEMA := "reaper.jora.framework-registry.v1"
+export make FINAL_FRAMEWORK_VERSION := 1
+export make FINAL_FRAMEWORK_COUNT := 6
+
+export craft final_framework_catalog() {
+    yield [
+        ["jora.framework.kapsul.v1", "kapsul", "Kapsul", "application-foundation", "Application composition, component contracts, dependency closure and reproducible packaging.", "canonical", [], "docs/JORA_FINAL_FRAMEWORKS_V1.md"],
+        ["jora.framework.estromo.v1", "estromo", "ESTROMO", "workflow-orchestration", "Workflow graphs, job scheduling, event routing and bounded orchestration.", "canonical", ["jora.framework.kapsul.v1"], "docs/JORA_FINAL_FRAMEWORKS_V1.md"],
+        ["jora.framework.pzero.v1", "pzero", "PZERO", "security-trust", "Default-deny security, capability grants, provenance, validation and fault containment.", "canonical", ["jora.framework.kapsul.v1"], "docs/JORA_FINAL_FRAMEWORKS_V1.md"],
+        ["jora.framework.odin-odin.v1", "odin-odin", "Odin-Odin", "neural-intelligence", "Neural model contracts, provider routing, prompt policy, inference and multimodal jobs.", "canonical", ["jora.framework.kapsul.v1", "jora.framework.estromo.v1", "jora.framework.pzero.v1"], "docs/JORA_FINAL_FRAMEWORKS_V1.md"],
+        ["jora.framework.hwgx.v1", "hwgx", "HWGX", "hardware-media", "Native, hardware, accelerator and media-provider boundaries with explicit permissions.", "canonical", ["jora.framework.kapsul.v1", "jora.framework.pzero.v1"], "docs/JORA_FINAL_FRAMEWORKS_V1.md"],
+        ["jora.framework.zozo.v1", "zozo", "Zozo", "application-experience", "Application surfaces, interaction contracts, navigation, diagnostics and accessibility.", "canonical", ["jora.framework.kapsul.v1", "jora.framework.estromo.v1", "jora.framework.pzero.v1"], "docs/JORA_FINAL_FRAMEWORKS_V1.md"]
+    ]
+}
+
+export craft final_framework_find(identifier) {
+    vary found := nothing
+    each row in final_framework_catalog() {
+        when row[0] == identifier or row[1] == identifier or row[2] == identifier {
+            change found := row
+        }
+    }
+    yield found
+}
+
+export craft final_framework_validate() {
+    make rows := final_framework_catalog()
+    vary ids := []
+    vary slugs := []
+    vary valid := size(rows) == FINAL_FRAMEWORK_COUNT
+    each row in rows {
+        when size(row) != 8 {
+            change valid := false
+        }
+        when size(row) == 8 {
+            change ids := push(ids, row[0])
+            change slugs := push(slugs, row[1])
+            when kind(row[6]) != "list" {
+                change valid := false
+            }
+        }
+    }
+    when size(unique(ids)) != size(ids) or size(unique(slugs)) != size(slugs) {
+        change valid := false
+    }
+    each row in rows {
+        when size(row) == 8 and kind(row[6]) == "list" {
+            each dependency in row[6] {
+                when dependency == row[0] or not contains(ids, dependency) {
+                    change valid := false
+                }
+            }
+        }
+    }
+    yield valid
+}

@@ -15,7 +15,7 @@
         "Frame"
       ],
       "profile_expression": "Soft Frame",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Soft-frame kernel for frame geometry, opacity, hit testing and legal lifecycle transitions.",
       "module_path": "frameworks/rforge/plague_soft_frame.rpr",
       "public_api": [
@@ -33,7 +33,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "outbreak",
@@ -45,7 +48,7 @@
         "Soft"
       ],
       "profile_expression": "Frame Soft",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Frame-first shell composer with bounded slots, duplicate-mount rejection and soft-surface readiness.",
       "module_path": "frameworks/rforge/outbreak_frame_soft.rpr",
       "public_api": [
@@ -63,7 +66,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "pestilence",
@@ -75,7 +81,7 @@
         "Saas"
       ],
       "profile_expression": "Frame Saas",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Tenant-isolated frame binding, tenant ownership checks, quotas and session transitions.",
       "module_path": "frameworks/rforge/pestilence_frame_saas.rpr",
       "public_api": [
@@ -93,7 +99,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "malady",
@@ -105,7 +114,7 @@
         "Frame"
       ],
       "profile_expression": "Saas Frame",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "SaaS-first frame routing with plan feature gates, tenant route validation and frame admission.",
       "module_path": "frameworks/rforge/malady_saas_frame.rpr",
       "public_api": [
@@ -123,7 +132,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "epidemic",
@@ -135,7 +147,7 @@
         "native"
       ],
       "profile_expression": "Framework native",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Native systems contract layer for scalar widths, DABI64/C17 ABI declarations, alignment and memory regions.",
       "module_path": "frameworks/rforge/epidemic_framework_native.rpr",
       "public_api": [
@@ -153,7 +165,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "miasma",
@@ -165,7 +180,7 @@
         "Framework"
       ],
       "profile_expression": "native Framework",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Native-host framework kernel for ABI compatibility, module lifecycle, memory admission and extension grants.",
       "module_path": "frameworks/rforge/miasma_native_framework.rpr",
       "public_api": [
@@ -183,7 +198,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "pandemic",
@@ -195,7 +213,7 @@
         "Summary"
       ],
       "profile_expression": "Program Summary",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Program-first execution accounting with bounded counters, completion rate, remaining work and outcome.",
       "module_path": "frameworks/rforge/pandemic_program_summary.rpr",
       "public_api": [
@@ -213,7 +231,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.estromo.v1"
     },
     {
       "id": "fever",
@@ -225,7 +246,7 @@
         "Program"
       ],
       "profile_expression": "Summary Program",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Summary-first diagnostics aggregation with severity classification, validated report lines and release gates.",
       "module_path": "frameworks/rforge/fever_summary_program.rpr",
       "public_api": [
@@ -243,7 +264,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.estromo.v1"
     },
     {
       "id": "scourge",
@@ -255,7 +279,7 @@
         "Control"
       ],
       "profile_expression": "System Control",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "System-first control state machine with authorization and guard requirements for privileged transitions.",
       "module_path": "frameworks/rforge/scourge_system_control.rpr",
       "public_api": [
@@ -272,7 +296,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.estromo.v1"
     },
     {
       "id": "bane",
@@ -284,7 +311,7 @@
         "System"
       ],
       "profile_expression": "Control System",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Control-first rule evaluation, safe action plans, enforcement levels and verified transitions.",
       "module_path": "frameworks/rforge/bane_control_system.rpr",
       "public_api": [
@@ -302,7 +329,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.estromo.v1"
     },
     {
       "id": "blight",
@@ -314,7 +344,7 @@
         "Justice"
       ],
       "profile_expression": "Tunnel Justice",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Tunnel-first route admission with endpoint validation, clearance comparison, reason checks and bounded leases.",
       "module_path": "frameworks/rforge/blight_tunnel_justice.rpr",
       "public_api": [
@@ -332,7 +362,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.pzero.v1"
     },
     {
       "id": "curse",
@@ -344,7 +377,7 @@
         "Tunnel"
       ],
       "profile_expression": "Justice Tunnel",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Justice-first evidence disposition, appeal handling, signed release and auditable case records.",
       "module_path": "frameworks/rforge/curse_justice_tunnel.rpr",
       "public_api": [
@@ -362,7 +395,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.pzero.v1"
     },
     {
       "id": "calamity",
@@ -374,7 +410,7 @@
         "Realisation"
       ],
       "profile_expression": "native Realisation",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Native-realisation pipeline with explicit source, parse, type, IR, lowering and link stages.",
       "module_path": "frameworks/rforge/calamity_native_realisation.rpr",
       "public_api": [
@@ -392,7 +428,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "menace",
@@ -404,7 +443,7 @@
         "native"
       ],
       "profile_expression": "Realisation native",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Realisation-first native transaction planning, commit authorization, bounded transient retries and stage ordering.",
       "module_path": "frameworks/rforge/menace_realisation_native.rpr",
       "public_api": [
@@ -422,7 +461,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "affliction",
@@ -434,7 +476,7 @@
         "Unreal"
       ],
       "profile_expression": "UI Unreal",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "UI-first Unreal bridge contracts for widget geometry, focused event routing and viewport bounds.",
       "module_path": "frameworks/rforge/affliction_ui_unreal.rpr",
       "public_api": [
@@ -452,7 +494,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.zozo.v1"
     },
     {
       "id": "cataclysm",
@@ -464,7 +509,7 @@
         "UI"
       ],
       "profile_expression": "Unreal UI",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Unreal-first UI host compatibility, widget lifecycle, bounded batches and frame commit gates.",
       "module_path": "frameworks/rforge/cataclysm_unreal_ui.rpr",
       "public_api": [
@@ -482,7 +527,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.zozo.v1"
     },
     {
       "id": "infestation",
@@ -494,7 +542,7 @@
         "Cosmos"
       ],
       "profile_expression": "Concrete Cosmos",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Concrete-entity-first scene graph with parent identity, typed relations and bounded nesting depth.",
       "module_path": "frameworks/rforge/infestation_concrete_cosmos.rpr",
       "public_api": [
@@ -512,7 +560,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "devastation",
@@ -524,7 +575,7 @@
         "Concrete"
       ],
       "profile_expression": "Cosmos Concrete",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Cosmos-first spatial cell indexing, concrete bounds checks and bounded entity materialization.",
       "module_path": "frameworks/rforge/devastation_cosmos_concrete.rpr",
       "public_api": [
@@ -542,7 +593,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "contagion",
@@ -554,7 +608,7 @@
         "Space"
       ],
       "profile_expression": "base Space",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Base-space geometry with coordinate limits, squared distance, axis-aligned bounds and translation.",
       "module_path": "frameworks/rforge/contagion_base_space.rpr",
       "public_api": [
@@ -572,7 +626,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "desolation",
@@ -584,7 +641,7 @@
         "base"
       ],
       "profile_expression": "Space base",
-      "product_kind": "framework",
+      "product_kind": "internal_profile_module",
       "responsibility": "Space-first coordinate authority with invertible basis checks and local/world transformations.",
       "module_path": "frameworks/rforge/desolation_space_base.rpr",
       "public_api": [
@@ -602,7 +659,13 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     }
-  ]
+  ],
+  "classification": "legacy_profile_archive",
+  "public_framework_count": 6,
+  "legacy_profiles_are_public_frameworks": false
 }

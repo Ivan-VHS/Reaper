@@ -4,6 +4,8 @@
 
 Kontexa is an independent application distributed alongside the Reaper toolchain. It is not a Reaper plugin, does not compile `.rpr` files and does not depend on the Reaper language runtime.
 
+Jora can catalogue Kontexa through the optional `kontexa.workspace` integration component. This adds a composition and framework contract only; it does not turn Kontexa into a Reaper plugin or move provider credentials and execution into Jora. Kontexa remains independently packaged and continues to use its user-configured OpenAI-compatible translation provider.
+
 ## Product contract
 
 | Contract | Supported behavior |

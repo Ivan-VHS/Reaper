@@ -137,7 +137,7 @@ verify_examples() {
   "$PYTHON" -m reaper "$ROOT/examples/flow.rpr" > flow.out
   "$PYTHON" -m reaper "$ROOT/examples/typed_registry.rpr" > typed-registry.out
   "$PYTHON" -m reaper "$ROOT/examples/framework_registry.rpr" | tee framework-registry.out
-  grep -qx 'REAPER_FRAMEWORK_REGISTRY_V1:PASS' framework-registry.out
+  grep -qx 'REAPER_FRAMEWORK_REGISTRY_V2:PASS' framework-registry.out
 
   "$PYTHON" -m reaper "$ROOT/examples/neural_systems.rpr" | tee neural-systems.out
   grep -qx 'REAPER_NEURAL_SYSTEMS:PASS' neural-systems.out

@@ -1,5 +1,6 @@
-# End-to-end Reaper source conformance for the framework family and stdlib facade.
+# End-to-end Reaper source conformance for the six public families and retained legacy modules.
 import "family.rpr" as family
+import "legacy_family.v1.rpr" as legacy_family
 import "../stdlib/frameworks.rpr" as framework_stdlib
 import "Lokaliza/src/locale.rpr" as lokaliza
 import "Sealise/src/blueprint.rpr" as sealise
@@ -12,9 +13,17 @@ import "Portable-Bortable/src/target.rpr" as portable_bortable
 import "SWO/src/pipeline.rpr" as swo
 import "ScoHOPE/src/application.rpr" as scohope
 
-assert(family["framework_count"]() == 10, "family registry must expose ten frameworks")
-assert(framework_stdlib["framework_count"]() == 10, "stdlib facade must expose ten frameworks")
-assert(framework_stdlib["framework_available"]("Shinnn"), "stdlib must resolve a framework module")
+assert(family["framework_count"]() == 6, "public family registry must expose exactly six final frameworks")
+assert(framework_stdlib["framework_count"]() == 6, "stdlib facade must expose exactly six final frameworks")
+assert(family["framework_name"](0) == "Kapsul", "Kapsul must be the first canonical family")
+assert(family["framework_name"](5) == "Zozo", "Zozo must be the sixth canonical family")
+assert(family["framework_available"]("Odin-Odin"), "Odin-Odin must be discoverable by name")
+assert(family["framework_available"]("jora.framework.hwgx.v1"), "HWGX must be discoverable by stable ID")
+assert(not framework_stdlib["framework_available"]("Shinnn"), "legacy modules must not appear as public families")
+assert(framework_stdlib["framework_available"]("Zozo"), "stdlib must resolve a final family")
+assert(family["framework_validate"](), "canonical family metadata must be valid")
+assert(legacy_family["framework_count"]() == 10, "legacy ten-module facade must remain available for migration")
+assert(legacy_family["framework_get"]("Shinnn") != nothing, "legacy implementation lookup must remain available")
 
 make locales := [
     lokaliza["locale_record"]("en", "", "ltr"),

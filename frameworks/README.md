@@ -1,6 +1,9 @@
-# Reaper Framework Family
+# Reaper Framework Implementation Modules
 
-Ten independent Reaper-source frameworks with a single family entry point and an application-facing standard-library facade.
+**Public framework policy:** the only public top-level Jora framework families are Kapsul, ESTROMO, PZERO, Odin-Odin, HWGX and Zozo. This directory documents a retained set of lower-level Reaper implementation modules that are grouped beneath those six families; the names below are not additional selectable public frameworks.
+
+The legacy Reaper-source modules remain in place for source compatibility and incremental migration. They continue to provide specialized contracts and helper operations, but public application discovery is governed by `frameworks/jora_final_six.rpr` and `frameworks/jora-final-six.v1.json`.
+
 
 | Framework | Responsibility | Main capabilities |
 |---|---|---|
@@ -17,9 +20,10 @@ Ten independent Reaper-source frameworks with a single family entry point and an
 
 ## Reaper entry points
 
-- `frameworks/family.rpr`: exports all ten framework namespaces.
-- `stdlib/frameworks.rpr`: Reaper-source facade for applications that want to discover and import a framework by name.
-- `frameworks/smoke.rpr`: positive and negative source-level integration checks; CI invokes it with the current reference runtime.
+- `frameworks/family.rpr`: exposes only the six final Jora family descriptors.
+- `frameworks/legacy_family.v1.rpr`: retained ten-module import facade for migration-only compatibility.
+- `stdlib/frameworks.rpr`: public six-family descriptor facade; it does not return executable module handles.
+- `frameworks/smoke.rpr`: checks the six-family public facade and the retained lower-level module behavior; CI invokes it with the current reference runtime.
 - `language/framework-adoption.v1.json`: traceability for all 666 API contracts in the existing registry and the current 22 language feature records.
 
 ## Source budget
@@ -41,4 +45,38 @@ Package provenance metadata is not signature verification. Target/ABI validation
 
 ## Banka domain frameworks
 
-Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
+Fifteen Reaper-native Banka domain profiles remain available as internal subprofiles under [frameworks/banka](banka/README.md). Their legacy IDs are preserved for migration and every profile is assigned to one of the six final families by `framework_registry_legacy_ownership()`; they are not fifteen additional public frameworks.
+
+## Final-family ownership mapping
+
+| Final family | Retained implementation modules |
+|---|---|
+| Kapsul | Sealise, Blebby, Centen, Kaso |
+| ESTROMO | Shinnn, Porteo |
+| PZERO | SWO |
+| Odin-Odin | `stdlib/neural_systems.rpr`, `stdlib/neural_contract.rpr`, Content Foundry neural routing and Kontexa provider integration |
+| HWGX | Portable Bortable |
+| Zozo | Lokaliza, ScoHOPE |
+
+The existing ten-module facade remains a legacy compatibility surface. New application manifests must name only the six canonical IDs, and all new framework dependencies must resolve through the six-family catalogue.
+
+The machine-readable framework manifest is version 2. Its `public_frameworks` list is the sole canonical public family list. The previous ten source trees are preserved for compatibility and implementation reuse; they are explicitly classified as internal modules and are no longer returned by the public family facade.
+
+## Complete implementation ownership
+
+The 60-entry `frameworks/portfolio.v1.json` is an implementation-module portfolio, not a public framework list. Every portfolio item now carries an `owner_framework_id`. This preserves the original language/runtime, DOM, framework and C17 operation-module identities while putting them under the six stable family IDs.
+
+| Final family | Internal modules and ownership examples |
+|---|---|
+| **Kapsul** | Sealise, Blebby, Centen, Kaso; GalHero, Stacked Options, PerenosiMOST, MOST, Lejjy, Cellene; Uu, poooVERTY, Establish; CodexNo, Allocate Purpose, Collillioi, ALLLLL, Kloz, CO; Reaper language front-end, packaging, module/build and bootstrap subsystems |
+| **ESTROMO** | Shinnn, Porteo; Call-and-Back, Shashio, Showel Fleppery CODE, LejjyFish; JLOM, JennyFlash, Jenny Flashing Boy; Aspdoi, CheeNow, Hub2, RippleCripple; workflow, VM lifecycle, state/event and scheduling subsystems |
+| **PZERO** | SWO; Jellymeat, Holmosaptimu, Sentan, Somo; Correpse, Zabor, SupremeBoy, CrippleBO, Secator, PollATIA; Nonconcrete; governance, policy, provenance, validation and release-evidence profiles |
+| **Odin-Odin** | `stdlib/neural_systems.rpr`, `stdlib/neural_contract.rpr`, Content Foundry neural modality routing, Kontexa provider integration and Banka NeuroC |
+| **HWGX** | Portable Bortable, Oplos; Joint Baby, ASJIOP; hardware/ABI, native compiler backend and embedded-runtime subsystems; Krios-ASM, Volt-C and Structura |
+| **Zozo** | Lokaliza, ScoHOPE; Blau, Vorke, Kolir; Vjinz, HumbleBumble; Civis, CivicText, NutriScript, ReWrite and Lingua; Studio, interface, accessibility and diagnostics surfaces |
+
+The 39-record legacy foundation/governance/Banka source catalogue is also explicitly mapped: foundations are assigned to Kapsul/HWGX, governance records to PZERO/ESTROMO/Zozo/Kapsul by role, and Banka profiles to the owning hardware, orchestration, privacy, neural, language or application-experience family. The mapping is executable registry metadata, not an informal documentation-only convention.
+
+RForge's former 20 experimental profiles are retained in `frameworks/rforge/legacy_all.v1.rpr` with a 20-entry ownership table. The current `frameworks/rforge/all.rpr` imports the final six-family catalog and exposes only six IDs. The 20 former C17 namespace names similarly resolve to their owner through compatibility aliases, while the C17 registry enumerates only six canonical descriptors.
+
+Across all surfaces, old modules remain reusable implementation units; no legacy module/profile increases the public framework count.

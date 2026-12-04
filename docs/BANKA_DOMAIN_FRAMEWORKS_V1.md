@@ -1,5 +1,8 @@
 # Banka domain frameworks v1
 
+> **Current taxonomy:** these fifteen domain profiles are retained as internal subprofiles under the six final Jora families; they are not fifteen independent public frameworks. Their migration ownership is defined by `framework_registry_legacy_ownership()` in `frameworks/catalog.rpr`.
+
+
 **Canonical language:** Reaper `.rpr`  
 **Profiles:** 15  
 **Maturity:** reference-runtime modules; separate parsers, native AOT and host dispatch are not claimed  

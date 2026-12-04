@@ -1,63 +1,37 @@
-# RForge — aggregate import surface for the twenty framework modules.
-# Import this module when a consumer needs the complete framework inventory.
+# RForge public adapter — canonical six final framework families.
+# The former twenty experimental RForge profiles are retained in legacy_all.v1.rpr.
 
-import "plague_soft_frame.rpr" as plague
-import "outbreak_frame_soft.rpr" as outbreak
-import "pestilence_frame_saas.rpr" as pestilence
-import "malady_saas_frame.rpr" as malady
-import "epidemic_framework_native.rpr" as epidemic
-import "miasma_native_framework.rpr" as miasma
-import "pandemic_program_summary.rpr" as pandemic
-import "fever_summary_program.rpr" as fever
-import "scourge_system_control.rpr" as scourge
-import "bane_control_system.rpr" as bane
-import "blight_tunnel_justice.rpr" as blight
-import "curse_justice_tunnel.rpr" as curse
-import "calamity_native_realisation.rpr" as calamity
-import "menace_realisation_native.rpr" as menace
-import "affliction_ui_unreal.rpr" as affliction
-import "cataclysm_unreal_ui.rpr" as cataclysm
-import "infestation_concrete_cosmos.rpr" as infestation
-import "devastation_cosmos_concrete.rpr" as devastation
-import "contagion_base_space.rpr" as contagion
-import "desolation_space_base.rpr" as desolation
+import "../jora_final_six.rpr" as final
 
-export make FRAMEWORK_ID := "rforge.framework_collection"
-export make FRAMEWORK_VERSION := "1.0.0"
-export make FRAMEWORK_COUNT := 20
+export make FRAMEWORK_ID := "rforge.jora_six_family_facade"
+export make FRAMEWORK_SCHEMA := "reaper.rforge.framework-facade.v2"
+export make FRAMEWORK_VERSION := "2.0.0"
+export make FRAMEWORK_COUNT := 6
 
 export craft framework_ids() {
     yield [
-        plague["FRAMEWORK_ID"], outbreak["FRAMEWORK_ID"],
-        pestilence["FRAMEWORK_ID"], malady["FRAMEWORK_ID"],
-        epidemic["FRAMEWORK_ID"], miasma["FRAMEWORK_ID"],
-        pandemic["FRAMEWORK_ID"], fever["FRAMEWORK_ID"],
-        scourge["FRAMEWORK_ID"], bane["FRAMEWORK_ID"],
-        blight["FRAMEWORK_ID"], curse["FRAMEWORK_ID"],
-        calamity["FRAMEWORK_ID"], menace["FRAMEWORK_ID"],
-        affliction["FRAMEWORK_ID"], cataclysm["FRAMEWORK_ID"],
-        infestation["FRAMEWORK_ID"], devastation["FRAMEWORK_ID"],
-        contagion["FRAMEWORK_ID"], desolation["FRAMEWORK_ID"]
+        "jora.framework.kapsul.v1",
+        "jora.framework.estromo.v1",
+        "jora.framework.pzero.v1",
+        "jora.framework.odin-odin.v1",
+        "jora.framework.hwgx.v1",
+        "jora.framework.zozo.v1"
     ]
 }
 
 export craft framework_profiles() {
     yield [
-        ["Soft", "Frame"], ["Frame", "Soft"],
-        ["Frame", "Saas"], ["Saas", "Frame"],
-        ["Framework", "native"], ["native", "Framework"],
-        ["Program", "Summary"], ["Summary", "Program"],
-        ["System", "Control"], ["Control", "System"],
-        ["Tunnel", "Justice"], ["Justice", "Tunnel"],
-        ["native", "Realisation"], ["Realisation", "native"],
-        ["UI", "Unreal"], ["Unreal", "UI"],
-        ["Concrete", "Cosmos"], ["Cosmos", "Concrete"],
-        ["base", "Space"], ["Space", "base"]
+        ["Kapsul", "application-composition"],
+        ["ESTROMO", "workflow-orchestration"],
+        ["PZERO", "security-and-trust"],
+        ["Odin-Odin", "neural-model-runtime"],
+        ["HWGX", "hardware-and-media-backends"],
+        ["Zozo", "application-experience"]
     ]
 }
 
 export craft framework_exists(framework_id) {
-    yield contains(framework_ids(), framework_id)
+    yield final["final_framework_find"](framework_id) != nothing
 }
 
 export craft framework_id_at(index) {
@@ -68,36 +42,49 @@ export craft framework_id_at(index) {
     yield nothing
 }
 
-export craft framework_pair_members(pair_number) {
-    when pair_number == 1 {
-        yield ["plague.soft_frame", "outbreak.frame_soft"]
+# Compatibility ownership of old RForge profile pairs. The old profile names
+# remain labels, not independent framework identities or selectable runtimes.
+export craft legacy_profile_ownership() {
+    yield [
+        ["plague.soft_frame", "jora.framework.kapsul.v1"],
+        ["outbreak.frame_soft", "jora.framework.kapsul.v1"],
+        ["pestilence.frame_saas", "jora.framework.kapsul.v1"],
+        ["malady.saas_frame", "jora.framework.kapsul.v1"],
+        ["epidemic.framework_native", "jora.framework.hwgx.v1"],
+        ["miasma.native_framework", "jora.framework.hwgx.v1"],
+        ["pandemic.program_summary", "jora.framework.estromo.v1"],
+        ["fever.summary_program", "jora.framework.estromo.v1"],
+        ["scourge.system_control", "jora.framework.estromo.v1"],
+        ["bane.control_system", "jora.framework.estromo.v1"],
+        ["blight.tunnel_justice", "jora.framework.pzero.v1"],
+        ["curse.justice_tunnel", "jora.framework.pzero.v1"],
+        ["calamity.native_realisation", "jora.framework.hwgx.v1"],
+        ["menace.realisation_native", "jora.framework.hwgx.v1"],
+        ["affliction.ui_unreal", "jora.framework.zozo.v1"],
+        ["cataclysm.unreal_ui", "jora.framework.zozo.v1"],
+        ["infestation.concrete_cosmos", "jora.framework.kapsul.v1"],
+        ["devastation.cosmos_concrete", "jora.framework.kapsul.v1"],
+        ["contagion.base_space", "jora.framework.hwgx.v1"],
+        ["desolation.space_base", "jora.framework.hwgx.v1"]
+    ]
+}
+
+export craft legacy_profile_owner(profile_id) {
+    vary found := nothing
+    each row in legacy_profile_ownership() {
+        when row[0] == profile_id {
+            change found := final["final_framework_find"](row[1])
+        }
     }
-    when pair_number == 2 {
-        yield ["pestilence.frame_saas", "malady.saas_frame"]
-    }
-    when pair_number == 3 {
-        yield ["epidemic.framework_native", "miasma.native_framework"]
-    }
-    when pair_number == 4 {
-        yield ["pandemic.program_summary", "fever.summary_program"]
-    }
-    when pair_number == 5 {
-        yield ["scourge.system_control", "bane.control_system"]
-    }
-    when pair_number == 6 {
-        yield ["blight.tunnel_justice", "curse.justice_tunnel"]
-    }
-    when pair_number == 7 {
-        yield ["calamity.native_realisation", "menace.realisation_native"]
-    }
-    when pair_number == 8 {
-        yield ["affliction.ui_unreal", "cataclysm.unreal_ui"]
-    }
-    when pair_number == 9 {
-        yield ["infestation.concrete_cosmos", "devastation.cosmos_concrete"]
-    }
-    when pair_number == 10 {
-        yield ["contagion.base_space", "desolation.space_base"]
-    }
-    yield []
+    yield found
+}
+
+export craft final_framework_catalog() {
+    yield final["final_framework_catalog"]()
+}
+
+export craft validate_framework_facade() {
+    yield size(framework_ids()) == FRAMEWORK_COUNT and
+        size(legacy_profile_ownership()) == 20 and
+        final["final_framework_validate"]()
 }

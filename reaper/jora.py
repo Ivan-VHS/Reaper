@@ -18,11 +18,25 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
+from .jora_frameworks import (
+    FRAMEWORK_CATALOG_SCHEMA,
+    FRAMEWORK_SET_SCHEMA,
+    list_frameworks,
+    list_legacy_inventories,
+    resolve_frameworks,
+)
+from .jora_neural_apps import (
+    NEURAL_APPLICATIONS_SCHEMA,
+    list_neural_applications,
+    list_neural_backend_modules,
+    resolve_neural_applications,
+)
+
 REQUEST_SCHEMA = "reaper.jora.request.v1"
 APPLICATION_SCHEMA = "reaper.jora.application.v1"
 APPLICATION_NAME_POLICY = "no_platform_brand_in_application_name"
 MAX_REQUEST_BYTES = 1_048_576
-MAX_COMPONENTS = 24
+MAX_COMPONENTS = 32
 MAX_LOCALES = 8
 MAX_OUTPUT_FILES = 64
 MAX_GRAPH_VARIANTS = 6
@@ -283,6 +297,78 @@ _COMPONENTS: dict[str, dict[str, Any]] = {
         "requires": ["knowledge.index", "document.model", "storage.local"],
         "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only",
     },
+    "content.foundry": {
+        "name": "Content Foundry", "domain": "media", "version": "1.0.0",
+        "summary": "Unified creative workspace for deterministic content assets and modality-aware local neural provider discovery.",
+        "provides": ["content.foundry.workspace", "content.asset.generation", "content.neural.routing", "content.tool.discovery"],
+        "consumes": ["image.asset", "audio.asset", "video.asset"],
+        "requires": ["neural.runtime", "media.model", "image.model", "video.model", "storage.local"],
+        "conflicts": [], "preferred_languages": ["python", "rust"], "maturity": "specification_only",
+    },
+    "kontexa.workspace": {
+        "name": "Kontexa", "domain": "language", "version": "1.0.0",
+        "summary": "Context-aware model-assisted translation with terminology control, structural preservation and quality review.",
+        "provides": ["translation.workspace", "translation.model.assistance", "translation.terminology", "translation.quality.review"],
+        "consumes": ["text.document"],
+        "requires": ["neural.runtime", "translation.provider", "document.model", "localization.catalog"],
+        "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only",
+    },
+    "application.forge": {
+        "name": "Application Forge", "domain": "development", "version": "1.0.0",
+        "summary": "Offline requirements and implementation-gap analysis with an optional Content Foundry local neural planning adapter.",
+        "provides": ["application.forge.workspace", "requirements.analysis", "implementation.gap.analysis", "neural.scaffold.plan"],
+        "consumes": ["text.document", "code.workspace"],
+        "requires": ["neural.runtime", "code.model", "document.model", "storage.local"],
+        "conflicts": [], "preferred_languages": ["python", "reaper"], "maturity": "specification_only",
+    },
+    "neural.text.generation": {
+        "name": "Neural Text Generation", "domain": "language", "version": "1.0.0",
+        "summary": "Contract pack for local or explicitly approved text-generation providers and structured text outputs.",
+        "provides": ["neural.text.generation", "neural.prompting", "neural.text.output"],
+        "consumes": ["text.document"],
+        "requires": ["neural.runtime", "document.model"],
+        "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only",
+    },
+    "neural.image.generation": {
+        "name": "Neural Image Generation", "domain": "visual", "version": "1.0.0",
+        "summary": "Contract pack for image-generation models, prompt conditioning and image-artifact provenance.",
+        "provides": ["neural.image.generation", "neural.image.output"],
+        "consumes": [],
+        "requires": ["neural.runtime", "image.model"],
+        "conflicts": [], "preferred_languages": ["python", "rust"], "maturity": "specification_only",
+    },
+    "neural.audio.generation": {
+        "name": "Neural Audio Generation", "domain": "audio", "version": "1.0.0",
+        "summary": "Contract pack for speech/audio generation jobs, model identity and media-output validation.",
+        "provides": ["neural.audio.generation", "neural.audio.output"],
+        "consumes": ["text.document"],
+        "requires": ["neural.runtime", "media.model", "speech.provider"],
+        "conflicts": [], "preferred_languages": ["python", "rust"], "maturity": "specification_only",
+    },
+    "neural.video.generation": {
+        "name": "Neural Video Generation", "domain": "video", "version": "1.0.0",
+        "summary": "Contract pack for video-generation workflows, temporal consistency and bounded render jobs.",
+        "provides": ["neural.video.generation", "neural.video.output"],
+        "consumes": ["image.asset", "audio.asset"],
+        "requires": ["neural.runtime", "video.model", "timeline.model"],
+        "conflicts": [], "preferred_languages": ["rust", "python"], "maturity": "specification_only",
+    },
+    "neural.code.generation": {
+        "name": "Neural Code Generation", "domain": "development", "version": "1.0.0",
+        "summary": "Contract pack for model-assisted code proposals, static analysis and test-gated source changes.",
+        "provides": ["neural.code.generation", "neural.code.proposal"],
+        "consumes": ["code.workspace"],
+        "requires": ["neural.runtime", "code.model"],
+        "conflicts": [], "preferred_languages": ["rust", "python"], "maturity": "specification_only",
+    },
+    "neural.multimodal.generation": {
+        "name": "Neural Multimodal Generation", "domain": "knowledge", "version": "1.0.0",
+        "summary": "Contract pack for coordinated text, image, audio and video model workflows with typed cross-modal artifacts.",
+        "provides": ["neural.multimodal.generation", "neural.multimodal.workflow"],
+        "consumes": ["text.document", "image.asset", "audio.asset", "video.asset"],
+        "requires": ["neural.runtime", "document.model", "image.model", "video.model"],
+        "conflicts": [], "preferred_languages": ["python", "rust"], "maturity": "specification_only",
+    },
 }
 
 _DEPENDENCIES: dict[str, dict[str, Any]] = {
@@ -304,6 +390,13 @@ _DEPENDENCIES: dict[str, dict[str, Any]] = {
     "database.provider": {"version": "1.0.0", "maturity": "provider_required", "requires": ["storage.local"]},
     "archive.provider": {"version": "1.0.0", "maturity": "provider_required", "requires": ["storage.local"]},
     "knowledge.index": {"version": "1.0.0", "maturity": "contract_only", "requires": ["storage.local"]},
+    "neural.runtime": {
+        "version": "1.0.0", "maturity": "provider_required",
+        "requires": ["neural.prompt.policy", "neural.job.queue", "neural.artifact.store"],
+    },
+    "neural.prompt.policy": {"version": "1.0.0", "maturity": "contract_only", "requires": []},
+    "neural.job.queue": {"version": "1.0.0", "maturity": "contract_only", "requires": ["storage.local"]},
+    "neural.artifact.store": {"version": "1.0.0", "maturity": "host_adapter_required", "requires": ["storage.local"]},
 }
 
 _LOCALE_ALIASES = {
@@ -1136,6 +1229,8 @@ def compose_application(request: dict[str, Any]) -> dict[str, Any]:
             "components": component_ids,
         },
         "components": components,
+        "frameworks": resolve_frameworks(component_ids),
+        "neural_applications": resolve_neural_applications(component_ids),
         "dependency_order": dependency_order,
         "dependencies": dependencies,
         "locales": locales,
@@ -1246,9 +1341,11 @@ def build_application(request: dict[str, Any], output: str | Path) -> dict[str, 
     staging = Path(tempfile.mkdtemp(prefix=".jora-build-", dir=parent))
     try:
         component_names = [item["name"] for item in application["components"]]
+        framework_names = " + ".join(item["name"] for item in application["frameworks"])
         main_source = (
             f'emit "Jora application: {application["name"]}"\n'
             f'emit "Composed from: {application["formula"]["expression"]}"\n'
+            f'emit "Framework closure: {framework_names}"\n'
             'emit "Scaffold only: capability packs require implementation."\n'
         )
         _write_text(staging, "src/main.rpr", main_source)
@@ -1282,6 +1379,29 @@ def build_application(request: dict[str, Any], output: str | Path) -> dict[str, 
             "jora.graphs.json",
             json.dumps(application["graphs"], ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         )
+        framework_payload = {
+            "schema": FRAMEWORK_SET_SCHEMA,
+            "catalog_schema": FRAMEWORK_CATALOG_SCHEMA,
+            "available": list_frameworks(),
+            "selected": application["frameworks"],
+            "legacy_compatibility": list_legacy_inventories(),
+        }
+        _write_text(
+            staging,
+            "jora.frameworks.json",
+            json.dumps(framework_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        )
+        neural_apps_payload = {
+            "schema": NEURAL_APPLICATIONS_SCHEMA,
+            "available": list_neural_applications(),
+            "selected": application["neural_applications"],
+            "backend_modules": list_neural_backend_modules(),
+        }
+        _write_text(
+            staging,
+            "jora.neural-apps.json",
+            json.dumps(neural_apps_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        )
         for index, graph in enumerate(application["graphs"]["variants"], start=1):
             diagram_path = f"graphs/variant-{index:02d}.mmd"
             _write_text(staging, diagram_path, _render_mermaid_graph(graph))
@@ -1299,7 +1419,10 @@ def build_application(request: dict[str, Any], output: str | Path) -> dict[str, 
             "selected_graph": application["graphs"]["selected"],
             "selected_graph_score": next(item["metrics"]["objective_score"] for item in application["graphs"]["variants"] if item["id"] == application["graphs"]["selected"]),
             "graph_signatures": [item["signature"] for item in application["graphs"]["variants"]],
-            "generator": "Reaper Jora 2.0",
+            "framework_ids": [item["id"] for item in application["frameworks"]],
+            "framework_versions": {item["id"]: item["version"] for item in application["frameworks"]},
+            "neural_application_ids": [item["id"] for item in application["neural_applications"]],
+            "generator": "Reaper Jora 2.2",
         }
         _write_text(staging, "jora.lock.json", json.dumps(lock, ensure_ascii=False, indent=2) + "\n")
 
@@ -1314,11 +1437,14 @@ def build_application(request: dict[str, Any], output: str | Path) -> dict[str, 
             "- jora.app.json: versioned application manifest.\n"
             "- jora.lock.json: resolved component, dependency, naming and graph versions.\n"
             "- jora.graphs.json: reproducible graph variants, nodes, typed edges and compatibility metrics.\n"
+            "- jora.frameworks.json: canonical six-family registry plus the selected framework closure.\n"
+            "- jora.neural-apps.json: Content Foundry/Kontexa integration records and selected application bindings.\n"
             "- graphs/variant-*.mmd: readable Mermaid diagrams for each graph alternative.\n\n"
             "## Maturity\n\n"
             "This directory is a reproducible scaffold, not an installable application. "
-            "The selected feature packs are specification-only. Storage, translation and "
-            "audio host adapters need separate implementations. No source was executed.\n"
+            "The selected feature packs and final framework families remain contract/specification-only. "
+            "Neural providers, model artifacts, storage, translation and media host adapters need separate "
+            "implementations and explicit grants. No source was executed.\n"
         )
         _write_text(staging, "README.md", readme)
 
@@ -1387,7 +1513,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(arguments)
     try:
         if args.command == "catalog":
-            result: Any = {"schema": "reaper.jora.component-catalog.v1", "components": list_components()}
+            result: Any = {
+                "schema": "reaper.jora.component-catalog.v1",
+                "components": list_components(),
+                "framework_schema": FRAMEWORK_CATALOG_SCHEMA,
+                "frameworks": list_frameworks(),
+                "legacy_framework_inventories": list_legacy_inventories(),
+                "neural_applications_schema": NEURAL_APPLICATIONS_SCHEMA,
+                "neural_applications": list_neural_applications(),
+                "neural_backend_modules": list_neural_backend_modules(),
+            }
         else:
             request = _read_request(args.request)
             result = compose_application(request) if args.command == "compose" else build_application(request, args.output)
