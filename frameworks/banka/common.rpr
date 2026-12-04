@@ -6,7 +6,7 @@ export craft text_nonempty(value) {
  when kind(value) != "text" {
   yield false
  }
- yield size(value) > 0
+ yield size(trim(value)) > 0
 }
 export craft record_shape(value, expected_size) { yield kind(value) == "list" and size(value) == expected_size }
 # Request: request ID, pseudonymous subject/asset reference, purpose, authority/consent reference, evidence references, mode.
@@ -22,8 +22,8 @@ export craft validate_request(request) {
 }
 export craft effect_allowed(effect, allowlist) {
  when not text_nonempty(effect) or kind(allowlist) != "list" { yield [false, "BANKA_ERR_EFFECT_DESCRIPTOR"] }
- when contains(BANKA_BLOCKED_EFFECTS, effect) { yield [false, "BANKA_EFFECT_HARD_DENY"] }
- when contains(allowlist, effect) { yield [true, "BANKA_EFFECT_ALLOWLISTED_FOR_PLAN_ONLY"] }
+ when contains(BANKA_BLOCKED_EFFECTS, trim(effect)) { yield [false, "BANKA_EFFECT_HARD_DENY"] }
+ when contains(allowlist, trim(effect)) { yield [true, "BANKA_EFFECT_ALLOWLISTED_FOR_PLAN_ONLY"] }
  yield [false, "BANKA_EFFECT_NOT_ALLOWLISTED"]
 }
 export craft make_review_plan(module_id, request, domain_record, effect_class) {
