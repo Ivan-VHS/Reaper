@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+
 
 from .errors import LexError
 from .source import SourceSpan
+from .source_profile import (
+    localize_lex_message,
+    prepare_source,
+    span_from_offsets,
+)
+from .glyphs import ALPHABET as GLYPH_ALPHABET, match_glyph
 from .token_catalog import token_is_reserved
 from .syntax_profiles import REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES, resolve_syntax_profile
 
@@ -57,6 +64,16 @@ class Token:
     line: int
     column: int
     span: SourceSpan | None = field(default=None, compare=False)
+    syntax_mode: str = "classic"
+    locale: str = "en"
+
+    @property
+    def start(self) -> int | None:
+        return None if self.span is None else self.span.start
+
+    @property
+    def end(self) -> int | None:
+        return None if self.span is None else self.span.end
 
 
 class Lexer:
@@ -64,9 +81,12 @@ class Lexer:
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
     _ONE_CHAR = set("+-*/%<>(){}[],;")
+    _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
-        self.source = source
+        self.original_source = source
+        self.prepared = prepare_source(source, filename)
+        self.source = self.prepared.text
         self.filename = filename
         self.profile = resolve_syntax_profile(syntax, filename)
         self.index = 0
@@ -282,6 +302,20 @@ class Lexer:
             self._span(start, byte_start, start_line, start_column),
         ))
 
+    def _glyph_operator(self) -> None:
+        glyph = match_glyph(self.source, self.index)
+        if glyph is None:
+            self._operator_or_punctuation()
+            return
+        start_line, start_column = self.line, self.column
+        start, byte_start = self.index, self.byte_index
+        for _ in glyph:
+            self._advance()
+        self._append_token(Token(
+            "GLYPH", glyph, start_line, start_column,
+            self._span(start, byte_start, start_line, start_column),
+        ))
+
     def _operator_or_punctuation(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
@@ -310,9 +344,10 @@ class Lexer:
             self._advance()
             kind = "PIPE" if is_line_step else "::"
             value = pair if is_line_step else "::"
-            self._append_token(
-                Token(kind, value, start_line, start_column, start, self.index)
-            )
+            self._append_token(Token(
+                kind, value, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
             return
 
         if pair in self._TWO_CHAR:
