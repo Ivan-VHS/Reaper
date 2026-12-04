@@ -404,7 +404,7 @@ class StudioBackendExecutionTests(unittest.TestCase):
     def test_restricted_execution_cannot_call_filesystem_builtins(self) -> None:
         backend = StudioBackend(self.workspace, allow_execution=True)
         backend.create_project("demo", "Studio Demo")
-        source = 'say(file_open("src/private.txt"))\\n'
+        source = 'say(file_open("src/private.txt"))\n'
         original = backend.read_document("demo", "src/main.rpr")
         backend.save_document(
             "demo",
