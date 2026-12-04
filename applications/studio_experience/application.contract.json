@@ -7,6 +7,7 @@
   "source_format": ".rpr",
   "source_files": [
     "domain.rpr",
+    "backend.rpr",
     "main.rpr",
     "checks.rpr"
   ],
@@ -18,9 +19,11 @@
     "graph provenance and truthful evidence-state validation",
     "local-only effect checks through the existing Reaper system module",
     "proposal, regression, rollback and human-review gates",
-    "validated Reaper declarative component tree for the nine-region shell"
+    "validated Reaper declarative component tree for the nine-region shell",
+    "versioned Studio project, document, operation, session, job-transition and evidence contracts"
   ],
   "pending": [
+    "Reaper/Pytyliki native project/document persistence adapter and cross-process coordination",
     "Reaper source-level DABI64 desktop service bindings",
     "trusted native host window, display, input, session and compositor adapters",
     "native toolkit integration in each owning repository",
