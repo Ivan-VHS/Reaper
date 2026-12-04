@@ -1,5 +1,7 @@
 from __future__ import annotations
 import unittest
+import contextlib
+import io
 from reaper.compatibility import (
     CompatibilityError, build_profile, default_vectors, evaluate, run_conformance,
     I64_MAX, I64_MIN,
@@ -37,6 +39,13 @@ class SemanticCompatibilityTests(unittest.TestCase):
         self.assertEqual(profile["profile_id"],"ivan-vhs.typed-core.v1")
         self.assertTrue(profile["support_policy"]["semantic_claim_requires_executed_adapter"])
         self.assertTrue(all(t["status"]=="not_verified" for t in profile["targets"] if t["language"]!="Python"))
+
+    def test_cli_reference_verification(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = main(["verify-reference"])
+        self.assertEqual(status, 0)
+        self.assertIn('"status": "PASS"', output.getvalue())
 
     def test_broken_adapter_fails_conformance(self):
         def wrong(operation,arguments):
