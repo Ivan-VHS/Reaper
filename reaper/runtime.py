@@ -247,6 +247,7 @@ class Interpreter:
         self._active_vm: Any = None
         self._current_environment: Environment | None = None
         self._ffi_libraries: list[Any] = []
+        self._database_handles: list[Any] = []
         self.source_map: SourceMap | None = None
         self.syntax_mode = "reaper-classic"
         self._active_span: Span | None = None
@@ -293,6 +294,12 @@ class Interpreter:
             raise ReaperRuntimeError(f"{filename}: continue can only be used inside a loop") from signal
         finally:
             self.resources.close_all()
+            for connection in reversed(self._database_handles):
+                try:
+                    connection.close()
+                except Exception:
+                    pass
+            self._database_handles.clear()
             for library in reversed(self._ffi_libraries):
                 library.close()
             self._ffi_libraries.clear()
@@ -1316,7 +1323,10 @@ class Interpreter:
                 return database_disabled()
             if not isinstance(path, str):
                 return result_profile.err("DB-CONNECTION", "database path must be text")
-            return sqlite_database.open_database(path, flags=flags)
+            opened = sqlite_database.open_database(path, flags=flags)
+            if opened.succeeded and isinstance(opened.value, sqlite_database.Connection):
+                self._database_handles.append(opened.value)
+            return opened
 
         def database_close(handle: Any) -> Any:
             if not self.allow_native_ffi:
