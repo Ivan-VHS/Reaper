@@ -29,6 +29,7 @@ from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
 from reaper.plugins import PluginError, PluginManager
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
+from reaper.studio_backend import DocumentSnapshot, ProjectInfo, StudioBackend, StudioBackendError
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
@@ -65,6 +66,9 @@ class ReaperStudio(tk.Tk):
         self._theme_mode = tk.StringVar(value=self._theme_name)
         self.current_file: Path | None = None
         self.project_root: Path | None = None
+        self._studio_backend: StudioBackend | None = None
+        self._studio_project: ProjectInfo | None = None
+        self._document_snapshot: DocumentSnapshot | None = None
         self.breakpoints: set[int] = set()
         self.debugger: RuntimeDebugger | None = None
         self._debug_wait = False
@@ -125,6 +129,7 @@ class ReaperStudio(tk.Tk):
         file_menu = tk.Menu(menu, tearoff=False)
         file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
         file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
+        file_menu.add_command(label="Создать проект Reaper Studio…", command=self.create_managed_project)
         file_menu.add_command(label="Открыть папку проекта…", command=self.open_folder)
         file_menu.add_command(label="Сохранить", command=self.save_file, accelerator="Ctrl+S")
         file_menu.add_command(label="Сохранить как…", command=self.save_as, accelerator="Ctrl+Shift+S")
@@ -670,6 +675,7 @@ class ReaperStudio(tk.Tk):
         if not self._confirm_discard():
             return
         self.current_file = None
+        self._document_snapshot = None
         self.editor.delete("1.0", "end")
         self._dirty = False
         self._refresh_title()
@@ -686,13 +692,32 @@ class ReaperStudio(tk.Tk):
         if filename:
             self._load_file(Path(filename))
 
-    def _load_file(self, path: Path) -> None:
+    def _managed_relative_path(self, path: Path) -> str | None:
+        if self._studio_backend is None or self._studio_project is None:
+            return None
         try:
-            content = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as error:
+            relative = path.absolute().relative_to(self._studio_project.root)
+        except ValueError:
+            return None
+        return relative.as_posix()
+
+    def _load_file(self, path: Path) -> None:
+        snapshot: DocumentSnapshot | None = None
+        try:
+            managed_path = self._managed_relative_path(path)
+            if managed_path is not None and self._studio_backend is not None and self._studio_project is not None:
+                snapshot = self._studio_backend.read_document(
+                    self._studio_project.project_id,
+                    managed_path,
+                )
+                content = snapshot.text
+            else:
+                content = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError, StudioBackendError) as error:
             messagebox.showerror("Не удалось открыть файл", str(error), parent=self)
             return
         self.current_file = path
+        self._document_snapshot = snapshot
         self.editor.delete("1.0", "end")
         self.editor.insert("1.0", content)
         self.editor.edit_modified(False)
@@ -722,9 +747,23 @@ class ReaperStudio(tk.Tk):
 
     def _write_file(self, path: Path) -> bool:
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(self._source(), encoding="utf-8", newline="\n")
-        except OSError as error:
+            managed_path = self._managed_relative_path(path)
+            if managed_path is not None and self._studio_backend is not None and self._studio_project is not None:
+                previous = self._document_snapshot
+                same_document = previous is not None and previous.relative_path == managed_path
+                saved = self._studio_backend.save_document(
+                    self._studio_project.project_id,
+                    managed_path,
+                    self._source(),
+                    expected_sha256=previous.sha256 if same_document else None,
+                    revision=previous.revision if same_document else 1,
+                )
+                self._document_snapshot = saved
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(self._source(), encoding="utf-8", newline="\n")
+                self._document_snapshot = None
+        except (OSError, StudioBackendError) as error:
             messagebox.showerror("Не удалось сохранить файл", str(error), parent=self)
             return False
         self._dirty = False
@@ -773,13 +812,56 @@ class ReaperStudio(tk.Tk):
             "Reaper owns the executable mathematical semantics; Pytyliki supplies independent native checks."
         )
 
+    def create_managed_project(self) -> None:
+        if not self._confirm_discard():
+            return
+        workspace = filedialog.askdirectory(parent=self, title="Выбрать корень рабочих проектов Reaper Studio")
+        if not workspace:
+            return
+        project_id = simpledialog.askstring("Новый проект Reaper Studio", "Project ID (lowercase):", parent=self)
+        if project_id is None:
+            return
+        project_name = simpledialog.askstring("Новый проект Reaper Studio", "Название проекта:", parent=self)
+        if project_name is None:
+            return
+        try:
+            backend = StudioBackend(Path(workspace))
+            project = backend.create_project(project_id, project_name)
+        except (OSError, StudioBackendError, ValueError) as error:
+            messagebox.showerror("Не удалось создать проект", str(error), parent=self)
+            return
+        self._studio_backend = backend
+        self._studio_project = project
+        self.project_root = project.root
+        self._document_snapshot = None
+        self._populate_project_tree()
+        self._load_file(project.root / project.entrypoint)
+        self.status.set(f"Reaper Studio · проект создан: {project.name}")
+
     def open_folder(self) -> None:
+        if not self._confirm_discard():
+            return
         folder = filedialog.askdirectory(parent=self, title="Открыть папку проекта")
         if not folder:
             return
-        self.project_root = Path(folder)
+        selected_root = Path(folder).expanduser()
+        backend: StudioBackend | None = None
+        project: ProjectInfo | None = None
+        manifest_path = selected_root / "reaper.project.json"
+        if manifest_path.exists() or manifest_path.is_symlink():
+            try:
+                backend = StudioBackend(selected_root.parent)
+                project = backend.open_project(selected_root.name)
+            except (OSError, StudioBackendError, ValueError) as error:
+                messagebox.showerror("Проект Reaper Studio повреждён или недоступен", str(error), parent=self)
+                return
+        self._studio_backend = backend
+        self._studio_project = project
+        self._document_snapshot = None
+        self.project_root = project.root if project is not None else selected_root
         self._populate_project_tree()
-        self.status.set(f"Проект: {self.project_root}")
+        label = f"Reaper Studio · {project.name}" if project is not None else f"Проект: {self.project_root}"
+        self.status.set(label)
 
     def _populate_project_tree(self) -> None:
         self.project_tree.delete(*self.project_tree.get_children())
@@ -916,6 +998,40 @@ class ReaperStudio(tk.Tk):
     def check_source(self) -> None:
         if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
             self.check_node_source()
+            return
+        managed_path = self._managed_relative_path(self.current_file) if self.current_file is not None else None
+        if managed_path is not None and self._studio_backend is not None and self._studio_project is not None:
+            try:
+                status_code, response = self._studio_backend.check_document(
+                    self._studio_project.project_id,
+                    managed_path,
+                )
+            except StudioBackendError as error:
+                self.type_view.delete(*self.type_view.get_children())
+                self._append_output(f"CHECK FAILED [{error.code}]: {error.message}")
+                self.status.set("Проверка проекта не пройдена")
+                self.output_tabs.select(0)
+                return
+            if status_code != 200:
+                detail = response.get("result", {}).get("error", {})
+                self.type_view.delete(*self.type_view.get_children())
+                self._append_output(f"CHECK FAILED: {detail.get('message', 'language service rejected the source')}")
+                self.status.set("Проверка проекта не пройдена")
+                self.output_tabs.select(0)
+                return
+            checked = response.get("result", {})
+            diagnostics = list(checked.get("diagnostics", []))
+            error_count = self._show_type_diagnostics(diagnostics, source_file=self._source_name())
+            self._append_output(
+                f"CHECK: {self._source_name()} — синтаксис обработан; "
+                f"типовых ошибок: {error_count}; диагностик: {len(diagnostics)}"
+            )
+            if error_count or not checked.get("ok", False):
+                self.output_tabs.select(3)
+                self.status.set(f"Проверка типов не пройдена · {error_count} ошибок")
+                return
+            self.output_tabs.select(0)
+            self.status.set("Синтаксис и поддерживаемые типы проверены · Studio Backend")
             return
         try:
             tree = parse(self._source(), self._source_name())
