@@ -52,7 +52,7 @@ make version := database["row_get_int64"](row, "version")
 assert(is_ok(version) and result_value(version) == 1, "Int64 accessor must preserve integer")
 make payload := database["row_get_by_name"](row, "payload")
 assert(is_ok(payload), "blob column must be readable")
-assert(result_value(payload)["kind"] == "Blob", "payload must retain BLOB type")
+assert(database["sql_kind"](result_value(payload)) == "Blob", "payload must retain BLOB type")
 
 make close_result := database["close"](connection)
 assert(is_ok(close_result), "connection must close")
