@@ -1,0 +1,41 @@
+name: Agentic spatial experience-shell contracts
+
+on:
+  pull_request:
+    paths:
+      - "studio/experience_shell.rpr"
+      - "tests/studio_experience_shell.rpr"
+      - ".github/workflows/agentic-experience-shell.yml"
+  push:
+    branches: ["main", "feat/**"]
+    paths:
+      - "studio/experience_shell.rpr"
+      - "tests/studio_experience_shell.rpr"
+      - ".github/workflows/agentic-experience-shell.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reaper-contract:
+    name: Validate Reaper shell contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out shell project
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check and execute Reaper conformance fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          python -m reaper --check "studio/experience_shell.rpr"
+          python -m reaper --check "tests/studio_experience_shell.rpr"
+          python -m reaper "tests/studio_experience_shell.rpr" | tee shell-contract.txt
+          grep -qx "REAPER_STUDIO_EXPERIENCE_SHELL:PASS" shell-contract.txt

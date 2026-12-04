@@ -273,3 +273,63 @@ export craft motion_duration(requested_ms, reduced_motion, eco_mode) {
     }
     yield requested_ms
 }
+
+
+# Reaper Studio extension: preview-first intents and reversible local editor state.
+export craft studio_ephemeral_panel_valid(panel) {
+    when kind(panel) != "list" or size(panel) != 5 { yield false }
+    when kind(panel[0]) != "text" or kind(panel[1]) != "text" or kind(panel[2]) != "number" or kind(panel[3]) != "number" or kind(panel[4]) != "boolean" { yield false }
+    when panel[0] == "" or panel[1] == "" or panel[2] < 1 or panel[2] > 8 or panel[3] < 1 or panel[3] > 1800 { yield false }
+    yield panel[4] == true
+}
+
+export craft studio_intent_decision(plan, current_revision, same_session, approved) {
+    when kind(plan) != "list" or size(plan) != 6 { yield "deny-invalid-plan" }
+    when plan[0] != "reaper.studio.intent.v1" or kind(plan[1]) != "number" or kind(plan[2]) != "boolean" or kind(plan[3]) != "boolean" or kind(plan[4]) != "boolean" or kind(plan[5]) != "number" { yield "deny-invalid-plan" }
+    when plan[1] < 1 or plan[1] > 8 or plan[5] < 0 or kind(current_revision) != "number" or kind(same_session) != "boolean" or kind(approved) != "boolean" { yield "deny-invalid-context" }
+    when plan[2] != true { yield "deny-plan-not-previewed" }
+    when plan[3] != true or same_session != true { yield "deny-nonlocal-session" }
+    when plan[4] != true { yield "deny-nonreversible-operation" }
+    when plan[5] != current_revision { yield "deny-stale-preview" }
+    when approved != true { yield "deny-user-approval" }
+    yield "dispatch-approved-studio-command"
+}
+
+export craft studio_semantic_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 7 { yield false }
+    when snapshot[0] != "reaper.studio.snapshot.v1" { yield false }
+    when kind(snapshot[1]) != "text" or kind(snapshot[2]) != "text" or kind(snapshot[3]) != "number" or kind(snapshot[4]) != "number" or kind(snapshot[5]) != "boolean" or kind(snapshot[6]) != "boolean" { yield false }
+    when snapshot[1] == "" or snapshot[2] == "" or snapshot[3] < 0 or snapshot[4] < 0 { yield false }
+    yield snapshot[5] == false and snapshot[6] == false
+}
+
+export craft studio_snapshot_restore_decision(snapshot, owner, project, confirmed) {
+    when not studio_semantic_snapshot_valid(snapshot) { yield "deny-invalid-snapshot" }
+    when kind(owner) != "text" or snapshot[1] != owner { yield "deny-owner-mismatch" }
+    when kind(project) != "text" or snapshot[2] != project { yield "deny-project-mismatch" }
+    when kind(confirmed) != "boolean" or confirmed != true { yield "deny-confirmation" }
+    yield "restore-studio-view-state"
+}
+
+export craft studio_editor_undo_decision(snapshot, revision_matches, reversible, read_only) {
+    when not editor_snapshot_valid(snapshot) { yield "deny-invalid-buffer" }
+    when read_only == true or snapshot[5] == true { yield "deny-read-only-buffer" }
+    when revision_matches != true { yield "deny-stale-editor-state" }
+    when reversible != true { yield "deny-nonreversible-edit" }
+    yield "allow-local-editor-undo"
+}
+
+export craft studio_privacy_flow(source, destination, local_only, consent, capability) {
+    when kind(source) != "text" or kind(destination) != "text" or kind(local_only) != "boolean" or kind(consent) != "boolean" or kind(capability) != "boolean" { yield "deny-invalid-flow" }
+    when destination == "remote-network" or destination == "third-party" { yield "deny-external-transfer" }
+    when local_only != true or consent != true or capability != true { yield "deny-by-default" }
+    yield "allow-declared-studio-local-flow"
+}
+
+export craft studio_adaptive_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 { yield false }
+    when kind(profile[0]) != "boolean" or kind(profile[1]) != "boolean" or kind(profile[2]) != "number" or kind(profile[3]) != "boolean" { yield false }
+    when profile[2] < 1 or profile[2] > 60 { yield false }
+    when (profile[0] == true or profile[1] == true) and profile[2] > 30 { yield false }
+    yield true
+}
