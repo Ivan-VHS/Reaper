@@ -135,8 +135,8 @@ class NativeCompilerTests(unittest.TestCase):
             self.assertIn(f"-I{root.resolve()}", observed)
             self.assertIn(f"-L{root.resolve()}", observed)
             self.assertIn("-lsqlite3", observed)
-            self.assertLess(observed.index(str(next(item for item in observed if item.endswith(".c")))),
-                            observed.index("-lsqlite3"))
+            c_source = next(item for item in observed if item.endswith(".c"))
+            self.assertLess(observed.index(c_source), observed.index("-lsqlite3"))
             self.assertFalse(cache.exists())
 
     def test_native_link_library_names_reject_compiler_flags(self) -> None:
