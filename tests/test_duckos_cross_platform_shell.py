@@ -27,6 +27,26 @@ class DuckOSCrossPlatformShellTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, EXPECTED)
 
+    def test_policy_modules_are_individually_parseable(self) -> None:
+        modules = (
+            ROOT / "targets" / "duckos" / "ui_contract_v1.rpr",
+            ROOT / "targets" / "duckos" / "desktop_shell_v1.rpr",
+            ROOT / "targets" / "duckos" / "mobile_shell_v1.rpr",
+            ROOT / "targets" / "duckos" / "mora_adaptive_layout_v1.rpr",
+        )
+        for module in modules:
+            with self.subTest(module=module.name):
+                result = subprocess.run(
+                    [sys.executable, "-m", "reaper", "--check", "--syntax-only", str(module)],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=30,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_source_is_parseable(self) -> None:
         result = subprocess.run(
             [sys.executable, "-m", "reaper", "--check", "--syntax-only", str(SOURCE)],
