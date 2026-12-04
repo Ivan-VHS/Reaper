@@ -1,0 +1,13 @@
+.reaper-highlighted .reaper-token-keyword { color: #57B9FF !important; font-weight: 650; text-shadow: 0 0 5px #57B9FF22; }
+.reaper-highlighted .reaper-token-reserved { color: #C47B55 !important; font-style: italic; }
+.reaper-highlighted .reaper-token-string { color: #92A76C !important; text-shadow: 0 0 4px #92A76C1C; }
+.reaper-highlighted .reaper-token-number { color: #E2AE5C !important; }
+.reaper-highlighted .reaper-token-constant { color: #83C8D7 !important; font-weight: 650; }
+.reaper-highlighted .reaper-token-function,
+.reaper-highlighted .reaper-token-function-declaration,
+.reaper-highlighted .reaper-token-builtin { color: #E4A56D !important; }
+.reaper-highlighted .reaper-token-type { color: #91B8C9 !important; }
+.reaper-highlighted .reaper-token-variable { color: inherit; }
+.reaper-highlighted .reaper-token-operator { color: #C96D64 !important; }
+.reaper-highlighted .reaper-token-punctuation { color: #9AA8B3 !important; }
+.reaper-highlighted .reaper-token-comment { color: #71818F !important; font-style: italic; }
