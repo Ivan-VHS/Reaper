@@ -812,3 +812,7 @@ function setDate(){const now=new Date();$('dateLabel').textContent=now.toLocaleD
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});setDate();refresh();pollNotifications();setInterval(pollNotifications,12000);setInterval(()=>{if(!document.hidden)refresh();},45000);
 </script>
 </body></html>'''
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
