@@ -14,7 +14,11 @@ from .source_profile import (
 )
 from .glyphs import ALPHABET as GLYPH_ALPHABET, match_glyph
 from .token_catalog import token_is_reserved
-from .syntax_profiles import REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES, resolve_syntax_profile
+from .syntax_profiles import (
+    MOST_UK_KEYWORD_ALIASES,
+    REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES,
+    resolve_syntax_profile,
+)
 
 
 MAX_SOURCE_CHARS = 4_000_000
@@ -293,7 +297,9 @@ class Lexer:
                 f"the {MAX_IDENTIFIER_CHARS}-character limit"
             )
         value = self.source[start:self.index]
-        canonical = self.profile.keyword_aliases.get(value)
+        _mode, locale = self._profile_at(start)
+        aliases = MOST_UK_KEYWORD_ALIASES if locale == "uk" else self.profile.keyword_aliases
+        canonical = aliases.get(value)
         kind = canonical.upper() if canonical is not None else (
             value.upper() if value in KEYWORDS else "IDENT"
         )
