@@ -39,36 +39,6 @@ PALETTES: dict[str, dict[str, str]] = {
     },
 }
 
-# Preserve the previously shipped atmospheric theme presets alongside the
-# 2026 light/dark semantic defaults. They remain selectable via REAPER_UI_THEME.
-PALETTES.update({
-    "dawn": {
-        "bg": "#F3F6FA", "surface": "#FFFFFF", "elevated": "#EAF0F8",
-        "fg": "#10243A", "secondary": "#365A83", "muted": "#526A82",
-        "heading": "#0039A6", "blue": "#0039A6", "blue_hover": "#0A1E46", "on_blue": "#FFFFFF",
-        "red": "#B51A10", "red_hover": "#D52B1E", "on_red": "#FFFFFF",
-        "border": "#CBD6E4", "focus": "#D52B1E", "selection": "#0039A6",
-        "selection_fg": "#FFFFFF", "disabled": "#74849A",
-    },
-    "sunset": {
-        "bg": "#F5EFE8", "surface": "#FFF9F2", "elevated": "#EDE2D5",
-        "fg": "#322B2A", "secondary": "#68564F", "muted": "#78685F",
-        "heading": "#0039A6", "blue": "#0039A6", "blue_hover": "#0A1E46", "on_blue": "#FFFFFF",
-        "red": "#B51A10", "red_hover": "#D52B1E", "on_red": "#FFFFFF",
-        "border": "#D8C5B5", "focus": "#D52B1E", "selection": "#0039A6",
-        "selection_fg": "#FFFFFF", "disabled": "#887D74",
-    },
-    "night": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
-        "heading": "#FFFFFF", "blue": "#73B7FF", "blue_hover": "#9ACBFF", "on_blue": "#071A2D",
-        "red": "#FF7D78", "red_hover": "#FFA39B", "on_red": "#190B0B",
-        "border": "#3A3A3A", "focus": "#9ACBFF", "selection": "#174C7D",
-        "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
-    },
-})
-
-
 
 def contrast_ratio(foreground: str, background: str) -> float:
     """Return WCAG contrast ratio for two #RRGGBB colors."""
@@ -168,13 +138,25 @@ def _settings_path(app_key: str) -> Path:
     return config_home / app_key / "ui-settings.json"
 
 
+def canonical_theme_mode(theme: str | None, *, system_dark: bool | None = None) -> str:
+    """Normalize historic palette labels to the only two user-facing MORA modes."""
+    mode = str(theme or "").strip().casefold()
+    if mode in {"light", "dawn", "sunset"}:
+        return "light"
+    if mode in {"dark", "mora", "night"}:
+        return "dark"
+    if mode == "system":
+        return "dark" if (_system_dark() if system_dark is None else system_dark) else "light"
+    raise ValueError("Theme must be MORA Light or MORA Dark")
+
+
 def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
-        theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "mora"
+        value = payload.get("theme") if isinstance(payload, dict) else None
+        return canonical_theme_mode(value or "dark")
     except (OSError, ValueError, TypeError):
-        return "mora"
+        return "dark"
 
 
 def _save_theme(app_key: str, theme: str) -> None:
@@ -182,7 +164,7 @@ def _save_theme(app_key: str, theme: str) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
-            json.dumps({"version": 1, "theme": theme}, ensure_ascii=False, indent=2) + "\n",
+            json.dumps({"version": 2, "theme": canonical_theme_mode(theme)}, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
     except OSError:
@@ -220,34 +202,29 @@ def resolve_theme(
     inherited_theme: str | None = None,
     saved_theme: str | None = None,
 ) -> str:
-    """Resolve a native Studio palette without losing the MORA startup mode.
-
-    Explicit in-session selection wins; then the active window's theme, the MORA
-    hand-off, a persisted preference, and finally the canonical MORA Dark preset.
-    """
-    for candidate in (explicit_theme, current_theme, inherited_theme, saved_theme, "mora"):
-        normalized = str(candidate or "").strip().casefold()
-        if normalized in PALETTES:
-            return normalized
-    return "mora"
+    """Resolve session choice, current mode, MORA hand-off, saved mode, then Dark."""
+    for candidate in (explicit_theme, current_theme, inherited_theme, saved_theme, "dark"):
+        if candidate:
+            try:
+                return canonical_theme_mode(candidate)
+            except ValueError:
+                continue
+    return "dark"
 
 
 def palette_for(mode: str = "system", *, system_dark: bool | None = None) -> dict[str, str]:
-    """Compatibility adapter for the previous Reaper theme API."""
+    """Return semantic tokens for MORA Light or Dark; normalize legacy labels."""
     requested = str(mode or "system").casefold()
-    override = os.environ.get(THEME_ENV, "").casefold()
-    if requested == "system" and override in PALETTES:
+    override = os.environ.get("MORA_THEME_MODE", "").casefold()
+    if requested == "system" and override in {"light", "dark"}:
         requested = override
-    if requested == "system":
-        requested = "dark" if (_system_dark() if system_dark is None else system_dark) else "light"
-    if requested not in PALETTES:
-        raise ValueError("Theme must be 'system', 'light', 'dark', 'dawn', 'sunset' or 'night'")
-    result = dict(PALETTES[requested])
+    canonical = canonical_theme_mode(requested, system_dark=system_dark)
+    result = dict(PALETTES[canonical])
     issues = palette_contrast_issues(result)
     if issues:
-        raise ValueError("Theme palette fails Stage 0.1 UI/UX contrast contract: " + "; ".join(issues))
+        raise ValueError("MORA theme fails WCAG AA contrast: " + "; ".join(issues))
     result.update({
-        "mode": requested, "page": result["bg"], "surface_alt": result["elevated"],
+        "mode": canonical, "page": result["bg"], "surface_alt": result["elevated"],
         "text": result["fg"], "accent": result["brand"], "accent_hover": result["brand_hover"],
         "danger": result["red"], "editor": result["surface"],
         "editor_text": result["fg"], "log": result["surface"], "log_text": result["fg"],
@@ -382,23 +359,13 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 
 def next_theme_mode(current: str) -> str:
-    """Return the next user-visible mode without cycling out of MORA Light/Dark."""
-    normalized = str(current or "").strip().casefold()
-    if normalized == "light":
-        return "dark"
-    if normalized == "dark":
-        return "light"
-    order = ("mora", "dawn", "sunset", "night")
-    return order[(order.index(normalized) + 1) % len(order)] if normalized in order else order[0]
+    """Toggle exclusively between MORA Light and MORA Dark."""
+    return "light" if canonical_theme_mode(current) == "dark" else "dark"
 
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    if current in {"light", "dark"}:
-        return apply_theme(root, app_key, next_theme_mode(current))
-    order = ("mora", "dawn", "sunset", "night")
-    next_mode = next_theme_mode(current)
-    return apply_theme(root, app_key, next_mode)
+    return apply_theme(root, app_key, next_theme_mode(current))
 
 
 def apply_ui_theme(root: tk.Misc, mode: str = "system") -> dict[str, str]:
