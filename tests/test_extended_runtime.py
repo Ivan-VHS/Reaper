@@ -29,6 +29,30 @@ class ExtendedRuntimeTests(unittest.TestCase):
         """
         self.assertEqual(self.capture(source), ["6", "[2, 4, 3, 1]", "[3, 2, 1]"])
 
+    def test_list_and_dictionary_literals_have_distinct_semantics(self) -> None:
+        source = """
+        make items := [1, "two", true]
+        make metadata := {"name": "DAK", "items": items}
+        emit items[1]
+        emit metadata["name"]
+        emit metadata["items"][0]
+        """
+        self.assertEqual(self.capture(source), ["two", "DAK", "1"])
+
+    def test_nested_collection_literals_keep_full_source_spans(self) -> None:
+        from reaper.parser import parse
+
+        source = 'emit {"items": [1, 2, 3]}'
+        tree = parse(source, "nested-collections.rpr")
+        expression = tree.children[0].children[0]
+        self.assertEqual(expression.kind, "map")
+        self.assertEqual(expression.span.start, source.index("{"))
+        self.assertEqual(expression.span.end, len(source))
+        values = expression.children[1]
+        self.assertEqual(values.kind, "list")
+        self.assertEqual(values.span.start, source.index("["))
+        self.assertEqual(values.span.end, source.rindex("]") + 1)
+
     def test_chunk_take_drop_flatten_unique_and_reverse(self) -> None:
         source = """
         emit chunk([1, 2, 3, 4, 5], 2)
