@@ -22,7 +22,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Mapping
 
 from .backend_service import API_VERSION, BackendService
-from .ide_support import SOURCE_EXTENSIONS
+_REAPER_SOURCE_EXTENSIONS = frozenset({'.rpr', '.most', '.most-uk'})
 
 PROJECT_SCHEMA = "reaper.studio-project.v1"
 DOCUMENT_SCHEMA = "reaper.studio-document.v1"
@@ -387,7 +387,7 @@ class StudioBackend:
             raise StudioBackendError("invalid_project", "manifest revision must be a positive 32-bit integer")
         entrypoint = manifest.get("entrypoint")
         parts = self._validate_relative_path(entrypoint)
-        if Path(parts[-1]).suffix.lower() not in SOURCE_EXTENSIONS:
+        if Path(parts[-1]).suffix.lower() not in _REAPER_SOURCE_EXTENSIONS:
             raise StudioBackendError("invalid_project", "project entrypoint must use a supported source extension")
         return ProjectInfo(project_id, name, revision, entrypoint, project_dir)
 
@@ -536,7 +536,16 @@ class StudioBackend:
                 read_only=False,
             )
 
+    def _require_reaper_source(self, relative_path: str) -> None:
+        parts = self._validate_relative_path(relative_path)
+        if Path(parts[-1]).suffix.lower() not in _REAPER_SOURCE_EXTENSIONS:
+            raise StudioBackendError(
+                "unsupported_source_type",
+                "language services accept .rpr, .most and .most-uk source files only",
+            )
+
     def check_document(self, project_id: str, relative_path: str) -> tuple[int, dict[str, Any]]:
+        self._require_reaper_source(relative_path)
         snapshot = self.read_document(project_id, relative_path)
         status, result = self._language.check_source(snapshot.text)
         return status, {
@@ -564,6 +573,7 @@ class StudioBackend:
             raise StudioBackendError("confirmation_required", "source execution requires per-operation confirmation")
         if engine not in {"treewalk", "vm"}:
             raise StudioBackendError("invalid_engine", "engine must be treewalk or vm")
+        self._require_reaper_source(relative_path)
         snapshot = self.read_document(project_id, relative_path)
         status, result = self._language.run_source(snapshot.text, engine)
         return status, {
