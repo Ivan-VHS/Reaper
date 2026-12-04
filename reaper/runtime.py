@@ -1030,6 +1030,14 @@ class Interpreter:
                 history.append(value)
             return history
 
+        def make_stream(values: Any) -> StreamValue:
+            token = Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                values,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
+
         register("ok", ResultValue.ok, 1, 1)
         register("err", ResultValue.err, 1, 1)
         register("some", OptionValue.some, 1, 1)
