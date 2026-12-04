@@ -1,0 +1,24 @@
+{
+  "schema_version": "ivan-vhs.ecosystem-component.v1",
+  "component_id": "reaper.control-plane",
+  "repository": "Ivan-VHS/Reaper",
+  "component_version": "1.0.0",
+  "contract": "rforge.saas-control-plane.v1",
+  "compatibility_profile": "rforge.saas-control-plane.v1",
+  "runtime": {
+    "repository": "Ivan-VHS/Reaper",
+    "ref": "self"
+  },
+  "requires": [],
+  "contract_file": "frameworks/rforge/saas_backend.rpr",
+  "test_file": "tests/rforge/saas_backend_tests.rpr",
+  "workflow_file": ".github/workflows/rforge-saas-backend.yml",
+  "release_channel": "preview",
+  "capabilities": [
+    "tenant-identity",
+    "capacity-admission",
+    "job-lifecycle",
+    "audit-evidence",
+    "ecosystem-coordination"
+  ]
+}

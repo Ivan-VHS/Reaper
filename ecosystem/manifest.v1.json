@@ -1,0 +1,125 @@
+{
+  "schema_version": "ivan-vhs.ecosystem-manifest.v1",
+  "ecosystem_id": "ivan-vhs.product-ecosystem",
+  "ecosystem_version": "1.0.0",
+  "release_train": "saas-backend-v1",
+  "runtime_contract": "rforge.saas-control-plane.v1",
+  "runtime": {
+    "repository": "Ivan-VHS/Reaper",
+    "ref": "078861783000f4c5cf943b208faf6ad43679e757"
+  },
+  "release_policy": {
+    "channel": "preview",
+    "require_all_components": true,
+    "allow_mutable_refs": false,
+    "auto_publish": false,
+    "required_gates": [
+      "manifest-validation",
+      "component-contract-validation",
+      "component-policy-tests",
+      "human-approval"
+    ]
+  },
+  "components": [
+    {
+      "id": "reaper.control-plane",
+      "repository": "Ivan-VHS/Reaper",
+      "ref": "self",
+      "component_version": "1.0.0",
+      "compatibility_profile": "rforge.saas-control-plane.v1",
+      "descriptor": ".ecosystem/component.json",
+      "contract_file": "frameworks/rforge/saas_backend.rpr",
+      "test_file": "tests/rforge/saas_backend_tests.rpr",
+      "workflow_file": ".github/workflows/rforge-saas-backend.yml",
+      "requires": [],
+      "release_channel": "preview",
+      "pass_marker": "RFORGE_SAAS_BACKEND_V1:PASS",
+      "engine": "default"
+    },
+    {
+      "id": "pytyliki.compute-policy",
+      "repository": "Ivan-VHS/Pytyliki",
+      "ref": "23cad0463a3c4c4d7d97dacf911fb64e88f3d629",
+      "component_version": "1.0.0",
+      "compatibility_profile": "rforge.saas-control-plane.v1",
+      "descriptor": ".ecosystem/component.json",
+      "contract_file": "automation/reaper/saas_compute_policy.rpr",
+      "test_file": "automation/reaper/saas_compute_policy_tests.rpr",
+      "workflow_file": ".github/workflows/reaper-saas-compute-policy.yml",
+      "requires": [
+        "reaper.control-plane"
+      ],
+      "release_channel": "preview",
+      "pass_marker": "PYTYLIKI_SAAS_COMPUTE_POLICY_V1:PASS",
+      "engine": "vm"
+    },
+    {
+      "id": "dak.tenant-service-boundary",
+      "repository": "Ivan-VHS/DAK",
+      "ref": "cf1bd9e4fe017341bcb9b95a1b8c6ad07d009d22",
+      "component_version": "1.0.0",
+      "compatibility_profile": "rforge.saas-control-plane.v1",
+      "descriptor": ".ecosystem/component.json",
+      "contract_file": "policy/specs/services/tenant_context.rpr",
+      "test_file": "policy/tests/tenant_context_tests.rpr",
+      "workflow_file": ".github/workflows/reaper-saas-tenant-context.yml",
+      "requires": [
+        "reaper.control-plane"
+      ],
+      "release_channel": "preview",
+      "pass_marker": "DAK_SAAS_TENANT_CONTEXT_V1:PASS",
+      "engine": "default"
+    },
+    {
+      "id": "oplague.evidence-policy",
+      "repository": "Ivan-VHS/OPlague",
+      "ref": "839596fb01ebf2291c3e14d360cf0f9b04c3727b",
+      "component_version": "1.0.0",
+      "compatibility_profile": "rforge.saas-control-plane.v1",
+      "descriptor": ".ecosystem/component.json",
+      "contract_file": "automation/reaper/tenant_evidence_policy.rpr",
+      "test_file": "automation/reaper/tenant_evidence_policy_tests.rpr",
+      "workflow_file": ".github/workflows/reaper-saas-evidence-policy.yml",
+      "requires": [
+        "reaper.control-plane"
+      ],
+      "release_channel": "preview",
+      "pass_marker": "OPLAGUE_SAAS_TENANT_EVIDENCE_V1:PASS",
+      "engine": "vm"
+    },
+    {
+      "id": "ventusample.audio-workspace",
+      "repository": "Ivan-VHS/VentuSample",
+      "ref": "a9ef37f52df0e7443b4fbf3c68315cf8b8addb34",
+      "component_version": "1.0.0",
+      "compatibility_profile": "rforge.saas-control-plane.v1",
+      "descriptor": ".ecosystem/component.json",
+      "contract_file": "automation/reaper/saas_audio_workspace.rpr",
+      "test_file": "automation/reaper/saas_audio_workspace_tests.rpr",
+      "workflow_file": ".github/workflows/reaper-saas-audio-workspace.yml",
+      "requires": [
+        "reaper.control-plane"
+      ],
+      "release_channel": "preview",
+      "pass_marker": "VENTUSAMPLE_SAAS_AUDIO_WORKSPACE_V1:PASS",
+      "engine": "vm"
+    },
+    {
+      "id": "kaskad.research-workspace",
+      "repository": "Ivan-VHS/Kaskad",
+      "ref": "7401a6cc4cafe4a25b42909e520a75866c38cb7d",
+      "component_version": "1.0.0",
+      "compatibility_profile": "rforge.saas-control-plane.v1",
+      "descriptor": ".ecosystem/component.json",
+      "contract_file": "research/tenant_workspace.rpr",
+      "test_file": "tests/tenant_workspace_tests.rpr",
+      "workflow_file": ".github/workflows/reaper-saas-research-workspace.yml",
+      "requires": [
+        "reaper.control-plane"
+      ],
+      "release_channel": "preview",
+      "pass_marker": "KASKAD_SAAS_RESEARCH_WORKSPACE_V1:PASS",
+      "engine": "vm"
+    }
+  ]
+}
