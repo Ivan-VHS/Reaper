@@ -284,7 +284,7 @@ class StudioBackendDocumentTests(unittest.TestCase):
 
     def test_check_source_text_uses_unsaved_editor_buffer(self) -> None:
         original = self.backend.read_document("demo", "src/main.rpr")
-        source = 'make answer := 84\\nsay(answer)\\n'
+        source = 'make answer := 84\nsay(answer)\n'
         status, result = self.backend.check_source_text(
             "demo",
             "src/main.rpr",
@@ -303,7 +303,7 @@ class StudioBackendDocumentTests(unittest.TestCase):
             self.backend.check_source_text("demo", "src/main.rpr", "x" * 17)
         self.assertEqual(limit.exception.code, "size_limit")
         with self.assertRaises(StudioBackendError) as invalid:
-            self.backend.check_source_text("demo", "src/main.rpr", "x\\x00")
+            self.backend.check_source_text("demo", "src/main.rpr", "x\x00")
         self.assertEqual(invalid.exception.code, "invalid_document")
 
 
