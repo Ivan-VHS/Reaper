@@ -231,7 +231,7 @@ static void u32_typed_arithmetic_is_verified(void) {
 
     u32_values[6].rhs = 0u;
     assert(reaper_typed_ir_verify(&u32_module, &error));
-    u32_values[6].lhs = 5u;
+    u32_values[6].lhs = 99u;
     assert(!reaper_typed_ir_verify(&u32_module, &error));
     assert(error.code == REAPER_TIR_ERROR_VALUE);
 }
