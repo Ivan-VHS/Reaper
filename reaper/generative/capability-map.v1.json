@@ -6,7 +6,7 @@
     {
       "id": "glyphloom",
       "label": "Glyphloom",
-      "module": "applications/generative/glyphloom.rpr",
+      "module": "reaper/generative/glyphloom.rpr",
       "idea_range": [
         1,
         20
@@ -16,7 +16,7 @@
     {
       "id": "markforge",
       "label": "Markforge",
-      "module": "applications/generative/markforge.rpr",
+      "module": "reaper/generative/markforge.rpr",
       "idea_range": [
         21,
         40
@@ -26,7 +26,7 @@
     {
       "id": "surfacecraft",
       "label": "Surfacecraft",
-      "module": "applications/generative/surfacecraft.rpr",
+      "module": "reaper/generative/surfacecraft.rpr",
       "idea_range": [
         41,
         60
@@ -36,7 +36,7 @@
     {
       "id": "diagramica",
       "label": "Diagramica",
-      "module": "applications/generative/diagramica.rpr",
+      "module": "reaper/generative/diagramica.rpr",
       "idea_range": [
         61,
         80
@@ -46,7 +46,7 @@
     {
       "id": "kinetica",
       "label": "Kinetica",
-      "module": "applications/generative/kinetica.rpr",
+      "module": "reaper/generative/kinetica.rpr",
       "idea_range": [
         81,
         100
