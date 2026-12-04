@@ -154,7 +154,7 @@ _REAPER_TOKEN_PATTERN = re.compile(
     r'|(?P<number>[0-9]+(?:\.[0-9]+)?)'
     r'|(?P<identifier>[^\W\d]\w*)'
     r'|(?P<operator>::|:=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|\|>|[+\-*/%<>=!])'
-    r'|(?P<punctuation>[()\\[\\]{},;.:])',
+    r'|(?P<punctuation>[()\[\]{},;.:])',
     re.UNICODE,
 )
 
@@ -264,7 +264,7 @@ def _reaper_highlight_spans(
                 role = "parameter"
             elif previous_word == ".":
                 role = "property"
-            elif re.match(r'\\s*\\(', source[match.end():]):
+            elif re.match(r'\s*\(', source[match.end():]):
                 role = "function"
             else:
                 role = "identifier"
