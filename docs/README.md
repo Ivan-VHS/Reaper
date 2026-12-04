@@ -29,6 +29,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
 - [Applications](../applications/README.md) — application-layer source and build guidance.
 - [Frameworks](../frameworks/README.md) — framework catalogue and maturity.
+- [Jora final six frameworks](JORA_FINAL_FRAMEWORKS_V1.md) — canonical public family registry and neural-generation ownership.
 - [Kontexa](../kontexa/README.md) — documentation translation subsystem.
 - [PLAGUE](PLAGUE.md) — repository evolution framework and bounded automation policy.
 
