@@ -160,17 +160,32 @@ def _inventory(root: Path) -> tuple[set[str], list[str]]:
     return files, unsafe
 
 
+def _safe_generated_text(value: Any, field: str, *, maximum: int) -> str:
+    if (
+        not isinstance(value, str)
+        or not value
+        or len(value) > maximum
+        or any(ord(character) < 32 or character in {'"', "\\"} for character in value)
+    ):
+        raise JoraQualityError(
+            f"{field} must be bounded single-line text safe for a generated Reaper string"
+        )
+    return value
+
+
 def _validate_manifest(manifest: dict[str, Any]) -> None:
     if manifest.get("schema") != APPLICATION_SCHEMA:
         raise JoraQualityError(f"expected application schema {APPLICATION_SCHEMA}")
     for field in ("id", "name"):
         if not isinstance(manifest.get(field), str) or not manifest[field].strip():
             raise JoraQualityError(f"application manifest has no valid {field}")
+    _safe_generated_text(manifest["name"], "application name", maximum=80)
     if not isinstance(manifest.get("description"), str):
         raise JoraQualityError("application manifest has no valid description")
     formula = manifest.get("formula")
-    if not isinstance(formula, dict) or not isinstance(formula.get("expression"), str) or not formula["expression"].strip():
+    if not isinstance(formula, dict):
         raise JoraQualityError("application manifest has no valid formula expression")
+    _safe_generated_text(formula.get("expression"), "application formula", maximum=1000)
     naming = manifest.get("naming")
     if not isinstance(naming, dict):
         raise JoraQualityError("application manifest has no naming contract")
@@ -204,6 +219,7 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
         for field in ("name", "version", "maturity"):
             if not isinstance(component.get(field), str) or not component[field].strip():
                 raise JoraQualityError(f"component {component_id} has no valid {field}")
+        _safe_generated_text(component["maturity"], f"component {component_id} maturity", maximum=64)
 
     locales = manifest.get("locales")
     if not isinstance(locales, list) or not locales or len(locales) > 8:
@@ -233,6 +249,8 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
         graph_ids.add(graph_id)
         if not all(isinstance(graph.get(key), str) for key in ("label", "signature")):
             raise JoraQualityError(f"graph {graph_id} is missing its label or signature")
+        if any(any(ord(character) < 32 for character in graph[key]) for key in ("label", "signature")):
+            raise JoraQualityError(f"graph {graph_id} contains control characters")
         nodes = graph.get("nodes")
         edges = graph.get("edges")
         metrics = graph.get("metrics")
@@ -245,6 +263,8 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
                 isinstance(node.get(key), str) for key in ("id", "label", "maturity")
             ):
                 raise JoraQualityError(f"graph {graph_id} contains a malformed node")
+            if any(any(ord(character) < 32 for character in node[key]) for key in ("label", "maturity")):
+                raise JoraQualityError(f"graph {graph_id} contains node control characters")
         for edge in edges:
             if not isinstance(edge, dict) or not all(
                 isinstance(edge.get(key), str) for key in ("from", "to", "relation")
@@ -372,6 +392,10 @@ def _load_requirements(root: Path, supplied: str | Path | None) -> dict[str, Any
     requirements = _read_json_object(candidate, max_bytes=MAX_REQUIREMENTS_BYTES)
     if requirements.get("schema") != REQUIREMENTS_SCHEMA:
         raise JoraQualityError(f"expected requirements schema {REQUIREMENTS_SCHEMA}")
+    if requirements.get("version") != 1:
+        raise JoraQualityError("unsupported Jora requirements version")
+    if set(requirements) - {"schema", "version", "requirements"}:
+        raise JoraQualityError("requirements contract contains unknown top-level fields")
     items = requirements.get("requirements")
     if not isinstance(items, list) or len(items) > MAX_REQUIREMENTS:
         raise JoraQualityError(f"requirements must be an array of at most {MAX_REQUIREMENTS} items")
@@ -379,14 +403,19 @@ def _load_requirements(root: Path, supplied: str | Path | None) -> dict[str, Any
     for item in items:
         if not isinstance(item, dict):
             raise JoraQualityError("each requirement must be an object")
+        allowed_requirement_fields = {
+            "id", "title", "kind", "priority", "component_ids", "acceptance_criteria",
+        }
+        if set(item) - allowed_requirement_fields:
+            raise JoraQualityError("requirement contains unknown fields")
         requirement_id = item.get("id")
         if not isinstance(requirement_id, str) or not _REQUIREMENT_ID.fullmatch(requirement_id):
             raise JoraQualityError("requirement id must use the stable uppercase identifier format")
         if requirement_id in requirement_ids:
             raise JoraQualityError(f"duplicate requirement id: {requirement_id}")
         requirement_ids.add(requirement_id)
-        if not isinstance(item.get("title"), str) or not item["title"].strip():
-            raise JoraQualityError(f"{requirement_id} requires a title")
+        if not isinstance(item.get("title"), str) or not item["title"].strip() or len(item["title"]) > 240:
+            raise JoraQualityError(f"{requirement_id} requires a title of at most 240 characters")
         if item.get("kind") not in _REQUIREMENT_KINDS:
             raise JoraQualityError(f"{requirement_id} has an unsupported requirement kind")
         if item.get("priority") not in _PRIORITIES:
@@ -412,14 +441,21 @@ def _load_requirements(root: Path, supplied: str | Path | None) -> dict[str, Any
         for criterion in criteria:
             if not isinstance(criterion, dict):
                 raise JoraQualityError(f"{requirement_id} contains a malformed acceptance criterion")
+            allowed_criterion_fields = {"id", "description", "verification", "evidence_paths"}
+            if set(criterion) - allowed_criterion_fields:
+                raise JoraQualityError(f"{requirement_id} acceptance criterion contains unknown fields")
             criterion_id = criterion.get("id")
             if not isinstance(criterion_id, str) or not _ACCEPTANCE_ID.fullmatch(criterion_id):
                 raise JoraQualityError(f"{requirement_id} has an invalid acceptance criterion id")
             if criterion_id in criterion_ids:
                 raise JoraQualityError(f"{requirement_id} has duplicate criterion id {criterion_id}")
             criterion_ids.add(criterion_id)
-            if not isinstance(criterion.get("description"), str) or not criterion["description"].strip():
-                raise JoraQualityError(f"{requirement_id}/{criterion_id} requires a description")
+            if (
+                not isinstance(criterion.get("description"), str)
+                or not criterion["description"].strip()
+                or len(criterion["description"]) > 1000
+            ):
+                raise JoraQualityError(f"{requirement_id}/{criterion_id} requires a description of at most 1000 characters")
             if criterion.get("verification") not in _VERIFICATION_MODES:
                 raise JoraQualityError(f"{requirement_id}/{criterion_id} has an unsupported verification mode")
             paths = criterion.get("evidence_paths", [])
