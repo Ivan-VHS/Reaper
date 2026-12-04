@@ -114,7 +114,7 @@ jobs:
       - name: Run Reaper framework registry conformance fixture
         run: |
           python -m reaper examples/framework_registry.rpr | tee framework-registry.txt
-          grep -qx "REAPER_FRAMEWORK_REGISTRY_V1:PASS" framework-registry.txt
+          grep -qx "REAPER_FRAMEWORK_REGISTRY_V2:PASS" framework-registry.txt
       - name: Validate and execute Banka framework family
         run: |
           python -m reaper --check examples/banka_frameworks_smoke.rpr
