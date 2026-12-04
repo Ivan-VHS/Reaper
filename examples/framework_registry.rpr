@@ -1,6 +1,15 @@
 import "../frameworks/catalog.rpr" as catalog
 
-assert(size(catalog["framework_registry_catalog"]()) == 39, "framework registry must combine five foundations, nineteen governance frameworks and fifteen Banka profiles")
+assert(size(catalog["framework_registry_catalog"]()) == 6, "public framework registry must expose exactly the six final Jora families")
+assert(size(catalog["framework_registry_legacy_catalog"]()) == 39, "legacy framework modules must remain available through compatibility discovery")
+make expected_final_ids := [
+    "jora.framework.kapsul.v1", "jora.framework.estromo.v1",
+    "jora.framework.pzero.v1", "jora.framework.odin-odin.v1",
+    "jora.framework.hwgx.v1", "jora.framework.zozo.v1"
+]
+assert(catalog["framework_registry_ids"]() == expected_final_ids, "public IDs must be the six canonical framework IDs")
+assert(catalog["framework_registry_find"]("Kapsul") != nothing, "Kapsul must be discoverable")
+assert(catalog["framework_registry_find"]("Odin-Odin") != nothing, "Odin-Odin must be discoverable")
 assert(size(catalog["framework_registry_foundations"]()) == 5, "the foundational catalog must remain unchanged")
 assert(size(catalog["framework_registry_governance"]()) == 19, "the governance domain catalog must contain nineteen frameworks")
 assert(size(catalog["framework_registry_workframe_kinds"]()) == 60, "workframe kinds must remain a separate sixty-entry catalog")
@@ -14,6 +23,6 @@ assert(govlex[0] == "governance.govlex.v1", "GovLex must expose its stable versi
 make krios := catalog["framework_registry_find"]("krios-asm")
 assert(krios != nothing, "Krios-ASM must be discoverable")
 assert(krios[0] == "banka.krios-asm.v1", "Krios-ASM must expose a stable ID")
-assert(size(catalog["framework_registry_by_layer"]("public-interface")) == 2, "the public interface layer must expose Civis and CivicText")
+assert(size(catalog["framework_registry_legacy_by_layer"]("public-interface")) == 2, "the public interface layer must expose Civis and CivicText")
 
-emit "REAPER_FRAMEWORK_REGISTRY_V1:PASS"
+emit "REAPER_FRAMEWORK_REGISTRY_V2:PASS"
