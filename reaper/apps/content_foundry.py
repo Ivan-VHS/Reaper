@@ -543,7 +543,11 @@ def _text_task(payload: dict[str, Any]) -> dict[str, Any]:
         normalized = [require_object(row, f"rows[{index}]") for index, row in enumerate(rows)]
         columns = payload.get("columns")
         if columns is None:
-            columns = sorted({key for row in normalized for key in row})
+            columns = []
+            for row in normalized:
+                for key in row:
+                    if key not in columns:
+                        columns.append(key)
         if not isinstance(columns, list) or len(columns) > 256 or any(not isinstance(key, str) for key in columns):
             raise ApplicationInputError("'columns' must be an array of up to 256 text field names")
         stream = io.StringIO(newline="")
