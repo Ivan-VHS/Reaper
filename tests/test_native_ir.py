@@ -34,7 +34,8 @@ class NativeTypedIRTests(unittest.TestCase):
                     NativeIRValue(2, "BINARY", native_type, (0, 1)),
                 ), "fixed-width.rpr"))
 
-    def test_verifier_checks_ssa_order_and_runtime_signatures(self) -> None:        values = (
+    def test_verifier_checks_ssa_order_and_runtime_signatures(self) -> None:
+        values = (
             NativeIRValue(0, "CONST", NativeType.I64, symbol="20"),
             NativeIRValue(1, "CONST", NativeType.I64, symbol="22"),
             NativeIRValue(2, "BINARY", NativeType.I64, (0, 1), runtime_call="i64.add"),

@@ -217,7 +217,8 @@ emit byte or unsigned_one
         self.assertEqual(result.stdout, "5\n7\n0\n1\n")
         self.assertEqual(result.stderr, "")
 
-    def test_native_unsigned_and_signed_overflow_fail_at_runtime(self) -> None:        try:
+    def test_native_unsigned_and_signed_overflow_fail_at_runtime(self) -> None:
+        try:
             compiler = find_c_compiler()
         except NativeToolchainError:
             self.skipTest("GCC-compatible C compiler is not installed")
