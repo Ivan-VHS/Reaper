@@ -18,7 +18,7 @@ import shutil
 import struct
 import wave
 import zlib
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
 from typing import Any
 
@@ -195,7 +195,15 @@ def _font_task(payload: dict[str, Any]) -> dict[str, Any]:
         suffix = local_path.suffix.lower()
         if suffix not in allowed_formats:
             raise ApplicationInputError(f"font_files[{index}].file must end in .woff2, .woff, .ttf or .otf")
-        if local_path.is_absolute() or ".." in local_path.parts or len(file_name) > 240:
+        windows_path = PureWindowsPath(file_name)
+        if (
+            local_path.is_absolute()
+            or windows_path.is_absolute()
+            or ".." in local_path.parts
+            or ".." in windows_path.parts
+            or any(ord(char) < 32 for char in file_name)
+            or len(file_name) > 240
+        ):
             raise ApplicationInputError(f"font_files[{index}].file must be a safe relative asset path")
         weight = row.get("weight", "400")
         if str(weight) not in {"100", "200", "300", "400", "500", "600", "700", "800", "900", "normal", "bold"}:
