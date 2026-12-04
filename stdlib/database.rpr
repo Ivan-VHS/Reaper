@@ -1,0 +1,152 @@
+# std.database — safe, typed SQLite API for Reaper.
+# Import with: import "../stdlib/database.rpr" as database
+# All fallible operations return ResultValue (ok/err). SQLite native pointers
+# stay private to std.database.ffi and the Reaper runtime.
+
+import "database.ffi.rpr" as ffi
+
+export make DbErrorKind := [
+    "Connection", "Query", "Bind", "Transaction", "Decode", "Closed"
+]
+export make SqlValueKind := ["Null", "Int", "Float", "Text", "Blob"]
+export make ABI_INFO := ffi["ABI_INFO"]
+
+# Connection lifecycle
+export craft open(path) {
+    yield ffi["open_v2"](path, ffi["SQLITE_OPEN_DEFAULT"])
+}
+
+export craft open_readonly(path) {
+    yield ffi["open_v2"](path, ffi["SQLITE_OPEN_READONLY_FULLMUTEX"])
+}
+
+export craft open_in_memory() {
+    yield open(":memory:")
+}
+
+export craft close(connection) {
+    yield ffi["close_v2"](connection)
+}
+
+# SQL values. Raw Reaper null/int/float/text/blob parameters are also accepted
+# by bind/bind_all and coerced to their corresponding SqlValue variant.
+export craft sql_null() {
+    yield database_sql_null()
+}
+
+export craft sql_int(value) {
+    yield database_sql_int(value)
+}
+
+export craft sql_float(value) {
+    yield database_sql_float(value)
+}
+
+export craft sql_text(value) {
+    yield database_sql_text(value)
+}
+
+export craft sql_blob(value) {
+    yield database_sql_blob(value)
+}
+
+export craft sql_value(value) {
+    yield database_sql_value(value)
+}
+
+# Prepared statements. Public bind indexes are zero-based and converted to
+# SQLite's one-based parameter indexes inside Statement.bind().
+export craft prepare(connection, sql) {
+    yield ffi["prepare_v2"](connection, sql)
+}
+
+export craft bind(statement, index, value) {
+    yield database_bind(statement, index, value)
+}
+
+export craft bind_all(statement, parameters) {
+    yield database_bind_all(statement, parameters)
+}
+
+export craft reset(statement) {
+    yield ffi["reset"](statement)
+}
+
+export craft clear_bindings(statement) {
+    yield ffi["clear_bindings"](statement)
+}
+
+export craft step(statement) {
+    yield ffi["step"](statement)
+}
+
+export craft stmt_exec(statement) {
+    yield database_stmt_exec(statement)
+}
+
+export craft stmt_query(statement) {
+    yield database_stmt_query(statement)
+}
+
+export craft finalize(statement) {
+    yield ffi["finalize"](statement)
+}
+
+# Convenience operations prepare, bind, execute/read, and finalize within
+# one call. Query rows and every TEXT/BLOB column are copied before step moves.
+export craft exec(target, sql, parameters) {
+    yield database_exec(target, sql, parameters)
+}
+
+export craft query(target, sql, parameters) {
+    yield database_query(target, sql, parameters)
+}
+
+export craft changes(connection) {
+    yield ffi["changes"](connection)
+}
+
+export craft errmsg(connection) {
+    yield ffi["errmsg"](connection)
+}
+
+# Transaction(callback) commits only when callback returns Ok. An Err result
+# or runtime exception triggers ROLLBACK. The callback receives an opaque tx
+# handle; its SQL operations are routed through the same prepared API.
+export craft begin_transaction(connection, immediate) {
+    yield database_begin_transaction(connection, immediate)
+}
+
+export craft transaction(connection, body, immediate) {
+    yield database_transaction(connection, body, immediate)
+}
+
+export craft commit(transaction) {
+    yield database_commit(transaction)
+}
+
+export craft rollback(transaction) {
+    yield database_rollback(transaction)
+}
+
+# Row values use zero-based indexes. Names are matched exactly; typed accessors
+# return Decode errors rather than silently coercing unrelated SQLite types.
+export craft row_get(row, index) {
+    yield database_row_get(row, index)
+}
+
+export craft row_get_by_name(row, name) {
+    yield database_row_get_by_name(row, name)
+}
+
+export craft row_get_text(row, name) {
+    yield database_row_get_text(row, name)
+}
+
+export craft row_get_int64(row, name) {
+    yield database_row_get_int64(row, name)
+}
+
+export craft row_get_opt_text(row, name) {
+    yield database_row_get_opt_text(row, name)
+}
