@@ -168,25 +168,59 @@ def _settings_path(app_key: str) -> Path:
     return config_home / app_key / "ui-settings.json"
 
 
-def _load_theme(app_key: str) -> str:
+def _read_ui_settings(app_key: str) -> dict[str, object]:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
-        theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "mora"
+        return payload if isinstance(payload, dict) else {}
     except (OSError, ValueError, TypeError):
-        return "mora"
+        return {}
 
 
-def _save_theme(app_key: str, theme: str) -> None:
+def _write_ui_settings(app_key: str, payload: dict[str, object]) -> None:
     path = _settings_path(app_key)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
-            json.dumps({"version": 1, "theme": theme}, ensure_ascii=False, indent=2) + "\n",
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
     except OSError:
         return
+
+
+def _load_theme(app_key: str) -> str:
+    payload = _read_ui_settings(app_key)
+    theme = payload.get("theme")
+    if app_key == "reaper-studio":
+        # Migrate the previous dark-shell identifiers to the canonical MORA
+        # Light / MORA Dark pair without deleting the existing settings file.
+        if theme in {"dark", "night"}:
+            return "mora"
+        if theme in {"dawn", "sunset"}:
+            return "light"
+    return theme if isinstance(theme, str) and theme in PALETTES else "mora"
+
+
+def _save_theme(app_key: str, theme: str) -> None:
+    payload = _read_ui_settings(app_key)
+    payload.update({"version": 1, "theme": theme})
+    _write_ui_settings(app_key, payload)
+
+
+def _load_persona(app_key: str) -> str:
+    from_environment = os.environ.get("MORA_UI_ACCENT", "").strip().casefold()
+    if from_environment in MORA_PERSONA_PALETTES:
+        return from_environment
+    configured = _read_ui_settings(app_key).get("persona")
+    if isinstance(configured, str) and configured.casefold() in MORA_PERSONA_PALETTES:
+        return configured.casefold()
+    return "harper"
+
+
+def _save_persona(app_key: str, persona: str) -> None:
+    payload = _read_ui_settings(app_key)
+    payload.update({"version": 1, "persona": persona})
+    _write_ui_settings(app_key, payload)
 
 
 def _system_dark() -> bool:
@@ -269,12 +303,14 @@ def _paint_native_widgets(root: tk.Misc, palette: dict[str, str]) -> None:
 def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     """Apply and persist light/dark semantic tokens across all Studio surfaces."""
     mora_theme = os.environ.get("MORA_THEME_MODE", "").strip().casefold()
-    inherited_theme = mora_theme if mora_theme in {"light", "dark"} else None
+    inherited_theme = {"light": "light", "dark": "mora"}.get(mora_theme)
     selected = theme if theme in PALETTES else (
         inherited_theme or getattr(root, "_dak_theme", None) or _load_theme(app_key)
     )
     palette = dict(PALETTES[selected])
-    persona = persona_palette_for()
+    persona_name = getattr(root, "_mora_persona_name", None) or _load_persona(app_key)
+    root._mora_persona_name = persona_name  # type: ignore[attr-defined]
+    persona = persona_palette_for(persona_name)
     palette.update({
         "persona_accent": persona["accent"],
         "persona_deep": persona["deep"],
@@ -369,7 +405,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    next_mode = "light" if current in {"dark", "night", "mora"} else "dark"
+    next_mode = "light" if current in {"dark", "night", "mora"} else "mora"
     return apply_theme(root, app_key, next_mode)
 
 
@@ -453,6 +489,18 @@ def persona_palette_for(name: str | None = None) -> dict[str, str]:
     selected = str(name or os.environ.get("MORA_UI_ACCENT", "harper")).casefold()
     return dict(MORA_PERSONA_PALETTES.get(selected, MORA_PERSONA_PALETTES["harper"]))
 
+
+
+def set_persona_accent(root: tk.Misc, app_key: str, name: str) -> str:
+    """Persist and apply one MORA accent family without changing theme mode."""
+    selected = str(name or "").strip().casefold()
+    if selected not in MORA_PERSONA_PALETTES:
+        raise ValueError(f"unknown MORA accent: {name!r}")
+    root._mora_persona_name = selected  # type: ignore[attr-defined]
+    _save_persona(app_key, selected)
+    current_theme = getattr(root, "_dak_theme", _load_theme(app_key))
+    apply_theme(root, app_key, current_theme)
+    return selected
 
 def syntax_palette_for(mode: str = "dark") -> dict[str, str]:
     """Return the MORA semantic syntax spectrum without changing theme settings."""
