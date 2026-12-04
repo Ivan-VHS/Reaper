@@ -6,6 +6,20 @@ export craft diagramica_integer(value, minimum, maximum) {
     yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
 }
 
+export craft diagramica_array_replace(values, target, replacement) {
+    vary result := []
+    vary index := 0
+    each value in values {
+        when index == target {
+            change result := push(result, replacement)
+        } otherwise {
+            change result := push(result, value)
+        }
+        change index := index + 1
+    }
+    yield result
+}
+
 export craft diagramica_graph_validate(nodes, edges) {
     when kind(nodes) != "list" or size(nodes) < 1 or size(nodes) > 64 or kind(edges) != "list" or size(edges) > 512 {
         yield ["ERR", "DIA-0001", "graph bounds are 1..64 nodes and at most 512 edges"]
@@ -47,7 +61,7 @@ export craft diagramica_topological_order(nodes, edges) {
         change index := index + 1
     }
     each edge in edges {
-        change indegree[edge[1]] := indegree[edge[1]] + 1
+        change indegree := diagramica_array_replace(indegree, edge[1], indegree[edge[1]] + 1)
     }
     vary ordered := []
     vary visited := 0
@@ -63,11 +77,11 @@ export craft diagramica_topological_order(nodes, edges) {
         when selected == -1 {
             yield ["ERR", "DIA-0007", "synchronous graph contains a cycle"]
         }
-        change done[selected] := true
+        change done := diagramica_array_replace(done, selected, true)
         change ordered := push(ordered, nodes[selected])
         each edge in edges {
             when edge[0] == selected {
-                change indegree[edge[1]] := indegree[edge[1]] - 1
+                change indegree := diagramica_array_replace(indegree, edge[1], indegree[edge[1]] - 1)
             }
         }
         change visited := visited + 1
@@ -111,9 +125,12 @@ export craft diagramica_chart_svg(values, width, height, color) {
             yield ["ERR", "DIA-0010", "chart values must be bounded integers"]
         }
     }
-    make bounds := min_max(values)
-    make min_value := bounds[0]
-    make max_value := bounds[1]
+    vary min_value := values[0]
+    vary max_value := values[0]
+    each value in values {
+        when value < min_value { change min_value := value }
+        when value > max_value { change max_value := value }
+    }
     make span := max_value - min_value
     when span == 0 { change span := 1 }
     make plot_width := width - 32
