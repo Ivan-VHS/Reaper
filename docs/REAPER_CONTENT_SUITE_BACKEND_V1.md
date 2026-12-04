@@ -1,15 +1,16 @@
 # Reaper Offline Content Suite Backend v1
 
 **Contract:** reaper.content-suite/v1  
+**Shared records:** reaper.content-suite-records/v1  
 **Owner:** Reaper  
-**Source of truth:** domains/content_suite/contract.rpr  
-**Status:** executable product-scope catalog and conformance fixture; five replacement applications are not yet implemented.
+**Source of truth:** domains/content_suite/contract.rpr and domains/content_suite/backend_records.rpr  
+**Status:** executable application catalog and shared record validators; five replacement applications are not yet implemented.
 
 ## 1. Target outcome
 
 Deliver five separate local applications whose feature sets cover the full functional scope attributed to the software in the supplied offline-tools encyclopedia. The goal is functional replacement, not a launcher that merely opens the existing tools and not a bundle of unverified wrappers.
 
-The five domains are Publishing and Typography, Graphics and 3D, Audio Production, Video/Animation/VFX, and Development/Knowledge/Utilities. Their exact source-tool coverage is listed in domains/content_suite/README.md and in the executable catalog.
+The five domains are Publishing and Typography, Graphics and 3D, Audio Production, Video/Animation/VFX, and Development/Knowledge/Utilities. Exact source-tool coverage and stable feature IDs are in the Reaper-native catalog and domains/content_suite/README.md.
 
 ## 2. Reaper backend role
 
@@ -23,7 +24,7 @@ Reaper is the contract and orchestration layer:
 - snapshots/generation checks for mutations;
 - diagnostics, audit events and conformance reporting.
 
-The existing local Reaper HTTP service is a developer/runtime boundary for parse, type-check and restricted execution. It is not an application API for five content products. This increment does not add routes, a database, a public server, CORS, remote sessions or cloud infrastructure.
+The existing local Reaper HTTP service is a developer/runtime boundary for parse, type-check and restricted execution. It is not an application API for five content products. This work does not add routes, a database, a public server, CORS, remote sessions or cloud infrastructure.
 
 ## 3. Application backends
 
@@ -53,7 +54,7 @@ Parity scope: multi-track non-linear editing, multi-camera workflows, proxy medi
 
 Source programs: DaVinci Resolve, Kdenlive, Shotcut, Olive, Blender animation/compositing, Synfig Studio, OpenToonz, Natron and FFmpeg.
 
-Boundary: codecs and rendering must be real local engines with format-specific tests. The catalog does not claim that an FFmpeg wrapper is equivalent to an NLE or compositor.
+Boundary: codecs and rendering must be real local engines with format-specific tests. The catalog does not claim that an FFmpeg wrapper is equivalent to an NLE or compositor. Motion engine ownership remains unassigned.
 
 ### Foundry — Development, Knowledge and Utilities
 
@@ -63,18 +64,20 @@ Source programs: VS Code Portable, JetBrains Community IDEs, Sublime Text, XAMPP
 
 Boundary: filesystem, process, container and secret operations are explicit OS capabilities. Reaper language syntax or a plugin manifest cannot grant privileges.
 
-## 4. Shared backend contracts
+## 4. Shared backend records
 
-The following domain records are required before the products become feature-complete:
+The Reaper source module domains/content_suite/backend_records.rpr validates six stable positional records. Their wire representation is defined in schemas/reaper.content-suite-records.v1.schema.json.
 
-- Project: stable ID, schema version, application ID, generation, workspace root token, settings and recovery metadata.
-- Asset: stable ID, media/document kind, content hash, size, declared format, metadata, tags and provenance.
-- Operation: operation ID, contract ID/version, input references, expected generation, effect set, capability requirements and deadline.
-- Job: job ID, queued/running/cancelled/failed/completed state, bounded progress, checkpoint reference and diagnostic list.
-- Plugin: publisher identity, version, target ABI, declared capabilities, file hashes, signature/trust state and sandbox policy.
-- Snapshot: project generation, manifest hash, asset references and recovery compatibility.
+| Record | Positional layout | Invariants |
+|---|---|---|
+| Project | schema, project_id, app_id, generation, workspace_token, settings, recovery_ref | known app; non-negative integer generation; bounded token; unique key/value settings; optional recovery reference |
+| Asset | schema, asset_id, project_id, kind, size_bytes, sha256, format_id, metadata, tags, provenance | allowlisted asset kind; bounded integer size; 64-character content digest; unique metadata keys and tags |
+| Operation | schema, operation_id, contract_id, contract_version, app_id, action, input_asset_ids, expected_generation, effects, capabilities, deadline_ns, budget | versioned operation; known app; optional generation; allowlisted effects; explicit capability list; positive monotonic deadline; finite memory/step/queue/payload budget |
+| Job | schema, job_id, operation_id, state, progress, checkpoint_ref, diagnostics | bounded lifecycle state; progress 0–100; optional checkpoint; bounded diagnostics |
+| Plugin | schema, plugin_id, publisher_id, version, target_abi, capabilities, content_hashes, trust_state, sandbox_policy | publisher and ABI identity; declared capabilities; file hashes; explicit trust state; non-empty sandbox policy |
+| Snapshot | schema, snapshot_id, project_id, generation, manifest_sha256, asset_ids, created_monotonic_ns | project generation; manifest digest; bounded unique asset references; monotonic creation value |
 
-All persisted formats require explicit versions and migrations. Writes must use atomic replacement or the owning storage transaction; stale generations return conflict. Importers must bound file size, archive depth, entry count, decompressed size and path traversal. Long operations must have queue bounds, cancellation semantics, deadlines, checkpoints where safe and deterministic failure outcomes.
+The Reaper conformance fixture exercises valid and invalid values, including negative/fractional generations, unknown app/asset values, duplicate metadata keys, malformed hashes, unknown effects, zero budgets, unknown job/trust states and malformed snapshots. The CI workflow runs the fixture on both the reference tree-walk engine and the bytecode VM. This validates record semantics only; it is not a durable store, queue, snapshot engine or plugin sandbox.
 
 ## 5. Engine adapter contract
 
@@ -91,14 +94,26 @@ An adapter is registered only when its implementation and tests exist. It declar
 
 The default state is unavailable. Unknown adapters fail explicitly as unsupported_operation or unavailable. No ambient filesystem, shell, process, device, network or native-library access is allowed.
 
-## 6. Completion gates
+## 6. Shared runtime requirements still outstanding
+
+The six records are not a substitute for the following actual runtime services:
+
+- durable local project and asset stores, schema migrations, atomic writes and backup/restore;
+- safe media/document import and export, format probes, codecs and conversion fidelity;
+- per-app editing/processing engines, UI workflows, undo/redo and autosave;
+- bounded job scheduler with queue saturation, cancellation, deadlines, checkpoints and crash recovery;
+- plugin discovery, signature/provenance verification, ABI compatibility and OS-enforced isolation;
+- local full-text and metadata search, previews and content-addressed caches;
+- audit history, localization, accessibility, performance budgets and offline soak tests.
+
+## 7. Completion gates
 
 A product may be marked implemented only after every feature ID has an operation contract, a working engine path, a supported-format matrix, user-visible interaction, persistent project behavior, resource and security limits, and tests on the advertised platforms.
 
 Parity evidence must be feature-based, not line-count-based. Compare observable outputs and workflows against documented behavior of each source program. Include malformed files, large inputs, conversion fidelity, crash recovery, undo/redo, deterministic repeatability, performance budgets, accessibility and offline operation. A wrapper launch, parser pass, registry entry or green catalog test is not parity evidence.
 
-## 7. Current implementation status
+## 8. Current implementation status
 
-Delivered by this increment: five Reaper-native application records; complete source-tool inventory from the supplied list; stable feature IDs; explicit ownership and integration gates; positive, negative, duplicate-ID and unknown-ID contract checks; and a CI workflow that exercises the catalog on the tree-walk and VM engines.
+Implemented by the current branch increment: five Reaper-native application records; source-tool inventory; stable feature IDs; shared project/asset/operation/job/plugin/snapshot record validators; a versioned JSON Schema; positive/negative/boundary fixtures; focused unit tests; and a GitHub Actions workflow targeting the reference runtime and bytecode VM.
 
-Not delivered by this increment: the five application UIs, full engines, format codecs, persistent content store, plugin sandbox, renderer/DSP hosts, real external adapters or feature parity. Those remain implementation work and must not be described as complete.
+Not delivered: five application UIs, full engines, format codecs, persistent content store, bounded scheduler implementation, plugin sandbox, renderer/DSP hosts, real external adapters or feature parity. Those remain implementation work and must not be described as complete.

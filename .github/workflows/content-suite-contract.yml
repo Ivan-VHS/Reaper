@@ -6,13 +6,17 @@ on:
     paths:
       - "domains/content_suite/**"
       - "schemas/reaper.content-suite.v1.schema.json"
+      - "schemas/reaper.content-suite-records.v1.schema.json"
       - "tests/test_content_suite_contract.py"
+      - "tests/test_content_suite_records.py"
       - ".github/workflows/content-suite-contract.yml"
   pull_request:
     paths:
       - "domains/content_suite/**"
       - "schemas/reaper.content-suite.v1.schema.json"
+      - "schemas/reaper.content-suite-records.v1.schema.json"
       - "tests/test_content_suite_contract.py"
+      - "tests/test_content_suite_records.py"
       - ".github/workflows/content-suite-contract.yml"
   workflow_dispatch:
 
@@ -21,9 +25,9 @@ permissions:
 
 jobs:
   contract:
-    name: Validate Reaper catalog and both execution engines
+    name: Validate Content Suite catalogs and shared record contracts
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -31,15 +35,25 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Validate catalog source
+      - name: Validate five-application catalog source
         run: python -m reaper --check domains/content_suite/conformance.rpr
-      - name: Execute with reference tree-walk runtime
+      - name: Execute application catalog with reference runtime
         run: |
           python -m reaper domains/content_suite/conformance.rpr | tee content-suite-treewalk.txt
           grep -qx "CONTENT_SUITE_CONTRACT:PASS" content-suite-treewalk.txt
-      - name: Execute with bytecode VM
+      - name: Execute application catalog with bytecode VM
         run: |
           python -m reaper --engine vm domains/content_suite/conformance.rpr | tee content-suite-vm.txt
           grep -qx "CONTENT_SUITE_CONTRACT:PASS" content-suite-vm.txt
-      - name: Run focused unit tests
-        run: python -m unittest tests.test_content_suite_contract -v
+      - name: Validate shared backend record source
+        run: python -m reaper --check domains/content_suite/backend_records_conformance.rpr
+      - name: Execute record contracts with reference runtime
+        run: |
+          python -m reaper domains/content_suite/backend_records_conformance.rpr | tee content-records-treewalk.txt
+          grep -qx "CONTENT_SUITE_RECORDS:PASS" content-records-treewalk.txt
+      - name: Execute record contracts with bytecode VM
+        run: |
+          python -m reaper --engine vm domains/content_suite/backend_records_conformance.rpr | tee content-records-vm.txt
+          grep -qx "CONTENT_SUITE_RECORDS:PASS" content-records-vm.txt
+      - name: Run focused catalog and record tests
+        run: python -m unittest tests.test_content_suite_contract tests.test_content_suite_records -v

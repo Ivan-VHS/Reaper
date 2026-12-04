@@ -1,8 +1,8 @@
 # Offline Content Suite — Reaper domain contract v1
 
-This domain defines the backend boundary for five independent offline-first applications. The canonical executable catalog is contract.rpr; conformance.rpr is its positive, negative and boundary fixture.
+This domain defines the backend boundary for five independent offline-first applications. The canonical application catalog is contract.rpr; backend_records.rpr defines the shared record validators; the two conformance files provide positive, negative and boundary fixtures.
 
-**Current maturity: catalog and contract validation only.** No full replacement engine is claimed by this increment. Each application remains planned until its operation contracts, processing engines, adapters, persistence, UI integration and feature-parity tests are implemented.
+**Current maturity: product catalog and shared record contracts only.** No full replacement engine is claimed by this increment. Each application remains planned until its operation contracts, processing engines, adapters, persistence, UI integration and feature-parity tests are implemented.
 
 ## Five application domains
 
@@ -16,7 +16,7 @@ This domain defines the backend boundary for five independent offline-first appl
 
 Blender is intentionally cross-listed: its modeling and CAD-adjacent creative workflows belong to Visual; animation and compositing workflows belong to Motion. FFmpeg and Pandoc are shared conversion foundations even though each has one primary product home.
 
-## Canonical record
+## Canonical application record
 
 Each catalog row has seven positional fields:
 
@@ -30,6 +30,21 @@ Each catalog row has seven positional fields:
 
 The catalog is a Reaper-native domain inventory, not an execution dispatcher. A future request must resolve through the existing Reaper backend envelope and declare its contract version, effects, capabilities, budget, deadline and typed payload.
 
+## Shared backend records
+
+backend_records.rpr owns deterministic validation for six versioned records. schemas/reaper.content-suite-records.v1.schema.json defines the corresponding positional JSON wire shapes.
+
+| Record | Contract | Main invariants |
+|---|---|---|
+| Project | reaper.content.project/v1 | one of the five app IDs, non-negative generation, bounded workspace token, unique setting keys |
+| Asset | reaper.content.asset/v1 | bounded kind/size/format, 64-character content digest, unique tags, bounded metadata and provenance |
+| Operation | reaper.content.operation/v1 | app/contract version, input IDs, optional expected generation, allowlisted effects, explicit capabilities, monotonic deadline and finite resource budget |
+| Job | reaper.content.job/v1 | bounded state machine, 0–100 progress, optional checkpoint, bounded diagnostics |
+| Plugin | reaper.content.plugin/v1 | publisher/version/ABI, declared capabilities, content digests, explicit trust state and sandbox policy |
+| Snapshot | reaper.content.snapshot/v1 | project generation, manifest digest, bounded asset references and monotonic creation value |
+
+The record fixtures reject negative generations, unknown application and asset kinds, malformed metadata, unlisted effects (including network), empty budgets, unknown job/trust states and malformed snapshot digests. The validator requires an explicit effect list and does not grant the corresponding capability; the host must issue each capability independently.
+
 ## Ownership and boundaries
 
 - Reaper owns application contracts, deterministic domain policy, feature admission, job orchestration, adapter selection and diagnostics.
@@ -39,9 +54,9 @@ The catalog is a Reaper-native domain inventory, not an execution dispatcher. A 
 - OS-facing file operations, containers, storage and privileged actions require explicit DAK/DuckOS host capabilities. No ambient filesystem, process, shell, device or network access is introduced.
 - The default mode is local-first and offline. There is no hosted account system, cloud sync, remote control plane or external API dependency in this contract.
 
-## Shared backend foundations required for parity
+## Shared runtime foundations still required for parity
 
-A complete implementation needs: project/workspace lifecycle; document and asset metadata; content hashing and duplicate detection; safe import/export; format identification and conversion; preview/cache management; versioned snapshots and undo/redo; bounded background jobs with cancellation and checkpoints; plugin manifests, trust and sandbox policy; local search; backup/restore; audit and diagnostics; localization and accessibility.
+Beyond the records, a complete implementation needs project/workspace lifecycle; durable content and metadata stores; content hashing and duplicate detection; safe import/export; format identification and conversion; preview/cache management; versioned snapshots and undo/redo; bounded background jobs with cancellation and checkpoints; plugin loading, trust verification and isolation; local search; backup/restore; audit and diagnostics; localization and accessibility.
 
 These shared services do not replace application-specific engines. Every product must own its domain operations and prove them independently.
 
@@ -52,6 +67,9 @@ From the repository root:
     python -m reaper --check domains/content_suite/conformance.rpr
     python -m reaper domains/content_suite/conformance.rpr
     python -m reaper --engine vm domains/content_suite/conformance.rpr
-    python -m unittest tests.test_content_suite_contract -v
+    python -m reaper --check domains/content_suite/backend_records_conformance.rpr
+    python -m reaper domains/content_suite/backend_records_conformance.rpr
+    python -m reaper --engine vm domains/content_suite/backend_records_conformance.rpr
+    python -m unittest tests.test_content_suite_contract tests.test_content_suite_records -v
 
-A passing catalog fixture verifies only the five application records and their declared boundaries. It does not verify file codecs, DTP layout, graphics processing, CAD geometry, audio DSP, video rendering, IDE behavior, storage security or parity with the listed programs.
+A passing fixture verifies only record shapes and declared boundaries. It does not verify file codecs, DTP layout, graphics processing, CAD geometry, audio DSP, video rendering, IDE behavior, storage security or parity with the listed programs.
