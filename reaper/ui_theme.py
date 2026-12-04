@@ -1,4 +1,4 @@
-"""Dak white-blue-red theme primitives for Reaper Studio."""
+"""MORA Light/Dark theme primitives for Reaper Studio."""
 from __future__ import annotations
 
 import ctypes
@@ -75,37 +75,6 @@ PALETTES: dict[str, dict[str, str]] = {
     },
 }
 
-# Preserve the previously shipped atmospheric theme presets alongside the
-# 2026 light/dark semantic defaults. They remain selectable via REAPER_UI_THEME.
-PALETTES.update({
-    "dawn": {
-        "bg": "#F3F6FA", "surface": "#FFFFFF", "elevated": "#EAF0F8",
-        "fg": "#10243A", "secondary": "#365A83", "muted": "#526A82",
-        "heading": "#0039A6", "blue": "#0039A6", "blue_hover": "#0A1E46", "on_blue": "#FFFFFF",
-        "red": "#B51A10", "red_hover": "#D52B1E", "on_red": "#FFFFFF",
-        "border": "#CBD6E4", "focus": "#D52B1E", "selection": "#0039A6",
-        "selection_fg": "#FFFFFF", "disabled": "#74849A",
-    },
-    "sunset": {
-        "bg": "#F5EFE8", "surface": "#FFF9F2", "elevated": "#EDE2D5",
-        "fg": "#322B2A", "secondary": "#68564F", "muted": "#78685F",
-        "heading": "#0039A6", "blue": "#0039A6", "blue_hover": "#0A1E46", "on_blue": "#FFFFFF",
-        "red": "#B51A10", "red_hover": "#D52B1E", "on_red": "#FFFFFF",
-        "border": "#D8C5B5", "focus": "#D52B1E", "selection": "#0039A6",
-        "selection_fg": "#FFFFFF", "disabled": "#887D74",
-    },
-    "night": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
-        "heading": "#FFFFFF", "blue": "#73B7FF", "blue_hover": "#9ACBFF", "on_blue": "#071A2D",
-        "red": "#FF7D78", "red_hover": "#FFA39B", "on_red": "#190B0B",
-        "border": "#3A3A3A", "focus": "#9ACBFF", "selection": "#174C7D",
-        "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
-    },
-})
-
-
-
 def contrast_ratio(foreground: str, background: str) -> float:
     """Return WCAG contrast ratio for two #RRGGBB colors."""
     def luminance(value: str) -> float:
@@ -127,7 +96,7 @@ def contrast_ratio(foreground: str, background: str) -> float:
 def _install_semantic_status_tokens() -> None:
     """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
     for theme_name, palette in PALETTES.items():
-        dark = theme_name in {"dark", "night", "mora"}
+        dark = theme_name == "dark"
         palette.update({
             "success": "#2EAD68" if dark else "#187A45",
             "warning": "#FFD700" if dark else "#8A5A00",
@@ -208,7 +177,7 @@ def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
         theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "mora"
+        return {"mora": "dark", "night": "dark", "dawn": "light", "sunset": "light"}.get(theme, theme) if theme in {"light", "dark", "mora", "night", "dawn", "sunset"} else "dark"
     except (OSError, ValueError, TypeError):
         return "mora"
 
@@ -218,7 +187,7 @@ def _save_theme(app_key: str, theme: str) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
-            json.dumps({"version": 1, "theme": theme}, ensure_ascii=False, indent=2) + "\n",
+            json.dumps({"version": 2, "theme": {"mora": "dark", "night": "dark", "dawn": "light", "sunset": "light"}.get(theme, theme)}, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
     except OSError:
@@ -253,13 +222,15 @@ def _system_dark() -> bool:
 def palette_for(mode: str = "system", *, system_dark: bool | None = None) -> dict[str, str]:
     """Compatibility adapter for the previous Reaper theme API."""
     requested = str(mode or "system").casefold()
-    override = os.environ.get(THEME_ENV, "").casefold()
+    aliases = {"mora": "dark", "night": "dark", "dawn": "light", "sunset": "light"}
+    override = aliases.get(os.environ.get(THEME_ENV, "").casefold(), os.environ.get(THEME_ENV, "").casefold())
+    requested = aliases.get(requested, requested)
     if requested == "system" and override in PALETTES:
         requested = override
     if requested == "system":
         requested = "dark" if (_system_dark() if system_dark is None else system_dark) else "light"
     if requested not in PALETTES:
-        raise ValueError("Theme must be 'system', 'light', 'dark', 'dawn', 'sunset' or 'night'")
+        raise ValueError("Theme must be MORA Light, MORA Dark or system")
     result = dict(PALETTES[requested])
     issues = palette_contrast_issues(result)
     if issues:
@@ -305,10 +276,13 @@ def _paint_native_widgets(root: tk.Misc, palette: dict[str, str]) -> None:
 def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     """Apply and persist light/dark semantic tokens across all Studio surfaces."""
     mora_theme = os.environ.get("MORA_THEME_MODE", "").strip().casefold()
-    inherited_theme = mora_theme if mora_theme in {"light", "dark"} else None
-    selected = theme if theme in PALETTES else (
-        getattr(root, "_dak_theme", None) or _load_theme(app_key)
-    )
+    aliases = {"mora": "dark", "night": "dark", "dawn": "light", "sunset": "light"}
+    requested = aliases.get(str(theme or "").casefold(), str(theme or "").casefold())
+    if not requested and mora_theme in {"light", "dark"}:
+        requested = mora_theme
+    selected = requested if requested in PALETTES else (getattr(root, "_dak_theme", None) or _load_theme(app_key))
+    if selected not in PALETTES:
+        selected = "dark"
     palette = PALETTES[selected]
     root._dak_theme = selected  # type: ignore[attr-defined]
     root._dak_palette = dict(palette)  # type: ignore[attr-defined]
@@ -399,10 +373,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    order = ("mora", "dawn", "sunset", "night")
-    if current in {"light", "dark"}:
-        current = "night" if current == "dark" else "dawn"
-    next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
+    next_mode = "light" if current == "dark" else "dark"
     return apply_theme(root, app_key, next_mode)
 
 
