@@ -201,7 +201,7 @@ export craft kinetica_storyboard_layout(panel_count, width, height, gap) {
     when not kinetica_integer(panel_count, 1, 64) or not kinetica_integer(width, 160, 8192) or not kinetica_integer(height, 160, 8192) or not kinetica_integer(gap, 0, 128) {
         yield ["ERR", "KIN-0018", "storyboard dimensions or panel count are invalid"]
     }
-    make columns := panel_count
+    vary columns := panel_count
     when panel_count > 4 { change columns := 4 }
     make rows := (panel_count + columns - 1) // columns
     make panel_width := (width - (columns + 1) * gap) // columns
