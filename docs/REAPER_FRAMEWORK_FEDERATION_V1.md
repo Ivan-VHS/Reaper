@@ -1,5 +1,7 @@
 # Reaper Framework Federation v1
 
+> **Historical specification.** This describes the retired twenty-namespace v1 public registry. The current canonical registry contains six final families and is specified in [Framework Federation v2](REAPER_FRAMEWORK_FEDERATION_V2.md). The v1 operation keys were retained and grouped by v2; the v1 cardinality and ABI version are no longer current.
+
 **Schema:** `reaper.framework-registry/v1`  
 **C ABI:** `reaper.framework-cabi.v1`  
 **Implementation:** C17 registry plus twenty Reaper source modules  
