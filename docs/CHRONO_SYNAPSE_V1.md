@@ -64,7 +64,7 @@ VentuSample remains an offline-first DSP workstation. The existing fixed-capacit
 |---|---|---|
 | Reaper consent and capability policy | Foundation source added | Run parser/compiler smoke fixtures and policy conformance |
 | Pytyliki fixed-point transforms | Reaper reference source + fixtures added | Execute native language tests and verify exact integer vectors |
-| Android accelerometer/gyroscope collector | Planned in DAK | Android unit/device tests, lifecycle and allocation profiling |
+| Android accelerometer/gyroscope collector | Initial foreground-only collector and UI added in DAK; device verification pending | Android unit/device tests, lifecycle and allocation profiling |
 | Desktop input timing adapter | Not implemented | App-scoped consent UI, metadata-only adapter and Windows/Linux/macOS conformance |
 | Authenticated QUIC peer bridge | Not implemented | Pairing, authentication, replay, revocation and offline tests |
 | Native octagonal graph renderer | Not implemented | DAK UI integration and performance evidence |
