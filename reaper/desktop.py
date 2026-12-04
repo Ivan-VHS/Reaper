@@ -1192,6 +1192,68 @@ class ReaperStudio(tk.Tk):
         if self._running:
             self.status.set("Программа уже выполняется")
             return
+
+        managed_path = self._managed_relative_path(self.current_file) if self.current_file is not None else None
+        if managed_path is not None and self._studio_backend is not None and self._studio_project is not None:
+            if self._dirty and not self.save_file():
+                return
+            confirmed = messagebox.askyesno(
+                "Подтверждение выполнения",
+                "Запустить сохранённый Reaper Studio source в ограниченном reference runtime?\\n\\n"
+                "Импорты модулей, файловый ввод-вывод и native FFI отключены. "
+                "Это ограничение runtime, а не изоляция отдельным процессом.",
+                parent=self,
+            )
+            if not confirmed:
+                return
+            backend = self._studio_backend
+            backend.allow_execution = True
+            project_id = self._studio_project.project_id
+            snapshot = self._document_snapshot
+            revision = (
+                snapshot.revision
+                if snapshot is not None and snapshot.relative_path == managed_path
+                else 1
+            )
+            self.clear_output()
+            self._running = True
+            self.status.set("Ограниченное выполнение Reaper Studio в фоновом потоке…")
+
+            def managed_worker() -> None:
+                try:
+                    status_code, response = backend.run_document(
+                        project_id,
+                        managed_path,
+                        confirmed=True,
+                        revision=revision,
+                    )
+                    result = response.get("result", {})
+                    if status_code != 200 or not isinstance(result, dict) or not result.get("ok", False):
+                        error = result.get("error", {}) if isinstance(result, dict) else {}
+                        if not isinstance(error, dict):
+                            error = {}
+                        self._run_queue.put((
+                            "error",
+                            f"[{error.get('code', 'runtime_error')}] "
+                            f"{error.get('message', 'restricted runtime rejected the source')}",
+                        ))
+                        return
+                    output_lines = result.get("output", [])
+                    if isinstance(output_lines, list):
+                        for line in output_lines:
+                            self._run_queue.put(("line", str(line)))
+                    self._run_queue.put((
+                        "done",
+                        f"Выполнение завершено · {result.get('steps', 0)} шагов · Studio Backend",
+                    ))
+                except StudioBackendError as error:
+                    self._run_queue.put(("error", f"[{error.code}] {error.message}"))
+                except Exception as error:
+                    self._run_queue.put(("error", f"{type(error).__name__}: {error}"))
+
+            threading.Thread(target=managed_worker, name="reaper-studio-managed-runner", daemon=True).start()
+            return
+
         source, filename = self._source(), self._source_name()
         self.clear_output()
         self._running = True
@@ -1311,6 +1373,16 @@ class ReaperStudio(tk.Tk):
     def debug_source(self) -> None:
         if self.current_file and self.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
             self.run_node_source(inspect=True)
+            return
+        managed_path = self._managed_relative_path(self.current_file) if self.current_file is not None else None
+        if managed_path is not None:
+            messagebox.showinfo(
+                "Отладчик Reaper Studio",
+                "Нативная debug-session ещё не подключена к Studio Backend. "
+                "Для безопасного запуска используйте команду «Запустить» через ограниченный reference runtime.",
+                parent=self,
+            )
+            self.status.set("Studio debugger: not bound")
             return
         self._run_with_debugger(first_step=True)
 
