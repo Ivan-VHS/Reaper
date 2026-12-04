@@ -150,8 +150,6 @@ class Lexer:
                 self._number()
             elif char.isascii() and (char.isalpha() or char == "_"):
                 self._identifier()
-            elif char in self._GLYPH_CHARS:
-                self._glyph_operator()
             else:
                 self._operator_or_punctuation()
         eof_span = self._span(self.index, self.byte_index, self.line, self.column)
