@@ -88,7 +88,7 @@ static bool parse_uio_device(const char *path, unsigned *device_index) {
         strncmp(path, prefix, sizeof prefix - 1U) != 0)
         return false;
 
-    cursor = path + sizeof prefix - 1U;
+    cursor = path + strlen(prefix);
     if (*cursor == '\0') return false;
     for (; *cursor != '\0'; ++cursor) {
         unsigned digit;
