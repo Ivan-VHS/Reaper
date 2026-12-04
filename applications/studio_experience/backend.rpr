@@ -127,6 +127,9 @@ export craft studio_operation_valid(request) {
 }
 
 export craft studio_operation_decision(request, granted_capabilities) {
+    when kind(request) == "map" and ("relative_path" in request) and kind(request.relative_path) == "text" and size(request.relative_path) > 0 and not _studio_relative_path_valid(request.relative_path, 512) {
+        yield "deny-invalid-path"
+    }
     when not studio_operation_valid(request) {
         yield "deny-invalid-operation"
     }
