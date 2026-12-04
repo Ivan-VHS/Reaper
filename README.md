@@ -6,7 +6,7 @@ Reaper is a flow-first systems language with its own source syntax (`.rpr`), lan
 
 The language definition lives in the Semantic Core and its conformance corpus. Compiler prototypes, reference tools and editor surfaces are implementation paths; none of them independently defines the language.
 
-[Build and verify](#build-and-verify) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Language features](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Documentation index](docs/README.md)
+[Technical Atlas design standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) · [Build and verify](#build-and-verify) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Language features](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Documentation index](docs/README.md)
 
 ## Language contract
 
@@ -44,6 +44,9 @@ make verify-all
 It runs the configured reference/compatibility checks and native CTest suite. For the language contract, begin with the [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) and run the relevant [conformance corpus](conformance/README.md). A successful test run proves only the tested cases; it does not certify untested backends or privileged effects.
 
 ## Reaper Studio and developer UI
+
+Reaper Studio uses the shared [Technical Atlas visual standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) as a presentation contract while keeping source editing, diagnostics, execution output and debugger context in their existing editor-first hierarchy. The capture below is the repository's existing Studio screenshot; current live captures are also produced by the dedicated Windows screenshot workflow.
+
 
 The repository includes a captured view of Reaper Studio. The terminal and toolchain illustrations are supplemental previews; they are not claims that every compiler stage or backend is complete.
 

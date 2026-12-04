@@ -14,20 +14,20 @@ from typing import Iterator
 THEME_ENV = "REAPER_UI_THEME"
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
-        "bg": "#F5F3FA", "surface": "#FFFFFF", "elevated": "#ECE9F5",
-        "fg": "#211F31", "secondary": "#4E4B63", "muted": "#66627A",
-        "heading": "#5B43B5", "blue": "#5B43B5", "blue_hover": "#49359D", "on_blue": "#FFFFFF",
-        "red": "#A91F49", "red_hover": "#84193A", "on_red": "#FFFFFF",
-        "border": "#D6D0E7", "focus": "#006F68",
-        "selection": "#E6E0F7", "selection_fg": "#211F31", "disabled": "#77738B",
+        "bg": "#F1F5F7", "surface": "#EDF4F7", "elevated": "#E4EDF1",
+        "fg": "#122D3C", "secondary": "#365666", "muted": "#526F7D",
+        "heading": "#286783", "blue": "#5B43B5", "blue_hover": "#1F536A", "on_blue": "#FFFFFF",
+        "red": "#A44847", "red_hover": "#8F3A3A", "on_red": "#FFFFFF",
+        "border": "#BFCDD3", "focus": "#875B24",
+        "selection": "#D8E7ED", "selection_fg": "#122D3C", "disabled": "#6A7B83",
     },
     "dark": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
-        "heading": "#FFFFFF", "blue": "#70A5FF", "blue_hover": "#8AB6FF", "on_blue": "#071A2D",
-        "red": "#FF7B86", "red_hover": "#FF9AA2", "on_red": "#071A2D",
-        "border": "#3A3A3A", "focus": "#8AB6FF",
-        "selection": "#244F82", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
+        "bg": "#081B29", "surface": "#102B3D", "elevated": "#17384B",
+        "fg": "#FFFFFF", "secondary": "#C6D5DE", "muted": "#A1B6C1",
+        "heading": "#FFFFFF", "blue": "#7EB9D1", "blue_hover": "#9ACBE0", "on_blue": "#08202C",
+        "red": "#FF9A90", "red_hover": "#FFC0B6", "on_red": "#071A2D",
+        "border": "#3F6172", "focus": "#8AB6FF",
+        "selection": "#254A5E", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
     },
     "mora": {
         "bg": "#050505", "surface": "#101010", "elevated": "#181818",
@@ -109,11 +109,16 @@ def _install_semantic_status_tokens() -> None:
             continue
 
         palette.update({
-            "brand": "#A78BFA" if dark else "#5B43B5",
-            "brand_hover": "#C1AEFF" if dark else "#49359D",
-            "on_brand": "#1D1730" if dark else "#FFFFFF",
-            "brand_secondary": "#38D4B7" if dark else "#006F68",
-            "on_brand_secondary": "#09231F" if dark else "#FFFFFF",
+            "brand": palette["blue"],
+            "brand_hover": palette["blue_hover"],
+            "on_brand": palette["on_blue"],
+            "brand_secondary": palette["focus"],
+            "on_brand_secondary": (
+                "#071A2D"
+                if contrast_ratio("#071A2D", palette["focus"])
+                >= contrast_ratio("#FFFFFF", palette["focus"])
+                else "#FFFFFF"
+            ),
         })
 
 
