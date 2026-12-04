@@ -307,6 +307,17 @@ class StudioBackendDocumentTests(unittest.TestCase):
         self.assertEqual(invalid.exception.code, "invalid_document")
 
 
+    def test_reaper_policy_rejects_unsafe_operation_paths(self) -> None:
+        with self.assertRaises(StudioBackendError) as denied:
+            self.backend.authorize_operation(
+                "editor",
+                "save",
+                "studio.source.edit",
+                expected_revision=1,
+                relative_path="src/../outside.rpr",
+            )
+        self.assertEqual(denied.exception.code, "invalid_path")
+
     def test_reaper_policy_denies_missing_capability(self) -> None:
         with self.assertRaises(StudioBackendError) as denied:
             self.backend.authorize_operation(
