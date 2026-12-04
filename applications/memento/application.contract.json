@@ -19,7 +19,12 @@
     "sw.js",
     "version.json",
     "scripts/build.mjs",
-    "tests/policy.test.mjs"
+    "tests/policy.test.mjs",
+    "styles-part-2.css",
+    "styles-part-3.css",
+    "styles-part-4.css",
+    "README.md",
+    "VERIFICATION.md"
   ],
   "experience_surface": "Installable responsive PWA for desktop and mobile browsers",
   "maturity": "browser-shell-implemented",
