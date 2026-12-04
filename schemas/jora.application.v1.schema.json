@@ -95,7 +95,8 @@
               "neural.code.generation",
               "neural.multimodal.generation",
               "content.foundry",
-              "kontexa.workspace"
+              "kontexa.workspace",
+              "application.forge"
             ]
           }
         },
@@ -157,7 +158,8 @@
               "neural.code.generation",
               "neural.multimodal.generation",
               "content.foundry",
-              "kontexa.workspace"
+              "kontexa.workspace",
+              "application.forge"
             ]
           },
           "name": {
@@ -822,7 +824,7 @@
     "neural_applications": {
       "type": "array",
       "minItems": 0,
-      "maxItems": 2,
+      "maxItems": 3,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -843,19 +845,22 @@
           "id": {
             "enum": [
               "content_foundry",
-              "kontexa"
+              "kontexa",
+              "application_forge"
             ]
           },
           "name": {
             "enum": [
               "Content Foundry",
-              "Kontexa"
+              "Kontexa",
+              "Application Forge"
             ]
           },
           "component_id": {
             "enum": [
               "content.foundry",
-              "kontexa.workspace"
+              "kontexa.workspace",
+              "application.forge"
             ]
           },
           "source": {
@@ -901,7 +906,8 @@
           "maturity": {
             "enum": [
               "partial",
-              "implemented_provider_dependent"
+              "implemented_provider_dependent",
+              "plan_only"
             ]
           },
           "selected_by_component": {
