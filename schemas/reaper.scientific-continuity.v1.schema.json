@@ -865,7 +865,42 @@
               "minLength": 1,
               "maxLength": 2048
             }
-          }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "subject_category": {
+                    "enum": [
+                      "human",
+                      "animal",
+                      "human_derived_material",
+                      "digital_identity"
+                    ]
+                  }
+                },
+                "required": [
+                  "subject_category"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "review_decision": {
+                    "enum": [
+                      "approved",
+                      "exempt"
+                    ]
+                  },
+                  "consent_status": {
+                    "enum": [
+                      "documented",
+                      "not_applicable_with_reason"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     },
