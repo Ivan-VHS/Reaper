@@ -1,0 +1,65 @@
+{
+  "schema": "reaper.resource-runtime.v1",
+  "runtime_abi": 1,
+  "status": "architecture-contract",
+  "handle_layout": {
+    "fields": ["generation", "ptr", "type_tag", "flags"],
+    "generation_bits": 64,
+    "generation_zero_invalid": true,
+    "generation_wrap": "fail-closed",
+    "ptr_is_opaque": true,
+    "registry_validation_required": true
+  },
+  "resource_types": [
+    {"name":"File","type_tag":"IO_FILE","linear":true,"close_operation":"file_close"},
+    {"name":"DbConn","type_tag":"DB_CONN","linear":true,"close_operation":"db_close"},
+    {"name":"DbStmt","type_tag":"DB_STMT","linear":true,"close_operation":"db_finalize"},
+    {"name":"MemoryRegion","type_tag":"MEMORY_REGION","linear":true,"close_operation":"unmap_region"},
+    {"name":"IoFuture","type_tag":"IO_FUTURE","linear":true,"close_operation":"cancel_and_drain"}
+  ],
+  "handle_flags": ["OPEN","READABLE","WRITABLE","TRANSACTION_ACTIVE","MAPPED","ASYNC_PENDING"],
+  "path_policy": {
+    "distinct_type": true,
+    "reject_nul": true,
+    "reject_parent_components": true,
+    "rooted_resolution": true,
+    "windows_default_max_utf16_units": 260,
+    "validation_failure": "PactResult::Err"
+  },
+  "ir_opcodes": [
+    "HANDLE_ACQUIRE","HANDLE_RELEASE","HANDLE_CHECK","PATH_VALIDATE",
+    "STREAM_READ_BLOCKING","STREAM_WRITE_BLOCKING","STREAM_READ_ASYNC","STREAM_WRITE_ASYNC","MAP_REGION",
+    "DB_PREPARE","DB_BIND","DB_STEP","DB_FINALIZE","TX_BEGIN","TX_COMMIT","TX_ROLLBACK"
+  ],
+  "effects": [
+    "resource.acquire","resource.release","resource.borrow",
+    "filesystem.read","filesystem.write","filesystem.metadata","filesystem.map",
+    "database.read","database.write","database.schema","database.transaction",
+    "blocking.io","async.io","memory.map"
+  ],
+  "sqlite_policy": {
+    "linkage": "static-amalgamation",
+    "source": "sqlite3.c+sqlite3.h",
+    "extension_loading": "disabled",
+    "compile_time_schema": true,
+    "initial_sql_subset": ["SELECT","INSERT"],
+    "runtime_prepare": true
+  },
+  "vertical_slices": [
+    {
+      "phase":"Alpha",
+      "deliverables":["resource handle registry","generation and type checks","linear ownership","Path validation","synchronous bounded block File I/O","normalized system errors","using/defer cleanup"],
+      "acceptance":["read configuration file","write log file","reject traversal with PactResult::Err","reject stale handle","release on every exit","host parity on POSIX and Windows"]
+    },
+    {
+      "phase":"Beta",
+      "deliverables":["pinned SQLite amalgamation","static archive linkage","compile-time schema and SQL subset","generated typed bind and row wrappers","DB_PREPARE/DB_BIND/DB_STEP/DB_FINALIZE"],
+      "acceptance":["typed SELECT and INSERT","compile-time invalid bind and column rejection","CRUD fixtures","no sqlite shared-library runtime dependency"]
+    },
+    {
+      "phase":"Gamma",
+      "deliverables":["transaction cleanup CFG","savepoint nesting","COMMIT/ROLLBACK error mapping","MAP_REGION POSIX and Win32 adapters","bounded WAV import"],
+      "acceptance":["all abnormal exits rollback","all successful transaction scopes commit","mmap lifetime checks","atomic WAV metadata and PCM16 import","repeatable failure injection"]
+    }
+  ]
+}

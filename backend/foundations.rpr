@@ -36,10 +36,10 @@ export craft backend_foundation_catalog() {
             "reaper",
             "reaper",
             "partial",
-            "Compile-time ownership and borrow contracts for references, regions, mappings, locks and device buffers.",
+            "Single compile-time ownership/borrow foundation for references, linear File/DbConn/DbStmt handles, mapped regions, async I/O leases, locks and device buffers. Native runtime enforcement remains staged.",
             ["memory.arena"],
-            ["memory.borrow", "memory.drop"],
-            ["reaper/memory.py", "docs/HARDWARE_LANGUAGE.md", "docs/REAPER_SEMANTIC_CORE_V1.md"]
+            ["memory.borrow", "memory.drop", "resource.acquire", "resource.release"],
+            ["reaper/memory.py", "docs/HARDWARE_LANGUAGE.md", "docs/REAPER_SEMANTIC_CORE_V1.md", "docs/RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md", "include/reaper/resource_runtime.h"]
         ],
         [
             "RPR-BE-003",

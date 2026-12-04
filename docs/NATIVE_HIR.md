@@ -91,3 +91,9 @@ DuckOS still needs a kernel syscall dispatcher, ELF loader, process startup path
 ## Acceptance rule
 
 A construct is fully natively compiled only after AST representation, HIR semantics, MIR/LIR lowering, target code generation, object/linker integration and executable tests all exist. Parser or IR support alone is not whole-program compilation.
+
+## Resource-aware application runtime successor
+
+The current HIR/MIR implementation above remains the scalar/control-flow subset. The resource-aware successor contract defines generic `Handle<T>`, linear ownership, `Path`, block streams, typed SQLite queries and cleanup CFGs without claiming that these features are already emitted by the parser or native backend.
+
+See [Resource Handles, File I/O and SQLite Runtime v1](RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md). Its contract-only C17 ABI header is `include/reaper/resource_runtime.h`; the compile-time layout check is `native-resource-runtime-abi-v1`. Alpha/Beta/Gamma implementation gates are tracked separately from the current HIR/MIR maturity.
