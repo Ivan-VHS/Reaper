@@ -127,10 +127,14 @@ class EstatePolicy:
             return deny("third_party_data_not_authorized")
         if purpose == "persona_approximation" and not directive.persona_approximation_authorized:
             return deny("persona_approximation_not_authorized")
+        if purpose == "persona_approximation" and persona is None:
+            return deny("persona_manifest_required")
         if action in {"network.egress", "external.action", "financial.action", "legal.action",
                       "medical.action", "civic.action", "device.control", "persona.spawn"}:
             return deny("action_prohibited_by_baseline")
         if persona is not None:
-            if persona.estate_id == "" or action not in persona.capabilities:
+            if estate_id is None or persona.estate_id != estate_id:
+                return deny("persona_estate_mismatch")
+            if action not in persona.capabilities:
                 return deny("persona_capability_not_granted")
         return PolicyDecision(True, "authorized_by_explicit_directive", purpose, modality, action)
