@@ -1,9 +1,9 @@
 # Reaper-native cross-studio smoke and conformance fixture v1.
-import "./glyphloom.rpr" as glyphloom
-import "./markforge.rpr" as markforge
-import "./surfacecraft.rpr" as surfacecraft
-import "./diagramica.rpr" as diagramica
-import "./kinetica.rpr" as kinetica
+import "../../reaper/generative/glyphloom.rpr" as glyphloom
+import "../../reaper/generative/markforge.rpr" as markforge
+import "../../reaper/generative/surfacecraft.rpr" as surfacecraft
+import "../../reaper/generative/diagramica.rpr" as diagramica
+import "../../reaper/generative/kinetica.rpr" as kinetica
 
 # Glyph construction and font-metric contracts.
 make glyph_bitmap := [[0, 1, 0], [1, 1, 1], [0, 1, 0]]
