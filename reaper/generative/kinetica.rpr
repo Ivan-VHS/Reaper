@@ -158,18 +158,15 @@ export craft kinetica_cube_obj(width, height, depth) {
     when not kinetica_integer(width, 1, 1000000) or not kinetica_integer(height, 1, 1000000) or not kinetica_integer(depth, 1, 1000000) {
         yield ["ERR", "KIN-0015", "cube dimensions must be positive bounded integers"]
     }
-    make half_x := width // 2
-    make half_y := height // 2
-    make half_z := depth // 2
-    make obj := "# Reaper Kinetica parametric cube v1\n"
-    change obj := obj ++ "v -" ++ text(half_x) ++ " -" ++ text(half_y) ++ " -" ++ text(half_z) ++ "\n"
-    change obj := obj ++ "v " ++ text(half_x) ++ " -" ++ text(half_y) ++ " -" ++ text(half_z) ++ "\n"
-    change obj := obj ++ "v " ++ text(half_x) ++ " " ++ text(half_y) ++ " -" ++ text(half_z) ++ "\n"
-    change obj := obj ++ "v -" ++ text(half_x) ++ " " ++ text(half_y) ++ " -" ++ text(half_z) ++ "\n"
-    change obj := obj ++ "v -" ++ text(half_x) ++ " -" ++ text(half_y) ++ " " ++ text(half_z) ++ "\n"
-    change obj := obj ++ "v " ++ text(half_x) ++ " -" ++ text(half_y) ++ " " ++ text(half_z) ++ "\n"
-    change obj := obj ++ "v " ++ text(half_x) ++ " " ++ text(half_y) ++ " " ++ text(half_z) ++ "\n"
-    change obj := obj ++ "v -" ++ text(half_x) ++ " " ++ text(half_y) ++ " " ++ text(half_z) ++ "\n"
+    vary obj := "# Reaper Kinetica parametric cube v1\n"
+    change obj := obj ++ "v 0 0 0\n"
+    change obj := obj ++ "v " ++ text(width) ++ " 0 0\n"
+    change obj := obj ++ "v " ++ text(width) ++ " " ++ text(height) ++ " 0\n"
+    change obj := obj ++ "v 0 " ++ text(height) ++ " 0\n"
+    change obj := obj ++ "v 0 0 " ++ text(depth) ++ "\n"
+    change obj := obj ++ "v " ++ text(width) ++ " 0 " ++ text(depth) ++ "\n"
+    change obj := obj ++ "v " ++ text(width) ++ " " ++ text(height) ++ " " ++ text(depth) ++ "\n"
+    change obj := obj ++ "v 0 " ++ text(height) ++ " " ++ text(depth) ++ "\n"
     change obj := obj ++ "f 1 2 3 4\nf 5 8 7 6\nf 1 5 6 2\nf 2 6 7 3\nf 3 7 8 4\nf 5 1 4 8\n"
     yield ["OK", obj]
 }
