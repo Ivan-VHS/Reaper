@@ -1,0 +1,54 @@
+name: Application Forge Contract
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "reaper/apps/application_forge.py"
+      - "reaper/apps/__init__.py"
+      - "reaper/apps/manifest.json"
+      - "tests/test_application_forge.py"
+      - "tests/test_apps.py"
+      - "schemas/reaper.application-forge.v1.schema.json"
+      - "examples/apps/application_forge.rpr"
+      - "examples/apps/fixtures/application_forge.json"
+      - ".github/workflows/application-forge.yml"
+  pull_request:
+    paths:
+      - "reaper/apps/application_forge.py"
+      - "reaper/apps/__init__.py"
+      - "reaper/apps/manifest.json"
+      - "tests/test_application_forge.py"
+      - "tests/test_apps.py"
+      - "schemas/reaper.application-forge.v1.schema.json"
+      - "examples/apps/application_forge.rpr"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reference-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Run Application Forge unit and registry tests
+        run: |
+          python -m unittest tests.test_application_forge -v
+          python -m unittest tests.test_apps -v
+      - name: Validate Reaper front-end
+        run: python -m reaper --check examples/apps/application_forge.rpr
+      - name: Execute front-end using reference tree-walk runtime
+        run: |
+          printf '%s\n%s\n' 'examples/apps/fixtures/application_forge.json' "$RUNNER_TEMP/application-forge-treewalk.json" | python -m reaper examples/apps/application_forge.rpr
+          python -c "import json,sys; d=json.load(open(sys.argv[1], encoding='utf-8')); assert d['ok'] and d['app_id']=='application_forge' and d['result']['schema']=='reaper.application-forge.scaffold.v1'" "$RUNNER_TEMP/application-forge-treewalk.json"
+      - name: Execute front-end using bytecode VM
+        run: |
+          printf '%s\n%s\n' 'examples/apps/fixtures/application_forge.json' "$RUNNER_TEMP/application-forge-vm.json" | python -m reaper --engine vm examples/apps/application_forge.rpr
+          python -c "import json,sys; d=json.load(open(sys.argv[1], encoding='utf-8')); assert d['ok'] and d['app_id']=='application_forge' and d['result']['schema']=='reaper.application-forge.scaffold.v1'" "$RUNNER_TEMP/application-forge-vm.json"
