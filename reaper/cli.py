@@ -62,6 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--capsule-root", metavar="PATH", help="enable explicit local snapshot storage for capsule_* builtins")
     parser.add_argument("--capsule-max-bytes", type=int, default=8 * 1024 * 1024, help="maximum bytes per capsule snapshot (default: 8388608)")
     parser.add_argument("--capsule-snapshots", type=int, default=16, help="maximum retained snapshots per capsule (default: 16)")
+    parser.add_argument("--operators", action="store_true", help="list the built-in operator catalogue")
+    parser.add_argument("--operators-json", action="store_true", help="emit the built-in operator catalogue as JSON")
     parser.add_argument("--systems", action="store_true", help="list the 20 engineering system contracts")
     parser.add_argument("--embedded-targets", action="store_true", help="print Embedded C target profiles as JSON")
     parser.add_argument("--systems-languages", action="store_true", help="list the 66 systems-language capability profiles")
