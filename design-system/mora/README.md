@@ -25,7 +25,7 @@ Neither period is copied literally. Fixed 240px layouts, tiny type, low hit targ
 | Ging Freecss | Forest, pine, moss, khaki, parchment and sky | Exploration, knowledge, collections and discovery |
 | Shanks | Oxblood, wine, crimson, linen and gold | Rare emphasis, critical decisions and destructive actions |
 
-Use one persona accent per surface or user-selected preference. Keep danger, warning, success and information colors reserved for their actual semantic states. Never indicate status by color alone.
+Use one persona accent per surface or user-selected preference. Reaper Studio exposes the MORA base, Cable, Jack Harper / Призрак, Ging Freecss and Shanks accents under **View → Акцентное семейство MORA** and persists that choice beside the theme. Keep danger, warning, success and information colors reserved for their actual semantic states. Never indicate status by color alone.
 
 ## Theme architecture
 
