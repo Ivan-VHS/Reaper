@@ -127,6 +127,16 @@ export craft studio_operation_decision(request, granted_capabilities) {
     when kind(granted_capabilities) != "list" or size(granted_capabilities) > 64 {
         yield "deny-invalid-capability-set"
     }
+    when request.page == "editor" and request.action == "run" {
+        make runtime_capability_granted := contains(granted_capabilities, "reaper.runtime.execute")
+        yield shell["command_decision"](
+            request.page,
+            request.action,
+            request.scope,
+            runtime_capability_granted,
+            request.confirmed
+        )
+    }
     make required_capability := shell["page_capability"](request.page)
     make capability_granted := contains(granted_capabilities, required_capability)
     yield shell["command_decision"](
