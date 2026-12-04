@@ -381,13 +381,23 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     return selected
 
 
+def next_theme_mode(current: str) -> str:
+    """Return the next user-visible mode without cycling out of MORA Light/Dark."""
+    normalized = str(current or "").strip().casefold()
+    if normalized == "light":
+        return "dark"
+    if normalized == "dark":
+        return "light"
+    order = ("mora", "dawn", "sunset", "night")
+    return order[(order.index(normalized) + 1) % len(order)] if normalized in order else order[0]
+
+
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
     if current in {"light", "dark"}:
-        next_mode = "dark" if current == "light" else "light"
-        return apply_theme(root, app_key, next_mode)
+        return apply_theme(root, app_key, next_theme_mode(current))
     order = ("mora", "dawn", "sunset", "night")
-    next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
+    next_mode = next_theme_mode(current)
     return apply_theme(root, app_key, next_mode)
 
 
