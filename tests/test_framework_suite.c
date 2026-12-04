@@ -51,6 +51,8 @@ static void lookup_and_signatures_are_case_insensitive(void) {
         framework, "invoke_foreign", 3U, &function) == REAPER_FRAMEWORK_OK);
     assert(function != NULL);
     assert(strcmp(function->key, "RPR-FWK-002-F03") == 0);
+    assert(reaper_framework_function_find(framework, "RPR-FWK-002-F03") == function);
+    assert(reaper_framework_function_find(framework, "INVOKE_FOREIGN") == function);
     assert(reaper_framework_validate_arity(
         framework, "invoke_foreign", 2U, &function) == REAPER_FRAMEWORK_ARITY_MISMATCH);
     assert(function == NULL);
