@@ -60,7 +60,8 @@
           "neural.code.generation",
           "neural.multimodal.generation",
           "content.foundry",
-          "kontexa.workspace"
+          "kontexa.workspace",
+          "application.forge"
         ]
       }
     },
