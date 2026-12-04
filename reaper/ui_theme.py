@@ -214,6 +214,24 @@ def _system_dark() -> bool:
     return gtk_theme.endswith(":dark") or "-dark" in gtk_theme
 
 
+def resolve_theme(
+    explicit_theme: str | None = None,
+    current_theme: str | None = None,
+    inherited_theme: str | None = None,
+    saved_theme: str | None = None,
+) -> str:
+    """Resolve a native Studio palette without losing the MORA startup mode.
+
+    Explicit in-session selection wins; then the active window's theme, the MORA
+    hand-off, a persisted preference, and finally the canonical MORA Dark preset.
+    """
+    for candidate in (explicit_theme, current_theme, inherited_theme, saved_theme, "mora"):
+        normalized = str(candidate or "").strip().casefold()
+        if normalized in PALETTES:
+            return normalized
+    return "mora"
+
+
 def palette_for(mode: str = "system", *, system_dark: bool | None = None) -> dict[str, str]:
     """Compatibility adapter for the previous Reaper theme API."""
     requested = str(mode or "system").casefold()
@@ -270,15 +288,18 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     """Apply and persist light/dark semantic tokens across all Studio surfaces."""
     mora_theme = os.environ.get("MORA_THEME_MODE", "").strip().casefold()
     inherited_theme = mora_theme if mora_theme in {"light", "dark"} else None
-    selected = theme if theme in PALETTES else (
-        getattr(root, "_dak_theme", None) or _load_theme(app_key)
+    selected = resolve_theme(
+        explicit_theme=theme,
+        current_theme=getattr(root, "_dak_theme", None),
+        inherited_theme=inherited_theme,
+        saved_theme=_load_theme(app_key),
     )
     palette = PALETTES[selected]
     root._dak_theme = selected  # type: ignore[attr-defined]
     root._dak_palette = dict(palette)  # type: ignore[attr-defined]
     try:
         root.configure(background=palette["bg"])
-        root.option_add("*Font", ("Segoe UI", 20))
+        root.option_add("*Font", ("Segoe UI", 11))
         for key, value in {
             "*Text.background": palette["surface"], "*Text.foreground": palette["fg"],
             "*Text.insertBackground": palette["fg"], "*Text.selectBackground": palette["selection"],
@@ -297,12 +318,12 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
             style.theme_use("clam")
     except tk.TclError:
         pass
-    style.configure(".", font=("Segoe UI", 20), background=palette["bg"], foreground=palette["fg"])
+    style.configure(".", font=("Segoe UI", 11), background=palette["bg"], foreground=palette["fg"])
     style.configure("TFrame", background=palette["bg"])
     style.configure("Pane.TFrame", background=palette["surface"])
     style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
-    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 36, "bold"))
-    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 22, "bold"), padding=(4, 5))
+    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 24, "bold"))
+    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 15, "bold"), padding=(4, 5))
     style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"])
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
@@ -348,7 +369,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
         foreground=palette["fg"], rowheight=42, bordercolor=palette["border"], relief="flat",
     )
-    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 20, "bold"), padding=(9, 9))
+    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 11, "bold"), padding=(9, 9))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
     style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
     style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 10, "bold"))
@@ -362,9 +383,10 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    order = ("mora", "dawn", "sunset", "night")
     if current in {"light", "dark"}:
-        current = "night" if current == "dark" else "dawn"
+        next_mode = "dark" if current == "light" else "light"
+        return apply_theme(root, app_key, next_mode)
+    order = ("mora", "dawn", "sunset", "night")
     next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
     return apply_theme(root, app_key, next_mode)
 
