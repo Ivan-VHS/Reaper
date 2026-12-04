@@ -44,6 +44,24 @@ _NEURAL_APPLICATIONS: tuple[dict[str, Any], ...] = (
         ],
         "maturity": "implemented_provider_dependent",
     },
+    {
+        "id": "application_forge",
+        "name": "Application Forge",
+        "component_id": "application.forge",
+        "source": "reaper.apps.application_forge",
+        "product_role": "requirements_analysis_and_neural_assisted_scaffold_planning",
+        "modalities": ["text", "code"],
+        "backend_scope": "offline_requirements_and_gap_analysis_with_content_foundry_local_neural_plan_adapter",
+        "provider_policy": "delegates only to Content Foundry read-only local discovery and non-executable plan; no model invocation or remote provider call",
+        "framework_ids": [
+            "jora.framework.kapsul.v1",
+            "jora.framework.estromo.v1",
+            "jora.framework.pzero.v1",
+            "jora.framework.odin-odin.v1",
+            "jora.framework.zozo.v1",
+        ],
+        "maturity": "plan_only",
+    },
 )
 
 _NEURAL_BACKEND_MODULES = (
@@ -74,6 +92,13 @@ _NEURAL_BACKEND_MODULES = (
         "owner": "Odin-Odin + ESTROMO + PZERO",
         "purpose": "user-configured OpenAI-compatible translation provider adapter",
         "maturity": "implemented_provider_dependent",
+    },
+    {
+        "id": "application_forge_adapter",
+        "source": "reaper/apps/application_forge.py",
+        "owner": "Odin-Odin + Kapsul + ESTROMO + PZERO",
+        "purpose": "requirements and gap analysis with a plan-only Content Foundry neural adapter contract",
+        "maturity": "plan_only",
     },
 )
 
