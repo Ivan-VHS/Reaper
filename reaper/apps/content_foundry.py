@@ -658,6 +658,11 @@ def _neural_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[s
     prompt = require_text(payload.get("prompt"), "prompt", allow_empty=True)
     if len(prompt.encode("utf-8")) > MAX_TEXT_BYTES:
         raise ApplicationInputError("'prompt' exceeds the 2 MiB text limit")
+    model_path = payload.get("model_path")
+    if model_path is not None:
+        model_path = require_text(model_path, "model_path")
+        if "://" in model_path:
+            raise ApplicationInputError("model_path must be a local file path, not a URL")
 
     wanted = "neural-" + capability
     priority = {
@@ -706,11 +711,7 @@ def _neural_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[s
         argv = [selected["path"], "run", model, prompt]
         adapter_note = "Ollama argv preview only; it is not executed and model availability is not verified."
     elif selected["id"] == "llama-cli" and capability in {"text", "code"}:
-        model_path = payload.get("model_path")
         if model_path is not None:
-            model_path = require_text(model_path, "model_path")
-            if "://" in model_path:
-                raise ApplicationInputError("model_path must be a local file path, not a URL")
             argv = [selected["path"], "-m", model_path, "-p", prompt]
         else:
             adapter_note = "llama.cpp discovered; supply a local model_path before an invocation preview can be built."
