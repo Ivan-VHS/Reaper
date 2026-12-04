@@ -137,9 +137,11 @@ static void test_unsupported_function_signature_fails_closed(void) {
     parameterized.parameters = &parameter;
     parameterized.parameter_count = 1u;
     assert(reaper_typed_ir_verify(&parameterized, NULL));
+    size_t output_bytes = 0u;
     assert(reaper_backend_host_c17_emit_typed_ir(
-        &parameterized, output, sizeof output, &(size_t){0u}, &error
+        &parameterized, output, sizeof output, &output_bytes, &error
     ) == REAPER_IMPORT_UNSUPPORTED);
+    assert(output_bytes == 0u);
     assert(output[0] == '\0');
 }
 
