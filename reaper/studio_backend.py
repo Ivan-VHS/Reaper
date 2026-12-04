@@ -249,6 +249,7 @@ class StudioBackend:
                 "deny-confirmation": "confirmation_required",
                 "deny-scope": "scope_denied",
                 "deny-invalid-operation": "invalid_operation",
+                "deny-invalid-path": "invalid_path",
                 "deny-invalid-capability-set": "invalid_capability_set",
             }.get(decision, "operation_denied")
             raise StudioBackendError(code, f"Reaper Studio denied {page}.{action}: {decision}")
