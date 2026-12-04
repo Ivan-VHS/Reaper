@@ -179,3 +179,14 @@ The current lexer reports one-based line and column coordinates in host string-c
 The grammar profile also does not imply that all parsed constructs have identical maturity in every backend. Module loading, dynamic values, effects, resource limits, and host functions have separate semantic and capability contracts. Native support is declared per conformance fixture and remains deliberately narrower than the language grammar.
 
 Any syntax change must update this document, the lexer/parser, localized alias mappings, Semantic Core contract, golden fixtures, formatter, LSP and all backends claiming support.
+
+
+## 8. Specified backend structural markers — not part of profile v1
+
+The following extension is documented separately in [Backend Structural Markers v1](BACKEND_STRUCTURAL_MARKERS_V1.md):
+
+- `-` is reserved in a function-declaration suffix for explicit backend implementation binding; expression subtraction and unary negation are unchanged.
+- `:` in expression-prefix position before `[` or `{` introduces a typed sequence aggregate or named cluster; existing type annotations and map separators are unchanged.
+- `--` is a dedicated future prefix for an ordered, statically resolved class-composition stack; it is not two unary-minus tokens.
+
+These rules have status `specified`, not `implemented`. They are not productions of `reaper.syntax/implemented-v1`; the current lexer/parser and reference runtime do not accept them as executable constructs. A future versioned profile must add the grammar, source-span diagnostics, canonical typed-IR nodes, verifier and backend conformance tests together.
