@@ -840,12 +840,17 @@ def repair_project(
         target = root.joinpath(*PurePosixPath(relative).parts)
         parent = target.parent
         try:
-            parent.mkdir(parents=True, exist_ok=True)
             cursor = root
             for part in PurePosixPath(relative).parts[:-1]:
                 cursor = cursor / part
                 if cursor.is_symlink():
                     raise JoraQualityError(f"refusing a symbolic link parent: {relative}")
+            parent.mkdir(parents=True, exist_ok=True)
+            cursor = root
+            for part in PurePosixPath(relative).parts[:-1]:
+                cursor = cursor / part
+                if cursor.is_symlink() or not cursor.is_dir():
+                    raise JoraQualityError(f"refusing an unsafe parent directory: {relative}")
             if target.is_symlink():
                 raise JoraQualityError(f"refusing a symbolic link target: {relative}")
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
