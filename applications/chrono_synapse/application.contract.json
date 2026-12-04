@@ -20,7 +20,7 @@
   "pending": [
     "accepted Reaper Flow grammar, parser, typed lowering and runtime",
     "desktop application-scoped input timing adapter",
-    "Android sensor session integration and device conformance",
+    "connect the initial Android motion collector to the resonance graph and verify it on target devices",
     "cross-platform native Pytyliki hot-loop implementation and allocator evidence",
     "authenticated QUIC pairing and replay protection",
     "persistent graph lifecycle and user-controlled deletion",
