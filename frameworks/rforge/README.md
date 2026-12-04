@@ -1,4 +1,6 @@
 # RForge framework collection
+> **Current public API:** RForge now exposes the six canonical Jora framework families through `frameworks/rforge/all.rpr`. The former twenty profile modules remain implementation-level legacy assets and are available through `frameworks/rforge/legacy_all.v1.rpr`. Their names are not independently selectable public frameworks.
+
 
 **Contract:** `reaper.rforge.framework-catalog.v1`  
 **Language:** Reaper `.rpr`  
@@ -121,6 +123,6 @@ The smoke suite contains four positive/negative assertions for each framework pl
 - The SaaS, tunnel and Unreal names describe contract domains. They do not imply hosted SaaS infrastructure, network tunnel creation or an Unreal Engine dependency.
 - The framework APIs are deterministic validation and composition primitives. Concrete storage, rendering, hosting, network transport, kernel and compiler backends remain explicit adapters or later implementation increments.
 
-The aggregate module `frameworks/rforge/all.rpr` imports all twenty frameworks and exports inventory, profile, lookup and pair-membership helpers.
+The legacy aggregate `frameworks/rforge/legacy_all.v1.rpr` preserves the twenty experimental profile imports and their inventory/pair helpers. The current public facade `frameworks/rforge/all.rpr` exposes the six final family IDs and a 20-entry legacy-profile ownership map.
 
 The machine-readable catalogue is `examples/rforge/frameworks.v1.json`; its schema is `schemas/rforge.framework-catalog.v1.schema.json`.
