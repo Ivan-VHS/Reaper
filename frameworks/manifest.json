@@ -1,5 +1,5 @@
 {
-  "schema": "reaper.framework-family.v1",
+  "schema": "reaper.framework-family.v2",
   "status": "extended_source_implementation",
   "language": "Reaper",
   "source_budget": {
@@ -26,7 +26,8 @@
       "current_source_characters": 9177,
       "target_source_characters": 666666,
       "remaining_source_characters": 657489,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     },
     {
       "name": "Sealise",
@@ -37,7 +38,8 @@
       "current_source_characters": 8931,
       "target_source_characters": 666666,
       "remaining_source_characters": 657735,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     },
     {
       "name": "Blebby",
@@ -48,7 +50,8 @@
       "current_source_characters": 11534,
       "target_source_characters": 666666,
       "remaining_source_characters": 655132,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     },
     {
       "name": "Centen",
@@ -59,7 +62,8 @@
       "current_source_characters": 9710,
       "target_source_characters": 666666,
       "remaining_source_characters": 656956,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     },
     {
       "name": "Kaso",
@@ -70,7 +74,8 @@
       "current_source_characters": 12350,
       "target_source_characters": 666666,
       "remaining_source_characters": 654316,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     },
     {
       "name": "Shinnn",
@@ -81,7 +86,8 @@
       "current_source_characters": 10000,
       "target_source_characters": 666666,
       "remaining_source_characters": 656666,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     },
     {
       "name": "Porteo",
@@ -92,7 +98,8 @@
       "current_source_characters": 9184,
       "target_source_characters": 666666,
       "remaining_source_characters": 657482,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     },
     {
       "name": "Portable Bortable",
@@ -103,7 +110,8 @@
       "current_source_characters": 8908,
       "target_source_characters": 666666,
       "remaining_source_characters": 657758,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     },
     {
       "name": "SWO",
@@ -114,7 +122,8 @@
       "current_source_characters": 10076,
       "target_source_characters": 666666,
       "remaining_source_characters": 656590,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     },
     {
       "name": "ScoHOPE",
@@ -125,13 +134,46 @@
       "current_source_characters": 11658,
       "target_source_characters": 666666,
       "remaining_source_characters": 655008,
-      "maturity": "Genesis"
+      "maturity": "Genesis",
+      "classification": "internal_implementation"
     }
   ],
   "integration": {
     "family_entry": "frameworks/family.rpr",
     "language_entry": "stdlib/frameworks.rpr",
     "runtime_owner": "DOM",
-    "native_aot_status": "reference-runtime-source-only-until-current-native-backend-supports-collections-and-modules"
-  }
+    "native_aot_status": "reference-runtime-source-only-until-current-native-backend-supports-collections-and-modules",
+    "legacy_entry": "frameworks/legacy_family.v1.rpr",
+    "canonical_registry": "frameworks/jora_final_six.rpr",
+    "public_api": "six-final-frameworks-only"
+  },
+  "public_framework_count": 6,
+  "public_frameworks": [
+    {
+      "id": "jora.framework.kapsul.v1",
+      "name": "Kapsul"
+    },
+    {
+      "id": "jora.framework.estromo.v1",
+      "name": "ESTROMO"
+    },
+    {
+      "id": "jora.framework.pzero.v1",
+      "name": "PZERO"
+    },
+    {
+      "id": "jora.framework.odin-odin.v1",
+      "name": "Odin-Odin"
+    },
+    {
+      "id": "jora.framework.hwgx.v1",
+      "name": "HWGX"
+    },
+    {
+      "id": "jora.framework.zozo.v1",
+      "name": "Zozo"
+    }
+  ],
+  "legacy_framework_count": 10,
+  "legacy_frameworks_are_public": false
 }
