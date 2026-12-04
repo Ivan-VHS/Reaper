@@ -22,7 +22,8 @@
     "validated Reaper declarative component tree for the nine-region shell",
     "versioned Studio project, document, operation, session, job-transition and evidence contracts",
     "Reaper domain validation for normalized project-relative paths",
-    "Reaper-owned positive builtin allowlist for restricted Studio execution"
+    "Reaper-owned positive builtin allowlist for restricted Studio execution",
+    "Packaged Studio policy resources with canonical-source parity validation"
   ],
   "pending": [
     "Native compiler/build, test discovery and unified debugger services",
@@ -33,7 +34,8 @@
     "manual screen-reader, high-DPI and physical-display acceptance",
     "independent self-hosted compiler and runtime conformance",
     "host-side protected branch and merge evidence",
-    "Reaper policy runtime packaging for installed builds"
+    "Reaper policy runtime packaging for installed builds",
+    "Installed-wheel Reaper Studio backend smoke test on supported Python and Windows targets"
   ],
   "safety": {
     "ambient_filesystem_access": false,
