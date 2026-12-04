@@ -27,8 +27,8 @@ static void registry_has_six_final_frameworks(void) {
         assert((framework->function_count == 0U) == (framework->functions == NULL));
         for (uint32_t j = 0U; j < framework->function_count; ++j) {
             const ReaperFrameworkFunction *function = &framework->functions[j];
-            assert(function->key != NULL && function->key[0] != '\\0');
-            assert(function->name != NULL && function->name[0] != '\\0');
+            assert(function->key != NULL && function->key[0] != '\0');
+            assert(function->name != NULL && function->name[0] != '\0');
             assert(function->min_arity <= function->max_arity);
         }
         contracts += framework->function_count;
