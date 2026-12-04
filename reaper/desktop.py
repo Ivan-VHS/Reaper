@@ -1199,7 +1199,7 @@ class ReaperStudio(tk.Tk):
                 return
             confirmed = messagebox.askyesno(
                 "Подтверждение выполнения",
-                "Запустить сохранённый Reaper Studio source в ограниченном reference runtime?\\n\\n"
+                "Запустить сохранённый Reaper Studio source в ограниченном reference runtime?\n\n"
                 "Импорты модулей, файловый ввод-вывод и native FFI отключены. "
                 "Это ограничение runtime, а не изоляция отдельным процессом.",
                 parent=self,
