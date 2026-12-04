@@ -33,7 +33,7 @@ from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences, fade_in_window
-from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, syntax_palette_for, toggle_theme
+from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, set_persona_accent, syntax_palette_for, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 18
@@ -63,6 +63,7 @@ class ReaperStudio(tk.Tk):
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
         self.plugin_manager = PluginManager()
         self._theme_mode = tk.StringVar(value=self._theme_name)
+        self._mora_persona_mode = tk.StringVar(value=getattr(self, "_mora_persona_name", "harper"))
         self.current_file: Path | None = None
         self.project_root: Path | None = None
         self.breakpoints: set[int] = set()
@@ -184,10 +185,26 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="Математические исследования", menu=research_menu)
         view_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
-            ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
-            ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
+            ("system", "Системная"),
+            ("light", "MORA Light"),
+            ("mora", "MORA Dark"),
         ):
             view_menu.add_radiobutton(label=label, variable=self._theme_mode, value=mode, command=self.apply_visual_theme)
+        persona_menu = tk.Menu(view_menu, tearoff=False)
+        for name, label in (
+            ("mora", "MORA · базовый"),
+            ("cable", "Cable"),
+            ("harper", "Jack Harper / Призрак"),
+            ("ging", "Ging Freecss"),
+            ("shanks", "Shanks"),
+        ):
+            persona_menu.add_radiobutton(
+                label=label,
+                variable=self._mora_persona_mode,
+                value=name,
+                command=self.apply_mora_persona,
+            )
+        view_menu.add_cascade(label="Акцентное семейство MORA", menu=persona_menu)
         view_menu.add_separator()
         view_menu.add_command(label="Увеличить текст редактора", command=lambda: self.adjust_editor_font(1), accelerator="Ctrl++")
         view_menu.add_command(label="Уменьшить текст редактора", command=lambda: self.adjust_editor_font(-1), accelerator="Ctrl+-")
@@ -649,6 +666,13 @@ class ReaperStudio(tk.Tk):
             "reference", background=selection, foreground=selection_fg
         )
         self._redraw_line_numbers()
+
+    def apply_mora_persona(self) -> None:
+        """Persist the selected character-derived MORA accent family."""
+        self._mora_persona_name = set_persona_accent(
+            self, "reaper-studio", self._mora_persona_mode.get()
+        )
+        self._apply_editor_visuals()
 
     def toggle_ui_theme(self) -> None:
         self._theme_name = toggle_theme(self, "reaper-studio")
