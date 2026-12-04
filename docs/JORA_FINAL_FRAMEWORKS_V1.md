@@ -24,7 +24,7 @@ Jora remains the application catalogue, naming, composition and generation platf
 
 The six families are the only public top-level framework choices. The previous foundation, governance, Banka, RForge and framework-federation modules are not deleted or falsely represented as six implementations already completed. Their useful operations are grouped beneath the six families as internal implementation modules. The legacy 39-entry catalogue and its component subcatalogues remain available through explicitly named compatibility functions. Public discovery returns only the six final families; legacy lookups remain available to prevent data loss during migration.
 
-The existing C17 framework-suite registry is a lower-level operation-contract ABI, not a competing Jora application framework catalogue. Its operation descriptors remain internal implementation contracts and must not be reported as six fully implemented C17 domain backends. Odin-Odin, HWGX and the other families remain `contract_only` until native handlers, host adapters and target conformance evidence exist.
+The C17 framework-suite registry is aligned with the same six public families under ABI v2. Its 120 operation descriptors remain internal implementation contracts grouped beneath Kapsul, ESTROMO, PZERO, HWGX and Zozo; Odin-Odin has no native C17 domain handlers yet. The public C registry therefore also enumerates exactly six families, not a competing 20-entry catalogue. It must not be reported as six fully implemented C17 domain backends.
 
 ## Neural generation is one Jora capability family
 
