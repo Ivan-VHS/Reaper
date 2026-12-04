@@ -179,7 +179,7 @@ def _load_theme(app_key: str) -> str:
         theme = payload.get("theme") if isinstance(payload, dict) else None
         return {"mora": "dark", "night": "dark", "dawn": "light", "sunset": "light"}.get(theme, theme) if theme in {"light", "dark", "mora", "night", "dawn", "sunset"} else "dark"
     except (OSError, ValueError, TypeError):
-        return "mora"
+        return "dark"
 
 
 def _save_theme(app_key: str, theme: str) -> None:
