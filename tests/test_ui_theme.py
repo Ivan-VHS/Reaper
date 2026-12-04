@@ -40,3 +40,16 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("darwin") == "opaque"
     if __import__("sys").platform != "win32":
         assert apply_native_backdrop(object()) is False
+
+
+
+def test_ghost_cable_palettes_are_selectable_and_pass_contrast():
+    dark = palette_for("ghost-cable-dark")
+    light = palette_for("ghost-cable-light")
+    assert dark["mode"] == "ghost-cable-dark"
+    assert light["mode"] == "ghost-cable-light"
+    assert dark["bg"] == "#0A1017"
+    assert dark["blue"] == "#28658E"
+    assert light["bg"] == "#E9EEF1"
+    assert palette_contrast_issues(dark) == []
+    assert palette_contrast_issues(light) == []

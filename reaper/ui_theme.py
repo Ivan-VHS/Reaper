@@ -70,6 +70,27 @@ PALETTES.update({
 
 
 
+# Reaper Studio can opt into the shared GHOST CABLE profile without
+# changing the existing Mora Revival defaults or atmospheric presets.
+PALETTES.update({
+    "ghost-cable-dark": {
+        "bg": "#0A1017", "surface": "#111B25", "elevated": "#192633",
+        "fg": "#EDF2F6", "secondary": "#C6D1D9", "muted": "#9BAAB5",
+        "heading": "#91D0F3", "blue": "#28658E", "blue_hover": "#347EAA", "on_blue": "#FFFFFF",
+        "red": "#8E3743", "red_hover": "#B54B52", "on_red": "#FFFFFF",
+        "border": "#344652", "focus": "#A5D9F1", "selection": "#244B65",
+        "selection_fg": "#F4FAFD", "disabled": "#71808B",
+    },
+    "ghost-cable-light": {
+        "bg": "#E9EEF1", "surface": "#F8FAFB", "elevated": "#FFFFFF",
+        "fg": "#172630", "secondary": "#344B59", "muted": "#506673",
+        "heading": "#175D86", "blue": "#175D86", "blue_hover": "#0E4C71", "on_blue": "#FFFFFF",
+        "red": "#963C42", "red_hover": "#7C2D35", "on_red": "#FFFFFF",
+        "border": "#BAC8D0", "focus": "#165E89", "selection": "#C7DFED",
+        "selection_fg": "#142C3A", "disabled": "#6B7C86",
+    },
+})
+
 def contrast_ratio(foreground: str, background: str) -> float:
     """Return WCAG contrast ratio for two #RRGGBB colors."""
     def luminance(value: str) -> float:
@@ -91,7 +112,7 @@ def contrast_ratio(foreground: str, background: str) -> float:
 def _install_semantic_status_tokens() -> None:
     """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
     for theme_name, palette in PALETTES.items():
-        dark = theme_name in {"dark", "night", "mora"}
+        dark = theme_name in {"dark", "night", "mora", "ghost-cable-dark"}
         palette.update({
             "success": "#2EAD68" if dark else "#187A45",
             "warning": "#FFD700" if dark else "#8A5A00",
@@ -357,7 +378,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    order = ("mora", "dawn", "sunset", "night")
+    order = ("mora", "dawn", "sunset", "night", "ghost-cable-dark", "ghost-cable-light")
     if current in {"light", "dark"}:
         current = "night" if current == "dark" else "dawn"
     next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]

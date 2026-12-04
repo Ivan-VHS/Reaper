@@ -103,7 +103,7 @@
     .gc-grid>.span-3,.gc-grid>.span-4,.gc-grid>.span-6,.gc-grid>.span-8 { grid-column:span 4; }
     .gc-inspector { display:none; }
     .gc-commandbar { position:fixed; z-index:20; left:0; right:0; bottom:0; min-height:calc(58px + env(safe-area-inset-bottom)); padding:6px 10px max(6px,env(safe-area-inset-bottom)); border-top:1px solid var(--gc-border-strong); box-shadow:0 -4px 14px rgba(0,0,0,.18); }
-    .gc-commandbar__softkey { min-width:0; flex:1; min-height:44px; }.gc-taskbar { display:none; }.gc-statusbar { min-height:24px; }
+    .gc-commandbar__softkey { min-width:0; flex:1; min-height:44px; }.gc-taskbar { display:none; }.gc-statusbar { display:none; }
     .gc-button { min-height:44px; }.gc-input,.gc-select,.gc-textarea { min-height:48px; }.gc-list__row { min-height:48px; }
     .gc-dialog { width:100%; max-height:92dvh; border-radius:16px 16px 0 0; }
   }
