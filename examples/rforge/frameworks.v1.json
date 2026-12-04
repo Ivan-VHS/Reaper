@@ -33,7 +33,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "outbreak",
@@ -63,7 +66,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "pestilence",
@@ -93,7 +99,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "malady",
@@ -123,7 +132,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "epidemic",
@@ -153,7 +165,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "miasma",
@@ -183,7 +198,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "pandemic",
@@ -213,7 +231,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.estromo.v1"
     },
     {
       "id": "fever",
@@ -243,7 +264,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.estromo.v1"
     },
     {
       "id": "scourge",
@@ -272,7 +296,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.estromo.v1"
     },
     {
       "id": "bane",
@@ -302,7 +329,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.estromo.v1"
     },
     {
       "id": "blight",
@@ -332,7 +362,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.pzero.v1"
     },
     {
       "id": "curse",
@@ -362,7 +395,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.pzero.v1"
     },
     {
       "id": "calamity",
@@ -392,7 +428,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "menace",
@@ -422,7 +461,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "affliction",
@@ -452,7 +494,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.zozo.v1"
     },
     {
       "id": "cataclysm",
@@ -482,7 +527,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.zozo.v1"
     },
     {
       "id": "infestation",
@@ -512,7 +560,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "devastation",
@@ -542,7 +593,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.kapsul.v1"
     },
     {
       "id": "contagion",
@@ -572,7 +626,10 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     },
     {
       "id": "desolation",
@@ -602,7 +659,13 @@
       "maturity": "source_present",
       "runtime_validation": "pending",
       "native_aot": "not_supported_by_current_backend",
-      "executable_capabilities": []
+      "executable_capabilities": [],
+      "classification": "internal_legacy_profile_module",
+      "publicly_selectable": false,
+      "owner_framework_id": "jora.framework.hwgx.v1"
     }
-  ]
+  ],
+  "classification": "legacy_profile_archive",
+  "public_framework_count": 6,
+  "legacy_profiles_are_public_frameworks": false
 }
