@@ -76,6 +76,8 @@ jobs:
           python-version: "3.12"
       - name: Install Reaper reference toolchain
         run: python -m pip install -e .
+      - name: Compile and execute the Reaper-authored C17 CFG artifact
+        run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
       - name: Compile Reaper source with the host C toolchain
         shell: bash
         run: |
@@ -103,6 +105,8 @@ jobs:
           install: mingw-w64-x86_64-gcc
       - name: Install Reaper reference toolchain
         run: python -m pip install -e .
+      - name: Compile and execute the Reaper-authored C17 CFG artifact
+        run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
       - name: Compile Reaper source with MinGW GCC
         shell: pwsh
         run: |

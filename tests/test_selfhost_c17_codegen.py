@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -35,7 +36,7 @@ class SelfHostedControlFlowC17Tests(unittest.TestCase):
         self.assertIsNotNone(c_compiler, "a host C17 compiler is required for this conformance test")
 
         with tempfile.TemporaryDirectory(prefix="reaper-c17-") as directory:
-            executable = Path(directory) / "reaper-cfg-smoke"
+            executable = Path(directory) / ("reaper-cfg-smoke.exe" if os.name == "nt" else "reaper-cfg-smoke")
             compiled = subprocess.run(
                 [
                     c_compiler,
