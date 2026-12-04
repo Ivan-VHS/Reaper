@@ -26,6 +26,10 @@ class Node:
         return getattr(self.token, "span", None)
 
 
+# Bound recursive descent before Python's own recursion limit is reached.
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 256
+
 _PRECEDENCE = {
     "::": 1, "->": 1,
     "OR": 2,
