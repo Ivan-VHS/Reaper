@@ -1,0 +1,291 @@
+# Reaper firmware domain registry v1.
+# These are typed domain contracts inside the single canonical .rpr language,
+# not fifteen independent grammars or executable foreign-language runtimes.
+
+export make FIRMWARE_DOMAINS_SCHEMA := "reaper.firmware-domains/v1"
+export make FIRMWARE_DOMAINS_VERSION := 1
+export make FIRMWARE_DOMAINS_COUNT := 15
+
+export make FIRMWARE_DOMAIN_STATES := [
+    "native_contract",
+    "partial",
+    "delegated",
+    "specified"
+]
+
+export make FIRMWARE_DOMAIN_EXTERNAL_FOUNDATIONS := [
+    "memory.lifetime",
+    "abi.dabi64",
+    "hardware.mmio",
+    "execution.replay",
+    "format.write_into",
+    "target.dispatch",
+    "security.capability",
+    "runtime.panic"
+]
+
+export craft firmware_domain_catalog() {
+    yield [
+        [
+            "RPR-FW-001", "firmware.probe", "Device discovery and identity",
+            "discovery", "reaper", "pytyliki", "delegated",
+            "Enumerate devices through an admitted provider and bind stable identity, revision and target evidence.",
+            ["target.dispatch", "security.capability"],
+            ["device.probe", "device.identity.read"],
+            ["docs/HARDWARE_LANGUAGE.md", "docs/PYTYLIKI_HARDWARE_IR_V1.md"]
+        ],
+        [
+            "RPR-FW-002", "firmware.silicon", "Registers and processor-specific controls",
+            "silicon", "reaper", "pytyliki", "delegated",
+            "Expose checked register layouts and target operations through verified native mechanisms; never dereference source-supplied physical addresses.",
+            ["hardware.mmio", "memory.lifetime", "security.capability"],
+            ["hardware.mmio.read", "hardware.mmio.write", "unsafe"],
+            ["include/reaper/hardware.h", "src/hardware.c", "docs/HARDWARE_LANGUAGE.md"]
+        ],
+        [
+            "RPR-FW-003", "firmware.memmap", "Flash and device memory layout",
+            "memory", "reaper", "reaper", "native_contract",
+            "Validate target-qualified memory regions, alignment, overflow, overlap and permitted image placement.",
+            ["memory.lifetime", "abi.dabi64"],
+            ["memory.layout.inspect"],
+            ["reaper/frameworks/65-hardware-software-base/memory_map.rpr", "targets/duckos/boot_contract_v1.rpr"]
+        ],
+        [
+            "RPR-FW-004", "firmware.wire", "Device transport protocols",
+            "transport", "reaper", "pytyliki", "delegated",
+            "Route UART, USB, SPI, I2C, JTAG and vendor protocols through versioned transport adapters.",
+            ["firmware.probe", "abi.dabi64", "security.capability"],
+            ["device.transport", "io"],
+            ["docs/PYTYLIKI_HARDWARE_IR_V1.md", "docs/HARDWARE_LANGUAGE.md"]
+        ],
+        [
+            "RPR-FW-005", "firmware.boot", "Boot ROM and bootloader control",
+            "boot", "reaper", "pytyliki", "delegated",
+            "Coordinate boot-mode transitions and protocol handshakes without assuming an undocumented bootloader command set.",
+            ["firmware.probe", "firmware.wire", "security.capability"],
+            ["device.bootloader", "device.reset"],
+            ["docs/HARDWARE_LANGUAGE.md", "targets/duckos/boot_contract_v1.rpr"]
+        ],
+        [
+            "RPR-FW-006", "firmware.image", "Binary image inspection and layout",
+            "image", "reaper", "reaper", "specified",
+            "Define bounded image metadata, target identity, load address, sections, digest and format validation before lowering.",
+            ["firmware.memmap", "format.write_into"],
+            ["artifact.read", "memory.read"],
+            ["docs/REAPER_FIRMWARE_BACKEND_V1.md"]
+        ],
+        [
+            "RPR-FW-007", "firmware.patch", "Deterministic image transformations",
+            "patch", "reaper", "reaper", "specified",
+            "Apply source-hash-bound patches with expected-byte checks, range validation and reproducible output provenance.",
+            ["firmware.image"],
+            ["artifact.transform", "memory.write"],
+            ["docs/REAPER_FIRMWARE_BACKEND_V1.md"]
+        ],
+        [
+            "RPR-FW-008", "firmware.flash", "Authorized flash update transaction",
+            "flash", "reaper", "platform-host", "partial",
+            "Preflight, backup, erase, chunked write, read-back verification and rollback through an explicitly granted adapter ABI.",
+            ["firmware.probe", "firmware.memmap", "firmware.image", "firmware.signature", "security.capability"],
+            ["device.probe", "device.flash.read", "device.flash.erase", "device.flash.write", "device.reset"],
+            ["include/reaper/firmware.h", "src/firmware.c", "tests/test_firmware.c"]
+        ],
+        [
+            "RPR-FW-009", "firmware.fuse", "Irreversible fuse policy",
+            "security", "reaper", "platform-host", "specified",
+            "Validate chip-specific fuse maps and irreversible-operation policies; execution requires a separate reviewed adapter and explicit confirmation.",
+            ["firmware.probe", "firmware.silicon", "security.capability"],
+            ["hardware.fuse", "unsafe"],
+            ["docs/HARDWARE_LANGUAGE.md", "docs/REAPER_FIRMWARE_BACKEND_V1.md"]
+        ],
+        [
+            "RPR-FW-010", "firmware.signature", "Image authenticity and provenance",
+            "security", "reaper", "platform-host", "delegated",
+            "Require a trusted verifier to recompute the digest and validate signatures, trust policy and the declared target.",
+            ["firmware.image", "security.capability"],
+            ["crypto.verify", "artifact.provenance.read"],
+            ["include/reaper/firmware.h", "docs/REAPER_FIRMWARE_BACKEND_V1.md"]
+        ],
+        [
+            "RPR-FW-011", "firmware.package", "Reproducible firmware package assembly",
+            "package", "reaper", "reaper", "specified",
+            "Describe deterministic package contents, version metadata, target profiles, signatures and artifact provenance.",
+            ["firmware.image", "firmware.signature"],
+            ["artifact.package", "artifact.write"],
+            ["docs/REAPER_FIRMWARE_BACKEND_V1.md"]
+        ],
+        [
+            "RPR-FW-012", "firmware.recovery", "Recovery and rollback planning",
+            "recovery", "reaper", "reaper", "partial",
+            "Plan restoration from verified caller-owned backups and retain step evidence when an update fails.",
+            ["firmware.flash", "firmware.package", "execution.replay"],
+            ["device.flash.read", "device.flash.erase", "device.flash.write", "device.reset"],
+            ["src/firmware.c", "reaper/frameworks/07-foundation/rollback.rpr"]
+        ],
+        [
+            "RPR-FW-013", "firmware.diagnostics", "Device and firmware diagnostics",
+            "diagnostics", "reaper", "pytyliki", "delegated",
+            "Collect target-qualified device, processor, memory, temperature and transport evidence through bounded native providers.",
+            ["firmware.probe", "firmware.silicon"],
+            ["device.inspect", "device.telemetry.read"],
+            ["docs/PYTYLIKI_HARDWARE_IR_V1.md", "docs/HARDWARE_LANGUAGE.md"]
+        ],
+        [
+            "RPR-FW-014", "firmware.bench", "Hardware-in-the-loop qualification",
+            "qualification", "reaper", "pytyliki", "delegated",
+            "Run reproducible bench scenarios and preserve measured provenance, pass criteria and device/adapter identity.",
+            ["firmware.diagnostics", "execution.replay"],
+            ["device.bench", "device.telemetry.read"],
+            ["docs/REAPER_FIRMWARE_BACKEND_V1.md", "docs/HARDWARE_LANGUAGE.md"]
+        ],
+        [
+            "RPR-FW-015", "firmware.flow", "End-to-end firmware orchestration",
+            "orchestration", "reaper", "reaper", "partial",
+            "Compose discovery, target matching, image qualification, signing policy, update and hardware-in-the-loop evidence as one typed Reaper flow.",
+            ["firmware.probe", "firmware.boot", "firmware.package", "firmware.signature", "firmware.flash", "firmware.recovery", "firmware.diagnostics", "firmware.bench"],
+            ["device.probe", "artifact.read", "crypto.verify", "device.flash.read", "device.flash.erase", "device.flash.write", "device.reset"],
+            ["backend/firmware_domains.rpr", "docs/REAPER_FIRMWARE_BACKEND_V1.md"]
+        ]
+    ]
+}
+
+export craft firmware_domain_modules() {
+    vary modules := []
+    each row in firmware_domain_catalog() {
+        change modules := push(modules, row[1])
+    }
+    yield modules
+}
+
+export craft firmware_domain_ids() {
+    vary ids := []
+    each row in firmware_domain_catalog() {
+        change ids := push(ids, row[0])
+    }
+    yield ids
+}
+
+export craft firmware_domain_find(key) {
+    each row in firmware_domain_catalog() {
+        when row[0] == key or row[1] == key {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+export craft firmware_domain_known_dependency(key) {
+    yield firmware_domain_find(key) != nothing or
+        contains(FIRMWARE_DOMAIN_EXTERNAL_FOUNDATIONS, key)
+}
+
+export craft firmware_domain_order() {
+    vary pending := firmware_domain_modules()
+    vary ordered := []
+
+    loop while size(pending) > 0 {
+        vary remaining := []
+        vary progressed := false
+
+        each module_name in pending {
+            make row := firmware_domain_find(module_name)
+            vary ready := row != nothing
+
+            when row != nothing {
+                each dependency in row[8] {
+                    when contains(firmware_domain_modules(), dependency) and
+                         not contains(ordered, dependency) {
+                        change ready := false
+                    }
+                }
+            }
+
+            when ready {
+                change ordered := push(ordered, module_name)
+                change progressed := true
+            }
+            otherwise {
+                change remaining := push(remaining, module_name)
+            }
+        }
+
+        when not progressed {
+            yield []
+        }
+        change pending := remaining
+    }
+    yield ordered
+}
+
+export craft firmware_domain_validate() {
+    make rows := firmware_domain_catalog()
+    vary ids := []
+    vary modules := []
+    vary valid := size(rows) == FIRMWARE_DOMAINS_COUNT
+
+    each row in rows {
+        when kind(row) != "list" {
+            change valid := false
+        }
+        when kind(row) == "list" {
+            when size(row) != 11 {
+                change valid := false
+            }
+            when size(row) == 11 {
+                when kind(row[0]) != "text" or size(row[0]) == 0 {
+                    change valid := false
+                }
+                when kind(row[1]) != "text" or size(row[1]) == 0 {
+                    change valid := false
+                }
+                when kind(row[2]) != "text" or size(row[2]) == 0 {
+                    change valid := false
+                }
+                when kind(row[3]) != "text" or size(row[3]) == 0 {
+                    change valid := false
+                }
+                when row[4] != "reaper" {
+                    change valid := false
+                }
+                when not contains(["reaper", "pytyliki", "platform-host"], row[5]) {
+                    change valid := false
+                }
+                when not contains(FIRMWARE_DOMAIN_STATES, row[6]) {
+                    change valid := false
+                }
+                when kind(row[7]) != "text" or size(row[7]) == 0 {
+                    change valid := false
+                }
+                when kind(row[8]) != "list" or kind(row[9]) != "list" or kind(row[10]) != "list" {
+                    change valid := false
+                }
+                change ids := push(ids, row[0])
+                change modules := push(modules, row[1])
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) or size(unique(modules)) != size(modules) {
+        change valid := false
+    }
+
+    each row in rows {
+        when kind(row) == "list" and size(row) == 11 {
+            when size(unique(row[8])) != size(row[8]) {
+                change valid := false
+            }
+            each dependency in row[8] {
+                when not firmware_domain_known_dependency(dependency) or dependency == row[1] {
+                    change valid := false
+                }
+            }
+        }
+    }
+
+    when valid {
+        when size(firmware_domain_order()) != FIRMWARE_DOMAINS_COUNT {
+            change valid := false
+        }
+    }
+    yield valid
+}
