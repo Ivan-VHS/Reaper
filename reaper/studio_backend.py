@@ -25,6 +25,7 @@ from typing import Any
 from .backend_service import API_VERSION, BackendService
 from .errors import ReaperError
 from .runtime import Interpreter
+from .parser import parse
 _REAPER_SOURCE_EXTENSIONS = frozenset({'.rpr', '.most', '.most-uk', '.rclass', '.rflow'})
 
 PROJECT_SCHEMA = "reaper.studio-project.v1"
@@ -684,6 +685,22 @@ class StudioBackend:
             revision=snapshot.revision,
         )
 
+    @staticmethod
+    def _contains_maza_directive(source: str) -> bool:
+        """Detect MAZA imports, which must not bypass the restricted backend."""
+        try:
+            tree = parse(source, "<studio-restricted-run>")
+        except ReaperError:
+            # Let BackendService return the canonical parser diagnostic.
+            return False
+        pending = [tree]
+        while pending:
+            node = pending.pop()
+            if node.kind == "maza":
+                return True
+            pending.extend(node.children or [])
+        return False
+
     def run_document(
         self,
         project_id: str,
@@ -709,7 +726,17 @@ class StudioBackend:
             expected_revision=revision,
         )
         snapshot = self.read_document(project_id, relative_path, revision=revision)
-        status, result = self._language.run_source(snapshot.text, engine)
+        if self._contains_maza_directive(snapshot.text):
+            status, result = 422, {
+                "api_version": API_VERSION,
+                "ok": False,
+                "error": {
+                    "code": "restricted_effect",
+                    "message": "MAZA links are disabled in Studio restricted execution",
+                },
+            }
+        else:
+            status, result = self._language.run_source(snapshot.text, engine)
         return status, {
             "api_version": API_VERSION,
             "operation": "language.run",
