@@ -77,7 +77,7 @@ The Reaper transaction record is:
 
 \`[magic, lsn, lamport, session_id, key, operation, before_ref, after_ref, inverse_operation, inverse_ref, effect, durability, index_published, network_published]\`
 
-The magic is \`0x5257414C\` (\`RWAL\`, decimal \`1381450060\`). LSN values must be strictly increasing. Supported forward/inverse pairs include SET/SET-or-DEL, INC/DEC, DEL/SET, INSTALL/UNINSTALL, GRANT/REVOKE, AGENT_ACTION/AGENT_UNDO, PACKAGE_UPDATE/PACKAGE_ROLLBACK and SNAPSHOT_RESTORE/SNAPSHOT_RESTORE.
+The magic is \`0x5257414C\` (\`RWAL\`, decimal \`1381450060\`). LSN and Lamport values must be integral and strictly increasing within the journal. Supported forward/inverse pairs include SET/SET-or-DEL, INC/DEC, DEL/SET, INSTALL/UNINSTALL, GRANT/REVOKE, AGENT_ACTION/AGENT_UNDO, PACKAGE_UPDATE/PACKAGE_ROLLBACK and SNAPSHOT_RESTORE/SNAPSHOT_RESTORE.
 
 The publication protocol is:
 
