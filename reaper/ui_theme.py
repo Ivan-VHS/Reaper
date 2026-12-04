@@ -14,28 +14,64 @@ from typing import Iterator
 THEME_ENV = "REAPER_UI_THEME"
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
-        "bg": "#F1F5F7", "surface": "#EDF4F7", "elevated": "#E4EDF1",
-        "fg": "#122D3C", "secondary": "#365666", "muted": "#526F7D",
-        "heading": "#286783", "blue": "#5B43B5", "blue_hover": "#1F536A", "on_blue": "#FFFFFF",
-        "red": "#A44847", "red_hover": "#8F3A3A", "on_red": "#FFFFFF",
-        "border": "#BFCDD3", "focus": "#875B24",
-        "selection": "#D8E7ED", "selection_fg": "#122D3C", "disabled": "#6A7B83",
+      "bg": "#EDE7DC",
+      "surface": "#F8F4EC",
+      "elevated": "#FFFDF8",
+      "fg": "#272018",
+      "secondary": "#51463B",
+      "muted": "#706255",
+      "heading": "#272018",
+      "blue": "#835719",
+      "blue_hover": "#A6752C",
+      "on_blue": "#FFFFFF",
+      "red": "#AA4541",
+      "red_hover": "#8E3532",
+      "on_red": "#FFFFFF",
+      "border": "#D5C7B4",
+      "focus": "#3E756B",
+      "selection": "#EBDCC5",
+      "selection_fg": "#272018",
+      "disabled": "#8C8175"
     },
     "dark": {
-        "bg": "#081B29", "surface": "#102B3D", "elevated": "#17384B",
-        "fg": "#FFFFFF", "secondary": "#C6D5DE", "muted": "#A1B6C1",
-        "heading": "#FFFFFF", "blue": "#7EB9D1", "blue_hover": "#9ACBE0", "on_blue": "#08202C",
-        "red": "#FF9A90", "red_hover": "#FFC0B6", "on_red": "#071A2D",
-        "border": "#3F6172", "focus": "#8AB6FF",
-        "selection": "#254A5E", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
+      "bg": "#0B0C0E",
+      "surface": "#181B20",
+      "elevated": "#252A32",
+      "fg": "#F5F1E8",
+      "secondary": "#D7D0C5",
+      "muted": "#B4AA9B",
+      "heading": "#F5F1E8",
+      "blue": "#D7A34A",
+      "blue_hover": "#F0C26B",
+      "on_blue": "#1A1308",
+      "red": "#E17470",
+      "red_hover": "#F28E88",
+      "on_red": "#270D0A",
+      "border": "#45454A",
+      "focus": "#86B7AA",
+      "selection": "#3D2C17",
+      "selection_fg": "#F5F1E8",
+      "disabled": "#9D968C"
     },
     "mora": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#D8D8D8", "muted": "#A3A3A3",
-        "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE36E", "on_blue": "#070707",
-        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#070707",
-        "border": "#343434", "focus": "#FFD700",
-        "selection": "#3B3000", "selection_fg": "#FFFFFF", "disabled": "#858585",
+      "bg": "#0B0C0E",
+      "surface": "#181B20",
+      "elevated": "#252A32",
+      "fg": "#F5F1E8",
+      "secondary": "#D7D0C5",
+      "muted": "#B4AA9B",
+      "heading": "#F5F1E8",
+      "blue": "#D7A34A",
+      "blue_hover": "#F0C26B",
+      "on_blue": "#1A1308",
+      "red": "#E17470",
+      "red_hover": "#F28E88",
+      "on_red": "#270D0A",
+      "border": "#45454A",
+      "focus": "#86B7AA",
+      "selection": "#3D2C17",
+      "selection_fg": "#F5F1E8",
+      "disabled": "#9D968C"
     },
 }
 
@@ -100,11 +136,11 @@ def _install_semantic_status_tokens() -> None:
         })
         if theme_name == "mora":
             palette.update({
-                "success": "#6EDAA3", "warning": "#FFD700",
-                "error": "#FF7777", "info": "#79B8FF",
-                "brand": "#FFD700", "brand_hover": "#FFE36E",
-                "on_brand": "#070707", "brand_secondary": "#79B8FF",
-                "on_brand_secondary": "#070707",
+                "success": "#7EC49A", "warning": "#E7B65F",
+                "error": "#E17470", "info": "#86B8D9",
+                "brand": "#D7A34A", "brand_hover": "#F0C26B",
+                "on_brand": "#1A1308", "brand_secondary": "#86B7AA",
+                "on_brand_secondary": "#0D1B16",
             })
             continue
 
@@ -307,13 +343,14 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
         bordercolor=palette["border"], lightcolor=palette["surface"], darkcolor=palette["border"],
-        borderwidth=1, relief="flat", focusthickness=2, focuscolor=palette["focus"],
+        borderwidth=1, relief="raised", focusthickness=2, focuscolor=palette["focus"],
         padding=(14, 13),
     )
     style.map(
         "TButton",
         background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["elevated"])],
         foreground=[("disabled", palette["disabled"]), ("pressed", palette["selection_fg"]), ("active", palette["fg"])],
+        relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
     style.configure(
         "Primary.TButton", background=palette["brand"], foreground=palette["on_brand"],

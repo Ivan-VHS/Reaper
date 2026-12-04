@@ -1,3 +1,34 @@
-/* Reaper semantic identity tokens v1.0.0; presentation only. */
-@layer tokens{:root,[data-theme="dark"]{color-scheme:dark;--color-canvas:#0D1117;--color-surface:#151C24;--color-elevated:#1D2732;--color-text:#F3F5F7;--color-secondary:#CED7E0;--color-muted:#AAB6C2;--color-border:#344453;--color-brand:#B9E46D;--color-on-brand:#182012;--color-brand-subtle:#29361C;--color-accent:#9290FF;--color-success:#76C79F;--color-warning:#E9B46B;--color-danger:#E17878;--color-info:#82BCE0;--color-focus:#D1F59B;--space-unit:4px;--radius-control:8px;--radius-card:12px;--radius-panel:16px;--focus-width:2px;--target-min:44px;--font-ui:Inter,"Segoe UI",Arial,sans-serif;--font-display:"Space Grotesk",Inter,"Segoe UI",sans-serif;--font-code:"JetBrains Mono","Cascadia Code",Consolas,monospace}[data-theme="light"]{color-scheme:light;--color-canvas:#F3F5F2;--color-surface:#FFFFFF;--color-elevated:#FFFFFF;--color-text:#202B25;--color-secondary:#3C4A42;--color-muted:#66746B;--color-border:#D5DED6;--color-brand:#486D1C;--color-on-brand:#FFFFFF;--color-brand-subtle:#E9F1D8;--color-accent:#4F4AA8;--color-success:#286B4D;--color-warning:#87520C;--color-danger:#A43E46;--color-info:#246D9D;--color-focus:#486D1C;}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* MORA v3 — Future Dirty Swag & Uptown Bounce 2026. Semantic tokens only. */
+@layer tokens {
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+    --color-page:#0B0C0E; --color-canvas:#101216; --color-shell:#15181D;
+    --color-surface:#181B20; --color-elevated:#252A32;
+    --color-text:#F5F1E8; --color-secondary:#D7D0C5; --color-muted:#B4AA9B;
+    --color-border:#45454A; --color-brand:#D7A34A; --color-on-brand:#1A1308;
+    --color-brand-subtle:#3D2C17; --color-accent:#86B7AA;
+    --color-success:#7EC49A; --color-warning:#E7B65F; --color-danger:#E17470; --color-info:#86B8D9;
+    --color-focus:#86B7AA; --color-glass:#181B20E8; --color-glass-border:#D7A34A42;
+    --space-unit:4px; --radius-control:8px; --radius-card:10px; --radius-panel:14px; --radius-window:18px;
+    --bevel-top:rgba(255,255,255,.09); --bevel-bottom:rgba(0,0,0,.42);
+    --motion-fast:90ms; --motion-standard:150ms; --motion-spatial:210ms;
+    --ease-uptown:cubic-bezier(.22,1.2,.36,1); --ease-settle:cubic-bezier(.2,.72,.2,1);
+    --focus-width:2px; --target-min:44px;
+    --font-ui:Inter,"Segoe UI",Arial,sans-serif; --font-display:"Space Grotesk",Inter,"Segoe UI",sans-serif;
+    --font-code:"JetBrains Mono","Cascadia Code",Consolas,monospace;
+  }
+  [data-theme="light"] {
+    color-scheme:light;
+    --color-page:#EDE7DC; --color-canvas:#F4EFE6; --color-shell:#251E18;
+    --color-surface:#F8F4EC; --color-elevated:#FFFDF8;
+    --color-text:#272018; --color-secondary:#51463B; --color-muted:#706255;
+    --color-border:#D5C7B4; --color-brand:#835719; --color-on-brand:#FFFFFF;
+    --color-brand-subtle:#EBDCC5; --color-accent:#3E756B;
+    --color-success:#286D4B; --color-warning:#805414; --color-danger:#AA4541; --color-info:#285C82;
+    --color-focus:#3E756B; --color-glass:#FAF6EAE8; --color-glass-border:#6D5A402D;
+    --bevel-top:rgba(255,255,255,.82); --bevel-bottom:rgba(65,45,25,.16);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
+}

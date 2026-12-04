@@ -1,102 +1,145 @@
 {
   "schema": "mora.theme.v1",
-  "name": "Imperial Noir & Glass",
-  "version": 2,
+  "name": "MORA",
+  "version": 3,
+  "designManifest": "Future Dirty Swag & Uptown Bounce 2026",
   "palettes": {
     "dark": {
-      "page": "#050505",
-      "canvas": "#050505",
-      "shell": "#070707",
-      "surface": "#101010",
-      "elevated": "#181818",
-      "text": "#FFFFFF",
-      "secondary": "#D8D8D8",
-      "muted": "#A3A3A3",
-      "brand": "#FFD700",
-      "brandHover": "#FFE36E",
-      "onBrand": "#070707",
-      "secondaryAccent": "#FFD700",
-      "onSecondaryAccent": "#070707",
-      "border": "#343434",
-      "selection": "#3B3000",
-      "danger": "#FF7777",
-      "onDanger": "#070707",
-      "success": "#6EDAA3",
-      "warning": "#FFD700",
-      "error": "#FF7777",
-      "info": "#79B8FF",
-      "glass": "#141414CC",
-      "glassBorder": "#FFFFFF24"
+      "page": "#0B0C0E",
+      "canvas": "#101216",
+      "shell": "#15181D",
+      "surface": "#181B20",
+      "elevated": "#252A32",
+      "text": "#F5F1E8",
+      "secondary": "#D7D0C5",
+      "muted": "#B4AA9B",
+      "brand": "#D7A34A",
+      "brandHover": "#F0C26B",
+      "onBrand": "#1A1308",
+      "secondaryAccent": "#86B7AA",
+      "onSecondaryAccent": "#0D1B16",
+      "border": "#45454A",
+      "selection": "#3D2C17",
+      "danger": "#E17470",
+      "onDanger": "#270D0A",
+      "success": "#7EC49A",
+      "warning": "#E7B65F",
+      "error": "#E17470",
+      "info": "#86B8D9",
+      "glass": "#181B20E8",
+      "glassBorder": "#D7A34A42"
     },
     "light": {
-      "page": "#F4F2EA",
-      "canvas": "#F4F2EA",
-      "shell": "#171717",
-      "surface": "#FFFFFF",
-      "elevated": "#ECE9DF",
-      "text": "#171717",
-      "secondary": "#3B3B3B",
-      "muted": "#606060",
-      "brand": "#805F00",
-      "brandHover": "#624800",
+      "page": "#EDE7DC",
+      "canvas": "#F4EFE6",
+      "shell": "#251E18",
+      "surface": "#F8F4EC",
+      "elevated": "#FFFDF8",
+      "text": "#272018",
+      "secondary": "#51463B",
+      "muted": "#706255",
+      "brand": "#835719",
+      "brandHover": "#A6752C",
       "onBrand": "#FFFFFF",
-      "secondaryAccent": "#245F9E",
+      "secondaryAccent": "#3E756B",
       "onSecondaryAccent": "#FFFFFF",
-      "border": "#D5D0C2",
-      "selection": "#F2E4B3",
-      "danger": "#B42332",
+      "border": "#D5C7B4",
+      "selection": "#EBDCC5",
+      "danger": "#AA4541",
       "onDanger": "#FFFFFF",
-      "success": "#147A47",
-      "warning": "#805F00",
-      "error": "#B42332",
-      "info": "#245F9E",
-      "glass": "#FFFFFFD9",
-      "glassBorder": "#17171724"
+      "success": "#286D4B",
+      "warning": "#805414",
+      "error": "#AA4541",
+      "info": "#285C82",
+      "glass": "#FAF6EAE8",
+      "glassBorder": "#6D5A402D"
+    }
+  },
+  "productAccents": {
+    "reaper": {
+      "brand": "#D7A34A",
+      "secondary": "#9D8AD7"
+    },
+    "pytyliki": {
+      "brand": "#D7A34A",
+      "secondary": "#77C8D0"
+    },
+    "dak": {
+      "brand": "#D7A34A",
+      "secondary": "#9D8AD7"
+    },
+    "oplague": {
+      "brand": "#86B8D9",
+      "secondary": "#E17470"
+    },
+    "ventusample": {
+      "brand": "#B59AE8",
+      "secondary": "#86B7AA"
+    },
+    "kaskad": {
+      "brand": "#A9C88F",
+      "secondary": "#D7A34A"
     }
   },
   "material": {
-    "style": "imperial-glass",
-    "surfaceOpacity": 0.78,
-    "elevatedOpacity": 0.88,
-    "backdropBlurPx": 18,
-    "backdropSaturationPercent": 140,
-    "borderOpacity": 0.14
+    "style": "smoked-walnut-brushed-metal-dense-glass",
+    "surfaceOpacity": 0.94,
+    "elevatedOpacity": 0.98,
+    "backdropBlurPx": 14,
+    "backdropSaturationPercent": 125,
+    "borderOpacity": 0.24,
+    "bevel": {
+      "topHighlight": "#FFFFFF18",
+      "bottomShadow": "#00000065",
+      "edgeWidthPx": 1
+    }
   },
   "shape": {
-    "windowRadius": 20,
-    "cardRadius": 16,
-    "controlRadius": 10
+    "windowRadius": 18,
+    "panelRadius": 14,
+    "cardRadius": 10,
+    "controlRadius": 8,
+    "smallRadius": 6,
+    "bevelDepthPx": 2
   },
   "gridPx": 8,
   "spacing": [
     4,
     8,
+    12,
     16,
     24,
     32,
     40,
-    48
+    48,
+    64
   ],
   "interaction": {
     "minimumTargetPx": 44,
     "focusRingPx": 2,
-    "focusColor": "#FFD700"
+    "keyboardFocusOffsetPx": 3,
+    "pressedOffsetPx": 1
   },
   "motion": {
-    "fastMs": 120,
-    "standardMs": 180,
-    "spatialMs": 240,
+    "fastMs": 90,
+    "standardMs": 150,
+    "spatialMs": 210,
     "reducedMotionMs": 0,
     "ecoVisualsMaxMs": 80,
     "spring": {
-      "stiffness": 360,
-      "damping": 30,
-      "mass": 1
+      "stiffness": 420,
+      "damping": 32,
+      "mass": 1,
+      "maximumDurationMs": 280
+    },
+    "curves": {
+      "uptown": "cubic-bezier(0.22, 1.2, 0.36, 1)",
+      "settle": "cubic-bezier(0.2, 0.72, 0.2, 1)"
     }
   },
   "typography": {
     "ui": "Inter",
-    "display": "Inter",
+    "display": "Space Grotesk",
     "code": "JetBrains Mono",
     "fallback": "Segoe UI, SF Pro Display, system-ui"
   },
