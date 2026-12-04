@@ -73,7 +73,7 @@ Document revision numbers describe the caller's open-buffer session and are boun
 
 ## Security boundary
 
-The adapter is local-first and contains no listener, CORS, remote authentication, shell invocation, process launch or hardware access. It does not provide a security sandbox. Restricted execution is disabled by default. The managed-project Run command requires a per-run confirmation, uses the `reaper.runtime.execute` capability, saves the current buffer first, and retains the existing BackendService restrictions and interpreter resource quotas. The interpreter still runs inside the host process; module imports, filesystem APIs and native FFI are disabled for this request. This is not an OS process sandbox. The managed-project Debug command remains disabled until a real Studio debug-session service is bound. Do not execute untrusted code and do not treat these quotas as OS process isolation.
+The adapter is local-first and contains no listener, CORS, remote authentication, shell invocation, process launch or hardware access. It does not provide a security sandbox. Restricted execution is disabled by default. The managed-project Run command requires a per-run confirmation, uses the dedicated `reaper.runtime.execute` capability admitted by `backend.rpr`, saves the current buffer first, and retains the existing BackendService restrictions and interpreter resource quotas. The interpreter still runs inside the host process; module imports, filesystem APIs and native FFI are disabled for this request. This is not an OS process sandbox. The managed-project Debug command remains disabled until a real Studio debug-session service is bound. Do not execute untrusted code and do not treat these quotas as OS process isolation.
 
 The adapter does not follow project/document symlinks and does not accept caller-supplied absolute paths. A selected workspace root is trusted host configuration. The boundary is designed for a single local Studio process, not hostile same-user concurrent filesystem mutation or multi-process coordination.
 
@@ -103,7 +103,7 @@ python -m unittest tests.test_studio_backend tests.test_studio_experience -v
 reaper applications/studio_experience/checks.rpr
 ```
 
-The Python tests cover creation/opening, invalid manifests, duplicate JSON keys, path traversal, absolute paths, symlink denial, non-regular files, UTF-8 and size limits, atomic saves, optimistic conflicts, read-only documents, language-service delegation, and execution gates. The Reaper contract check covers operation admission, capability denial, confirmation, job transitions, stale worker results, evidence envelopes and session validation.
+The Python tests cover project creation/opening, strict manifests and entrypoints, duplicate JSON keys, path traversal, absolute paths, symlink denial, non-regular files, UTF-8 and size limits, atomic saves, optimistic conflicts, read-only documents, revision exhaustion, Reaper policy admission/denial, live-buffer language checking and restricted execution gates. The Reaper contract check covers operation admission, capability denial, confirmation, job transitions, stale worker results, evidence envelopes and session validation.
 
 ## Remaining production gates
 
