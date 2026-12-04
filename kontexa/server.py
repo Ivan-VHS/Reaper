@@ -16,6 +16,7 @@ import webbrowser
 from .engine import KontexaError, analyze_document, translate_document, DEFAULT_CHUNK_CHARS, _normalize_glossary
 from .provider import OpenAICompatibleProvider, ProviderError, TranslationCache
 from .cognition import analyze_cognition, normalize_editorial_decisions, parse_counterfactual_branches
+from .linguistics import analyze_text, tokenize_text, normalize_text, transliterate_text, concordance, unicode_profile, linguistic_catalog, run_provider_task
 
 APP_DIR = Path(__file__).resolve().parent
 WEB_DIR = APP_DIR / "web"
@@ -267,7 +268,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         if path == "/api/health":
-            self._json(200, {"ok": True, "app": "Kontexa", "version": "0.2.0", "max_chars": 60000})
+            self._json(200, {"ok": True, "app": "Kontexa", "version": "0.3.0", "max_chars": 60000})
+            return
+        if path == "/api/linguistics/catalog":
+            self._json(200, linguistic_catalog())
             return
         if path == "/api/cache":
             self._json(200, {"entries": self.server.jobs.cache.count()})
@@ -289,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.startswith("/assets/"):
             asset = path.removeprefix("/assets/")
-            if asset not in {"app.css", "app.js", "cognition.css", "cognition.js"}:
+            if asset not in {"app.css", "app.js", "cognition.css", "cognition.js", "linguistics.css", "linguistics.js"}:
                 self._json(404, {"error": "Not found"})
             else:
                 self._serve_asset(asset)
@@ -313,6 +317,55 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             data = self._read_json()
+            if path == "/api/linguistics":
+                operation = data.get("operation", "")
+                text_value = data.get("text", "")
+                if operation == "analyze":
+                    self._json(200, analyze_text(text_value)); return
+                if operation == "tokenize":
+                    self._json(200, tokenize_text(text_value)); return
+                if operation == "normalize":
+                    self._json(200, normalize_text(text_value, data.get("form", "NFC"))); return
+                if operation == "transliterate":
+                    self._json(200, transliterate_text(text_value, data.get("profile", "ukrainian_2010"), data.get("direction", "to_latin"))); return
+                if operation == "concordance":
+                    self._json(200, concordance(text_value, data.get("query", ""), data.get("context_chars", 80), data.get("limit", 100))); return
+                if operation == "unicode":
+                    self._json(200, unicode_profile(text_value, data.get("limit", 500))); return
+                allowed_tasks = {row["id"] for row in linguistic_catalog()["tasks"]}
+                if operation not in allowed_tasks:
+                    raise ValueError("Unknown linguistic operation.")
+                fields = {
+                    "source_language": (data.get("source_language", "Auto-detect"), 80),
+                    "target_language": (data.get("target_language", "English"), 80),
+                    "locale": (data.get("locale", ""), 80),
+                    "style": (data.get("style", "Faithful, clear, professional"), 160),
+                    "domain": (data.get("domain", "General"), 120),
+                    "context": (data.get("context", ""), 5000),
+                }
+                for name, (value, limit) in fields.items():
+                    if not isinstance(value, str) or len(value) > limit or any(ord(ch) < 32 and ch not in "\n\t" for ch in value):
+                        raise ValueError(f"{name} must be text of at most {limit} printable characters.")
+                cfg = load_config()
+                if not cfg.get("model"):
+                    raise ValueError("Configure a provider model in Settings before running this linguistic task.")
+                approved_glossary = _normalize_glossary(data.get("glossary", []))
+                provider = OpenAICompatibleProvider(base_url=cfg["base_url"], model=cfg["model"], api_key=cfg.get("api_key", ""), timeout=cfg.get("timeout", 150))
+                try:
+                    result = run_provider_task(
+                        provider, operation, text_value,
+                        source_language=fields["source_language"][0],
+                        target_language=fields["target_language"][0],
+                        locale=fields["locale"][0],
+                        style=fields["style"][0],
+                        domain=fields["domain"][0],
+                        context=fields["context"][0],
+                        glossary=approved_glossary,
+                    )
+                except ValueError as error:
+                    raise ProviderError("Provider returned invalid linguistic analysis: " + str(error)) from error
+                self._json(200, result)
+                return
             if path == "/api/analyze":
                 self._json(200, analyze_document(data.get("text", ""), chunk_chars=int(data.get("chunk_chars", DEFAULT_CHUNK_CHARS))))
                 return
