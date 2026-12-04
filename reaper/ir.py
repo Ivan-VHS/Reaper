@@ -19,6 +19,19 @@ class IRInstruction:
     span: SourceSpan | None = field(default=None)
     origin_span: SourceSpan | None = field(default=None)
     expanded_from: tuple[SourceSpan, ...] = field(default=())
+    syntax_mode: str = "classic"
+    locale: str = "en"
+
+
+@dataclass(frozen=True, slots=True)
+class SourceMapEntry:
+    """Stable source location for one instruction in a module or nested function."""
+
+    scope: str
+    instruction_index: int
+    operation: str
+    line: int
+    column: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +47,8 @@ class CanonicalIR:
     code: tuple[IRInstruction, ...]
     source_name: str = "<memory>"
     schema_version: int = 1
+    source_map: tuple[SourceMapEntry, ...] = ()
+    syntax_mode: str = "classic"
 
     def as_dict(self) -> dict[str, Any]:
         """Return a deterministic, versioned IR projection with its source map."""
@@ -69,14 +84,27 @@ class _Lowerer:
     def emit(self, op: str, argument: Any, token: Any) -> int:
         span = getattr(token, "span", None)
         self.code.append(IRInstruction(
-            op, argument, token, span=span, origin_span=span,
+            op,
+            argument,
+            token,
+            span=span,
+            origin_span=span,
+            syntax_mode=getattr(token, "syntax_mode", "classic"),
+            locale=getattr(token, "locale", "en"),
         ))
         return len(self.code) - 1
 
     def patch(self, index: int, argument: Any) -> None:
         old = self.code[index]
         self.code[index] = IRInstruction(
-            old.op, argument, old.token, old.span, old.origin_span, old.expanded_from,
+            old.op,
+            argument,
+            old.token,
+            old.span,
+            old.origin_span,
+            old.expanded_from,
+            old.syntax_mode,
+            old.locale,
         )
 
     def statements(self, nodes: list[Node] | None) -> None:
@@ -324,7 +352,12 @@ def lower(tree: Node, source_name: str = "<memory>") -> CanonicalIR:
                 map_code(function.code, function.name)
 
     map_code(code, "<module>")
-    module = CanonicalIR(code, source_name, tuple(source_map))
+    module = CanonicalIR(
+        code,
+        source_name,
+        source_map=tuple(source_map),
+        syntax_mode=getattr(tree.token, "syntax_mode", "classic"),
+    )
     verify(module)
     return module
 
@@ -336,6 +369,8 @@ def verify(module: CanonicalIR) -> None:
         raise IRVerificationError("module code must be an immutable instruction tuple")
     if not isinstance(module.source_name, str) or not module.source_name:
         raise IRVerificationError("module source_name must be non-empty text")
+    if module.syntax_mode not in {"classic", "flow"}:
+        raise IRVerificationError("unsupported module syntax profile metadata")
     if type(module.schema_version) is not int or module.schema_version != 1:
         raise IRVerificationError("unsupported canonical IR schema version")
 
@@ -378,14 +413,14 @@ def verify(module: CanonicalIR) -> None:
                     raise IRVerificationError(f"{where}: invalid source span metadata")
                 span = instruction.span
                 if (
-                    not isinstance(span.file, str)
-                    or not span.file
+                    not isinstance(span.source_id, str)
+                    or not span.source_id
                     or type(span.line) is not int
-                    or type(span.col) is not int
+                    or type(span.column) is not int
                     or type(span.start) is not int
                     or type(span.end) is not int
                     or span.line < 1
-                    or span.col < 1
+                    or span.column < 1
                     or span.start < 0
                     or span.end < span.start
                 ):
