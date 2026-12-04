@@ -377,7 +377,7 @@ class StudioBackendExecutionTests(unittest.TestCase):
     def test_restricted_execution_rejects_maza_links(self) -> None:
         backend = StudioBackend(self.workspace, allow_execution=True)
         backend.create_project("demo", "Studio Demo")
-        source = 'maza "src/library.rpr" as library\\nsay("blocked")\\n'
+        source = 'maza "src/library.rpr" as library\nsay("blocked")\n'
         original = backend.read_document("demo", "src/main.rpr")
         backend.save_document(
             "demo",
