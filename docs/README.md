@@ -6,6 +6,7 @@ The root [README](../README.md) describes the language, current implementation m
 
 - [Life Continuity Observatory domain contract v1](LIFE_CONTINUITY_DOMAIN_V1.md) — read-only typed workflow profile for synchronized climate, thermal, water, sensor and biological research observations; no new language syntax or device-control effects are implied.
 - [Scientific Continuity evidence domain v1](SCIENTIFIC_CONTINUITY_DOMAIN_V1.md) — shared schemas and Reaper validators for claims, evidence, protocols, preservation records and digital representations; extends LCO and HC-CRG without adding parser syntax.
+- [LCO scientific continuity NEXT-10](engineering/next10/lco-scientific-continuity-v1.md) — ten evidence-gated repository-specific stages, dependencies, risks and Known/Inferred/Unknown status.
 
 ## Language authority
 
