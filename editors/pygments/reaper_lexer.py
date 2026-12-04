@@ -234,7 +234,7 @@ BUILTINS = (
 CONSTANTS = ("true", "false", "nothing", "истина", "ложь", "ничего")
 TYPES = (
     "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
-    "f32", "f64", "bool", "string", "unit", "option", "result",
+    "f32", "f64", "bool", "string", "unit", "option", "result",\n    "Int", "Float", "Number", "Text", "Bool", "Unit", "Result", "Option", "List", "Map",
 )
 
 
@@ -252,7 +252,7 @@ class ReaperMoraLexer(RegexLexer):
             (r"\#[^\n]*", Comment.Single),
             (r'"', String.Double, "string"),
             (words(CONSTANTS, suffix=r"\b"), Keyword.Constant),
-            (r"\b(craft|функция)(\s+)([^\W\d]\w*)", bygroups(
+            (r"\b(craft|scenario|функция)(\s+)([^\W\d]\w*)", bygroups(
                 Keyword.Declaration, Whitespace, Name.Function
             )),
             (words(DECLARATIONS, suffix=r"\b"), Keyword.Declaration),
