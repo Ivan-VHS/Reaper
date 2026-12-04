@@ -220,7 +220,7 @@ class JoraCompositionTests(unittest.TestCase):
             self.assertTrue((output / "jora.frameworks.json").is_file())
             self.assertTrue((output / "jora.neural-apps.json").is_file())
             neural_apps = json.loads((output / "jora.neural-apps.json").read_text(encoding="utf-8"))
-            self.assertEqual(len(neural_apps["available"]), 2)
+            self.assertEqual(len(neural_apps["available"]), 3)
             self.assertEqual(neural_apps["selected"], [])
             framework_payload = json.loads((output / "jora.frameworks.json").read_text(encoding="utf-8"))
             self.assertEqual(len(framework_payload["available"]), 6)
@@ -285,7 +285,7 @@ class JoraCompositionTests(unittest.TestCase):
 
     def test_catalog_is_closed_and_first_party(self):
         items = list_components()
-        self.assertEqual(len(items), 29)
+        self.assertEqual(len(items), 30)
         self.assertEqual(
             {item["id"] for item in items},
             {
@@ -297,17 +297,17 @@ class JoraCompositionTests(unittest.TestCase):
                 "archive.manager", "knowledge.graph",
                 "neural.text.generation", "neural.image.generation", "neural.audio.generation",
                 "neural.video.generation", "neural.code.generation", "neural.multimodal.generation",
-                "content.foundry", "kontexa.workspace",
+                "content.foundry", "kontexa.workspace", "application.forge",
             },
         )
 
 
-    def test_catalog_contains_twenty_nine_canonical_capability_packs(self):
+    def test_catalog_contains_thirty_canonical_capability_packs(self):
         items = list_components()
-        self.assertEqual(len(items), 29)
+        self.assertEqual(len(items), 30)
         ids = {item["id"] for item in items}
         self.assertTrue({
-            "content.foundry", "kontexa.workspace",
+            "content.foundry", "kontexa.workspace", "application.forge",
             "subtitle.editor", "notes.workspace", "task.board", "calendar.scheduler",
             "speech.synthesis", "speech.recognition", "code.editor", "spreadsheet.editor",
             "image.editor", "video.editor", "presentation.editor", "file.manager",
@@ -352,15 +352,20 @@ class JoraCompositionTests(unittest.TestCase):
         self.assertEqual([item["slug"] for item in foundry["frameworks"]], [
             "kapsul", "estromo", "pzero", "odin-odin", "hwgx", "zozo",
         ])
+        forge = compose_application(self.request(components=["application.forge"]))
+        self.assertEqual([item["id"] for item in forge["neural_applications"]], ["application_forge"])
+        self.assertEqual([item["slug"] for item in forge["frameworks"]], [
+            "kapsul", "estromo", "pzero", "odin-odin", "zozo",
+        ])
 
-    def test_all_twenty_nine_components_compose_with_bounded_graph_budget(self):
+    def test_all_thirty_components_compose_with_bounded_graph_budget(self):
         component_ids = [item["id"] for item in list_components()]
         result = compose_application(self.request(
             components=component_ids,
             language_targets="auto",
             graph={"topology": "hybrid", "variants": 2, "variation": 0},
         ))
-        self.assertEqual(len(result["components"]), 29)
+        self.assertEqual(len(result["components"]), 30)
         self.assertLessEqual(len(result["name"]), 80)
         self.assertTrue(all(len(item["label"]) <= 80 for item in result["naming"]["suggestions"]))
         self.assertTrue(all("jora" not in item["label"].casefold() for item in result["naming"]["suggestions"]))
