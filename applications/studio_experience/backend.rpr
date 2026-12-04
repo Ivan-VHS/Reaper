@@ -16,6 +16,25 @@ craft _studio_revision_valid(value) {
     yield kind(value) == "number" and value >= 0 and value <= 2147483647 and value % 1 == 0
 }
 
+craft _studio_relative_path_valid(value, maximum) {
+    when not _studio_text_valid(value, maximum) {
+        yield false
+    }
+    when starts_with(value, "/") or contains(value, "\\") or contains(value, ":") or contains(value, "//") or contains(value, "\\u0000") {
+        yield false
+    }
+    when starts_with(value, "./") or starts_with(value, "../") or value == "." or value == ".." {
+        yield false
+    }
+    when contains(value, "/./") or contains(value, "/../") or contains(value, "/.") or contains(value, "/..") {
+        yield false
+    }
+    when ends_with(value, "/") {
+        yield false
+    }
+    yield true
+}
+
 craft _studio_sha256_valid(value) {
     yield kind(value) == "text" and size(value) == 64
 }
@@ -36,7 +55,10 @@ export craft studio_project_manifest_valid(manifest) {
     when not ("revision" in manifest) or not _studio_revision_valid(manifest.revision) or manifest.revision < 1 {
         yield false
     }
-    when not ("entrypoint" in manifest) or not _studio_text_valid(manifest.entrypoint, 512) {
+    when not ("entrypoint" in manifest) or not _studio_relative_path_valid(manifest.entrypoint, 512) {
+        yield false
+    }
+    when not (ends_with(manifest.entrypoint, ".rpr") or ends_with(manifest.entrypoint, ".most") or ends_with(manifest.entrypoint, ".most-uk") or ends_with(manifest.entrypoint, ".rclass") or ends_with(manifest.entrypoint, ".rflow")) {
         yield false
     }
     yield true
@@ -55,7 +77,7 @@ export craft studio_document_snapshot_valid(snapshot) {
     when not ("project_id" in snapshot) or not _studio_text_valid(snapshot.project_id, 64) {
         yield false
     }
-    when not ("path" in snapshot) or not _studio_text_valid(snapshot.path, 512) {
+    when not ("path" in snapshot) or not _studio_relative_path_valid(snapshot.path, 512) {
         yield false
     }
     when not ("revision" in snapshot) or not _studio_revision_valid(snapshot.revision) or snapshot.revision < 1 {
@@ -208,7 +230,7 @@ export craft studio_session_valid(session) {
         yield false
     }
     each document_id in session.open_documents {
-        when not _studio_text_valid(document_id, 128) {
+        when not _studio_relative_path_valid(document_id, 128) {
             yield false
         }
     }
