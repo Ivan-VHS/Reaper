@@ -148,13 +148,32 @@ class StudioBackend:
         self.max_projects = max_projects
         self.allow_execution = allow_execution
         repository_root = Path(__file__).resolve().parents[1]
-        self._policy_root = repository_root / "applications" / "studio_experience"
-        self._policy_file = self._policy_root / "backend.rpr"
-        self._shell_policy_file = repository_root / "studio" / "experience_shell.rpr"
-        if not self._policy_file.is_file() or not self._shell_policy_file.is_file():
+        source_policy_root = repository_root / "applications" / "studio_experience"
+        source_shell_policy = repository_root / "studio" / "experience_shell.rpr"
+        package_policy_root = (
+            Path(__file__).resolve().parent
+            / "studio_policy"
+            / "applications"
+            / "studio_experience"
+        )
+        package_shell_policy = (
+            Path(__file__).resolve().parent
+            / "studio_policy"
+            / "studio"
+            / "experience_shell.rpr"
+        )
+        if (source_policy_root / "backend.rpr").is_file() and source_shell_policy.is_file():
+            self._policy_root = source_policy_root
+            self._policy_file = self._policy_root / "backend.rpr"
+            self._shell_policy_file = source_shell_policy
+        elif (package_policy_root / "backend.rpr").is_file() and package_shell_policy.is_file():
+            self._policy_root = package_policy_root
+            self._policy_file = package_policy_root / "backend.rpr"
+            self._shell_policy_file = package_shell_policy
+        else:
             raise StudioBackendError(
                 "studio_policy_unavailable",
-                "Reaper Studio .rpr policy modules are unavailable; the host adapter fails closed",
+                "Reaper Studio .rpr policy modules are missing from source and package resources",
             )
         self._lock = threading.RLock()
         self._studio_runtime_builtin_allowlist: frozenset[str] | None = None
