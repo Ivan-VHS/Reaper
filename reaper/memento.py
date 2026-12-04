@@ -557,3 +557,112 @@ class MementoHandler(BaseHTTPRequestHandler):
         self._json(401, {'error': 'access_code_required', 'message': 'Введите код доступа устройства.'})
         return False
 
+    def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+        parsed = urlsplit(self.path)
+        path = parsed.path
+        if path == "/":
+            self._send(200, APP_HTML.encode("utf-8"), "text/html; charset=utf-8")
+            return
+        if path == "/app.webmanifest":
+            self._send(200, json.dumps(MANIFEST, ensure_ascii=False).encode(), "application/manifest+json; charset=utf-8")
+            return
+        if path == "/sw.js":
+            self._send(200, SERVICE_WORKER.encode(), "application/javascript; charset=utf-8", extra={"Service-Worker-Allowed": "/"})
+            return
+        if path == "/icon.svg":
+            self._send(200, ICON_SVG.encode(), "image/svg+xml; charset=utf-8")
+            return
+        if path.startswith("/api/") and not self._api_guard():
+            return
+        try:
+            if path == "/api/health":
+                self._json(200, {"ok": True, "name": APP_NAME, "version": VERSION, "release": RELEASE_CODE, "build": BUILD_CODE, "summary": self.store.summary()})
+            elif path == "/api/stickers":
+                query = parse_qs(parsed.query)
+                self._json(200, {"items": self.store.list(query.get("view", ["all"])[0], query.get("q", [""])[0]), "summary": self.store.summary()})
+            elif path == "/api/notifications":
+                query = parse_qs(parsed.query)
+                self._json(200, {"items": self.store.notifications(int(query.get("after", ["0"])[0]))})
+            elif path.startswith("/api/stickers/") and path.endswith("/events"):
+                sticker_id = unquote(path[len("/api/stickers/"):-len("/events")].strip("/"))
+                self._json(200, {"items": self.store.events(sticker_id)})
+            elif path.startswith("/api/stickers/"):
+                sticker_id = unquote(path[len("/api/stickers/"):])
+                self._json(200, self.store.get(sticker_id))
+            else:
+                self._json(404, {"error": "not_found"})
+        except KeyError as exc:
+            self._json(404, {"error": "not_found", "message": str(exc)})
+        except (ValueError, TypeError) as exc:
+            self._json(400, {"error": "invalid_request", "message": str(exc)})
+
+    def do_POST(self) -> None:  # noqa: N802
+        path = urlsplit(self.path).path
+        if path.startswith("/api/") and not self._api_guard():
+            return
+        try:
+            payload = self._read_json()
+            if path == "/api/stickers":
+                self._json(201, self.store.create(payload))
+            elif path.startswith("/api/stickers/") and path.endswith("/transition"):
+                sticker_id = unquote(path[len("/api/stickers/"):-len("/transition")].strip("/"))
+                action = payload.get("action")
+                self._json(200, self.store.transition(sticker_id, action, payload))
+            elif path.startswith("/api/stickers/") and path.endswith("/links"):
+                sticker_id = unquote(path[len("/api/stickers/"):-len("/links")].strip("/") )
+                self._json(201, self.store.add_link(sticker_id, payload))
+            else:
+                self._json(404, {"error": "not_found"})
+        except KeyError as exc:
+            self._json(404, {"error": "not_found", "message": str(exc)})
+        except ConflictError as exc:
+            self._json(409, {"error": "conflict", "message": str(exc)})
+        except (ValueError, TypeError) as exc:
+            self._json(400, {"error": "invalid_request", "message": str(exc)})
+
+    def do_PATCH(self) -> None:  # noqa: N802
+        path = urlsplit(self.path).path
+        if not path.startswith("/api/") or not self._api_guard():
+            return
+        try:
+            payload = self._read_json()
+            if path.startswith("/api/stickers/"):
+                sticker_id = unquote(path[len("/api/stickers/"):])
+                self._json(200, self.store.update(sticker_id, payload))
+            else:
+                self._json(404, {"error": "not_found"})
+        except KeyError as exc:
+            self._json(404, {"error": "not_found", "message": str(exc)})
+        except ConflictError as exc:
+            self._json(409, {"error": "conflict", "message": str(exc)})
+        except (ValueError, TypeError) as exc:
+            self._json(400, {"error": "invalid_request", "message": str(exc)})
+
+
+class MementoHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, address: tuple[str, int], store: Store, access_token: str | None):
+        handler = type("BoundMementoHandler", (MementoHandler,), {"store": store, "access_token": access_token})
+        super().__init__(address, handler)
+
+
+def is_loopback(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def validate_bind_policy(host: str, access_token: str | None, certfile: str | None, keyfile: str | None) -> None:
+    if bool(certfile) != bool(keyfile):
+        raise ValueError("TLS requires both --tls-certfile and --tls-keyfile")
+    if not is_loopback(host):
+        if not access_token or len(access_token) < 24:
+            raise ValueError("non-loopback binding requires --access-token with at least 24 characters")
+        if not certfile or not keyfile:
+            raise ValueError("non-loopback binding requires HTTPS via --tls-certfile and --tls-keyfile")
+
