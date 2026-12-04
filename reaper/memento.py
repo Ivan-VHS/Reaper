@@ -247,3 +247,151 @@ class Store:
             row = db.execute("SELECT * FROM stickers WHERE id=?", (sticker_id,)).fetchone()
         return self._row_to_dict(row)
 
+
+    def get(self, sticker_id: str) -> dict[str, Any]:
+        with self.session() as db:
+            row = db.execute("SELECT * FROM stickers WHERE id=?", (sticker_id,)).fetchone()
+            if row is None:
+                raise KeyError("sticker not found")
+            item = self._row_to_dict(row)
+            links = db.execute(
+                "SELECT l.relation,l.target_id,s.title,s.state FROM links l JOIN stickers s ON s.id=l.target_id WHERE l.source_id=? ORDER BY s.title",
+                (sticker_id,),
+            ).fetchall()
+            item["links"] = [dict(link) for link in links]
+            return item
+
+    def list(self, view: str = "all", query: str = "") -> list[dict[str, Any]]:
+        if view not in {"all", "active", "waiting", "archive", "completed"}:
+            raise ValueError("unknown view")
+        clauses: list[str] = []
+        values: list[Any] = []
+        if view == "active":
+            clauses.append("state='active'")
+        elif view == "waiting":
+            clauses.append("state='waiting'")
+        elif view == "archive":
+            clauses.append("state='archived'")
+        elif view == "completed":
+            clauses.append("state='completed'")
+        if query.strip():
+            clauses.append("(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\' OR tags_json LIKE ? ESCAPE '\\')")
+            escaped = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            values.extend([f"%{escaped}%"] * 3)
+        sql = "SELECT * FROM stickers" + (" WHERE " + " AND ".join(clauses) if clauses else "")
+        sql += " ORDER BY pinned DESC, CASE state WHEN 'active' THEN 0 WHEN 'waiting' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END, priority DESC, COALESCE(due_at,'9999'), updated_at DESC"
+        with self.session() as db:
+            rows = db.execute(sql, values).fetchall()
+            return [self._row_to_dict(row) for row in rows]
+
+    def update(self, sticker_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        expected = payload.get("revision")
+        if isinstance(expected, bool) or not isinstance(expected, int):
+            raise ValueError("revision is required for a safe update")
+        allowed = {"title", "body", "kind", "color", "priority", "tags", "due_at", "recurrence", "pinned"}
+        changes: dict[str, Any] = {}
+        for key in allowed.intersection(payload):
+            value = payload[key]
+            if key == "title":
+                if not isinstance(value, str) or not value.strip() or len(value.strip()) > 160:
+                    raise ValueError("title must contain 1–160 characters")
+                value = value.strip()
+            elif key == "body":
+                if not isinstance(value, str) or len(value) > 10_000:
+                    raise ValueError("body must be text with at most 10000 characters")
+            elif key == "kind" and value not in KINDS:
+                raise ValueError("unknown sticker kind")
+            elif key == "color" and value not in COLORS:
+                raise ValueError("unknown sticker color")
+            elif key == "priority":
+                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 3:
+                    raise ValueError("priority must be an integer from 0 to 3")
+            elif key == "tags":
+                key, value = "tags_json", json.dumps(self._clean_tags(value), ensure_ascii=False)
+            elif key == "due_at":
+                value = parse_datetime(value, field="due_at")
+            elif key == "recurrence" and value not in RECURRENCES:
+                raise ValueError("unknown recurrence")
+            elif key == "pinned":
+                if not isinstance(value, bool):
+                    raise ValueError("pinned must be a boolean")
+                value = int(value)
+            changes[key] = value
+        if not changes:
+            return self.get(sticker_id)
+        changes["updated_at"] = iso_now()
+        assignments = ",".join(f"{name}=?" for name in changes)
+        with self.session() as db:
+            cursor = db.execute(
+                f"UPDATE stickers SET {assignments}, revision=revision+1 WHERE id=? AND revision=?",
+                (*changes.values(), sticker_id, expected),
+            )
+            if cursor.rowcount == 0:
+                exists = db.execute("SELECT 1 FROM stickers WHERE id=?", (sticker_id,)).fetchone()
+                if not exists:
+                    raise KeyError("sticker not found")
+                raise ConflictError("sticker changed elsewhere; reload before saving")
+            self._event(db, sticker_id, "edited", {"fields": sorted(changes)})
+        return self.get(sticker_id)
+
+    def _dependencies_complete(self, db: sqlite3.Connection, sticker_id: str) -> bool:
+        pending = db.execute(
+            """SELECT COUNT(*) FROM links l JOIN stickers s ON s.id=l.target_id
+               WHERE l.source_id=? AND l.relation='depends_on' AND s.state<>'completed'""",
+            (sticker_id,),
+        ).fetchone()[0]
+        return pending == 0
+
+    def _refresh_waiting(self, db: sqlite3.Connection) -> None:
+        rows = db.execute("SELECT id FROM stickers WHERE state='waiting'").fetchall()
+        for row in rows:
+            if self._dependencies_complete(db, row["id"]):
+                db.execute("UPDATE stickers SET state='active',updated_at=?,revision=revision+1 WHERE id=?", (iso_now(), row["id"]))
+                self._event(db, row["id"], "dependency_released")
+
+    def transition(self, sticker_id: str, action: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        payload = payload or {}
+        now = iso_now()
+        with self.session() as db:
+            row = db.execute("SELECT * FROM stickers WHERE id=?", (sticker_id,)).fetchone()
+            if row is None:
+                raise KeyError("sticker not found")
+            if action == "complete":
+                if not self._dependencies_complete(db, sticker_id):
+                    raise ConflictError("this sticker is waiting for a linked dependency")
+                recurrence = row["recurrence"]
+                if recurrence != "none" and row["due_at"]:
+                    next_due = advance_recurrence(row["due_at"], recurrence)
+                    db.execute(
+                        "UPDATE stickers SET state='active',due_at=?,snooze_until=NULL,completed_at=?,completed_count=completed_count+1,updated_at=?,revision=revision+1 WHERE id=?",
+                        (next_due, now, now, sticker_id),
+                    )
+                    event = "cycle_completed"
+                    details = {"next_due_at": next_due, "cycle": row["completed_count"] + 1}
+                else:
+                    db.execute(
+                        "UPDATE stickers SET state='completed',completed_at=?,completed_count=completed_count+1,updated_at=?,revision=revision+1 WHERE id=?",
+                        (now, now, sticker_id),
+                    )
+                    event, details = "completed", {"cycle": row["completed_count"] + 1}
+                self._event(db, sticker_id, event, details)
+                self._refresh_waiting(db)
+            elif action == "snooze":
+                until = parse_datetime(payload.get("until"), field="until")
+                if not until or datetime.fromisoformat(until.replace("Z", "+00:00")) <= utc_now():
+                    raise ValueError("snooze time must be in the future")
+                db.execute("UPDATE stickers SET due_at=?,snooze_until=?,updated_at=?,revision=revision+1 WHERE id=?", (until, until, now, sticker_id))
+                self._event(db, sticker_id, "snoozed", {"until": until})
+            elif action == "wait":
+                db.execute("UPDATE stickers SET state='waiting',updated_at=?,revision=revision+1 WHERE id=?", (now, sticker_id))
+                self._event(db, sticker_id, "waiting")
+            elif action == "revive":
+                db.execute("UPDATE stickers SET state='active',snooze_until=NULL,completed_at=NULL,updated_at=?,revision=revision+1 WHERE id=?", (now, sticker_id))
+                self._event(db, sticker_id, "revived")
+            elif action == "archive":
+                db.execute("UPDATE stickers SET state='archived',updated_at=?,revision=revision+1 WHERE id=?", (now, sticker_id))
+                self._event(db, sticker_id, "archived")
+            else:
+                raise ValueError("unknown transition")
+        return self.get(sticker_id)
+
