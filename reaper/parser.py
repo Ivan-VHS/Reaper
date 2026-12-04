@@ -17,6 +17,28 @@ MAX_EXPRESSION_DEPTH = 256
 MAX_BLOCK_DEPTH = 128
 
 
+def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
+    """Cover a collection of token/source spans without losing UTF-8 coordinates."""
+    valid = [span for span in spans if span is not None]
+    if not valid:
+        return None
+    first = min(valid, key=lambda span: span.start)
+    last = max(valid, key=lambda span: span.end)
+    if first.source_id != last.source_id:
+        return None
+    return SourceSpan(
+        start=first.start,
+        end=last.end,
+        line=first.line,
+        column=first.column,
+        end_line=last.end_line,
+        end_column=last.end_column,
+        byte_start=first.byte_start,
+        byte_end=last.byte_end,
+        source_id=first.source_id,
+    )
+
+
 @dataclass(slots=True)
 class Node:
     kind: str
@@ -25,11 +47,23 @@ class Node:
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
     end_token: Token | None = field(default=None, repr=False, compare=False)
+    span: SourceSpan | None = field(default=None, repr=False, compare=False)
 
-    @property
-    def span(self) -> SourceSpan | None:
-        """Return the originating token span when the lexer supplies one."""
-        return getattr(self.token, "span", None)
+    def __post_init__(self) -> None:
+        if self.span is not None:
+            return
+        children = self.children or []
+        if self.kind in {"binary", "index"} and children and children[0].span is not None:
+            start_span = children[0].span
+        else:
+            start_span = getattr(self.token, "span", None)
+        if self.end_token is not None:
+            end_span = getattr(self.end_token, "span", None)
+        elif children and children[-1].span is not None:
+            end_span = children[-1].span
+        else:
+            end_span = getattr(self.token, "span", None)
+        self.span = _cover_spans(start_span, end_span)
 
 
 _PRECEDENCE = {
@@ -500,7 +534,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    span=Span.cover(left.span, token.span, closing.span),
+                    span=_cover_spans(left.span, token.span, closing.span),
                 )
                 continue
 
@@ -544,7 +578,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            span=Span.cover(callee.span, token.span, closing.span),
+            span=_cover_spans(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
@@ -569,7 +603,9 @@ class Parser:
             if token.kind == "(":
                 expression = self._expression()
                 closing = self._consume(")", "expected ')' after expression")
-                expression.span = Span.cover(token.span, expression.span, closing.span)
+                expression.token = token
+                expression.end_token = closing
+                expression.span = _cover_spans(token.span, closing.span)
                 return expression
 
             if token.kind in {"TRUE", "FALSE"}:
@@ -624,7 +660,7 @@ class Parser:
             closing = self._consume("]", "expected ']' after list")
             return Node(
                 "list", token, children=items,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+                span=_cover_spans(token.span, *(item.span for item in items), closing.span),
             )
         raise self._error(self._peek(), "expected an expression")
 
