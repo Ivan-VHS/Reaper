@@ -27,7 +27,7 @@ Reaper treats a program as a typed flow whose operations, state transitions and 
 |---|---|---|
 | Source language, lexer/parser, semantic contracts and diagnostics | **IMPLEMENTED** | The normative supported slice is defined by the Semantic Core and conformance data |
 | CLI, REPL, Windows Studio foundation, LSP and DAP services | **PARTIAL / AVAILABLE** | Developer surfaces exist; their feature coverage is tracked separately |
-| Native C17 compiler/runtime path | **PARTIAL** | Bounded components and prototypes; not yet feature-equivalent or fully parity-verified |
+| Native C17 compiler/runtime path | **PARTIAL** | Reaper-authored linear and CFG compiler slice; when/otherwise, loop while, verified multi-block IR and host C17 source emission are in the current candidate scope; not full language, object/ABI or runtime parity |
 | VOLT//15 native backend | **IMPLEMENTED SLICE** | Fifteen native handlers and an intrinsic-gated runtime ABI; general `.rpr` source lowering is not yet available |
 | Bytecode VM and typed IR pipeline | **IN PROGRESS** | Only documented and verified stages should be treated as executable guarantees |
 | Privileged hardware services and target-qualified backends | **NOT COMPLETE** | A prototype, manifest or policy declaration is not hardware execution evidence |
@@ -66,6 +66,7 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 | Supported features and limitations | [Feature matrix](docs/FEATURES.md) |
 | Conformance cases and expected behavior | [Conformance corpus](conformance/README.md) |
 | Compiler/runtime stage ownership | [Architecture](docs/ARCHITECTURE.md) |
+| Reaper-authored CFG compiler and host C17 candidate profile | [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md) · [Release candidate scope](docs/REAPER_COMPILER_RELEASE_CANDIDATE_V1.md) |
 | Execution evidence and stage traces | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
 | Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) |
 | Architectural decisions | [ADRs](docs/adr/README.md) |
