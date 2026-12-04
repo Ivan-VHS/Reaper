@@ -82,6 +82,54 @@ export craft framework_registry_ids() {
     yield ids
 }
 
+# Explicit ownership for the 39 legacy foundation/governance/Banka records.
+# They remain queryable for migration, but they are not public framework families.
+export craft framework_registry_legacy_ownership() {
+    yield [
+        ["architecture.framework-frame.v1", "jora.framework.kapsul.v1"],
+        ["architecture.platform.v1", "jora.framework.hwgx.v1"],
+        ["architecture.environment.v1", "jora.framework.hwgx.v1"],
+        ["architecture.infrastructure.v1", "jora.framework.hwgx.v1"],
+        ["architecture.architecture.v1", "jora.framework.kapsul.v1"],
+
+        ["governance.govlex.v1", "jora.framework.pzero.v1"],
+        ["governance.govproto.v1", "jora.framework.pzero.v1"],
+        ["governance.auctor.v1", "jora.framework.pzero.v1"],
+        ["governance.mandate.v1", "jora.framework.pzero.v1"],
+        ["governance.polity.v1", "jora.framework.pzero.v1"],
+        ["governance.statelex.v1", "jora.framework.pzero.v1"],
+        ["governance.civis.v1", "jora.framework.zozo.v1"],
+        ["governance.execwire.v1", "jora.framework.estromo.v1"],
+        ["governance.cabinetkit.v1", "jora.framework.pzero.v1"],
+        ["governance.steward.v1", "jora.framework.pzero.v1"],
+        ["governance.rebuild.v1", "jora.framework.kapsul.v1"],
+        ["governance.councilbus.v1", "jora.framework.estromo.v1"],
+        ["governance.admincore.v1", "jora.framework.kapsul.v1"],
+        ["governance.civictext.v1", "jora.framework.zozo.v1"],
+        ["governance.charter.v1", "jora.framework.pzero.v1"],
+        ["governance.clerkwire.v1", "jora.framework.estromo.v1"],
+        ["governance.concord.v1", "jora.framework.pzero.v1"],
+        ["governance.stategraph.v1", "jora.framework.estromo.v1"],
+        ["governance.councillink.v1", "jora.framework.estromo.v1"],
+
+        ["banka.krios-asm.v1", "jora.framework.hwgx.v1"],
+        ["banka.volt-c.v1", "jora.framework.hwgx.v1"],
+        ["banka.structura.v1", "jora.framework.hwgx.v1"],
+        ["banka.flowsync.v1", "jora.framework.estromo.v1"],
+        ["banka.biolog.v1", "jora.framework.pzero.v1"],
+        ["banka.nutriscript.v1", "jora.framework.zozo.v1"],
+        ["banka.genedit.v1", "jora.framework.pzero.v1"],
+        ["banka.memlink.v1", "jora.framework.pzero.v1"],
+        ["banka.neuroc.v1", "jora.framework.odin-odin.v1"],
+        ["banka.rewrite.v1", "jora.framework.zozo.v1"],
+        ["banka.logistol.v1", "jora.framework.estromo.v1"],
+        ["banka.taxon.v1", "jora.framework.kapsul.v1"],
+        ["banka.reliant.v1", "jora.framework.pzero.v1"],
+        ["banka.polisy.v1", "jora.framework.pzero.v1"],
+        ["banka.lingua.v1", "jora.framework.zozo.v1"]
+    ]
+}
+
 export craft framework_registry_by_layer(layer_id) {
     vary matched := []
     each row in framework_registry_catalog() {
@@ -158,6 +206,16 @@ export craft framework_registry_validate() {
 
     when size(unique(legacy_ids)) != size(legacy_ids) or size(unique(legacy_slugs)) != size(legacy_slugs) {
         change valid := false
+    }
+
+    make ownership := framework_registry_legacy_ownership()
+    when size(ownership) != FRAMEWORK_REGISTRY_LEGACY_COUNT {
+        change valid := false
+    }
+    each mapping in ownership {
+        when size(mapping) != 2 or not contains(ids, mapping[1]) {
+            change valid := false
+        }
     }
 
     yield valid
