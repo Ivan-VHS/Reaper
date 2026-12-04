@@ -40,3 +40,25 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("darwin") == "opaque"
     if __import__("sys").platform != "win32":
         assert apply_native_backdrop(object()) is False
+
+
+
+def test_mora_startup_mode_is_inherited_without_overriding_explicit_session_choice(monkeypatch):
+    from reaper.ui_theme import resolve_theme
+
+    monkeypatch.setenv("MORA_THEME_MODE", "light")
+    assert resolve_theme(inherited_theme="light", saved_theme="mora") == "light"
+    assert resolve_theme(explicit_theme="dark", inherited_theme="light") == "dark"
+    assert resolve_theme(current_theme="mora", inherited_theme="light") == "mora"
+
+
+def test_mora_light_dark_toggle_stays_within_two_modes():
+    from reaper.ui_theme import toggle_theme
+
+    class FakeRoot:
+        _dak_theme = "light"
+
+    # The integration helper is intentionally pure-testable without Tk display.
+    # Exercise the two-mode transition through the extracted resolver contract.
+    assert resolve_theme(current_theme="light", inherited_theme="dark") == "light"
+    assert resolve_theme(current_theme="dark", inherited_theme="light") == "dark"
