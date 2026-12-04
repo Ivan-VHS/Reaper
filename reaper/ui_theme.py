@@ -412,7 +412,9 @@ def toggle_theme(root: tk.Misc, app_key: str) -> str:
 def apply_ui_theme(root: tk.Misc, mode: str = "system") -> dict[str, str]:
     """Legacy API retained for callers that explicitly choose a theme mode."""
     colors = palette_for(mode)
-    apply_theme(root, "reaper-studio", colors["mode"])
+    # The system-dark branch maps to the canonical graphite MORA Dark identity.
+    selected = "mora" if colors["mode"] == "dark" else "light"
+    apply_theme(root, "reaper-studio", selected)
     return colors
 
 
