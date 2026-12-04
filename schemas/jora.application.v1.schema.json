@@ -93,7 +93,9 @@
               "neural.audio.generation",
               "neural.video.generation",
               "neural.code.generation",
-              "neural.multimodal.generation"
+              "neural.multimodal.generation",
+              "content.foundry",
+              "kontexa.workspace"
             ]
           }
         },
@@ -153,7 +155,9 @@
               "neural.audio.generation",
               "neural.video.generation",
               "neural.code.generation",
-              "neural.multimodal.generation"
+              "neural.multimodal.generation",
+              "content.foundry",
+              "kontexa.workspace"
             ]
           },
           "name": {
@@ -811,6 +815,97 @@
               "core",
               "capability_match"
             ]
+          }
+        }
+      }
+    },
+    "neural_applications": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "component_id",
+          "source",
+          "product_role",
+          "modalities",
+          "backend_scope",
+          "provider_policy",
+          "framework_ids",
+          "maturity",
+          "selected_by_component"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "content_foundry",
+              "kontexa"
+            ]
+          },
+          "name": {
+            "enum": [
+              "Content Foundry",
+              "Kontexa"
+            ]
+          },
+          "component_id": {
+            "enum": [
+              "content.foundry",
+              "kontexa.workspace"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "product_role": {
+            "type": "string"
+          },
+          "modalities": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "text",
+                "image",
+                "audio",
+                "video",
+                "code",
+                "multimodal"
+              ]
+            }
+          },
+          "backend_scope": {
+            "type": "string"
+          },
+          "provider_policy": {
+            "type": "string"
+          },
+          "framework_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "jora.framework.kapsul.v1",
+                "jora.framework.estromo.v1",
+                "jora.framework.pzero.v1",
+                "jora.framework.odin-odin.v1",
+                "jora.framework.hwgx.v1",
+                "jora.framework.zozo.v1"
+              ]
+            }
+          },
+          "maturity": {
+            "enum": [
+              "partial",
+              "implemented_provider_dependent"
+            ]
+          },
+          "selected_by_component": {
+            "type": "string"
           }
         }
       }
