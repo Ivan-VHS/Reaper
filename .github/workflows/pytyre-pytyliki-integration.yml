@@ -32,7 +32,7 @@ jobs:
           ref: 41edd2bd33fbf554c8a8cbdc1ddd97847e1f9a53
           path: _deps/Pytyliki
           persist-credentials: false
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Build the real Pytyliki C ABI v1
