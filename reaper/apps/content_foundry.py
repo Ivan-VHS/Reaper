@@ -19,6 +19,7 @@ import struct
 import wave
 import zlib
 from pathlib import Path
+from urllib.parse import quote
 from typing import Any
 
 from .common import (
@@ -202,7 +203,7 @@ def _font_task(payload: dict[str, Any]) -> dict[str, Any]:
         style = row.get("style", "normal")
         if style not in {"normal", "italic", "oblique"}:
             raise ApplicationInputError(f"font_files[{index}].style is invalid")
-        safe_url = "/".join(__import__("urllib.parse", fromlist=["quote"]).quote(part, safe="._-") for part in local_path.parts)
+        safe_url = "/".join(quote(part, safe="._-") for part in local_path.parts)
         face_rules.append(
             "@font-face {\n"
             f"  font-family: {_css_quote(family)};\n"
@@ -524,6 +525,8 @@ def _text_task(payload: dict[str, Any]) -> dict[str, Any]:
             body = require_text(row.get("body", ""), f"sections[{index}].body", allow_empty=True)
             lines.extend([f"## {heading}", "", body, ""])
         text = "\n".join(lines).rstrip() + "\n"
+        if len(text.encode("utf-8")) > MAX_TEXT_BYTES:
+            raise ApplicationInputError("Markdown output exceeds the 2 MiB text limit")
         return {"kind": "markdown", "text": text, "characters": len(text)}
     if operation == "csv":
         rows = require_array(payload, "rows")
@@ -562,6 +565,8 @@ def _text_task(payload: dict[str, Any]) -> dict[str, Any]:
         return {"kind": "placeholder-copy", "seed": seed, "paragraphs": paragraphs, "text": text}
     if operation == "dictionary":
         source = require_text(payload.get("text"), "text", allow_empty=True)
+        if len(source.encode("utf-8")) > MAX_TEXT_BYTES:
+            raise ApplicationInputError("dictionary input exceeds the 2 MiB text limit")
         dictionary = require_object(payload.get("dictionary"), "dictionary")
         if len(dictionary) > 10_000:
             raise ApplicationInputError("'dictionary' exceeds 10000 entries")
@@ -570,6 +575,8 @@ def _text_task(payload: dict[str, Any]) -> dict[str, Any]:
             value = require_text(dictionary[key], f"dictionary[{key}]", allow_empty=True)
             if key:
                 result = result.replace(key, value)
+                if len(result.encode("utf-8")) > MAX_TEXT_BYTES:
+                    raise ApplicationInputError("dictionary output exceeds the 2 MiB text limit")
         return {"kind": "dictionary-substitution", "text": result, "characters": len(result)}
     raise ApplicationInputError("text operation must be markdown, csv, records, lorem or dictionary")
 
