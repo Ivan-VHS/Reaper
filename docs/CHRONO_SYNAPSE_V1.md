@@ -26,9 +26,9 @@ Reaper's active source grammar remains authoritative. The current Stream/Flow la
 
 ## Event contract
 
-The native metadata packet is defined by pytyliki.chrono-synapse-native.v1. It carries a monotonic timestamp, cadence, bounded Q15 entropy and a device mask. Admitted platform signals may include interaction intervals, scroll intervals, acceleration magnitude and angular-velocity magnitude.
+The native metadata packet is defined by pytyliki.chrono-synapse-native.v1. It carries a monotonic timestamp, cadence, bounded Q15 entropy and a device mask. Pytyliki now contains a standalone allocation-free C17 implementation in `src/chrono_synapse.c` and the matching Reaper `.rpr` reference functions; a shared canonical vector checks node ID, weight, swing and cluster hash. Admitted platform signals may include interaction intervals, scroll intervals, acceleration magnitude and angular-velocity magnitude.
 
-The packet must never contain key codes, typed text, clipboard contents, raw pointer coordinates, screen content, location, contacts or microphone data. Sensor values are reduced to bounded features before entering the graph. A non-cryptographic node/cluster hash is only a deterministic grouping token; it must not be treated as a user or device identity, authentication proof or security secret.
+The packet must never contain key codes, typed text, clipboard contents, raw pointer coordinates, screen content, location, contacts or microphone data. Sensor values are reduced to bounded features before entering the graph. The node and cluster values use a 32-bit FNV-1a grouping hash only; it is non-cryptographic and must not be treated as a user or device identity, authentication proof or security secret.
 
 ## Capture policy
 
@@ -45,14 +45,14 @@ The intended transport is a locally paired, mutually authenticated and encrypted
 
 ## Graph and signal processing
 
-Pytyliki's current Reaper reference implementation defines bounded Q15 operations for:
+Pytyliki's C17 API and Reaper reference define matching bounded Q15 operations for:
 - strict packet validation and monotonic period rejection;
 - Q15 EMA and inverted smoothstep weighting;
 - cadence-derived swing offsets in a fixed range;
 - deterministic node and cluster mixing;
 - 65/35 desktop/mobile node fusion with a bounded phase-lock gain.
 
-The pure transform layer has no sensor, clock, storage, network, UI, haptic or audio-device effects. The current Reaper .rpr implementation is an executable-surface proposal only until the canonical Pytyliki compiler/runtime and conformance workflows execute its fixtures. Do not describe the mathematical contract as proof of allocator behavior or platform latency.
+The pure transform layer has no sensor, clock, storage, network, UI, haptic or audio-device effects. The C17 API and Reaper reference are source-complete for the initial fixed-point contract; the new C17 CMake/CTest and Reaper reference steps are pending CI execution. Do not describe source presence or a parity vector as proof of target allocator behavior, end-to-end latency or platform integration.
 
 ## Audio and haptics
 
@@ -63,7 +63,7 @@ VentuSample remains an offline-first DSP workstation. The existing fixed-capacit
 | Capability | Current status | Required evidence |
 |---|---|---|
 | Reaper consent and capability policy | Foundation source added | Run parser/compiler smoke fixtures and policy conformance |
-| Pytyliki fixed-point transforms | Reaper reference source + fixtures added | Execute native language tests and verify exact integer vectors |
+| Pytyliki fixed-point transforms | C17 native library, Reaper reference and shared exact vector added | C17 build/CTest, Reaper runtime checks and per-target allocator/latency profiling |
 | Android accelerometer/gyroscope collector | Initial foreground-only collector and UI added in DAK; device verification pending | Android unit/device tests, lifecycle and allocation profiling |
 | Desktop input timing adapter | Initial DAK Qt adapter and explicit consent control added; CI/device verification pending | Qt event-loop scope, metadata-only interval tests and Windows/Linux/macOS conformance |
 | Authenticated QUIC peer bridge | Not implemented | Pairing, authentication, replay, revocation and offline tests |
