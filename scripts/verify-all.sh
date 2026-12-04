@@ -186,6 +186,7 @@ with zipfile.ZipFile(wheel) as archive:
         *(f"reaper/harvest_bundle/chunk-{i:03d}.b64" for i in range(1, 17)),
         "reaper/mathematical_research.v1.json",
         "reaper/security/__init__.py",
+        "reaper/security/capabilities.py",
         "reaper/security/beelzebul.py",
         "reaper/security/beelzebul.v1.json",
         "reaper/frameworks/__init__.py",
@@ -234,13 +235,24 @@ for package in (
     "reaper.harvest_bundle",
     "reaper.frameworks",
     "reaper.security",
+    "reaper.security.capabilities",
+    "reaper.security.beelzebul",
     "kontexa",
 ):
     importlib.import_module(package)
 
+from reaper.security import (
+    CapabilityAuthority,
+    CapabilityError,
+    CapabilityToken,
+    capability_scope,
+    require_capability,
+)
+
+assert all((CapabilityAuthority, CapabilityError, CapabilityToken, capability_scope, require_capability))
 assert files("reaper.frameworks").joinpath("skeleton", "manifest.rpr").is_file()
 assert files("reaper.security").joinpath("beelzebul.v1.json").is_file()
-print("Installed-package import and resource smoke checks passed")
+print("Installed-package imports, public capability API and bundled resources passed")
 PY
   PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" -m reaper --help >/dev/null
 }
