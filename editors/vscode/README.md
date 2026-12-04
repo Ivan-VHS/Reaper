@@ -2,15 +2,19 @@
 
 # Reaper syntax support for Visual Studio Code
 
-This folder contains syntax-only VS Code language support for `.rpr`, `.most` and `.gen` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax grammars.
+This folder contains syntax-only VS Code language support for `.rpr`, `.most` and `.gen` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax grammars. Reaper uses the shared `source.reaper` scope and the MORA Dark / MORA Light themes.
 
 GENREFLOW uses its own `genreflow` language ID, `.gen` extension and genre-aware TextMate grammar. The existing Reaper/MOST registration continues to own `.rpr`.
 
-[Reaper README](../../README.md) · [Studio and IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md) · [GENREFLOW domain](../../domains/genreflow/README.md)
+[MORA visual system](../../design-system/mora/README.md) · [Reaper semantic syntax guide](../../docs/REAPER_MORA_SYNTAX.md) · [Reaper README](../../README.md) · [Studio and IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md) · [GENREFLOW domain](../../domains/genreflow/README.md)
 
 ## GENREFLOW source support
 
 The GENREFLOW contribution highlights genre declarations, composition sections, timing and acoustic units, musical roles, mode names, seeds and flow operators. It is editor presentation only. The C17 bootstrap compiler and Reaper domain contract live under `domains/genreflow/`; this grammar does not claim semantic completion, live diagnostics or MIDI generation inside VS Code.
+
+## MORA editor themes
+
+Choose **MORA Dark** or **MORA Light** from **Preferences: Color Theme**. Both use the same Reaper semantic scopes and editor chrome palette. The existing MOST White Red Blue theme remains available. The `.rpr` and `.most` extensions remain registered to the existing `most` language ID for compatibility.
 
 ## Install and develop
 
