@@ -131,7 +131,7 @@ export craft diagramica_chart_svg(values, width, height, color) {
         when value < min_value { change min_value := value }
         when value > max_value { change max_value := value }
     }
-    make span := max_value - min_value
+    vary span := max_value - min_value
     when span == 0 { change span := 1 }
     make plot_width := width - 32
     make plot_height := height - 32
