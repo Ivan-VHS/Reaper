@@ -80,14 +80,6 @@ static size_t find_value_index(const ReaperTypedIrModule *module, uint32_t id) {
     return SIZE_MAX;
 }
 
-static const ReaperTypedIrValue *find_value(
-    const ReaperTypedIrModule *module,
-    uint32_t id
-) {
-    size_t index = find_value_index(module, id);
-    return index == SIZE_MAX ? NULL : &module->values[index];
-}
-
 static const ReaperTypedIrBlock *find_block(
     const ReaperTypedIrModule *module,
     uint32_t id
