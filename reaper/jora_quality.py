@@ -187,7 +187,11 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
     }
     if set(manifest) != allowed_manifest_fields:
         raise JoraQualityError("application manifest has missing or unknown top-level fields")
-    if manifest.get("schema") != APPLICATION_SCHEMA or type(manifest.get("version")) is not int or manifest["version"] != 1:
+    if (
+        manifest.get("schema") != APPLICATION_SCHEMA
+        or type(manifest.get("version")) is not int
+        or manifest["version"] != 1
+    ):
         raise JoraQualityError(f"expected application schema/version {APPLICATION_SCHEMA}/1")
     for field in ("id", "name"):
         if not isinstance(manifest.get(field), str) or not manifest[field].strip():
@@ -281,7 +285,8 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
         metrics = graph.get("metrics")
         if not isinstance(nodes, list) or not isinstance(edges, list) or not isinstance(metrics, dict):
             raise JoraQualityError(f"graph {graph_id} has malformed nodes, edges or metrics")
-        if not isinstance(metrics.get("objective_score"), (int, float)) or isinstance(metrics.get("objective_score"), bool):
+        objective_score = metrics.get("objective_score")
+        if not isinstance(objective_score, (int, float)) or isinstance(objective_score, bool):
             raise JoraQualityError(f"graph {graph_id} has no numeric objective score")
         for node in nodes:
             if not isinstance(node, dict) or not all(
@@ -339,7 +344,8 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
 
     expected_component_ids = [item["id"] for item in components]
     formula = manifest["formula"]
-    expected_expression = " + ".join(_COMPONENTS[item]["name"] for item in expected_component_ids) + " → " + manifest["name"]
+    component_names = [_COMPONENTS[item]["name"] for item in expected_component_ids]
+    expected_expression = " + ".join(component_names) + " → " + manifest["name"]
     if (
         formula.get("components") != expected_component_ids
         or formula.get("result") != manifest["name"]
@@ -502,7 +508,10 @@ def _load_requirements(
         if (
             not isinstance(linked_components, list)
             or len(linked_components) > 24
-            or any(not isinstance(component_id, str) or not _COMPONENT_ID.fullmatch(component_id) for component_id in linked_components)
+            or any(
+                not isinstance(component_id, str) or not _COMPONENT_ID.fullmatch(component_id)
+                for component_id in linked_components
+            )
             or len(set(linked_components)) != len(linked_components)
             or not set(linked_components).issubset(component_ids)
         ):
@@ -534,7 +543,9 @@ def _load_requirements(
                 or not criterion["description"].strip()
                 or len(criterion["description"]) > 1000
             ):
-                raise JoraQualityError(f"{requirement_id}/{criterion_id} requires a description of at most 1000 characters")
+                raise JoraQualityError(
+                    f"{requirement_id}/{criterion_id} requires a description of at most 1000 characters"
+                )
             if criterion.get("verification") not in _VERIFICATION_MODES:
                 raise JoraQualityError(f"{requirement_id}/{criterion_id} has an unsupported verification mode")
             paths = criterion.get("evidence_paths", [])
