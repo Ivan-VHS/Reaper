@@ -277,6 +277,22 @@ class ApplicationForgeTests(unittest.TestCase):
             sum(item["capability_count"] for item in result["selected_tools"]),
         )
 
+    def test_source_requirements_are_verified_against_catalog_and_digest(self):
+        decomposed = run({
+            "task": "decompose",
+            "project": {"id": "visual-suite", "name": "Visual", "domain": "visual"},
+            "source_tool_ids": ["gimp"],
+        })["follow_on_request"]
+        bad_profile = json.loads(json.dumps(decomposed))
+        bad_profile["requirements"][0]["source_tool_id"] = "not-a-profile"
+        bad_profile["requirements"][0]["id"] = "not-a-profile.cap-01"
+        with self.assertRaisesRegex(ApplicationInputError, "unknown source tool profile"):
+            run(bad_profile)
+        bad_digest = json.loads(json.dumps(decomposed))
+        bad_digest["project"]["source_catalog_sha256"] = "f" * 64
+        with self.assertRaisesRegex(ApplicationInputError, "exact source_catalog_sha256"):
+            run(bad_digest)
+
     def test_decompose_rejects_unknown_or_wrong_domain_source_profiles(self):
         base = {"task": "decompose", "project": {"id": "visual-suite", "name": "Visual", "domain": "visual"}}
         with self.assertRaisesRegex(ApplicationInputError, "unknown source tool"):
