@@ -2,6 +2,8 @@
 
 ## Executable implementation
 
+- [MEMENTO — Living Stickers v1](MEMENTO_LIVING_STICKERS_V1.md) — local-first desktop/mobile PWA, SQLite/WAL persistence, linked sticker lifecycle, recurrence and reminder boundaries.
+
 - [Executable LCO and Digital Estate policy v1](EXECUTABLE_LCO_DN_POLICY_V1.md) — native Reaper workflow contracts plus fail-closed Python policy evaluation.
 
 
