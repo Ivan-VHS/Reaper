@@ -4,6 +4,8 @@
 
 The Reaper repository is the control-plane and manifest authority for the SaaS backend compatibility train. The manifest pins every participating repository to an immutable commit and declares the shared RForge contract, component version, conformance source, workflow, dependency edges and required pass marker.
 
+This is a scoped SaaS-backend compatibility sub-train, not a replacement for Ivan-VHS's global release authority. DAK's existing `tools/ivhs_release_orchestrator.py`, `federation/ivhs-release-policy.v1.json` and migration-review gate remain authoritative for the full ecosystem catalog and stable release. Passing this Reaper matrix does not bypass those global release gates.
+
 ## Repositories in this train
 
 - Reaper — tenant identity, capacity admission, job lifecycle, audit and the canonical contract.
