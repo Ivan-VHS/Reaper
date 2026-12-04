@@ -273,7 +273,14 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     selected = theme if theme in PALETTES else (
         getattr(root, "_dak_theme", None) or _load_theme(app_key)
     )
-    palette = PALETTES[selected]
+    palette = dict(PALETTES[selected])
+    persona = persona_palette_for()
+    palette.update({
+        "persona_accent": persona["accent"],
+        "persona_deep": persona["deep"],
+        "persona_secondary": persona["secondary"],
+        "persona_highlight": persona["highlight"],
+    })
     root._dak_theme = selected  # type: ignore[attr-defined]
     root._dak_palette = dict(palette)  # type: ignore[attr-defined]
     try:
@@ -302,7 +309,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure("Pane.TFrame", background=palette["surface"])
     style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
     style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 36, "bold"))
-    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 22, "bold"), padding=(4, 5))
+    style.configure("Section.TLabel", background=palette["bg"], foreground=palette.get("persona_accent", palette["heading"]), font=("Segoe UI", 22, "bold"), padding=(4, 5))
     style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"])
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
@@ -432,6 +439,21 @@ MORA_SYNTAX_PALETTES: dict[str, dict[str, str]] = {
         "invalid":"#FFFFFF",
     },
 }
+
+
+MORA_PERSONA_PALETTES: dict[str, dict[str, str]] = {
+    "cable": {"accent":"#E4AF65", "deep":"#28343F", "secondary":"#718052", "highlight":"#CB714F"},
+    "harper": {"accent":"#66B9EC", "deep":"#142B40", "secondary":"#A5D9F1", "highlight":"#C7AA7D"},
+    "ging": {"accent":"#A5B27D", "deep":"#2F4A3D", "secondary":"#A89A73", "highlight":"#82AFC4"},
+    "shanks": {"accent":"#CB645A", "deep":"#4C202B", "secondary":"#F0E8DC", "highlight":"#D2AD6F"},
+    "mora": {"accent":"#A78BFA", "deep":"#181818", "secondary":"#55C9B5", "highlight":"#FFD700"},
+}
+
+
+def persona_palette_for(name: str | None = None) -> dict[str, str]:
+    """Resolve one optional MORA accent family; status semantics stay independent."""
+    selected = str(name or os.environ.get("MORA_UI_ACCENT", "harper")).casefold()
+    return dict(MORA_PERSONA_PALETTES.get(selected, MORA_PERSONA_PALETTES["harper"]))
 
 
 def syntax_palette_for(mode: str = "dark") -> dict[str, str]:
