@@ -58,7 +58,9 @@
           "neural.audio.generation",
           "neural.video.generation",
           "neural.code.generation",
-          "neural.multimodal.generation"
+          "neural.multimodal.generation",
+          "content.foundry",
+          "kontexa.workspace"
         ]
       }
     },
