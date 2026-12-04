@@ -47,6 +47,7 @@ Jora brings the two existing model-capable application surfaces into one applica
 
 - **Content Foundry** (`reaper.apps.content_foundry`) is a Reaper application-suite module. It generates deterministic assets and supports PATH-only discovery plus non-executable local provider plans for text, image, audio/speech, video, code and multimodal tasks.
 - **Kontexa** (`kontexa`) remains independently packaged. It uses a user-configured OpenAI-compatible provider for context-aware translation, with HTTPS or explicitly configured loopback transport. Jora does not copy provider secrets or automatically submit source documents.
+- **Application Forge** (`reaper.apps.application_forge`) performs offline requirement decomposition, gap analysis and bounded scaffold planning. Its `foundry.local-neural-plan` entry delegates to the Content Foundry local discovery/plan adapter; it does not execute models or call hosted providers.
 
 The Odin-Odin backend group also includes the existing `stdlib/neural_systems.rpr` and `stdlib/neural_contract.rpr` modules. The Reaper Neural Systems contract currently has a bounded reference-runtime slice for dense feed-forward inference and online/batch training. Native AOT, GPU and distributed-training parity are not implied. The neural contract module validates model admission/policy; it does not load weights or launch an accelerator. The separate DAK-owned neural profile catalogue remains under its existing ownership.
 
