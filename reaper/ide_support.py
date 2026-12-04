@@ -437,12 +437,12 @@ def _reaper_highlight_spans(
                 role = "constant"
             elif canonical in _REAPER_DECLARATIONS:
                 role = "declaration"
-                awaiting_function_name = canonical == "craft"
+                awaiting_function_name = canonical in {"craft", "scenario"}
             elif canonical in _REAPER_CONTROL:
                 role = "control"
             elif canonical in _REAPER_IMPORTS:
                 role = "import"
-            elif canonical in _REAPER_TYPES:
+            elif canonical in _REAPER_TYPES or (canonical[:1].isupper() and canonical in {"Int","Float","Number","Text","Bool","Unit","Result","Option","List","Map"}):
                 role = "type"
             elif canonical in _REAPER_BUILTINS:
                 role = "builtin"
