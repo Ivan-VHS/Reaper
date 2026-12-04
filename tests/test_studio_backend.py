@@ -269,6 +269,31 @@ class StudioBackendDocumentTests(unittest.TestCase):
         self.assertEqual(invalid.exception.code, "unsupported_source_type")
 
 
+    def test_check_source_text_uses_unsaved_editor_buffer(self) -> None:
+        original = self.backend.read_document("demo", "src/main.rpr")
+        source = 'make answer := 84\\nsay(answer)\\n'
+        status, result = self.backend.check_source_text(
+            "demo",
+            "src/main.rpr",
+            source,
+            revision=original.revision + 1,
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["document_revision"], original.revision + 1)
+        self.assertNotEqual(result["document_sha256"], original.sha256)
+        self.assertEqual(self.backend.read_document("demo", "src/main.rpr").sha256, original.sha256)
+
+    def test_check_source_text_enforces_source_limit_and_type(self) -> None:
+        self.backend.max_document_bytes = 16
+        with self.assertRaises(StudioBackendError) as limit:
+            self.backend.check_source_text("demo", "src/main.rpr", "x" * 17)
+        self.assertEqual(limit.exception.code, "size_limit")
+        with self.assertRaises(StudioBackendError) as invalid:
+            self.backend.check_source_text("demo", "src/main.rpr", "x\\x00")
+        self.assertEqual(invalid.exception.code, "invalid_document")
+
+
 class StudioBackendExecutionTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
