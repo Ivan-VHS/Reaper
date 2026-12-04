@@ -700,9 +700,9 @@ class StudioBackend:
             raise StudioBackendError("invalid_engine", "engine must be treewalk or vm")
         self._require_reaper_source(relative_path)
         self.authorize_operation(
-            "debugger",
-            "start",
-            "reaper.debug.session",
+            "editor",
+            "run",
+            "reaper.runtime.execute",
             confirmed=True,
         )
         snapshot = self.read_document(project_id, relative_path)
