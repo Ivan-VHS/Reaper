@@ -19,7 +19,7 @@ import tempfile
 import threading
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any, Mapping
+from typing import Any
 
 from .backend_service import API_VERSION, BackendService
 _REAPER_SOURCE_EXTENSIONS = frozenset({'.rpr', '.most', '.most-uk'})
@@ -318,7 +318,11 @@ class StudioBackend:
         except OSError:
             return
         try:
-            os.fsync(descriptor)
+            try:
+                os.fsync(descriptor)
+            except OSError:
+                # Some filesystems do not support directory fsync.
+                pass
         finally:
             os.close(descriptor)
 
@@ -439,12 +443,12 @@ class StudioBackend:
                 raise StudioBackendError("workspace_io", f"cannot list workspace: {error}") from error
             projects: list[ProjectInfo] = []
             for entry in entries:
-                if len(projects) >= self.max_projects:
-                    raise StudioBackendError("project_limit", f"workspace exceeds the {self.max_projects}-project listing limit")
                 if entry.is_symlink() or not entry.is_dir():
                     continue
                 if not _PROJECT_ID.fullmatch(entry.name):
                     continue
+                if len(projects) >= self.max_projects:
+                    raise StudioBackendError("project_limit", f"workspace exceeds the {self.max_projects}-project listing limit")
                 projects.append(self._load_manifest(entry, entry.name))
             return tuple(projects)
 
