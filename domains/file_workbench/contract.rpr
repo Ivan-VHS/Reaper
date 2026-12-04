@@ -1,0 +1,156 @@
+# Reaper File Workbench policy v1.
+# Planning and admission only: host I/O is performed by the capability-bound adapter.
+
+export make FILE_WORKBENCH_SCHEMA := "reaper.file-workbench.plan.v1"
+export make FILE_WORKBENCH_ENTRY_SCHEMA := "reaper.file-workbench.entry.v1"
+export make FILE_WORKBENCH_READ_ACTIONS := [
+    "list", "inspect", "hash", "compare", "archive.inspect"
+]
+export make FILE_WORKBENCH_WRITE_ACTIONS := [
+    "rename", "move", "archive.create", "archive.extract"
+]
+export make FILE_WORKBENCH_STATES := [
+    "draft", "planned", "awaiting_confirmation", "running",
+    "committed", "rolled_back", "failed"
+]
+export make FILE_WORKBENCH_MAX_ENTRIES := 10000
+export make FILE_WORKBENCH_MAX_FILE_BYTES := 1099511627776
+export make FILE_WORKBENCH_MAX_ARCHIVE_ENTRIES := 100000
+export make FILE_WORKBENCH_MAX_ARCHIVE_BYTES := 107374182400
+
+export craft fw_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft fw_integer_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+# Paths in plans are normalized relative paths, never host absolute paths.
+# Conservative rejection of any ".." also rejects otherwise harmless names
+# containing two consecutive dots; this is intentional at the trust boundary.
+export craft fw_relative_path_valid(path) {
+    when not fw_text_valid(path, 2048) { yield false }
+    when starts_with(path, "/") or starts_with(path, "\\") or
+         contains(path, ":") or contains(path, "\\") or
+         contains(path, "//") or contains(path, "..") {
+        yield false
+    }
+    each segment in split(path, "/") {
+        when segment == "" or segment == "." or segment == ".." {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft fw_digest_valid(digest) {
+    when digest == "" { yield true }
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in lower(digest) {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+# Entry layout:
+# [schema, operation_id, action, source_relative_path, target_relative_path,
+#  expected_size_bytes, expected_sha256_or_empty, required_capability,
+#  user_confirmed, idempotency_key]
+export craft fw_entry_valid(entry) {
+    when kind(entry) != "list" or size(entry) != 10 { yield false }
+    when entry[0] != FILE_WORKBENCH_ENTRY_SCHEMA or
+         not fw_text_valid(entry[1], 128) or
+         not fw_text_valid(entry[9], 128) {
+        yield false
+    }
+    when not fw_relative_path_valid(entry[3]) or
+         not fw_integer_valid(entry[5], 0, FILE_WORKBENCH_MAX_FILE_BYTES) or
+         not fw_digest_valid(entry[6]) {
+        yield false
+    }
+    when entry[2] == "list" or entry[2] == "inspect" or
+         entry[2] == "hash" or entry[2] == "compare" or
+         entry[2] == "archive.inspect" {
+        yield entry[4] == "" and entry[7] == "fs.read" and entry[8] == false
+    }
+    when entry[2] == "rename" or entry[2] == "move" or
+         entry[2] == "archive.create" or entry[2] == "archive.extract" {
+        yield fw_relative_path_valid(entry[4]) and
+            entry[4] != entry[3] and entry[7] == "fs.write" and entry[8] == true
+    }
+    yield false
+}
+
+# Plan layout: [schema, plan_id, root_scope, created_at_ms, entries]
+export craft fw_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 5 { yield false }
+    when plan[0] != FILE_WORKBENCH_SCHEMA or
+         not fw_text_valid(plan[1], 128) or
+         not fw_relative_path_valid(plan[2]) or
+         not fw_integer_valid(plan[3], 0, 9223372036854775807) or
+         kind(plan[4]) != "list" or
+         size(plan[4]) == 0 or size(plan[4]) > FILE_WORKBENCH_MAX_ENTRIES {
+        yield false
+    }
+    vary seen_ids := []
+    vary seen_idempotency := []
+    each entry in plan[4] {
+        when not fw_entry_valid(entry) { yield false }
+        when contains(seen_ids, entry[1]) or contains(seen_idempotency, entry[9]) {
+            yield false
+        }
+        change seen_ids := push(seen_ids, entry[1])
+        change seen_idempotency := push(seen_idempotency, entry[9])
+        when not fw_path_within_scope(entry[3], plan[2]) { yield false }
+        when entry[4] != "" and not fw_path_within_scope(entry[4], plan[2]) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft fw_path_within_scope(path, root) {
+    when not fw_relative_path_valid(path) or not fw_relative_path_valid(root) {
+        yield false
+    }
+    yield path == root or starts_with(path, root ++ "/")
+}
+
+export craft fw_admission(action, capability, confirmed, scoped) {
+    when not scoped { yield "deny-out-of-scope" }
+    when contains(FILE_WORKBENCH_READ_ACTIONS, action) {
+        when capability == "fs.read" { yield "admit-read-only" }
+        yield "deny-capability"
+    }
+    when contains(FILE_WORKBENCH_WRITE_ACTIONS, action) {
+        when capability != "fs.write" { yield "deny-capability" }
+        when not confirmed { yield "deny-confirmation" }
+        yield "admit-confirmed-write"
+    }
+    yield "deny-unknown-action"
+}
+
+export craft fw_archive_bounds_valid(entry_count, expanded_bytes) {
+    yield fw_integer_valid(entry_count, 0, FILE_WORKBENCH_MAX_ARCHIVE_ENTRIES) and
+        fw_integer_valid(expanded_bytes, 0, FILE_WORKBENCH_MAX_ARCHIVE_BYTES)
+}
+
+export craft fw_state_transition_allowed(current_state, next_state) {
+    when not contains(FILE_WORKBENCH_STATES, current_state) or
+         not contains(FILE_WORKBENCH_STATES, next_state) {
+        yield false
+    }
+    when current_state == "draft" { yield next_state == "planned" or next_state == "failed" }
+    when current_state == "planned" {
+        yield next_state == "awaiting_confirmation" or next_state == "failed"
+    }
+    when current_state == "awaiting_confirmation" {
+        yield next_state == "running" or next_state == "failed"
+    }
+    when current_state == "running" {
+        yield next_state == "committed" or next_state == "rolled_back" or next_state == "failed"
+    }
+    yield false
+}
