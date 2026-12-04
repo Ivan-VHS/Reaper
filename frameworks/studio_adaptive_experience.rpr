@@ -511,7 +511,7 @@ export craft studio_contextual_whisper_plan(utterance, object_ref, recipient_ref
 # 20 — Cognitive Calm. Inputs are short-lived measurements; no biometric value is persisted.
 # [typing_variance, window_switches, optional_arousal_delta, wearable_consent].
 export craft studio_cognitive_calm_profile(typing_variance, window_switches, arousal_delta, wearable_consent) {
-    when not studio_ad_number_between(typing_variance, 0, 100) or not studio_ad_number_between(window_switches, 0, 300) {
+    when not studio_ad_number_between(typing_variance, 0, 100) or not studio_ad_integer_between(window_switches, 0, 300) {
         yield ["ERR", "invalid interaction telemetry"]
     }
     when kind(wearable_consent) != "boolean" { yield ["ERR", "wearable consent must be explicit"] }
