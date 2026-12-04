@@ -179,7 +179,7 @@ class StudioBackend:
             raise StudioBackendError("invalid_capability", "a non-empty service capability is required")
         if not isinstance(confirmed, bool):
             raise StudioBackendError("invalid_confirmation", "confirmed must be a boolean")
-        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0 or expected_revision > 2_147_483_647:
             raise StudioBackendError("invalid_revision", "expected_revision must be a non-negative integer")
 
         request = {
@@ -655,7 +655,7 @@ class StudioBackend:
         revision = self._validate_revision(revision)
         self.authorize_operation("editor", "check", "studio.source.edit", expected_revision=revision)
         project = self.open_project(project_id)
-        if not isinstance(source, str) or "\\x00" in source:
+        if not isinstance(source, str) or "\x00" in source:
             raise StudioBackendError("invalid_document", "source must be UTF-8 text without NUL characters")
         try:
             rendered = source.encode("utf-8")
