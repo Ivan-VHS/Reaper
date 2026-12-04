@@ -209,6 +209,19 @@ class StudioBackendDocumentTests(unittest.TestCase):
             )
         self.assertEqual(conflict.exception.code, "write_conflict")
 
+
+    def test_document_revision_cannot_overflow(self) -> None:
+        snapshot = self.backend.read_document("demo", "src/main.rpr")
+        with self.assertRaises(StudioBackendError) as exhausted:
+            self.backend.save_document(
+                "demo",
+                "src/main.rpr",
+                snapshot.text,
+                expected_sha256=snapshot.sha256,
+                revision=2_147_483_647,
+            )
+        self.assertEqual(exhausted.exception.code, "revision_exhausted")
+
     def test_read_only_document_cannot_be_saved(self) -> None:
         snapshot = self.backend.read_document("demo", "src/main.rpr", read_only=True)
         with self.assertRaises(StudioBackendError) as denied:
