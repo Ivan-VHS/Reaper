@@ -175,5 +175,8 @@
     }
   ],
   "legacy_framework_count": 10,
-  "legacy_frameworks_are_public": false
+  "legacy_frameworks_are_public": false,
+  "framework_count": 6,
+  "framework_inventory_scope": "legacy_internal_implementation_modules",
+  "frameworks_are_public_frameworks": false
 }
