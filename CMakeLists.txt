@@ -6,6 +6,12 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+# Runtime-sized automatic arrays make stack consumption input-dependent.
+# Reject them in every GNU/Clang-family C target to keep native memory bounds explicit.
+if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+    add_compile_options(-Wvla -Werror=vla)
+endif()
+
 # Independent C17 leaf modules with explicit public ownership boundaries.
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -234,6 +240,14 @@ add_executable(reaper-harw src/harw_cli.c)
 target_link_libraries(reaper-harw PRIVATE reaper_core)
 if(REAPER_BUILD_TESTS)
  enable_testing()
+ if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+  add_test(NAME native-c17-vla-policy
+   COMMAND ${CMAKE_COMMAND}
+    "-DREAPER_C_COMPILER=${CMAKE_C_COMPILER}"
+    "-DREAPER_VLA_POLICY_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/c17_vla_forbidden.c"
+    "-DREAPER_VLA_POLICY_OBJECT=${CMAKE_CURRENT_BINARY_DIR}/c17-vla-policy-probe.o"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_c17_vla_policy.cmake")
+ endif()
  function(reaper_enable_native_test_assertions target)
   # Keep assert-based checks active in Windows Release and all other configurations.
   if(MSVC)

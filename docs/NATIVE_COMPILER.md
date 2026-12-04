@@ -71,6 +71,14 @@ python scripts/duckos_assemble.py \
 
 This produces an ELF64 ET_REL object carrying a DuckOS OSABI marker and ABI note. It is not a native ELF object writer or static linker. Relocation policy, linker scripts, kernel loading and executable startup still need to be implemented.
 
+## Native C17 memory policy
+
+The native C17 build rejects variable-length automatic arrays. On GCC, Clang and AppleClang, `-Wvla -Werror=vla` is applied at directory scope so project targets and native test targets inherit the same rule. A CTest negative probe compiles a deliberately invalid fixture and requires the compiler to reject it with the VLA diagnostic.
+
+Use a compile-time-sized array when its bound is part of the contract. When storage size is known only at runtime, use an explicit bounded allocator/arena or a separately owned heap allocation with a checked size and lifetime. Do not make stack consumption depend on untrusted or runtime input.
+
+This is a native build policy, not a change to the Reaper source-language grammar or ABI. Compilers outside the GNU/Clang family do not receive unsupported warning flags; their existing C17 mode remains in force.
+
 ## Build and test
 
 ~~~sh
