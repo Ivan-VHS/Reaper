@@ -45,6 +45,11 @@ def validate_manifest(data: dict) -> list[str]:
         errors.append("runtime.ref must be a full immutable 40-character commit SHA")
     if not isinstance(data.get("runtime_contract"), str) or not data["runtime_contract"]:
         errors.append("runtime_contract is required")
+    iconography = data.get("iconography")
+    if not isinstance(iconography, dict) or iconography.get("name") != "MORA" or iconography.get("version") != 1:
+        errors.append("iconography must pin MORA iconography v1")
+    elif not safe_repo_path(iconography.get("sprite")):
+        errors.append("iconography.sprite must be a safe repository-relative path")
     design = data.get("design_system")
     if not isinstance(design, dict) or design.get("name") != "MORA" or design.get("version") != 3 or design.get("manifest") != "Future Dirty Swag & Uptown Bounce 2026":
         errors.append("design_system must pin the MORA v3 Future Dirty Swag & Uptown Bounce 2026 contract")
@@ -98,13 +103,15 @@ def validate_manifest(data: dict) -> list[str]:
             errors.append(f"{prefix}.compatibility_profile must match runtime_contract")
         if item.get("design_system_version") != 3:
             errors.append(f"{prefix}.design_system_version must be MORA v3")
+        if item.get("iconography_version") != 1:
+            errors.append(f"{prefix}.iconography_version must be MORA iconography v1")
         if item.get("release_channel") != "preview":
             errors.append(f"{prefix}.release_channel must be preview")
         if item.get("engine") not in ("default", "vm"):
             errors.append(f"{prefix}.engine must be default or vm")
         if not isinstance(item.get("pass_marker"), str) or not item["pass_marker"]:
             errors.append(f"{prefix}.pass_marker is required")
-        for field in ("descriptor", "contract_file", "test_file", "workflow_file", "theme_file"):
+        for field in ("descriptor", "contract_file", "test_file", "workflow_file", "theme_file", "icon_sprite"):
             if not safe_repo_path(item.get(field)):
                 errors.append(f"{prefix}.{field} must be a safe repository-relative path")
         if not isinstance(item.get("requires"), list) or any(not isinstance(x, str) for x in item["requires"]):
@@ -188,12 +195,14 @@ def validate_component(data: dict, component_id: str, component_root: Path) -> l
         "workflow_file": entry["workflow_file"],
         "theme_file": entry["theme_file"],
         "design_system_version": entry["design_system_version"],
+        "icon_sprite": entry["icon_sprite"],
+        "iconography_version": entry["iconography_version"],
         "release_channel": entry["release_channel"],
     }
     for field, wanted in expected.items():
         if descriptor.get(field) != wanted:
             errors.append(f"{component_id}: descriptor field {field} does not match manifest")
-    for field in ("contract_file", "test_file", "workflow_file", "theme_file"):
+    for field in ("contract_file", "test_file", "workflow_file", "theme_file", "icon_sprite"):
         path = entry[field]
         if not safe_repo_path(path) or not (component_root / path).is_file():
             errors.append(f"{component_id}: required file missing or unsafe: {path}")
@@ -220,6 +229,8 @@ def build_matrix(data: dict) -> dict:
             "test_file": item["test_file"],
             "theme_file": item["theme_file"],
             "design_system_version": item["design_system_version"],
+            "icon_sprite": item["icon_sprite"],
+            "iconography_version": item["iconography_version"],
             "pass_marker": item["pass_marker"],
             "engine": item["engine"],
             "runtime_repository": data["runtime"]["repository"],
@@ -273,7 +284,8 @@ def main() -> int:
             "manifest_sha256": hashlib.sha256(raw).hexdigest(),
             "runtime": data["runtime"],
             "design_system": data["design_system"],
-            "components": [{"id": x["id"], "repository": x["repository"], "ref": x["ref"], "theme_file": x["theme_file"]} for x in data["components"]],
+            "iconography": data["iconography"],
+            "components": [{"id": x["id"], "repository": x["repository"], "ref": x["ref"], "theme_file": x["theme_file"], "icon_sprite": x["icon_sprite"]} for x in data["components"]],
             "status": "ci-ready",
             "promotion_status": "not-promoted",
             "promotion_requirements": [
