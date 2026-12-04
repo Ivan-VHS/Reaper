@@ -57,7 +57,7 @@ _FAMILIES: dict[str, dict[str, Any]] = {
         "summary": "Neural model/provider contracts, prompt policy, modality routing, inference jobs, model provenance and multimodal composition.",
         "capabilities": ["neural.provider.registry", "neural.model.contract", "neural.prompt.policy", "neural.inference.routing", "neural.multimodal.jobs"],
         "depends_on": ["jora.framework.kapsul.v1", "jora.framework.estromo.v1", "jora.framework.pzero.v1"],
-        "implementation_modules": ["stdlib/neural_systems.rpr", "stdlib/neural_contract.rpr", "reaper/apps/content_foundry.py", "kontexa/provider.py"],
+        "implementation_modules": ["stdlib/neural_systems.rpr", "stdlib/neural_contract.rpr", "reaper/apps/content_foundry.py", "kontexa/provider.py", "reaper/apps/application_forge.py"],
         "maturity": "contract_only",
     },
     "hwgx": {
@@ -145,6 +145,7 @@ _NEURAL_COMPONENTS = {
     "neural.multimodal.generation",
     "content.foundry",
     "kontexa.workspace",
+    "application.forge",
     "speech.synthesis",
     "speech.recognition",
 }
