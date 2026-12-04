@@ -55,7 +55,7 @@ export craft kinetica_melody_events(seed, root_note, scale_name, steps, bpm) {
     make major := [0, 2, 4, 5, 7, 9, 11]
     make minor := [0, 2, 3, 5, 7, 8, 10]
     make pentatonic := [0, 3, 5, 7, 10]
-    make scale := major
+    vary scale := major
     when scale_name == "minor" { change scale := minor }
     when scale_name == "pentatonic" { change scale := pentatonic }
     make beat_ms := 60000 // bpm
