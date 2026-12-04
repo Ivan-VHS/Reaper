@@ -1251,7 +1251,12 @@ class ReaperStudio(tk.Tk):
             "operator", "pipeline", "punctuation", "comment", "identifier",
             "property", "parameter", "invalid",
         )
-        for tag in ("keyword", "string", "number", "comment", "operator", "punctuation"):
+        for tag in (
+            "keyword", "string", "number", "comment", "operator",
+            "punctuation", "function", "type", "builtin", "constant",
+            "identifier", "parameter", "property", "pipeline", "escape",
+            "invalid",
+        ):
             self.editor.tag_remove(tag, "1.0", "end")
         for role in role_tags:
             self.editor.tag_remove(f"syntax_{role}", "1.0", "end")
@@ -1260,9 +1265,10 @@ class ReaperStudio(tk.Tk):
         for span in highlight_spans(source, filename=filename):
             start = f"1.0+{span.start}c"
             end = f"1.0+{span.end}c"
-            self.editor.tag_add(span.kind, start, end)
             if span.role:
                 self.editor.tag_add(f"syntax_{span.role}", start, end)
+            else:
+                self.editor.tag_add(span.kind, start, end)
         self._redraw_line_numbers()
 
     def _redraw_line_numbers(self, _event: tk.Event | None = None) -> None:
