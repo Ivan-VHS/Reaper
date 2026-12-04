@@ -77,6 +77,7 @@ Include \`reaper/firmware.h\` and provide:
 The verifier callback must recompute SHA-256 over the image bytes and validate the signature against a trusted key and the declared target. The digest field is metadata, not proof. The backend does not embed a private key or implement trust-store policy.
 
 The update API is bounded and allocation-free. It writes one contiguous image beginning at the declared region base. The image size must fit the region and be aligned to both the erase and write units. The configured chunk size must fit the adapter transfer limit and scratch buffer. This first increment intentionally rejects partial-sector image placement rather than risk erasing adjacent firmware or user data.
+Image, backup and scratch memory ranges must be disjoint; overlapping caller buffers are rejected before device inspection.
 
 All ABI structures carry a version and size. Unknown versions, insufficient structures, absent callbacks, missing grants, mismatched target IDs/revisions, invalid memory geometry, insufficient caller buffers and invalid image metadata fail before erase. Device identity and signature checks complete before the bootloader transition.
 
