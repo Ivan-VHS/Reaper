@@ -141,6 +141,15 @@ make valid_project_manifest := {
 }
 assert(backend["studio_project_manifest_valid"](valid_project_manifest), "valid Studio project manifest must pass")
 
+make path_traversal_manifest := {
+    "schema": "reaper.studio-project.v1",
+    "project_id": "demo",
+    "name": "Studio Demo",
+    "revision": 1,
+    "entrypoint": "src/../outside.rpr"
+}
+assert(not backend["studio_project_manifest_valid"](path_traversal_manifest), "Reaper domain policy must reject parent traversal")
+
 make invalid_project_manifest := {
     "schema": "reaper.studio-project.v1",
     "project_id": "demo",
@@ -161,6 +170,18 @@ make valid_document_snapshot := {
     "read_only": false
 }
 assert(backend["studio_document_snapshot_valid"](valid_document_snapshot), "bounded document snapshot must pass")
+
+make invalid_document_path := {
+    "schema": "reaper.studio-document.v1",
+    "document_id": "src/../outside.rpr",
+    "project_id": "demo",
+    "path": "src/../outside.rpr",
+    "revision": 2,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "byte_length": 18,
+    "read_only": false
+}
+assert(not backend["studio_document_snapshot_valid"](invalid_document_path), "document snapshots must reject parent traversal")
 
 make valid_save_operation := {
     "schema": "reaper.studio-operation.v1",
