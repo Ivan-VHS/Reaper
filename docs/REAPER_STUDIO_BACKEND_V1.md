@@ -64,12 +64,12 @@ Implemented operations:
 - create and open projects with a strict reaper.project.json manifest;
 - read project-relative UTF-8 documents within a configurable byte limit;
 - atomically save documents with a same-directory temporary file and SHA-256 optimistic conflict check;
-- delegate Reaper source checking to the existing parser and conservative type checker, including the current unsaved editor buffer;
+- delegate Reaper source checking for .rpr, .most, .most-uk, .rclass and .rflow to the existing parser and conservative type checker, including the current unsaved editor buffer;
 - optionally delegate restricted reference-runtime execution only when the backend was constructed with allow_execution=True **and** the call passes confirmed=True.
 
 Project IDs are constrained lowercase identifiers. Document paths must be normalized relative POSIX paths; absolute paths, drive paths, parent traversal, NUL bytes, symlink components and non-regular files are rejected. Manifest JSON rejects duplicate keys, non-finite numbers, unknown fields and unsupported schemas. The default document limit is 2 MiB. Project creation is explicit and does not overwrite an existing project.
 
-Document revision numbers describe the caller's open-buffer session. The persisted SHA-256 digest is the optimistic write token. The adapter serializes mutations inside one process; it does not claim cross-process locking. External editors are detected when their content changes before a save.
+Document revision numbers describe the caller's open-buffer session and are bounded to positive 32-bit integers; saves reject counter exhaustion.  The persisted SHA-256 digest is the optimistic write token. The adapter serializes mutations inside one process; it does not claim cross-process locking. External editors are detected when their content changes before a save.
 
 ## Security boundary
 
