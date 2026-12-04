@@ -13,7 +13,7 @@ class MoraReaperSyntaxTests(unittest.TestCase):
         return result
 
     def test_declarations_control_imports_literals_and_builtins_have_distinct_roles(self) -> None:
-        source = 'craft double(value) {\\n  make count := 42\\n  when true { emit text("ready") }\\n  import "stdlib" as core\\n}'
+        source = 'craft double(value) {\n  make count := 42\n  when true { emit text("ready") }\n  import "stdlib" as core\n}'
         roles = self._roles(source)
         self.assertIn("craft", roles["declaration"])
         self.assertIn("make", roles["declaration"])
@@ -29,7 +29,7 @@ class MoraReaperSyntaxTests(unittest.TestCase):
         self.assertIn('"stdlib"', roles["string"])
 
     def test_operators_pipeline_comments_and_reserved_words_are_separated(self) -> None:
-        source = 'make output := values :: map(text)\\n# note\\nmodule future'
+        source = 'make output := values :: map(text)\n# note\nmodule future'
         roles = self._roles(source)
         self.assertIn(":=", roles["operator"])
         self.assertIn("::", roles["pipeline"])
@@ -38,17 +38,17 @@ class MoraReaperSyntaxTests(unittest.TestCase):
         self.assertNotIn("module", roles["declaration"])
 
     def test_localized_keywords_use_the_same_semantic_roles(self) -> None:
-        roles = self._roles('пусть значение := 7\\nесли истина { вывести значение }')
+        roles = self._roles('пусть значение := 7\nесли истина { вывести значение }')
         self.assertIn("пусть", roles["declaration"])
         self.assertIn("если", roles["control"])
         self.assertIn("вывести", roles["control"])
         self.assertIn("истина", roles["constant"])
 
     def test_string_escapes_are_separate_and_unknown_escapes_are_marked_invalid(self) -> None:
-        source = r'emit "line\\nnext\\q"'
+        source = r'emit "line\nnext\q"'
         roles = self._roles(source)
-        self.assertIn(r"\\n", roles["escape"])
-        self.assertIn(r"\\q", roles["invalid"])
+        self.assertIn(r"\n", roles["escape"])
+        self.assertIn(r"\q", roles["invalid"])
         flattened = [
             (span.start, span.end)
             for span in highlight_spans(source, filename="sample.rpr")
@@ -58,7 +58,7 @@ class MoraReaperSyntaxTests(unittest.TestCase):
             self.assertLessEqual(left[1], right[0])
 
     def test_generic_memory_highlighter_retains_legacy_contract(self) -> None:
-        source = 'make count := 42\\nemit "ok" // yield 12'
+        source = 'make count := 42\nemit "ok" // yield 12'
         spans = highlight_spans(source)
         values = {(item.kind, source[item.start:item.end]) for item in spans}
         self.assertIn(("keyword", "make"), values)
