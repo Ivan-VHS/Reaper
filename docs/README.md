@@ -28,6 +28,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Compiler and runtime
 
+- [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
 - [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
 - [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.
 - [Typed compiler IR](NATIVE_IR_EXECUTION.md) — HIR/MIR/LIR contracts and native-emission limits.
