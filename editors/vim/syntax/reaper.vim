@@ -18,7 +18,7 @@ syn keyword reaperBuiltin absolute_path accumulate aggregate amplify analysis_em
 syn match reaperPunctuation ":"
 syn match reaperOperator "::\|:=\|==\|!=\|<=\|>=\|//\|\*\*\|++\|\.\.\|->\||>\|[+*/%<>=!-]"
 syn match reaperFunction "\k\+\ze\s*("
-syn match reaperPunctuation ":"\nsyn match reaperProperty "\.\zs\k\+"
+syn match reaperProperty "\.\zs\k\+"
 
 hi def link reaperComment Comment
 hi def link reaperString String
@@ -34,6 +34,7 @@ hi def link reaperType Type
 hi def link reaperBuiltin Function
 hi def link reaperOperator Operator
 hi def link reaperFunction Function
-hi def link reaperProperty Identifier\nhi def link reaperPunctuation Punctuation
+hi def link reaperProperty Identifier
+hi def link reaperPunctuation Punctuation
 
 let b:current_syntax = "reaper"
