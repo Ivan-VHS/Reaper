@@ -1,0 +1,518 @@
+{
+  "schema": "ivan-vhs.design-tokens.v1",
+  "version": "1.0.0",
+  "name": "GHOST CABLE — LEGACY FUTURE 2026",
+  "platform_scope": [
+    "desktop",
+    "tablet",
+    "mobile",
+    "web",
+    "browser",
+    "editor",
+    "terminal",
+    "documentation"
+  ],
+  "direction": {
+    "principles": [
+      "instrument-grade clarity",
+      "quiet tactical surfaces",
+      "cinematic cold light",
+      "warm human accents",
+      "legacy tactility without legacy constraints"
+    ],
+    "no_character_artwork_required": true,
+    "character_palette_modes_are_accents_not_product_rebrands": true
+  },
+  "archetypes": {
+    "cable": {
+      "source": "Cable — Deadpool 2",
+      "role": "field hardware / tactical machine",
+      "colors": {
+        "graphite": "#0A1017",
+        "armor": "#28343F",
+        "alloy": "#8C9BA6",
+        "titanium": "#D2D9DE",
+        "olive": "#718052",
+        "field_green": "#A5B27D",
+        "brass": "#B8844D",
+        "amber": "#E4AF65",
+        "ember": "#CB714F"
+      }
+    },
+    "harper": {
+      "source": "Jack Harper / The Illusive Man — Mass Effect",
+      "role": "command / precision / spectral blue",
+      "colors": {
+        "void": "#091522",
+        "navy": "#142B40",
+        "command_blue": "#28658E",
+        "signal_blue": "#66B9EC",
+        "ice": "#A5D9F1",
+        "frost": "#E1EDF3",
+        "champagne": "#C7AA7D"
+      }
+    },
+    "ging": {
+      "source": "Ging Freecss — Hunter × Hunter",
+      "role": "exploration / field knowledge / organic calm",
+      "colors": {
+        "forest": "#2F4A3D",
+        "pine": "#4C6850",
+        "moss": "#778A62",
+        "khaki": "#A89A73",
+        "parchment": "#E4DDC9",
+        "sky": "#82AFC4"
+      }
+    },
+    "shanks": {
+      "source": "Shanks — One Piece",
+      "role": "resolve / command accent / warm authority",
+      "colors": {
+        "oxblood": "#4C202B",
+        "wine": "#672A38",
+        "crimson": "#A13D4B",
+        "scarlet": "#CB645A",
+        "linen": "#F0E8DC",
+        "gold": "#D2AD6F"
+      }
+    },
+    "windows_xp": {
+      "source": "Windows XP visual language",
+      "role": "discoverability / friendly dimensional feedback",
+      "colors": {
+        "royal_blue": "#245EDB",
+        "sky": "#75B6F2",
+        "start_green": "#579642",
+        "gold": "#F0C15C",
+        "orange": "#E88F55",
+        "close_red": "#D6534A",
+        "porcelain": "#F4F5EF",
+        "silver": "#C7D1D8"
+      }
+    }
+  },
+  "themes": {
+    "dark": {
+      "canvas": "#0A1017",
+      "surface": "#111B25",
+      "surface_raised": "#192633",
+      "surface_overlay": "#202F3C",
+      "surface_legacy_blue": "#143B5B",
+      "surface_legacy_blue_hover": "#1B4B70",
+      "text_primary": "#EDF2F6",
+      "text_secondary": "#C6D1D9",
+      "text_muted": "#9BAAB5",
+      "text_disabled": "#71808B",
+      "border": "#344652",
+      "border_strong": "#506674",
+      "border_subtle": "#263641",
+      "brand": "#66B9EC",
+      "brand_hover": "#91D0F3",
+      "brand_pressed": "#3E91C4",
+      "on_brand": "#071725",
+      "brand_subtle": "#17374C",
+      "brand_subtle_text": "#BCE5F8",
+      "secondary": "#718052",
+      "secondary_hover": "#8C9C64",
+      "on_secondary": "#0D160B",
+      "accent_warm": "#E4AF65",
+      "accent_warm_hover": "#F1C987",
+      "on_accent_warm": "#26190A",
+      "accent_red": "#CB645A",
+      "accent_red_hover": "#E78378",
+      "on_accent_red": "#250B0D",
+      "focus": "#A5D9F1",
+      "selection": "#244B65",
+      "selection_text": "#F4FAFD",
+      "success": "#79C59B",
+      "on_success": "#092116",
+      "success_subtle": "#183C2D",
+      "warning": "#F0C16D",
+      "on_warning": "#291C08",
+      "warning_subtle": "#44331A",
+      "danger": "#F08A83",
+      "on_danger": "#2B0C0B",
+      "danger_subtle": "#49201F",
+      "info": "#8FCBF0",
+      "on_info": "#071B2A",
+      "info_subtle": "#17384F",
+      "syntax": {
+        "keyword_declaration": "#73C2F0",
+        "keyword_control": "#E17A70",
+        "keyword_import": "#D5B477",
+        "keyword_reserved": "#BD927E",
+        "type": "#9DD7E7",
+        "function": "#E4B17B",
+        "builtin": "#E7C77C",
+        "string": "#AFC58A",
+        "string_escape": "#D7A6E4",
+        "number": "#F0BD72",
+        "constant": "#91D4C3",
+        "operator": "#D98C8A",
+        "punctuation": "#B1BEC7",
+        "comment": "#91A0AA",
+        "identifier": "#E1E8ED",
+        "invalid": "#FF9C94"
+      }
+    },
+    "light": {
+      "canvas": "#E9EEF1",
+      "surface": "#F8FAFB",
+      "surface_raised": "#FFFFFF",
+      "surface_overlay": "#FFFFFF",
+      "surface_legacy_blue": "#DCEAF4",
+      "surface_legacy_blue_hover": "#D0E3F1",
+      "text_primary": "#172630",
+      "text_secondary": "#344B59",
+      "text_muted": "#506673",
+      "text_disabled": "#6B7C86",
+      "border": "#BAC8D0",
+      "border_strong": "#8FA4B1",
+      "border_subtle": "#D8E1E6",
+      "brand": "#175D86",
+      "brand_hover": "#0E4C71",
+      "brand_pressed": "#093A58",
+      "on_brand": "#FFFFFF",
+      "brand_subtle": "#D9EAF4",
+      "brand_subtle_text": "#123F5B",
+      "secondary": "#4F6537",
+      "secondary_hover": "#3B5128",
+      "on_secondary": "#FFFFFF",
+      "accent_warm": "#86551C",
+      "accent_warm_hover": "#704313",
+      "on_accent_warm": "#FFFFFF",
+      "accent_red": "#963C42",
+      "accent_red_hover": "#7C2D35",
+      "on_accent_red": "#FFFFFF",
+      "focus": "#165E89",
+      "selection": "#C7DFED",
+      "selection_text": "#142C3A",
+      "success": "#236A45",
+      "on_success": "#FFFFFF",
+      "success_subtle": "#D9EDE1",
+      "warning": "#79500B",
+      "on_warning": "#FFFFFF",
+      "warning_subtle": "#F5E9CF",
+      "danger": "#9A3034",
+      "on_danger": "#FFFFFF",
+      "danger_subtle": "#F5DFDE",
+      "info": "#175D86",
+      "on_info": "#FFFFFF",
+      "info_subtle": "#D9EAF4",
+      "syntax": {
+        "keyword_declaration": "#145F8B",
+        "keyword_control": "#A2393D",
+        "keyword_import": "#805A20",
+        "keyword_reserved": "#805B50",
+        "type": "#176879",
+        "function": "#8A4D1B",
+        "builtin": "#765318",
+        "string": "#4D6B30",
+        "string_escape": "#804E8D",
+        "number": "#8A4D0C",
+        "constant": "#206D5E",
+        "operator": "#9A4446",
+        "punctuation": "#52636E",
+        "comment": "#60717C",
+        "identifier": "#172630",
+        "invalid": "#A1262A"
+      }
+    },
+    "high_contrast": {
+      "canvas": "#000000",
+      "surface": "#000000",
+      "surface_raised": "#101010",
+      "surface_overlay": "#181818",
+      "surface_legacy_blue": "#002C55",
+      "surface_legacy_blue_hover": "#003E72",
+      "text_primary": "#FFFFFF",
+      "text_secondary": "#F1F1F1",
+      "text_muted": "#D4D4D4",
+      "text_disabled": "#B0B0B0",
+      "border": "#FFFFFF",
+      "border_strong": "#FFFFFF",
+      "border_subtle": "#AFAFAF",
+      "brand": "#75D2FF",
+      "brand_hover": "#B5E8FF",
+      "brand_pressed": "#3CAAE4",
+      "on_brand": "#000000",
+      "brand_subtle": "#002B45",
+      "brand_subtle_text": "#FFFFFF",
+      "secondary": "#D3F18B",
+      "secondary_hover": "#E6FFB6",
+      "on_secondary": "#000000",
+      "accent_warm": "#FFD27A",
+      "accent_warm_hover": "#FFE5AC",
+      "on_accent_warm": "#000000",
+      "accent_red": "#FF8B8B",
+      "accent_red_hover": "#FFC0C0",
+      "on_accent_red": "#000000",
+      "focus": "#FFFFFF",
+      "selection": "#004C7A",
+      "selection_text": "#FFFFFF",
+      "success": "#91FFC0",
+      "on_success": "#000000",
+      "success_subtle": "#003B20",
+      "warning": "#FFE28A",
+      "on_warning": "#000000",
+      "warning_subtle": "#4A3200",
+      "danger": "#FF9999",
+      "on_danger": "#000000",
+      "danger_subtle": "#4C0000",
+      "info": "#91DFFF",
+      "on_info": "#000000",
+      "info_subtle": "#002A45",
+      "syntax": {
+        "keyword_declaration": "#75D2FF",
+        "keyword_control": "#FF9999",
+        "keyword_import": "#FFE28A",
+        "keyword_reserved": "#FFC29A",
+        "type": "#A8F0FF",
+        "function": "#FFD6A5",
+        "builtin": "#FFEBAA",
+        "string": "#D3F18B",
+        "string_escape": "#F1B5FF",
+        "number": "#FFD27A",
+        "constant": "#91FFC0",
+        "operator": "#FFB3B3",
+        "punctuation": "#E0E0E0",
+        "comment": "#C5C5C5",
+        "identifier": "#FFFFFF",
+        "invalid": "#FFFFFF"
+      }
+    }
+  },
+  "density": {
+    "desktop": {
+      "row_height": 36,
+      "control_height": 36,
+      "toolbar_height": 44,
+      "navigation_rail": 72,
+      "sidebar": 272,
+      "inspector": 320
+    },
+    "comfortable": {
+      "row_height": 44,
+      "control_height": 44,
+      "toolbar_height": 48,
+      "navigation_rail": 80,
+      "sidebar": 296,
+      "inspector": 344
+    },
+    "touch": {
+      "row_height": 52,
+      "control_height": 48,
+      "toolbar_height": 56,
+      "navigation_rail": 80,
+      "sidebar": 320,
+      "inspector": 360
+    }
+  },
+  "layout": {
+    "spacing_unit": 4,
+    "spacing_scale": [
+      0,
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      32,
+      40,
+      48,
+      64,
+      80,
+      96
+    ],
+    "breakpoints": {
+      "compact": 0,
+      "compact_max": 639,
+      "medium": 640,
+      "medium_max": 1023,
+      "expanded": 1024,
+      "wide": 1366,
+      "ultra_wide": 1920
+    },
+    "grid": {
+      "compact_columns": 4,
+      "medium_columns": 8,
+      "expanded_columns": 12,
+      "wide_max_content": 1600,
+      "gutter_compact": 16,
+      "gutter_medium": 24,
+      "gutter_expanded": 32
+    },
+    "content": {
+      "reading_max_width": 760,
+      "form_max_width": 560,
+      "command_palette_max_width": 720,
+      "inspector_min_width": 288
+    }
+  },
+  "typography": {
+    "ui": [
+      "Segoe UI Variable",
+      "Segoe UI",
+      "Inter",
+      "system-ui",
+      "sans-serif"
+    ],
+    "display": [
+      "Segoe UI Variable Display",
+      "Segoe UI",
+      "Inter",
+      "sans-serif"
+    ],
+    "code": [
+      "Cascadia Code",
+      "JetBrains Mono",
+      "Consolas",
+      "monospace"
+    ],
+    "legacy_metadata": [
+      "Tahoma",
+      "Segoe UI",
+      "sans-serif"
+    ],
+    "scale_px": {
+      "caption": 12,
+      "label": 13,
+      "body_small": 14,
+      "body": 15,
+      "body_large": 17,
+      "title_small": 18,
+      "title": 22,
+      "title_large": 28,
+      "display": 36,
+      "hero": 44
+    },
+    "line_height": {
+      "compact": 1.25,
+      "normal": 1.5,
+      "relaxed": 1.65
+    },
+    "rules": [
+      "Use sentence case for controls.",
+      "Body text defaults to 15px or 16px.",
+      "Never use legacy 8pt sizing for essential reading.",
+      "Use tabular numerals for dates, metrics and code line numbers.",
+      "Respect OS font scaling and text enlargement."
+    ]
+  },
+  "shape": {
+    "radius_xs": 4,
+    "radius_sm": 6,
+    "radius_control": 8,
+    "radius_card": 12,
+    "radius_panel": 16,
+    "radius_window": 18,
+    "radius_pill": 999,
+    "border_width": 1,
+    "focus_width": 2
+  },
+  "elevation": {
+    "level_0": "none",
+    "level_1": "0 1px 2px rgba(0,0,0,.18), inset 0 1px rgba(255,255,255,.04)",
+    "level_2": "0 4px 12px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.05)",
+    "level_3": "0 12px 32px rgba(0,0,0,.30), inset 0 1px rgba(255,255,255,.06)",
+    "xp_bevel": "inset 0 1px rgba(255,255,255,.24), inset 0 -1px rgba(0,0,0,.20), 0 1px 2px rgba(0,0,0,.16)"
+  },
+  "motion": {
+    "fast_ms": 100,
+    "standard_ms": 180,
+    "emphasized_ms": 240,
+    "easing_standard": "cubic-bezier(.2,0,0,1)",
+    "easing_emphasized": "cubic-bezier(.2,.8,.2,1)",
+    "rules": [
+      "Motion explains state change, not decoration.",
+      "Do not animate layout continuously.",
+      "Respect prefers-reduced-motion.",
+      "No parallax or mandatory gesture animation."
+    ]
+  },
+  "interaction": {
+    "touch_target_min_px": 48,
+    "pointer_target_min_px": 24,
+    "keyboard_focus_visible": true,
+    "long_press_is_optional": true,
+    "drag_drop_requires_alternative": true,
+    "no_color_only_status": true,
+    "keyboard_shortcuts_are_discoverable": true,
+    "system_ime_respected": true,
+    "safe_area_insets": true
+  },
+  "components": {
+    "button": [
+      "primary",
+      "secondary",
+      "tertiary",
+      "danger",
+      "icon",
+      "split",
+      "loading",
+      "disabled"
+    ],
+    "navigation": [
+      "desktop_sidebar",
+      "navigation_rail",
+      "mobile_bottom_bar",
+      "pocket_command_bar",
+      "breadcrumb",
+      "tabs"
+    ],
+    "data": [
+      "list",
+      "table",
+      "tree",
+      "card",
+      "timeline",
+      "metric",
+      "empty_state"
+    ],
+    "input": [
+      "text",
+      "search",
+      "select",
+      "segmented",
+      "checkbox",
+      "radio",
+      "switch",
+      "slider",
+      "date_time",
+      "file"
+    ],
+    "feedback": [
+      "badge",
+      "inline_alert",
+      "toast",
+      "progress",
+      "skeleton",
+      "tooltip",
+      "validation"
+    ],
+    "overlay": [
+      "popover",
+      "context_menu",
+      "command_palette",
+      "dialog",
+      "sheet",
+      "drawer"
+    ],
+    "desktop_shell": [
+      "title_bar",
+      "window_controls",
+      "menu_bar",
+      "toolbar",
+      "status_bar",
+      "taskbar"
+    ],
+    "mobile_shell": [
+      "top_app_bar",
+      "bottom_navigation",
+      "bottom_command_bar",
+      "bottom_sheet",
+      "safe_area"
+    ]
+  }
+}
