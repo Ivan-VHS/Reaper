@@ -21,6 +21,25 @@ static int text_present(const char *value, size_t capacity) {
     return length > 0 && length < capacity;
 }
 
+static int buffers_overlap(
+    const void *first, size_t first_size,
+    const void *second, size_t second_size
+) {
+    uintptr_t first_start = (uintptr_t)first;
+    uintptr_t second_start = (uintptr_t)second;
+    uintptr_t first_length = (uintptr_t)first_size;
+    uintptr_t second_length = (uintptr_t)second_size;
+
+    if (first_size == 0 || second_size == 0) return 0;
+    if ((size_t)first_length != first_size ||
+        (size_t)second_length != second_size) return 1;
+    if (first_length > UINTPTR_MAX - first_start ||
+        second_length > UINTPTR_MAX - second_start) return 1;
+
+    return first_start < second_start + second_length &&
+           second_start < first_start + first_length;
+}
+
 static ReaperFirmwareStatus fail(
     ReaperFirmwareReport *report, ReaperFirmwareError *error,
     ReaperFirmwareStatus status, ReaperFirmwareStage stage,
@@ -135,6 +154,16 @@ static ReaperFirmwareStatus validate_inputs(
         return fail(report, error, REAPER_FIRMWARE_BUFFER_TOO_SMALL,
                     REAPER_FIRMWARE_STAGE_PREFLIGHT, image->load_address, 0,
                     "caller-owned backup and scratch buffers do not satisfy image and transfer bounds");
+    }
+    if (buffers_overlap(image->data, image->size_bytes,
+                        request->backup_buffer, image->size_bytes) ||
+        buffers_overlap(image->data, image->size_bytes,
+                        request->scratch_buffer, request->chunk_size) ||
+        buffers_overlap(request->backup_buffer, image->size_bytes,
+                        request->scratch_buffer, request->chunk_size)) {
+        return fail(report, error, REAPER_FIRMWARE_INVALID_ARGUMENT,
+                    REAPER_FIRMWARE_STAGE_PREFLIGHT, image->load_address, 0,
+                    "image, backup and scratch buffers must not overlap");
     }
     return REAPER_FIRMWARE_OK;
 }
