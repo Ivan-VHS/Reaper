@@ -1,3 +1,4 @@
+import "../../stdlib/saas_common.rpr" as saas
 # Pomni — tasks, notes and personal-knowledge domain rules.
 export craft remaining_effort(estimate, spent) {
     when estimate <= 0 { yield 0 } otherwise {
@@ -39,4 +40,14 @@ export craft reminder_decision(enabled, muted, quiet_hours, permission_granted) 
             }
         }
     } otherwise { yield "REMINDERS_DISABLED" }
+}
+
+# SaaS Common v1 bridge: contact identity, active-note search and bounded pagination.
+export craft saas_contact_email(raw_email) {
+    yield saas["normalize_email"](raw_email)
+}
+export craft saas_note_search_page(records, query, page, page_size) {
+    make active := saas["filter_active_records"](records)
+    make matched := saas["search_records_by_query"](active, "title", query)
+    yield saas["paginate_items"](matched, page, page_size)
 }
