@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 MANIFEST_SCHEMA = "ivan-vhs.ecosystem-manifest.v1"
 COMPONENT_SCHEMA = "ivan-vhs.ecosystem-component.v1"
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-SEMVER_RE = re.compile(r"^[0-9]+\\.[0-9]+\\.[0-9]+$")
+SEMVER_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
@@ -266,7 +266,7 @@ def main() -> int:
             "components": [{"id": x["id"], "repository": x["repository"], "ref": x["ref"]} for x in data["components"]],
             "status": "ready",
         }
-        Path(args.write_report).write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+        Path(args.write_report).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if args.validate_self:
         print("ECOSYSTEM_SELF_COMPONENT:PASS")
     if args.component_id:

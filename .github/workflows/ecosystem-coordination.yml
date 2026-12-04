@@ -47,6 +47,11 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest discover -s tests/ecosystem -p 'test_*.py' -v
+      - name: Validate the ecosystem JSON Schema
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check jsonschema==4.23.0
+          python -c "import json; from pathlib import Path; from jsonschema import Draft202012Validator; schema=json.loads(Path('schemas/ivan-vhs.ecosystem-manifest.v1.schema.json').read_text()); manifest=json.loads(Path('ecosystem/manifest.v1.json').read_text()); Draft202012Validator.check_schema(schema); Draft202012Validator(schema).validate(manifest); print('Ivan-VHS ecosystem manifest schema: valid')"
       - name: Validate the Reaper control-plane descriptor and manifest
         run: |
           set -euo pipefail
