@@ -50,6 +50,20 @@ class ResourceRuntimeContractTests(unittest.TestCase):
         self.assertEqual(old_schema.get("title"), "Reaper basic-block IR v1")
         self.assertEqual(self.ir_schema["properties"]["schema"]["const"], "reaper.resource-ir.v2")
 
+    def test_resources_extend_the_existing_memory_lifetime_foundation(self) -> None:
+        foundations = (ROOT / "backend" / "foundations.rpr").read_text(encoding="utf-8")
+        self.assertIn('"RPR-BE-002"', foundations)
+        self.assertIn('"memory.lifetime"', foundations)
+        self.assertIn('"resource.acquire"', foundations)
+        self.assertIn('"resource.release"', foundations)
+
+    def test_existing_generic_type_and_coarse_effect_contracts_remain_available(self) -> None:
+        type_system = (ROOT / "selfhost" / "type_system.rpr").read_text(encoding="utf-8")
+        self.assertIn('export craft type_generic(name, arguments)', type_system)
+        self.assertIn('name == "Stream"', type_system)
+        self.assertIn('name == "Region"', type_system)
+        self.assertIn('effect_name == "filesystem"', type_system)
+
 
 if __name__ == "__main__":
     unittest.main()
