@@ -64,6 +64,7 @@ export craft ui_portal_decision(request, grant, logical_tick) {
     when grant[4] != "allow" and grant[4] != "deny" {
         yield ["ERR", "portal grant decision is unsupported"]
     }
+    when grant[7] != true and grant[7] != false { yield ["ERR", "portal revocation flag is invalid"] }
     when grant[1] != request[1] or grant[2] != request[2] or grant[3] != request[3] {
         yield ["OK", false]
     }
