@@ -46,3 +46,8 @@ Extend the existing Reaper-first Jora factory with evidence-based application co
 - Added draft PR [#610](https://github.com/Ivan-VHS/Reaper/pull/610). GitHub Actions checks have been created and were queued at the last inspection; the suite has not yet been observed to pass.
 - **Verified in repository state:** all expected paths and commits are present on the feature branch. **Not yet verified:** Python unit execution, CI completion and cross-platform behavior.
 - **Next ready stages:** inspect CI failures, fix them, rerun the focused and full suites, then review the implementation and update the DAK checkout pin/federation only after the Reaper change is accepted.
+
+- Hardened the audit against non-canonical component metadata, forged maturity/installability claims, unknown requirement-component links and unsafe generated string values.
+- Added deterministic generated-artifact drift detection: modified files are reported as conflicts and are never auto-overwritten; missing files remain independently repairable. VCS metadata directories are excluded from the project file quota.
+- Tightened the readiness rule so structural completeness and artifact integrity are prerequisites for functional readiness.
+- Latest feature commit: `bc819ef6be56014e67052dbd28bb65f044b71bf5`. GitHub created a fresh 30-check run for that revision; at the last inspection all 30 checks were pending. No pass claim is made yet.
