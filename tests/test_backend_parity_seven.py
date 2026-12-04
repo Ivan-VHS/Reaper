@@ -14,14 +14,11 @@ from reaper.native_compiler import NativeCompileError, compile_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
-SCENARIOS: tuple[tuple[str, str], ...] = (
-    ("hello", "examples/hello.rpr"),
-    ("collections", "examples/02-collections/functional_pipeline.rpr"),
-    ("control_flow", "examples/01-basics/control_flow.rpr"),
-    ("text_processing", "examples/03-text/text_processing.rpr"),
-    ("modules", "examples/modules/main.rpr"),
-    ("resource_reader", "examples/04-resources/read_fixture.rpr"),
-    ("device_audit", "examples/device_audit.rpr"),
+PARITY_MANIFEST = json.loads(
+    (ROOT / "tests/fixtures/backend-parity-seven.v1.json").read_text(encoding="utf-8")
+)
+SCENARIOS: tuple[tuple[str, str], ...] = tuple(
+    (item["id"], item["source"]) for item in PARITY_MANIFEST["scenarios"]
 )
 
 
@@ -109,8 +106,13 @@ class SevenScenarioBackendParityTests(unittest.TestCase):
                 self.assertEqual(reference, bytecode)
 
     def test_native_c17_fails_closed_for_unsupported_scenario_features(self) -> None:
-        for name, relative_path in SCENARIOS:
+        for item in PARITY_MANIFEST["scenarios"]:
+            name = item["id"]
+            relative_path = item["source"]
             with self.subTest(scenario=name):
+                self.assertEqual(item["reference"], "execute")
+                self.assertEqual(item["bytecode"], "execute")
+                self.assertEqual(item["native"], "explicit_diagnostic")
                 source_path = ROOT / relative_path
                 source = source_path.read_text(encoding="utf-8")
                 with self.assertRaises(NativeCompileError) as captured:
