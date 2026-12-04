@@ -174,6 +174,16 @@ craft compiler_symbol_find(symbols, name) {
     yield ["ERR", "unresolved identifier", name]
 }
 
+craft compiler_effect_has(values, expected) {
+    vary index := 0
+    loop while index < size(values) {
+        when values[index] == expected { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+
 craft compiler_typed_node(kind, type_name, binding_id, effects, span, value, children, source_length) {
     yield typed_ast["typed_ast_node_make"](
         kind,
@@ -285,13 +295,23 @@ craft compiler_analyze_expression(source, node, symbols) {
 
     when kind == "binary" {
         make operator := node[2]
-        when operator != "+" and operator != "-" and operator != "*" and operator != "//" and operator != "%" {
-            yield compiler_error("RPR-E3105", "operator is not supported by the current native compiler slice: " ++ operator, node[1])
+        when operator != "+" and operator != "-" and operator != "*" and operator != "//" and operator != "%" and operator != "==" and operator != "!=" and operator != "<" and operator != "<=" and operator != ">" and operator != ">=" {
+            yield compiler_error("RPR-E3105", "operator is not supported by the current compiler slice: " ++ operator, node[1])
         }
         make left := compiler_analyze_expression(source, node[3][0], symbols)
         when left[0] != "OK" { yield left }
         make right := compiler_analyze_expression(source, node[3][1], symbols)
         when right[0] != "OK" { yield right }
+
+        when operator == "==" or operator == "!=" or operator == "<" or operator == "<=" or operator == ">" or operator == ">=" {
+            when left[1][1][1] != right[1][1][1] or (left[1][1][1] != "i64" and left[1][1][1] != "bool") {
+                yield compiler_error("RPR-E3107", "comparison requires two operands of the same scalar type", node[1])
+            }
+            make typed := compiler_typed_node("binary", "bool", nothing, [], span, operator, [left[1], right[1]], source_length)
+            when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed comparison", node[1]) }
+            yield ["OK", typed[1]]
+        }
+
         when left[1][1][1] != "i64" or right[1][1][1] != "i64" {
             yield compiler_error("RPR-E3107", "arithmetic operators require two i64 operands", node[1])
         }
@@ -310,6 +330,34 @@ craft compiler_analyze_statement(source, node, symbols) {
     make token := node[1]
     make unit_type := "unit"
 
+    craft analyze_block(block_node, input_symbols) {
+        vary current_symbols := input_symbols
+        vary typed_children := []
+        vary effects := []
+        vary index := 0
+        loop while index < size(block_node[3]) {
+            make statement := compiler_analyze_statement(source, block_node[3][index], current_symbols)
+            when statement[0] != "OK" { yield statement }
+            change current_symbols := statement[2]
+            change typed_children := push(typed_children, statement[1])
+            each effect in statement[1][3] {
+                when not compiler_effect_has(effects, effect) {
+                    change effects := push(effects, effect)
+                }
+            }
+            change index := index + 1
+        }
+        make typed := compiler_typed_node(
+            "block", unit_type, nothing, effects,
+            compiler_node_span(source, block_node), nothing,
+            typed_children, source_length
+        )
+        when typed[0] != "OK" {
+            yield ["ERR", "RPR-E3199", "could not construct typed block", token[2], token[3]]
+        }
+        yield ["OK", typed[1], current_symbols, effects]
+    }
+
     when kind == "declare" {
         make name := node[2][0]
         make duplicate := compiler_symbol_find(symbols, name)
@@ -318,7 +366,7 @@ craft compiler_analyze_statement(source, node, symbols) {
         }
         make value := compiler_analyze_expression(source, node[3][0], symbols)
         when value[0] != "OK" { yield value }
-        make binding_id := "binding:" ++ name ++ ":" ++ compiler_int_text(size(symbols))
+        make binding_id := "binding:" ++ name ++ ":" ++ compiler_int_text(token[2]) ++ ":" ++ compiler_int_text(token[3])
         make symbol := [binding_id, name, value[1][1][1], node[2][1]]
         make next_symbols := push(symbols, symbol)
         make typed := compiler_typed_node("declare", unit_type, binding_id, [], span, [name, node[2][1]], [value[1]], source_length)
@@ -353,6 +401,44 @@ craft compiler_analyze_statement(source, node, symbols) {
         yield ["OK", typed[1], symbols]
     }
 
+    when kind == "when" {
+        make condition := compiler_analyze_expression(source, node[3][0], symbols)
+        when condition[0] != "OK" { yield condition }
+        when condition[1][1][1] != "bool" and condition[1][1][1] != "i64" {
+            yield compiler_error("RPR-E3110", "when condition must be bool or i64", token)
+        }
+        make yes_block := analyze_block(node[3][1], symbols)
+        when yes_block[0] != "OK" { yield yes_block }
+        vary children := [condition[1], yes_block[1]]
+        vary effects := yes_block[3]
+        when size(node[3]) > 2 {
+            make no_block := analyze_block(node[3][2], symbols)
+            when no_block[0] != "OK" { yield no_block }
+            change children := push(children, no_block[1])
+            each effect in no_block[3] {
+                when not compiler_effect_has(effects, effect) {
+                    change effects := push(effects, effect)
+                }
+            }
+        }
+        make typed := compiler_typed_node("when", unit_type, nothing, effects, span, nothing, children, source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed conditional", token) }
+        yield ["OK", typed[1], symbols]
+    }
+
+    when kind == "while" {
+        make condition := compiler_analyze_expression(source, node[3][0], symbols)
+        when condition[0] != "OK" { yield condition }
+        when condition[1][1][1] != "bool" and condition[1][1][1] != "i64" {
+            yield compiler_error("RPR-E3111", "loop condition must be bool or i64", token)
+        }
+        make body := analyze_block(node[3][1], symbols)
+        when body[0] != "OK" { yield body }
+        make typed := compiler_typed_node("while", unit_type, nothing, body[3], span, nothing, [condition[1], body[1]], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed loop", token) }
+        yield ["OK", typed[1], symbols]
+    }
+
     when kind == "yield" {
         yield compiler_error("RPR-E3108", "yield is only valid inside a craft function; function lowering is not in this compiler slice", token)
     }
@@ -367,7 +453,6 @@ craft compiler_analyze_statement(source, node, symbols) {
 
     yield compiler_error("RPR-E3105", "statement form is not supported by the current compiler slice: " ++ kind, token)
 }
-
 craft compiler_analyze_program(source, tree, source_id) {
     make source_length := size(source)
     vary symbols := []
@@ -379,8 +464,10 @@ craft compiler_analyze_program(source, tree, source_id) {
         when statement[0] != "OK" { yield statement }
         change symbols := statement[2]
         change typed_statements := push(typed_statements, statement[1])
-        when statement[1][0] == "emit" and size(root_effects) == 0 {
-            change root_effects := ["io"]
+        each effect in statement[1][3] {
+            when not compiler_effect_has(root_effects, effect) {
+                change root_effects := push(root_effects, effect)
+            }
         }
         change index := index + 1
     }
@@ -443,7 +530,7 @@ craft compiler_instruction(opcode, destination, operands, result_type, span) {
     yield [opcode, destination, operands, result_type, span]
 }
 
-craft compiler_lower_module(typed_module) {
+craft compiler_lower_linear_module(typed_module) {
     make module_valid := typed_ast["typed_ast_module_validate"](typed_module)
     when module_valid[0] != "OK" {
         yield ["ERR", "RPR-E4101", "lowering requires a valid Typed AST module", 1, 1, module_valid]
@@ -557,10 +644,321 @@ craft compiler_lower_module(typed_module) {
     yield ["OK", module]
 }
 
+craft compiler_typed_node_has_cfg(node) {
+    when node[0] == "when" or node[0] == "while" { yield true }
+    each child in node[6] {
+        when compiler_typed_node_has_cfg(child) { yield true }
+    }
+    yield false
+}
+
+craft compiler_typed_module_has_cfg(module) {
+    each child in module[3][6] {
+        when compiler_typed_node_has_cfg(child) { yield true }
+    }
+    yield false
+}
+
+craft compiler_blocks_append(blocks, block_id, instruction) {
+    vary output := []
+    vary found := false
+    each block in blocks {
+        when block[0] == block_id {
+            change output := push(output, [block[0], push(block[1], instruction)])
+            change found := true
+        } otherwise {
+            change output := push(output, block)
+        }
+    }
+    when not found { yield ["ERR", "active CFG block does not exist", block_id] }
+    yield ["OK", output]
+}
+
+craft compiler_lower_cfg_module(typed_module) {
+    make module_valid := typed_ast["typed_ast_module_validate"](typed_module)
+    when module_valid[0] != "OK" {
+        yield ["ERR", "RPR-E4101", "CFG lowering requires a valid Typed AST module", 1, 1, module_valid]
+    }
+
+    make source_length := typed_module[2]
+    make root := typed_module[3]
+    vary blocks := [[0, []]]
+    vary current_block := 0
+    vary next_block_id := 1
+    vary temporary_counter := 0
+    vary slot_counter := 0
+    vary bindings := []
+    vary current_terminated := false
+
+    craft fresh_temp() {
+        make name := "v" ++ compiler_int_text(temporary_counter)
+        change temporary_counter := temporary_counter + 1
+        yield name
+    }
+
+    craft fresh_slot() {
+        make name := "s" ++ compiler_int_text(slot_counter)
+        change slot_counter := slot_counter + 1
+        yield name
+    }
+
+    craft fresh_block() {
+        make identifier := next_block_id
+        change next_block_id := next_block_id + 1
+        change blocks := push(blocks, [identifier, []])
+        yield identifier
+    }
+
+    craft select_block(identifier) {
+        change current_block := identifier
+        change current_terminated := false
+        yield true
+    }
+
+    craft append_instruction(instruction) {
+        when current_terminated {
+            yield ["ERR", "cannot append an instruction after a CFG terminator", current_block]
+        }
+        make appended := compiler_blocks_append(blocks, current_block, instruction)
+        when appended[0] != "OK" { yield appended }
+        change blocks := appended[1]
+        yield ["OK", true]
+    }
+
+    craft terminate_block(instruction) {
+        make appended := append_instruction(instruction)
+        when appended[0] != "OK" { yield appended }
+        change current_terminated := true
+        yield ["OK", true]
+    }
+
+    craft lower_expression(node) {
+        make kind := node[0]
+        make span := node[4]
+        make result_type := node[1][1]
+
+        when kind == "literal" {
+            make destination := fresh_temp()
+            make emitted := append_instruction(compiler_instruction("const", destination, [node[5]], result_type, span))
+            when emitted[0] != "OK" { yield emitted }
+            yield ["OK", destination]
+        }
+
+        when kind == "name" {
+            make found := compiler_temp_find(bindings, node[2])
+            when found[0] != "OK" {
+                yield ["ERR", "RPR-E4102", "name reached CFG lowering before its storage slot", 1, 1, node[5]]
+            }
+            make destination := fresh_temp()
+            make loaded := append_instruction(compiler_instruction("load", destination, [found[1]], result_type, span))
+            when loaded[0] != "OK" { yield loaded }
+            yield ["OK", destination]
+        }
+
+        when kind == "unary" {
+            make child := lower_expression(node[6][0])
+            when child[0] != "OK" { yield child }
+            make zero := fresh_temp()
+            make zero_emitted := append_instruction(compiler_instruction("const", zero, [0], "i64", span))
+            when zero_emitted[0] != "OK" { yield zero_emitted }
+            make destination := fresh_temp()
+            make negated := append_instruction(compiler_instruction("sub", destination, [zero, child[1]], "i64", span))
+            when negated[0] != "OK" { yield negated }
+            yield ["OK", destination]
+        }
+
+        when kind == "binary" {
+            make left := lower_expression(node[6][0])
+            when left[0] != "OK" { yield left }
+            make right := lower_expression(node[6][1])
+            when right[0] != "OK" { yield right }
+
+            when node[5] == "==" or node[5] == "!=" or node[5] == "<" or node[5] == "<=" or node[5] == ">" or node[5] == ">=" {
+                make destination := fresh_temp()
+                make compared := append_instruction(compiler_instruction("compare", destination, [left[1], right[1], node[5]], "bool", span))
+                when compared[0] != "OK" { yield compared }
+                yield ["OK", destination]
+            }
+
+            vary opcode := ""
+            when node[5] == "+" { change opcode := "add" }
+            when node[5] == "-" { change opcode := "sub" }
+            when node[5] == "*" { change opcode := "mul" }
+            when node[5] == "//" { change opcode := "div" }
+            when node[5] == "%" { change opcode := "mod" }
+            when opcode == "" {
+                yield ["ERR", "RPR-E4103", "typed operator has no CFG lowering", 1, 1, node[5]]
+            }
+            make destination := fresh_temp()
+            make emitted := append_instruction(compiler_instruction(opcode, destination, [left[1], right[1]], result_type, span))
+            when emitted[0] != "OK" { yield emitted }
+            yield ["OK", destination]
+        }
+
+        yield ["ERR", "RPR-E4104", "typed expression has no CFG lowering", 1, 1, kind]
+    }
+
+    craft lower_statement(node) {
+        make kind := node[0]
+        make span := node[4]
+
+        when kind == "declare" {
+            make value := lower_expression(node[6][0])
+            when value[0] != "OK" { yield value }
+            make slot := fresh_slot()
+            make allocated := append_instruction(compiler_instruction("alloc", slot, [], "slot:i64", span))
+            when allocated[0] != "OK" { yield allocated }
+            change bindings := compiler_temp_bind(bindings, node[2], slot)
+            make stored := append_instruction(compiler_instruction("store", slot, [value[1]], "unit", span))
+            when stored[0] != "OK" { yield stored }
+            yield ["OK", true]
+        }
+
+        when kind == "change" {
+            make found := compiler_temp_find(bindings, node[2])
+            when found[0] != "OK" {
+                yield ["ERR", "RPR-E4102", "mutable binding reached CFG lowering before allocation", 1, 1, node[5]]
+            }
+            make value := lower_expression(node[6][0])
+            when value[0] != "OK" { yield value }
+            make stored := append_instruction(compiler_instruction("store", found[1], [value[1]], "unit", span))
+            when stored[0] != "OK" { yield stored }
+            yield ["OK", true]
+        }
+
+        when kind == "emit" {
+            make value := lower_expression(node[6][0])
+            when value[0] != "OK" { yield value }
+            make destination := fresh_temp()
+            make emitted := append_instruction(compiler_instruction("emit", destination, [value[1]], "unit", span))
+            when emitted[0] != "OK" { yield emitted }
+            yield ["OK", true]
+        }
+
+        when kind == "expression" {
+            make ignored := lower_expression(node[6][0])
+            when ignored[0] != "OK" { yield ignored }
+            yield ["OK", true]
+        }
+
+        when kind == "when" {
+            make condition := lower_expression(node[6][0])
+            when condition[0] != "OK" { yield condition }
+
+            make yes_block_id := fresh_block()
+            make has_else := size(node[6]) > 2
+            vary no_block_id := -1
+            when has_else { change no_block_id := fresh_block() }
+            make join_block_id := fresh_block()
+            when not has_else { change no_block_id := join_block_id }
+
+            make branched := terminate_block(compiler_instruction("branch", nothing, [condition[1], yes_block_id, no_block_id], "unit", span))
+            when branched[0] != "OK" { yield branched }
+
+            make selected_yes := select_block(yes_block_id)
+            vary branch_index := 0
+            loop while branch_index < size(node[6][1][6]) and not current_terminated {
+                make yes_lowered := lower_statement(node[6][1][6][branch_index])
+                when yes_lowered[0] != "OK" { yield yes_lowered }
+                change branch_index := branch_index + 1
+            }
+            when not current_terminated {
+                make yes_jump := terminate_block(compiler_instruction("jump", nothing, [join_block_id], "unit", span))
+                when yes_jump[0] != "OK" { yield yes_jump }
+            }
+
+            when has_else {
+                make selected_no := select_block(no_block_id)
+                change branch_index := 0
+                loop while branch_index < size(node[6][2][6]) and not current_terminated {
+                    make no_lowered := lower_statement(node[6][2][6][branch_index])
+                    when no_lowered[0] != "OK" { yield no_lowered }
+                    change branch_index := branch_index + 1
+                }
+                when not current_terminated {
+                    make no_jump := terminate_block(compiler_instruction("jump", nothing, [join_block_id], "unit", span))
+                    when no_jump[0] != "OK" { yield no_jump }
+                }
+            }
+
+            make selected_join := select_block(join_block_id)
+            yield ["OK", true]
+        }
+
+        when kind == "while" {
+            make condition_block_id := fresh_block()
+            make body_block_id := fresh_block()
+            make exit_block_id := fresh_block()
+            make enter_loop := terminate_block(compiler_instruction("jump", nothing, [condition_block_id], "unit", span))
+            when enter_loop[0] != "OK" { yield enter_loop }
+
+            make selected_condition := select_block(condition_block_id)
+            make condition := lower_expression(node[6][0])
+            when condition[0] != "OK" { yield condition }
+            make loop_branch := terminate_block(compiler_instruction("branch", nothing, [condition[1], body_block_id, exit_block_id], "unit", span))
+            when loop_branch[0] != "OK" { yield loop_branch }
+
+            make selected_body := select_block(body_block_id)
+            vary body_index := 0
+            loop while body_index < size(node[6][1][6]) and not current_terminated {
+                make body_lowered := lower_statement(node[6][1][6][body_index])
+                when body_lowered[0] != "OK" { yield body_lowered }
+                change body_index := body_index + 1
+            }
+            when not current_terminated {
+                make repeat := terminate_block(compiler_instruction("jump", nothing, [condition_block_id], "unit", span))
+                when repeat[0] != "OK" { yield repeat }
+            }
+
+            make selected_exit := select_block(exit_block_id)
+            yield ["OK", true]
+        }
+
+        yield ["ERR", "RPR-E4104", "typed statement has no CFG lowering", 1, 1, kind]
+    }
+
+    vary top_index := 0
+    loop while top_index < size(root[6]) and not current_terminated {
+        make lowered := lower_statement(root[6][top_index])
+        when lowered[0] != "OK" { yield lowered }
+        change top_index := top_index + 1
+    }
+
+    when not current_terminated {
+        make final_return := terminate_block(compiler_instruction("return", nothing, [], "unit", [source_length, source_length]))
+        when final_return[0] != "OK" { yield final_return }
+    }
+
+    make module := ["reaper.ir.v1", "main", 0, blocks]
+    make valid := ir["ir_module_validate"](module, source_length)
+    when valid[0] != "OK" {
+        yield ["ERR", "RPR-E4105", "CFG lowering failed IR verification", 1, 1, valid]
+    }
+    yield ["OK", module]
+}
+
+craft compiler_lower_module(typed_module) {
+    when compiler_typed_module_has_cfg(typed_module) {
+        yield compiler_lower_cfg_module(typed_module)
+    }
+    yield compiler_lower_linear_module(typed_module)
+}
+
+
 craft compiler_optimize_ir(module, source_length) {
     make valid := ir["ir_module_validate"](module, source_length)
     when valid[0] != "OK" {
         yield ["ERR", "RPR-E4201", "optimizer input failed IR verification", 1, 1, valid]
+    }
+
+    when size(module[3]) != 1 {
+        vary total_instructions := 0
+        each block in module[3] {
+            change total_instructions := total_instructions + size(block[1])
+        }
+        # Preserve verified multi-block topology until branch-sensitive dataflow,
+        # dominance and effect analysis are implemented.
+        yield ["OK", module, [total_instructions, total_instructions, 0, 0]]
     }
 
     make instructions := module[3][0][1]
