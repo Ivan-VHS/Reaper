@@ -107,7 +107,11 @@ class ReaperStudio(tk.Tk):
             (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
             "Segoe UI Semibold",
         )
-        style.configure("PaneTitle.TLabel", font=(heading_font, 24))
+        palette = getattr(self, "_dak_palette", {})
+        style.configure(
+            "PaneTitle.TLabel", font=(heading_font, 24),
+            foreground=palette.get("persona_accent", palette.get("heading", "#A78BFA")),
+        )
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
