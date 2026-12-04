@@ -53,3 +53,12 @@ def test_ghost_cable_palettes_are_selectable_and_pass_contrast():
     assert light["bg"] == "#E9EEF1"
     assert palette_contrast_issues(dark) == []
     assert palette_contrast_issues(light) == []
+
+
+def test_ghost_cable_contrast_profile_is_selectable_and_passes_contrast():
+    contrast = palette_for("ghost-cable-contrast")
+    assert contrast["mode"] == "ghost-cable-contrast"
+    assert contrast["bg"] == "#000000"
+    assert contrast["blue"] == "#75D2FF"
+    assert contrast["on_blue"] == "#000000"
+    assert palette_contrast_issues(contrast) == []

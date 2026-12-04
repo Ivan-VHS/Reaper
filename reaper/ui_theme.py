@@ -89,6 +89,14 @@ PALETTES.update({
         "border": "#BAC8D0", "focus": "#165E89", "selection": "#C7DFED",
         "selection_fg": "#142C3A", "disabled": "#6B7C86",
     },
+    "ghost-cable-contrast": {
+        "bg": "#000000", "surface": "#000000", "elevated": "#101010",
+        "fg": "#FFFFFF", "secondary": "#F1F1F1", "muted": "#D4D4D4",
+        "heading": "#75D2FF", "blue": "#75D2FF", "blue_hover": "#B5E8FF", "on_blue": "#000000",
+        "red": "#FF8B8B", "red_hover": "#FFC0C0", "on_red": "#000000",
+        "border": "#FFFFFF", "focus": "#FFFFFF", "selection": "#004C7A",
+        "selection_fg": "#FFFFFF", "disabled": "#B0B0B0",
+    },
 })
 
 def contrast_ratio(foreground: str, background: str) -> float:
@@ -112,7 +120,7 @@ def contrast_ratio(foreground: str, background: str) -> float:
 def _install_semantic_status_tokens() -> None:
     """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
     for theme_name, palette in PALETTES.items():
-        dark = theme_name in {"dark", "night", "mora", "ghost-cable-dark"}
+        dark = theme_name in {"dark", "night", "mora", "ghost-cable-dark", "ghost-cable-contrast"}
         palette.update({
             "success": "#2EAD68" if dark else "#187A45",
             "warning": "#FFD700" if dark else "#8A5A00",
@@ -126,6 +134,21 @@ def _install_semantic_status_tokens() -> None:
                 "brand": "#FFD700", "brand_hover": "#FFE36E",
                 "on_brand": "#070707", "brand_secondary": "#79B8FF",
                 "on_brand_secondary": "#070707",
+            })
+            continue
+
+        if theme_name.startswith("ghost-cable-"):
+            palette.update({
+                "brand": palette["blue"],
+                "brand_hover": palette["blue_hover"],
+                "on_brand": palette["on_blue"],
+                "brand_secondary": palette["focus"],
+                "on_brand_secondary": (
+                    "#071A2D"
+                    if contrast_ratio("#071A2D", palette["focus"])
+                    >= contrast_ratio("#FFFFFF", palette["focus"])
+                    else "#FFFFFF"
+                ),
             })
             continue
 
@@ -378,7 +401,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    order = ("mora", "dawn", "sunset", "night", "ghost-cable-dark", "ghost-cable-light")
+    order = ("mora", "dawn", "sunset", "night", "ghost-cable-dark", "ghost-cable-light", "ghost-cable-contrast")
     if current in {"light", "dark"}:
         current = "night" if current == "dark" else "dawn"
     next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]

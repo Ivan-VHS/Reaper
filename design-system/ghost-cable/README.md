@@ -26,6 +26,8 @@ Use the archetypes as accent modes, not five simultaneous competing brands. The 
 
 The source of truth is **tokens.v1.json**. **tokens.css** publishes context-aware CSS variables for dark, light and high-contrast themes.
 
+Reaper Studio exposes three native theme choices: `ghost-cable-dark`, `ghost-cable-light` and `ghost-cable-contrast`. These are opt-in profiles alongside the existing Mora Revival and atmospheric palettes; the original defaults are preserved.
+
 - **Harper / Ghost blue** is the primary navigation, active-selection and focus family.
 - **Cable olive** is secondary and suits selected secondary actions, environmental status or field-related metadata.
 - **Cable amber** marks measured values, attention, hardware and warm accent actions.
