@@ -47,7 +47,7 @@ class ResourceRuntimeContractTests(unittest.TestCase):
 
     def test_old_ir_v1_schema_is_kept_separate(self) -> None:
         old_schema = json.loads((ROOT / "language" / "reaper_ir.v1.schema.json").read_text(encoding="utf-8"))
-        self.assertEqual(old_schema.get("title"), "Reaper IR v1")
+        self.assertEqual(old_schema.get("title"), "Reaper basic-block IR v1")
         self.assertEqual(self.ir_schema["properties"]["schema"]["const"], "reaper.resource-ir.v2")
 
 
