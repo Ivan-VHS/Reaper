@@ -1,4 +1,8 @@
+import json
+from pathlib import Path
+
 from reaper.ui_theme import (
+    _load_persona, _load_theme, _save_persona, _save_theme,
     PALETTES, apply_native_backdrop, native_backdrop_policy,
     palette_contrast_issues, palette_for, persona_palette_for, syntax_palette_for,
 )
@@ -53,3 +57,21 @@ def test_mora_syntax_palette_exposes_all_semantic_roles():
     required = {"declaration", "control", "import", "reserved", "type", "function", "builtin", "string", "escape", "number", "constant", "operator", "pipeline", "punctuation", "comment", "identifier", "property", "parameter", "invalid"}
     for mode in ("dark", "light", "high_contrast"):
         assert required.issubset(syntax_palette_for(mode))
+
+
+def test_mora_persona_selection_persists_without_overwriting_theme(tmp_path, monkeypatch):
+    settings = tmp_path / "ui-settings.json"
+    monkeypatch.setattr("reaper.ui_theme._settings_path", lambda _app_key: settings)
+    monkeypatch.setenv("MORA_UI_ACCENT", "")
+
+    _save_persona("reaper-studio", "shanks")
+    _save_theme("reaper-studio", "light")
+    assert _load_persona("reaper-studio") == "shanks"
+    assert _load_theme("reaper-studio") == "light"
+    payload = json.loads(settings.read_text(encoding="utf-8"))
+    assert payload["persona"] == "shanks"
+    assert payload["theme"] == "light"
+
+    _save_theme("reaper-studio", "dark")
+    assert _load_theme("reaper-studio") == "mora"
+    assert _load_persona("reaper-studio") == "shanks"
