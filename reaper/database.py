@@ -512,18 +512,16 @@ class Connection:
                 details["rollback_error"] = rollback.error.as_dict() if rollback.error else {}
             return _failure(DbError(DbErrorKind.TRANSACTION, 0, "transaction callback failed; changes were rolled back", details_to_sql(details)))
         if isinstance(value, ResultValue) and not value.succeeded:
-            rollback = transaction._rollback()
+            rollback = transaction._rollback(allow_managed=True)
             if rollback.succeeded:
                 return value
-            original = value.error.as_dict() if value.error else {}
             return _failure(DbError(
                 DbErrorKind.TRANSACTION, 0,
-                "transaction callback failed and ROLLBACK also failed",
-                None,
+                "transaction callback returned Err and ROLLBACK also failed",
             ))
-        committed = transaction._commit()
+        committed = transaction._commit(allow_managed=True)
         if not committed.succeeded:
-            rollback = transaction._rollback()
+            rollback = transaction._rollback(allow_managed=True)
             if not rollback.succeeded:
                 return _failure(DbError(
                     DbErrorKind.TRANSACTION,
@@ -541,7 +539,7 @@ class Connection:
             first_error: DbError | None = None
             active = self._active_transaction
             if active is not None and not active.finished:
-                rolled_back = active._rollback()
+                rolled_back = active._rollback(allow_managed=True)
                 if not rolled_back.succeeded and rolled_back.error is not None:
                     first_error = DbError(DbErrorKind.TRANSACTION, 0, "failed to roll back active transaction during connection close")
 
@@ -868,11 +866,11 @@ class Transaction:
         finally:
             statement.close()
 
-    def _commit(self) -> ResultValue:
+    def _commit(self, *, allow_managed: bool = False) -> ResultValue:
         try:
             with self.connection._lock:
                 self._ensure_active()
-                if self.managed:
+                if self.managed and not allow_managed:
                     raise _DbFailure(DbError(DbErrorKind.TRANSACTION, 0, "callback-managed transactions commit automatically"))
                 self.connection._execute_control("COMMIT")
                 self.finished = True
@@ -882,11 +880,11 @@ class Transaction:
         except _DbFailure as failure:
             return _failure(failure.error)
 
-    def _rollback(self) -> ResultValue:
+    def _rollback(self, *, allow_managed: bool = False) -> ResultValue:
         try:
             with self.connection._lock:
                 self._ensure_active()
-                if self.managed:
+                if self.managed and not allow_managed:
                     raise _DbFailure(DbError(DbErrorKind.TRANSACTION, 0, "callback-managed transactions roll back automatically"))
                 self.connection._execute_control("ROLLBACK")
                 self.finished = True
@@ -952,9 +950,10 @@ def open_database(
         extended_code = int(api.extended_result_codes(raw, 1))
         timeout_code = int(api.busy_timeout(raw, timeout))
         if extended_code != SQLITE_OK or timeout_code != SQLITE_OK:
-            connection.close()
             failed_code = extended_code if extended_code != SQLITE_OK else timeout_code
-            raise _DbFailure(connection._error(DbErrorKind.CONNECTION, failed_code))
+            failed_error = connection._error(DbErrorKind.CONNECTION, failed_code)
+            connection.close()
+            raise _DbFailure(failed_error)
         return ok(connection)
     except _DbFailure as failure:
         return _failure(failure.error)
