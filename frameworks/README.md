@@ -1,6 +1,9 @@
-# Reaper Framework Family
+# Reaper Framework Implementation Modules
 
-Ten independent Reaper-source frameworks with a single family entry point and an application-facing standard-library facade.
+**Public framework policy:** the only public top-level Jora framework families are Kapsul, ESTROMO, PZERO, Odin-Odin, HWGX and Zozo. This directory documents a retained set of lower-level Reaper implementation modules that are grouped beneath those six families; the names below are not additional selectable public frameworks.
+
+The legacy Reaper-source modules remain in place for source compatibility and incremental migration. They continue to provide specialized contracts and helper operations, but public application discovery is governed by `frameworks/jora_final_six.rpr` and `frameworks/jora-final-six.v1.json`.
+
 
 | Framework | Responsibility | Main capabilities |
 |---|---|---|
@@ -42,3 +45,16 @@ Package provenance metadata is not signature verification. Target/ABI validation
 ## Banka domain frameworks
 
 Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
+
+## Final-family ownership mapping
+
+| Final family | Retained implementation modules |
+|---|---|
+| Kapsul | Sealise, Blebby, Centen, Kaso |
+| ESTROMO | Shinnn, Porteo |
+| PZERO | SWO |
+| Odin-Odin | Neural/model provider contracts introduced through Jora and the neural systems subsystem |
+| HWGX | Portable Bortable |
+| Zozo | Lokaliza, ScoHOPE |
+
+The existing ten-module facade remains a legacy compatibility surface. New application manifests must name only the six canonical IDs, and all new framework dependencies must resolve through the six-family catalogue.
