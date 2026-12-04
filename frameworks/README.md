@@ -45,7 +45,7 @@ Package provenance metadata is not signature verification. Target/ABI validation
 
 ## Banka domain frameworks
 
-Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
+Fifteen Reaper-native Banka domain profiles remain available as internal subprofiles under [frameworks/banka](banka/README.md). Their legacy IDs are preserved for migration and every profile is assigned to one of the six final families by `framework_registry_legacy_ownership()`; they are not fifteen additional public frameworks.
 
 ## Final-family ownership mapping
 
@@ -61,3 +61,22 @@ Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks 
 The existing ten-module facade remains a legacy compatibility surface. New application manifests must name only the six canonical IDs, and all new framework dependencies must resolve through the six-family catalogue.
 
 The machine-readable framework manifest is version 2. Its `public_frameworks` list is the sole canonical public family list. The previous ten source trees are preserved for compatibility and implementation reuse; they are explicitly classified as internal modules and are no longer returned by the public family facade.
+
+## Complete implementation ownership
+
+The 60-entry `frameworks/portfolio.v1.json` is an implementation-module portfolio, not a public framework list. Every portfolio item now carries an `owner_framework_id`. This preserves the original language/runtime, DOM, framework and C17 operation-module identities while putting them under the six stable family IDs.
+
+| Final family | Internal modules and ownership examples |
+|---|---|
+| **Kapsul** | Sealise, Blebby, Centen, Kaso; GalHero, Stacked Options, PerenosiMOST, MOST, Lejjy, Cellene; Uu, poooVERTY, Establish; CodexNo, Allocate Purpose, Collillioi, ALLLLL, Kloz, CO; Reaper language front-end, packaging, module/build and bootstrap subsystems |
+| **ESTROMO** | Shinnn, Porteo; Call-and-Back, Shashio, Showel Fleppery CODE, LejjyFish; JLOM, JennyFlash, Jenny Flashing Boy; Aspdoi, CheeNow, Hub2, RippleCripple; workflow, VM lifecycle, state/event and scheduling subsystems |
+| **PZERO** | SWO; Jellymeat, Holmosaptimu, Sentan, Somo; Correpse, Zabor, SupremeBoy, CrippleBO, Secator, PollATIA; Nonconcrete; governance, policy, provenance, validation and release-evidence profiles |
+| **Odin-Odin** | `stdlib/neural_systems.rpr`, `stdlib/neural_contract.rpr`, Content Foundry neural modality routing, Kontexa provider integration and Banka NeuroC |
+| **HWGX** | Portable Bortable, Oplos; Joint Baby, ASJIOP; hardware/ABI, native compiler backend and embedded-runtime subsystems; Krios-ASM, Volt-C and Structura |
+| **Zozo** | Lokaliza, ScoHOPE; Blau, Vorke, Kolir; Vjinz, HumbleBumble; Civis, CivicText, NutriScript, ReWrite and Lingua; Studio, interface, accessibility and diagnostics surfaces |
+
+The 39-record legacy foundation/governance/Banka source catalogue is also explicitly mapped: foundations are assigned to Kapsul/HWGX, governance records to PZERO/ESTROMO/Zozo/Kapsul by role, and Banka profiles to the owning hardware, orchestration, privacy, neural, language or application-experience family. The mapping is executable registry metadata, not an informal documentation-only convention.
+
+RForge's former 20 experimental profiles are retained in `frameworks/rforge/legacy_all.v1.rpr` with a 20-entry ownership table. The current `frameworks/rforge/all.rpr` imports the final six-family catalog and exposes only six IDs. The 20 former C17 namespace names similarly resolve to their owner through compatibility aliases, while the C17 registry enumerates only six canonical descriptors.
+
+Across all surfaces, old modules remain reusable implementation units; no legacy module/profile increases the public framework count.
