@@ -4,6 +4,7 @@ from __future__ import annotations
 import json, os, platform, secrets, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from runtime_v1 import read_json_request, send_json, error_payload, validate_loopback
 
 PRODUCT = "Reaper Mobile Language Service"
 VERSION = "0.1.0"
@@ -25,10 +26,8 @@ def execute(req):
 class Handler(BaseHTTPRequestHandler):
     server_version = PRODUCT.replace(" ", "-") + "/" + VERSION
     def reply(self, code, data):
-        raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
-        self.send_response(code); self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(raw))); self.send_header("Cache-Control", "no-store")
-        self.end_headers(); self.wfile.write(raw)
+        return send_json(self, code, data)
+
     def do_GET(self):
         if self.path == "/health":
             return self.reply(200, {"ok": True, "product": PRODUCT, "version": VERSION})
@@ -38,17 +37,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/v1/execute": return self.reply(404, {"error":"not_found"})
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length < 2 or length > MAX_BODY: return self.reply(413, {"error":"body_size_invalid"})
-            req = json.loads(self.rfile.read(length))
-            if not isinstance(req, dict) or not isinstance(req.get("operation"), str):
-                return self.reply(400, {"error":"expected_json_object_with_operation"})
+            req = read_json_request(self, MAX_BODY)
             result = execute(req)
             return self.reply(200, {"ok":True,"request_id":secrets.token_hex(8),"result":result})
-        except (ValueError, TypeError, KeyError) as e:
-            return self.reply(400, {"error":"invalid_request","detail":str(e)[:240]})
-        except Exception:
-            return self.reply(500, {"error":"backend_failure"})
+        except Exception as e:
+            status, payload = error_payload(e)
+            return self.reply(status, payload)
+
     def log_message(self, fmt, *args): pass
 
 def main():
