@@ -9,6 +9,10 @@
 #error "REAPER_TYPED_IR_U32_BACKEND_FIXTURE_PATH must point to the generated C17 fixture"
 #endif
 
+/* Include the generated fixture in this test translation unit so its private
+ * checked helpers can be exercised at arithmetic boundaries as well. */
+#include REAPER_TYPED_IR_U32_BACKEND_FIXTURE_PATH
+
 int reaper_generated_typed_ir_entry(int64_t *result);
 
 static const unsigned char source_text[] = "u32: (120 + 24 - 24) * 24 / 48";
@@ -115,6 +119,19 @@ static void test_manifest_verification_and_c17_output(void) {
     assert(reaper_generated_typed_ir_entry(NULL) == 0);
 }
 
+static void test_checked_u32_fault_paths(void) {
+    uint32_t result = 0u;
+
+    assert(reaper_tir_add_u32(UINT32_MAX, 0u, &result));
+    assert(result == UINT32_MAX);
+    assert(!reaper_tir_add_u32(UINT32_MAX, 1u, &result));
+    assert(!reaper_tir_sub_u32(0u, 1u, &result));
+    assert(!reaper_tir_mul_u32(UINT32_MAX, 2u, &result));
+    assert(reaper_tir_mul_u32(UINT32_MAX, 1u, &result));
+    assert(result == UINT32_MAX);
+    assert(!reaper_tir_div_u32(1u, 0u, &result));
+}
+
 static void test_u32_constant_range_is_verified(void) {
     ReaperTypedIrValue malformed_values[7];
     ReaperTypedIrModule malformed = module;
@@ -164,6 +181,7 @@ static void test_output_capacity_is_bounded(void) {
 
 int main(void) {
     test_manifest_verification_and_c17_output();
+    test_checked_u32_fault_paths();
     test_u32_constant_range_is_verified();
     test_unsupported_signature_fails_closed();
     test_output_capacity_is_bounded();
