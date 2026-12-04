@@ -96,3 +96,91 @@ class StoreTests(unittest.TestCase):
         first = self.store.notifications(0)
         self.assertEqual(len(first), 1)
         self.assertEqual(self.store.notifications(0)[0]["id"], first[0]["id"])
+        future = (utc_now() + timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+        snoozed = self.store.transition(item["id"], "snooze", {"until": future})
+        self.assertEqual(snoozed["due_at"], future)
+        self.assertEqual(snoozed["snooze_until"], future)
+        self.assertEqual(self.store.notifications(first[0]["id"]), [])
+
+    def test_monthly_recurrence_clamps_end_of_month(self):
+        self.assertEqual(advance_recurrence("2026-01-31T09:30:00Z", "monthly"), "2026-02-28T09:30:00Z")
+        self.assertEqual(advance_recurrence("2026-03-31T09:30:00Z", "monthly"), "2026-04-30T09:30:00Z")
+
+    def test_summary_counts_states(self):
+        self.create()
+        self.create(title="Waiting", state="waiting")
+        self.create(title="Archived")
+        self.store.transition(self.store.list("all")[0]["id"], "archive")
+        summary = self.store.summary()
+        self.assertGreaterEqual(summary["active"], 1)
+        self.assertGreaterEqual(summary["waiting"], 1)
+
+
+class BindPolicyTests(unittest.TestCase):
+    def test_remote_bind_requires_bearer_token_and_tls(self):
+        with self.assertRaises(ValueError):
+            validate_bind_policy("0.0.0.0", None, None, None)
+        with self.assertRaises(ValueError):
+            validate_bind_policy("0.0.0.0", "x" * 32, None, None)
+        with self.assertRaises(ValueError):
+            validate_bind_policy("0.0.0.0", "x" * 32, "cert.pem", None)
+        validate_bind_policy("0.0.0.0", "x" * 32, "cert.pem", "key.pem")
+
+    def test_loopback_can_run_without_tls(self):
+        validate_bind_policy("127.0.0.1", None, None, None)
+
+
+class HTTPTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.store = Store(Path(self.temp.name) / "api.sqlite3")
+        self.server = MementoHTTPServer(("127.0.0.1", 0), self.store, "unit-test-access-token")
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        self.temp.cleanup()
+
+    def request(self, path: str, *, method="GET", payload=None, token="unit-test-access-token"):
+        data = None if payload is None else json.dumps(payload).encode()
+        request = urllib.request.Request(self.base + path, data=data, method=method)
+        if token:
+            request.add_header("Authorization", "Bearer " + token)
+        if data is not None:
+            request.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(request, timeout=3) as response:
+            raw = response.read().decode()
+            content_type = response.headers.get("Content-Type", "")
+            body = json.loads(raw) if "json" in content_type else raw
+            return response.status, body
+
+    def test_shell_health_and_authenticated_api(self):
+        status, body = self.request("/")
+        self.assertEqual(status, 200)
+        self.assertIn("MEMENTO", body)
+        status, health = self.request("/api/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(health["release"], RELEASE_CODE)
+        self.assertEqual(health["build"], BUILD_CODE)
+        self.assertTrue(health["ok"])
+
+    def test_missing_access_token_is_rejected(self):
+        request = urllib.request.Request(self.base + "/api/health")
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 401)
+
+    def test_create_and_list_api(self):
+        _, created = self.request("/api/stickers", method="POST", payload={"title": "API note", "body": "Ready"})
+        self.assertEqual(created["title"], "API note")
+        _, listing = self.request("/api/stickers?view=all")
+        self.assertEqual(len(listing["items"]), 1)
+        self.assertEqual(listing["items"][0]["id"], created["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()
