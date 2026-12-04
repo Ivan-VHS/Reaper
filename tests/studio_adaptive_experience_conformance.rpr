@@ -46,6 +46,7 @@ assert(pinned[1][1] == 1 and pinned[1][3], "pinned controls must retain full pro
 # 06 Semantic gravity uses repeatable tag affinity.
 make affinity := studio_semantic_gravity(["reaper", "release"], ["release", "studio", "reaper"])
 assert(affinity[0] == "OK" and affinity[1][0] == 2 and affinity[1][1] > 0, "semantic affinity was not computed")
+assert(studio_semantic_gravity(["reaper", "reaper"], ["reaper"])[0] == "ERR", "duplicate semantic tags must be rejected")
 
 # 07 Temporal layers preserve ordering and support non-destructive selection.
 make temporal_layers := [
@@ -160,6 +161,7 @@ make wal_pending_result := studio_wal_prepare(
     "state:before", "state:after", "SET", "state:before", "filesystem.write"
 )
 assert(wal_pending_result[0] == "OK", "valid WAL transaction could not be prepared")
+assert(studio_wal_prepare(1.5, 1, "session:01", "file:fractional", "SET", "state:a", "state:b", "SET", "state:a", "filesystem.write")[0] == "ERR", "fractional LSN accepted")
 make wal_pending := wal_pending_result[1]
 assert(not studio_wal_publishable(wal_pending), "uncommitted WAL entry became publishable")
 assert(studio_wal_ack_index_published(wal_pending)[0] == "ERR", "index publication occurred before durable WAL")
