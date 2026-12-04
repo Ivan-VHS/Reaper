@@ -78,11 +78,11 @@
           "patterns": [
             {
               "name": "constant.character.escape.reaper",
-              "match": "\\\\\\\\(?:[nrt\\\"\\\\\\\\])"
+              "match": "\\\\[nrt\"\\\\]"
             },
             {
               "name": "invalid.illegal.escape.reaper",
-              "match": "\\\\\\\\."
+              "match": "\\\\."
             }
           ]
         }
