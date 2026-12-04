@@ -7,6 +7,7 @@ from typing import Any, Callable
 
 from . import (
     api_gateway,
+    content_foundry,
     bf_vm,
     dag_runner,
     driver_manifest,
@@ -42,6 +43,7 @@ _HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "text_shield": text_shield.run,
     "physics_bench": physics_bench.run,
     "bf_vm": bf_vm.run,
+    "content_foundry": content_foundry.run,
 }
 _CATALOG = {item["id"]: item for item in _MANIFEST["applications"]}
 
