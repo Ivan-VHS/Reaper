@@ -1,5 +1,5 @@
 const CACHE_NAME = "memento-static-v2";
-const APP_SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./policy.js", "./manifest.webmanifest", "./assets/memento-mark.svg"];
+const APP_SHELL = ["./", "./index.html", "./styles.css", "./styles-part-2.css", "./styles-part-3.css", "./styles-part-4.css", "./app.js", "./policy.js", "./manifest.webmanifest", "./assets/memento-mark.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
