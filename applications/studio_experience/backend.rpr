@@ -1,0 +1,249 @@
+# Reaper Studio Backend Contract v1.
+# Domain policy only: no filesystem, process, network, clock or window effects.
+import "../../studio/experience_shell.rpr" as shell
+import "../../frameworks/studio_experience.rpr" as experience
+
+export make STUDIO_BACKEND_SCHEMA := "reaper.studio-backend.v1"
+export make STUDIO_PROJECT_SCHEMA := "reaper.studio-project.v1"
+export make STUDIO_DOCUMENT_SCHEMA := "reaper.studio-document.v1"
+export make STUDIO_OPERATION_SCHEMA := "reaper.studio-operation.v1"
+export make STUDIO_RESULT_SCHEMA := "reaper.studio-result.v1"
+
+craft _studio_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(trim(value)) > 0 and size(value) <= maximum
+}
+
+craft _studio_revision_valid(value) {
+    yield kind(value) == "number" and value >= 0 and value <= 2147483647 and value % 1 == 0
+}
+
+craft _studio_sha256_valid(value) {
+    yield kind(value) == "text" and size(value) == 64
+}
+
+export craft studio_project_manifest_valid(manifest) {
+    when kind(manifest) != "map" or size(manifest) != 5 {
+        yield false
+    }
+    when not ("schema" in manifest) or manifest.schema != STUDIO_PROJECT_SCHEMA {
+        yield false
+    }
+    when not ("project_id" in manifest) or not _studio_text_valid(manifest.project_id, 64) {
+        yield false
+    }
+    when not ("name" in manifest) or not _studio_text_valid(manifest.name, 96) {
+        yield false
+    }
+    when not ("revision" in manifest) or not _studio_revision_valid(manifest.revision) or manifest.revision < 1 {
+        yield false
+    }
+    when not ("entrypoint" in manifest) or not _studio_text_valid(manifest.entrypoint, 512) {
+        yield false
+    }
+    yield true
+}
+
+export craft studio_document_snapshot_valid(snapshot) {
+    when kind(snapshot) != "map" or size(snapshot) != 8 {
+        yield false
+    }
+    when not ("schema" in snapshot) or snapshot.schema != STUDIO_DOCUMENT_SCHEMA {
+        yield false
+    }
+    when not ("document_id" in snapshot) or not _studio_text_valid(snapshot.document_id, 128) {
+        yield false
+    }
+    when not ("project_id" in snapshot) or not _studio_text_valid(snapshot.project_id, 64) {
+        yield false
+    }
+    when not ("path" in snapshot) or not _studio_text_valid(snapshot.path, 512) {
+        yield false
+    }
+    when not ("revision" in snapshot) or not _studio_revision_valid(snapshot.revision) or snapshot.revision < 1 {
+        yield false
+    }
+    when not ("sha256" in snapshot) or not _studio_sha256_valid(snapshot.sha256) {
+        yield false
+    }
+    when not ("byte_length" in snapshot) or kind(snapshot.byte_length) != "number" or snapshot.byte_length < 0 or snapshot.byte_length > 2097152 or snapshot.byte_length % 1 != 0 {
+        yield false
+    }
+    when not ("read_only" in snapshot) or kind(snapshot.read_only) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+export craft studio_operation_valid(request) {
+    when kind(request) != "map" or size(request) != 7 {
+        yield false
+    }
+    when not ("schema" in request) or request.schema != STUDIO_OPERATION_SCHEMA {
+        yield false
+    }
+    when not ("operation_id" in request) or not _studio_text_valid(request.operation_id, 96) {
+        yield false
+    }
+    when not ("page" in request) or not shell["page_valid"](request.page) {
+        yield false
+    }
+    when not ("action" in request) or not _studio_text_valid(request.action, 64) {
+        yield false
+    }
+    when not ("scope" in request) or request.scope != "studio_session" {
+        yield false
+    }
+    when not ("confirmed" in request) or kind(request.confirmed) != "boolean" {
+        yield false
+    }
+    when not ("expected_revision" in request) or not _studio_revision_valid(request.expected_revision) {
+        yield false
+    }
+    yield shell["action_valid"](request.page, request.action)
+}
+
+export craft studio_operation_decision(request, granted_capabilities) {
+    when not studio_operation_valid(request) {
+        yield "deny-invalid-operation"
+    }
+    when kind(granted_capabilities) != "list" or size(granted_capabilities) > 64 {
+        yield "deny-invalid-capability-set"
+    }
+    make required_capability := shell["page_capability"](request.page)
+    make capability_granted := contains(granted_capabilities, required_capability)
+    yield shell["command_decision"](
+        request.page,
+        request.action,
+        request.scope,
+        capability_granted,
+        request.confirmed
+    )
+}
+
+export craft studio_job_transition_valid(current_state, next_state) {
+    when kind(current_state) != "text" or kind(next_state) != "text" {
+        yield false
+    }
+    when current_state == "queued" {
+        yield next_state == "running" or next_state == "cancelled"
+    }
+    when current_state == "running" {
+        yield next_state == "completed" or next_state == "failed" or next_state == "cancelled"
+    }
+    yield false
+}
+
+export craft studio_worker_result_decision(current_revision, result_revision, result_valid) {
+    when not _studio_revision_valid(current_revision) or not _studio_revision_valid(result_revision) or kind(result_valid) != "boolean" {
+        yield "deny-invalid-result"
+    }
+    when result_valid != true {
+        yield "deny-failed-result"
+    }
+    when result_revision != current_revision {
+        yield "deny-stale-result"
+    }
+    yield "accept-current-result"
+}
+
+export craft studio_result_envelope_valid(result) {
+    when kind(result) != "map" or size(result) != 9 {
+        yield false
+    }
+    when not ("schema" in result) or result.schema != STUDIO_RESULT_SCHEMA {
+        yield false
+    }
+    when not ("operation_id" in result) or not _studio_text_valid(result.operation_id, 96) {
+        yield false
+    }
+    when not ("action" in result) or not _studio_text_valid(result.action, 64) {
+        yield false
+    }
+    when not ("state" in result) or (result.state != "completed" and result.state != "failed" and result.state != "cancelled") {
+        yield false
+    }
+    when not ("source_revision" in result) or not _studio_revision_valid(result.source_revision) {
+        yield false
+    }
+    when not ("result_revision" in result) or not _studio_revision_valid(result.result_revision) {
+        yield false
+    }
+    when not ("result_valid" in result) or kind(result.result_valid) != "boolean" {
+        yield false
+    }
+    when not ("source_ref" in result) or kind(result.source_ref) != "text" {
+        yield false
+    }
+    when not ("test_ref" in result) or kind(result.test_ref) != "text" {
+        yield false
+    }
+    when result.result_valid == true and result.state != "completed" {
+        yield false
+    }
+    when result.result_valid == true and (size(trim(result.source_ref)) == 0 or size(trim(result.test_ref)) == 0) {
+        yield false
+    }
+    yield true
+}
+
+export craft studio_session_valid(session) {
+    when kind(session) != "map" or size(session) != 6 {
+        yield false
+    }
+    when not ("schema" in session) or session.schema != STUDIO_BACKEND_SCHEMA {
+        yield false
+    }
+    when not ("session_id" in session) or not _studio_text_valid(session.session_id, 96) {
+        yield false
+    }
+    when not ("project_id" in session) or not _studio_text_valid(session.project_id, 64) {
+        yield false
+    }
+    when not ("revision" in session) or not _studio_revision_valid(session.revision) {
+        yield false
+    }
+    when not ("active_page" in session) or not shell["page_valid"](session.active_page) {
+        yield false
+    }
+    when not ("open_documents" in session) or kind(session.open_documents) != "list" or size(session.open_documents) > 512 {
+        yield false
+    }
+    each document_id in session.open_documents {
+        when not _studio_text_valid(document_id, 128) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft studio_capability_report() {
+    yield [
+        ["projects.list", "implemented", "Local project discovery under an explicitly selected workspace root"],
+        ["projects.create", "implemented", "Atomic project folder creation with a versioned manifest"],
+        ["documents.read", "implemented", "Bounded UTF-8 read of a project-relative source path"],
+        ["documents.save", "implemented", "Atomic write with optimistic SHA-256 conflict detection"],
+        ["language.check", "implemented", "Existing Reaper parser and conservative type checker"],
+        ["language.run", "disabled_by_default", "Restricted reference execution requires configuration and per-call confirmation"],
+        ["compiler.build", "not_bound", "No qualified Studio build service in this backend slice"],
+        ["debug.session", "not_bound", "Use the existing DAP subset; no new session host is claimed"],
+        ["tests.explorer", "not_bound", "No Studio test-discovery service is connected"],
+        ["desktop.windowing", "not_bound", "DABI64 host operation catalog exists; live host binding is pending"],
+        ["desktop.session", "not_bound", "No crash-safe native desktop session adapter is connected"]
+    ]
+}
+
+export craft studio_backend_contract_valid() {
+    when STUDIO_BACKEND_SCHEMA != "reaper.studio-backend.v1" or STUDIO_PROJECT_SCHEMA != "reaper.studio-project.v1" {
+        yield false
+    }
+    when size(studio_capability_report()) != 11 {
+        yield false
+    }
+    when studio_job_transition_valid("completed", "running") {
+        yield false
+    }
+    when studio_job_transition_valid("queued", "completed") {
+        yield false
+    }
+    yield true
+}
