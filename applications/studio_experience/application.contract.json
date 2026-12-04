@@ -20,7 +20,8 @@
     "local-only effect checks through the existing Reaper system module",
     "proposal, regression, rollback and human-review gates",
     "validated Reaper declarative component tree for the nine-region shell",
-    "versioned Studio project, document, operation, session, job-transition and evidence contracts"
+    "versioned Studio project, document, operation, session, job-transition and evidence contracts",
+    "Reaper domain validation for normalized project-relative paths"
   ],
   "pending": [
     "Native compiler/build, test discovery and unified debugger services",
@@ -30,7 +31,8 @@
     "native toolkit integration in each owning repository",
     "manual screen-reader, high-DPI and physical-display acceptance",
     "independent self-hosted compiler and runtime conformance",
-    "host-side protected branch and merge evidence"
+    "host-side protected branch and merge evidence",
+    "Reaper policy runtime packaging for installed builds"
   ],
   "safety": {
     "ambient_filesystem_access": false,
