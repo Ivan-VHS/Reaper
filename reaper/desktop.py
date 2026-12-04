@@ -33,7 +33,7 @@ from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences, fade_in_window
-from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, syntax_palette_for, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 18
@@ -107,7 +107,11 @@ class ReaperStudio(tk.Tk):
             (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
             "Segoe UI Semibold",
         )
-        style.configure("PaneTitle.TLabel", font=(heading_font, 24))
+        palette = getattr(self, "_dak_palette", {})
+        style.configure(
+            "PaneTitle.TLabel", font=(heading_font, 24),
+            foreground=palette.get("persona_accent", palette.get("heading", "#A78BFA")),
+        )
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
@@ -612,19 +616,21 @@ class ReaperStudio(tk.Tk):
             highlightthickness=1,
         )
 
-        syntax = (
-            {"keyword": "#C4B5FD", "string": "#5EEAD4",
-             "number": "#FCD34D", "comment": "#A7B4C7"}
-            if dark else
-            {"keyword": "#6D28D9", "string": "#0F766E",
-             "number": "#92400E", "comment": "#64748B"}
-        )
+        syntax = syntax_palette_for(theme_name)
         for token, color in syntax.items():
-            self.editor.tag_configure(token, foreground=color)
+            self.editor.tag_configure(f"syntax_{token}", foreground=color)
         self.editor.tag_configure(
-            "comment", foreground=syntax["comment"],
+            "syntax_comment", foreground=syntax["comment"],
             font=("Cascadia Code", 10, "italic")
         )
+        self.editor.tag_configure(
+            "syntax_reserved", foreground=syntax["reserved"],
+            font=("Cascadia Code", 10, "italic")
+        )
+        self.editor.tag_configure("syntax_declaration", font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("syntax_control", font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("syntax_escape", font=("Cascadia Code", 10, "bold"))
+        self.editor.tag_configure("syntax_invalid", underline=1)
         self.editor.tag_configure(
             "reference", background=selection, foreground=selection_fg
         )
@@ -1247,15 +1253,30 @@ class ReaperStudio(tk.Tk):
 
     def _highlight_source(self) -> None:
         self._highlight_job = None
-        for tag in ("keyword", "string", "number", "comment"):
+        role_tags = (
+            "declaration", "control", "import", "reserved", "type",
+            "function", "builtin", "string", "escape", "number", "constant",
+            "operator", "pipeline", "punctuation", "comment", "identifier",
+            "property", "parameter", "invalid",
+        )
+        for tag in (
+            "keyword", "string", "number", "comment", "operator",
+            "punctuation", "function", "type", "builtin", "constant",
+            "identifier", "parameter", "property", "pipeline", "escape",
+            "invalid",
+        ):
             self.editor.tag_remove(tag, "1.0", "end")
+        for role in role_tags:
+            self.editor.tag_remove(f"syntax_{role}", "1.0", "end")
         source = self._source()
-        for span in highlight_spans(source):
-            self.editor.tag_add(
-                span.kind,
-                f"1.0+{span.start}c",
-                f"1.0+{span.end}c",
-            )
+        filename = str(self.current_file) if self.current_file else "untitled.rpr"
+        for span in highlight_spans(source, filename=filename):
+            start = f"1.0+{span.start}c"
+            end = f"1.0+{span.end}c"
+            if span.role:
+                self.editor.tag_add(f"syntax_{span.role}", start, end)
+            else:
+                self.editor.tag_add(span.kind, start, end)
         self._redraw_line_numbers()
 
     def _redraw_line_numbers(self, _event: tk.Event | None = None) -> None:
