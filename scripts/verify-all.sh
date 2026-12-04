@@ -220,6 +220,29 @@ with zipfile.ZipFile(wheel) as archive:
         raise SystemExit(f"wheel is missing declared command entry points: {missing_entry_points}")
 print(f"Validated wheel modules, framework assets, security policy and entry points: {wheel}")
 PY
+
+  local install_dir="$WHEEL_DIR/isolated-install"
+  "$PYTHON" -m pip install --no-deps --no-compile --target "$install_dir" "${wheels[0]}"
+  PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" - <<'PY'
+from importlib.resources import files
+import importlib
+
+for package in (
+    "reaper",
+    "reaper.apps",
+    "reaper.kora",
+    "reaper.harvest_bundle",
+    "reaper.frameworks",
+    "reaper.security",
+    "kontexa",
+):
+    importlib.import_module(package)
+
+assert files("reaper.frameworks").joinpath("skeleton", "manifest.rpr").is_file()
+assert files("reaper.security").joinpath("beelzebul.v1.json").is_file()
+print("Installed-package import and resource smoke checks passed")
+PY
+  PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" -m reaper --help >/dev/null
 }
 
 say "Reaper verification starts: $STARTED_AT"
