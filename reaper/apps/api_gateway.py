@@ -5,7 +5,7 @@ import hashlib
 import json
 from typing import Any
 
-from .common import ApplicationInputError, require_array, require_object, require_text
+from .application_input import ApplicationInputError, require_array, require_object, require_text
 
 
 def _fingerprint(method: str, path: str, body: Any) -> str:
