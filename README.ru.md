@@ -64,6 +64,17 @@ make verify-all
 | Среда разработки Windows | [Studio / IDE](docs/REAPER_IDE.md) |
 | Архитектурные решения | [ADR](docs/adr/README.md) |
 
+## Reaper Generative Studios
+
+В репозитории добавлены пять Reaper-native движков генерации: [Glyphloom, Markforge, Surfacecraft, Diagramica и Kinetica](docs/GENERATIVE_STUDIOS_V1.md). Их исходники `.rpr` и контракты включены в пакет `reaper.generative`. Матрица покрытия связывает все 100 исходных идей с реальным статусом зрелости: запись в каталоге или метаданные не считаются полноценным редактором, рендерером или медиадвижком.
+
+Запуск общего workbench на reference runtime:
+
+```sh
+python -m reaper applications/generative/workbench.rpr
+python -m unittest tests.test_generative_studios -v
+```
+
 ## Инженерные границы
 
 - Семантика Reaper не определяется Python-, C17- или JavaScript-реализацией.
