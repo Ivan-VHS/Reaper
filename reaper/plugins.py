@@ -21,6 +21,9 @@ from .capabilities import (
 from .products import PRODUCTS, ProductError, run_product
 
 
+PLUGIN_API_VERSION = 1
+
+
 @dataclass(frozen=True)
 class PluginSpec:
     plugin_id: str
