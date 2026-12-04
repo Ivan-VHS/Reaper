@@ -1,3 +1,4 @@
+import "../../stdlib/saas_common.rpr" as saas
 # Judo — permission posture and security-risk interpretation.
 export craft risk_band(score) {
     when score < 0 { yield "INVALID" } otherwise {
@@ -29,4 +30,10 @@ export craft permission_decision(is_declared, is_requested, user_approved, high_
             } otherwise { yield "USER_APPROVAL_REQUIRED" }
         } otherwise { yield "NO_PERMISSION_CHANGE" }
     } otherwise { yield "DENY_UNDECLARED_CAPABILITY" }
+}
+
+# SaaS Common v1 bridge: fail-closed tenant and role authorization policy.
+export craft saas_permission_admission(actor_tenant, resource_tenant, roles, role_permissions, required_permission) {
+    make tenant_result := saas["require_tenant_access"](actor_tenant, resource_tenant, false)
+    yield result_is_ok(tenant_result) and saas["has_permission"](roles, role_permissions, required_permission)
 }
