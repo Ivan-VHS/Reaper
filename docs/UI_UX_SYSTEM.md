@@ -33,9 +33,9 @@ Reaper Studio is a programming workbench for the MOST/Reaper language. Its core 
 
 ## Shared visual contract
 
-The authoritative light/dark semantic values are defined in [ANATIDAE_DESKTOP_DESIGN_SYSTEM.md](ANATIDAE_DESKTOP_DESIGN_SYSTEM.md). This document does not define a competing palette. Editor, output, variables, call stack, menus, selection and focus use the same white-blue-red semantic roles while preserving code-specific typography and syntax readability.
+The shared [Ivan-VHS Technical Atlas Visual System](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) defines semantic colors, spacing, technical labels, opaque surfaces, callout geometry and accessibility rules. Reaper's adapter remains editor-first: source text is dominant, while diagnostics, output, variables and call stack remain secondary but immediately reachable. The legacy Mora atmospheric preset remains available as an optional compatibility choice; it is not the default visual grammar.
 
-The Anatidae vocabulary maps to a calm editor-first surface, directional command grouping and quiet state feedback. It does not add mascots, whimsical labels or decorative motion.
+The interface standard is presentation-only. It does not define the language, alter parser/compiler/runtime semantics or change execution permissions.
 
 ## Related repositories
 
