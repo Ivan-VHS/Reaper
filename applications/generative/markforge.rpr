@@ -1,0 +1,174 @@
+# Markforge — icon, pictogram, sign and emblem primitives.
+# Contract: reaper.visual.markforge.v1
+# All emitted SVG is generated from a closed geometry vocabulary.
+
+export craft markforge_color_valid(color) {
+    yield contains(["#000000", "#ffffff", "#202020", "#f5f5f5", "#3157d5", "#d54231", "#16865b"], color)
+}
+
+export craft markforge_shape_svg(shape, size, color) {
+    when kind(shape) != "text" or kind(size) != "number" or size % 1 != 0 or size < 8 or size > 1024 or not markforge_color_valid(color) {
+        yield ["ERR", "MARK-0001", "shape, size or color is invalid"]
+    }
+    make half := size // 2
+    make inset := size // 8
+    vary element := ""
+    when shape == "circle" {
+        change element := "<circle cx=\"" ++ text(half) ++ "\" cy=\"" ++ text(half) ++ "\" r=\"" ++ text(half - inset) ++ "\" fill=\"" ++ color ++ "\"/>"
+    } otherwise {
+        when shape == "square" {
+            change element := "<rect x=\"" ++ text(inset) ++ "\" y=\"" ++ text(inset) ++ "\" width=\"" ++ text(size - 2 * inset) ++ "\" height=\"" ++ text(size - 2 * inset) ++ "\" rx=\"" ++ text(inset) ++ "\" fill=\"" ++ color ++ "\"/>"
+        } otherwise {
+            when shape == "triangle" {
+                change element := "<polygon points=\"" ++ text(half) ++ "," ++ text(inset) ++ " " ++ text(size - inset) ++ "," ++ text(size - inset) ++ " " ++ text(inset) ++ "," ++ text(size - inset) ++ "\" fill=\"" ++ color ++ "\"/>"
+            } otherwise {
+                when shape == "diamond" {
+                    change element := "<polygon points=\"" ++ text(half) ++ "," ++ text(inset) ++ " " ++ text(size - inset) ++ "," ++ text(half) ++ " " ++ text(half) ++ "," ++ text(size - inset) ++ " " ++ text(inset) ++ "," ++ text(half) ++ "\" fill=\"" ++ color ++ "\"/>"
+                } otherwise {
+                    when shape == "cross" {
+                        make arm := size // 3
+                        change element := "<path d=\"M" ++ text(half - arm // 2) ++ " " ++ text(inset) ++ "h" ++ text(arm) ++ "v" ++ text(half - arm // 2) ++ "h" ++ text(half - arm // 2) ++ "v" ++ text(arm) ++ "h-" ++ text(half - arm // 2) ++ "v" ++ text(half - arm // 2) ++ "h-" ++ text(arm) ++ "v-" ++ text(half - arm // 2) ++ "H" ++ text(inset) ++ "v-" ++ text(arm) ++ "h" ++ text(half - arm // 2) ++ "z\" fill=\"" ++ color ++ "\"/>"
+                    } otherwise {
+                        yield ["ERR", "MARK-0002", "unsupported shape"]
+                    }
+                }
+            }
+        }
+    }
+    yield ["OK", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(size) ++ " " ++ text(size) ++ "\">" ++ element ++ "</svg>"]
+}
+
+export craft markforge_icon_set(shapes, size, color) {
+    when kind(shapes) != "list" or size(shapes) == 0 or size(shapes) > 64 {
+        yield ["ERR", "MARK-0003", "icon set must contain 1..64 shapes"]
+    }
+    vary result := []
+    each shape in shapes {
+        make icon := markforge_shape_svg(shape, size, color)
+        when icon[0] != "OK" { yield icon }
+        change result := push(result, [shape, icon[1]])
+    }
+    yield ["OK", result]
+}
+
+export craft markforge_identicon(seed, grid_size, cell_size, color) {
+    when kind(seed) != "number" or seed % 1 != 0 or seed < 0 or seed > 2147483646 or kind(grid_size) != "number" or grid_size % 1 != 0 or grid_size < 3 or grid_size > 15 or kind(cell_size) != "number" or cell_size % 1 != 0 or cell_size < 2 or cell_size > 64 or not markforge_color_valid(color) {
+        yield ["ERR", "MARK-0004", "identicon parameters are outside bounds"]
+    }
+    vary state := seed + 1
+    vary cells := []
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(grid_size * cell_size) ++ " " ++ text(grid_size * cell_size) ++ "\" shape-rendering=\"crispEdges\">"
+    vary y := 0
+    loop while y < grid_size {
+        vary x := 0
+        loop while x < (grid_size + 1) // 2 {
+            change state := state * 48271 % 2147483647
+            make active := state % 2
+            when active == 1 {
+                make mirror_x := grid_size - 1 - x
+                change cells := push(cells, [x, y])
+                change svg := svg ++ "<rect x=\"" ++ text(x * cell_size) ++ "\" y=\"" ++ text(y * cell_size) ++ "\" width=\"" ++ text(cell_size) ++ "\" height=\"" ++ text(cell_size) ++ "\" fill=\"" ++ color ++ "\"/>"
+                when mirror_x != x {
+                    change cells := push(cells, [mirror_x, y])
+                    change svg := svg ++ "<rect x=\"" ++ text(mirror_x * cell_size) ++ "\" y=\"" ++ text(y * cell_size) ++ "\" width=\"" ++ text(cell_size) ++ "\" height=\"" ++ text(cell_size) ++ "\" fill=\"" ++ color ++ "\"/>"
+                }
+            }
+            change x := x + 1
+        }
+        change y := y + 1
+    }
+    change svg := svg ++ "</svg>"
+    yield ["OK", ["reaper.markforge.identicon.v1", grid_size, cell_size, cells, svg]]
+}
+
+export craft markforge_road_sign(shape, code, scale, color) {
+    when kind(code) != "text" or size(code) < 1 or size(code) > 16 {
+        yield ["ERR", "MARK-0005", "sign code must contain 1..16 characters"]
+    }
+    make geometry := markforge_shape_svg(shape, scale, color)
+    when geometry[0] != "OK" { yield geometry }
+    yield ["OK", ["reaper.markforge.sign.v1", shape, code, scale, color, geometry[1]]]
+}
+
+export craft markforge_heraldic_shield(style, primary, secondary) {
+    when not contains(["heater", "round", "split"], style) or not markforge_color_valid(primary) or not markforge_color_valid(secondary) {
+        yield ["ERR", "MARK-0006", "shield style or palette is invalid"]
+    }
+    vary path := "M10 8 H90 V48 C90 72 63 91 50 96 C37 91 10 72 10 48 Z"
+    when style == "round" {
+        change path := "M10 8 H90 V45 C90 75 70 92 50 96 C30 92 10 75 10 45 Z"
+    }
+    when style == "split" {
+        change path := "M10 8 H90 V48 C90 72 63 91 50 96 C37 91 10 72 10 48 Z"
+    }
+    yield ["OK", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"" ++ path ++ "\" fill=\"" ++ primary ++ "\"/><path d=\"M50 8 H90 V48 C90 72 63 91 50 96 Z\" fill=\"" ++ secondary ++ "\"/></svg>"]
+}
+
+export craft markforge_stamp_record(shape, border_width, repeat_count, color) {
+    when not contains(["circle", "oval", "rectangle", "shield"], shape) or kind(border_width) != "number" or border_width % 1 != 0 or border_width < 1 or border_width > 16 or kind(repeat_count) != "number" or repeat_count % 1 != 0 or repeat_count < 1 or repeat_count > 12 or not markforge_color_valid(color) {
+        yield ["ERR", "MARK-0007", "stamp parameters are invalid"]
+    }
+    yield ["OK", ["reaper.markforge.stamp.v1", shape, border_width, repeat_count, color, "vector-outline"]]
+}
+
+export craft markforge_watermark_grid(columns, rows, spacing, opacity_percent) {
+    each value in [columns, rows, spacing, opacity_percent] {
+        when kind(value) != "number" or value % 1 != 0 {
+            yield ["ERR", "MARK-0008", "watermark grid values must be integers"]
+        }
+    }
+    when columns < 1 or columns > 64 or rows < 1 or rows > 64 or spacing < 2 or spacing > 256 or opacity_percent < 1 or opacity_percent > 100 {
+        yield ["ERR", "MARK-0009", "watermark grid exceeds bounds"]
+    }
+    yield ["OK", ["reaper.markforge.watermark.v1", columns, rows, spacing, opacity_percent, columns * rows]]
+}
+
+export craft markforge_badge(rank, level, color) {
+    when not contains(["bronze", "silver", "gold", "platinum", "diamond"], rank) or kind(level) != "number" or level % 1 != 0 or level < 1 or level > 100 or not markforge_color_valid(color) {
+        yield ["ERR", "MARK-0010", "badge rank, level or color is invalid"]
+    }
+    make emblem := markforge_shape_svg("diamond", 128, color)
+    when emblem[0] != "OK" { yield emblem }
+    yield ["OK", ["reaper.markforge.badge.v1", rank, level, emblem[1]]]
+}
+
+export craft markforge_avatar_initials(initial_codes, cell_size, color) {
+    when kind(initial_codes) != "list" or size(initial_codes) < 1 or size(initial_codes) > 4 or kind(cell_size) != "number" or cell_size % 1 != 0 or cell_size < 16 or cell_size > 256 or not markforge_color_valid(color) {
+        yield ["ERR", "MARK-0011", "avatar initials require 1..4 code points and a valid cell size"]
+    }
+    each code in initial_codes {
+        when kind(code) != "number" or code % 1 != 0 or code < 32 or code > 1114111 or (code >= 55296 and code <= 57343) {
+            yield ["ERR", "MARK-0012", "avatar code point is invalid"]
+        }
+    }
+    yield ["OK", ["reaper.markforge.avatar.v1", initial_codes, cell_size, color, "centered-monogram"]]
+}
+
+export craft markforge_schematic_symbol(kind_name, pins, size, color) {
+    when not contains(["resistor", "capacitor", "ground", "sensor", "switch", "connector"], kind_name) or kind(pins) != "number" or pins % 1 != 0 or pins < 0 or pins > 32 or kind(size) != "number" or size % 1 != 0 or size < 16 or size > 1024 or not markforge_color_valid(color) {
+        yield ["ERR", "MARK-0013", "schematic symbol parameters are invalid"]
+    }
+    yield ["OK", ["reaper.markforge.schematic.v1", kind_name, pins, size, color, "orthogonal-pin-grid"]]
+}
+
+export craft markforge_custom_cursor(shape, hotspot_x, hotspot_y, width, height) {
+    when not contains(["arrow", "hand", "crosshair", "text", "resize", "move"], shape) {
+        yield ["ERR", "MARK-0014", "cursor shape is unsupported"]
+    }
+    when kind(hotspot_x) != "number" or hotspot_x % 1 != 0 or kind(hotspot_y) != "number" or hotspot_y % 1 != 0 or kind(width) != "number" or width % 1 != 0 or kind(height) != "number" or height % 1 != 0 or width < 8 or height < 8 or width > 128 or height > 128 or hotspot_x < 0 or hotspot_y < 0 or hotspot_x >= width or hotspot_y >= height {
+        yield ["ERR", "MARK-0015", "cursor hotspot or dimensions are invalid"]
+    }
+    yield ["OK", ["reaper.markforge.cursor.v1", shape, hotspot_x, hotspot_y, width, height]]
+}
+
+export craft markforge_symbol_table(groups) {
+    when kind(groups) != "list" or size(groups) > 64 {
+        yield ["ERR", "MARK-0016", "symbol groups must contain at most 64 entries"]
+    }
+    each group in groups {
+        when kind(group) != "list" or size(group) != 2 or kind(group[0]) != "text" or kind(group[1]) != "list" or size(group[1]) > 128 {
+            yield ["ERR", "MARK-0017", "each symbol group must be [name, bounded symbol list]"]
+        }
+    }
+    yield ["OK", ["reaper.markforge.symbol-table.v1", groups]]
+}
