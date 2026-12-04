@@ -12,6 +12,7 @@ on:
       - "tests/test_application_forge.py"
       - "tests/test_apps.py"
       - "schemas/reaper.application-forge.v1.schema.json"
+      - "schemas/reaper.application-forge-evidence.v1.schema.json"
       - "examples/apps/application_forge.rpr"
       - "examples/apps/fixtures/application_forge.json"
       - "examples/apps/fixtures/application_forge_decompose.json"

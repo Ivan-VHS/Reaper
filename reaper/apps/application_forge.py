@@ -351,9 +351,38 @@ def _inventory(value: Any, requirement_ids: set[str]) -> dict[str, Any]:
     return {"head_commit": head_commit, "artifacts": clean_artifacts, "checks": clean_checks}
 
 
+def _validate_source_traceability(
+    project: dict[str, Any],
+    requirements: list[dict[str, Any]],
+) -> None:
+    linked = [item for item in requirements if item["source_tool_id"] is not None]
+    if not linked:
+        return
+    catalog = _load_source_catalog()
+    actual_digest = _digest(catalog)
+    if project.get("source_catalog_sha256") != actual_digest:
+        raise ApplicationInputError(
+            "source-linked requirements require the exact source_catalog_sha256 for the installed catalog"
+        )
+    tools = {item["id"]: item for item in catalog["tools"]}
+    for requirement in linked:
+        tool_id = requirement["source_tool_id"]
+        feature_id = requirement["source_feature_id"]
+        tool = tools.get(tool_id)
+        if tool is None:
+            raise ApplicationInputError(f"requirement {requirement['id']} references an unknown source tool profile: {tool_id}")
+        if tool["domain"] != project["domain"]:
+            raise ApplicationInputError(f"requirement {requirement['id']} source profile belongs to another domain")
+        if feature_id not in {feature["id"] for feature in tool["capabilities"]}:
+            raise ApplicationInputError(
+                f"requirement {requirement['id']} references an unknown capability in source profile {tool_id}"
+            )
+
+
 def _normalize_request(payload: dict[str, Any]) -> dict[str, Any]:
     project = _project_record(payload.get("project"))
     requirements = _requirements(payload.get("requirements"), project["domain"], project["targets"])
+    _validate_source_traceability(project, requirements)
     inventory = _inventory(payload.get("inventory", {}), {item["id"] for item in requirements})
     return {
         "schema": REQUEST_SCHEMA,
@@ -569,6 +598,12 @@ def _scaffold(request: dict[str, Any], analysis: dict[str, Any], plan: dict[str,
              "requirements": request["requirements"]}) + "\n")
     add_file("docs/requirements.md", "\n".join(requirements_doc).rstrip() + "\n")
     add_file("tests/acceptance-matrix.json", _canonical(acceptance_matrix) + "\n")
+    add_file(".reaper/application-forge-evidence.json", _canonical({
+        "schema": "reaper.application-forge.evidence.v1",
+        "version": 1,
+        "artifacts": [],
+        "checks": [],
+    }) + "\n")
     add_file(".reaper/application-plan.json", _canonical(plan) + "\n")
     recipe_artifacts: list[str] = []
     for req in request["requirements"]:
@@ -744,6 +779,7 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
         raise ApplicationInputError("task must be catalog, decompose, analyze, plan or scaffold")
     project = _project_record(data.get("project"))
     requirements = _requirements(data.get("requirements"), project["domain"], project["targets"])
+    _validate_source_traceability(project, requirements)
     inventory = _inventory(data.get("inventory", {}), {item["id"] for item in requirements})
     normalized = {"schema": REQUEST_SCHEMA, "project": project, "requirements": requirements, "inventory": inventory}
     analysis = _analyze(normalized)

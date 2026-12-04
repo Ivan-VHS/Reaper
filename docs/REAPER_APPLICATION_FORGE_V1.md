@@ -37,7 +37,7 @@ An inventory artifact is a caller-reported relative path, kind, requirement mapp
 
 ## Generation and repair behavior
 
-Scaffolding returns file contents and SHA-256 hashes in memory; it never writes files. The receiving host must validate paths under a user-selected workspace root, reject symlink/path traversal and reserved locations, show a review diff, and ask for explicit approval before any write.
+Scaffolding returns file contents and SHA-256 hashes in memory; it never writes files. Every new scaffold includes an initially empty `.reaper/application-forge-evidence.json` map defined by `schemas/reaper.application-forge-evidence.v1.schema.json`. As features are implemented, link each contract/source/test/docs artifact to its stable requirement ID. Add check records with exact commit SHA and every applicable target; DAK's local scanner recomputes the file digests but does not attest the claimed check outcomes. The receiving host must validate paths under a user-selected workspace root, reject symlink/path traversal and reserved locations, show a review diff, and ask for explicit approval before any write.
 
 The generator emits `.rpr` adapters only for task-level operations already implemented in Reaper Content Foundry: font CSS/coverage manifests, Markdown and CSV serialization, primitive SVG, procedural PNG, short PCM WAV signals, FFmpeg argument plans, read-only local-tool inventory and local neural invocation plans. These adapters do not replace FontForge, LibreOffice, Scribus, GIMP, Krita, Blender, CAD systems, a DAW, an NLE, local model inference, a password vault or an encrypted-volume implementation.
 
@@ -98,3 +98,10 @@ To derive requirements for every visual tool profile in the supplied encyclopedi
 Set `source_tool_ids` to a unique subset to focus the request. When omitted, every profile in the selected domain is expanded. Each capability becomes one requirement with a stable `tool-id.feature-id`, acceptance starter set, source provenance, and a ready-to-submit follow-on `analyze` request. The initial acceptance statements are scaffolding: each feature still needs product-specific fixtures, file-format conformance tests, interaction tests and a parity decision before implementation can be certified.
 
 The catalog is a functional target map, not a dependency recommendation list. Licensing, edition availability, supported file formats and platform compatibility require independent review; no upstream code, assets, installers, model weights or proprietary content are copied. The JetBrains row intentionally preserves the source document's grouped entry while requiring edition/licensing verification for each IDE.
+
+
+## DAK local workspace scanning
+
+The DAK host can scan a project without network access using `dakos reaper forge --input request.json --workspace-root ./project`. It reads the local Git HEAD and the workspace evidence map, rejects symlinks and unsafe paths, and recomputes SHA-256 for every listed artifact before replacing any caller-provided inventory. The scanner returns an empty inventory when the evidence map is absent rather than inferring completeness from filenames.
+
+The scanner can verify file existence, paths and hashes. Check records remain caller-reported metadata; signed runner identity, GitHub Actions attestation verification and revocation are separate trust services. A successful inventory analysis is never release certification by itself.
