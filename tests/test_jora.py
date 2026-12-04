@@ -36,6 +36,11 @@ class JoraCompositionTests(unittest.TestCase):
         self.assertLess(result["dependency_order"].index("media.model"),
                         result["dependency_order"].index("timeline.model"))
         self.assertIn("storage.local", result["dependency_order"])
+        self.assertEqual(
+            [item["slug"] for item in result["frameworks"]],
+            ["kapsul", "estromo", "pzero", "zozo"],
+        )
+        self.assertFalse(result["installable"])
 
     def test_composition_is_deterministic_and_order_sensitive(self):
         first = compose_application(self.request())
@@ -212,6 +217,13 @@ class JoraCompositionTests(unittest.TestCase):
             self.assertEqual(result["validation"]["status"], "passed")
             self.assertEqual(result["validation"]["files_checked"], 4)
             self.assertTrue((output / "jora.graphs.json").is_file())
+            self.assertTrue((output / "jora.frameworks.json").is_file())
+            framework_payload = json.loads((output / "jora.frameworks.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(framework_payload["available"]), 6)
+            self.assertEqual(
+                [item["slug"] for item in framework_payload["selected"]],
+                ["kapsul", "estromo", "pzero", "odin-odin", "hwgx", "zozo"],
+            )
             graph_payload = json.loads((output / "jora.graphs.json").read_text(encoding="utf-8"))
             self.assertEqual(graph_payload["schema"], "reaper.jora.graph-set.v1")
             self.assertEqual(len(graph_payload["variants"]), 3)
@@ -267,7 +279,7 @@ class JoraCompositionTests(unittest.TestCase):
 
     def test_catalog_is_closed_and_first_party(self):
         items = list_components()
-        self.assertEqual(len(items), 21)
+        self.assertEqual(len(items), 27)
         self.assertEqual(
             {item["id"] for item in items},
             {
@@ -277,13 +289,15 @@ class JoraCompositionTests(unittest.TestCase):
                 "image.editor", "video.editor", "presentation.editor", "file.manager",
                 "api.client", "automation.engine", "data.visualizer", "database.manager",
                 "archive.manager", "knowledge.graph",
+                "neural.text.generation", "neural.image.generation", "neural.audio.generation",
+                "neural.video.generation", "neural.code.generation", "neural.multimodal.generation",
             },
         )
 
 
-    def test_catalog_contains_twenty_one_canonical_capability_packs(self):
+    def test_catalog_contains_twenty_seven_canonical_capability_packs(self):
         items = list_components()
-        self.assertEqual(len(items), 21)
+        self.assertEqual(len(items), 27)
         ids = {item["id"] for item in items}
         self.assertTrue({
             "subtitle.editor", "notes.workspace", "task.board", "calendar.scheduler",
@@ -316,14 +330,14 @@ class JoraCompositionTests(unittest.TestCase):
         self.assertTrue(all(graph["metrics"]["node_count"] <= 128 for graph in result["graphs"]["variants"]))
         self.assertTrue(all(graph["metrics"]["edge_count"] <= 512 for graph in result["graphs"]["variants"]))
 
-    def test_all_twenty_one_components_compose_with_bounded_graph_budget(self):
+    def test_all_twenty_seven_components_compose_with_bounded_graph_budget(self):
         component_ids = [item["id"] for item in list_components()]
         result = compose_application(self.request(
             components=component_ids,
             language_targets="auto",
             graph={"topology": "hybrid", "variants": 2, "variation": 0},
         ))
-        self.assertEqual(len(result["components"]), 21)
+        self.assertEqual(len(result["components"]), 27)
         self.assertLessEqual(len(result["name"]), 80)
         self.assertTrue(all(len(item["label"]) <= 80 for item in result["naming"]["suggestions"]))
         self.assertTrue(all("jora" not in item["label"].casefold() for item in result["naming"]["suggestions"]))
