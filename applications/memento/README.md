@@ -84,9 +84,9 @@ PWA build формируется без сторонних JS-зависимос
 
 | Рабочий сценарий | Desktop | Mobile |
 |---|---|---|
-| Главная оболочка | ![MEMENTO desktop shell](screenshots/memento-desktop.png) | ![MEMENTO mobile shell](screenshots/memento-mobile.png) |
+| Главная оболочка | ![MEMENTO desktop shell](screenshots/memento-desktop.webp) | ![MEMENTO mobile shell](screenshots/memento-mobile.webp) |
 
-Результаты сборки и браузерного smoke-прогона: ![MEMENTO build verification report](screenshots/memento-build-results.png)
+Результаты сборки и браузерного smoke-прогона: ![MEMENTO build verification report](screenshots/memento-build-results.webp)
 
 Полный локальный комплект также содержит экраны редактора, блокировки по двум зависимостям и наступившего контрольного возврата.
 
