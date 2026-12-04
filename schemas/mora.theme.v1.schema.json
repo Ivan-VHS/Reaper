@@ -1,0 +1,307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ivan-vhs.github.io/schemas/mora.theme.v1.schema.json",
+  "title": "MORA Design Tokens v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "version",
+    "designManifest",
+    "palettes",
+    "productAccents",
+    "material",
+    "shape",
+    "gridPx",
+    "spacing",
+    "interaction",
+    "motion",
+    "typography",
+    "defaultPalette"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mora.theme.v1"
+    },
+    "name": {
+      "const": "MORA"
+    },
+    "version": {
+      "const": 3
+    },
+    "designManifest": {
+      "const": "Future Dirty Swag & Uptown Bounce 2026"
+    },
+    "palettes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dark",
+        "light"
+      ],
+      "properties": {
+        "dark": {
+          "$ref": "#/$defs/palette"
+        },
+        "light": {
+          "$ref": "#/$defs/palette"
+        }
+      }
+    },
+    "productAccents": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "brand",
+          "secondary"
+        ],
+        "properties": {
+          "brand": {
+            "$ref": "#/$defs/color"
+          },
+          "secondary": {
+            "$ref": "#/$defs/color"
+          }
+        }
+      }
+    },
+    "material": {
+      "type": "object",
+      "required": [
+        "style",
+        "surfaceOpacity",
+        "elevatedOpacity"
+      ],
+      "properties": {
+        "style": {
+          "type": "string",
+          "minLength": 1
+        },
+        "surfaceOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "elevatedOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "shape": {
+      "type": "object",
+      "required": [
+        "windowRadius",
+        "panelRadius",
+        "cardRadius",
+        "controlRadius"
+      ],
+      "properties": {
+        "windowRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "panelRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cardRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "controlRadius": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "gridPx": {
+      "const": 8
+    },
+    "spacing": {
+      "type": "array",
+      "minItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "interaction": {
+      "type": "object",
+      "required": [
+        "minimumTargetPx",
+        "focusRingPx"
+      ],
+      "properties": {
+        "minimumTargetPx": {
+          "const": 44
+        },
+        "focusRingPx": {
+          "minimum": 2,
+          "type": "number"
+        }
+      },
+      "additionalProperties": true
+    },
+    "motion": {
+      "type": "object",
+      "required": [
+        "fastMs",
+        "standardMs",
+        "spatialMs",
+        "reducedMotionMs",
+        "ecoVisualsMaxMs"
+      ],
+      "properties": {
+        "fastMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "standardMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "spatialMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reducedMotionMs": {
+          "const": 0
+        },
+        "ecoVisualsMaxMs": {
+          "type": "integer",
+          "maximum": 80
+        }
+      },
+      "additionalProperties": true
+    },
+    "typography": {
+      "type": "object",
+      "required": [
+        "ui",
+        "display",
+        "code"
+      ],
+      "properties": {
+        "ui": {
+          "type": "string"
+        },
+        "display": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "defaultPalette": {
+      "const": "dark"
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+    },
+    "palette": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "page",
+        "canvas",
+        "shell",
+        "surface",
+        "elevated",
+        "text",
+        "secondary",
+        "muted",
+        "brand",
+        "brandHover",
+        "onBrand",
+        "secondaryAccent",
+        "onSecondaryAccent",
+        "border",
+        "selection",
+        "danger",
+        "onDanger",
+        "success",
+        "warning",
+        "error",
+        "info"
+      ],
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/color"
+        },
+        "canvas": {
+          "$ref": "#/$defs/color"
+        },
+        "shell": {
+          "$ref": "#/$defs/color"
+        },
+        "surface": {
+          "$ref": "#/$defs/color"
+        },
+        "elevated": {
+          "$ref": "#/$defs/color"
+        },
+        "text": {
+          "$ref": "#/$defs/color"
+        },
+        "secondary": {
+          "$ref": "#/$defs/color"
+        },
+        "muted": {
+          "$ref": "#/$defs/color"
+        },
+        "brand": {
+          "$ref": "#/$defs/color"
+        },
+        "brandHover": {
+          "$ref": "#/$defs/color"
+        },
+        "onBrand": {
+          "$ref": "#/$defs/color"
+        },
+        "secondaryAccent": {
+          "$ref": "#/$defs/color"
+        },
+        "onSecondaryAccent": {
+          "$ref": "#/$defs/color"
+        },
+        "border": {
+          "$ref": "#/$defs/color"
+        },
+        "selection": {
+          "$ref": "#/$defs/color"
+        },
+        "danger": {
+          "$ref": "#/$defs/color"
+        },
+        "onDanger": {
+          "$ref": "#/$defs/color"
+        },
+        "success": {
+          "$ref": "#/$defs/color"
+        },
+        "warning": {
+          "$ref": "#/$defs/color"
+        },
+        "error": {
+          "$ref": "#/$defs/color"
+        },
+        "info": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    }
+  }
+}
