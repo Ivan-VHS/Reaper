@@ -69,3 +69,29 @@ The board distinguishes measured, derived, forecast, unknown and not applicable.
 5. Consider syntax only through a separately versioned language proposal.
 
 The feature is not implemented until type validation, deterministic replay, provenance preservation, negative tests, stale-sensor handling and end-to-end board integration pass. This document records a proposed boundary, not shipped functionality.
+
+## Crystalline Pact Alpha-Genesis profile
+
+The normative research vocabulary and claim limits are defined in [Kaskad — Crystalline Pact Alpha-Genesis v1](https://github.com/Ivan-VHS/Kaskad/blob/main/docs/CRYSTALLINE_PACT_ALPHA_GENESIS_V1.md). Reaper models the protocol as typed, read-only research workflows; it does not implement new physics.
+
+### SASV workflow IR
+
+The first IR profile uses existing record, validation, control-flow and effect semantics. It introduces no new parser syntax. An SASV workflow record carries protocol/version, sample ID and origin class, collection and analysis timestamps, allowed clock skew, required assay set, calibration evidence, units, uncertainty, quality flags, verdict and provenance references.
+
+The pipeline is: sample identity validation → time/clock validation → calibration and unit validation → assay completeness → quality/uncertainty assessment → PASS/FAIL/INDETERMINATE → evidence export. Each derived value retains all input IDs and model versions.
+
+The verdict scope is `research_sample_qualification_only`. PASS does not identify True Ice, authorize a phase transition, authorize capsule loading or authorize any intervention on a person. Human biofluids are excluded from routine SASV v1.
+
+### CP concept annotations
+
+`TRUE_ICE`, `TIM`, `PPU_MATRIX`, `THERMATION`, `NIGHT_VISIBILITY`, `FLORAL_RESONANCE` and `ARCHIVAL_SUBJECT` are concept tags with an explicit epistemic status. They cannot replace physical phase, chemical composition, medical status or legal identity fields. `ice_h2o` remains the canonical physical label for water ice.
+
+### Energy and biological semantics
+
+Thermation workflows record energy input/output, stored internal-energy change, work terms, boundary conditions and uncertainty. "Heat becomes shell integrity" is a hypothesis requiring an identified energy-conversion mechanism; it is not a default effect.
+
+Cell proliferation, viability, mitochondrial abundance/biogenesis, mitochondrial network organization and population growth are separate typed subjects and metrics. No generalized "functional density" field may collapse them.
+
+### Governance invariant
+
+Climate thresholds may trigger infrastructure-readiness alerts and voluntary emergency-planning workflows only. They cannot trigger human enrollment, Archival Subject status, confinement or denial of ordinary services. Age is not consent. The CP profile remains read-only and advisory.

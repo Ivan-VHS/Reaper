@@ -9,11 +9,11 @@ from reaper.apps import ApplicationInputError, describe_app, list_apps, run_app
 
 
 class ReaperApplicationSuiteTests(unittest.TestCase):
-    def test_registry_has_all_seventeen_handlers(self):
+    def test_registry_has_all_nineteen_handlers(self):
         catalog = list_apps()
         self.assertEqual(catalog["schema"], "reaper.application-suite.v1")
-        self.assertEqual(catalog["count"], 17)
-        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 17)
+        self.assertEqual(catalog["count"], 19)
+        self.assertEqual(len({item["id"] for item in catalog["applications"]}), 19)
 
     def test_application_forge_is_registered_and_executes_catalog(self):
         result = run_app("application_forge", {"task": "catalog"})
@@ -24,6 +24,18 @@ class ReaperApplicationSuiteTests(unittest.TestCase):
             [item["id"] for item in result["result"]["domains"]],
             ["publish", "visual", "audio", "motion", "foundry"],
         )
+
+    def test_workspace_apply_is_registered_with_create_only_scope(self):
+        info = describe_app("workspace_apply")
+        self.assertEqual(info["scope"], "explicit-create-only-file-materialization-no-process-execution")
+        with self.assertRaises(ApplicationInputError):
+            run_app("workspace_apply", {})
+
+    def test_workspace_verify_is_registered_and_documented_as_not_sandboxed(self):
+        info = describe_app("workspace_verify")
+        self.assertEqual(info["scope"], "explicit-plan-bound-build-test-execution-not-sandboxed")
+        with self.assertRaises(ApplicationInputError):
+            run_app("workspace_verify", {})
 
     def test_describe_rejects_unknown_application(self):
         with self.assertRaises(ApplicationInputError):
