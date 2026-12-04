@@ -1,0 +1,108 @@
+# Mobile shell policy for DuckOS.
+# This source validates application lifecycle, viewport and input descriptors.
+# Native OS services own scheduling, rendering, sensors and actual permissions.
+
+import "./ui_contract_v1.rpr" as ui
+
+export craft mobile_profile_valid(profile) {
+    when size(profile) != 10 { yield false }
+    when profile[0] != "reaper.duckos.mobile.profile.v1" { yield false }
+    when size(profile[1]) == 0 or size(profile[1]) > 64 { yield false }
+    when not ui["ui_theme_valid"](profile[2]) { yield false }
+    when profile[3] < 240 or profile[3] > 8192 or profile[4] < 240 or profile[4] > 8192 {
+        yield false
+    }
+    when profile[5] < 500 or profile[5] > 4000 { yield false }
+    when profile[6] != "portrait" and profile[6] != "landscape" and profile[6] != "adaptive" {
+        yield false
+    }
+    when profile[7] != "gesture" and profile[7] != "buttons" { yield false }
+    when not ui["ui_motion_valid"](profile[8]) { yield false }
+    when profile[9] < 1048576 or profile[9] > 67108864 { yield false }
+    yield true
+}
+
+export craft mobile_profile_viewport(profile, width, height) {
+    when not mobile_profile_valid(profile) { yield ["ERR", "mobile profile is invalid"] }
+    when width < 240 or width > 8192 or height < 240 or height > 8192 {
+        yield ["ERR", "viewport dimensions are outside supported bounds"]
+    }
+    when profile[6] == "portrait" and width > height { yield ["OK", [height, width]] }
+    when profile[6] == "landscape" and height > width { yield ["OK", [height, width]] }
+    yield ["OK", [width, height]]
+}
+
+export craft mobile_app_make(app_id, owner_pid, memory_quota, cpu_quota_milli) {
+    when size(app_id) == 0 or size(app_id) > 64 or owner_pid < 1 { yield ["ERR", "mobile app identity is invalid"] }
+    when memory_quota < 16777216 or memory_quota > 1073741824 {
+        yield ["ERR", "mobile app memory quota is outside supported bounds"]
+    }
+    when cpu_quota_milli < 1 or cpu_quota_milli > 1000 {
+        yield ["ERR", "mobile app CPU quota is outside supported bounds"]
+    }
+    yield ["OK", ["reaper.duckos.mobile.app.v1", app_id, owner_pid, "created", 1, 0,
+        memory_quota, cpu_quota_milli, ""]]
+}
+
+export craft mobile_app_valid(app) {
+    when size(app) != 9 or app[0] != "reaper.duckos.mobile.app.v1" { yield false }
+    when size(app[1]) == 0 or app[2] < 1 or app[4] < 1 or app[5] < 0 { yield false }
+    when app[6] < 16777216 or app[6] > 1073741824 or app[7] < 1 or app[7] > 1000 {
+        yield false
+    }
+    when app[3] != "created" and app[3] != "foreground" and
+        app[3] != "inactive" and app[3] != "background" and
+        app[3] != "suspended" and app[3] != "terminated" and app[3] != "faulted" {
+        yield false
+    }
+    when app[3] == "faulted" and size(app[8]) == 0 { yield false }
+    when app[3] != "faulted" and size(app[8]) != 0 { yield false }
+    yield true
+}
+
+export craft mobile_app_transition(app, next_state, reason) {
+    when not mobile_app_valid(app) { yield ["ERR", "mobile app invariant failed"] }
+    make current := app[3]
+    make allowed := (current == "created" and (next_state == "foreground" or next_state == "terminated")) or
+        (current == "foreground" and (next_state == "inactive" or next_state == "background" or next_state == "faulted")) or
+        (current == "inactive" and (next_state == "foreground" or next_state == "background" or next_state == "suspended" or next_state == "faulted")) or
+        (current == "background" and (next_state == "foreground" or next_state == "suspended" or next_state == "terminated" or next_state == "faulted")) or
+        (current == "suspended" and (next_state == "foreground" or next_state == "background" or next_state == "terminated" or next_state == "faulted")) or
+        (current == "faulted" and next_state == "terminated")
+    when not allowed { yield ["ERR", "mobile app lifecycle transition is not allowed", current, next_state] }
+    when next_state == "faulted" and size(reason) == 0 {
+        yield ["ERR", "fault transition requires a diagnostic reason"]
+    }
+    when next_state != "faulted" and size(reason) != 0 {
+        yield ["ERR", "only a faulted app may retain a reason"]
+    }
+    vary fault_reason := ""
+    when next_state == "faulted" { change fault_reason := reason }
+    yield ["OK", ["reaper.duckos.mobile.app.v1", app[1], app[2], next_state,
+        app[4] + 1, app[5], app[6], app[7], fault_reason]]
+}
+
+export craft mobile_surface_valid(profile, app, surface) {
+    when not mobile_profile_valid(profile) or not mobile_app_valid(app) { yield false }
+    when app[3] != "foreground" { yield false }
+    when not ui["ui_surface_valid"](surface, profile[9]) { yield false }
+    when surface[2] != app[2] { yield false }
+    yield true
+}
+
+export craft mobile_touch_route(app, event) {
+    when not mobile_app_valid(app) { yield ["ERR", "mobile app invariant failed"] }
+    when app[3] != "foreground" { yield ["ERR", "only a foreground app may receive touch input"] }
+    when not ui["ui_input_event_valid"](app[5], event) { yield ["ERR", "touch event is stale or malformed"] }
+    when event[2] != app[2] { yield ["ERR", "touch event does not target this app process"] }
+    when event[3] != "touch.start" and event[3] != "touch.move" and event[3] != "touch.end" {
+        yield ["ERR", "mobile input route accepts touch events only"]
+    }
+    make updated := ["reaper.duckos.mobile.app.v1", app[1], app[2], app[3],
+        app[4] + 1, event[1], app[6], app[7], ""]
+    yield ["OK", updated, [event[2], event[3], event[4]]]
+}
+
+export craft mobile_portal_decision(request, grant, logical_tick) {
+    yield ui["ui_portal_decision"](request, grant, logical_tick)
+}
