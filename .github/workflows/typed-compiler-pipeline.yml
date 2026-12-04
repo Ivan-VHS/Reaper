@@ -1,4 +1,4 @@
-name: Reaper typed compiler pipeline conformance
+name: Reaper CFG compiler and host C17 release-candidate conformance
 
 on:
   push:
