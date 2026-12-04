@@ -1,0 +1,56 @@
+{
+  "schema": "reaper.application.foundation.v1",
+  "id": "ivhs.chrono-synapse",
+  "name": "CHRONO-SYNAPSE",
+  "version": "1.0.0-FINAL",
+  "purpose": "Local-first, consent-gated conversion of content-free interaction and motion timing metadata into a bounded resonance graph.",
+  "source_language": "Reaper",
+  "source_format": ".rpr",
+  "source_files": ["domain.rpr", "main.rpr", "checks.rpr"],
+  "maturity": "foundation",
+  "release_status": "not_released",
+  "executable_scope": [
+    "deterministic session admission policy",
+    "explicit local-only policy",
+    "content-free input metadata policy",
+    "paired-peer admission policy",
+    "bounded output-context policy",
+    "local demonstration and policy smoke scenarios"
+  ],
+  "pending": [
+    "accepted Reaper Flow grammar, parser, typed lowering and runtime",
+    "desktop application-scoped input timing adapter",
+    "Android sensor session integration and device conformance",
+    "cross-platform native Pytyliki hot-loop implementation and allocator evidence",
+    "authenticated QUIC pairing and replay protection",
+    "persistent graph lifecycle and user-controlled deletion",
+    "native graph renderer",
+    "real-time audio and haptic output adapters",
+    "signed desktop and mobile release pipelines"
+  ],
+  "safety": {
+    "default_mode": "disabled-until-explicit-consent",
+    "local_only": true,
+    "cloud_upload": false,
+    "telemetry": false,
+    "system_wide_input_capture": false,
+    "typed_content_capture": false,
+    "key_code_capture": false,
+    "clipboard_capture": false,
+    "raw_pointer_coordinates": false,
+    "location_capture": false,
+    "microphone_capture": false,
+    "ambient_network_access": false,
+    "explicit_peer_pairing_required": true,
+    "audio_callback_must_be_preallocated_and_lock_free": true
+  },
+  "integration_owners": {
+    "application_policy": "Ivan-VHS/Reaper",
+    "bounded_fixed_point_transforms": "Ivan-VHS/Pytyliki",
+    "desktop_mobile_platform_host": "Ivan-VHS/DAK",
+    "audio_transport_and_offline_dsp": "Ivan-VHS/VentuSample"
+  },
+  "source_contract": "vhs.chrono-synapse.v1",
+  "native_contract": "pytyliki.chrono-synapse-native.v1",
+  "acceptance_rule": "A descriptor, policy demo or mobile sensor collector does not establish desktop capture, cross-device synchronization, real-time audio, or a releasable product."
+}
