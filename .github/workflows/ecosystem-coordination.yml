@@ -8,6 +8,8 @@ on:
       - "ecosystem/**"
       - "schemas/ivan-vhs.ecosystem-manifest.v1.schema.json"
       - "schemas/mora.theme.v1.schema.json"
+      - "assets/identity/**"
+      - "docs/MORA_ICONOGRAPHY.md"
       - "mora/**"
       - "scripts/mora/**"
       - "tests/mora/**"
@@ -23,6 +25,8 @@ on:
       - "ecosystem/**"
       - "schemas/ivan-vhs.ecosystem-manifest.v1.schema.json"
       - "schemas/mora.theme.v1.schema.json"
+      - "assets/identity/**"
+      - "docs/MORA_ICONOGRAPHY.md"
       - "mora/**"
       - "scripts/mora/**"
       - "tests/mora/**"
@@ -60,6 +64,10 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest discover -s tests/mora -p 'test_*.py' -v
+      - name: Validate the MORA iconography SVG sprite
+        run: |
+          set -euo pipefail
+          python scripts/mora/validate_icons.py --sprite assets/identity/mora-icons.svg
       - name: Validate the ecosystem JSON Schema
         run: |
           set -euo pipefail
@@ -121,6 +129,11 @@ jobs:
         run: |
           set -euo pipefail
           python scripts/mora/validate_theme.py --theme "components/${{ matrix.id }}/${{ matrix.theme_file }}"
+      - name: Validate component MORA iconography sprite
+        run: |
+          set -euo pipefail
+          python "$GITHUB_WORKSPACE/scripts/mora/validate_icons.py" \
+            --sprite "$GITHUB_WORKSPACE/components/${{ matrix.id }}/${{ matrix.icon_sprite }}"
       - name: Execute component policy regression suite on the pinned Reaper runtime
         working-directory: components/${{ matrix.id }}
         env:
