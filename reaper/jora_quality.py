@@ -160,10 +160,24 @@ def _inventory(root: Path) -> tuple[set[str], list[str]]:
 def _validate_manifest(manifest: dict[str, Any]) -> None:
     if manifest.get("schema") != APPLICATION_SCHEMA:
         raise JoraQualityError(f"expected application schema {APPLICATION_SCHEMA}")
-    if not isinstance(manifest.get("id"), str) or not manifest["id"]:
-        raise JoraQualityError("application manifest has no valid id")
-    if not isinstance(manifest.get("name"), str) or not manifest["name"]:
-        raise JoraQualityError("application manifest has no valid name")
+    for field in ("id", "name", "description"):
+        if not isinstance(manifest.get(field), str) or not manifest[field].strip():
+            raise JoraQualityError(f"application manifest has no valid {field}")
+    formula = manifest.get("formula")
+    if not isinstance(formula, dict) or not isinstance(formula.get("expression"), str) or not formula["expression"].strip():
+        raise JoraQualityError("application manifest has no valid formula expression")
+    naming = manifest.get("naming")
+    if not isinstance(naming, dict):
+        raise JoraQualityError("application manifest has no naming contract")
+    selected_name = naming.get("selected")
+    if (
+        not isinstance(naming.get("version"), str)
+        or not isinstance(naming.get("style"), str)
+        or not isinstance(selected_name, dict)
+        or not isinstance(selected_name.get("label"), str)
+    ):
+        raise JoraQualityError("application manifest naming contract is malformed")
+
     components = manifest.get("components")
     if not isinstance(components, list) or not components or len(components) > 24:
         raise JoraQualityError("application manifest components must contain 1–24 entries")
@@ -182,24 +196,75 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
             raise JoraQualityError(
                 f"component {component_id} has an unexpected generated_unit path"
             )
+        for field in ("name", "version", "maturity"):
+            if not isinstance(component.get(field), str) or not component[field].strip():
+                raise JoraQualityError(f"component {component_id} has no valid {field}")
+
     locales = manifest.get("locales")
-    if (
-        not isinstance(locales, list)
-        or not locales
-        or len(locales) > 8
-        or len(set(locales)) != len(locales)
-        or any(locale not in LOCALES for locale in locales)
-    ):
+    if not isinstance(locales, list) or not locales or len(locales) > 8:
         raise JoraQualityError("application manifest contains an unsupported locale set")
+    if any(not isinstance(locale, str) or locale not in LOCALES for locale in locales):
+        raise JoraQualityError("application manifest contains an unsupported locale set")
+    if len(set(locales)) != len(locales):
+        raise JoraQualityError("application manifest contains duplicate locales")
+
     graphs = manifest.get("graphs")
-    if not isinstance(graphs, dict) or not isinstance(graphs.get("variants"), list):
+    if (
+        not isinstance(graphs, dict)
+        or not isinstance(graphs.get("schema"), str)
+        or not isinstance(graphs.get("objective"), str)
+        or not isinstance(graphs.get("selected"), str)
+        or not isinstance(graphs.get("variants"), list)
+        or not 1 <= len(graphs["variants"]) <= 6
+    ):
         raise JoraQualityError("application manifest has no valid graph variants")
-    if not 1 <= len(graphs["variants"]) <= 6:
-        raise JoraQualityError("application manifest graph variants must contain 1–6 entries")
-    if not isinstance(manifest.get("dependencies"), list):
-        raise JoraQualityError("application manifest dependencies must be an array")
-    if not isinstance(manifest.get("dependency_order"), list):
-        raise JoraQualityError("application manifest dependency_order must be an array")
+    graph_ids: set[str] = set()
+    for graph in graphs["variants"]:
+        if not isinstance(graph, dict):
+            raise JoraQualityError("application manifest contains a malformed graph variant")
+        graph_id = graph.get("id")
+        if not isinstance(graph_id, str) or not graph_id or graph_id in graph_ids:
+            raise JoraQualityError("application manifest contains an invalid or duplicate graph id")
+        graph_ids.add(graph_id)
+        if not all(isinstance(graph.get(key), str) for key in ("label", "signature")):
+            raise JoraQualityError(f"graph {graph_id} is missing its label or signature")
+        nodes = graph.get("nodes")
+        edges = graph.get("edges")
+        metrics = graph.get("metrics")
+        if not isinstance(nodes, list) or not isinstance(edges, list) or not isinstance(metrics, dict):
+            raise JoraQualityError(f"graph {graph_id} has malformed nodes, edges or metrics")
+        if not isinstance(metrics.get("objective_score"), (int, float)) or isinstance(metrics.get("objective_score"), bool):
+            raise JoraQualityError(f"graph {graph_id} has no numeric objective score")
+        for node in nodes:
+            if not isinstance(node, dict) or not all(
+                isinstance(node.get(key), str) for key in ("id", "label", "maturity")
+            ):
+                raise JoraQualityError(f"graph {graph_id} contains a malformed node")
+        for edge in edges:
+            if not isinstance(edge, dict) or not all(
+                isinstance(edge.get(key), str) for key in ("from", "to", "relation")
+            ):
+                raise JoraQualityError(f"graph {graph_id} contains a malformed edge")
+    if graphs["selected"] not in graph_ids:
+        raise JoraQualityError("selected graph id does not resolve to a graph variant")
+
+    dependencies = manifest.get("dependencies")
+    dependency_order = manifest.get("dependency_order")
+    if not isinstance(dependencies, list) or not isinstance(dependency_order, list):
+        raise JoraQualityError("application manifest dependencies and dependency_order must be arrays")
+    for dependency in dependencies:
+        if (
+            not isinstance(dependency, dict)
+            or not isinstance(dependency.get("id"), str)
+            or not isinstance(dependency.get("version"), str)
+        ):
+            raise JoraQualityError("application manifest contains a malformed dependency")
+    if any(not isinstance(item, str) for item in dependency_order):
+        raise JoraQualityError("application manifest dependency_order must contain strings")
+    if not isinstance(manifest.get("installable"), bool):
+        raise JoraQualityError("application manifest installable state must be boolean")
+    if not isinstance(manifest.get("executable_capabilities"), list):
+        raise JoraQualityError("application manifest executable_capabilities must be an array")
 
 
 def _json_text(value: Any, *, sort_keys: bool = True) -> str:
@@ -442,8 +507,7 @@ def audit_project(
         manifest = _read_json_object(manifest_path, max_bytes=MAX_FILE_BYTES)
         _validate_manifest(manifest)
         expected = _expected_artifacts(manifest)
-        requirements = _load_requirements(root, requirements_path)
-    except JoraQualityError as error:
+    except (JoraQualityError, KeyError, TypeError, ValueError) as error:
         return {
             "schema": QUALITY_REPORT_SCHEMA,
             "project": str(root),
@@ -457,6 +521,13 @@ def audit_project(
                 "total": 0, "verified": 0, "unverified": 0, "missing": 0,
             }},
         }
+
+    requirements_error: str | None = None
+    try:
+        requirements = _load_requirements(root, requirements_path)
+    except (JoraQualityError, OSError, TypeError, ValueError) as error:
+        requirements = None
+        requirements_error = str(error)
 
     required_paths = ["jora.app.json", *sorted(expected)]
     missing = [path for path in expected if path not in files]
@@ -473,6 +544,13 @@ def audit_project(
             static_check = {"status": "failed", "reason": str(error)}
 
     requirements_report = _requirements_report(root, files, requirements, static_check)
+    if requirements_error is not None:
+        requirements_report = {
+            "status": "invalid",
+            "error": requirements_error,
+            "requirements": [],
+            "summary": {"total": 0, "verified": 0, "unverified": 0, "missing": 0},
+        }
     components = manifest["components"]
     component_maturity = [
         {"id": item["id"], "maturity": item.get("maturity", "unknown")}
@@ -523,6 +601,12 @@ def audit_project(
         gaps.append({
             "kind": "requirements",
             "detail": "no jora.requirements.json or explicit requirements file was supplied",
+            "auto_repairable": False,
+        })
+    elif requirements_report["status"] == "invalid":
+        gaps.append({
+            "kind": "invalid_requirements",
+            "detail": requirements_report.get("error", "requirements contract is invalid"),
             "auto_repairable": False,
         })
     elif requirements_report["summary"]["verified"] < requirements_report["summary"]["total"]:
