@@ -20,7 +20,11 @@ jobs:
           python-version: "3.12"
       - name: Parse policy and JSON Schema
         run: python -c "import json; json.load(open('.architecture/resilience-policy.json', encoding='utf-8')); json.load(open('.architecture/resilience-policy.schema.json', encoding='utf-8'))"
+      - name: Parse Infernal OS domain contract and schema
+        run: python -c "import json; json.load(open('.architecture/infernal-os-domain.v1.json', encoding='utf-8')); json.load(open('.architecture/infernal-os-domain.v1.schema.json', encoding='utf-8'))"
       - name: Validate resilience and trust invariants
         run: python scripts/validate_resilience_policy.py
       - name: Test policy validator and negative cases
         run: python -m unittest discover -s tests -p "test_resilience_policy.py" -v
+      - name: Test Infernal OS architecture boundaries
+        run: python -m unittest discover -s tests -p "test_infernal_os_architecture.py" -v
