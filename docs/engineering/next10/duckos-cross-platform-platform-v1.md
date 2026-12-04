@@ -34,9 +34,9 @@
 | # | Outcome | Dependency and acceptance gate | Risk / contingency | Confidence | Status |
 |---:|---|---|---|---|---|
 | 1 | Inventory current Reaper/DuckOS ownership, boot and compiler boundaries | Read AGENTS, NEXT-10, target/service/UI contracts, boot stub, build/test manifests; record facts and unknowns | External DuckOS repository unavailable in the connected GitHub installation; use Reaper-side evidence only | High | Verified |
-| 2 | Add shared UI/surface/event/consent policy in Reaper | Reaper modules parse and are called by a single integration fixture | Current source grammar is narrower than proposed typed OS syntax; stay within existing syntax | High | In progress |
-| 3 | Add desktop session/window and mobile app/viewport Reaper policy | Valid and invalid fixtures; tree-walk and VM produce identical outcomes | Runtime/VM parity gaps; reduce to supported constructs and test both | High | Ready |
-| 4 | Harden descriptors with generated edge/property/fuzz fixtures | Boundary, overflow, stale sequence, foreign owner, expiry and invalid-state cases fail closed | Reaper source lacks full unsigned/record system types; retain explicit bounded scalar/list representations | Medium | Predicted |
+| 2 | Add shared UI/surface/event/consent policy in Reaper | Shared module and fixture cover themes, bounded surfaces, event sequence and consent expiry/revocation | Current source grammar is narrower than proposed typed OS syntax; stay within existing syntax | High | Implemented; CI pending |
+| 3 | Add desktop session/window and mobile app/viewport Reaper policy | Desktop/mobile modules validate lifecycle, ownership, geometry and routing; fixture is wired to tree-walk and VM tests | Runtime/VM parity gaps; CI result still required | High | Implemented; CI pending |
+| 4 | Harden descriptors with generated edge/property/fuzz fixtures | Add malformed descriptor, disconnected output, stale generation, revocation, invalid quotas, replay and boundary fixtures; test runner reports exact parity | Existing reference engines can differ; keep fixed deterministic fixtures first, add generators only where repeatable | Medium | Ready |
 | 5 | Define the Reaper system-service IR/provider boundary | ABI and effect contract distinct from DABI64; unsupported calls are rejected | Requires canonical typed IR and effect/ownership checker progress; do not synthesize privileged handlers | Medium | Predicted |
 | 6 | Complete freestanding compiler/object pipeline for x86-64 | Reaper source -> verified object -> linked image; reproducible symbols/relocations/debug map | Requires typed CFG, object emission, linker and runtime work; keep current C smoke path separate | Low | Predicted |
 | 7 | Implement native DuckOS boot, memory, process, syscall and IPC integration | QEMU boot, address-space tests, syscall fuzzing and privilege-boundary checks | DuckOS source repository and hardware contracts are not available here | Low | Blocked on provider source |
@@ -44,6 +44,12 @@
 | 9 | Implement mobile native lifecycle and device providers | Android/mobile target builds, permission tests, touch/sensor/power/network integration | First-class mobile kernel vs mobile companion architecture must be decided by platform owners | Low | Predicted |
 | 10 | Package, secure, profile and certify end-to-end images | Reproducible signed images, rollback, upgrade tests, emulator and real-device matrix | Signing keys and device-specific evidence must remain in owner-controlled CI | Low | Predicted |
 
-## Change log
+## Execution update — 2026-12-05
 
-- Initial forecast from repository inventory. No native OS completion claim is made.
+- Stage 1 verified: repository ownership, toolchain boundaries, freestanding smoke scope and current contract-only subsystems were inspected.
+- Stages 2–3 implemented as a Reaper-source vertical slice: `targets/duckos/ui_contract_v1.rpr`, `desktop_shell_v1.rpr` and `mobile_shell_v1.rpr`; an integration fixture and a two-engine test were added.
+- Boundary review added negative cases for offscreen windows, foreign process/window ownership, stale/replayed desktop and touch events, background-app touch denial, surface budgets, foreign mobile surface ownership and expired portal grants.
+- GitHub Actions runs for the branch were created at commit `7811b349235c6df15163a0c16fcd0c98dd5a3f29`; at the last inspection the `Reaper CI` workflow was still queued. No CI success is claimed.
+- Draft PR opened: https://github.com/Ivan-VHS/Reaper/pull/636. It remains unmerged.
+- No local test run was possible because the GitHub source checkout could not be resolved from the local execution environment; CI is the current verification path.
+- This milestone is policy/runtime logic only. No kernel, syscall, driver, compositor, renderer or installable OS has been delivered.
