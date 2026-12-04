@@ -705,7 +705,10 @@ def audit_project(
     ]
     implemented_components = all(item["maturity"] == "implemented" for item in components)
     functional_ready = (
-        implemented_components
+        not unsafe
+        and not missing
+        and not modified
+        and implemented_components
         and manifest.get("installable") is True
         and bool(manifest.get("executable_capabilities"))
         and static_check.get("status") == "passed"
