@@ -5,12 +5,16 @@
     "display_name": "Kontexa",
     "slug": "kontexa",
     "version": "0.2.0",
-    "description": "Local-first cognitive translation environment for long documents: context, motif chronology, score-layer analysis and explicit editorial contracts."
+    "description": "Reaper-backed, local-first translation workspace with a bounded request-policy module, protected document structure, terminology contracts, cognitive review and an explicit 100-category capability register."
   },
   "formula": {
-    "revision": 2,
+    "revision": 3,
     "expression": "document.parser@1 + semantic.chunker@1 + structural.shield@1 + terminology.contract@1 + translation.provider.openai-compatible@1 + consistency.audit@1 + cognitive.timeline@1 + acoustic.score@1 + editorial.resonance-contract@1 + translation.counterfactual-branches@1",
     "components": [
+      {
+        "id": "translation.policy.reaper-rpr",
+        "version": "1.0.0"
+      },
       {
         "id": "document.parser",
         "version": "1.0.0"
@@ -56,6 +60,9 @@
   "runtime": {
     "primary_language": "python",
     "language_plan": [
+      "reaper",
+      ".rpr",
+      "python",
       "html",
       "css",
       "javascript"
@@ -100,7 +107,9 @@
     "translation.editorial.compensatory_shift",
     "translation.sync_anchor.content_fingerprint",
     "workspace.editorial_decisions.undo_history",
-    "translation.cognitive_gap.explicit_apply"
+    "translation.cognitive_gap.explicit_apply",
+    "translation.request_policy.reaper_rpr",
+    "translation.feature_catalog.hundred_categories"
   ],
   "permissions": [
     "filesystem.user_config.read_write",
@@ -130,5 +139,22 @@
     "source_digest": null,
     "build_digest": null,
     "note": "Digests are produced by release packaging, not hard-coded in the source manifest."
+  },
+  "integrations": {
+    "reaper_domain_policy": {
+      "source": "reaper/translation_policy.v1.rpr",
+      "engine": "reference-treewalk",
+      "scope": [
+        "document_limit",
+        "language_pair",
+        "chunk_bounds"
+      ],
+      "status": "implemented-within-declared-scope"
+    },
+    "standalone_mode": {
+      "engine": "bounded-host-compatibility-validator",
+      "status": "supported-and-reported"
+    },
+    "external_effects": "host-adapter-only"
   }
 }
