@@ -787,11 +787,19 @@ class Statement:
             with self.connection._lock:
                 self._ensure_open()
                 reset_code = int(self.connection._api.reset(self._raw))
-                clear_code = int(self.connection._api.clear_bindings(self._raw))
                 if reset_code != SQLITE_OK:
                     raise _DbFailure(self.connection._error(DbErrorKind.QUERY, reset_code, self.sql))
-                if clear_code != SQLITE_OK:
-                    raise _DbFailure(self.connection._error(DbErrorKind.BIND, clear_code, self.sql))
+            return ok(None)
+        except _DbFailure as failure:
+            return _failure(failure.error)
+
+    def clear_bindings(self) -> ResultValue:
+        try:
+            with self.connection._lock:
+                self._ensure_open()
+                code = int(self.connection._api.clear_bindings(self._raw))
+                if code != SQLITE_OK:
+                    raise _DbFailure(self.connection._error(DbErrorKind.BIND, code, self.sql))
             return ok(None)
         except _DbFailure as failure:
             return _failure(failure.error)
