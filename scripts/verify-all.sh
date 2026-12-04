@@ -224,9 +224,19 @@ PY
 
   local install_dir="$WHEEL_DIR/isolated-install"
   "$PYTHON" -m pip install --no-deps --no-compile --target "$install_dir" "${wheels[0]}"
-  PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" - <<'PY'
+  (
+    cd "$install_dir"
+    PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" - <<'PY'
 from importlib.resources import files
+from pathlib import Path
 import importlib
+import reaper
+
+installed_package = Path(reaper.__file__).resolve()
+expected_package = (Path.cwd() / "reaper" / "__init__.py").resolve()
+assert installed_package == expected_package, (
+    f"expected wheel import from {expected_package}, got {installed_package}"
+)
 
 for package in (
     "reaper",
@@ -254,7 +264,8 @@ assert files("reaper.frameworks").joinpath("skeleton", "manifest.rpr").is_file()
 assert files("reaper.security").joinpath("beelzebul.v1.json").is_file()
 print("Installed-package imports, public capability API and bundled resources passed")
 PY
-  PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" -m reaper --help >/dev/null
+    PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" -m reaper --help >/dev/null
+  )
 }
 
 say "Reaper verification starts: $STARTED_AT"
