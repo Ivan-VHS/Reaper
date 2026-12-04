@@ -84,6 +84,13 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
+# Verified typed IR importer and bounded native C17 source-emission backend.
+reaper_add_source_module(reaper_backend_objects
+    src/typed_ir.c
+    src/import.c
+    src/backend.c
+)
+
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -138,6 +145,7 @@ endif()
 add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
+    $<TARGET_OBJECTS:reaper_backend_objects>
     $<TARGET_OBJECTS:reaper_data_objects>
     $<TARGET_OBJECTS:reaper_language_services_objects>
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
@@ -307,6 +315,22 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-capability-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-capability-tests)
  add_test(NAME native-capabilities COMMAND reaper-capability-tests)
+ add_executable(reaper-typed-ir-tests tests/test_typed_ir.c)
+ target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-typed-ir-tests)
+ add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
+
+ add_executable(reaper-typed-ir-backend-tests
+  tests/test_typed_ir_backend.c
+  tests/fixtures/host_typed_ir_backend_fixture.c
+ )
+ target_link_libraries(reaper-typed-ir-backend-tests PRIVATE reaper_core)
+ target_compile_definitions(reaper-typed-ir-backend-tests PRIVATE
+  REAPER_TYPED_IR_BACKEND_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/host_typed_ir_backend_fixture.c"
+ )
+ reaper_enable_native_test_assertions(reaper-typed-ir-backend-tests)
+ add_test(NAME native-typed-ir-c17-backend COMMAND reaper-typed-ir-backend-tests)
+
  add_executable(reaper-import-backend-tests
   tests/test_import_backend.c
   tests/fixtures/host_backend_fixture.c
