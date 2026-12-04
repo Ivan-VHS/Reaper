@@ -33,7 +33,7 @@ The packet must never contain key codes, typed text, clipboard contents, raw poi
 ## Capture policy
 
 1. Collection is disabled until the user explicitly starts a named session.
-2. Desktop capture is app-scoped. System-wide keyboard and cursor hooks are not part of v1; no text, key codes or raw coordinates are recorded.
+2. Desktop capture is scoped to the DAK Qt application event loop. The initial adapter records only monotonic intervals for key-press, wheel and mouse-button event types. System-wide keyboard/cursor hooks are not part of v1; no text, key codes, modifiers, wheel deltas or raw coordinates are read or recorded.
 3. Mobile accelerometer and gyroscope access is opt-in and foreground-scoped. App touch/scroll timing must be supplied by the first-party surface; no global gesture or accessibility-service capture is implied.
 4. The host holds a bounded in-memory working set. Durable retention requires a separate versioned contract, explicit retention choice and a tested deletion path.
 5. Stopping the session unregisters platform listeners, invalidates session handles and clears ephemeral buffers.
@@ -65,7 +65,7 @@ VentuSample remains an offline-first DSP workstation. The existing fixed-capacit
 | Reaper consent and capability policy | Foundation source added | Run parser/compiler smoke fixtures and policy conformance |
 | Pytyliki fixed-point transforms | Reaper reference source + fixtures added | Execute native language tests and verify exact integer vectors |
 | Android accelerometer/gyroscope collector | Initial foreground-only collector and UI added in DAK; device verification pending | Android unit/device tests, lifecycle and allocation profiling |
-| Desktop input timing adapter | Not implemented | App-scoped consent UI, metadata-only adapter and Windows/Linux/macOS conformance |
+| Desktop input timing adapter | Initial DAK Qt adapter and explicit consent control added; CI/device verification pending | Qt event-loop scope, metadata-only interval tests and Windows/Linux/macOS conformance |
 | Authenticated QUIC peer bridge | Not implemented | Pairing, authentication, replay, revocation and offline tests |
 | Native octagonal graph renderer | Not implemented | DAK UI integration and performance evidence |
 | Live audio/haptic pulse | Not implemented | VentuSample RT boundary proof and DAK haptic conformance |
