@@ -26,6 +26,12 @@ int reaper_generated_typed_ir_entry(int64_t *result) {
     int64_t v1 = INT64_C(22);
     int64_t v2;
     if (!reaper_tir_add_i64(v0, v1, &v2)) return 0;
-    *result = v2;
+    int64_t v3 = v2;
+    int64_t v4 = INT64_C(2);
+    int64_t v5;
+    if (!reaper_tir_mul_i64(v4, v2, &v5)) return 0;
+    int64_t v6;
+    if (!reaper_tir_sub_i64(v5, v3, &v6)) return 0;
+    *result = v6;
     return 1;
 }

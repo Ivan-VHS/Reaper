@@ -11,12 +11,12 @@
 
 int reaper_generated_typed_ir_entry(int64_t *result);
 
-static const unsigned char source_text[] = "20 + 22";
+static const unsigned char source_text[] = "((20+22)*2)-42";
 static const ReaperSourceFile sources[] = {
     { 7u, "examples/add.rpr", source_text, sizeof source_text - 1u, 1u }
 };
 static const ReaperSpan spans[] = {
-    { 3u, 7u, 0u, sizeof source_text - 1u, 1u, 1u, 1u, 8u }
+    { 3u, 7u, 0u, sizeof source_text - 1u, 1u, 1u, 1u, 15u }
 };
 static const ReaperTypedIrType types[] = {
     { 0u, REAPER_TIR_TYPE_UNIT, REAPER_TIR_TYPE_FLAG_NONE, REAPER_TIR_NO_ID,
@@ -29,10 +29,15 @@ static const ReaperTypedIrValue values[] = {
       REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 20, 3u },
     { 1u, 10u, 1u, REAPER_TIR_OP_CONST_I64,
       REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 22, 3u },
-    { 2u, 10u, 1u, REAPER_TIR_OP_ADD_I64, 0u, 1u, 0, 3u }
+    { 2u, 10u, 1u, REAPER_TIR_OP_ADD_I64, 0u, 1u, 0, 3u },
+    { 3u, 10u, 1u, REAPER_TIR_OP_COPY, 2u, REAPER_TIR_NO_ID, 0, 3u },
+    { 4u, 10u, 1u, REAPER_TIR_OP_CONST_I64,
+      REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 2, 3u },
+    { 5u, 10u, 1u, REAPER_TIR_OP_MUL_I64, 4u, 2u, 0, 3u },
+    { 6u, 10u, 1u, REAPER_TIR_OP_SUB_I64, 5u, 3u, 0, 3u }
 };
 static const ReaperTypedIrBlock blocks[] = {
-    { 10u, 9u, 0u, 3u, REAPER_TIR_TERM_RETURN, 2u,
+    { 10u, 9u, 0u, 7u, REAPER_TIR_TERM_RETURN, 6u,
       REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u }
 };
 static const ReaperTypedIrFunction functions[] = {
