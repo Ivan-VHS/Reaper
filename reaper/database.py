@@ -122,13 +122,23 @@ class SqlValue:
         return cls(SqlValueKind.TEXT, value)
 
     @classmethod
-    def blob(cls, value: bytes | bytearray | memoryview) -> "SqlValue":
-        if not isinstance(value, (bytes, bytearray, memoryview)):
-            raise TypeError("SqlValue.Blob requires bytes-like data")
-        payload = bytes(value)
+    def blob(cls, value: bytes | bytearray | memoryview | list[int] | tuple[int, ...]) -> "SqlValue":
+        if isinstance(value, (list, tuple)):
+            if len(value) > MAX_BIND_VALUE_BYTES:
+                raise ValueError(f"SQL blob value exceeds {MAX_BIND_VALUE_BYTES} bytes")
+            if any(isinstance(item, bool) or not isinstance(item, int) or item < 0 or item > 255 for item in value):
+                raise TypeError("SqlValue.Blob byte arrays must contain only UInt8 integers")
+            payload = bytes(value)
+        elif isinstance(value, (bytes, bytearray, memoryview)):
+            payload = bytes(value)
+        else:
+            raise TypeError("SqlValue.Blob requires bytes-like data or an Array<UInt8>")
         if len(payload) > MAX_BIND_VALUE_BYTES:
             raise ValueError(f"SQL blob value exceeds {MAX_BIND_VALUE_BYTES} bytes")
         return cls(SqlValueKind.BLOB, payload)
+
+    def type_name(self) -> str:
+        return self.kind.value
 
     @classmethod
     def coerce(cls, value: Any) -> "SqlValue":
