@@ -12,8 +12,8 @@
 
 Reaper Studio needs a service layer between the desktop presentation and language/runtime/host effects. This increment establishes that seam without turning the existing local HTTP runtime into a second product API.
 
-- **Reaper source** owns Studio domain schemas, operation policy, page/action validation, capability admission, asynchronous job transitions, stale-result rejection, session shape and evidence requirements.
-- **Python reference host adapter** temporarily supplies bounded local project/document filesystem operations and delegates check/restricted-run work to the existing Reaper BackendService. It is compatibility infrastructure, not new product-language authority.
+- **Reaper source** owns Studio domain schemas, project-relative path checks, operation policy, page/action validation, capability admission, asynchronous job transitions, stale-result rejection, session shape and evidence requirements. The Python adapter evaluates `studio_operation_decision()` through the Reaper reference runtime before each project/document/check/run host operation; a policy load/runtime failure denies the operation.
+- **Python reference host adapter** temporarily supplies bounded local project/document filesystem operations and delegates check/restricted-run work to the existing Reaper BackendService. It does not create an independent permission model: operation admission is dispatched into `applications/studio_experience/backend.rpr` and the existing shell policy. The adapter remains compatibility infrastructure, not new product-language authority.
 - **Native host** remains responsible for windowing, display, input, durable desktop sessions, compiler process integration and target-specific services. The relevant DABI64 contract/catalogue is not equivalent to a live host service.
 
 The existing reaper.backend / reaper-backend HTTP service is deliberately unchanged. It remains opt-in, loopback-only, and focused on parser/type-check/restricted execution requests. Reaper Studio does not start it automatically.
@@ -65,15 +65,15 @@ Implemented operations:
 - read project-relative UTF-8 documents within a configurable byte limit;
 - atomically save documents with a same-directory temporary file and SHA-256 optimistic conflict check;
 - delegate Reaper source checking for .rpr, .most, .most-uk, .rclass and .rflow to the existing parser and conservative type checker, including the current unsaved editor buffer;
-- optionally delegate restricted reference-runtime execution only when the backend was constructed with allow_execution=True **and** the call passes confirmed=True.
+- optionally delegate restricted reference-runtime execution only after the session opts into `allow_execution=True` **and** the individual call passes `confirmed=True` through Reaper's dedicated `reaper.runtime.execute` capability.
 
-Project IDs are constrained lowercase identifiers. Document paths must be normalized relative POSIX paths; absolute paths, drive paths, parent traversal, NUL bytes, symlink components and non-regular files are rejected. Manifest JSON rejects duplicate keys, non-finite numbers, unknown fields and unsupported schemas. The default document limit is 2 MiB. Project creation is explicit and does not overwrite an existing project.
+Project IDs are constrained lowercase identifiers. Document paths must be normalized relative POSIX paths; absolute paths, drive paths, parent traversal, NUL bytes, symlink components and non-regular files are rejected both by the Reaper domain validator (before dispatch) and the host adapter (at the filesystem boundary). Manifest JSON rejects duplicate keys, non-finite numbers, unknown fields and unsupported schemas. The default document limit is 2 MiB. Project creation is explicit and does not overwrite an existing project.
 
 Document revision numbers describe the caller's open-buffer session and are bounded to positive 32-bit integers; saves reject counter exhaustion.  The persisted SHA-256 digest is the optimistic write token. The adapter serializes mutations inside one process; it does not claim cross-process locking. External editors are detected when their content changes before a save.
 
 ## Security boundary
 
-The adapter is local-first and contains no listener, CORS, remote authentication, shell invocation, process launch or hardware access. It does not provide a security sandbox. Restricted execution is disabled by default; enabling it retains the existing BackendService restrictions and interpreter resource quotas, but the interpreter still runs inside the host process. Do not execute untrusted code and do not treat these quotas as OS process isolation.
+The adapter is local-first and contains no listener, CORS, remote authentication, shell invocation, process launch or hardware access. It does not provide a security sandbox. Restricted execution is disabled by default. The managed-project Run command requires a per-run confirmation, uses the `reaper.runtime.execute` capability, saves the current buffer first, and retains the existing BackendService restrictions and interpreter resource quotas. The interpreter still runs inside the host process; module imports, filesystem APIs and native FFI are disabled for this request. This is not an OS process sandbox. The managed-project Debug command remains disabled until a real Studio debug-session service is bound. Do not execute untrusted code and do not treat these quotas as OS process isolation.
 
 The adapter does not follow project/document symlinks and does not accept caller-supplied absolute paths. A selected workspace root is trusted host configuration. The boundary is designed for a single local Studio process, not hostile same-user concurrent filesystem mutation or multi-process coordination.
 
@@ -107,11 +107,11 @@ The Python tests cover creation/opening, invalid manifests, duplicate JSON keys,
 
 ## Remaining production gates
 
-1. Connect the Reaper-native contracts to the actual Studio command dispatcher; do not duplicate policy in the Tk widget layer.
-2. Replace the Python filesystem adapter with a qualified Reaper/Pytyliki host service behind a versioned DABI64 capability contract.
-3. Add crash-safe project/session persistence and tested migrations; qualify cross-process locking if multiple Studio instances may edit the same workspace.
-4. Implement compiler/build graph, test discovery/runner, cancellation and artifact provenance.
-5. Unify DAP and the native runtime debugger behind the Studio debug-session service contract.
+1. Replace the Python compatibility filesystem adapter with a qualified Reaper/Pytyliki host service behind a versioned DABI64 capability contract; preserve the Reaper policy gate already used by this adapter.
+2. Add crash-safe project/session persistence and tested migrations; qualify cross-process locking if multiple Studio instances may edit the same workspace.
+3. Implement compiler/build graph, test discovery/runner, cancellation and artifact provenance.
+4. Unify DAP and the native runtime debugger behind the Studio debug-session service contract.
+5. Package the required Reaper `.rpr` policy modules as versioned runtime resources and verify installed-build startup; the current adapter resolves them from the repository source tree.
 6. Integrate the services into a production native Windows Studio, then run keyboard, accessibility, high-DPI, reduced-motion and real-target acceptance.
 7. Run the full repository verification workflow and independent review before promotion.
 
