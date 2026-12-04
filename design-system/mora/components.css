@@ -21,6 +21,10 @@
   .mora-window-control--close{background:linear-gradient(#E88E83,#A83C3A)}
   .mora-command-header{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;background:var(--mora-surface);border-bottom:1px solid var(--mora-border)}
   .mora-workspace{display:grid;grid-template-columns:72px minmax(0,1fr) 320px;min-height:0}
+  .mora-workspace--with-sidebar{grid-template-columns:72px 260px minmax(0,1fr) 320px}
+  .mora-workspace--with-sidebar>.mora-sidebar{grid-column:2}
+  .mora-workspace--with-sidebar>.mora-main{grid-column:3}
+  .mora-workspace--with-sidebar>.mora-inspector{grid-column:4}
   .mora-rail{display:flex;flex-direction:column;gap:6px;padding:12px 8px;background:var(--mora-surface);border-right:1px solid var(--mora-border)}
   .mora-rail__item{display:grid;place-items:center;gap:4px;min-height:54px;padding:6px 4px;border:1px solid transparent;border-radius:9px;color:var(--mora-text-secondary);text-decoration:none;font-size:11px}
   .mora-rail__item[aria-current="page"],.mora-rail__item.is-active{background:var(--mora-action-subtle);border-color:var(--mora-border);color:var(--mora-text);box-shadow:inset 3px 0 var(--mora-action)}
@@ -93,6 +97,9 @@
   }
   @media(max-width:1023px){
     .mora-workspace{grid-template-columns:64px minmax(0,1fr)}
+    .mora-workspace--with-sidebar{grid-template-columns:64px minmax(0,1fr)}
+    .mora-workspace--with-sidebar>.mora-sidebar,.mora-workspace--with-sidebar>.mora-inspector{display:none}
+    .mora-workspace--with-sidebar>.mora-main{grid-column:2}
     .mora-inspector{display:none}
     .mora-span-3,.mora-span-4{grid-column:span 4}
     .mora-taskbar{display:none}
@@ -104,7 +111,8 @@
     .mora-command-header{min-height:48px;padding:6px 12px}
     .mora-workspace{display:block}
     .mora-rail,.mora-sidebar{display:none}
-    .mora-main{padding:14px 12px calc(16px + env(safe-area-inset-bottom))}
+    .mora-main{padding:14px 12px calc(128px + env(safe-area-inset-bottom))}
+    .mora-titlebar{padding-top:env(safe-area-inset-top)}
     .mora-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
     .mora-grid>[class*="mora-span-"]{grid-column:span 4}
     .mora-grid>.mora-span-6{grid-column:span 2}
@@ -112,9 +120,9 @@
     .mora-mobilebar__item{display:grid;place-items:center;gap:2px;flex:1;min-height:48px;padding:4px;border:0;border-radius:8px;background:transparent;color:var(--mora-text-secondary);font-size:11px}
     .mora-mobilebar__item[aria-current="page"]{background:var(--mora-action-subtle);color:var(--mora-text)}
     .mora-commandbar{display:flex;position:fixed;z-index:30;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));min-height:54px;padding:5px 8px;background:var(--mora-surface);box-shadow:0 -3px 12px rgba(0,0,0,.16)}
-    .mora-commandbar__softkey{flex:1;min-width:0;min-height:44px}
+    .mora-commandbar__softkey{flex:1;min-width:0;min-height:48px}
     .mora-statusbar{display:none}
-    .mora-button{min-height:44px}.mora-icon-button{width:44px;min-height:44px}
+    .mora-button{min-height:48px}.mora-icon-button{width:48px;min-height:48px}
     .mora-input,.mora-select,.mora-textarea{min-height:48px}
     .mora-list__row{min-height:48px}
     .mora-dialog{width:100%;max-height:92dvh;border-radius:16px 16px 0 0}
