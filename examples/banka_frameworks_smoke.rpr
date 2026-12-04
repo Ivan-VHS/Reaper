@@ -1,0 +1,46 @@
+# Banka domain framework v1 conformance fixture. No live dispatch or physical effects.
+import "../frameworks/banka/catalog.rpr" as banka
+import "../frameworks/banka/languages/krios_asm.rpr" as krios_asm
+import "../frameworks/banka/languages/volt_c.rpr" as volt_c
+import "../frameworks/banka/languages/structura.rpr" as structura
+import "../frameworks/banka/languages/flowsync.rpr" as flowsync
+import "../frameworks/banka/languages/biolog.rpr" as biolog
+import "../frameworks/banka/languages/nutriscript.rpr" as nutriscript
+import "../frameworks/banka/languages/genedit.rpr" as genedit
+import "../frameworks/banka/languages/memlink.rpr" as memlink
+import "../frameworks/banka/languages/neuroc.rpr" as neuroc
+import "../frameworks/banka/languages/rewrite.rpr" as rewrite
+import "../frameworks/banka/languages/logistol.rpr" as logistol
+import "../frameworks/banka/languages/taxon.rpr" as taxon
+import "../frameworks/banka/languages/reliant.rpr" as reliant
+import "../frameworks/banka/languages/polisy.rpr" as polisy
+import "../frameworks/banka/languages/lingua.rpr" as lingua
+make rows := banka["banka_frameworks"]()
+assert(size(rows) == 15, "Banka catalog must contain fifteen profiles")
+assert(banka["banka_validate_catalog"](), "Banka catalog must validate")
+make request := ["REQ-1", "asset:node-1", "evidence review", "authority:inspection", ["evidence:batch-1"], "inspect"]
+make krios_record := ["banka.krios.sensor-sample.v1", "asset:loop-1", "temperature", 80.1, "kelvin", "sensor:1", "evidence:1"]
+make krios_plan := krios_asm["build_plan"](request, krios_record)
+assert(krios_plan[0] and krios_plan[1][9] == "review-required" and krios_plan[1][10] == "no-execution", "plans must be non-executable")
+assert(not krios_asm["check_effect"]("device.write")[0], "Krios must deny device writes")
+make taxon_record := ["banka.taxon.asset-classification.v1", "ontology:people", "entity:pseudo", "class:rank", "source:unknown", "sensitive"]
+assert(taxon["validate_record"](taxon_record) == "ERR_TAXON_SENSITIVE_SCOPE", "Taxon must reject sensitive classification")
+make polisy_record := ["banka.polisy.rights-policy.v1", "policy:unsafe", true, true, false, true]
+assert(polisy["validate_record"](polisy_record) == "ERR_POLISY_POLICY_INVARIANT", "Polisy must reject coercive policies")
+make invalid_mode := ["REQ-2", "asset:node-2", "test", "authority:test", ["evidence:test"], "execute"]
+assert(not krios_asm["validate_request"](invalid_mode)[0], "execute mode must be rejected")
+make population_request := ["REQ-3", "population", "bulk policy", "authority:none", ["evidence:test"], "plan"]
+assert(not polisy["validate_request"](population_request)[0], "population targeting must fail")
+assert(volt_c["framework_manifest"]()[0] == "banka.volt-c.v1", "Volt-C must be importable and versioned")
+assert(structura["framework_manifest"]()[0] == "banka.structura.v1", "Structura must be importable and versioned")
+assert(flowsync["framework_manifest"]()[0] == "banka.flowsync.v1", "FlowSync must be importable and versioned")
+assert(biolog["framework_manifest"]()[0] == "banka.biolog.v1", "BioLog must be importable and versioned")
+assert(nutriscript["framework_manifest"]()[0] == "banka.nutriscript.v1", "NutriScript must be importable and versioned")
+assert(genedit["framework_manifest"]()[0] == "banka.genedit.v1", "GenEdit must be importable and versioned")
+assert(memlink["framework_manifest"]()[0] == "banka.memlink.v1", "MemLink must be importable and versioned")
+assert(neuroc["framework_manifest"]()[0] == "banka.neuroc.v1", "NeuroC must be importable and versioned")
+assert(rewrite["framework_manifest"]()[0] == "banka.rewrite.v1", "ReWrite must be importable and versioned")
+assert(logistol["framework_manifest"]()[0] == "banka.logistol.v1", "Logistol must be importable and versioned")
+assert(reliant["framework_manifest"]()[0] == "banka.reliant.v1", "Reliant must be importable and versioned")
+assert(lingua["framework_manifest"]()[0] == "banka.lingua.v1", "Lingua must be importable and versioned")
+emit "BANKA_DOMAIN_FRAMEWORKS_V1:PASS"

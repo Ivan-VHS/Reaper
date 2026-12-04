@@ -1,0 +1,51 @@
+# Banka domain framework catalog v1.
+import "./languages/krios_asm.rpr" as krios_asm
+import "./languages/volt_c.rpr" as volt_c
+import "./languages/structura.rpr" as structura
+import "./languages/flowsync.rpr" as flowsync
+import "./languages/biolog.rpr" as biolog
+import "./languages/nutriscript.rpr" as nutriscript
+import "./languages/genedit.rpr" as genedit
+import "./languages/memlink.rpr" as memlink
+import "./languages/neuroc.rpr" as neuroc
+import "./languages/rewrite.rpr" as rewrite
+import "./languages/logistol.rpr" as logistol
+import "./languages/taxon.rpr" as taxon
+import "./languages/reliant.rpr" as reliant
+import "./languages/polisy.rpr" as polisy
+import "./languages/lingua.rpr" as lingua
+export make BANKA_CATALOG_SCHEMA := "reaper.banka.domain-framework-catalog.v1"
+export make BANKA_CATALOG_COUNT := 15
+export craft banka_frameworks() {
+ yield [
+  ["banka.krios-asm.v1", "krios-asm", "Krios-ASM", "kora", "Facility sensor and cryogenic-equipment evidence", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.volt-c.v1", "volt-c", "Volt-C", "fundament", "Energy telemetry and offline load review", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.structura.v1", "structura", "Structura", "kora", "Structural observation and integrity evidence", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.flowsync.v1", "flowsync", "FlowSync", "systems-basement", "Facility flow telemetry and maintenance evidence", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.biolog.v1", "biolog", "BioLog", "hypofis", "Pseudonymous non-interventional biological research records", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.nutriscript.v1", "nutriscript", "NutriScript", "buffet", "Meal-plan and allergen-review metadata", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.genedit.v1", "genedit", "GenEdit", "finishing", "Genomic variant annotation and research provenance", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.memlink.v1", "memlink", "MemLink", "archive", "Owner-controlled consent-based personal archive metadata", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.neuroc.v1", "neuroc", "NeuroC", "hippocampus", "Read-only neurodata dataset and consent metadata", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.rewrite.v1", "rewrite", "ReWrite", "hippocampus", "User-authored profile versioning and provenance", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.logistol.v1", "logistol", "Logistol", "dislocations", "Non-person equipment and asset routing plans", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.taxon.v1", "taxon", "Taxon", "systematizator", "Non-sensitive asset ontology and metadata classification", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.reliant.v1", "reliant", "Reliant", "servernaya", "Static review of declarative plans, effects and evidence", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.polisy.v1", "polisy", "Polisy", "office", "Rights-preserving consent and governance policies", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"],
+  ["banka.lingua.v1", "lingua", "Lingua", "broadway", "Accessible terminology mapping and transparent localization", "reference-runtime-only", [], "docs/BANKA_DOMAIN_FRAMEWORKS_V1.md"]
+ ]
+}
+export craft banka_find(identifier) {
+ vary found := nothing
+ each row in banka_frameworks() { when row[0] == identifier or row[1] == identifier or row[2] == identifier { change found := row } }
+ yield found
+}
+export craft banka_validate_catalog() {
+ make rows := banka_frameworks()
+ vary ids := []
+ vary slugs := []
+ vary valid := size(rows) == BANKA_CATALOG_COUNT
+ each row in rows { when size(row) != 8 { change valid := false } when size(row) == 8 { change ids := push(ids, row[0]) change slugs := push(slugs, row[1]) } }
+ when size(unique(ids)) != size(ids) or size(unique(slugs)) != size(slugs) { change valid := false }
+ yield valid
+}

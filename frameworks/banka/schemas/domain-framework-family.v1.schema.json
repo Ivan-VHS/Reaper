@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reaper Banka Domain Framework Family v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "family",
+    "canonical_language",
+    "foreign_dialects",
+    "runtime",
+    "safety",
+    "profiles"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.banka-domain-framework-family.v1"
+    },
+    "version": {
+      "type": "string"
+    },
+    "family": {
+      "const": "Banka"
+    },
+    "canonical_language": {
+      "type": "object",
+      "required": [
+        "name",
+        "source_extension"
+      ],
+      "properties": {
+        "name": {
+          "const": "Reaper"
+        },
+        "source_extension": {
+          "const": ".rpr"
+        }
+      }
+    },
+    "foreign_dialects": {
+      "type": "object",
+      "required": [
+        "status",
+        "adapters"
+      ],
+      "properties": {
+        "status": {
+          "const": "catalogued-not-parsed"
+        },
+        "adapters": {
+          "const": "not-implemented"
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "required": [
+        "maturity",
+        "native_aot",
+        "host_dispatch"
+      ],
+      "properties": {
+        "maturity": {
+          "const": "reference-runtime-only"
+        },
+        "native_aot": {
+          "const": "unsupported"
+        },
+        "host_dispatch": {
+          "const": "disabled"
+        }
+      }
+    },
+    "safety": {
+      "type": "object",
+      "required": [
+        "no_physical_actuation",
+        "no_medical_intervention",
+        "no_genome_editing",
+        "no_neural_writes",
+        "no_memory_or_identity_mutation",
+        "no_human_relocation",
+        "no_sensitive_person_classification",
+        "no_population_coercion",
+        "human_review_required",
+        "consent_and_provenance_required",
+        "deny_unknown_effects"
+      ],
+      "properties": {
+        "no_physical_actuation": {
+          "const": true
+        },
+        "no_medical_intervention": {
+          "const": true
+        },
+        "no_genome_editing": {
+          "const": true
+        },
+        "no_neural_writes": {
+          "const": true
+        },
+        "no_memory_or_identity_mutation": {
+          "const": true
+        },
+        "no_human_relocation": {
+          "const": true
+        },
+        "no_sensitive_person_classification": {
+          "const": true
+        },
+        "no_population_coercion": {
+          "const": true
+        },
+        "human_review_required": {
+          "const": true
+        },
+        "consent_and_provenance_required": {
+          "const": true
+        },
+        "deny_unknown_effects": {
+          "const": true
+        }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "source",
+          "execution",
+          "maturity"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "execution": {
+            "const": "review-plan-only"
+          },
+          "maturity": {
+            "const": "reference-runtime-only"
+          }
+        }
+      }
+    }
+  }
+}

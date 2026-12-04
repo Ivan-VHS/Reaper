@@ -115,6 +115,12 @@ jobs:
         run: |
           python -m reaper examples/framework_registry.rpr | tee framework-registry.txt
           grep -qx "REAPER_FRAMEWORK_REGISTRY_V1:PASS" framework-registry.txt
+      - name: Validate and execute Banka framework family
+        run: |
+          python -m reaper --check examples/banka_frameworks_smoke.rpr
+          python -m reaper examples/banka_frameworks_smoke.rpr | tee banka-frameworks.txt
+          grep -qx "BANKA_DOMAIN_FRAMEWORKS_V1:PASS" banka-frameworks.txt
+          python -m unittest tests.test_banka_frameworks -v
       - name: Validate Neural Systems v1 example
         run: python -m reaper --check examples/neural_systems.rpr
       - name: Run Neural Systems v1 conformance fixtures
