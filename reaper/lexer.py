@@ -142,11 +142,8 @@ class Lexer:
                 self._token("NEWLINE", "\n")
             elif char == "#":
                 self._skip_comment()
-            elif (glyph := match_glyph(self.source, self.index)) is not None:
-                start_line, start_column = self.line, self.column
-                for _ in glyph:
-                    self._advance()
-                self.tokens.append(Token("GLYPH", glyph, start_line, start_column))
+            elif char in self._GLYPH_CHARS:
+                self._glyph_operator()
             elif char == '"':
                 self._string()
             elif char.isascii() and char.isdigit():
@@ -206,6 +203,37 @@ class Lexer:
         self.tokens.append(
             replace(token, syntax_mode=mode, locale=locale)
         )
+        delimiter_openers = {"(", "[", "{"}
+        delimiter_closers = {")": "(", "]": "[", "}": "{"}
+        if token.kind in delimiter_openers:
+            self._delimiter_stack.append(token.kind)
+        elif token.kind in delimiter_closers:
+            if self._delimiter_stack and self._delimiter_stack[-1] == delimiter_closers[token.kind]:
+                self._delimiter_stack.pop()
+
+    def _emit_token(
+        self, kind: str, value: str, line: int, column: int, byte_start: int
+    ) -> None:
+        start = self.index - len(value)
+        self._append_token(Token(
+            kind, value, line, column,
+            self._span(start, byte_start, line, column),
+        ))
+
+    def _triplet_is_balanced_delimiters(self, value: str) -> bool:
+        """Return false if this lexeme would consume a delimiter opened earlier."""
+        openers = {"(": ")", "[": "]", "{": "}"}
+        closers = {")": "(", "]": "[", "}": "{"}
+        stack = list(self._delimiter_stack)
+        base_depth = len(stack)
+        for char in value:
+            if char in openers:
+                stack.append(char)
+            elif char in closers and stack and stack[-1] == closers[char]:
+                if len(stack) <= base_depth:
+                    return False
+                stack.pop()
+        return True
 
     def _profile_at(self, offset: int) -> tuple[str, str]:
         if self.prepared is None:
@@ -263,7 +291,7 @@ class Lexer:
                 value.append(char)
         if self._at_end():
             self._raise_lex_error(
-                "unterminated string literal", start_offset, start_offset + 1
+                "unterminated string literal", start, start + 1
             )
         self._advance()
         self._append_token(Token(
@@ -310,7 +338,7 @@ class Lexer:
 
     def _glyph_operator(self) -> None:
         glyph = match_glyph(self.source, self.index)
-        if glyph is None:
+        if glyph is None or not self._triplet_is_balanced_delimiters(glyph):
             self._operator_or_punctuation()
             return
         start_line, start_column = self.line, self.column
@@ -328,7 +356,7 @@ class Lexer:
         triplet = self.source[self.index:self.index + 3]
         # A catalogue lexeme must not swallow adjacent delimiters that close
         # a currently open list, call, or block (for example, []] or ]]]).
-        if token_is_reserved(triplet) and not self._triplet_is_balanced_delimiters(triplet):
+        if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
             for _ in range(3):
                 self._advance()
             self._append_token(Token(
