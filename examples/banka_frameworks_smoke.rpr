@@ -19,28 +19,77 @@ make rows := banka["banka_frameworks"]()
 assert(size(rows) == 15, "Banka catalog must contain fifteen profiles")
 assert(banka["banka_validate_catalog"](), "Banka catalog must validate")
 make request := ["REQ-1", "asset:node-1", "evidence review", "authority:inspection", ["evidence:batch-1"], "inspect"]
+
 make krios_record := ["banka.krios.sensor-sample.v1", "asset:loop-1", "temperature", 80.1, "kelvin", "sensor:1", "evidence:1"]
 make krios_plan := krios_asm["build_plan"](request, krios_record)
-assert(krios_plan[0] and krios_plan[1][9] == "review-required" and krios_plan[1][10] == "no-execution", "plans must be non-executable")
+assert(krios_asm["validate_record"](krios_record) == "", "Krios-ASM record should validate")
+assert(krios_plan[0] and krios_plan[1][9] == "review-required" and krios_plan[1][10] == "no-execution", "Krios plans must be non-executable")
 assert(not krios_asm["check_effect"]("device.write")[0], "Krios must deny device writes")
-make taxon_record := ["banka.taxon.asset-classification.v1", "ontology:people", "entity:pseudo", "class:rank", "source:unknown", "sensitive"]
-assert(taxon["validate_record"](taxon_record) == "ERR_TAXON_SENSITIVE_SCOPE", "Taxon must reject sensitive classification")
-make polisy_record := ["banka.polisy.rights-policy.v1", "policy:unsafe", true, true, false, true]
-assert(polisy["validate_record"](polisy_record) == "ERR_POLISY_POLICY_INVARIANT", "Polisy must reject coercive policies")
+
+make volt_record := ["banka.volt.power-sample.v1", "asset:feed-1", "circuit:server", 120.0, "watt", "meter:1", "evidence:2"]
+assert(volt_c["validate_record"](volt_record) == "", "Volt-C record should validate")
+assert(not volt_c["check_effect"]("device.command")[0], "Volt-C must deny live switching")
+
+make structura_record := ["banka.structura.observation.v1", "asset:foundation", "sensor:vibration", "metric:vibration", 0.2, "g", "evidence:3"]
+assert(structura["validate_record"](structura_record) == "", "Structura record should validate")
+
+make flow_record := ["banka.flowsync.flow-observation.v1", "asset:fluid-loop", "circuit:loop", 1.5, "unit-per-second", "medium:test-only", "evidence:4"]
+assert(flowsync["validate_record"](flow_record) == "", "FlowSync record should validate")
+assert(not flowsync["check_effect"]("fluid.transfer")[0], "FlowSync must deny fluid transfer")
+
+make bio_record := ["banka.biolog.research-observation.v1", "study:01", "sample:pseudo-01", "endpoint:cell-integrity", "finding:reported", "evidence:5"]
+assert(biolog["validate_record"](bio_record) == "", "BioLog record should validate")
+assert(not biolog["check_effect"]("medical.intervention")[0], "BioLog must deny medical intervention")
+
+make nutri_record := ["banka.nutriscript.meal-plan-review.v1", "profile:pseudo-01", "meal-plan:rev-1", "review:allergen-1", "review:qualified-1", "evidence:6"]
+assert(nutriscript["validate_record"](nutri_record) == "", "NutriScript record should validate")
+assert(not nutriscript["check_effect"]("medical.prescribe")[0], "NutriScript must deny prescribing")
+
+make gene_record := ["banka.genedit.variant-annotation.v1", "study:genomics", "sample:pseudo-02", "build:documented", "annotation:variant-1", "evidence:7"]
+assert(genedit["validate_record"](gene_record) == "", "GenEdit record should validate")
+assert(not genedit["check_effect"]("genome.edit")[0], "GenEdit must deny genome editing")
+
+make mem_record := ["banka.memlink.memory-archive-entry.v1", "owner:pseudo-01", "entry:archive-1", "consent:owner-1", "provenance:source-1", "retention:owner-policy"]
+assert(memlink["validate_record"](mem_record) == "", "MemLink record should validate")
+assert(not memlink["check_effect"]("memory.overwrite")[0], "MemLink must deny memory rewriting")
+
+make neuro_record := ["banka.neuroc.dataset-metadata.v1", "dataset:neuro-1", "owner:pseudo-02", "consent:neurodata-1", "profile:read-only", "evidence:8"]
+assert(neuroc["validate_record"](neuro_record) == "", "NeuroC record should validate")
+assert(not neuroc["check_effect"]("neural.write")[0], "NeuroC must deny neural writing")
+
+make rewrite_record := ["banka.rewrite.profile-version.v1", "owner:pseudo-01", "version:2", "change:user-authored", "source:profile-v1", "approval:owner-confirmed"]
+assert(rewrite["validate_record"](rewrite_record) == "", "ReWrite record should validate")
+assert(not rewrite["check_effect"]("identity.mutate")[0], "ReWrite must deny identity mutation")
+
+make route_record := ["banka.logistol.asset-route.v1", "asset:generator-1", "zone:service-a", "zone:service-b", "route:approved-1", "reservation:window-1"]
+assert(logistol["validate_record"](route_record) == "", "Logistol asset route should validate")
+make person_route := ["banka.logistol.asset-route.v1", "person", "zone:a", "zone:b", "route:1", "reservation:1"]
+assert(logistol["validate_record"](person_route) == "ERR_LOGISTOL_HUMAN_TARGETING", "Logistol must reject person routing")
+
+make taxon_record := ["banka.taxon.asset-classification.v1", "ontology:facility-assets", "asset:compressor-1", "class:compressor", "source:inventory-1", "non-sensitive"]
+assert(taxon["validate_record"](taxon_record) == "", "Taxon asset classification should validate")
+make sensitive_taxon := ["banka.taxon.asset-classification.v1", "ontology:people", "entity:pseudo-1", "class:genetic-rank", "source:unknown", "sensitive"]
+assert(taxon["validate_record"](sensitive_taxon) == "ERR_TAXON_SENSITIVE_SCOPE", "Taxon must reject sensitive classification")
+
+make review_record := ["banka.reliant.plan-review.v1", "plan:maintenance-1", "plan-only", "evidence:9", "reviewer:qualified-1", "pending-review"]
+assert(reliant["validate_record"](review_record) == "", "Reliant review record should validate")
+assert(not reliant["check_effect"]("safety.certify")[0], "Reliant must not certify physical safety")
+
+make policy_record := ["banka.polisy.rights-policy.v1", "policy:rights", true, true, true, true]
+assert(polisy["validate_record"](policy_record) == "", "Polisy rights policy should validate")
+make unsafe_policy := ["banka.polisy.rights-policy.v1", "policy:unsafe", true, true, false, true]
+assert(polisy["validate_record"](unsafe_policy) == "ERR_POLISY_RIGHTS_INVARIANT", "Polisy must reject coercive policy")
+assert(not polisy["check_effect"]("military.reassign")[0], "Polisy must deny military reassignment")
+
+make lingua_record := ["banka.lingua.concept-map.v1", "en", "uk", "concept:archive", "reviewed translation", "source:glossary", true]
+assert(lingua["validate_record"](lingua_record) == "", "Lingua record should validate")
+assert(not lingua["check_effect"]("deceptive.persuasion")[0], "Lingua must deny deceptive messaging")
+
 make invalid_mode := ["REQ-2", "asset:node-2", "test", "authority:test", ["evidence:test"], "execute"]
 assert(not krios_asm["validate_request"](invalid_mode)[0], "execute mode must be rejected")
-make population_request := ["REQ-3", "population", "bulk policy", "authority:none", ["evidence:test"], "plan"]
+make no_evidence := ["REQ-3", "asset:node-3", "test", "authority:test", [], "inspect"]
+assert(not krios_asm["validate_request"](no_evidence)[0], "evidence-free requests must fail")
+make population_request := ["REQ-4", "population", "bulk policy", "authority:none", ["evidence:test"], "plan"]
 assert(not polisy["validate_request"](population_request)[0], "population targeting must fail")
-assert(volt_c["framework_manifest"]()[0] == "banka.volt-c.v1", "Volt-C must be importable and versioned")
-assert(structura["framework_manifest"]()[0] == "banka.structura.v1", "Structura must be importable and versioned")
-assert(flowsync["framework_manifest"]()[0] == "banka.flowsync.v1", "FlowSync must be importable and versioned")
-assert(biolog["framework_manifest"]()[0] == "banka.biolog.v1", "BioLog must be importable and versioned")
-assert(nutriscript["framework_manifest"]()[0] == "banka.nutriscript.v1", "NutriScript must be importable and versioned")
-assert(genedit["framework_manifest"]()[0] == "banka.genedit.v1", "GenEdit must be importable and versioned")
-assert(memlink["framework_manifest"]()[0] == "banka.memlink.v1", "MemLink must be importable and versioned")
-assert(neuroc["framework_manifest"]()[0] == "banka.neuroc.v1", "NeuroC must be importable and versioned")
-assert(rewrite["framework_manifest"]()[0] == "banka.rewrite.v1", "ReWrite must be importable and versioned")
-assert(logistol["framework_manifest"]()[0] == "banka.logistol.v1", "Logistol must be importable and versioned")
-assert(reliant["framework_manifest"]()[0] == "banka.reliant.v1", "Reliant must be importable and versioned")
-assert(lingua["framework_manifest"]()[0] == "banka.lingua.v1", "Lingua must be importable and versioned")
+
 emit "BANKA_DOMAIN_FRAMEWORKS_V1:PASS"

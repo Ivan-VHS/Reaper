@@ -11,6 +11,10 @@
     "foreign_dialects",
     "runtime",
     "safety",
+    "shared_contract",
+    "catalog",
+    "documentation",
+    "conformance",
     "profiles"
   ],
   "properties": {
@@ -158,6 +162,18 @@
           }
         }
       }
+    },
+    "shared_contract": {
+      "type": "string"
+    },
+    "catalog": {
+      "type": "string"
+    },
+    "documentation": {
+      "type": "string"
+    },
+    "conformance": {
+      "type": "string"
     }
   }
 }
