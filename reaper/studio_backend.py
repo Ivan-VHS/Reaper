@@ -22,7 +22,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from .backend_service import API_VERSION, BackendService
-_REAPER_SOURCE_EXTENSIONS = frozenset({'.rpr', '.most', '.most-uk'})
+_REAPER_SOURCE_EXTENSIONS = frozenset({'.rpr', '.most', '.most-uk', '.rclass', '.rflow'})
 
 PROJECT_SCHEMA = "reaper.studio-project.v1"
 DOCUMENT_SCHEMA = "reaper.studio-document.v1"
@@ -509,6 +509,8 @@ class StudioBackend:
             raise StudioBackendError("invalid_encoding", f"document cannot be encoded as UTF-8: {error}") from error
         if len(rendered) > self.max_document_bytes:
             raise StudioBackendError("size_limit", f"document exceeds the {self.max_document_bytes}-byte limit")
+        if revision >= 2_147_483_647:
+            raise StudioBackendError("revision_exhausted", "document revision reached the supported 32-bit limit")
         if expected_sha256 is not None and (
             not isinstance(expected_sha256, str) or not _SHA256.fullmatch(expected_sha256)
         ):
