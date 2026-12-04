@@ -29,6 +29,11 @@ class OperatorCatalogCliTests(unittest.TestCase):
         self.assertTrue(result)
         self.assertTrue(all("glyph" in item and "id" in item for item in result))
 
+    def test_systems_ecosystem_command_uses_declared_arguments(self) -> None:
+        code, stdout, stderr = self.run_cli("--systems-ecosystems")
+        self.assertEqual(code, 0, stderr)
+        self.assertIn("Systems ecosystem matrix:", stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
