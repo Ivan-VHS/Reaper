@@ -40,7 +40,7 @@
     if(!["analyze","tokenize","normalize","transliterate","concordance","unicode"].includes(operation)){
       Object.assign(payload,{source_language:$("linguistics-source-language").value.trim()||"Auto-detect",target_language:$("linguistics-target-language").value.trim()||"English",
         locale:$("linguistics-locale").value.trim(),style:$("linguistics-style").value.trim()||"Faithful, clear, professional",
-        domain:$("linguistics-domain").value.trim()||"General",context:$("linguistics-context").value.slice(0,5000),glossary:[]});
+        domain:$("linguistics-domain").value.trim()||"General",context:$("linguistics-context").value.slice(0,5000),glossary:Array.from(document.querySelectorAll(".term-row")).map(row=>({source:row.querySelector(".term-source")?.value.trim()||"",target:row.querySelector(".term-target")?.value.trim()||"",mode:row.querySelector(".term-mode")?.value||"suggested"})).filter(term=>term.source&&term.target&&term.mode!=="suggested")});
     }
     return payload;
   }

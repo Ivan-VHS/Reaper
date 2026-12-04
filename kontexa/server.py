@@ -349,6 +349,7 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = load_config()
                 if not cfg.get("model"):
                     raise ValueError("Configure a provider model in Settings before running this linguistic task.")
+                approved_glossary = _normalize_glossary(data.get("glossary", []))
                 provider = OpenAICompatibleProvider(base_url=cfg["base_url"], model=cfg["model"], api_key=cfg.get("api_key", ""), timeout=cfg.get("timeout", 150))
                 try:
                     result = run_provider_task(
@@ -359,7 +360,7 @@ class Handler(BaseHTTPRequestHandler):
                         style=fields["style"][0],
                         domain=fields["domain"][0],
                         context=fields["context"][0],
-                        glossary=data.get("glossary", []),
+                        glossary=approved_glossary,
                     )
                 except ValueError as error:
                     raise ProviderError("Provider returned invalid linguistic analysis: " + str(error)) from error
