@@ -130,6 +130,14 @@
       "description": "Offline-first typography, SVG, procedural PNG, PCM WAV, video recipes, local text/data generation and local toolchain routing.",
       "input": "task: catalog|toolchain|route|font|svg|raster|audio|video|text|neural",
       "scope": "bounded-local-generation-and-read-only-tool-discovery"
+    },
+    {
+      "id": "application_forge",
+      "title": "Application Forge",
+      "category": "developer-tools",
+      "description": "Normalize requirements, identify implementation and evidence gaps, create deterministic repair DAGs and bounded application scaffolds.",
+      "input": "task: catalog|analyze|plan|scaffold; project, requirements[], inventory?",
+      "scope": "offline-requirements-gap-analysis-and-plan-only-scaffold"
     }
   ]
 }
