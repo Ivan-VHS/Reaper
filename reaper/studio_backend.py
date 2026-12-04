@@ -554,20 +554,46 @@ class StudioBackend:
                 "language services accept .rpr, .most and .most-uk source files only",
             )
 
-    def check_document(self, project_id: str, relative_path: str) -> tuple[int, dict[str, Any]]:
+    def check_source_text(
+        self,
+        project_id: str,
+        relative_path: str,
+        source: str,
+        *,
+        revision: int = 1,
+    ) -> tuple[int, dict[str, Any]]:
+        """Check the current editor buffer without requiring a prior disk save."""
         self._require_reaper_source(relative_path)
-        snapshot = self.read_document(project_id, relative_path)
-        status, result = self._language.check_source(snapshot.text)
+        revision = self._validate_revision(revision)
+        project = self.open_project(project_id)
+        if not isinstance(source, str) or "\\x00" in source:
+            raise StudioBackendError("invalid_document", "source must be UTF-8 text without NUL characters")
+        try:
+            rendered = source.encode("utf-8")
+        except UnicodeEncodeError as error:
+            raise StudioBackendError("invalid_encoding", f"source cannot be encoded as UTF-8: {error}") from error
+        if len(rendered) > self.max_document_bytes:
+            raise StudioBackendError("size_limit", f"source exceeds the {self.max_document_bytes}-byte limit")
+        status, result = self._language.check_source(source)
         return status, {
             "api_version": API_VERSION,
             "operation": "language.check",
-            "project_id": snapshot.project_id,
-            "document_id": snapshot.document_id,
-            "document_sha256": snapshot.sha256,
-            "document_revision": snapshot.revision,
+            "project_id": project.project_id,
+            "document_id": relative_path,
+            "document_sha256": self._sha256(rendered),
+            "document_revision": revision,
             "ok": bool(result.get("ok", False)),
             "result": result,
         }
+
+    def check_document(self, project_id: str, relative_path: str) -> tuple[int, dict[str, Any]]:
+        snapshot = self.read_document(project_id, relative_path)
+        return self.check_source_text(
+            snapshot.project_id,
+            snapshot.relative_path,
+            snapshot.text,
+            revision=snapshot.revision,
+        )
 
     def run_document(
         self,
