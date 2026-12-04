@@ -123,7 +123,6 @@ typedef enum reaper_mapping_flag {
 } reaper_mapping_flag_t;
 
 #ifdef __cplusplus
-}
 static_assert(offsetof(reaper_handle_t, generation) == 0U, "handle generation ABI offset");
 static_assert(offsetof(reaper_handle_t, ptr) == sizeof(uint64_t), "handle ptr ABI offset");
 static_assert(offsetof(reaper_handle_t, type_tag) == sizeof(uint64_t) + sizeof(uintptr_t), "handle type tag ABI offset");
