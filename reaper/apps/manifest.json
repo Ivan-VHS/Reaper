@@ -154,6 +154,14 @@
       "description": "Run an explicit allow-listed Python, Rust, CMake/CTest or Node build/test preset in a trusted local workspace after plan-bound approval.",
       "input": "workspace_root, scaffold, approval, preset",
       "scope": "explicit-plan-bound-build-test-execution-not-sandboxed"
+    },
+    {
+      "id": "memento",
+      "title": "MEMENTO — Living Stickers",
+      "category": "personal-knowledge",
+      "description": "Local-first evolving notes with lifecycle states, relationships, recurrence, history and reminders.",
+      "input": "stickers: title, body, kind, state, priority, tags, due_at, recurrence, links",
+      "scope": "local-first-pwa-sqlite-wal-authenticated-https"
     }
   ]
 }
