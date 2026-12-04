@@ -20,16 +20,13 @@ craft _studio_relative_path_valid(value, maximum) {
     when not _studio_text_valid(value, maximum) {
         yield false
     }
-    when starts_with(value, "/") or contains(value, "\\") or contains(value, ":") or contains(value, "//") or contains(value, "\\u0000") {
+    when starts_with(value, "/") or contains(value, "\\") or contains(value, ":") or contains(value, "//") {
         yield false
     }
     when starts_with(value, "./") or starts_with(value, "../") or value == "." or value == ".." {
         yield false
     }
-    when contains(value, "/./") or contains(value, "/../") or contains(value, "/.") or contains(value, "/..") {
-        yield false
-    }
-    when ends_with(value, "/") {
+    when contains(value, "/./") or contains(value, "/../") or ends_with(value, "/.") or ends_with(value, "/..") or ends_with(value, "/") {
         yield false
     }
     yield true
