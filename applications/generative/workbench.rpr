@@ -16,7 +16,7 @@ assert(glyphloom["glyphloom_text_advance"]([0, 1, 2], [500, 600, 500], [[0, 1, -
 assert(glyphloom["glyphloom_diacritic_anchor"](500, 200, 700, 10, 20)[0] == "OK", "diacritic anchor rejected")
 
 # Sign, identicon and emblem construction.
-assert(markforge["markforge_shape_svg"]("diamond", 128, "#3157d5")[0] == "OK", "shape SVG generation failed")
+assert(markforge["markforge_shape_svg"]("diamond", 128, "#3157d5")[0] == "OK", "shape SVG generation failed")\nassert(markforge["markforge_icon_set"](["circle", "square", "triangle"], 64, "#3157d5")[0] == "OK", "icon set generation failed")
 make identicon_a := markforge["markforge_identicon"](12345, 7, 8, "#16865b")
 make identicon_b := markforge["markforge_identicon"](12345, 7, 8, "#16865b")
 assert(identicon_a[0] == "OK" and identicon_a == identicon_b, "identicon generation is not deterministic")
@@ -28,7 +28,7 @@ assert(markforge["markforge_badge"]("gold", 3, "#e6b84b")[0] == "OK", "badge gen
 make noise_a := surfacecraft["surfacecraft_noise_field"](8, 6, 123)
 make noise_b := surfacecraft["surfacecraft_noise_field"](8, 6, 123)
 assert(noise_a[0] == "OK" and noise_a == noise_b, "noise generation is not deterministic")
-assert(surfacecraft["surfacecraft_pattern_svg"]("checker", 8, 8, 12, 3, "#000000", "#ffffff")[0] == "OK", "checker tile generation failed")
+assert(surfacecraft["surfacecraft_pattern_svg"]("checker", 8, 8, 12, 3, "#000000", "#ffffff")[0] == "OK", "checker tile generation failed")\nassert(surfacecraft["surfacecraft_pattern_svg"]("checker", 7, 8, 12, 3, "#000000", "#ffffff")[0] == "ERR", "non-periodic checker tile was accepted")
 make heightmap := [[0, 64, 128], [192, 255, 128]]
 assert(surfacecraft["surfacecraft_heightmap_validate"](heightmap)[0] == "OK", "heightmap validation failed")
 assert(surfacecraft["surfacecraft_heightmap_preview"](heightmap, 8)[0] == "OK", "heightmap SVG preview failed")
