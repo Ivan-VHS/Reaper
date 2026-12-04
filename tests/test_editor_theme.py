@@ -32,6 +32,13 @@ class EditorThemeTests(unittest.TestCase):
 
 
 class RetroFutureShellTokenTests(unittest.TestCase):class RetroFutureShellTokenTests(unittest.TestCase):
+    def test_kontexa_loads_the_shared_reaper_identity_token_source(self) -> None:
+        html = (ROOT / "kontexa" / "web" / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "kontexa" / "web" / "app.css").read_text(encoding="utf-8")
+        self.assertIn('/assets/identity/tokens.css', html)
+        self.assertIn('--accent:var(--color-brand,#b8ed62)', css)
+        self.assertIn('--text:var(--color-text,#f0f2f4)', css)
+
     def test_retro_future_material_tokens_preserve_reaper_identity(self) -> None:
         tokens = (ROOT / "assets" / "identity" / "tokens.css").read_text(encoding="utf-8")
         self.assertIn("--color-frame: #111923", tokens)
