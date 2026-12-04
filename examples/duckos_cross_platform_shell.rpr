@@ -60,8 +60,12 @@ assert(mobile["mobile_touch_route"](touch_route[1], touch_event)[0] == "ERR",
     "replayed mobile touch event accepted")
 make mobile_surface := ["reaper.ui.surface.v1", 2, 42, 1080, 2400, 4320,
     10368000, 1, "RGBA8", "visible"]
-assert(mobile["mobile_surface_valid"](mobile_profile, mobile_surface),
+assert(mobile["mobile_surface_valid"](mobile_profile, touch_route[1], mobile_surface),
     "valid mobile surface rejected")
+make foreign_mobile_surface := ["reaper.ui.surface.v1", 3, 99, 1080, 2400, 4320,
+    10368000, 1, "RGBA8", "visible"]
+assert(not mobile["mobile_surface_valid"](mobile_profile, touch_route[1], foreign_mobile_surface),
+    "foreign process surface accepted")
 
 make portal_request := ["reaper.ui.portal.request.v1", 42, 7, "screen.capture", "request-1"]
 make portal_grant := ["reaper.ui.portal.grant.v1", 42, 7, "screen.capture", "allow", 500, 1, false]
