@@ -259,6 +259,30 @@ class ApplicationForgeTests(unittest.TestCase):
             sum(item["capability_count"] for item in result["selected_tools"]),
         )
 
+    def test_source_profile_ids_are_paired_and_deterministic(self):
+        project = {
+            "id": "visual-suite", "name": "Visual Suite", "domain": "visual",
+            "targets": ["linux-x86_64"],
+        }
+        missing_pair = [{
+            "id": "gimp.cap-01", "title": "GIMP: layer support",
+            "description": "Implement layer editing.", "acceptance": ["layer state roundtrips"],
+            "source_tool_id": "gimp",
+        }]
+        with self.assertRaisesRegex(ApplicationInputError, "both source_tool_id"):
+            run(request(requirements=missing_pair))
+        wrong_id = [{
+            "id": "wrong-id", "title": "GIMP: layer support",
+            "description": "Implement layer editing.", "acceptance": ["layer state roundtrips"],
+            "source_tool_id": "gimp", "source_feature_id": "cap-01",
+        }]
+        with self.assertRaisesRegex(ApplicationInputError, "must equal source_tool_id"):
+            run(request(requirements=wrong_id))
+
+    def test_catalog_rejects_decomposition_only_fields(self):
+        with self.assertRaisesRegex(ApplicationInputError, "only valid for decompose"):
+            run({"task": "catalog", "source_tool_ids": ["gimp"]})
+
     def test_decompose_rejects_unknown_or_wrong_domain_source_profiles(self):
         base = {"task": "decompose", "project": {"id": "visual-suite", "name": "Visual", "domain": "visual"}}
         with self.assertRaisesRegex(ApplicationInputError, "unknown source tool"):
