@@ -1411,7 +1411,8 @@ def build_application(request: dict[str, Any], output: str | Path) -> dict[str, 
             "graph_signatures": [item["signature"] for item in application["graphs"]["variants"]],
             "framework_ids": [item["id"] for item in application["frameworks"]],
             "framework_versions": {item["id"]: item["version"] for item in application["frameworks"]},
-            "generator": "Reaper Jora 2.1",
+            "neural_application_ids": [item["id"] for item in application["neural_applications"]],
+            "generator": "Reaper Jora 2.2",
         }
         _write_text(staging, "jora.lock.json", json.dumps(lock, ensure_ascii=False, indent=2) + "\n")
 
