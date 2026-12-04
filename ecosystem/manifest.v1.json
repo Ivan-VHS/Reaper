@@ -43,7 +43,7 @@
     {
       "id": "pytyliki.compute-policy",
       "repository": "Ivan-VHS/Pytyliki",
-      "ref": "adf54b10004fd8a80cbf616ededc523224c5782d",
+      "ref": "967b6a19d47083f6abf549a1f5a8811d14afca06",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
@@ -64,7 +64,7 @@
     {
       "id": "dak.tenant-service-boundary",
       "repository": "Ivan-VHS/DAK",
-      "ref": "06ace210f218cff8ed58b2e2b860f93edf4612c0",
+      "ref": "9fa6853ebbcface24108cce67eeb49d7004def8b",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
@@ -85,7 +85,7 @@
     {
       "id": "oplague.evidence-policy",
       "repository": "Ivan-VHS/OPlague",
-      "ref": "a91c2e94461efaf9cd805cede78e109e0d9b72d1",
+      "ref": "531a6a83c8c8abb8517228a57c6988b7e2490f2f",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
@@ -106,7 +106,7 @@
     {
       "id": "ventusample.audio-workspace",
       "repository": "Ivan-VHS/VentuSample",
-      "ref": "89098a3fc3a421d2dbfd152932042b817c2ede5a",
+      "ref": "844427e45dcfe79e6960c7d6821e041c0f41c6a5",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
@@ -127,7 +127,7 @@
     {
       "id": "kaskad.research-workspace",
       "repository": "Ivan-VHS/Kaskad",
-      "ref": "dcc777ac93b5fa12a087259f2a5839cebf269121",
+      "ref": "c35f994c5d7e33083e69069a5565f6cc1dd38f70",
       "component_version": "1.0.0",
       "compatibility_profile": "rforge.saas-control-plane.v1",
       "descriptor": ".ecosystem/component.json",
