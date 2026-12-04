@@ -180,7 +180,7 @@ def _topological_order(nodes: dict[str, list[str]], label: str) -> list[str]:
 
 def _project_record(value: Any) -> dict[str, Any]:
     row = require_object(value, "project")
-    _reject_unknown_keys(row, {"id", "name", "domain", "version", "targets", "language"}, "project")
+    _reject_unknown_keys(row, {"id", "name", "domain", "version", "targets", "language", "source_catalog_sha256"}, "project")
     project_id = _text(row.get("id"), "project.id", maximum=64)
     if not _ID_RE.fullmatch(project_id):
         raise ApplicationInputError("project.id must match [a-z][a-z0-9._-]{0,63}")
@@ -193,7 +193,7 @@ def _project_record(value: Any) -> dict[str, Any]:
     version = _text(row.get("version", "0.1.0"), "project.version", maximum=32)
     if not re.fullmatch(r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", version):
         raise ApplicationInputError("project.version must be semantic MAJOR.MINOR.PATCH")
-    return {
+    normalized = {
         "id": project_id,
         "name": _text(row.get("name"), "project.name", maximum=160),
         "domain": domain,
@@ -201,6 +201,12 @@ def _project_record(value: Any) -> dict[str, Any]:
         "targets": targets,
         "language": _text(row.get("language", "reaper"), "project.language", maximum=32),
     }
+    source_catalog_sha256 = row.get("source_catalog_sha256")
+    if source_catalog_sha256 is not None:
+        if not isinstance(source_catalog_sha256, str) or not _SHA256_RE.fullmatch(source_catalog_sha256):
+            raise ApplicationInputError("project.source_catalog_sha256 must be 64 lowercase hex characters")
+        normalized["source_catalog_sha256"] = source_catalog_sha256
+    return normalized
 
 
 def _requirements(value: Any, domain: str, project_targets: list[str]) -> list[dict[str, Any]]:
@@ -532,7 +538,10 @@ def _scaffold(request: dict[str, Any], analysis: dict[str, Any], plan: dict[str,
     owner = _DOMAIN_OWNERS[project["domain"]]
     requirements_doc = [f"# {project['name']} — requirements", "", f"Application domain: `{project['domain']}`", ""]
     for req in request["requirements"]:
-        requirements_doc.extend([f"## {req['id']}: {req['title']}", "", req["description"] or "Specification pending.", "", "Acceptance criteria:"])
+        requirements_doc.extend([f"## {req['id']}: {req['title']}", "", req["description"] or "Specification pending.", ""])
+        if req["source_tool_id"]:
+            requirements_doc.append(f"Source profile: {req['source_tool_id']} / {req['source_feature_id']}")
+        requirements_doc.extend(["", "Acceptance criteria:"])
         requirements_doc.extend([f"- [ ] {item}" for item in req["acceptance"]] or ["- [ ] Define measurable acceptance criteria."])
         if req["depends_on"]:
             requirements_doc.extend(["", "Dependencies: " + ", ".join(f"`{item}`" for item in req["depends_on"])])
@@ -691,10 +700,12 @@ def _decompose(project: dict[str, Any], source_tool_ids: Any = None) -> dict[str
                 "priority": "normal",
             })
     source_bytes = _canonical(catalog).encode("utf-8")
+    source_catalog_sha256 = hashlib.sha256(source_bytes).hexdigest()
+    project = {**project, "source_catalog_sha256": source_catalog_sha256}
     return {
         "schema": "reaper.application-forge.decomposition.v1",
         "project": project,
-        "source_catalog_sha256": hashlib.sha256(source_bytes).hexdigest(),
+        "source_catalog_sha256": source_catalog_sha256,
         "source_catalog_provenance": catalog.get("provenance", {}),
         "domain": project["domain"],
         "selected_tools": [{"id": item["id"], "name": item["name"], "capability_count": len(item["capabilities"])} for item in selected],
