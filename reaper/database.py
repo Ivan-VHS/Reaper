@@ -506,11 +506,11 @@ class Connection:
         try:
             value = body(transaction)
         except Exception as error:
-            rollback = transaction._rollback()
-            details = {"cause": f"{type(error).__name__}: {error}"}
+            rollback = transaction._rollback(allow_managed=True)
+            message = f"transaction callback failed ({type(error).__name__}: {error}); changes were rolled back"
             if not rollback.succeeded:
-                details["rollback_error"] = rollback.error.as_dict() if rollback.error else {}
-            return _failure(DbError(DbErrorKind.TRANSACTION, 0, "transaction callback failed; changes were rolled back", details_to_sql(details)))
+                message += "; ROLLBACK also failed"
+            return _failure(DbError(DbErrorKind.TRANSACTION, 0, message))
         if isinstance(value, ResultValue) and not value.succeeded:
             rollback = transaction._rollback(allow_managed=True)
             if rollback.succeeded:
