@@ -8,6 +8,7 @@ from typing import Any, Callable
 from . import (
     api_gateway,
     application_forge,
+    workspace_apply,
     bf_vm,
     content_foundry,
     dag_runner,
@@ -35,6 +36,7 @@ _HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "table_cleaner": table_cleaner.run,
     "api_gateway": api_gateway.run,
     "application_forge": application_forge.run,
+    "workspace_apply": workspace_apply.run,
     "secret_patrol": secret_patrol.run,
     "latency_probe": latency_probe.run,
     "dag_runner": dag_runner.run,
