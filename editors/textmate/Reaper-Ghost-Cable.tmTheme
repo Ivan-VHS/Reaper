@@ -1,24 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>name</key><string>Reaper — Ghost &amp; Cable</string>
-  <key>settings</key>
-  <array>
-    <dict><key>settings</key><dict><key>background</key><string>#0B1015</string><key>foreground</key><string>#D5DCE2</string><key>caret</key><string>#77C9FF</string><key>selection</key><string>#24394C</string><key>lineHighlight</key><string>#111A22</string><key>invisibles</key><string>#27333D</string></dict></dict>
-    <dict><key>name</key><string>Comments</string><key>scope</key><string>comment</string><key>settings</key><dict><key>foreground</key><string>#71818F</string><key>fontStyle</key><string>italic</string></dict></dict>
-    <dict><key>name</key><string>Implemented Reaper keywords</string><key>scope</key><string>keyword.control.reaper, keyword.declaration.function.reaper</string><key>settings</key><dict><key>foreground</key><string>#57B9FF</string><key>fontStyle</key><string>bold</string></dict></dict>
-    <dict><key>name</key><string>Reserved syntax</string><key>scope</key><string>keyword.other.reserved.reaper</string><key>settings</key><dict><key>foreground</key><string>#C47B55</string><key>fontStyle</key><string>italic</string></dict></dict>
-    <dict><key>name</key><string>Strings</string><key>scope</key><string>string.quoted.double.reaper</string><key>settings</key><dict><key>foreground</key><string>#92A76C</string></dict></dict>
-    <dict><key>name</key><string>Numbers</string><key>scope</key><string>constant.numeric.reaper</string><key>settings</key><dict><key>foreground</key><string>#E2AE5C</string></dict></dict>
-    <dict><key>name</key><string>Constants</string><key>scope</key><string>constant.language.reaper</string><key>settings</key><dict><key>foreground</key><string>#83C8D7</string><key>fontStyle</key><string>bold</string></dict></dict>
-    <dict><key>name</key><string>Functions</string><key>scope</key><string>entity.name.function.reaper, entity.name.function.call.reaper, support.function.builtin.reaper</string><key>settings</key><dict><key>foreground</key><string>#E4A56D</string></dict></dict>
-    <dict><key>name</key><string>Types</string><key>scope</key><string>storage.type.reaper</string><key>settings</key><dict><key>foreground</key><string>#91B8C9</string></dict></dict>
-    <dict><key>name</key><string>Operators</string><key>scope</key><string>keyword.operator.reaper</string><key>settings</key><dict><key>foreground</key><string>#C96D64</string></dict></dict>
-    <dict><key>name</key><string>Punctuation</string><key>scope</key><string>punctuation.separator.reaper</string><key>settings</key><dict><key>foreground</key><string>#9AA8B3</string></dict></dict>
-    <dict><key>name</key><string>Invalid syntax</string><key>scope</key><string>invalid.illegal.reaper</string><key>settings</key><dict><key>foreground</key><string>#FF8C80</string><key>fontStyle</key><string>underline</string></dict></dict>
-  </array>
-  <key>uuid</key><string>3ddcda77-6f2a-47c7-9c50-e32dba7b4c11</string>
-  <key>colorSpaceName</key><string>sRGB</string>
-</dict>
-</plist>
+<plist version="1.0"><dict>
+<key>name</key><string>Reaper — Ghost &amp; Cable</string>
+<key>settings</key><array>
+<dict><key>settings</key><dict><key>background</key><string>#080E14</string><key>foreground</key><string>#E1E8ED</string><key>caret</key><string>#A5D9F1</string><key>selection</key><string>#244B65</string><key>lineHighlight</key><string>#101A23</string><key>invisibles</key><string>#25333D</string></dict></dict>
+<dict><key>name</key><string>Comments</string><key>scope</key><string>comment</string><key>settings</key><dict><key>foreground</key><string>#91A0AA</string><key>fontStyle</key><string>italic</string></dict></dict>
+<dict><key>name</key><string>Declarations</string><key>scope</key><string>keyword.declaration.reaper</string><key>settings</key><dict><key>foreground</key><string>#73C2F0</string><key>fontStyle</key><string>bold</string></dict></dict>
+<dict><key>name</key><string>Control flow</string><key>scope</key><string>keyword.control.reaper</string><key>settings</key><dict><key>foreground</key><string>#E17A70</string><key>fontStyle</key><string>bold</string></dict></dict>
+<dict><key>name</key><string>Imports</string><key>scope</key><string>keyword.import.reaper</string><key>settings</key><dict><key>foreground</key><string>#D5B477</string></dict></dict>
+<dict><key>name</key><string>Reserved syntax</string><key>scope</key><string>keyword.other.reserved.reaper</string><key>settings</key><dict><key>foreground</key><string>#BD927E</string><key>fontStyle</key><string>italic</string></dict></dict>
+<dict><key>name</key><string>Strings</string><key>scope</key><string>string.quoted.double.reaper</string><key>settings</key><dict><key>foreground</key><string>#AFC58A</string></dict></dict>
+<dict><key>name</key><string>Escape sequences</string><key>scope</key><string>constant.character.escape.reaper</string><key>settings</key><dict><key>foreground</key><string>#D7A6E4</string><key>fontStyle</key><string>bold</string></dict></dict>
+<dict><key>name</key><string>Numbers</string><key>scope</key><string>constant.numeric.reaper</string><key>settings</key><dict><key>foreground</key><string>#F0BD72</string></dict></dict>
+<dict><key>name</key><string>Constants</string><key>scope</key><string>constant.language.reaper</string><key>settings</key><dict><key>foreground</key><string>#91D4C3</string><key>fontStyle</key><string>bold</string></dict></dict>
+<dict><key>name</key><string>Functions</string><key>scope</key><string>entity.name.function.reaper, entity.name.function.call.reaper</string><key>settings</key><dict><key>foreground</key><string>#E4B17B</string></dict></dict>
+<dict><key>name</key><string>Built-ins</string><key>scope</key><string>support.function.builtin.reaper</string><key>settings</key><dict><key>foreground</key><string>#E7C77C</string></dict></dict>
+<dict><key>name</key><string>Types</string><key>scope</key><string>storage.type.reaper</string><key>settings</key><dict><key>foreground</key><string>#9DD7E7</string></dict></dict>
+<dict><key>name</key><string>Operators</string><key>scope</key><string>keyword.operator.reaper</string><key>settings</key><dict><key>foreground</key><string>#D98C8A</string></dict></dict>
+<dict><key>name</key><string>Punctuation</string><key>scope</key><string>punctuation.separator.reaper</string><key>settings</key><dict><key>foreground</key><string>#B1BEC7</string></dict></dict>
+<dict><key>name</key><string>Invalid syntax</string><key>scope</key><string>invalid.illegal.reaper</string><key>settings</key><dict><key>foreground</key><string>#FF9C94</string><key>fontStyle</key><string>underline</string></dict></dict>
+</array>
+<key>uuid</key><string>3ddcda77-6f2a-47c7-9c50-e32dba7b4c11</string>
+<key>colorSpaceName</key><string>sRGB</string>
+</dict></plist>

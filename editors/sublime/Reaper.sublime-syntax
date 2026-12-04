@@ -10,12 +10,16 @@ contexts:
     - include: strings
     - match: '\b(craft|функция)(\s+)([\p{L}_][\p{L}\p{N}_]*)'
       captures:
-        1: keyword.declaration.function.reaper
+        1: keyword.declaration.reaper
         3: entity.name.function.reaper
-    - match: '\b(?:true|false|nothing)\b'
+    - match: '\b(?:true|false|nothing|истина|ложь|ничего)\b'
       scope: constant.language.reaper
-    - match: '\b(?:make|vary|change|craft|yield|emit|when|otherwise|each|in|loop|while|and|or|not|import|export|as|пусть|переменная|изменить|функция|вернуть|вывести|если|иначе|для|в|цикл|пока|истина|ложь|ничего|и|или|не|импорт|экспорт|как)\b'
+    - match: '\b(?:make|vary|change|craft|пусть|переменная|изменить|функция)\b'
+      scope: keyword.declaration.reaper
+    - match: '\b(?:yield|emit|when|otherwise|each|in|loop|while|and|or|not|вернуть|вывести|если|иначе|для|в|цикл|пока|и|или|не)\b'
       scope: keyword.control.reaper
+    - match: '\b(?:import|export|as|импорт|экспорт|как)\b'
+      scope: keyword.import.reaper
     - match: '\b(?:module|pub|fn|struct|enum|trait|impl|type|const|let|mut|return|if|else|match|region|raw|arena|signal|async|await|test|comptime|requires|ensures|unsafe|extern|drop|where|for|break|continue|defer|модуль|публичный|процедура|структура|перечисление|типаж|реализация|тип|константа|связать|изменяемый|возврат|условие|альтернатива|выбор|область|сырой|арена|сигнал|асинхронно|ожидать|тест|вычислить_при_сборке|требует|гарантирует|небезопасно|внешний|где|уничтожить|для_каждого|прервать|продолжить|отложить)\b'
       scope: keyword.other.reserved.reaper
     - match: '\b(?:i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|unit|option|result)\b'

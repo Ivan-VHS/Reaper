@@ -1,13 +1,16 @@
-.reaper-highlighted .reaper-token-keyword { color: #57B9FF !important; font-weight: 650; text-shadow: 0 0 5px #57B9FF22; }
-.reaper-highlighted .reaper-token-reserved { color: #C47B55 !important; font-style: italic; }
-.reaper-highlighted .reaper-token-string { color: #92A76C !important; text-shadow: 0 0 4px #92A76C1C; }
-.reaper-highlighted .reaper-token-number { color: #E2AE5C !important; }
-.reaper-highlighted .reaper-token-constant { color: #83C8D7 !important; font-weight: 650; }
+/* Browser code adapter — palette aligned with design-system/ghost-cable/tokens.v1.json */
+.reaper-highlighted .reaper-token-declaration { color:#73C2F0!important; font-weight:700; }
+.reaper-highlighted .reaper-token-control { color:#E17A70!important; font-weight:650; }
+.reaper-highlighted .reaper-token-import { color:#D5B477!important; }
+.reaper-highlighted .reaper-token-reserved { color:#BD927E!important; font-style:italic; }
+.reaper-highlighted .reaper-token-string { color:#AFC58A!important; }
+.reaper-highlighted .reaper-token-number { color:#F0BD72!important; }
+.reaper-highlighted .reaper-token-constant { color:#91D4C3!important; font-weight:650; }
 .reaper-highlighted .reaper-token-function,
-.reaper-highlighted .reaper-token-function-declaration,
-.reaper-highlighted .reaper-token-builtin { color: #E4A56D !important; }
-.reaper-highlighted .reaper-token-type { color: #91B8C9 !important; }
-.reaper-highlighted .reaper-token-variable { color: inherit; }
-.reaper-highlighted .reaper-token-operator { color: #C96D64 !important; }
-.reaper-highlighted .reaper-token-punctuation { color: #9AA8B3 !important; }
-.reaper-highlighted .reaper-token-comment { color: #71818F !important; font-style: italic; }
+.reaper-highlighted .reaper-token-function-declaration { color:#E4B17B!important; }
+.reaper-highlighted .reaper-token-builtin { color:#E7C77C!important; }
+.reaper-highlighted .reaper-token-type { color:#9DD7E7!important; }
+.reaper-highlighted .reaper-token-variable { color:inherit; }
+.reaper-highlighted .reaper-token-operator { color:#D98C8A!important; }
+.reaper-highlighted .reaper-token-punctuation { color:#B1BEC7!important; }
+.reaper-highlighted .reaper-token-comment { color:#91A0AA!important; font-style:italic; }
