@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|
 | 1 | Reaper-native catalog for five apps, exact source-tool inventory and v1 schema | Catalog fixture rejects duplicates/unknown apps and passes typecheck + tree-walk + VM; dedicated CI green | Reaper DSL syntax/integration regressions; diagnose CI before advancing maturity | High | In progress — files committed; CI queued at last inspection |
 | 2 | Feature-level parity matrix and format/workflow acceptance corpus | Every listed source tool maps each described capability to observable workflows, test fixtures and a supported-format matrix | The source encyclopedia gives high-level feature summaries, not exhaustive specifications; preserve unknowns and define external behavioral test references | High | Ready |
-| 3 | Shared project, asset, operation, job, plugin and snapshot contracts | Each record has stable ID/schema, strict shape, bounds, generation rules, capability/effect contract and positive/negative/boundary tests on tree-walk and VM | Positional wire drift; keep RPR source, JSON Schema and fixtures synchronized | High | In progress — source/schema/fixtures authored; CI queued at last inspection |
+| 3 | Shared project, asset, operation, job, plugin and snapshot contracts | Each record has stable ID/schema, strict shape, bounds, generation rules, exact privileged-effect-to-host-capability mapping and positive/negative/boundary tests on tree-walk and VM | Positional wire drift; keep RPR source, JSON Schema and fixtures synchronized | High | In progress — source/schema/fixtures authored; CI queued at last inspection |
 | 4 | Local durable store and safe import/export boundary | Migrations, atomic writes, backup, path confinement, archive limits, hashing, cancellation and corruption recovery are covered by tests | Cross-platform filesystem differences; use explicit DAK/DuckOS capabilities and adapters | Medium | Predicted |
 | 5 | Publish backend vertical slice | Document/font project open-edit-save-roundtrip, font table and glyph fixtures, pagination/print export and deterministic conversion tests | Font shaping, layout and print fidelity; limit supported formats until qualified | Low | Predicted |
 | 6 | Visual backend vertical slice | Raster/vector/RAW/3D/CAD fixtures compare measurable outputs, color management and deterministic render/geometry results | Heavy native engines and licensing; qualify local adapters before integration | Low | Predicted |
@@ -56,6 +56,10 @@
 - CI workflow: .github/workflows/content-suite-contract.yml
 - Branch commit: fill only after the next integration commit is created.
 - CI result: record only after actual jobs complete; a queued workflow is not a pass.
+
+## Latest implementation note
+
+Privileged effect/capability mappings are now enforced for filesystem read/write, process launch, container control, secret access, audio device and GPU compute. The record fixture rejects a filesystem-write operation without host.fs.write. The dedicated workflow's result remains pending until GitHub reports completed check runs.
 
 ## Next execution rule
 

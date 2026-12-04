@@ -66,7 +66,7 @@ make operation := [
     "operation-export-001", "publish.document.export", 1, "publish",
     "export_pdf", ["asset-font-001"], 4,
     ["metadata_read", "document_layout", "filesystem_write"],
-    ["workspace.read", "workspace.write"], 1710000000000000,
+    ["workspace.read", "workspace.write", "host.fs.write"], 1710000000000000,
     [268435456, 100000, 4, 67108864]
 ]
 make invalid_operation_effect := [
@@ -74,6 +74,13 @@ make invalid_operation_effect := [
     "operation-export-bad", "publish.document.export", 1, "publish",
     "export_pdf", ["asset-font-001"], 4,
     ["network"], [], 1710000000000000,
+    [268435456, 100000, 4, 67108864]
+]
+make invalid_operation_missing_capability := [
+    records.CONTENT_OPERATION_SCHEMA,
+    "operation-export-capability", "publish.document.export", 1, "publish",
+    "export_pdf", ["asset-font-001"], 4,
+    ["metadata_read", "filesystem_write"], ["workspace.read"], 1710000000000000,
     [268435456, 100000, 4, 67108864]
 ]
 make invalid_operation_budget := [
@@ -139,6 +146,7 @@ assert(not records.content_asset_valid(invalid_asset_kind), "unknown asset kind 
 assert(not records.content_asset_valid(invalid_asset_metadata), "malformed asset metadata is rejected")
 assert(records.content_operation_valid(operation), "valid operation and bounded budget pass")
 assert(not records.content_operation_valid(invalid_operation_effect), "unlisted network effect is rejected")
+assert(not records.content_operation_valid(invalid_operation_missing_capability), "filesystem write without host.fs.write is rejected")
 assert(not records.content_operation_valid(invalid_operation_budget), "zero memory budget is rejected")
 assert(records.content_job_valid(queued_job), "valid queued job passes")
 assert(not records.content_job_valid(invalid_job_state), "unknown job state is rejected")

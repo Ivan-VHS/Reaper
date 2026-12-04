@@ -85,6 +85,33 @@ export craft content_metadata_valid(metadata) {
     yield size(unique(keys)) == size(keys)
 }
 
+export craft content_effect_capabilities_valid(effects, capabilities) {
+    each effect in effects {
+        when effect == "filesystem_read" and not contains(capabilities, "host.fs.read") {
+            yield false
+        }
+        when effect == "filesystem_write" and not contains(capabilities, "host.fs.write") {
+            yield false
+        }
+        when effect == "process_launch" and not contains(capabilities, "host.process.spawn") {
+            yield false
+        }
+        when effect == "container_control" and not contains(capabilities, "host.container.manage") {
+            yield false
+        }
+        when effect == "secret_access" and not contains(capabilities, "host.secret.access") {
+            yield false
+        }
+        when effect == "audio_device" and not contains(capabilities, "host.audio.device") {
+            yield false
+        }
+        when effect == "gpu_compute" and not contains(capabilities, "host.gpu.compute") {
+            yield false
+        }
+    }
+    yield true
+}
+
 # [schema, project_id, app_id, generation, workspace_token, settings, recovery_ref]
 export craft content_project_valid(project) {
     when kind(project) != "list" or size(project) != 7 {
@@ -157,6 +184,7 @@ export craft content_operation_valid(operation) {
     }
     when size(unique(operation[8])) != size(operation[8]) or
          not content_string_list_valid(operation[9], 0, 32, 128) or
+         not content_effect_capabilities_valid(operation[8], operation[9]) or
          not content_integer_valid(operation[10], 1, 9007199254740991) {
         yield false
     }

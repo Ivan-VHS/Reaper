@@ -43,7 +43,7 @@ backend_records.rpr owns deterministic validation for six versioned records. sch
 | Plugin | reaper.content.plugin/v1 | publisher/version/ABI, declared capabilities, content digests, explicit trust state and sandbox policy |
 | Snapshot | reaper.content.snapshot/v1 | project generation, manifest digest, bounded asset references and monotonic creation value |
 
-The record fixtures reject negative generations, unknown application and asset kinds, malformed metadata, unlisted effects (including network), empty budgets, unknown job/trust states and malformed snapshot digests. The validator requires an explicit effect list and does not grant the corresponding capability; the host must issue each capability independently.
+The record fixtures reject negative generations, unknown application and asset kinds, malformed metadata, unlisted effects (including network), empty budgets, unknown job/trust states and malformed snapshot digests. The validator requires an explicit effect list and does not grant the corresponding capability; the host must issue each capability independently. Privileged effects also require their mapped host capability: filesystem_read → host.fs.read, filesystem_write → host.fs.write, process_launch → host.process.spawn, container_control → host.container.manage, secret_access → host.secret.access, audio_device → host.audio.device, and gpu_compute → host.gpu.compute. The fixture includes a negative filesystem-write request without host.fs.write.
 
 ## Ownership and boundaries
 
