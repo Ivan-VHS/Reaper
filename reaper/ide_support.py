@@ -314,7 +314,7 @@ def highlight_spans(
         if kind == "identifier" and match.group() in active_keywords:
             kind = "keyword"
         if kind in {"keyword", "string", "number", "comment"}:
-            spans.append(HighlightSpan(kind, match.start(), match.end(), kind))
+            spans.append(HighlightSpan(kind, match.start(), match.end()))
     return tuple(spans)
 
 
