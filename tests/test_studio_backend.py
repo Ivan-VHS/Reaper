@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +8,6 @@ from pathlib import Path
 from reaper.studio_backend import (
     DOCUMENT_SCHEMA,
     PROJECT_MANIFEST,
-    PROJECT_SCHEMA,
     StudioBackend,
     StudioBackendError,
 )
@@ -218,18 +216,24 @@ class StudioBackendDocumentTests(unittest.TestCase):
         self.assertEqual(denied.exception.code, "read_only_document")
 
     def test_document_size_limit_is_enforced_before_write(self) -> None:
-        first = self.backend.read_document("demo", "src/main.rpr")
+        first = self.backend.save_document(
+            "demo",
+            "src/tiny.rpr",
+            "x\\n",
+            expected_sha256=None,
+            revision=1,
+        )
         self.backend.max_document_bytes = 12
         with self.assertRaises(StudioBackendError) as limit:
             self.backend.save_document(
                 "demo",
-                "src/main.rpr",
+                "src/tiny.rpr",
                 "x" * 13,
                 expected_sha256=first.sha256,
                 revision=first.revision,
             )
         self.assertEqual(limit.exception.code, "size_limit")
-        self.assertEqual(self.backend.read_document("demo", "src/main.rpr").sha256, first.sha256)
+        self.assertEqual(self.backend.read_document("demo", "src/tiny.rpr").sha256, first.sha256)
 
     def test_invalid_utf8_is_rejected(self) -> None:
         path = self.project.root / "src" / "main.rpr"
