@@ -203,8 +203,14 @@ export craft studio_intent_plan_accept(plan, approved_step_ids) {
     when not studio_intent_plan_valid(plan) or plan[3] != "preview" {
         yield ["ERR", "intent plan is not awaiting approval"]
     }
+    when kind(approved_step_ids) != "list" { yield ["ERR", "approved step IDs must be a list"] }
     make accepted := [plan[0], plan[1], plan[2], "accepted_for_host", plan[4] + 1, approved_step_ids]
     when not studio_intent_plan_valid(accepted) { yield ["ERR", "approval references an unknown step"] }
+    each step in plan[2] {
+        when step[5] and not contains(approved_step_ids, step[0]) {
+            yield ["ERR", "every approval-required step must be explicitly approved"]
+        }
+    }
     yield ["OK", accepted]
 }
 
@@ -693,10 +699,12 @@ export craft studio_wal_ack_network_published(transaction) {
 export craft studio_wal_journal_valid(journal) {
     when kind(journal) != "list" { yield false }
     vary previous_lsn := 0
+    vary previous_lamport := 0
     each transaction in journal {
         when not studio_wal_transaction_valid(transaction) { yield false }
-        when transaction[1] <= previous_lsn { yield false }
+        when transaction[1] <= previous_lsn or transaction[2] <= previous_lamport { yield false }
         change previous_lsn := transaction[1]
+        change previous_lamport := transaction[2]
     }
     yield true
 }
