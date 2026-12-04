@@ -92,7 +92,7 @@ The adapter does not follow project/document symlinks and does not accept caller
 | DABI64 authenticated IPC / native host provider | Not bound |
 | Cloud, LAN, remote collaboration or web API | Not in scope |
 
-The managed-project editor runs source checks off the UI thread and rejects results whose source digest no longer matches the active buffer. The UI must not turn an unbound capability into an enabled action or display synthetic success. Build, test, debugger, target, hardware and desktop session features require their own executable service contracts, adapters and acceptance evidence before their maturity changes.
+The managed-project editor runs source checks off the UI thread and rejects results whose source digest no longer matches the active buffer. The canonical backend and shell `.rpr` files are also bundled in the Python wheel, and CI smoke-tests project creation plus source checking from an installed wheel. The UI must not turn an unbound capability into an enabled action or display synthetic success. Build, test, debugger, target, hardware and desktop session features require their own executable service contracts, adapters and acceptance evidence before their maturity changes.
 
 ## Verification
 
@@ -111,7 +111,7 @@ The Python tests cover project creation/opening, strict manifests and entrypoint
 2. Add crash-safe project/session persistence and tested migrations; qualify cross-process locking if multiple Studio instances may edit the same workspace.
 3. Implement compiler/build graph, test discovery/runner, cancellation and artifact provenance.
 4. Unify DAP and the native runtime debugger behind the Studio debug-session service contract.
-5. Package the required Reaper `.rpr` policy modules as versioned runtime resources and verify installed-build startup; the current adapter resolves them from the repository source tree.
+5. Verify the installed wheel's packaged `.rpr` policy resources and execute the packaged-backend smoke test on all supported Python versions; source-tree and wheel resource parity is now covered by tests.
 6. Integrate the services into a production native Windows Studio, then run keyboard, accessibility, high-DPI, reduced-motion and real-target acceptance.
 7. Run the full repository verification workflow and independent review before promotion.
 
