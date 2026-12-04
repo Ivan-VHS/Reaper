@@ -71,8 +71,8 @@ class CAbiMarshallingTests(unittest.TestCase):
 
     def test_c_strings_are_utf8_and_cannot_contain_nul(self):
         function = self.library.bind("take_text", "cstr", "cstr")
-        self.assertEqual(function("Привіт"), "Привіт".encode("utf-8"))
-        self.assertEqual(function(b"plain"), b"plain")
+        self.assertEqual(function("Привіт"), "Привіт")
+        self.assertEqual(function(b"plain"), "plain")
         with self.assertRaisesRegex(FfiError, "NUL"):
             function("before\0after")
         with self.assertRaisesRegex(FfiError, "NUL"):
