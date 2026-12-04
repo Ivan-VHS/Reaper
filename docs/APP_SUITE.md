@@ -1,6 +1,6 @@
 # Reaper first-party application suite
 
-The application suite packages 16 bounded, first-party JSON tools with the Reaper reference runtime. Each application is a separate module under `reaper/apps/`, has a manifest entry, and can be invoked from a valid `.rpr` front-end through the `app_run` runtime builtin.
+The application suite packages 17 bounded, first-party JSON tools with the Reaper reference runtime. Each application is a separate module under `reaper/apps/`, has a manifest entry, and can be invoked from a valid `.rpr` front-end through the `app_run` runtime builtin.
 
 This is a service layer for the current Python reference runtime. It does not claim native C17 compiler parity or introduce new Reaper grammar. The supplied pseudocode used `fn`, `match`, anonymous functions and record literals that are not current Reaper syntax; the `.rpr` front-ends use the implemented `craft`, `make`, `ask`, `read_json`, `app_run` and `write_json` forms.
 
@@ -24,6 +24,7 @@ This is a service layer for the current Python reference runtime. It does not cl
 | `physics_bench` | Kinetic energy, mechanical work and efficiency | `run` |
 | `bf_vm` | Bounded implementation of all eight Brainfuck commands | `code`, optional input and VM limits |
 | `content_foundry` | Offline creative content generator and read-only local-tool router | `task` plus task-specific fields |
+| `application_forge` | Requirement analysis, evidence-gap audit, deterministic repair planning and bounded scaffolding | `task`, `project`, `requirements[]`, `inventory?` |
 
 The complete machine-readable registry is `reaper/apps/manifest.json`. Every CLI operation returns JSON. Applications validate input and reject non-finite numeric values or invalid record shapes.
 
@@ -38,6 +39,8 @@ python -m reaper apps run telemetry_guard --input examples/apps/fixtures/telemet
 python -m reaper apps run latency_probe --input samples.json --output reports/latency.json
 python -m reaper apps describe content_foundry
 python -m reaper apps run content_foundry --input examples/apps/fixtures/content_foundry.json --output reports/content.json
+python -m reaper apps describe application_forge
+python -m reaper apps run application_forge --input examples/apps/fixtures/application_forge.json --output reports/application-forge.json
 ```
 
 Use `--input -` to read a JSON object from stdin and `--output -` to write the JSON result to stdout. Input is limited to 4 MiB; output is limited to 16 MiB. File inputs and outputs must not be symbolic links. File output is written atomically and the destination directory must already exist. Duplicate JSON keys and NaN/Infinity are rejected.
@@ -96,3 +99,12 @@ Run the Reaper front-end with `python -m reaper examples/apps/content_foundry.rp
 All built-in generation is standard-library-only, deterministic when a seed is supplied, and offline. Generated binary payloads are returned as base64 in the JSON result. The tool inventory only resolves executables on PATH; it does not probe versions, launch applications, download model weights, call hosted inference APIs, open sockets or modify source files.
 
 This is a practical content-production layer, not a claim that Reaper replaces a full interactive font editor, photo-retouching workstation, multi-track DAW, NLE, screen recorder or neural inference engine. Font binary compilation, advanced photo editing, full video rendering and actual model inference remain delegated to explicitly installed local tools and require a user-controlled host integration. Native C17 parity is not claimed; the application runs through the Python reference-runtime `app_run` service.
+
+
+## Application Forge: requirement-to-evidence engineering
+
+`application_forge` accepts a versioned project request and returns one of four bounded operations: `catalog`, `analyze`, `plan` or `scaffold`. It checks requirement IDs, acceptance criteria, target matrices, dependency cycles, evidence artifacts and successful test/build/security checks tied to the current commit. Verification must cover every applicable target, not merely one platform.
+
+The scaffold is returned as JSON content with per-file SHA-256 digests. It is not written to disk by the handler. Only registered Content Foundry recipes receive runnable adapter wrappers; unsupported features become explicit domain-engine implementation work, not no-op stubs. Caller-reported evidence remains unattested and the release decision is always `not-certified` until trusted host scanning, CI attestation and independent review exist.
+
+Run `python -m reaper examples/apps/application_forge.rpr` and provide `examples/apps/fixtures/application_forge.json` when prompted. See `docs/REAPER_APPLICATION_FORGE_V1.md` for the request contract, evidence semantics, safety limits and DAK ANTHEM integration boundary.
