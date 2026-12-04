@@ -90,17 +90,27 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
-# Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
-add_library(reaper_typed_ir_backend STATIC
+# Canonical Typed IR verification is target-independent. Keep it separate
+# from the host-specific C17 emitter so other backends can reuse the verifier.
+add_library(reaper_typed_ir STATIC
     src/typed_ir.c
+)
+target_include_directories(reaper_typed_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Preserve the established target name while making it own only C17 lowering.
+add_library(reaper_typed_ir_backend STATIC
     src/typed_ir_backend.c
 )
 target_include_directories(reaper_typed_ir_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_typed_ir_backend PRIVATE /W4)
-else()
-    target_compile_options(reaper_typed_ir_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
+target_link_libraries(reaper_typed_ir_backend PUBLIC reaper_typed_ir)
+
+foreach(target reaper_typed_ir reaper_typed_ir_backend)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+endforeach()
 
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -349,7 +359,7 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-capability-tests)
  add_test(NAME native-capabilities COMMAND reaper-capability-tests)
  add_executable(reaper-typed-ir-tests tests/test_typed_ir.c)
- target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir_backend)
+ target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
  add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
 
@@ -533,7 +543,7 @@ endif()
 endif()
 install(TARGETS reaper-c reaper-godra reaper-harw RUNTIME DESTINATION bin)
 install(TARGETS reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
-install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
+install(TARGETS reaper_typed_ir reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
@@ -543,4 +553,4 @@ install(TARGETS reaper_ffi_shared
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/typed_ir.h include/reaper/backend.h include/reaper/import.h DESTINATION include/reaper)
