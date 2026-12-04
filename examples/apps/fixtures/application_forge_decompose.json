@@ -1,0 +1,12 @@
+{
+  "task": "decompose",
+  "project": {
+    "id": "visual-suite",
+    "name": "Offline Visual Suite",
+    "domain": "visual",
+    "version": "0.1.0",
+    "language": "reaper",
+    "targets": ["windows-x86_64", "linux-x86_64"]
+  },
+  "source_tool_ids": ["gimp", "krita", "darktable", "rawtherapee", "inkscape"]
+}
