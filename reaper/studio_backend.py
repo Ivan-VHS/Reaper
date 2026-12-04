@@ -691,6 +691,7 @@ class StudioBackend:
         *,
         engine: str = "treewalk",
         confirmed: bool = False,
+        revision: int = 1,
     ) -> tuple[int, dict[str, Any]]:
         if not self.allow_execution:
             raise StudioBackendError("execution_disabled", "Studio source execution is disabled by configuration")
@@ -699,13 +700,15 @@ class StudioBackend:
         if engine not in {"treewalk", "vm"}:
             raise StudioBackendError("invalid_engine", "engine must be treewalk or vm")
         self._require_reaper_source(relative_path)
+        revision = self._validate_revision(revision)
         self.authorize_operation(
             "editor",
             "run",
             "reaper.runtime.execute",
             confirmed=True,
+            expected_revision=revision,
         )
-        snapshot = self.read_document(project_id, relative_path)
+        snapshot = self.read_document(project_id, relative_path, revision=revision)
         status, result = self._language.run_source(snapshot.text, engine)
         return status, {
             "api_version": API_VERSION,
