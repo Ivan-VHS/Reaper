@@ -41,6 +41,15 @@ export craft surfacecraft_pattern_svg(style, columns, rows, cell_size, seed, for
     when not surfacecraft_color_valid(foreground) or not surfacecraft_color_valid(background) {
         yield ["ERR", "SURF-0004", "pattern palette is outside the safe color set"]
     }
+    when (style == "checker" or style == "dots" or style == "diamond") and (columns % 2 != 0 or rows % 2 != 0) {
+        yield ["ERR", "SURF-0025", "checker, dot and diamond repeat periods must be even on both axes"]
+    }
+    when style == "diagonal" and (columns % 3 != 0 or rows % 3 != 0) {
+        yield ["ERR", "SURF-0026", "diagonal repeat periods must be multiples of three"]
+    }
+    when style == "weave" and columns % 2 != 0 {
+        yield ["ERR", "SURF-0027", "weave repeat width must be even"]
+    }
     make width := columns * cell_size
     make height := rows * cell_size
     vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(width) ++ " " ++ text(height) ++ "\"><rect width=\"100%\" height=\"100%\" fill=\"" ++ background ++ "\"/>"
@@ -213,7 +222,7 @@ export craft surfacecraft_laser_path_validate(points, closed) {
         when kind(point) != "list" or size(point) != 2 {
             yield ["ERR", "SURF-0023", "laser path point must have x and y"]
         }
-        when kind(point[0]) != "number" or kind(point[1]) != "number" or point[0] < 0 or point[0] > 100000 or point[1] < 0 or point[1] > 100000 {
+        when kind(point[0]) != "number" or kind(point[1]) != "number" or point[0] != point[0] or point[1] != point[1] or point[0] < 0 or point[0] > 100000 or point[1] < 0 or point[1] > 100000 {
             yield ["ERR", "SURF-0024", "laser path coordinates must be bounded nonnegative numbers"]
         }
     }
