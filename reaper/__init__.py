@@ -47,9 +47,9 @@ from .result import (
 )
 from .evolution import EvolutionEngine, EvolutionReport
 from .clife import (
-    CLifeError, CheckpointReport, CheckpointVerification, ReflashPlan, ReflashResult,
-    RepositoryNetwork, apply_reflash_plan, create_checkpoint, plan_reflash,
-    restore_checkpoint, verify_checkpoint,
+    CLifeError, ClifeError, Snapshot, RuntimeState, FaultEvent, FaultType,
+    AwakeningBranch, save_snapshot, load_snapshot, restore_snapshot,
+    branch_awakening, handle_fault, transition_steps,
 )
 from .runtime import Interpreter, run
 from .ir import CanonicalIR, IRVerificationError, lower as lower_to_ir
