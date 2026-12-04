@@ -29,6 +29,17 @@ The existing `reaper.ir.v1` array format remains frozen. New ownership, effects,
 
 ## 2. Type model and ownership
 
+### 2.0 Integration with existing Reaper foundations
+
+This design is an implementation profile of the existing `RPR-BE-002 memory.lifetime` foundation, not a second ownership system. Generic handles, file/database owners, mapped regions and async borrow leases must all be checked by the same Semantic Core ownership/lifetime analysis. The `runtime_resource_total` and `valid_execution_resource_lifetimes` framework modules remain planning/metadata validators; neither is a runtime handle registry or proof of safe native ownership.
+
+The source type layer reuses the existing generic type-application model (`type_generic`, `generic_type_application`, generic substitution and associated constraints). `Handle<T>` and `DbStmt<P,R>` are new standard nominal constructors with explicit ownership metadata. Existing `Stream<T>`, `Region<T>`, `Result<T,E>` constructors remain compatible; the resource-aware forms refine their lifetime/effect information instead of introducing duplicate generic syntax.
+
+The current `selfhost/type_system.rpr` effect vocabulary includes the coarse `filesystem` effect. Resource IR v2 introduces finer effect identifiers such as `filesystem.read`, `filesystem.write` and `database.transaction` as subeffects. During migration, a fine filesystem effect conservatively satisfies/normalizes to the legacy `filesystem` authority; existing source and host capability IDs are not silently renumbered. The effect registry and implication rules must be upgraded as one versioned Semantic Core change before source-level resource effects are accepted.
+
+The host trust boundary continues to use the existing capability-gated System Runtime/adapter model. Resource handles do not grant OS authority: host capabilities authorize the operation, the resource registry validates lifetime/type/rights, and the OS adapter validates its own rooted path/handle boundary. These checks are complementary and all are required.
+
+
 ### 2.1 Resource and boundary types
 
 The language-level nominal types are:
