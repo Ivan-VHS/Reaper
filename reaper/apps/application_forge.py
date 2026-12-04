@@ -569,6 +569,12 @@ def _scaffold(request: dict[str, Any], analysis: dict[str, Any], plan: dict[str,
              "requirements": request["requirements"]}) + "\n")
     add_file("docs/requirements.md", "\n".join(requirements_doc).rstrip() + "\n")
     add_file("tests/acceptance-matrix.json", _canonical(acceptance_matrix) + "\n")
+    add_file(".reaper/application-forge-evidence.json", _canonical({
+        "schema": "reaper.application-forge.evidence.v1",
+        "version": 1,
+        "artifacts": [],
+        "checks": [],
+    }) + "\n")
     add_file(".reaper/application-plan.json", _canonical(plan) + "\n")
     recipe_artifacts: list[str] = []
     for req in request["requirements"]:
