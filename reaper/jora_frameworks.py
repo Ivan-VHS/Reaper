@@ -86,6 +86,54 @@ _FAMILIES: dict[str, dict[str, Any]] = {
     },
 }
 
+_LEGACY_INVENTORIES: tuple[dict[str, Any], ...] = (
+    {
+        "id": "portfolio-implementation-modules",
+        "path": "frameworks/portfolio.v1.json",
+        "record_count": 60,
+        "classification": "internal_implementation_modules",
+        "ownership_field": "owner_framework_id",
+    },
+    {
+        "id": "foundation-governance-banka",
+        "path": "frameworks/catalog.rpr",
+        "record_count": 39,
+        "classification": "legacy_compatibility_catalog",
+        "ownership_function": "framework_registry_legacy_ownership",
+    },
+    {
+        "id": "rforge-profile-pairs",
+        "path": "frameworks/rforge/all.rpr",
+        "record_count": 20,
+        "classification": "legacy_profile_aliases",
+        "ownership_function": "legacy_profile_ownership",
+        "legacy_archive": "frameworks/rforge/legacy_all.v1.rpr",
+    },
+    {
+        "id": "c17-legacy-namespaces",
+        "path": "src/framework_suite.c",
+        "record_count": 20,
+        "classification": "legacy_c17_lookup_aliases",
+        "ownership_function": "legacy_framework_alias",
+        "public_registry_count": 6,
+        "preserved_operation_contracts": 120,
+    },
+    {
+        "id": "ten-module-family-facade",
+        "path": "frameworks/family.rpr",
+        "record_count": 10,
+        "classification": "legacy_internal_module_facade",
+        "legacy_archive": "frameworks/legacy_family.v1.rpr",
+    },
+    {
+        "id": "framework-proposal-archive",
+        "path": "frameworks/catalog.v1.json",
+        "record_count": 15,
+        "classification": "historical_proposal_evidence_archive",
+        "publicly_selectable": False,
+    },
+)
+
 _ORDER = ("kapsul", "estromo", "pzero", "odin-odin", "hwgx", "zozo")
 _CORE = {"kapsul", "estromo", "pzero", "zozo"}
 _NEURAL_COMPONENTS = {
@@ -111,6 +159,11 @@ _HARDWARE_MEDIA_COMPONENTS = {
 def list_frameworks() -> list[dict[str, Any]]:
     """Return all six public families in stable canonical order."""
     return [copy.deepcopy(_FAMILIES[key]) for key in _ORDER]
+
+
+def list_legacy_inventories() -> list[dict[str, Any]]:
+    """Return retained/archived legacy inventories; none are extra public families."""
+    return copy.deepcopy(list(_LEGACY_INVENTORIES))
 
 
 def resolve_frameworks(component_ids: list[str]) -> list[dict[str, Any]]:
