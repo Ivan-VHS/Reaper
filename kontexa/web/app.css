@@ -8,3 +8,104 @@
 .ambiguity-card{border-top:1px solid #2d333b;padding-bottom:10px}.ambiguity-card:first-of-type{border-top:0}.ambiguity-action{margin:0 12px 8px 70px;height:28px}.ambiguity-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 12px 8px 70px}.alternative-option{background:#20262c;border:1px solid #39434a;border-radius:8px;padding:11px}.alternative-number{font:8px var(--mono);letter-spacing:.8px;color:var(--accent);margin-bottom:7px}.alternative-option strong{font-size:11px;line-height:1.5;display:block}.alternative-option p{font-size:9px;line-height:1.5;color:#a7b1ba;margin:7px 0}.alternative-option small{font-size:8px;color:#7f8a94;line-height:1.5;display:block}.alternative-option .subtle-button{margin-top:9px;height:25px;font-size:8px}@media(max-width:600px){.ambiguity-options{grid-template-columns:1fr;padding-left:12px}.ambiguity-action{margin-left:12px}}
 
 .editor-panel.drag-active{outline:2px dashed var(--accent);outline-offset:-7px;background:rgba(157,178,132,.06)}
+
+
+/* MORA 2026 / Kontexa — executive workspace rhythm, preserving Reaper's lime identity. */
+:root {
+  --bg: #0D1117;
+  --panel: #151C24;
+  --panel-2: #1D2732;
+  --line: #344453;
+  --muted: #AAB6C2;
+  --muted-2: #CED7E0;
+  --accent: #B9E46D;
+  --accent-2: #D1F59B;
+  --accent-dim: rgba(185, 228, 109, .11);
+  --blue: #82C9DB;
+  --danger: #E17878;
+  --amber: #E9B46B;
+  --radius: 12px;
+}
+body { background: radial-gradient(ellipse at 72% 0%, rgba(185,228,109,.055), transparent 34rem), var(--bg); }
+.shell { background: linear-gradient(145deg, rgba(21,28,36,.98), rgba(13,17,23,.99)); }
+.sidebar {
+  background: linear-gradient(180deg, #0D1117, #10161D);
+  border-right-color: rgba(130, 201, 219, .13);
+}
+.brand { padding-bottom: 24px; }
+.brand-mark { border: 1px solid rgba(185,228,109,.24); background: rgba(185,228,109,.07); }
+.brand-mark i { border-radius: 2px; }
+.workspace-chip {
+  background: rgba(29,39,50,.68);
+  border-color: rgba(130,201,219,.16);
+  border-radius: 8px;
+}
+.nav-item {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.nav-item.active {
+  color: var(--accent-2);
+  background: var(--accent-dim);
+  border-color: rgba(185,228,109,.17);
+  box-shadow: inset 2px 0 var(--accent);
+}
+.nav-item:focus-visible, .icon-button:focus-visible, .primary-small:focus-visible,
+.toolbar-button:focus-visible, .subtle-button:focus-visible, select:focus-visible,
+textarea:focus-visible, input:focus-visible {
+  outline: 2px solid var(--color-focus, #D1F59B);
+  outline-offset: 2px;
+}
+.privacy-card {
+  background: linear-gradient(145deg, rgba(29,39,50,.82), rgba(21,28,36,.92));
+  border-color: rgba(185,228,109,.17);
+}
+.main { background: transparent; }
+.topbar {
+  background: rgba(13,17,23,.92);
+  border-bottom-color: rgba(130,201,219,.12);
+}
+.icon-button, .modal-close { border-radius: 8px; }
+.primary-small {
+  min-height: 36px;
+  border: 1px solid rgba(185,228,109,.45);
+  box-shadow: 0 8px 22px rgba(185,228,109,.09);
+}
+.page-heading h1, .section-heading h1 { letter-spacing: -1.1px; }
+.translation-controls {
+  background: linear-gradient(145deg, rgba(21,28,36,.96), rgba(16,22,30,.98));
+  border-color: rgba(130,201,219,.16);
+  border-radius: 10px;
+}
+.translation-controls select, .settings-form input {
+  background: #0D141C;
+  border-color: #344453;
+  border-radius: 7px;
+}
+.editor-toolbar {
+  background: #151C24;
+  border-color: #344453;
+}
+.editor-panel {
+  background: #0D1117;
+  border-color: #344453;
+}
+.panel-heading { background: #151C24; border-bottom-color: #344453; }
+.editor-panel textarea {
+  background: #0D1117;
+  color: #F3F5F7;
+  caret-color: var(--accent);
+}
+.meter-track, .progress-track { background: #344453; }
+.meter-fill, .progress-fill { background: var(--accent); }
+.primary-small:hover, .toolbar-button:hover, .subtle-button:hover {
+  border-color: rgba(185,228,109,.44);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-item, .primary-small, .toolbar-button, .subtle-button, .meter-fill, .progress-fill {
+    transition: none !important;
+    animation: none !important;
+  }
+}
