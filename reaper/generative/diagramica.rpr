@@ -222,7 +222,7 @@ export craft diagramica_constellation_svg(points, edges, width, height) {
         yield ["ERR", "DIA-0021", "constellation point or canvas bounds are invalid"]
     }
     each point in points {
-        when kind(point) != "list" or size(point) != 2 or kind(point[0]) != "number" or kind(point[1]) != "number" or point[0] < 0 or point[0] > width or point[1] < 0 or point[1] > height {
+        when kind(point) != "list" or size(point) != 2 or kind(point[0]) != "number" or kind(point[1]) != "number" or point[0] != point[0] or point[1] != point[1] or point[0] < 0 or point[0] > width or point[1] < 0 or point[1] > height {
             yield ["ERR", "DIA-0022", "constellation coordinates must be within the canvas"]
         }
     }
