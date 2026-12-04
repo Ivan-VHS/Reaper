@@ -30,7 +30,14 @@ craft ir_instruction_valid(instruction, source_length) {
 
     when instruction[0] == "const" and size(instruction[2]) != 1 { yield false }
     when instruction[0] == "copy" and size(instruction[2]) != 1 { yield false }
-    when (instruction[0] == "add" or instruction[0] == "sub" or instruction[0] == "mul" or instruction[0] == "div" or instruction[0] == "mod" or instruction[0] == "compare") and size(instruction[2]) != 2 { yield false }
+    when (instruction[0] == "add" or instruction[0] == "sub" or instruction[0] == "mul" or instruction[0] == "div" or instruction[0] == "mod") and size(instruction[2]) != 2 { yield false }
+    when instruction[0] == "compare" {
+        when size(instruction[2]) != 3 { yield false }
+        when instruction[2][2] != "==" and instruction[2][2] != "!=" and instruction[2][2] != "<" and instruction[2][2] != "<=" and instruction[2][2] != ">" and instruction[2][2] != ">=" { yield false }
+    }
+    when instruction[0] == "alloc" and size(instruction[2]) != 0 { yield false }
+    when instruction[0] == "load" and size(instruction[2]) != 1 { yield false }
+    when instruction[0] == "store" and size(instruction[2]) != 1 { yield false }
     when instruction[0] == "jump" and size(instruction[2]) != 1 { yield false }
     when instruction[0] == "branch" and size(instruction[2]) != 3 { yield false }
     when instruction[0] == "return" and size(instruction[2]) > 1 { yield false }
@@ -93,6 +100,97 @@ craft ir_successors(block) {
     yield ["ERR", "block has no supported terminator", block[0]]
 }
 
+craft ir_storage_and_value_validate(module) {
+    # Slot allocations are module-scoped storage; SSA temporaries are block-local.
+    # This keeps control-flow merges explicit without inventing implicit phi values.
+    vary slots := []
+    vary block_index := 0
+    loop while block_index < size(module[3]) {
+        vary instruction_index := 0
+        make instructions := module[3][block_index][1]
+        loop while instruction_index < size(instructions) {
+            make instruction := instructions[instruction_index]
+            when instruction[0] == "alloc" {
+                when ir_list_contains(slots, instruction[1]) {
+                    yield ["ERR", "duplicate IR storage slot", instruction[1], module[3][block_index][0]]
+                }
+                change slots := push(slots, instruction[1])
+            }
+            change instruction_index := instruction_index + 1
+        }
+        change block_index := block_index + 1
+    }
+
+    change block_index := 0
+    loop while block_index < size(module[3]) {
+        vary definitions := []
+        vary instruction_index := 0
+        make block := module[3][block_index]
+        loop while instruction_index < size(block[1]) {
+            make instruction := block[1][instruction_index]
+            make opcode := instruction[0]
+            when opcode == "const" {
+                change definitions := push(definitions, instruction[1])
+            } otherwise {
+                when opcode == "alloc" {
+                    # Slots are not SSA values.
+                } otherwise {
+                    when opcode == "load" {
+                        when not ir_list_contains(slots, instruction[2][0]) {
+                            yield ["ERR", "IR load references an unallocated storage slot", instruction[2][0], block[0], instruction_index]
+                        }
+                        change definitions := push(definitions, instruction[1])
+                    } otherwise {
+                        when opcode == "store" {
+                            when not ir_list_contains(slots, instruction[1]) {
+                                yield ["ERR", "IR store references an unallocated storage slot", instruction[1], block[0], instruction_index]
+                            }
+                            when not ir_list_contains(definitions, instruction[2][0]) {
+                                yield ["ERR", "IR store value is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                            }
+                        } otherwise {
+                            when opcode == "copy" or opcode == "drop" {
+                                when not ir_list_contains(definitions, instruction[2][0]) {
+                                    yield ["ERR", "IR unary value operand is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                                }
+                                when opcode == "copy" { change definitions := push(definitions, instruction[1]) }
+                            } otherwise {
+                                when opcode == "add" or opcode == "sub" or opcode == "mul" or opcode == "div" or opcode == "mod" or opcode == "compare" {
+                                    when not ir_list_contains(definitions, instruction[2][0]) or not ir_list_contains(definitions, instruction[2][1]) {
+                                        yield ["ERR", "IR binary value operands must be defined earlier in their block", block[0], instruction_index]
+                                    }
+                                    change definitions := push(definitions, instruction[1])
+                                } otherwise {
+                                    when opcode == "emit" {
+                                        when not ir_list_contains(definitions, instruction[2][0]) {
+                                            yield ["ERR", "IR emit value is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                                        }
+                                    } otherwise {
+                                        when opcode == "branch" {
+                                            when not ir_list_contains(definitions, instruction[2][0]) {
+                                                yield ["ERR", "IR branch condition is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                                            }
+                                        } otherwise {
+                                            when opcode == "return" and size(instruction[2]) == 1 {
+                                                when not ir_list_contains(definitions, instruction[2][0]) {
+                                                    yield ["ERR", "IR return value is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            change instruction_index := instruction_index + 1
+        }
+        change block_index := block_index + 1
+    }
+    yield ["OK", [size(slots), size(module[3])]]
+}
+
 craft ir_module_validate(module, source_length) {
     when size(module) != 4 { yield ["ERR", "IR module record must have four fields"] }
     when module[0] != "reaper.ir.v1" { yield ["ERR", "unsupported IR schema", module[0]] }
@@ -132,7 +230,9 @@ craft ir_module_validate(module, source_length) {
         }
         change index := index + 1
     }
-    yield ["OK", [module[1], size(module[3])]]
+    make value_valid := ir_storage_and_value_validate(module)
+    when value_valid[0] != "OK" { yield value_valid }
+    yield ["OK", [module[1], size(module[3]), value_valid[1][0]]]
 }
 
 craft ir_reachable_blocks(module) {
