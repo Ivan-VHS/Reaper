@@ -13,10 +13,13 @@ class MoraReaperSyntaxTests(unittest.TestCase):
         return result
 
     def test_declarations_control_imports_literals_and_builtins_have_distinct_roles(self) -> None:
-        source = 'craft double(value) {\n  make count := 42\n  when true { emit text("ready") }\n  import "stdlib" as core\n}'
+        source = 'craft double(value) {\n  make count := 42\n  when true { emit text("ready") }\n  import "stdlib" as core\n}\nreg total := 0\nscenario add(a) { continue }'
         roles = self._roles(source)
         self.assertIn("craft", roles["declaration"])
         self.assertIn("make", roles["declaration"])
+        self.assertIn("reg", roles["declaration"])
+        self.assertIn("scenario", roles["declaration"])
+        self.assertIn("continue", roles["control"])
         self.assertIn("when", roles["control"])
         self.assertIn("emit", roles["control"])
         self.assertIn("import", roles["import"])
