@@ -224,6 +224,8 @@ class JoraCompositionTests(unittest.TestCase):
             self.assertEqual(neural_apps["selected"], [])
             framework_payload = json.loads((output / "jora.frameworks.json").read_text(encoding="utf-8"))
             self.assertEqual(len(framework_payload["available"]), 6)
+            self.assertEqual(len(framework_payload["legacy_compatibility"]), 6)
+            self.assertEqual(framework_payload["legacy_compatibility"][0]["record_count"], 60)
             self.assertEqual(
                 [item["slug"] for item in framework_payload["selected"]],
                 ["kapsul", "estromo", "pzero", "hwgx", "zozo"],
