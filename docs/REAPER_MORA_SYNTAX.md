@@ -9,13 +9,13 @@
 
 | Role | Meaning | Presentation |
 |---|---|---|
-| Declaration | Implemented `make`, `vary`, `change`, `craft` | Structural accent |
-| Control | Implemented control/expression words | High-visibility control tone |
+| Declaration | Implemented `make`, `vary`, `change`, `craft`, `reg` and `scenario` | Structural accent |
+| Control | Implemented control/expression words, including `continue` | High-visibility control tone |
 | Import | `import`, `export`, `as` | Warm contextual tone |
 | Constants | `true`, `false`, `nothing` and localized spellings | Green/cyan family |
 | Types | Recognized primitive/type names | Cyan |
 | Function | Function declarations and call sites | Warm copper |
-| Builtin | Known built-in function names | Golden amber |
+| Builtin | Registered runtime functions that are not reserved grammar words | Golden amber |
 | String / escape | String contents, valid escapes, invalid escapes | Green / violet / explicit error |
 | Number | Numeric literals | Amber |
 | Operator / pipeline | Operators and `::` separately | Rose / blue-cyan |
