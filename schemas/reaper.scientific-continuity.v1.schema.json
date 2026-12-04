@@ -1085,7 +1085,7 @@
         "coverage_boundary",
         "evaluation_plan",
         "subjective_continuity_status",
-        "consent_status",
+        "governance_ref",
         "limitations"
       ],
       "properties": {
@@ -1165,14 +1165,6 @@
             "unresolved"
           ]
         },
-        "consent_status": {
-          "enum": [
-            "documented",
-            "withdrawn",
-            "not_obtained",
-            "not_applicable_with_reason"
-          ]
-        },
         "limitations": {
           "type": "array",
           "minItems": 1,
@@ -1180,6 +1172,12 @@
             "type": "string",
             "maxLength": 1024
           }
+        },
+        "governance_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Reference to the separately governed HC-CRG participation/authorization record; consent state is not duplicated here."
         }
       }
     }
