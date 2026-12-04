@@ -177,7 +177,7 @@ def _font_task(payload: dict[str, Any]) -> dict[str, Any]:
             clean_families.append(name)
 
     generic = payload.get("generic", "sans-serif")
-    if generic not in {"sans-serif", "serif", "monospace", "cursive", "fantasy", "system-ui"}:
+    if not isinstance(generic, str) or generic not in {"sans-serif", "serif", "monospace", "cursive", "fantasy", "system-ui"}:
         raise ApplicationInputError("'generic' is not a supported CSS generic family")
     css_fallback = ", ".join([*(_css_quote(name) for name in clean_families), generic])
     font_files = payload.get("font_files", [])
@@ -199,6 +199,7 @@ def _font_task(payload: dict[str, Any]) -> dict[str, Any]:
         if (
             local_path.is_absolute()
             or windows_path.is_absolute()
+            or bool(windows_path.drive)
             or ".." in local_path.parts
             or ".." in windows_path.parts
             or any(ord(char) < 32 for char in file_name)
@@ -209,7 +210,7 @@ def _font_task(payload: dict[str, Any]) -> dict[str, Any]:
         if str(weight) not in {"100", "200", "300", "400", "500", "600", "700", "800", "900", "normal", "bold"}:
             raise ApplicationInputError(f"font_files[{index}].weight is invalid")
         style = row.get("style", "normal")
-        if style not in {"normal", "italic", "oblique"}:
+        if not isinstance(style, str) or style not in {"normal", "italic", "oblique"}:
             raise ApplicationInputError(f"font_files[{index}].style is invalid")
         safe_url = "/".join(quote(part, safe="._-") for part in local_path.parts)
         face_rules.append(
@@ -321,7 +322,7 @@ def _svg_task(payload: dict[str, Any]) -> dict[str, Any]:
             size = _number(row, "font_size", 16, 1, 512)
             content = require_text(row.get("text", ""), f"shapes[{index}].text", allow_empty=True)
             anchor = row.get("anchor", "start")
-            if anchor not in {"start", "middle", "end"}:
+            if not isinstance(anchor, str) or anchor not in {"start", "middle", "end"}:
                 raise ApplicationInputError(f"shapes[{index}].anchor is invalid")
             elements.append(
                 f'<text x="{x:g}" y="{y:g}" font-size="{size:g}" text-anchor="{anchor}" {common}>'
@@ -350,7 +351,7 @@ def _raster_task(payload: dict[str, Any]) -> dict[str, Any]:
     width = require_integer(payload.get("width", 256), "width", minimum=1, maximum=MAX_PNG_DIMENSION)
     height = require_integer(payload.get("height", 256), "height", minimum=1, maximum=MAX_PNG_DIMENSION)
     pattern = payload.get("pattern", "gradient")
-    if pattern not in {"solid", "gradient", "checker", "stripes", "noise"}:
+    if not isinstance(pattern, str) or pattern not in {"solid", "gradient", "checker", "stripes", "noise"}:
         raise ApplicationInputError("'pattern' must be solid, gradient, checker, stripes or noise")
     first = _color(payload.get("color_a", "#26354A"), "color_a")
     second = _color(payload.get("color_b", "#6CC4A1"), "color_b")
@@ -406,11 +407,11 @@ def _audio_task(payload: dict[str, Any]) -> dict[str, Any]:
         "sweep": {"waveform": "sine", "frequency": 440.0, "end_frequency": 880.0, "duration": 0.4},
         "noise": {"waveform": "noise", "frequency": 440.0, "duration": 0.12},
     }
-    if preset not in presets:
+    if not isinstance(preset, str) or preset not in presets:
         raise ApplicationInputError(f"unknown audio preset: {preset}")
     settings = {**presets[preset], **payload}
     waveform = settings.get("waveform", "sine")
-    if waveform not in {"sine", "square", "triangle", "saw", "noise"}:
+    if not isinstance(waveform, str) or waveform not in {"sine", "square", "triangle", "saw", "noise"}:
         raise ApplicationInputError("'waveform' must be sine, square, triangle, saw or noise")
     sample_rate = require_integer(settings.get("sample_rate", 22_050), "sample_rate", minimum=8_000, maximum=MAX_AUDIO_RATE)
     duration = require_number(settings.get("duration", 0.12), "duration", minimum=0.01, maximum=MAX_AUDIO_SECONDS)
@@ -600,7 +601,7 @@ def _route_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[st
         category: sum(1 for keyword in keywords if keyword in folded)
         for category, keywords in _ROUTE_KEYWORDS.items()
     }
-    category, score = max(scores.items(), key=lambda item: (item[1], item[0]))
+    category, score = max(scores.items(), key=lambda item: (item[1], item[0].startswith("neural-"), item[0]))
     if score == 0:
         return {
             "kind": "route",
@@ -639,7 +640,7 @@ def _route_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[st
 
 def _neural_task(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[str, Any]:
     capability = payload.get("capability", "text")
-    if capability not in {"text", "image"}:
+    if not isinstance(capability, str) or capability not in {"text", "image"}:
         raise ApplicationInputError("'capability' must be text or image")
     model = require_text(payload.get("model"), "model")
     prompt = require_text(payload.get("prompt"), "prompt", allow_empty=True)
