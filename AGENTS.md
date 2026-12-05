@@ -52,3 +52,13 @@ For every requested substantial task, immediately execute the first ready foreca
 ## Quality, clarity and diagnostic integrity
 
 Apply [Quality and Clarity Assurance](docs/QUALITY_AND_CLARITY_ASSURANCE.md) to every non-trivial code, architecture, contract, documentation and UI change. Reproduce defects, fix root causes, add regression evidence and verify all affected runtime/backend boundaries. Diagnostic wording must identify the source, failure category, cause and actionable next step. Treat the proposed clarity/signal/edge/resolution operation names as architecture candidates, not APIs to add without a real owner, contract and tests.
+
+## AutoForge compiler and runtime hardening
+
+Use the [VHS AutoForge Ecosystem Hardening Standard](docs/AUTOFORGE_ECOSYSTEM_HARDENING_V1.md) as the normative adoption map for compiler/backend work. Apply the Reaper section only; the roadmap is not a feature-status declaration.
+
+- Every compiler pass must declare preconditions, preserved invariants, typed failure behavior and a post-verifier that is actually executed.
+- Preserve the Semantic Core and conformance corpus as normative. Validate IR, CFG/SSA, target lowering, allocation, ABI, relocation and object output against executable target-specific fixtures.
+- Build integrity must cover canonical compilation inputs and outputs. Seed determinism must never change program semantics or verifier acceptance.
+- Do not translate the supplied `auto_forge_core` pseudocode as production code while its transform execution, post-verification, full-state integrity and helper implementations remain incomplete.
+- Keep native parity, self-hosting, runtime and target support claims gated by fresh end-to-end evidence.
