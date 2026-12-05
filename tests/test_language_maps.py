@@ -185,7 +185,7 @@ class MapLanguageTests(unittest.TestCase):
             parse(source)
 
     def test_block_nesting_limit_is_defined_and_enforced(self) -> None:
-        nested_count = 260
+        nested_count = 132
         source = (
             "craft nested() { "
             + "when true { " * nested_count
