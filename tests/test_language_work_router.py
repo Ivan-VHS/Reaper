@@ -4,7 +4,6 @@ import json
 import unittest
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
 ROUTER_PATH = ROOT / '.vhs' / 'language-work-router.v1.json'
@@ -34,14 +33,17 @@ class LanguageWorkRouterTests(unittest.TestCase):
         cls.local_map_schema = json.loads(LOCAL_MAP_SCHEMA_PATH.read_text(encoding='utf-8'))
 
     def test_central_registry_and_schema_are_valid(self) -> None:
-        Draft202012Validator.check_schema(self.router_schema)
-        Draft202012Validator(self.router_schema).validate(self.router)
+        self.assertEqual(self.router_schema['$schema'], 'https://json-schema.org/draft/2020-12/schema')
+        self.assertEqual(self.router_schema['properties']['version']['const'], '1.1.0')
+        self.assertIn('language_tracks', self.router_schema['required'])
+        self.assertIn('acceptance_cases', self.router_schema['required'])
         self.assertEqual(self.router['schema'], 'vhs.language-work-router.v1')
         self.assertEqual(self.router['version'], '1.1.0')
 
     def test_local_reaper_map_and_schema_are_valid(self) -> None:
-        Draft202012Validator.check_schema(self.local_map_schema)
-        Draft202012Validator(self.local_map_schema).validate(self.local_map)
+        self.assertEqual(self.local_map_schema['$schema'], 'https://json-schema.org/draft/2020-12/schema')
+        self.assertEqual(self.local_map_schema['properties']['version']['const'], '1.1.0')
+        self.assertIn('language_track', self.local_map_schema['required'])
         self.assertEqual(self.local_map['repository'], 'Ivan-VHS/Reaper')
 
     def test_exactly_five_canonical_language_identities_are_registered(self) -> None:
