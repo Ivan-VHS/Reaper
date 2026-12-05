@@ -1146,7 +1146,7 @@ class Interpreter:
             if not isinstance(value, str) or not value.strip():
                 raise TypeError("expected RFC3339 date-time text")
             source = value.strip()
-            fractional = re.search(r"\\.(\\d+)(?=(?:Z|[+-]\\d{2}:?\\d{2})$)", source)
+            fractional = re.search(r"\.(\d+)(?=(?:Z|[+-]\d{2}:?\d{2})$)", source)
             if fractional is not None and len(fractional.group(1)) > 6:
                 raise ValueError("RFC3339 fractional seconds precision cannot exceed six digits")
             normalized = source[:-1] + "+00:00" if source.endswith("Z") else source
