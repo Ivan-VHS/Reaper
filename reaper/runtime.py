@@ -549,6 +549,18 @@ class Interpreter:
         raise self._error(token, "unary '-' expects a number")
 
     def _binary(self, operator: str, left: Any, right: Any, token: Token) -> Any:
+        left_fixed_type = getattr(left, "type_name", None)
+        right_fixed_type = getattr(right, "type_name", None)
+        if (
+            left_fixed_type is not None
+            and right_fixed_type is not None
+            and left_fixed_type != right_fixed_type
+        ):
+            raise self._error(
+                token,
+                f"fixed-width operands have incompatible types: {left_fixed_type} and {right_fixed_type}",
+            )
+        fixed_type = left_fixed_type or right_fixed_type
         if operator == "..":
             if type(left) is not int or type(right) is not int:
                 raise self._error(token, "'...' inclusive ranges require whole-number bounds")
