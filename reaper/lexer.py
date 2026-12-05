@@ -301,11 +301,11 @@ class Lexer:
         start = self.index
         start_line, start_column = self.line, self.column
         byte_start = self.byte_index
-        while self._peek().isdigit():
+        while self._peek().isascii() and self._peek().isdigit():
             self._advance()
         if self._peek() == "." and self._peek(1).isascii() and self._peek(1).isdigit():
             self._advance()
-            while self._peek().isdigit():
+            while self._peek().isascii() and self._peek().isdigit():
                 self._advance()
         self._append_token(Token(
             "NUMBER", self.source[start:self.index], start_line, start_column,
@@ -315,7 +315,7 @@ class Lexer:
     def _identifier(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
-        while self._peek().isalnum() or self._peek() == "_":
+        while (self._peek().isascii() and self._peek().isalnum()) or self._peek() == "_":
             self._advance()
         if self.index - start > MAX_IDENTIFIER_CHARS:
             raise LexError(

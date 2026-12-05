@@ -70,7 +70,7 @@ The language does not promise that error wording is identical across implementat
 - human-readable message;
 - optional related spans, notes and fix-its.
 
-Do not invent byte offsets or UTF-16 columns from the current line/column-only token records. Canonical UTF-8 byte spans and editor-specific projections are still migration work.
+The compatibility lexer now records both half-open code-point offsets (`start`/`end`) and UTF-8 byte offsets (`byte_start`/`byte_end`), and the source module provides byte-offset line/column lookup. This is useful reference-lexer evidence, not proof of end-to-end cross-backend parity: the Reaper-authored bootstrap Span/SourceMap still use code-point offsets, and one versioned contract connecting tokens, Typed AST, every IR stage and LSP UTF-16 coordinates remains migration work.
 
 ## 6. Types, effects and host boundaries
 

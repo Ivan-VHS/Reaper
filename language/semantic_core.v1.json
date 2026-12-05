@@ -60,7 +60,7 @@
         "value",
         "children"
       ],
-      "span_encoding": "half-open source codepoint offsets in bootstrap v1; UTF-8 byte spans and UTF-16 projection are pending"
+      "span_encoding": "reference lexer stores half-open code-point start/end plus UTF-8 byte_start/byte_end; self-hosted bootstrap Span/SourceMap remain code-point-only; unified cross-backend SourceMap and LSP UTF-16 projection are pending"
     }
   },
   "ir": {
