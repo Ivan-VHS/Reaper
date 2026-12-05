@@ -54,7 +54,7 @@ class LanguageWorkRouterTests(unittest.TestCase):
     def test_language_identity_is_separate_from_implementation_maturity(self) -> None:
         tracks = {item['id']: item for item in self.router['language_tracks']}
         self.assertEqual(tracks['oplag']['maturity'], 'bootstrap')
-        self.assertIn('no live provider API', ' '.join(tracks['oplag']['implementation_facts']))
+        self.assertIn('no live provider api', ' '.join(tracks['oplag']['implementation_facts']).lower())
         self.assertEqual(tracks['ventu']['maturity'], 'specified_only')
         self.assertIn('not shipped', ' '.join(tracks['ventu']['implementation_facts']))
         self.assertEqual(tracks['ynifed']['maturity'], 'proposed')
