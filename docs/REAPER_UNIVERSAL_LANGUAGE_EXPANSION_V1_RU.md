@@ -233,7 +233,7 @@ File handles, mappings, locks, interrupt registrations, DMA buffers, device sess
 - `dma.allocate`, `dma.map`, `dma.sync`, `dma.submit`;
 - `clock.read`, `timer.program`, `cpu.control`, `arch.privileged`;
 - `process.spawn`, `process.signal`, `thread.create`;
-- `network.connect`, `network.listen`, `network.send`;
+- `network.connect`, `network.listen`, `network.read`, `network.write`, `network.send`;
 - `crypto.random`, `crypto.key_access`;
 - `gpu.submit`, `gpu.memory`, `display.present`;
 - `unsafe`, `panic`, `unbounded_loop`.
