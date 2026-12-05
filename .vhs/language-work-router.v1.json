@@ -318,6 +318,32 @@
       ]
     },
     {
+      "id": "oplag-language-engineering",
+      "priority": 96,
+      "match": [
+        "Oplag compiler",
+        "Oplag .oplag lexer",
+        "Oplag parser",
+        "Oplag grammar",
+        "Oplag language"
+      ],
+      "primary_repository": "Ivan-VHS/OPlague",
+      "primary_language": "oplag",
+      "primary_workstream": "language-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Reaper"
+      ],
+      "conditions": [
+        "Select this route when the changed artifact is Oplag .oplag source syntax, lexer, parser, declaration validation, manifest compiler or language conformance.",
+        "The delivered v1 compiler is a bounded static manifest compiler; cloud APIs, network control planes and deployment backends are not shipped.",
+        "Reaper owns cross-project policy and shared contracts, not Oplag grammar or implementation."
+      ],
+      "constraints": [
+        "Do not merge Oplag .oplag with OPL .opl inspection syntax.",
+        "Do not imply provider execution or deployment from static manifest generation."
+      ]
+    },
+    {
       "id": "oplag-cloud-platform",
       "priority": 95,
       "match": [
@@ -366,32 +392,6 @@
       ],
       "constraints": [
         "Do not conflate .vnt with the separate .vas companion DSL or Sonic metadata vocabulary."
-      ]
-    },
-    {
-      "id": "ventu-audio-domain",
-      "priority": 90,
-      "match": [
-        "Ventu offline render",
-        "audio graph",
-        "offline DSP",
-        "audio sample generation",
-        "Ventu audio pack"
-      ],
-      "primary_repository": "Ivan-VHS/VentuSample",
-      "primary_language": "ventu",
-      "primary_workstream": "domain-integration-engineering",
-      "supporting_repositories": [
-        "Ivan-VHS/Pytyliki",
-        "Ivan-VHS/Reaper"
-      ],
-      "conditions": [
-        "VentuSample owns audio-domain semantics and offline rendering.",
-        "Pytyliki may provide generic CPU/SIMD/memory primitives only through explicit ABI and parity gates."
-      ],
-      "constraints": [
-        "Preserve current C++20/C11 DSP until replacement parity passes.",
-        "No real-time audio driver or hardware mutation is implied."
       ]
     },
     {
@@ -444,6 +444,57 @@
       ]
     },
     {
+      "id": "opl-inspection-language",
+      "priority": 91,
+      "match": [
+        "OPL .opl",
+        "OPL inspection parser",
+        "OPL lexer",
+        "OPL typed IR",
+        "OPL inspection language"
+      ],
+      "primary_repository": "Ivan-VHS/OPlague",
+      "primary_language": "opl-inspection-dsl",
+      "primary_workstream": "language-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Pytyliki"
+      ],
+      "conditions": [
+        "OPL .opl is the OPlague read-only inspection DSL.",
+        "Keep it separate from Oplag .oplag, the cloud-oriented language track."
+      ],
+      "constraints": [
+        "OPL programs remain bounded and read-only; no installation, native loading or payload execution."
+      ]
+    },
+    {
+      "id": "ventu-audio-domain",
+      "priority": 90,
+      "match": [
+        "Ventu offline render",
+        "audio graph",
+        "offline DSP",
+        "audio sample generation",
+        "Ventu audio pack"
+      ],
+      "primary_repository": "Ivan-VHS/VentuSample",
+      "primary_language": "ventu",
+      "primary_workstream": "domain-integration-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/Reaper"
+      ],
+      "conditions": [
+        "VentuSample owns audio-domain semantics and offline rendering.",
+        "Pytyliki may provide generic CPU/SIMD/memory primitives only through explicit ABI and parity gates."
+      ],
+      "constraints": [
+        "Preserve current C++20/C11 DSP until replacement parity passes.",
+        "No real-time audio driver or hardware mutation is implied."
+      ]
+    },
+    {
       "id": "ynifed-decision-context",
       "priority": 89,
       "match": [
@@ -467,31 +518,6 @@
       "constraints": [
         "Preserve WAL, backup, archive and audit-chain continuity.",
         "Do not replace durable history with generated narrative."
-      ]
-    },
-    {
-      "id": "opl-inspection-language",
-      "priority": 91,
-      "match": [
-        "OPL .opl",
-        "OPL inspection parser",
-        "OPL lexer",
-        "OPL typed IR",
-        "OPL inspection language"
-      ],
-      "primary_repository": "Ivan-VHS/OPlague",
-      "primary_language": "opl-inspection-dsl",
-      "primary_workstream": "language-engineering",
-      "supporting_repositories": [
-        "Ivan-VHS/Reaper",
-        "Ivan-VHS/Pytyliki"
-      ],
-      "conditions": [
-        "OPL .opl is the OPlague read-only inspection DSL.",
-        "Keep it separate from Oplag .oplag, the cloud-oriented language track."
-      ],
-      "constraints": [
-        "OPL programs remain bounded and read-only; no installation, native loading or payload execution."
       ]
     },
     {
@@ -524,33 +550,6 @@
       ]
     },
     {
-      "id": "generic-hardware-improvement",
-      "priority": 50,
-      "match": [
-        "улучшить железо",
-        "улучшение железа",
-        "improve hardware",
-        "hardware improvement",
-        "improve processor performance",
-        "improve memory subsystem"
-      ],
-      "primary_repository": "Ivan-VHS/Pytyliki",
-      "primary_language": "pytyliki",
-      "primary_workstream": "hardware-native-engineering",
-      "supporting_repositories": [
-        "Ivan-VHS/Reaper"
-      ],
-      "conditions": [
-        "For generic CPU, ISA/SIMD, memory, allocator, ABI, native benchmark or bounded hardware mechanism work, start in Pytyliki.",
-        "If the task is actually DAK kernel/boot/device integration, use the higher-priority DAK route.",
-        "If it is cloud resource modelling, use the higher-priority Oplag route; if it is device/driver evidence, use OPlague; if it is audio DSP, use VentuSample."
-      ],
-      "constraints": [
-        "Do not use OPlague for mutations, VentuSample for generic device work or Ynifed for hardware implementation.",
-        "Keep hardware discovery read-only by default."
-      ]
-    },
-    {
       "id": "pytyliki-language-and-native-mechanisms",
       "priority": 87,
       "match": [
@@ -577,6 +576,33 @@
       ],
       "constraints": [
         "A parser or schema does not establish a complete executable language or physical hardware backend."
+      ]
+    },
+    {
+      "id": "generic-hardware-improvement",
+      "priority": 50,
+      "match": [
+        "улучшить железо",
+        "улучшение железа",
+        "improve hardware",
+        "hardware improvement",
+        "improve processor performance",
+        "improve memory subsystem"
+      ],
+      "primary_repository": "Ivan-VHS/Pytyliki",
+      "primary_language": "pytyliki",
+      "primary_workstream": "hardware-native-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Reaper"
+      ],
+      "conditions": [
+        "For generic CPU, ISA/SIMD, memory, allocator, ABI, native benchmark or bounded hardware mechanism work, start in Pytyliki.",
+        "If the task is actually DAK kernel/boot/device integration, use the higher-priority DAK route.",
+        "If it is cloud resource modelling, use the higher-priority Oplag route; if it is device/driver evidence, use OPlague; if it is audio DSP, use VentuSample."
+      ],
+      "constraints": [
+        "Do not use OPlague for mutations, VentuSample for generic device work or Ynifed for hardware implementation.",
+        "Keep hardware discovery read-only by default."
       ]
     },
     {
