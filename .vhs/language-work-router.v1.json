@@ -808,7 +808,7 @@
       "display_name": "OPL",
       "repository": "Ivan-VHS/OPlague",
       "extension": ".opl",
-      "parent_track": "oplag",
+      "parent_track": null,
       "purpose": "Read-only device, driver-package, PE/DLL and configuration inspection workflows.",
       "maturity": "partial",
       "distinction": "OPL (.opl) is a distinct inspection DSL. It is not Oplag (.oplag), the cloud-oriented language track."
