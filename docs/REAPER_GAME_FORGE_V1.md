@@ -10,7 +10,7 @@
 
 Game Forge gives Reaper a coherent, verifiable game-development domain without turning the language repository into an unqualified game engine. Reaper owns domain meaning, bounded policy, lifecycle contracts, dependency ordering, effect declarations and conformance. Pytyliki owns target-specific native mechanisms. A trusted platform host owns operating-system, device, process, durable-storage and network authority.
 
-The registry contains 24 stable subsystem records. Each record describes a domain contract, its mechanism owner, maturity, dependencies, effects and evidence. The Reaper source module also verifies catalog structure and validates runtime-profile, fixed-tick budget and monotonic sequence limits.
+The registry contains 24 stable subsystem records. Reaper also provides the reusable pure-policy library in stdlib/game_engine.rpr for validating DAK game-engine command envelopes, fixed-point values, monotonic command batches and bounded simulation profiles. Each record describes a domain contract, its mechanism owner, maturity, dependencies, effects and evidence. The Reaper source module also verifies catalog structure and validates runtime-profile, fixed-tick budget and monotonic sequence limits.
 
 ## 2. Scope and non-goals
 
@@ -121,7 +121,11 @@ The added source-level conformance case and focused tests are designed to exerci
 
 The game-domain conformance fixture is not native-supported because the current native AOT profile does not support its list/import surface. This is an explicit limitation, not a skipped parity claim.
 
-## 8. Next integration gates
+## 8. Reaper / DAK integration
+
+The Reaper-side command policy is implemented as a reusable standard-library module in stdlib/game_engine.rpr. It validates the normalized dak.game-engine-command.v1 tuple and deliberately repeats no native execution. DAK owns the C17 Game Engine Core, command JSON Schema and host runtime. Pytyliki remains responsible for privileged device and kernel mechanisms. The cross-repository work is tracked in [DAK #408](https://github.com/Ivan-VHS/DAK/issues/408) and [DAK PR #409](https://github.com/Ivan-VHS/DAK/pull/409).
+
+## 9. Next integration gates
 
 1. Define canonical typed IDs, component layout and generation-qualified resource handles in a versioned type contract.
 2. Add a verified typed-IR representation for fixed ticks, event sequencing and declared game effects.
