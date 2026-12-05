@@ -815,8 +815,8 @@ class Interpreter:
             return sequence(self._range(*arguments))
 
         def bounded_size(value: Any) -> int:
-            if not isinstance(value, (str, list, tuple, dict, range, MemoryBuffer, MemoryView)):
-                raise TypeError("expected text, list, map, range, memory buffer, or view")
+            if not isinstance(value, (str, list, tuple, dict, range)):
+                raise TypeError("expected text, list, map or range")
             try:
                 size = len(value)
             except OverflowError as error:
