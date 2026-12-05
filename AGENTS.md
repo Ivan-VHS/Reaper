@@ -31,16 +31,16 @@ Apply [Infernal Style naming standard](docs/INFERNAL_NAMING_STANDARD.md) to code
 
 ## VHS three-workstream routing (mandatory)
 
-Use the [VHS Language Work Router v1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_WORK_ROUTER_V1.md) and its [machine-readable registry](https://github.com/Ivan-VHS/Reaper/blob/main/.vhs/language-work-router.v1.json) as the authoritative task selector across Pytyliki, OPlague, VentuSample, Reaper and Ynifed.
-Read this repository's local `.vhs/workstream-map.v1.json` and validate it with the mirrored `.vhs/workstream-map.v1.schema.json`; local scope refines the central route but never overrides canonical language ownership.
+Use the [VHS Language Work Router v1.1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_WORK_ROUTER_V1.md), its machine-readable registry and each target repository's `.vhs/workstream-map.v1.json` as the authoritative task selector. Validate the local map with its mirrored schema.
 
-- Classify every non-trivial task into exactly one primary stream: Language Engineering, Hardware & Native Engineering, or Domain & Integration Engineering. Add secondary streams only for concrete cross-repository interfaces.
-- Reaper remains coordinator and owner of Reaper language semantics, general application policy and orchestration. For a broad “улучшить железо” request, route the primary native implementation to Pytyliki.
-- Route OPL/OPLAG language and read-only device evidence to OPlague; offline audio language/DSP/rendering to VentuSample; decision snapshots and durable rationale to Ynifed.
-- Ynifed is not a fifth executable language. Its host-side Python adapter remains a documented compatibility boundary; Reaper owns the source-level domain/workflow contracts.
-- Do not merge grammars, move domain-owned source merely to centralize it, or promote a contract/parser/fake backend to an executable or hardware-support claim without repository-specific evidence.
-- Use the registry's path anchors for discovery only. Preserve single-owner-per-module, ABI, source maps, effects, resource bounds and migration gates.
-
+- The five canonical language tracks are Pytyliki (low-level systems), Oplag (cloud-oriented), Ventu (syntax-oriented), Reaper (general-purpose systems) and Ynifed (decision-context). The four-project compiler federation remains an implementation/interchange subset; it does not erase the fifth track or declare every track executable.
+- Classify every non-trivial task into exactly one primary stream: Language Engineering, Hardware & Native Engineering, or Domain & Integration Engineering. Add secondary streams only for a concrete versioned boundary.
+- For a broad “улучшить железо” request, route generic native implementation to Pytyliki. Route DAK kernel/boot/device integration to DAK, read-only inventory to OPlague/OPL, cloud resource modelling to Oplag, Ventu syntax/audio-domain work to Ventu, and decision history to Ynifed.
+- Reaper remains coordinator and owns `.rpr` semantics, general application policy, shared contracts and cross-domain orchestration. It must not absorb domain-owned implementation sources.
+- OPlague OPL (.opl) and Oplag (.oplag) are distinct. Ventu `.vnt`, Ventu Audio Script `.vas` and Sonic metadata are distinct. Preserve their individual source formats and maturity.
+- For a generic language task, inspect all five tracks and select the earliest relevant verified blocker in the source-to-conformance pipeline. Do not invent language features or promote specifications, parser slices, manifests or fake backends to runtime claims.
+- Ynifed is a first-class decision-context language track in the routing catalog, but its current project does not ship a dedicated parser/runtime; Reaper `.rpr` contracts remain Reaper-owned and the Python host adapter remains compatibility-only.
+- Preserve single-owner-per-artifact, ABI, source maps, effects, resource bounds, provenance, security boundaries and migration gates.
 ## VHS Language Fabric v1
 
 The authoritative ecosystem language contract is [VHS Language Fabric](https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_FABRIC_V1.md); this repository's exact ownership and compatibility inventory is `.vhs/language-profile.v1.json`.
