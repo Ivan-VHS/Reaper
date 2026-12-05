@@ -170,6 +170,11 @@ class Parser:
             if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
                 return Node("yield", token)
             return Node("yield", token, children=[self._expression()])
+        if self._match("THROW"):
+            token = self._previous()
+            if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
+                raise self._error(token, "expected a value after 'throw'")
+            return Node("throw", token, children=[self._expression()])
         if self._match("CRAFT", "SCENARIO"):
             return self._function_declaration(self._previous())
         if self._match("CONTINUE"):
@@ -409,6 +414,47 @@ class Parser:
         finally:
             self.loop_depth -= 1
         return Node("each", token, value=name.value, children=[iterable, body])
+
+    def _attempt(self, token: Token) -> Node:
+        body = self._block()
+        recover_name: str | None = None
+        recover_block: Node | None = None
+        final_block: Node | None = None
+
+        # Clause lookahead may cross newlines, but a missing clause must leave
+        # the newline for the enclosing statement parser.
+        boundary = self.current
+        self._skip_newlines()
+        if self._match("RECOVER"):
+            recover_name = self._consume(
+                "IDENT", "expected an error binding after 'recover'"
+            ).value
+            recover_block = self._block()
+            boundary = self.current
+
+        self._skip_newlines()
+        if self._match("FINALLY"):
+            final_block = self._block()
+            boundary = self.current
+        else:
+            self.current = boundary
+
+        if recover_block is None and final_block is None:
+            raise self._error(
+                self._peek(), "an attempt block needs a 'recover' or 'finally' clause"
+            )
+
+        children = [body]
+        if recover_block is not None:
+            children.append(recover_block)
+        if final_block is not None:
+            children.append(final_block)
+        return Node(
+            "attempt",
+            token,
+            value=(recover_name, recover_block is not None, final_block is not None),
+            children=children,
+        )
 
     def _block(self) -> Node:
         if self._block_depth >= MAX_BLOCK_DEPTH:
