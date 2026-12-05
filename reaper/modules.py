@@ -7,6 +7,7 @@ from typing import Any
 from .errors import ReaperRuntimeError
 from .parser import Node, parse
 from .syntax_profiles import supported_source_extensions
+from .source import SourceMap
 
 
 class ModuleError(ReaperRuntimeError):
