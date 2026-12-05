@@ -1,4 +1,4 @@
-"""Dak white-blue-red theme primitives for Reaper Studio."""
+"""MORA Light/Dark theme primitives for Reaper Studio."""
 from __future__ import annotations
 
 import ctypes
@@ -29,45 +29,8 @@ PALETTES: dict[str, dict[str, str]] = {
         "border": "#3F6172", "focus": "#8AB6FF",
         "selection": "#254A5E", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
     },
-    "mora": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#D8D8D8", "muted": "#A3A3A3",
-        "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE36E", "on_blue": "#070707",
-        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#070707",
-        "border": "#343434", "focus": "#FFD700",
-        "selection": "#3B3000", "selection_fg": "#FFFFFF", "disabled": "#858585",
-    },
+
 }
-
-# Preserve the previously shipped atmospheric theme presets alongside the
-# 2026 light/dark semantic defaults. They remain selectable via REAPER_UI_THEME.
-PALETTES.update({
-    "dawn": {
-        "bg": "#F3F6FA", "surface": "#FFFFFF", "elevated": "#EAF0F8",
-        "fg": "#10243A", "secondary": "#365A83", "muted": "#526A82",
-        "heading": "#0039A6", "blue": "#0039A6", "blue_hover": "#0A1E46", "on_blue": "#FFFFFF",
-        "red": "#B51A10", "red_hover": "#D52B1E", "on_red": "#FFFFFF",
-        "border": "#CBD6E4", "focus": "#D52B1E", "selection": "#0039A6",
-        "selection_fg": "#FFFFFF", "disabled": "#74849A",
-    },
-    "sunset": {
-        "bg": "#F5EFE8", "surface": "#FFF9F2", "elevated": "#EDE2D5",
-        "fg": "#322B2A", "secondary": "#68564F", "muted": "#78685F",
-        "heading": "#0039A6", "blue": "#0039A6", "blue_hover": "#0A1E46", "on_blue": "#FFFFFF",
-        "red": "#B51A10", "red_hover": "#D52B1E", "on_red": "#FFFFFF",
-        "border": "#D8C5B5", "focus": "#D52B1E", "selection": "#0039A6",
-        "selection_fg": "#FFFFFF", "disabled": "#887D74",
-    },
-    "night": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
-        "heading": "#FFFFFF", "blue": "#73B7FF", "blue_hover": "#9ACBFF", "on_blue": "#071A2D",
-        "red": "#FF7D78", "red_hover": "#FFA39B", "on_red": "#190B0B",
-        "border": "#3A3A3A", "focus": "#9ACBFF", "selection": "#174C7D",
-        "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
-    },
-})
-
 
 
 def contrast_ratio(foreground: str, background: str) -> float:
@@ -91,23 +54,13 @@ def contrast_ratio(foreground: str, background: str) -> float:
 def _install_semantic_status_tokens() -> None:
     """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
     for theme_name, palette in PALETTES.items():
-        dark = theme_name in {"dark", "night", "mora"}
+        dark = theme_name == "dark"
         palette.update({
             "success": "#2EAD68" if dark else "#187A45",
             "warning": "#FFD700" if dark else "#8A5A00",
             "error": "#FF6B72" if dark else "#B5122D",
             "info": "#6CA8FF" if dark else "#0039A6",
         })
-        if theme_name == "mora":
-            palette.update({
-                "success": "#6EDAA3", "warning": "#FFD700",
-                "error": "#FF7777", "info": "#79B8FF",
-                "brand": "#FFD700", "brand_hover": "#FFE36E",
-                "on_brand": "#070707", "brand_secondary": "#79B8FF",
-                "on_brand_secondary": "#070707",
-            })
-            continue
-
         palette.update({
             "brand": palette["blue"],
             "brand_hover": palette["blue_hover"],
@@ -168,13 +121,25 @@ def _settings_path(app_key: str) -> Path:
     return config_home / app_key / "ui-settings.json"
 
 
+def canonical_theme_mode(theme: str | None, *, system_dark: bool | None = None) -> str:
+    """Normalize historic palette labels to the only two user-facing MORA modes."""
+    mode = str(theme or "").strip().casefold()
+    if mode in {"light", "dawn", "sunset"}:
+        return "light"
+    if mode in {"dark", "mora", "night"}:
+        return "dark"
+    if mode == "system":
+        return "dark" if (_system_dark() if system_dark is None else system_dark) else "light"
+    raise ValueError("Theme must be MORA Light or MORA Dark")
+
+
 def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
-        theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "mora"
+        value = payload.get("theme") if isinstance(payload, dict) else None
+        return canonical_theme_mode(value or "dark")
     except (OSError, ValueError, TypeError):
-        return "mora"
+        return "dark"
 
 
 def _save_theme(app_key: str, theme: str) -> None:
@@ -182,7 +147,7 @@ def _save_theme(app_key: str, theme: str) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
-            json.dumps({"version": 1, "theme": theme}, ensure_ascii=False, indent=2) + "\n",
+            json.dumps({"version": 2, "theme": canonical_theme_mode(theme)}, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
     except OSError:
@@ -214,22 +179,35 @@ def _system_dark() -> bool:
     return gtk_theme.endswith(":dark") or "-dark" in gtk_theme
 
 
+def resolve_theme(
+    explicit_theme: str | None = None,
+    current_theme: str | None = None,
+    inherited_theme: str | None = None,
+    saved_theme: str | None = None,
+) -> str:
+    """Resolve session choice, current mode, MORA hand-off, saved mode, then Dark."""
+    for candidate in (explicit_theme, current_theme, inherited_theme, saved_theme, "dark"):
+        if candidate:
+            try:
+                return canonical_theme_mode(candidate)
+            except ValueError:
+                continue
+    return "dark"
+
+
 def palette_for(mode: str = "system", *, system_dark: bool | None = None) -> dict[str, str]:
-    """Compatibility adapter for the previous Reaper theme API."""
+    """Return semantic tokens for MORA Light or Dark; normalize legacy labels."""
     requested = str(mode or "system").casefold()
-    override = os.environ.get(THEME_ENV, "").casefold()
-    if requested == "system" and override in PALETTES:
+    override = os.environ.get("MORA_THEME_MODE", "").casefold()
+    if requested == "system" and override in {"light", "dark"}:
         requested = override
-    if requested == "system":
-        requested = "dark" if (_system_dark() if system_dark is None else system_dark) else "light"
-    if requested not in PALETTES:
-        raise ValueError("Theme must be 'system', 'light', 'dark', 'dawn', 'sunset' or 'night'")
-    result = dict(PALETTES[requested])
+    canonical = canonical_theme_mode(requested, system_dark=system_dark)
+    result = dict(PALETTES[canonical])
     issues = palette_contrast_issues(result)
     if issues:
-        raise ValueError("Theme palette fails Stage 0.1 UI/UX contrast contract: " + "; ".join(issues))
+        raise ValueError("MORA theme fails WCAG AA contrast: " + "; ".join(issues))
     result.update({
-        "mode": requested, "page": result["bg"], "surface_alt": result["elevated"],
+        "mode": canonical, "page": result["bg"], "surface_alt": result["elevated"],
         "text": result["fg"], "accent": result["brand"], "accent_hover": result["brand_hover"],
         "danger": result["red"], "editor": result["surface"],
         "editor_text": result["fg"], "log": result["surface"], "log_text": result["fg"],
@@ -270,15 +248,18 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     """Apply and persist light/dark semantic tokens across all Studio surfaces."""
     mora_theme = os.environ.get("MORA_THEME_MODE", "").strip().casefold()
     inherited_theme = mora_theme if mora_theme in {"light", "dark"} else None
-    selected = theme if theme in PALETTES else (
-        getattr(root, "_dak_theme", None) or _load_theme(app_key)
+    selected = resolve_theme(
+        explicit_theme=theme,
+        current_theme=getattr(root, "_dak_theme", None),
+        inherited_theme=inherited_theme,
+        saved_theme=_load_theme(app_key),
     )
     palette = PALETTES[selected]
     root._dak_theme = selected  # type: ignore[attr-defined]
     root._dak_palette = dict(palette)  # type: ignore[attr-defined]
     try:
         root.configure(background=palette["bg"])
-        root.option_add("*Font", ("Segoe UI", 20))
+        root.option_add("*Font", ("Segoe UI", 11))
         for key, value in {
             "*Text.background": palette["surface"], "*Text.foreground": palette["fg"],
             "*Text.insertBackground": palette["fg"], "*Text.selectBackground": palette["selection"],
@@ -297,18 +278,18 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
             style.theme_use("clam")
     except tk.TclError:
         pass
-    style.configure(".", font=("Segoe UI", 20), background=palette["bg"], foreground=palette["fg"])
+    style.configure(".", font=("Segoe UI", 11), background=palette["bg"], foreground=palette["fg"])
     style.configure("TFrame", background=palette["bg"])
     style.configure("Pane.TFrame", background=palette["surface"])
     style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
-    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 36, "bold"))
-    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 22, "bold"), padding=(4, 5))
+    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 24, "bold"))
+    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 15, "bold"), padding=(4, 5))
     style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"])
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
         bordercolor=palette["border"], lightcolor=palette["surface"], darkcolor=palette["border"],
         borderwidth=1, relief="flat", focusthickness=2, focuscolor=palette["focus"],
-        padding=(14, 13),
+        padding=(14, 15),
     )
     style.map(
         "TButton",
@@ -318,7 +299,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     style.configure(
         "Primary.TButton", background=palette["brand"], foreground=palette["on_brand"],
         bordercolor=palette["brand"], lightcolor=palette["brand"], darkcolor=palette["brand"],
-        padding=(15, 13),
+        padding=(14, 15),
     )
     style.map(
         "Primary.TButton",
@@ -335,10 +316,10 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["surface"])],
         foreground=[("disabled", palette["disabled"]), ("!disabled", palette["fg"])],
     )
-    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(8, 7))
+    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["fg"], bordercolor=palette["border"], padding=(10, 10))
     style.map("TEntry", fieldbackground=[("focus", palette["surface"])], bordercolor=[("focus", palette["focus"])])
     style.configure("TNotebook", background=palette["bg"], borderwidth=0, tabmargins=(0, 3, 0, 0))
-    style.configure("TNotebook.Tab", background=palette["elevated"], foreground=palette["secondary"], padding=(16, 13))
+    style.configure("TNotebook.Tab", background=palette["elevated"], foreground=palette["secondary"], padding=(14, 14))
     style.map(
         "TNotebook.Tab",
         background=[("selected", palette["surface"]), ("active", palette["selection"])],
@@ -348,7 +329,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
         foreground=palette["fg"], rowheight=42, bordercolor=palette["border"], relief="flat",
     )
-    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 20, "bold"), padding=(9, 9))
+    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 11, "bold"), padding=(9, 9))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
     style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
     style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 10, "bold"))
@@ -360,17 +341,21 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     return selected
 
 
+def next_theme_mode(current: str) -> str:
+    """Toggle exclusively between MORA Light and MORA Dark."""
+    return "light" if canonical_theme_mode(current) == "dark" else "dark"
+
+
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    order = ("mora", "dawn", "sunset", "night")
-    if current in {"light", "dark"}:
-        current = "night" if current == "dark" else "dawn"
-    next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
-    return apply_theme(root, app_key, next_mode)
+    return apply_theme(root, app_key, next_theme_mode(current))
 
 
 def apply_ui_theme(root: tk.Misc, mode: str = "system") -> dict[str, str]:
-    """Legacy API retained for callers that explicitly choose a theme mode."""
+    """Apply inherited MORA Light/Dark unless the session explicitly selects a mode."""
+    inherited = os.environ.get("MORA_THEME_MODE", "").strip().casefold()
+    if mode == "system" and inherited in {"light", "dark"}:
+        mode = inherited
     colors = palette_for(mode)
     apply_theme(root, "reaper-studio", colors["mode"])
     return colors

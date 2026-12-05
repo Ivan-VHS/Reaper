@@ -80,3 +80,8 @@ Dark and default Studio surfaces use `#050505`, `#101010` and `#181818`.
 Reaper retains blue for actions/navigation and red for critical operations. Keep
 the editor opaque and source-first; do not place blur, parallax or ambient motion
 over source, diagnostics or debugger state.
+
+
+## MORA appearance normalization
+
+Reaper exposes exactly two selectable appearance modes: `MORA Light` and `MORA Dark`. Historical settings `mora`/`night` resolve to Dark; `dawn`/`sunset` resolve to Light. These labels are migration aliases only and are not separate UI presets. The active session choice takes precedence over a new startup hand-off, while `MORA_THEME_MODE` supplies the initial mode before saved defaults.
