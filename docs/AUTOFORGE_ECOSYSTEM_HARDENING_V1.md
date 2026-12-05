@@ -52,6 +52,20 @@ Each changed public behavior needs positive, negative, malformed-input, boundary
 
 Publish exact commands, target profile, toolchain/revision, test result, artifact digest and remaining limitations. Keep `implemented`, `partial`, `experimental`, `planned`, `blocked` and `not applicable` distinct. Never turn an unrun check into a pass.
 
+## 2.7 Live input and immutable frame snapshots (conditional)
+
+When a subsystem accepts continuous, device, sensor or interactive input, ingress must be explicit and event-driven. Do not hide polling loops, timers or implicit sampling inside domain logic. Capture a validated, immutable `InputState` at the declared frame/transaction boundary; consumers observe that snapshot rather than a mutable device buffer. Define sequence/timestamp ordering, stale-input expiry, cancellation, disconnect and queue-overflow behavior, and test each path. These requirements are **not applicable** to static research corpora, ordinary batch calculators or offline render paths unless they actually add a live-input subsystem.
+
+## 2.8 Interactive UX integrity (conditional)
+
+For interactive surfaces, apply the ecosystem's resilient-UX principles without inventing UI features for headless components:
+
+- **Undo-first:** destructive or state-changing actions are reversible where the domain permits it; recovery restores the complete prior state and relationships, not just the visible item. A transient toast is not the undo record.
+- **Context-first:** expose relevant actions at the point of work through focused shortcuts, command palettes or contextual menus where they materially reduce navigation.
+- **Useful-by-default:** default views and empty states provide a meaningful next action without inventing data or permissions.
+- Preserve focus, selection, accessibility and responsive layout behavior across state transitions. Presentation-only changes must not mutate domain state.
+- State the exact boundary of reversibility. Never promise rollback for an operation whose persistence, external side effects or multi-resource transaction cannot be restored.
+
 ## 3. Ownership map for the 250-step roadmap
 
 | Roadmap area | Primary owner | Adoption boundary |
