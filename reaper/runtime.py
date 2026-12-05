@@ -177,6 +177,10 @@ class _ReturnSignal(Exception):
         self.value = value
 
 
+class _BreakSignal(Exception):
+    """Internal control-flow signal consumed by the nearest loop."""
+
+
 class _ContinueSignal(Exception):
     """Internal control-flow signal consumed by the nearest loop."""
 
