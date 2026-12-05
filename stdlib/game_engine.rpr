@@ -1,0 +1,146 @@
+# Reaper Game Engine policy primitives v1.
+# Pure validation for a bounded native game runtime; never performs device or OS effects.
+
+export make GAME_ENGINE_POLICY_SCHEMA := "reaper.game-engine-policy/v1"
+export make GAME_ENGINE_COMMAND_SCHEMA := "dak.game-engine-command.v1"
+export make GAME_ENGINE_MAX_SAFE_INTEGER := 9007199254740991
+export make GAME_ENGINE_MAX_BATCH := 4096
+export make GAME_ENGINE_MAX_FRAME_DELTA_NS := 250000000
+
+export craft game_engine_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft game_engine_q16_valid(value) {
+    yield game_engine_integer_between(value, -2147483648, 2147483647)
+}
+
+export craft game_engine_entity_handle_valid(handle) {
+    when kind(handle) != "list" or size(handle) != 2 {
+        yield false
+    }
+    yield game_engine_integer_between(handle[0], 0, 1048575) and
+        game_engine_integer_between(handle[1], 1, 4294967295)
+}
+
+export craft game_engine_command_valid(command, expected_world_generation) {
+    when not game_engine_integer_between(expected_world_generation, 1, GAME_ENGINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when kind(command) != "list" or size(command) != 7 {
+        yield false
+    }
+    when command[0] != GAME_ENGINE_COMMAND_SCHEMA or
+         command[1] != expected_world_generation {
+        yield false
+    }
+    when not game_engine_integer_between(command[1], 1, GAME_ENGINE_MAX_SAFE_INTEGER) or
+         not game_engine_integer_between(command[2], 1, GAME_ENGINE_MAX_SAFE_INTEGER) or
+         not game_engine_integer_between(command[3], 0, GAME_ENGINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when kind(command[4]) != "text" or kind(command[6]) != "list" {
+        yield false
+    }
+
+    when command[4] == "entity.create" {
+        yield command[5] == nothing and size(command[6]) == 0
+    }
+    when not game_engine_entity_handle_valid(command[5]) {
+        yield false
+    }
+
+    when command[4] == "entity.destroy" {
+        yield size(command[6]) == 0
+    }
+    when command[4] == "transform.set" {
+        when size(command[6]) != 5 { yield false }
+        each value in command[6] {
+            when not game_engine_q16_valid(value) { yield false }
+        }
+        yield true
+    }
+    when command[4] == "velocity.set" {
+        when size(command[6]) != 2 { yield false }
+        each value in command[6] {
+            when not game_engine_q16_valid(value) { yield false }
+        }
+        yield true
+    }
+    when command[4] == "sprite.set" {
+        when size(command[6]) != 3 { yield false }
+        yield game_engine_integer_between(command[6][0], 1, GAME_ENGINE_MAX_SAFE_INTEGER) and
+            game_engine_integer_between(command[6][1], 0, 4294967295) and
+            game_engine_integer_between(command[6][2], -2147483648, 2147483647)
+    }
+    when command[4] == "audio.emit" {
+        when size(command[6]) != 4 { yield false }
+        yield game_engine_integer_between(command[6][0], 1, GAME_ENGINE_MAX_SAFE_INTEGER) and
+            game_engine_integer_between(command[6][1], 0, 1000) and
+            game_engine_integer_between(command[6][2], -1000, 1000) and
+            kind(command[6][3]) == "boolean"
+    }
+    yield false
+}
+
+export craft game_engine_command_batch_valid(commands, world_generation, previous_sequence, previous_tick) {
+    when kind(commands) != "list" or size(commands) > GAME_ENGINE_MAX_BATCH {
+        yield false
+    }
+    when not game_engine_integer_between(world_generation, 1, GAME_ENGINE_MAX_SAFE_INTEGER) or
+         not game_engine_integer_between(previous_sequence, 0, GAME_ENGINE_MAX_SAFE_INTEGER) or
+         not game_engine_integer_between(previous_tick, 0, GAME_ENGINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+
+    vary sequence := previous_sequence
+    vary tick := previous_tick
+    each command in commands {
+        when not game_engine_command_valid(command, world_generation) {
+            yield false
+        }
+        when command[2] <= sequence or command[3] < tick {
+            yield false
+        }
+        change sequence := command[2]
+        change tick := command[3]
+    }
+    yield true
+}
+
+export craft game_engine_profile_valid(tick_rate_hz, max_substeps, max_backlog_ticks, max_frame_delta_ns) {
+    when not game_engine_integer_between(tick_rate_hz, 1, 1000) or
+         not game_engine_integer_between(max_substeps, 1, 16) or
+         not game_engine_integer_between(max_backlog_ticks, max_substeps, 64) or
+         not game_engine_integer_between(max_frame_delta_ns, 1, GAME_ENGINE_MAX_FRAME_DELTA_NS) {
+        yield false
+    }
+    yield true
+}
+
+export craft game_engine_advance_admissible(tick_rate_hz, elapsed_ns, max_frame_delta_ns, backlog_ticks, max_backlog_ticks) {
+    when not game_engine_integer_between(tick_rate_hz, 1, 1000) or
+         not game_engine_integer_between(elapsed_ns, 0, GAME_ENGINE_MAX_FRAME_DELTA_NS) or
+         not game_engine_integer_between(max_frame_delta_ns, 1, GAME_ENGINE_MAX_FRAME_DELTA_NS) or
+         not game_engine_integer_between(backlog_ticks, 0, 64) or
+         not game_engine_integer_between(max_backlog_ticks, 1, 64) {
+        yield false
+    }
+    when elapsed_ns > max_frame_delta_ns or backlog_ticks > max_backlog_ticks {
+        yield false
+    }
+    # The scaled accumulator is bounded well below the portable safe-integer limit.
+    yield elapsed_ns * tick_rate_hz <= GAME_ENGINE_MAX_SAFE_INTEGER and
+        backlog_ticks <= max_backlog_ticks
+}
+
+export craft game_engine_world_generation_advance(previous_generation, next_generation) {
+    when not game_engine_integer_between(previous_generation, 1, GAME_ENGINE_MAX_SAFE_INTEGER) or
+         not game_engine_integer_between(next_generation, 1, GAME_ENGINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    yield next_generation > previous_generation
+}
