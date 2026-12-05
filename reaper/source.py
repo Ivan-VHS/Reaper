@@ -66,6 +66,16 @@ class SourceSpan:
             raise ValueError("source span end column precedes its start column")
 
     @property
+    def start_offset(self) -> int:
+        """UTF-8 byte offset used by editor and source-map adapters."""
+        return self.byte_start
+
+    @property
+    def end_offset(self) -> int:
+        """Exclusive UTF-8 byte offset used by editor and source-map adapters."""
+        return self.byte_end
+
+    @property
     def length_bytes(self) -> int:
         return self.byte_end - self.byte_start
 
