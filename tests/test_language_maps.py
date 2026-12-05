@@ -170,6 +170,17 @@ class MapLanguageTests(unittest.TestCase):
         self.assertEqual(self.capture(source), expected)
         self.assertEqual(self.capture(source, engine="vm"), expected)
 
+    def test_each_loop_parses_and_executes_with_explicit_loop_state(self) -> None:
+        source = """
+        vary total := 0
+        each item in [1, 2, 3] {
+            change total := total + item
+        }
+        emit total
+        """
+        self.assertEqual(self.capture(source), ["6"])
+        self.assertEqual(self.capture(source, engine="vm"), ["6"])
+
     def test_map_and_block_source_spans_cover_their_delimiters(self) -> None:
         source = 'craft sample() { emit { name: "Ada" } }'
         program = parse(source)
