@@ -423,7 +423,7 @@ class Parser:
                 closing,
                 children=statements,
                 end_token=closing,
-                span=SourceSourceSpan.cover(opening.span, closing.span),
+                span=SourceSpan.cover(opening.span, closing.span),
                 start_token=opening,
             )
         finally:
