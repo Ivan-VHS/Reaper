@@ -65,7 +65,7 @@ class LanguageWorkRouterTests(unittest.TestCase):
     def test_opl_and_oplag_are_distinct_language_surfaces(self) -> None:
         surfaces = {item['id']: item for item in self.router['embedded_language_surfaces']}
         self.assertEqual(surfaces['opl-inspection-dsl']['extension'], '.opl')
-        self.assertEqual(surfaces['opl-inspection-dsl']['parent_track'], 'oplag')
+        self.assertIsNone(surfaces['opl-inspection-dsl']['parent_track'])
         self.assertIn('not Oplag', surfaces['opl-inspection-dsl']['distinction'])
         self.assertEqual(surfaces['ventu-audio-script']['extension'], '.vas')
         self.assertIn('.vnt', surfaces['ventu-audio-script']['distinction'])
