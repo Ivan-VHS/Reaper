@@ -67,7 +67,7 @@ The phrase «улучшить железо» does **not** route device/driver in
 
 ## 5. Selection and execution protocol
 
-1. Read this registry and the target repository's `AGENTS.md`, `.vhs/language-profile.v1.json`, feature matrix, source and tests.
+1. Read this registry, the target repository's `AGENTS.md`, `.vhs/language-profile.v1.json`, local `.vhs/workstream-map.v1.json`, feature matrix, source and tests. Validate the local map against its mirrored `.vhs/workstream-map.v1.schema.json`.
 2. Identify the canonical artifact being changed. A filename extension or matching keyword is only a clue, never sufficient proof of ownership.
 3. Select one primary workstream and one primary repository. Name supporting repositories only when a concrete interface requires them.
 4. Check current maturity. A proposal, schema, catalog, parser, fake backend or contract is not automatically an executable language feature or physical hardware support.
@@ -88,4 +88,4 @@ The phrase «улучшить железо» does **not** route device/driver in
 
 ## 7. Acceptance
 
-A routing change is complete only when the machine-readable JSON validates against its schema, all five repository `AGENTS.md` files reference the same authority, the four-language federation remains intact, and each selected implementation is verified with the owning repository's tests. This initial change installs the routing contract and repository instructions; it does not claim that missing compilers, adapters or hardware backends have been implemented.
+A routing change is complete only when the central router and all five local workstream maps validate against their schemas, all five repository `AGENTS.md` files reference the same authority and local map, the four-language federation remains intact, and each selected implementation is verified with the owning repository's tests. This initial change installs the routing contract and repository instructions; it does not claim that missing compilers, adapters or hardware backends have been implemented.
