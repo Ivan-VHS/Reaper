@@ -24,18 +24,19 @@
 | # | Stage / outcome | Dependency and acceptance gate | Risk / contingency | Confidence | Status |
 |---:|---|---|---|---|---|
 | 1 | Audit the proposal and current Reaper contracts | Read grammar, Semantic Core, backend ownership, existing game examples and tests | Avoid assuming pseudo-syntax is executable | High | Verified |
-| 2 | Establish subsystem ownership and acceptance scope | Focused issue #651 and ADR-0004 | Keep Semantic Core and ABI unchanged | High | In progress |
-| 3 | Add Reaper-native 24-record Game Forge registry | Module parses; catalog IDs/modules are unique; dependency order is stable | Keep the source to implemented grammar only | High | Predicted |
-| 4 | Add bounded profile/tick/sequence validators | Positive, negative and exact boundary cases | Reject booleans, floats and malformed values | High | Predicted |
-| 5 | Add source-language conformance fixture | Tree-walk and VM produce the same expected result | Mark native unsupported explicitly | High | Predicted |
-| 6 | Add graph/record negative tests | Duplicate, unresolved, self-edge, cycle, invalid owner/status/effect/evidence cases fail closed | Exercise generic validator with synthetic records | High | Predicted |
-| 7 | Document ownership, effect, security and durability boundaries | Contract and ADR linked from docs index | Avoid implying engine mechanisms are implemented | High | Predicted |
-| 8 | Run focused and repository verification | Focused unittest, conformance, compile/format checks; CI results on PR | Connector cannot execute local repository commands; report only observed CI | Medium | Predicted |
-| 9 | Review final diff and compatibility surface | No Semantic Core/grammar/ABI changes; docs accurately state maturity | Drop any scope not backed by tests | High | Predicted |
+| 2 | Establish subsystem ownership and acceptance scope | Focused issue #651 and ADR-0004 created | Keep Semantic Core and ABI unchanged | High | Verified |
+| 3 | Add Reaper-native 24-record Game Forge registry | Source module committed; parser and validator evidence still pending | Keep the source to implemented grammar only | High | In progress |
+| 4 | Add bounded profile/tick/sequence validators | Reaper functions and boundary cases committed; execution still pending | Reject booleans, floats and malformed values | High | In progress |
+| 5 | Add source-language conformance fixture | Manifest entry and explicit native-unsupported reason committed; execution pending | Verify module path and VM parity | High | In progress |
+| 6 | Add graph/record negative tests | Focused tree-walk/VM tests committed for malformed graphs and records | Fix any divergence found by CI | High | In progress |
+| 7 | Document ownership, effect, security and durability boundaries | Contract and ADR committed and indexed; prose checked against maturity model | Avoid implying engine mechanisms are implemented | High | In progress |
+| 8 | Run focused and repository verification | PR checks are queued; local clone is blocked by DNS resolution failure in the execution container | Report only observed CI results; retry after checks progress | Medium | In progress |
+| 9 | Review final diff and compatibility surface | PR diff inspected; Semantic Core/grammar/ABI remain untouched; repeat after CI | Drop any scope not backed by tests | High | In progress |
 | 10 | Deliver reviewable branch/PR and refresh next horizon | PR includes issue link, check results and remaining gates | Do not merge or claim full engine parity | Medium | Predicted |
 
 ## Execution log
 
 - Initial reconnaissance: completed against the current main tree and exact source contracts.
-- First ready implementation stage: Game Forge registry, validators, tests and documentation are staged on the feature branch.
-- Verification status: pending; no local test command has yet been run.
+- Implementation stages 3–7 have been committed to `feature/game-forge-domain-v1`; PR #652 is open as a draft and linked to issue #651.
+- GitHub Actions runs have been observed for the PR head; all relevant jobs were queued at the last check, so no test pass is claimed.
+- Local `git clone` was attempted but blocked because the container could not resolve `github.com`; no local test command ran.
