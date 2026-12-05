@@ -57,7 +57,7 @@ The record fixtures reject negative generations, unknown application and asset k
 - Heavy document, typography, image, vector, CAD, video and rendering engines must be real, independently qualified local engines. Reaper must not present a catalog entry or adapter manifest as an implemented processor.
 - Audio device handling and creative DSP remain outside Reaper. The supplied repository states that VentuSample owns creative audio production.
 - Audio federation is deliberately gated: the project federation matrix says VentuSample has no Reaper runtime interface, while the newer backend federation registry describes a VentuSample adapter. Do not enable a live adapter until those canonical references are reconciled.
-- OS-facing file operations, containers, storage and privileged actions require explicit DAK/DuckOS host capabilities. No ambient filesystem, process, shell, device or network access is introduced.
+- OS-facing file operations, containers, storage and privileged actions require explicit DAK/DAK host capabilities. No ambient filesystem, process, shell, device or network access is introduced.
 - The default mode is local-first and offline. There is no hosted account system, cloud sync, remote control plane or external API dependency in this contract.
 
 ## Shared runtime foundations still required for parity

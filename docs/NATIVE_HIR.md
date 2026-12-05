@@ -65,28 +65,28 @@ The pipeline is source → program AST → HIR → MIR → LIR → target-specif
 - checked signed arithmetic and division;
 - when/otherwise control-flow blocks and loop while back edges;
 - :: as an explicit pipe call whose left value becomes argument zero;
-- source-independent deterministic labels and a DuckOS ABI ELF note.
+- source-independent deterministic labels and a DAK ABI ELF note.
 
 The end-to-end test assembles and links this generated code with a host harness. It calls the generated entry and functions using R10/R11 and verifies locals, nested calls, branching, a while loop, the flow operator, arithmetic overflow and division-by-zero propagation.
 
-The scalar backend deliberately rejects emit, each, list/index operations, dynamic calls, captures and collection built-ins. MIR/LIR can represent some of those operations, but a representation is not a runtime implementation. The next compiler work is the DuckOS string/list/iterator and I/O runtime, then ownership and effect-aware lowering.
+The scalar backend deliberately rejects emit, each, list/index operations, dynamic calls, captures and collection built-ins. MIR/LIR can represent some of those operations, but a representation is not a runtime implementation. The next compiler work is the DAK string/list/iterator and I/O runtime, then ownership and effect-aware lowering.
 
-## DuckOS DABI64 v1
+## DAK DABI64 v1
 
-DABI64 is a custom x86-64 DuckOS calling convention, not System V. Each externally visible entry receives R10 = DuckCallFrame pointer and R11 = DuckCallResult pointer; RAX returns a DuckAbiStatus. The caller aligns RSP to 32 bytes before CALL. Frame, result and non-empty argument arrays are 16-byte aligned.
+DABI64 is a custom x86-64 DAK calling convention, not System V. Each externally visible entry receives R10 = DAKCallFrame pointer and R11 = DAKCallResult pointer; RAX returns a DAKAbiStatus. The caller aligns RSP to 32 bytes before CALL. Frame, result and non-empty argument arrays are 16-byte aligned.
 
 The stable 48-byte frame and 16-byte tagged value layouts, status codes, versioning and reference validator are defined in the companion repository:
 
-- DuckOS DABI64 header: https://github.com/Ivan-VHS/DuckOS/tree/feat/dabi64-abi-runtime/include/duckos/abi
-- DABI64 contract: https://github.com/Ivan-VHS/DuckOS/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md
+- DAK DABI64 header: https://github.com/Ivan-VHS/DAK/tree/feat/dabi64-abi-runtime/include/DAK/abi
+- DABI64 contract: https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md
 
-The DuckOS repository now has a host-buildable frame validator and typed result helpers. This is a reference ABI runtime component, not a kernel or a bootable operating system.
+The DAK repository now has a host-buildable frame validator and typed result helpers. This is a reference ABI runtime component, not a kernel or a bootable operating system.
 
 ## Object files and remaining OS boundary
 
-Reaper emits GNU assembly. The scripts/duckos_assemble.py helper asks the configured host assembler to create an ELF64 x86-64 ET_REL object, verifies the DABI64 note, and sets ELF EI_OSABI to the DuckOS value 0xD5. This is a reproducible assembler/finalization stage, not a hand-written ELF object writer or a DuckOS static linker.
+Reaper emits GNU assembly. The scripts/duckos_assemble.py helper asks the configured host assembler to create an ELF64 x86-64 ET_REL object, verifies the DABI64 note, and sets ELF EI_OSABI to the DAK value 0xD5. This is a reproducible assembler/finalization stage, not a hand-written ELF object writer or a DAK static linker.
 
-DuckOS still needs a kernel syscall dispatcher, ELF loader, process startup path, scheduler, address-space validation, allocator, I/O services and collection runtime. None of those should be marked complete until a booted or emulator-run DuckOS image executes a linked DABI64 program through those OS services.
+DAK still needs a kernel syscall dispatcher, ELF loader, process startup path, scheduler, address-space validation, allocator, I/O services and collection runtime. None of those should be marked complete until a booted or emulator-run DAK image executes a linked DABI64 program through those OS services.
 
 ## Acceptance rule
 

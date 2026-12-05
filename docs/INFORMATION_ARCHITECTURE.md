@@ -23,7 +23,7 @@ This is the canonical navigation map for Reaper. The catalog below is derived fr
 
 ## Shared lifecycle standard
 
-[Product Stage Naming Standard](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/STAGE_NAMING_STANDARD.md) defines the stage vocabulary shared by DuckOS, Reaper, Pytyliki, OPlague and VentuSample.
+[Product Stage Naming Standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/STAGE_NAMING_STANDARD.md) defines the stage vocabulary shared by DAK, Reaper, Pytyliki, OPlague and VentuSample.
 
 ## Cross-repository boundaries
 
@@ -64,7 +64,7 @@ Every maintained Markdown file under `docs/` is listed below. Topic hubs supply 
 - [DIVISION DECOMPOSITION ENGINE](DIVISION_DECOMPOSITION_ENGINE.md)
 - [DIVISION ENGINE](DIVISION_ENGINE.md)
 - [DOCUMENTATION CONTROL](DOCUMENTATION_CONTROL.md)
-- [DUCKOS HARDWARE AUDIT](DUCKOS_HARDWARE_AUDIT.md)
+- [DAK HARDWARE AUDIT](DUCKOS_HARDWARE_AUDIT.md)
 - [DUCK SOVEREIGN CANON](DUCK_SOVEREIGN_CANON.md)
 
 ### E

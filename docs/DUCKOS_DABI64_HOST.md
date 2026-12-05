@@ -1,6 +1,6 @@
-# DuckOS host contract for Reaper DABI64 v1
+# DAK host contract for Reaper DABI64 v1
 
-This repository currently contains the ABI adapter contract and a host-stub test, not a bootable operating system. The bridge is designed to be implemented first by a mock host and then by DuckOS kernel syscall handlers.
+This repository currently contains the ABI adapter contract and a host-stub test, not a bootable operating system. The bridge is designed to be implemented first by a mock host and then by DAK kernel syscall handlers.
 
 ## Files
 
@@ -44,4 +44,4 @@ The test checks open/read/write/close and \`emit\` through the DABI64 adapter. I
 
 Do not expose kernel pointers directly to user space. The syscall bridge is a compatibility boundary, not a security boundary by itself.
 
-Ivan-VHS is the DuckOS project author/developer. Keep third-party kernel, bootloader and filesystem notices intact when those components are integrated.
+Ivan-VHS is the DAK project author/developer. Keep third-party kernel, bootloader and filesystem notices intact when those components are integrated.

@@ -150,7 +150,7 @@ Every backend implements the same language contract; no backend owns a separate 
 - The Python reference lexer/parser/runtime is the current compatibility baseline for the broad `.rpr` surface.
 - The bytecode VM is an execution path over the reference semantic/IR model and MUST remain behaviorally aligned with the reference interpreter.
 - The native C17 lexer/parser currently covers a narrower expression/AST slice. It is not a complete Reaper frontend.
-- The native C17 AOT path supports a bounded scalar subset and emits C17 for a host compiler. It is not full native parity, a freestanding DuckOS compiler, a complete linker/loader or a self-hosting compiler.
+- The native C17 AOT path supports a bounded scalar subset and emits C17 for a host compiler. It is not full native parity, a freestanding DAK compiler, a complete linker/loader or a self-hosting compiler.
 - QCS is a separate validation frontend, not a second spelling of Reaper.
 
 The native C17 lexer/parser currently recognizes some operator spellings that are not in the reference grammar (including `??`, `&&`, `||`, `+%` and `+|`). Recognition by a lexer or a partial parser does not promote a spelling into Reaper. Such tokens MUST remain reserved/non-canonical until the reference grammar, semantics, diagnostics, IR, runtime and conformance tests are updated together.

@@ -9,7 +9,7 @@ The six accessible Ivan-VHS repositories are not six interchangeable execution t
 | Repository | Owned responsibility in this design | Change in this delivery |
 |---|---|---|
 | Reaper | Canonical terminology, exact ordered vocabularies, Reaper-native validation and source provenance | Source module, full-order fixture, CI gate and language specification in PR #515 |
-| DAK / Duck OS | Chronological message-window policy, cursor semantics, ordered merge and dual-engine contract tests | ChronoScroll source module and root integration tests in PR #291 |
+| DAK / DAK | Chronological message-window policy, cursor semantics, ordered merge and dual-engine contract tests | ChronoScroll source module and root integration tests in PR #291 |
 | VentuSample | Audio-facing display vocabulary for the two anthem families; numeric genre and rendering contracts remain separate | Versioned JSON projection and schema in PR #245 |
 | Pytyliki | Native bounded memory, numeric and device mechanisms only when a concrete native adapter is required | No new stream runtime or ABI claimed; existing stream-native primitives remain a separately specified target |
 | OPlague | Device/plugin trust, capability checks, quarantine and isolation boundaries | Existing policies remain authoritative; a descriptive label never grants a capability |
@@ -41,7 +41,7 @@ A message record is `[message_id, created_at_ms, body_text]`. The stable keyset 
 
 The current Reaper policy module specifies and validates page boundaries, single-flight earlier fetch, 40-message page cap, 10-message prefetch threshold, 200-message context cap, duplicate handling, conflicting IDs, gap disposition, retry schedule and loading-state text. A database adapter, network fetcher, persistent chat store and native chat UI are separate implementation gates; none is implied by the policy contract.
 
-DAK's existing `.github/workflows/reaper-contracts.yml` checks every Duck OS `.rpr` source file and runs `contract_tests.rpr` through both Tree-walk and VM engines.
+DAK's existing `.github/workflows/reaper-contracts.yml` checks every DAK `.rpr` source file and runs `contract_tests.rpr` through both Tree-walk and VM engines.
 
 ## 4. Audio-facing projection
 

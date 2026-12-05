@@ -1,4 +1,4 @@
-# Native compiler: complete front end and DuckOS scalar backend
+# Native compiler: complete front end and DAK scalar backend
 
 ## Implemented source path
 
@@ -39,28 +39,28 @@ A full source program is compiled with:
 
 A separate end-to-end test assembles and links the result with a test caller. It executes the top-level program and generated craft functions, including nested calls, local variables, the pipeline operator, conditional branches, a while loop, arithmetic overflow and division-by-zero propagation.
 
-The following constructs are parsed and represented by earlier IR stages but are deliberately rejected by the current machine-code backend: emit, each, list/index operations, dynamic calls, captures, strings and collection built-ins. They require a real DuckOS I/O, string and collection runtime. Parsing or LIR representation is not claimed as executable support.
+The following constructs are parsed and represented by earlier IR stages but are deliberately rejected by the current machine-code backend: emit, each, list/index operations, dynamic calls, captures, strings and collection built-ins. They require a real DAK I/O, string and collection runtime. Parsing or LIR representation is not claimed as executable support.
 
-## DuckOS DABI64 v1 contract
+## DAK DABI64 v1 contract
 
-DABI64 is a custom x86-64 DuckOS calling convention, not System V.
+DABI64 is a custom x86-64 DAK calling convention, not System V.
 
 | Register / property | Contract |
 |---|---|
-| R10 | pointer to a read-only DuckCallFrame |
-| R11 | pointer to a writable DuckCallResult |
-| RAX | DuckAbiStatus return value |
+| R10 | pointer to a read-only DAKCallFrame |
+| R11 | pointer to a writable DAKCallResult |
+| RAX | DAKAbiStatus return value |
 | RSP | 32-byte aligned by the caller immediately before CALL |
 | Frame/result/argument addresses | 16-byte aligned |
 
-The frame is 48 bytes and carries the magic, major/minor ABI version, byte size, argument count, capture count, flags, reserved fields and argument/capture pointers. DuckValue and DuckCallResult are 16 bytes. V1 supports up to 64 scalar i64 arguments, no captures and zero flags. A generated function writes a typed result only on success.
+The frame is 48 bytes and carries the magic, major/minor ABI version, byte size, argument count, capture count, flags, reserved fields and argument/capture pointers. DAKValue and DAKCallResult are 16 bytes. V1 supports up to 64 scalar i64 arguments, no captures and zero flags. A generated function writes a typed result only on success.
 
-The ABI header and host-side reference validator live in the separate DuckOS repository:
-[DuckOS DABI64 header](https://github.com/Ivan-VHS/DuckOS/blob/feat/dabi64-abi-runtime/include/duckos/abi/dabi64.h) · [DABI64 contract](https://github.com/Ivan-VHS/DuckOS/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md).
+The ABI header and host-side reference validator live in the separate DAK repository:
+[DAK DABI64 header](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/include/duckos/abi/dabi64.h) · [DABI64 contract](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md).
 
-## Produce a DuckOS-marked ELF object
+## Produce a DAK-marked ELF object
 
-The compiler emits assembly. The host assembler currently creates the relocatable object; the finalizer verifies ELF64/x86-64, checks for the .note.duckos.abi section and sets the DuckOS EI_OSABI marker (0xD5):
+The compiler emits assembly. The host assembler currently creates the relocatable object; the finalizer verifies ELF64/x86-64, checks for the .note.DAK.abi section and sets the DAK EI_OSABI marker (0xD5):
 
 ~~~sh
 python scripts/duckos_assemble.py \
@@ -69,7 +69,7 @@ python scripts/duckos_assemble.py \
     --object build/program.o
 ~~~
 
-This produces an ELF64 ET_REL object carrying a DuckOS OSABI marker and ABI note. It is not a native ELF object writer or static linker. Relocation policy, linker scripts, kernel loading and executable startup still need to be implemented.
+This produces an ELF64 ET_REL object carrying a DAK OSABI marker and ABI note. It is not a native ELF object writer or static linker. Relocation policy, linker scripts, kernel loading and executable startup still need to be implemented.
 
 ## Native C17 memory policy
 

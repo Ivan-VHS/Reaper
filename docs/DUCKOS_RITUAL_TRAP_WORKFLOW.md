@@ -1,13 +1,13 @@
-# DuckOS Concrete Thump timing workflow
+# DAK Concrete Thump timing workflow
 
 **Project:** Reaper  
-**Related OS:** DuckOS  
+**Related OS:** DAK  
 **Maintainer:** Ivan-VHS  
 **Status:** companion language example; no audio engine integration
 
 ## Purpose
 
-DuckOS Concrete Thump can export a Reaper source timing helper. This example demonstrates Reaper as a small, inspectable systems-language tool in the existing DuckOS/Reaper process boundary. It calculates swung eighth-note offbeat markers on a sixteenth-note timing grid from BPM and swing values.
+DAK Concrete Thump can export a Reaper source timing helper. This example demonstrates Reaper as a small, inspectable systems-language tool in the existing DAK/Reaper process boundary. It calculates swung eighth-note offbeat markers on a sixteenth-note timing grid from BPM and swing values.
 
 The helper does **not** load samples, synthesize sound, render audio, access an audio device, create MIDI, or control a DAW. Reaper remains a systems programming language and hardware development studio; this companion example does not change that product identity.
 
@@ -20,14 +20,14 @@ python -m reaper --check examples/duckos_ritual_trap_grid.rpr
 python -m reaper examples/duckos_ritual_trap_grid.rpr
 ~~~
 
-From a DuckOS checkout that has the native Reaper bridge installed, the same helper can be checked after it is saved to a local path visible to the selected Reaper checkout:
+From a DAK checkout that has the native Reaper bridge installed, the same helper can be checked after it is saved to a local path visible to the selected Reaper checkout:
 
 ~~~sh
 duckos reaper check /path/to/duckos_ritual_trap_grid.rpr
 duckos reaper typecheck /path/to/duckos_ritual_trap_grid.rpr
 ~~~
 
-The DuckOS bridge runs static checks on a user-selected Reaper source file. It does not automatically launch the program, import samples or grant file/device access. The Reaper submodule remains independently versioned; this example does not silently update DuckOS's pinned submodule.
+The DAK bridge runs static checks on a user-selected Reaper source file. It does not automatically launch the program, import samples or grant file/device access. The Reaper submodule remains independently versioned; this example does not silently update DAK's pinned submodule.
 
 ## Timing model
 
@@ -35,13 +35,13 @@ The helper treats the profile as a 4/4 sixteenth-note grid. A 50% swing setting 
 
 For each offbeat index, the script reports a marker in milliseconds. These values are reference data for manual arrangement in an external audio application.
 
-## DuckOS workflow
+## DAK workflow
 
 1. Open Mora → Concrete Thump.
 2. Select the vocal tradition and chant/song sources independently.
 3. Import only audio you own, have permission to use, or can verify as public-domain/licensed. Imported files can be auditioned, sequenced and rendered to a local four-bar WAV in the browser.
 4. Save the profile and export the Reaper timing helper.
-5. Run the DuckOS Reaper static check on the exported source; run typecheck where supported.
+5. Run the DAK Reaper static check on the exported source; run typecheck where supported.
 6. Open Reaper Studio separately to inspect or edit the generated language source.
 
 ## Boundaries and privacy

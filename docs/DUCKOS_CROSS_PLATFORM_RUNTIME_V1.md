@@ -1,9 +1,9 @@
-# DuckOS cross-platform desktop and mobile policy runtime v1
+# DAK cross-platform desktop and mobile policy runtime v1
 
 **Status:** Reaper reference-runtime and VM policy slice; native OS integration is not claimed.  
 **Language:** Reaper source (.rpr).  
 **Visual system:** MORA Light / MORA Dark.  
-**Target architecture:** DuckOS owns native kernel and device behavior; Reaper owns portable policy logic.
+**Target architecture:** DAK owns native kernel and device behavior; Reaper owns portable policy logic.
 
 ## Purpose
 
@@ -11,9 +11,9 @@ This increment converts the existing desktop and mobile contract direction into 
 
 The modules are:
 
-- targets/duckos/ui_contract_v1.rpr — shared MORA theme, surface descriptor, input sequence and user-consent validation.
-- targets/duckos/desktop_shell_v1.rpr — desktop profile, session lifecycle, output/window validation, focus ownership and focused input routing.
-- targets/duckos/mobile_shell_v1.rpr — mobile profile, orientation normalization, application lifecycle, foreground touch routing and consent delegation.
+- targets/DAK/ui_contract_v1.rpr — shared MORA theme, surface descriptor, input sequence and user-consent validation.
+- targets/DAK/desktop_shell_v1.rpr — desktop profile, session lifecycle, output/window validation, focus ownership and focused input routing.
+- targets/DAK/mobile_shell_v1.rpr — mobile profile, orientation normalization, application lifecycle, foreground touch routing and consent delegation.
 - examples/duckos_cross_platform_shell.rpr — executable integration fixture shared by the tree-walk reference runtime and bytecode VM.
 - tests/test_duckos_cross_platform_shell.py — runner-level conformance checks.
 
@@ -30,7 +30,7 @@ The modules are:
 - portable policy code and its tree-walk/VM conformance fixtures;
 - responsive presentation decisions shared through the MORA Light / MORA Dark visual identity.
 
-### DuckOS native platform owns
+### DAK native platform owns
 
 - bootloader handoff, kernel entry and privilege transitions;
 - memory mapping, page tables, scheduling and IPC execution;
@@ -62,7 +62,7 @@ Desktop profiles constrain layout mode, MORA theme, display scale, workspace cou
 
 ## Mobile policy
 
-Mobile profiles constrain viewport size, density, orientation, navigation mode, motion policy and surface memory budget. Viewport normalization is deterministic. App lifecycle transitions are explicit; background or suspended apps cannot receive touch events. Touch events require a foreground app and strictly increasing event sequence. Memory and CPU quotas are policy metadata; native DuckOS must enforce them independently.
+Mobile profiles constrain viewport size, density, orientation, navigation mode, motion policy and surface memory budget. Viewport normalization is deterministic. App lifecycle transitions are explicit; background or suspended apps cannot receive touch events. Touch events require a foreground app and strictly increasing event sequence. Memory and CPU quotas are policy metadata; native DAK must enforce them independently.
 
 ## Verification
 
@@ -73,15 +73,15 @@ Run:
     python -m reaper examples/duckos_cross_platform_shell.rpr
     python -m reaper --engine vm examples/duckos_cross_platform_shell.rpr
 
-The fixture verifies reference tree-walk and VM behavior only. It does not prove C17 AOT support, native object generation, syscall execution, hardware rendering, input delivery or an installable DuckOS image.
+The fixture verifies reference tree-walk and VM behavior only. It does not prove C17 AOT support, native object generation, syscall execution, hardware rendering, input delivery or an installable DAK image.
 
 ## Remaining system-level gaps
 
 1. Reaper OS-target type/effect/ownership checking at every privileged boundary.
-2. A versioned service-call IR and DuckOS provider ABI distinct from DABI64 user-entry/call-frame ABI.
-3. Complete typed CFG, freestanding object emission, relocation, linker and debug metadata for the DuckOS target.
+2. A versioned service-call IR and DAK provider ABI distinct from DABI64 user-entry/call-frame ABI.
+3. Complete typed CFG, freestanding object emission, relocation, linker and debug metadata for the DAK target.
 4. Verified boot protocol, ELF loader, process/address-space manager, syscall dispatcher and kernel IPC.
-5. Memory manager, scheduler, VFS, network, power and device-management implementations in DuckOS native code.
+5. Memory manager, scheduler, VFS, network, power and device-management implementations in DAK native code.
 6. Display server/compositor, graphics API, accessibility bridge, input stack, desktop shell renderer and application lifecycle bridge.
 7. Mobile platform integration for power, sensors, touch, radio, camera and per-app sandboxing.
 8. MORA native clients, packaging, updates, recovery and accessibility validation.

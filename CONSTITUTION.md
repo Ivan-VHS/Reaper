@@ -87,7 +87,7 @@ Do not force all 666 rules into every module. Apply only the rules relevant to a
 20. Abstractions must not add hidden costs without reason.
 21. Memory has an owner, lifetime and measurable cost.
 22. Concurrency requires a defined synchronization and memory model.
-23. DuckOS is a target direction, not a claim of readiness.
+23. DAK is a target direction, not a claim of readiness.
 24. C interoperability uses versioned ABI and explicit unsafe boundaries.
 25. Compile-time evaluation is bounded and reproducible.
 26. Typing is strict; inference never guesses unknown semantics.
@@ -539,7 +539,7 @@ Do not force all 666 rules into every module. Apply only the rules relevant to a
 
 *Scope: Экосистемные цели. Конкретные интеграции требуют владельца, контракта и тестов.*
 
-445. DuckOS integration uses typed wrappers over a versioned syscall ABI.
+445. DAK integration uses typed wrappers over a versioned syscall ABI.
 446. Graphics integrates through native compositor APIs and resource ownership.
 447. Audio APIs define sample format, latency, clock and buffer lifecycle.
 448. I/O treats events as bounded streams with backpressure.

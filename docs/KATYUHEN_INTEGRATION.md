@@ -23,9 +23,9 @@ Reaper is Katyuhen's language and developer-tooling subsystem. It owns the Reape
 
 ## Workspace and visual identity
 
-Mora is the ecosystem's desktop entry point. Reaper Studio remains a specialist IDE and retains its own editor layout; a native Mora adapter may reuse the semantic tokens from DuckOS's `mora.theme.v1` contract without fetching remote styles at runtime.
+Mora is the ecosystem's desktop entry point. Reaper Studio remains a specialist IDE and retains its own editor layout; a native Mora adapter may reuse the semantic tokens from DAK's `mora.theme.v1` contract without fetching remote styles at runtime.
 
-The Katyuhen ecosystem registry is maintained in [DuckOS](https://github.com/Ivan-VHS/DuckOS/blob/main/ecosystem/katyuhen.v1.json). The local project declaration is [integrations/katyuhen/manifest.json](../integrations/katyuhen/manifest.json).
+The Katyuhen ecosystem registry is maintained in [DAK](https://github.com/Ivan-VHS/DAK/blob/main/ecosystem/katyuhen.v1.json). The local project declaration is [integrations/katyuhen/manifest.json](../integrations/katyuhen/manifest.json).
 
 ## Validation
 

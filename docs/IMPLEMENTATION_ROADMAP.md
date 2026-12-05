@@ -78,7 +78,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 **Status: Partial for capability contracts and bounded validators; execution adapters remain Planned.**
 
-- The approved downstream DuckOS integration is tracked as a separate host-call contract in `docs/DUCKOS_SYSTEM_SERVICE_CONTRACTS.md` and `language/duckos_system_services.v1.json`. The manifest is contract-only; it does not make Reaper or DuckOS operations callable.
+- The approved downstream DAK integration is tracked as a separate host-call contract in `docs/DUCKOS_SYSTEM_SERVICE_CONTRACTS.md` and `language/duckos_system_services.v1.json`. The manifest is contract-only; it does not make Reaper or DAK operations callable.
 - Keep kernel/HAL primitives, user-mode service orchestration, compute runtimes and build tools in separate ownership and privilege domains.
 
 - Define allocator ownership, lifetime, overflow, failure and cleanup semantics before implementing memory arenas.
@@ -88,7 +88,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 - Keep MMIO behind a separate opt-in privileged adapter; the normal interpreter/compiler must not map physical addresses.
 - Require exact device/architecture/ABI identity and independent package/signature verification in any future driver-facing service.
 
-**Acceptance:** sanitizer-backed ownership tests, fault-injection, host-effect denial tests, ABI compatibility tests and a dedicated hardware/emulator gate. Adapter-backed operation tests must run in a controlled host or DuckOS test environment. Reference-runtime tests alone do not qualify native memory or hardware behavior.
+**Acceptance:** sanitizer-backed ownership tests, fault-injection, host-effect denial tests, ABI compatibility tests and a dedicated hardware/emulator gate. Adapter-backed operation tests must run in a controlled host or DAK test environment. Reference-runtime tests alone do not qualify native memory or hardware behavior.
 
 ### R5 — Studio and language services
 
@@ -149,7 +149,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 ## Not a Reaper workstream
 
-A public hosted API, cloud deployment and production hosted control plane are not current Reaper product targets. Kernel drivers, privileged device services and production system orchestration are downstream DuckOS responsibilities under an explicitly approved integration contract; they are not implicit features of the default Reaper runtime.
+A public hosted API, cloud deployment and production hosted control plane are not current Reaper product targets. Kernel drivers, privileged device services and production system orchestration are downstream DAK responsibilities under an explicitly approved integration contract; they are not implicit features of the default Reaper runtime.
 
 ## Change protocol
 

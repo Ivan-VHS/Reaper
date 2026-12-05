@@ -83,7 +83,7 @@ The CTest suite covers profile discovery, deterministic dependency ordering (inc
 
 ## Capability and security model
 
-Framework Core does not mint privileges. Its registry receives a capability grant mask from its trusted host, and every manifest is rejected if its required bits exceed that grant. The existing System Runtime remains responsible for actual host dispatch and per-operation checks. Framework registration does not open files, create processes, access the network, map MMIO, install drivers, or call privileged DuckOS services by itself.
+Framework Core does not mint privileges. Its registry receives a capability grant mask from its trusted host, and every manifest is rejected if its required bits exceed that grant. The existing System Runtime remains responsible for actual host dispatch and per-operation checks. Framework registration does not open files, create processes, access the network, map MMIO, install drivers, or call privileged DAK services by itself.
 
 The native callbacks are in-process trusted code, not a sandbox. A host must only register reviewed extensions built for the matching ABI. Dynamic-library loading, package signatures, publisher identity, key rotation and isolation are not included in v1. A JSON digest alone would not authenticate a publisher.
 
