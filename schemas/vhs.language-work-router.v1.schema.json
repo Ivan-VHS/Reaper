@@ -94,7 +94,8 @@
           "language_surfaces",
           "path_anchors",
           "routing",
-          "boundaries"
+          "boundaries",
+          "local_map_path"
         ],
         "properties": {
           "id": {
@@ -198,6 +199,10 @@
               "type": "string",
               "minLength": 5
             }
+          },
+          "local_map_path": {
+            "type": "string",
+            "pattern": "^\\.vhs/workstream-map\\.v1\\.json$"
           }
         }
       }
