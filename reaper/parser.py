@@ -7,8 +7,13 @@ from typing import Any
 
 from .errors import ParseError
 from .lexer import Token, tokenize
-from .source import SourceSpan
+from .source import SourceBuffer, SourceSpan
 from .source_profile import localize_parse_message, span_for_token
+
+
+# Keep recursive-descent work bounded before Python's own recursion ceiling.
+MAX_BLOCK_DEPTH = 128
+MAX_EXPRESSION_DEPTH = 256
 
 
 @dataclass(slots=True)
@@ -19,11 +24,13 @@ class Node:
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
     end_token: Token | None = field(default=None, repr=False, compare=False)
+    span: SourceSpan | None = field(default=None, repr=False, compare=False)
+    start_token: Token | None = field(default=None, repr=False, compare=False)
+    source_buffer: SourceBuffer | None = field(default=None, repr=False, compare=False)
 
-    @property
-    def span(self) -> SourceSpan | None:
-        """Return the originating token span when the lexer supplies one."""
-        return getattr(self.token, "span", None)
+    def __post_init__(self) -> None:
+        if self.span is None:
+            self.span = getattr(self.token, "span", None)
 
 
 _PRECEDENCE = {
@@ -54,11 +61,18 @@ class Parser:
         self.current = 0
         self._expression_depth = 0
         self._block_depth = 0
+        self.loop_depth = 0
 
     def parse(self) -> Node:
         statements = self._parse_statements("EOF")
         eof = self._peek()
-        return Node("program", eof, children=statements, end_token=eof)
+        return Node(
+            "program",
+            eof,
+            children=statements,
+            end_token=eof,
+            source_buffer=self.source_buffer,
+        )
 
     def _parse_statements(self, terminator: str) -> list[Node]:
         statements: list[Node] = []
@@ -163,6 +177,11 @@ class Parser:
             if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
                 return Node("yield", token)
             return Node("yield", token, children=[self._expression()])
+        if self._match("THROW"):
+            token = self._previous()
+            if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
+                raise self._error(token, "expected a value after 'throw'")
+            return Node("throw", token, children=[self._expression()])
         if self._match("CRAFT", "SCENARIO"):
             return self._function_declaration(self._previous())
         if self._match("CONTINUE"):
@@ -403,63 +422,66 @@ class Parser:
             self.loop_depth -= 1
         return Node("each", token, value=name.value, children=[iterable, body])
 
-    def _block(self) -> Node:
-        if self._block_depth >= MAX_BLOCK_DEPTH:
-            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
-        self._block_depth += 1
-        try:
-            return self._block_inner()
-        finally:
-            self._block_depth -= 1
+    def _attempt(self, token: Token) -> Node:
+        body = self._block()
+        recover_name: str | None = None
+        recover_block: Node | None = None
+        final_block: Node | None = None
 
-    def _block_inner(self) -> Node:
-        self._consume("{", "expected '{' to start a block")
-        statements: list[Node] = []
+        # Clause lookahead may cross newlines, but a missing clause must leave
+        # the newline for the enclosing statement parser.
+        boundary = self.current
         self._skip_newlines()
         if self._match("RECOVER"):
             recover_name = self._consume(
                 "IDENT", "expected an error binding after 'recover'"
             ).value
-            recover = self._block()
+            recover_block = self._block()
             boundary = self.current
-        else:
-            self.current = boundary
 
         self._skip_newlines()
         if self._match("FINALLY"):
             final_block = self._block()
+            boundary = self.current
         else:
             self.current = boundary
 
-        if recover is None and final_block is None:
+        if recover_block is None and final_block is None:
             raise self._error(
                 self._peek(), "an attempt block needs a 'recover' or 'finally' clause"
             )
 
         children = [body]
-        if recover is not None:
-            children.append(recover)
+        if recover_block is not None:
+            children.append(recover_block)
         if final_block is not None:
             children.append(final_block)
         return Node(
-            "attempt", token,
-            value=(recover_name, recover is not None, final_block is not None),
+            "attempt",
+            token,
+            value=(recover_name, recover_block is not None, final_block is not None),
             children=children,
         )
 
     def _block(self) -> Node:
-        opening = self._consume("{", "expected '{' to start a block")
-        statements = self._parse_statements("}")
-        closing = self._consume("}", "expected '}' after block")
-        # Preserve the historical node.token = closing-brace convention while
-        # retaining the opening brace for complete source-span construction.
-        return Node(
-            "block",
-            closing,
-            children=statements,
-            end_token=closing,
-            start_token=opening,
-        )
+        if self._block_depth >= MAX_BLOCK_DEPTH:
+            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
+        self._block_depth += 1
+        try:
+            opening = self._consume("{", "expected '{' to start a block")
+            statements = self._parse_statements("}")
+            closing = self._consume("}", "expected '}' after block")
+            # Keep the closing-brace token convention while preserving the full block range.
+            return Node(
+                "block",
+                closing,
+                children=statements,
+                end_token=closing,
+                span=SourceSpan.cover(opening.span, closing.span),
+                start_token=opening,
+            )
+        finally:
+            self._block_depth -= 1
 
     def _expression(self, minimum: int = 1) -> Node:
         if self._expression_depth >= MAX_EXPRESSION_DEPTH:
@@ -494,7 +516,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    span=Span.cover(left.span, token.span, closing.span),
+                    span=SourceSpan.cover(left.span, token.span, closing.span),
                 )
                 continue
 
@@ -538,7 +560,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            span=Span.cover(callee.span, token.span, closing.span),
+            span=SourceSpan.cover(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
@@ -563,7 +585,7 @@ class Parser:
             if token.kind == "(":
                 expression = self._expression()
                 closing = self._consume(")", "expected ')' after expression")
-                expression.span = Span.cover(token.span, expression.span, closing.span)
+                expression.span = SourceSpan.cover(token.span, expression.span, closing.span)
                 return expression
 
             if token.kind in {"TRUE", "FALSE"}:
@@ -583,34 +605,9 @@ class Parser:
             token = self._previous()
             items: list[Node] = []
             self._skip_newlines()
-
             if not self._check("]"):
                 while True:
-                    key = self._advance()
-                    if key.kind not in {"IDENT", "STRING"}:
-                        raise self._error(key, "map keys must be names or text literals")
-                    self._consume(":", "expected ':' after map key")
-                    value = self._expression()
-                    entries.append(Node("map_entry", key, value=key.value, children=[value]))
-                    self._skip_newlines()
-
-                    if not self._match(","):
-                        break
-
-                    self._skip_newlines()
-
-            self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items)
-        if self._match("{"):
-            token = self._previous()
-            entries: list[Node] = []
-            self._skip_newlines()
-            if not self._check("}"):
-                while True:
-                    key = self._expression()
-                    self._consume(":", "expected ':' between dictionary key and value")
-                    value = self._expression()
-                    entries.extend((key, value))
+                    items.append(self._expression())
                     self._skip_newlines()
                     if not self._match(",", ";"):
                         break
@@ -618,7 +615,34 @@ class Parser:
             closing = self._consume("]", "expected ']' after list")
             return Node(
                 "list", token, children=items,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+                span=SourceSpan.cover(token.span, *(item.span for item in items), closing.span),
+            )
+
+        if self._match("{"):
+            token = self._previous()
+            entries: list[Node] = []
+            self._skip_newlines()
+            if not self._check("}"):
+                while True:
+                    if self._match("["):
+                        key = self._expression()
+                        self._consume("]", "expected ']' after computed map key")
+                    else:
+                        key_token = self._advance()
+                        if key_token.kind not in {"IDENT", "STRING"}:
+                            raise self._error(key_token, "map keys must be names, text literals or computed keys")
+                        key = Node("literal", key_token, value=key_token.value)
+                    self._consume(":", "expected ':' between dictionary key and value")
+                    value = self._expression()
+                    entries.extend((key, value))
+                    self._skip_newlines()
+                    if not self._match(",", ";"):
+                        break
+                    self._skip_newlines()
+            closing = self._consume("}", "expected '}' after map")
+            return Node(
+                "map", token, children=entries,
+                span=SourceSpan.cover(token.span, *(item.span for item in entries), closing.span),
             )
         raise self._error(self._peek(), "expected an expression")
 
@@ -684,4 +708,10 @@ class Parser:
 
 def parse(source: str, filename: str = "<memory>", syntax: str | None = None) -> Node:
     """Parse one source file through its selected surface syntax and shared AST."""
-    return Parser(tokenize(source, filename, syntax=syntax), filename).parse()
+    routed_mode = syntax or "classic"
+    source_buffer = SourceBuffer.from_text(source, filename, routed_mode)
+    return Parser(
+        tokenize(source, filename, syntax=syntax),
+        filename,
+        source_buffer=source_buffer,
+    ).parse()

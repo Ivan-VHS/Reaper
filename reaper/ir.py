@@ -194,6 +194,39 @@ class _Lowerer:
             for _ in range(self.scope_depth - base_scope_depth):
                 self.emit("EXIT_SCOPE", None, node.token)
             self.emit("JUMP", target, node.token)
+        elif node.kind == "throw":
+            if len(children) != 1:
+                raise IRVerificationError("THROW requires exactly one value expression")
+            self.expression(children[0])
+            self.emit("THROW", None, node)
+        elif node.kind == "attempt":
+            recover_name, has_recover, has_final = node.value
+            cursor = 1
+            recover_block = children[cursor] if has_recover else None
+            if has_recover:
+                cursor += 1
+            final_block = children[cursor] if has_final else None
+
+            def lower_attempt_block(block: Node | None, label: str) -> IRFunction | None:
+                if block is None:
+                    return None
+                nested = _Lowerer(self.source_name)
+                nested.statements(block.children)
+                return IRFunction(
+                    label,
+                    (),
+                    tuple(nested.code),
+                    span=getattr(block, "span", None),
+                )
+
+            body_code = lower_attempt_block(children[0], "attempt_body")
+            recover_code = lower_attempt_block(recover_block, "attempt_recover")
+            final_code = lower_attempt_block(final_block, "attempt_finally")
+            self.emit(
+                "ATTEMPT",
+                (recover_name, body_code, recover_code, final_code),
+                node,
+            )
         elif node.kind == "expression":
             self.expression(children[0])
             self.emit("POP", None, node)
@@ -330,6 +363,7 @@ _ALLOWED = {
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
     "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
+    "ATTEMPT", "THROW",
 }
 
 
@@ -350,6 +384,11 @@ def lower(tree: Node, source_name: str = "<memory>") -> CanonicalIR:
             if instruction.op == "MAKE_FUNCTION":
                 function = instruction.argument
                 map_code(function.code, function.name)
+            elif instruction.op == "ATTEMPT":
+                _, body, recover, final = instruction.argument
+                for nested in (body, recover, final):
+                    if nested is not None:
+                        map_code(nested.code, nested.name)
 
     map_code(code, "<module>")
     module = CanonicalIR(
@@ -480,6 +519,22 @@ def verify(module: CanonicalIR) -> None:
                 if len(set(function.parameters)) != len(function.parameters):
                     raise IRVerificationError(f"{where}: function parameter names must be unique")
                 check(function.code, function.name)
+
+            elif op == "ATTEMPT":
+                if not isinstance(argument, tuple) or len(argument) != 4:
+                    raise IRVerificationError(f"{where}: ATTEMPT requires (recover_name, body, recover, finally)")
+                recover_name, body, recover, final = argument
+                if recover is not None:
+                    require_name(recover_name, where)
+                elif recover_name is not None:
+                    raise IRVerificationError(f"{where}: recover name requires a recover block")
+                for label, nested in (("body", body), ("recover", recover), ("finally", final)):
+                    if nested is not None:
+                        if not isinstance(nested, IRFunction) or not isinstance(nested.parameters, tuple) or nested.parameters:
+                            raise IRVerificationError(f"{where}: ATTEMPT {label} must be a parameterless IRFunction")
+                        require_name(nested.name, where)
+                        validate_span(nested.span, where)
+                        check(nested.code, f"{where}/{label}")
 
             elif op == "IMPORT":
                 if not isinstance(argument, tuple) or len(argument) != 2:

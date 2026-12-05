@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from reaper.runtime import Interpreter
+from reaper.errors import ReaperRuntimeError
 from reaper.streaming import ResultValue, StreamValue
 from reaper.lexer import Token
 

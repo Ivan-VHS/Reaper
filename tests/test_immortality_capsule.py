@@ -9,6 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from reaper import Interpreter
+from reaper.cli import build_parser, main
 from reaper.capsule import (
     CapsuleIntegrityError,
     CapsuleNotFoundError,
@@ -114,6 +115,23 @@ class CapsuleStoreTests(unittest.TestCase):
 
 
 class CapsuleCliTests(unittest.TestCase):
+    def test_cli_parser_defines_every_mode_read_by_main(self) -> None:
+        args = build_parser().parse_args([])
+        expected = (
+            "operators", "operators_json", "systems_ecosystems",
+            "ecosystem_profile", "ecosystem_category", "ecosystem",
+            "available_ecosystems", "ecosystems_json",
+        )
+        for name in expected:
+            with self.subTest(argument=name):
+                self.assertTrue(hasattr(args, name))
+
+    def test_check_mode_reaches_source_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "check.rpr"
+            source.write_text('emit "RIFT parser smoke test"\\n', encoding="utf-8")
+            self.assertEqual(main(["--check", str(source)]), 0)
+
     def test_cli_can_persist_and_restore_across_process_invocations(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "capsule.rpr"
