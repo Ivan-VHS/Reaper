@@ -1,7 +1,7 @@
 """Canonical source coordinates and diagnostic rendering for Reaper."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +17,7 @@ class SourceSpan:
     byte_start: int = 0
     byte_end: int = 0
     source_id: str = "<memory>"
+    syntax_mode: str = "classic"
 
     @classmethod
     def cover(cls, *spans: SourceSpan | None) -> SourceSpan | None:
@@ -39,6 +40,7 @@ class SourceSpan:
             byte_start=first.byte_start,
             byte_end=last.byte_end,
             source_id=first.source_id,
+            syntax_mode=first.syntax_mode,
         )
 
     def __post_init__(self) -> None:
@@ -50,6 +52,8 @@ class SourceSpan:
             raise TypeError("source span coordinates must be integers")
         if not isinstance(self.source_id, str) or not self.source_id:
             raise ValueError("source_id must be non-empty text")
+        if not isinstance(self.syntax_mode, str) or not self.syntax_mode:
+            raise ValueError("syntax_mode must be non-empty text")
         if self.start < 0 or self.end < self.start:
             raise ValueError("source span character offsets must be a valid half-open range")
         if self.byte_start < 0 or self.byte_end < self.byte_start:
@@ -129,6 +133,82 @@ class LineIndex:
                 break
             column += 1
         return line_index + 1, column
+
+    def lsp_position(self, offset: int) -> tuple[int, int]:
+        """Convert a UTF-8 byte offset to a zero-based LSP UTF-16 position."""
+        line, column = self.byte_position(offset)
+        prefix = self.line_text(line)[:column - 1]
+        return line - 1, len(prefix.encode("utf-16-le")) // 2
+
+
+@dataclass(frozen=True, slots=True)
+class SourceBuffer:
+    """Immutable source text with stable identity and shared coordinate index."""
+
+    text: str
+    source_id: str = "<memory>"
+    syntax_mode: str = "classic"
+    line_index: LineIndex = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.text, str):
+            raise TypeError("source buffer text must be a string")
+        if not isinstance(self.source_id, str) or not self.source_id:
+            raise ValueError("source buffer identity must be non-empty text")
+        if self.syntax_mode not in {"classic", "flow", "reaper-classic", "reaper-flow", "localized-most", "most"}:
+            raise ValueError("unsupported source buffer syntax mode")
+        object.__setattr__(self, "line_index", LineIndex(self.text))
+
+    @classmethod
+    def from_text(cls, text: str, source_id: str = "<memory>", syntax_mode: str = "classic") -> SourceBuffer:
+        return cls(text, source_id, syntax_mode)
+
+    def with_syntax_mode(self, syntax_mode: str) -> SourceBuffer:
+        return SourceBuffer(self.text, self.source_id, syntax_mode)
+
+    def excerpt(self, span: SourceSpan) -> str:
+        if not isinstance(span, SourceSpan):
+            raise TypeError("source excerpt requires a SourceSpan")
+        first = max(1, span.line)
+        last = min(len(self.text.splitlines()) or 1, max(first, span.end_line))
+        return "\n".join(self.line_index.line_text(number) for number in range(first, last + 1))
+
+
+class SourceMap:
+    """Deterministic lookup from source identity to immutable source buffers."""
+
+    __slots__ = ("_buffers",)
+
+    def __init__(self, buffers: tuple[SourceBuffer, ...] | list[SourceBuffer] = ()) -> None:
+        self._buffers: dict[str, SourceBuffer] = {}
+        for buffer in buffers:
+            self.add(buffer)
+
+    @classmethod
+    def from_buffers(cls, buffers: tuple[SourceBuffer, ...] | list[SourceBuffer]) -> SourceMap:
+        return cls(buffers)
+
+    def add(self, buffer: SourceBuffer) -> None:
+        if not isinstance(buffer, SourceBuffer):
+            raise TypeError("SourceMap.add expects a SourceBuffer")
+        existing = self._buffers.get(buffer.source_id)
+        if existing is not None and existing.text != buffer.text:
+            raise ValueError(f"source identity {buffer.source_id!r} already maps to different text")
+        self._buffers[buffer.source_id] = buffer
+
+    def resolve(self, span: SourceSpan) -> tuple[SourceBuffer, int, int]:
+        if not isinstance(span, SourceSpan):
+            raise TypeError("SourceMap.resolve expects a SourceSpan")
+        try:
+            buffer = self._buffers[span.source_id]
+        except KeyError:
+            raise KeyError(span.source_id) from None
+        line, column = buffer.line_index.byte_position(span.byte_start)
+        return buffer, line, column
+
+    @property
+    def buffers(self) -> tuple[SourceBuffer, ...]:
+        return tuple(self._buffers[key] for key in sorted(self._buffers))
 
 
 def span_to_data(span: SourceSpan | None) -> dict[str, int] | None:
