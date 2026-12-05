@@ -453,7 +453,7 @@ import "std.json" as json
 craft handle_request(request: http.Request) -> Result<http.Response, HttpError>
 effects { network.read, network.write } {
     make body := json.encode(request.path)
-    yield http.Response::ok(body)
+    yield http.Response.ok(body)
 }
 ~~~
 
