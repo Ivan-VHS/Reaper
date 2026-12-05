@@ -1,0 +1,491 @@
+{
+  "schema": "vhs.language-work-router.v1",
+  "version": "1.0.0",
+  "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_WORK_ROUTER_V1.md",
+  "language_federation": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_FEDERATION_4X_V1.md",
+  "note": "The language federation remains four independent language projects. Ynifed is a supporting decision-context repository, not a fifth executable language.",
+  "workstreams": [
+    {
+      "id": "language-engineering",
+      "title": "Language Engineering",
+      "scope": [
+        "source grammar and syntax",
+        "lexer, parser and diagnostics",
+        "type system, semantics and effects",
+        "AST, IR and lowering",
+        "compiler, VM, runtime and toolchain",
+        "language-specific IDE/LSP/debugger and conformance corpus"
+      ],
+      "exit_evidence": [
+        "versioned language specification and compatibility rules",
+        "positive, negative, malformed-input and boundary tests",
+        "runtime/backend claims backed by execution evidence"
+      ]
+    },
+    {
+      "id": "hardware-native-engineering",
+      "title": "Hardware & Native Engineering",
+      "scope": [
+        "CPU, ISA, SIMD and processor topology",
+        "memory, allocators, alignment and native ABI",
+        "bounded host mechanisms and target-specific operations",
+        "OS-facing device and system integration",
+        "performance measurement and native diagnostics"
+      ],
+      "exit_evidence": [
+        "declared widths, alignment, ownership, bounds and effects",
+        "capability-gated access with read-only default",
+        "target-specific tests and reproducible measurement evidence"
+      ]
+    },
+    {
+      "id": "domain-integration-engineering",
+      "title": "Domain & Integration Engineering",
+      "scope": [
+        "domain algorithms, product rules and application behavior",
+        "workflow, policy and orchestration",
+        "cross-repository contracts and adapters",
+        "evidence records, project data and user-facing integration"
+      ],
+      "exit_evidence": [
+        "one canonical owner per domain artifact",
+        "versioned interfaces with explicit ownership and failure behavior",
+        "preserved domain behavior and regression tests"
+      ]
+    }
+  ],
+  "repositories": [
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "Canonical native-mechanism and hardware-language target; the current repository ships a C11 native core and partial Iron/PFL/System Array surfaces, not a complete Pytyliki source compiler.",
+      "language_surfaces": [
+        {
+          "id": "pytyliki",
+          "status": "native language target; frontend and execution semantics remain incomplete"
+        },
+        {
+          "id": "iron-syntax",
+          "status": "bounded parser/AST/checker and hardware-related contract surfaces; inspect the feature matrix before claiming execution"
+        },
+        {
+          "id": "pfl",
+          "status": "native typed dependency-graph API; textual frontend not shipped"
+        },
+        {
+          "id": "system-array",
+          "status": "normalization/metadata surface; do not infer general execution"
+        }
+      ],
+      "path_anchors": {
+        "language-engineering": [
+          "language/",
+          "spec/",
+          "conformance/"
+        ],
+        "hardware-native-engineering": [
+          "iron/",
+          "robotics/",
+          "adapters/",
+          "src/"
+        ],
+        "domain-integration-engineering": [
+          "modules/",
+          "integrations/",
+          "apsia/",
+          "mora/",
+          "docs/"
+        ]
+      },
+      "routing": {
+        "language-engineering": "Own Pytyliki, Iron, PFL and System Array specifications and implementation slices; Reaper owns cross-language policy and shared contracts.",
+        "hardware-native-engineering": "Primary owner for bounded processor, memory, ISA/SIMD, ABI and native host mechanisms.",
+        "domain-integration-engineering": "Own the processor-systems workstation and native-facing services; delegate product policy and general orchestration to Reaper."
+      },
+      "boundaries": [
+        "A planned language frontend or hardware contract is not a shipped compiler/backend or physical hardware implementation.",
+        "Hardware writes, MMIO, DMA, firmware and privileged operations remain separately capability-gated; discovery and measurement are read-only by default."
+      ]
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "role": "Read-only device and driver evidence workbench with its own declarative inspection-language surfaces.",
+      "language_surfaces": [
+        {
+          "id": "opl-v1",
+          "status": "partial; .opl inspection workflows with lexer/parser, typed IR and bounded read-only host runtime"
+        },
+        {
+          "id": "oplag",
+          "status": "separate declarative platform-manifest track; keep .oplag distinct from .opl until an explicit versioned migration"
+        }
+      ],
+      "path_anchors": {
+        "language-engineering": [
+          "oplag/",
+          "oplague/",
+          "docs/OPL_LANGUAGE_V1.md",
+          "examples/"
+        ],
+        "hardware-native-engineering": [
+          "crates/",
+          "src/",
+          "tools/",
+          "oplague/"
+        ],
+        "domain-integration-engineering": [
+          "apps/",
+          "ui/",
+          "data/",
+          "tools/",
+          "docs/"
+        ]
+      },
+      "routing": {
+        "language-engineering": "Own OPL/OPLAG syntax, static manifest validation and OPlague-specific inspection-language semantics; Reaper remains the cross-project policy/orchestration language.",
+        "hardware-native-engineering": "Use only for read-only inventory, device/package metadata inspection, hardware-ID candidates and evidence reports. Delegate bounded generic native mechanisms to Pytyliki.",
+        "domain-integration-engineering": "Own device/driver evidence workflows and local inspection UX; do not turn evidence into an installation or device-mutation path."
+      },
+      "boundaries": [
+        "Never install, remove, enable, unload, modify or execute driver/device payloads from OPlague.",
+        "A hardware-ID match is a candidate, not compatibility certification; unknown telemetry remains unknown."
+      ]
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "Offline audio-generation and DSP domain repository; it owns audio-domain semantics and rendering.",
+      "language_surfaces": [
+        {
+          "id": "ventu",
+          "status": ".vnt federation language is specified; its frontend is not a complete compiler"
+        },
+        {
+          "id": "ventu-audio-script",
+          "status": ".vas bounded source programs for transactional offline DSP chains; not a general-purpose runtime"
+        }
+      ],
+      "path_anchors": {
+        "language-engineering": [
+          "docs/",
+          "examples/",
+          "src/"
+        ],
+        "hardware-native-engineering": [
+          "src/",
+          "modules/"
+        ],
+        "domain-integration-engineering": [
+          "modules/",
+          "examples/",
+          "assets/",
+          "tools/",
+          "docs/"
+        ]
+      },
+      "routing": {
+        "language-engineering": "Own VENTU and Ventu Audio Script semantics, parser/runtime slices and audio-domain conformance.",
+        "hardware-native-engineering": "Keep work bounded to offline DSP and numerical kernels. Preserve existing C++20 DSP and C11 DSP until a Pytyliki replacement proves numerical, audio, performance and output parity.",
+        "domain-integration-engineering": "Primary owner for presets, project/session rules, generation, offline rendering and audio-pack behavior."
+      },
+      "boundaries": [
+        "Do not route generic CPU/device/driver/firmware work to VentuSample.",
+        "No real-time DAW, VST/AU host, live hardware audio driver or background audio capture is implied."
+      ]
+    },
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "role": "Coordinator and canonical general-purpose language for source semantics, compiler policy, application logic and cross-domain orchestration.",
+      "language_surfaces": [
+        {
+          "id": "reaper",
+          "status": "implemented reference/runtime slices with partial native compiler/backend parity; use current feature matrix and conformance corpus"
+        }
+      ],
+      "path_anchors": {
+        "language-engineering": [
+          "language/",
+          "reaper/",
+          "selfhost/",
+          "spec/",
+          "conformance/",
+          "stdlib/",
+          "src/"
+        ],
+        "hardware-native-engineering": [
+          "backend/",
+          "freestanding/",
+          "include/",
+          "targets/",
+          "integrations/"
+        ],
+        "domain-integration-engineering": [
+          "applications/",
+          "dom/",
+          "domains/",
+          "modules/",
+          "frameworks/",
+          "rivet/",
+          "studio/"
+        ]
+      },
+      "routing": {
+        "language-engineering": "Primary owner for Reaper grammar, semantics, typed IR, compiler/runtime evolution and language conformance.",
+        "hardware-native-engineering": "Own hardware-facing contracts, capability policy and orchestration only; delegate bounded native mechanisms and target-specific implementation to Pytyliki.",
+        "domain-integration-engineering": "Primary owner for general application policy, workflow semantics and cross-repository orchestration."
+      },
+      "boundaries": [
+        "Do not claim complete AOT, self-hosting, backend parity or privileged hardware access without fresh end-to-end evidence.",
+        "Do not move domain-owned Ventu DSP, OPL inspection behavior or Pytyliki native mechanisms into Reaper merely to centralize code."
+      ]
+    },
+    {
+      "id": "ynifed",
+      "repository": "Ivan-VHS/Ynifed",
+      "role": "Supporting decision-context archive; not a member of the four-language compiler federation and not an independent executable language.",
+      "language_surfaces": [
+        {
+          "id": "reaper-contracts",
+          "status": "Reaper source-level domain contracts; not a standalone Ynifed parser/runtime"
+        },
+        {
+          "id": "python-host-adapter",
+          "status": "existing SQLite/filesystem/Git compatibility adapter; preserve its documented boundary"
+        }
+      ],
+      "path_anchors": {
+        "language-engineering": [
+          "src/core/",
+          "src/analysis/",
+          "docs/reaper_language_design.md"
+        ],
+        "hardware-native-engineering": [],
+        "domain-integration-engineering": [
+          "src/ynifed/",
+          "src/analysis/",
+          "src/analytics/",
+          "src/integrations/",
+          "src/maintenance/",
+          "src/security/",
+          "tests/",
+          "docs/"
+        ]
+      },
+      "routing": {
+        "language-engineering": "Change Reaper contracts in the explicitly Reaper-owned source modules; do not invent a fifth language or silently claim native Reaper execution.",
+        "hardware-native-engineering": "Not an implementation target. Ynifed may record hardware decisions and evidence, but must not implement hardware access.",
+        "domain-integration-engineering": "Own snapshots, alternatives, lifecycle, temporal relations, context bindings, audit history and reproducible export; preserve Python host I/O as compatibility adapter."
+      },
+      "boundaries": [
+        "Keep snapshot/archive/WAL/audit integrity and serialized compatibility intact.",
+        "Use Reaper for workflow semantics and Ynifed for durable decision context; neither substitutes for Pytyliki hardware implementation."
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "generic-hardware-improvement",
+      "match": [
+        "улучшить железо",
+        "улучшение железа",
+        "improve hardware",
+        "hardware improvement",
+        "improve processor performance",
+        "improve memory subsystem"
+      ],
+      "primary_repository": "Ivan-VHS/Pytyliki",
+      "primary_language": "pytyliki",
+      "primary_workstream": "hardware-native-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Reaper"
+      ],
+      "conditions": [
+        "If the task is generic CPU, ISA/SIMD, memory, allocator, ABI, benchmark or bounded native mechanism work, start in Pytyliki.",
+        "If the task is OS kernel, boot or device-driver integration, treat Ivan-VHS/DAK as the OS target and Pytyliki as the native implementation language.",
+        "Add OPlague only when read-only device/driver/package evidence is required.",
+        "Add VentuSample only when the requested change is specifically offline audio DSP or numerical audio behavior.",
+        "Use Ynifed only to record the decision, alternatives and evidence."
+      ],
+      "constraints": [
+        "Do not select OPlague for driver installation or mutation.",
+        "Do not select VentuSample for generic hardware/driver work.",
+        "Do not select Ynifed as a hardware implementation language."
+      ]
+    },
+    {
+      "id": "read-only-device-driver-inspection",
+      "match": [
+        "inspect hardware",
+        "audit devices",
+        "inspect driver package",
+        "hardware ids",
+        "driver metadata",
+        "device inventory",
+        "read-only driver analysis"
+      ],
+      "primary_repository": "Ivan-VHS/OPlague",
+      "primary_language": "opl-v1-or-oplag-by-artifact",
+      "primary_workstream": "hardware-native-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/Reaper"
+      ],
+      "conditions": [
+        "Choose .opl for the existing bounded inspection workflow language; choose .oplag only for its separately declared manifest track.",
+        "Pytyliki may supply bounded native parsers or ABI mechanisms through an explicit contract.",
+        "Reaper owns cross-product policy and workflow orchestration."
+      ],
+      "constraints": [
+        "Read-only only; no install, load, extract, execute or device mutation.",
+        "Never infer compatibility certification from an identifier match."
+      ]
+    },
+    {
+      "id": "reaper-language-development",
+      "match": [
+        "Reaper grammar",
+        "Reaper parser",
+        "Reaper compiler",
+        "Reaper runtime",
+        "Reaper IR",
+        "Reaper self-hosting",
+        "Reaper language"
+      ],
+      "primary_repository": "Ivan-VHS/Reaper",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Pytyliki"
+      ],
+      "conditions": [
+        "Pytyliki participates only for bounded native ABI/backend mechanisms with an explicit versioned contract."
+      ]
+    },
+    {
+      "id": "pytyliki-language-or-native-development",
+      "match": [
+        "Pytyliki language",
+        "Iron Syntax",
+        "PFL frontend",
+        "System Array",
+        "native ABI",
+        "SIMD",
+        "CPU topology",
+        "memory primitives",
+        "hardware IR"
+      ],
+      "primary_repository": "Ivan-VHS/Pytyliki",
+      "primary_language": "pytyliki",
+      "primary_workstream": "language-engineering-or-hardware-native-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Reaper"
+      ],
+      "conditions": [
+        "Choose language-engineering for grammar/frontend/semantics/toolchain artifacts; choose hardware-native-engineering for executed native mechanisms.",
+        "Check the live feature matrix: a contract or parser slice does not prove execution or physical hardware support."
+      ]
+    },
+    {
+      "id": "opl-language-development",
+      "match": [
+        "OPL language",
+        "OPL parser",
+        "OPL lexer",
+        "OPL typed IR",
+        "OPL inspection program",
+        ".opl",
+        "OPLAG",
+        ".oplag"
+      ],
+      "primary_repository": "Ivan-VHS/OPlague",
+      "primary_language": "opl-v1-or-oplag-by-artifact",
+      "primary_workstream": "language-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Pytyliki"
+      ],
+      "conditions": [
+        "Keep OPL .opl and OPLAG .oplag distinct unless a versioned compatibility/migration contract explicitly joins them."
+      ]
+    },
+    {
+      "id": "ventu-audio-language-or-dsp",
+      "match": [
+        "VENTU language",
+        ".vnt",
+        "Ventu Audio Script",
+        ".vas",
+        "audio graph",
+        "offline DSP",
+        "offline rendering",
+        "audio pack"
+      ],
+      "primary_repository": "Ivan-VHS/VentuSample",
+      "primary_language": "ventu-by-artifact",
+      "primary_workstream": "language-engineering-or-domain-integration-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Pytyliki"
+      ],
+      "conditions": [
+        "Choose language-engineering for VENTU/.vnt or .vas syntax/semantics; choose domain-integration-engineering for presets, generation, graph and rendering behavior.",
+        "Preserve the existing C++20/C11 DSP implementation until parity-gated replacement."
+      ]
+    },
+    {
+      "id": "ynifed-decision-context",
+      "match": [
+        "decision snapshot",
+        "decision archive",
+        "temporal relation",
+        "decision lifecycle",
+        "audit chain",
+        "context binding",
+        "Ynifed"
+      ],
+      "primary_repository": "Ivan-VHS/Ynifed",
+      "primary_language": "reaper-contracts-with-python-host-compatibility",
+      "primary_workstream": "domain-integration-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Reaper"
+      ],
+      "conditions": [
+        "Use Reaper for domain/workflow semantics and Ynifed for snapshots, relationships, storage and durable evidence."
+      ]
+    },
+    {
+      "id": "general-product-policy-and-orchestration",
+      "match": [
+        "application policy",
+        "workflow orchestration",
+        "cross-repository orchestration",
+        "general product logic"
+      ],
+      "primary_repository": "Ivan-VHS/Reaper",
+      "primary_language": "reaper",
+      "primary_workstream": "domain-integration-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/Ynifed"
+      ],
+      "conditions": [
+        "Delegate only through existing or newly versioned module/ABI/data contracts; keep domain implementation with its canonical owner."
+      ]
+    }
+  ],
+  "selection_policy": [
+    "Classify every non-trivial request into one primary workstream; add secondary workstreams only when concrete owned artifacts cross a repository boundary.",
+    "Choose the primary repository by the canonical artifact being changed, not by file extension, directory name or a broad keyword alone.",
+    "For the exact intent 'улучшить железо' without a narrower domain qualifier, select Pytyliki as the primary native implementation target.",
+    "Read the selected repository's AGENTS.md, .vhs/language-profile.v1.json, current feature matrix, source and tests before editing; this router is an index, not proof of implementation maturity.",
+    "Treat path_anchors as discovery hints, not permission to relocate files or override single-owner boundaries.",
+    "Keep source languages independent. Cross-project reuse requires an explicit versioned contract, ABI, ownership, effects and conformance evidence.",
+    "Preserve existing domain implementations until a replacement passes behavior, numerical, negative, boundary and compatibility gates.",
+    "If the target artifact or safety boundary remains genuinely ambiguous after repository inspection, ask one focused clarification instead of touching multiple projects speculatively.",
+    "Report the selected primary repository/language, delegated repositories, files changed and exact verification evidence."
+  ]
+}
