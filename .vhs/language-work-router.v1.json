@@ -111,7 +111,7 @@
     {
       "id": "oplague",
       "repository": "Ivan-VHS/OPlague",
-      "role": "Read-only device and driver evidence workbench with its own declarative inspection-language surfaces.",
+      "role": "Host repository for the cloud-oriented Oplag language's static manifest compiler and the separate read-only OPL inspection workbench.",
       "language_surfaces": [
         {
           "id": "opl-v1",
@@ -157,7 +157,7 @@
     {
       "id": "ventusample",
       "repository": "Ivan-VHS/VentuSample",
-      "role": "Offline audio-generation and DSP domain repository; it owns audio-domain semantics and rendering.",
+      "role": "Host repository for the syntax-oriented Ventu language profile and the offline audio/DSP domain implementation.",
       "language_surfaces": [
         {
           "id": "ventu",
@@ -248,7 +248,7 @@
     {
       "id": "ynifed",
       "repository": "Ivan-VHS/Ynifed",
-      "role": "Supporting decision-context archive; not a member of the four-language compiler federation and not an independent executable language.",
+      "role": "First-class decision-context language track and archive; the domain model/host CLI are implemented, but an independent source parser/runtime is not shipped.",
       "language_surfaces": [
         {
           "id": "reaper-contracts",
