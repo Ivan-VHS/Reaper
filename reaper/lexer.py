@@ -31,7 +31,8 @@ MAX_NUMERIC_LITERAL_CHARS = 256
 KEYWORDS = {
     "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
-    "nothing", "and", "or", "not", "import", "export", "as",
+    "nothing", "and", "or", "not", "attempt", "recover", "finally", "throw",
+    "import", "export", "as",
 }
 
 # Exact Russian spellings map to canonical REAPER keyword spellings.
