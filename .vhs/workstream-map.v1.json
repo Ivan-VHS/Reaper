@@ -1,0 +1,92 @@
+{
+  "schema": "vhs.repository-workstream-map.v1",
+  "version": "1.0.0",
+  "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/LANGUAGE_WORK_ROUTER_V1.md",
+  "repository": "Ivan-VHS/Reaper",
+  "primary_workstream": "language-engineering",
+  "language_surfaces": [
+    {
+      "id": "reaper",
+      "artifact": "General-purpose Reaper language (.rpr)",
+      "status": "Reference/runtime and compiler slices have different maturity; inspect feature matrix and conformance corpus before claims."
+    }
+  ],
+  "workstreams": {
+    "language-engineering": {
+      "role": "primary",
+      "owner": "Reaper",
+      "scope": [
+        "Grammar, semantics, type/effect model, AST/IR, compiler, VM/runtime and toolchain",
+        "Self-hosting, LSP/debugger and conformance"
+      ],
+      "path_anchors": [
+        "language/",
+        "reaper/",
+        "selfhost/",
+        "spec/",
+        "conformance/",
+        "stdlib/",
+        "src/"
+      ],
+      "delegates": [
+        "Ivan-VHS/Pytyliki for bounded native backend and ABI mechanisms"
+      ]
+    },
+    "hardware-native-engineering": {
+      "role": "supporting",
+      "owner": "Reaper owns policy, typed contracts and hardware request orchestration; Pytyliki owns bounded native implementation",
+      "scope": [
+        "Hardware-facing typed contracts, capability policy and cross-language ABI requests",
+        "Target integration planning and native boundary verification"
+      ],
+      "path_anchors": [
+        "backend/",
+        "freestanding/",
+        "include/",
+        "targets/",
+        "integrations/"
+      ],
+      "delegates": [
+        "Ivan-VHS/Pytyliki for CPU, memory, ISA/SIMD, native ABI and host mechanisms",
+        "Ivan-VHS/DAK for OS/kernel/boot/device target changes"
+      ]
+    },
+    "domain-integration-engineering": {
+      "role": "primary",
+      "owner": "Reaper for general application logic; each domain repository keeps its canonical algorithms",
+      "scope": [
+        "Application policy, workflow semantics and cross-repository orchestration",
+        "Shared language contracts and repository-level planning"
+      ],
+      "path_anchors": [
+        "applications/",
+        "dom/",
+        "domains/",
+        "modules/",
+        "frameworks/",
+        "rivet/",
+        "studio/"
+      ],
+      "delegates": [
+        "Ivan-VHS/OPlague for read-only device evidence",
+        "Ivan-VHS/VentuSample for audio algorithms and offline rendering",
+        "Ivan-VHS/Ynifed for decision archives"
+      ]
+    }
+  },
+  "hardware_intent_route": {
+    "default_primary_repository": "Ivan-VHS/Pytyliki",
+    "default_primary_language": "pytyliki",
+    "local_role": "Reaper coordinates and owns contracts/policy; Pytyliki is the primary native implementation target for generic hardware improvement.",
+    "handoff_conditions": [
+      "Do not implement generic CPU/memory/device mechanisms in Reaper when Pytyliki owns them.",
+      "For OS kernel/boot/device integration, keep DAK as the OS target.",
+      "Use OPlague only for read-only inspection, VentuSample only for offline audio DSP and Ynifed only for decision context."
+    ]
+  },
+  "guardrails": [
+    "Do not merge independent language grammars or transfer domain source to centralize ownership.",
+    "Do not claim complete native AOT, self-hosting or hardware access without end-to-end evidence.",
+    "Native loading, device effects and privileged operations require explicit capability and target contracts."
+  ]
+}
