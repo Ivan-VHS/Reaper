@@ -12,7 +12,7 @@ from .source_profile import localize_parse_message, span_for_token
 
 
 # Keep recursive-descent work bounded before Python's own recursion ceiling.
-MAX_BLOCK_DEPTH = 256
+MAX_BLOCK_DEPTH = 128
 MAX_EXPRESSION_DEPTH = 256
 
 
