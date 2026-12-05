@@ -2,7 +2,7 @@
 
 **Contract:** reaper.game-forge/v1  
 **Owner:** Reaper  
-**Status:** Reaper-authored domain registry and bounded policy validators implemented for the reference runtime and bytecode VM; engine mechanisms remain independently specified or delegated  
+**Status:** implementation committed; tree-walk/VM conformance is pending CI verification; engine mechanisms remain independently specified or delegated  
 **Source of truth:** backend/game_forge.rpr  
 **Issue:** [#651](https://github.com/Ivan-VHS/Reaper/issues/651)
 
@@ -110,7 +110,7 @@ game_forge_sequence_accept deliberately uses a portable safe-integer ceiling. A 
 
 ## 7. Verification
 
-The source-level conformance case runs through both the tree-walk runtime and bytecode VM. Focused tests cover:
+The added source-level conformance case and focused tests are designed to exercise both the tree-walk runtime and bytecode VM. They cover:
 
 - valid registry structure and stable dependency ordering;
 - duplicate identifiers/modules, unresolved dependencies, self-dependencies, duplicate dependencies and cycles;
