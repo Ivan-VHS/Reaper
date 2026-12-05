@@ -3,7 +3,8 @@ from __future__ import annotations
 import unittest
 
 from reaper import Interpreter
-from reaper.errors import ReaperRuntimeError
+from reaper.errors import ParseError, ReaperRuntimeError
+from reaper.parser import parse
 
 
 class MapLanguageTests(unittest.TestCase):
@@ -168,6 +169,32 @@ class MapLanguageTests(unittest.TestCase):
         expected = ["Reaper"]
         self.assertEqual(self.capture(source), expected)
         self.assertEqual(self.capture(source, engine="vm"), expected)
+
+    def test_map_and_block_source_spans_cover_their_delimiters(self) -> None:
+        source = 'craft sample() { emit { name: "Ada" } }'
+        program = parse(source)
+        function = program.children[0]
+        block = function.children[0]
+        map_node = block.children[0].children[0]
+        self.assertEqual(source[block.span.start:block.span.end], '{ emit { name: "Ada" } }')
+        self.assertEqual(source[map_node.span.start:map_node.span.end], '{ name: "Ada" }')
+
+    def test_expression_nesting_limit_is_defined_and_enforced(self) -> None:
+        source = "emit " + "(" * 260 + "1" + ")" * 260
+        with self.assertRaisesRegex(ParseError, "expression nesting limit"):
+            parse(source)
+
+    def test_block_nesting_limit_is_defined_and_enforced(self) -> None:
+        nested_count = 260
+        source = (
+            "craft nested() { "
+            + "when true { " * nested_count
+            + "emit 1"
+            + " }" * nested_count
+            + " }"
+        )
+        with self.assertRaisesRegex(ParseError, "block nesting limit"):
+            parse(source)
 
 
 if __name__ == "__main__":
