@@ -105,7 +105,8 @@
       "boundaries": [
         "A planned language frontend or hardware contract is not a shipped compiler/backend or physical hardware implementation.",
         "Hardware writes, MMIO, DMA, firmware and privileged operations remain separately capability-gated; discovery and measurement are read-only by default."
-      ]
+      ],
+      "local_map_path": ".vhs/workstream-map.v1.json"
     },
     {
       "id": "oplague",
@@ -150,7 +151,8 @@
       "boundaries": [
         "Never install, remove, enable, unload, modify or execute driver/device payloads from OPlague.",
         "A hardware-ID match is a candidate, not compatibility certification; unknown telemetry remains unknown."
-      ]
+      ],
+      "local_map_path": ".vhs/workstream-map.v1.json"
     },
     {
       "id": "ventusample",
@@ -192,7 +194,8 @@
       "boundaries": [
         "Do not route generic CPU/device/driver/firmware work to VentuSample.",
         "No real-time DAW, VST/AU host, live hardware audio driver or background audio capture is implied."
-      ]
+      ],
+      "local_map_path": ".vhs/workstream-map.v1.json"
     },
     {
       "id": "reaper",
@@ -239,7 +242,8 @@
       "boundaries": [
         "Do not claim complete AOT, self-hosting, backend parity or privileged hardware access without fresh end-to-end evidence.",
         "Do not move domain-owned Ventu DSP, OPL inspection behavior or Pytyliki native mechanisms into Reaper merely to centralize code."
-      ]
+      ],
+      "local_map_path": ".vhs/workstream-map.v1.json"
     },
     {
       "id": "ynifed",
@@ -281,7 +285,8 @@
       "boundaries": [
         "Keep snapshot/archive/WAL/audit integrity and serialized compatibility intact.",
         "Use Reaper for workflow semantics and Ynifed for durable decision context; neither substitutes for Pytyliki hardware implementation."
-      ]
+      ],
+      "local_map_path": ".vhs/workstream-map.v1.json"
     }
   ],
   "routes": [
