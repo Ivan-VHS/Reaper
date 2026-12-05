@@ -583,34 +583,9 @@ class Parser:
             token = self._previous()
             items: list[Node] = []
             self._skip_newlines()
-
             if not self._check("]"):
                 while True:
-                    key = self._advance()
-                    if key.kind not in {"IDENT", "STRING"}:
-                        raise self._error(key, "map keys must be names or text literals")
-                    self._consume(":", "expected ':' after map key")
-                    value = self._expression()
-                    entries.append(Node("map_entry", key, value=key.value, children=[value]))
-                    self._skip_newlines()
-
-                    if not self._match(","):
-                        break
-
-                    self._skip_newlines()
-
-            self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items)
-        if self._match("{"):
-            token = self._previous()
-            entries: list[Node] = []
-            self._skip_newlines()
-            if not self._check("}"):
-                while True:
-                    key = self._expression()
-                    self._consume(":", "expected ':' between dictionary key and value")
-                    value = self._expression()
-                    entries.extend((key, value))
+                    items.append(self._expression())
                     self._skip_newlines()
                     if not self._match(",", ";"):
                         break
@@ -619,6 +594,33 @@ class Parser:
             return Node(
                 "list", token, children=items,
                 span=Span.cover(token.span, *(item.span for item in items), closing.span),
+            )
+
+        if self._match("{"):
+            token = self._previous()
+            entries: list[Node] = []
+            self._skip_newlines()
+            if not self._check("}"):
+                while True:
+                    if self._match("["):
+                        key = self._expression()
+                        self._consume("]", "expected ']' after computed map key")
+                    else:
+                        key_token = self._advance()
+                        if key_token.kind not in {"IDENT", "STRING"}:
+                            raise self._error(key_token, "map keys must be names, text literals or computed keys")
+                        key = Node("literal", key_token, value=key_token.value)
+                    self._consume(":", "expected ':' between dictionary key and value")
+                    value = self._expression()
+                    entries.extend((key, value))
+                    self._skip_newlines()
+                    if not self._match(",", ";"):
+                        break
+                    self._skip_newlines()
+            closing = self._consume("}", "expected '}' after map")
+            return Node(
+                "map", token, children=entries,
+                span=Span.cover(token.span, *(item.span for item in entries), closing.span),
             )
         raise self._error(self._peek(), "expected an expression")
 
