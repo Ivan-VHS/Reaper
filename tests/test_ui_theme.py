@@ -1,6 +1,6 @@
 from reaper.ui_theme import (
-    PALETTES, apply_native_backdrop, native_backdrop_policy,
-    palette_contrast_issues, palette_for,
+    PALETTES, apply_native_backdrop, native_backdrop_policy, canonical_theme_mode,
+    palette_contrast_issues, palette_for, resolve_theme, next_theme_mode,
 )
 
 
@@ -21,7 +21,7 @@ def test_unknown_theme_is_rejected():
     try:
         palette_for("neon")
     except ValueError as error:
-        assert "system" in str(error)
+        assert "MORA Light or MORA Dark" in str(error)
     else:
         raise AssertionError("unknown themes must be rejected")
 
@@ -40,3 +40,22 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("darwin") == "opaque"
     if __import__("sys").platform != "win32":
         assert apply_native_backdrop(object()) is False
+
+
+
+
+def test_mora_startup_mode_is_inherited_without_overriding_explicit_session_choice():
+    from reaper.ui_theme import resolve_theme, canonical_theme_mode
+    assert resolve_theme(inherited_theme="light", saved_theme="dark") == "light"
+    assert resolve_theme(inherited_theme="dark", saved_theme="dawn") == "dark"
+    assert resolve_theme(explicit_theme="mora", inherited_theme="light") == "dark"
+    assert canonical_theme_mode("sunset") == "light"
+    assert canonical_theme_mode("night") == "dark"
+
+
+def test_mora_toggle_stays_within_two_appearance_modes():
+    from reaper.ui_theme import next_theme_mode
+    assert next_theme_mode("light") == "dark"
+    assert next_theme_mode("dark") == "light"
+    assert next_theme_mode("mora") == "light"
+    assert next_theme_mode("dawn") == "dark"
