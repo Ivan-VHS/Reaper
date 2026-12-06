@@ -538,7 +538,7 @@ endif()
 endif()
 
 add_library(vhs_language_gate STATIC tools/vhs_language_gate/vhs_language_gate.c)
-target_include_directories(vhs_language_gate PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/tools/vhs_language_gate)
+target_include_directories(vhs_language_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tools/vhs_language_gate)
 if(MSVC)
     target_compile_options(vhs_language_gate PRIVATE /W4)
 else()
