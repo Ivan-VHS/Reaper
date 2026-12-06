@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: c-github-language-gate-\${{ github.workflow }}-\${{ github.event.pull_request.number }}
+  group: c-github-language-gate-${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -42,33 +42,33 @@ jobs:
 
       - name: Validate task manifest against changed source and GitHub language inventory
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "\${GITHUB_BASE_REF}"
-          git diff --name-only --diff-filter=ACMR "origin/\${GITHUB_BASE_REF}...HEAD" > build/language-gate/changed-files.txt
+          git fetch --no-tags origin "${GITHUB_BASE_REF}"
+          git diff --name-only --diff-filter=ACMR "origin/${GITHUB_BASE_REF}...HEAD" > build/language-gate/changed-files.txt
 
           source_pattern='\.(c|h|cc|cpp|cxx|hpp|hh|py|pyi|js|mjs|cjs|jsx|ts|tsx|rpr|rs|go|java|cs|swift|kt|kts|lua|rb|php|sh|bash|ps1|html|htm|css|sql|hs|ex|exs|scala|dart|zig|f|f90|f95|r|jl|opl|oplag|vnt|vas)$'
-          if ! grep -Eiq "\${source_pattern}" build/language-gate/changed-files.txt; then
+          if ! grep -Eiq "${source_pattern}" build/language-gate/changed-files.txt; then
             echo "No executable source files changed; C implementation policy is not applicable."
             exit 0
           fi
 
-          mapfile -t manifests < <(grep -E '^\.vhs/tasks/[a-z0-9-]+\\.json$' build/language-gate/changed-files.txt || true)
-          if [[ "\${#manifests[@]}" -ne 1 ]]; then
+          mapfile -t manifests < <(grep -E '^\.vhs/tasks/[a-z0-9-]+\.json$' build/language-gate/changed-files.txt || true)
+          if [[ "${#manifests[@]}" -ne 1 ]]; then
             echo "::error::A code pull request must change exactly one .vhs/tasks/<task-id>.json manifest."
             exit 1
           fi
 
           curl --fail --silent --show-error \
             -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer \${GH_TOKEN}" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/\${GITHUB_REPOSITORY}/languages" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/languages" \
             -o build/language-gate/github-languages.json
 
           build/language-gate/vhs-language-gate \
-            "\${manifests[0]}" \
+            "${manifests[0]}" \
             build/language-gate/github-languages.json \
             build/language-gate/changed-files.txt \
-            "\${GITHUB_REPOSITORY}"
+            "${GITHUB_REPOSITORY}"
