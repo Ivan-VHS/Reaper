@@ -50,12 +50,12 @@ int main(void)
                     "Ivan-VHS/Reaper") != 0);
     assert(run_case(good, languages, "policy/compiler.rpr\n", "Ivan-VHS/Reaper") != 0);
     assert(run_case(good, languages, "src/gate.c\nscripts/check.py\n", "Ivan-VHS/Reaper") != 0);
-    assert(run_case("{\\"schema\\":\\"vhs.task-language-plan.v1\\",\\"task_id\\":\\"cpp-case\\","
-                    "\\"repository\\":\\"Ivan-VHS/Reaper\\",\\"task_kind\\":\\"code\\","
-                    "\\"primary_workstream\\":\\"hardware-native-engineering\\","
-                    "\\"primary_language\\":\\"cpp20\\",\\"selected_languages\\":[\\"c\\",\\"cpp20\\"],"
-                    "\\"rationale\\":\\"C++20 owns the domain source and C provides the native anchor.\\"}",
-                    languages, "src/gate.c\\nsrc/native.cpp\\n", "Ivan-VHS/Reaper") == 0);
+    assert(run_case("{\"schema\":\"vhs.task-language-plan.v1\",\"task_id\":\"cpp-case\","
+                    "\"repository\":\"Ivan-VHS/Reaper\",\"task_kind\":\"code\","
+                    "\"primary_workstream\":\"hardware-native-engineering\","
+                    "\"primary_language\":\"cpp20\",\"selected_languages\":[\"c\",\"cpp20\"],"
+                    "\"rationale\":\"C++20 owns the domain source and C provides the native anchor.\"}",
+                    languages, "src/gate.c\nsrc/native.cpp\n", "Ivan-VHS/Reaper") == 0);
     assert(run_case(wrong_repo, languages, "src/gate.c\n", "Ivan-VHS/Reaper") != 0);
     assert(run_case(docs, languages, "docs/policy.md\nschemas/policy.json\n",
                     "Ivan-VHS/Reaper") == 0);
