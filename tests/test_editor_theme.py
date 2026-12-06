@@ -10,12 +10,33 @@ EXTENSION = ROOT / "editors" / "vscode"
 
 
 class EditorThemeTests(unittest.TestCase):
-    def test_package_declares_existing_light_theme(self) -> None:
+    def test_package_declares_mora_themes_and_preserves_legacy_theme(self) -> None:
         package = json.loads((EXTENSION / "package.json").read_text(encoding="utf-8"))
         themes = package["contributes"]["themes"]
-        self.assertEqual(len(themes), 1)
-        self.assertEqual(themes[0]["uiTheme"], "vs")
-        self.assertTrue((EXTENSION / themes[0]["path"].removeprefix("./")).is_file())
+        by_label = {theme["label"]: theme for theme in themes}
+        self.assertIn("MORA Dark", by_label)
+        self.assertIn("MORA Light", by_label)
+        self.assertEqual(by_label["MORA Dark"]["uiTheme"], "vs-dark")
+        self.assertEqual(by_label["MORA Light"]["uiTheme"], "vs")
+        self.assertIn("MOST White Red Blue", by_label)
+        for theme in themes:
+            self.assertTrue((EXTENSION / theme["path"].removeprefix("./")).is_file())
+
+    def test_reaper_source_ownership_and_grammar_are_preserved(self) -> None:
+        package = json.loads((EXTENSION / "package.json").read_text(encoding="utf-8"))
+        language = next(item for item in package["contributes"]["languages"] if item["id"] == "most")
+        self.assertIn(".rpr", language["extensions"])
+        self.assertIn(".most", language["extensions"])
+        grammar = next(item for item in package["contributes"]["grammars"] if item["language"] == "most")
+        self.assertEqual(grammar["scopeName"], "source.reaper")
+        self.assertTrue((EXTENSION / grammar["path"].removeprefix("./")).is_file())
+
+    def test_mora_themes_share_reaper_semantic_scopes(self) -> None:
+        dark = json.loads((EXTENSION / "themes" / "reaper-mora-dark-color-theme.json").read_text(encoding="utf-8"))
+        light = json.loads((EXTENSION / "themes" / "reaper-mora-light-color-theme.json").read_text(encoding="utf-8"))
+        dark_scopes = {entry["scope"] for entry in dark["tokenColors"]}
+        light_scopes = {entry["scope"] for entry in light["tokenColors"]}
+        self.assertEqual(dark_scopes, light_scopes)
 
     def test_theme_uses_white_red_blue_accessible_tokens(self) -> None:
         theme = json.loads(

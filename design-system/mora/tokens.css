@@ -1,0 +1,87 @@
+/* MORA semantic tokens — web adapter; native shells consume tokens.v1.json */
+@layer mora.tokens {
+  :root, [data-mora-theme="dark"] {
+    color-scheme: dark;
+    --mora-canvas:#050505; --mora-surface:#101010; --mora-raised:#181818; --mora-overlay:#222;
+    --mora-text:#fff; --mora-text-secondary:#D8D8D8; --mora-muted:#A3A3A3; --mora-disabled:#858585;
+    --mora-border:#343434; --mora-border-strong:#555; --mora-border-subtle:#252525;
+    --mora-action:#FFD700; --mora-action-hover:#FFE36E; --mora-on-action:#070707; --mora-action-subtle:#3B3000;
+    --mora-product-accent:#A78BFA; --mora-product-secondary:#55C9B5;
+    --mora-focus:#FFD700; --mora-selection:#3B3000; --mora-selection-text:#fff;
+    --mora-success:#6EDAA3; --mora-success-surface:#102D20;
+    --mora-warning:#FFD700; --mora-warning-surface:#332900;
+    --mora-error:#FF7777; --mora-error-surface:#351414;
+    --mora-info:#79B8FF; --mora-info-surface:#112A42;
+    --mora-editor:#101010; --mora-gutter:#181818; --mora-line:#1A1A1A;
+    --mora-syntax-declaration:#79B8FF; --mora-syntax-control:#FF8A80; --mora-syntax-import:#E8C477;
+    --mora-syntax-reserved:#B88B78; --mora-syntax-type:#8ED7E8; --mora-syntax-function:#E6AE78;
+    --mora-syntax-builtin:#FFD36E; --mora-syntax-string:#A9C981; --mora-syntax-escape:#D9A5ED;
+    --mora-syntax-number:#F4BD73; --mora-syntax-constant:#84DCC6; --mora-syntax-operator:#E18A9A;
+    --mora-syntax-pipeline:#73BCE0; --mora-syntax-punctuation:#B5BEC7; --mora-syntax-comment:#A4ADB5;
+    --mora-syntax-identifier:#F2F2F2; --mora-syntax-property:#B5D0BC; --mora-syntax-parameter:#D9C29B;
+    --mora-syntax-invalid:#FF7777;
+    --mora-font-ui:"Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;
+    --mora-font-display:"Segoe UI Variable Display","Segoe UI",Inter,sans-serif;
+    --mora-font-code:"Cascadia Code","JetBrains Mono",Consolas,monospace;
+    --mora-space:4px; --mora-radius-control:8px; --mora-radius-card:12px; --mora-radius-panel:16px; --mora-radius-window:18px;
+    --mora-shadow-1:0 1px 2px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.045);
+    --mora-shadow-2:0 5px 16px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.04);
+    --mora-xp-bevel:inset 0 1px rgba(255,255,255,.2),inset 0 -1px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.24);
+    --mora-control-height:40px; --mora-touch-target:48px; --mora-motion:180ms;
+    --mora-persona-accent:var(--mora-product-accent); --mora-persona-deep:#142B40;
+  }
+  [data-mora-theme="light"] {
+    color-scheme:light;
+    --mora-canvas:#F2F5F7; --mora-surface:#fff; --mora-raised:#E9EEF2; --mora-overlay:#fff;
+    --mora-text:#17212B; --mora-text-secondary:#35434F; --mora-muted:#5D6B76; --mora-disabled:#687680;
+    --mora-border:#C6D0D7; --mora-border-strong:#8999A5; --mora-border-subtle:#DFE5E9;
+    --mora-action:#795B00; --mora-action-hover:#614800; --mora-on-action:#fff; --mora-action-subtle:#F4E8B9;
+    --mora-product-accent:#5746A8; --mora-product-secondary:#176E65;
+    --mora-focus:#155D9B; --mora-selection:#D8E9F7; --mora-selection-text:#17212B;
+    --mora-success:#17643E; --mora-success-surface:#E1F2E8;
+    --mora-warning:#795B00; --mora-warning-surface:#F8F0D8;
+    --mora-error:#A52632; --mora-error-surface:#F9E4E5;
+    --mora-info:#155D9B; --mora-info-surface:#E2EFF8;
+    --mora-editor:#fff; --mora-gutter:#F1F4F6; --mora-line:#F4F7F9;
+    --mora-syntax-declaration:#155D9B; --mora-syntax-control:#9A3449; --mora-syntax-import:#795A17;
+    --mora-syntax-reserved:#76564B; --mora-syntax-type:#126477; --mora-syntax-function:#894A1B;
+    --mora-syntax-builtin:#75520C; --mora-syntax-string:#496C2B; --mora-syntax-escape:#744F8C;
+    --mora-syntax-number:#875015; --mora-syntax-constant:#17695B; --mora-syntax-operator:#923B58;
+    --mora-syntax-pipeline:#1D5D89; --mora-syntax-punctuation:#52606A; --mora-syntax-comment:#596A73;
+    --mora-syntax-identifier:#17212B; --mora-syntax-property:#385D50; --mora-syntax-parameter:#684C39;
+    --mora-syntax-invalid:#B42332;
+    --mora-persona-accent:var(--mora-product-accent); --mora-persona-deep:#142B40;
+    --mora-shadow-1:0 1px 2px rgba(25,42,54,.1),inset 0 1px rgba(255,255,255,.85);
+    --mora-shadow-2:0 5px 16px rgba(25,42,54,.12),inset 0 1px rgba(255,255,255,.8);
+    --mora-xp-bevel:inset 0 1px rgba(255,255,255,.9),inset 0 -1px rgba(27,57,76,.12),0 1px 2px rgba(25,42,54,.12);
+  }
+  [data-mora-theme="high-contrast"] {
+    color-scheme:dark;
+    --mora-canvas:#000; --mora-surface:#000; --mora-raised:#101010; --mora-overlay:#181818;
+    --mora-text:#fff; --mora-text-secondary:#fff; --mora-muted:#E6E6E6; --mora-disabled:#C8C8C8;
+    --mora-border:#fff; --mora-border-strong:#fff; --mora-border-subtle:#BFBFBF;
+    --mora-action:#FFE66D; --mora-action-hover:#FFF2A6; --mora-on-action:#000; --mora-action-subtle:#493900;
+    --mora-product-accent:#C6B7FF; --mora-product-secondary:#79F0D8; --mora-focus:#fff;
+    --mora-selection:#004C7A; --mora-selection-text:#fff;
+    --mora-success:#91FFC0; --mora-success-surface:#003B20; --mora-warning:#FFE28A; --mora-warning-surface:#4A3200;
+    --mora-error:#FF9999; --mora-error-surface:#4C0000; --mora-info:#91DFFF; --mora-info-surface:#002A45;
+    --mora-syntax-declaration:#75D2FF; --mora-syntax-control:#FF9999; --mora-syntax-import:#FFE28A;
+    --mora-syntax-reserved:#FFC29A; --mora-syntax-type:#A8F0FF; --mora-syntax-function:#FFD6A5;
+    --mora-syntax-builtin:#FFEBAA; --mora-syntax-string:#D3F18B; --mora-syntax-escape:#F1B5FF;
+    --mora-syntax-number:#FFD27A; --mora-syntax-constant:#91FFC0; --mora-syntax-operator:#FFB3B3;
+    --mora-syntax-pipeline:#8BD9FF; --mora-syntax-punctuation:#E0E0E0; --mora-syntax-comment:#C5C5C5;
+    --mora-syntax-identifier:#fff; --mora-syntax-property:#B9F0D5; --mora-syntax-parameter:#FFE0B8; --mora-syntax-invalid:#fff;
+    --mora-shadow-1:none; --mora-shadow-2:none; --mora-xp-bevel:none;
+  }
+  [data-mora-accent="cable"]{--mora-persona-accent:#E4AF65;--mora-persona-deep:#28343F}
+  [data-mora-accent="harper"]{--mora-persona-accent:#66B9EC;--mora-persona-deep:#142B40}
+  [data-mora-accent="ging"]{--mora-persona-accent:#A5B27D;--mora-persona-deep:#2F4A3D}
+  [data-mora-accent="shanks"]{--mora-persona-accent:#CB645A;--mora-persona-deep:#4C202B}
+  [data-mora-accent="mora"]{--mora-persona-accent:var(--mora-product-accent);--mora-persona-deep:var(--mora-surface)}
+  [data-mora-theme="light"][data-mora-accent="cable"]{--mora-persona-accent:#7A4A18;--mora-persona-deep:#28343F}
+  [data-mora-theme="light"][data-mora-accent="harper"]{--mora-persona-accent:#1D5D86;--mora-persona-deep:#142B40}
+  [data-mora-theme="light"][data-mora-accent="ging"]{--mora-persona-accent:#465D37;--mora-persona-deep:#2F4A3D}
+  [data-mora-theme="light"][data-mora-accent="shanks"]{--mora-persona-accent:#94343D;--mora-persona-deep:#4C202B}
+  [data-mora-theme="light"][data-mora-accent="mora"]{--mora-persona-accent:#5842A1;--mora-persona-deep:#FFFFFF}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+}

@@ -6,7 +6,11 @@ This folder contains syntax-only VS Code language support for `.rpr`, `.most` an
 
 GENREFLOW uses its own `genreflow` language ID, `.gen` extension and genre-aware TextMate grammar. The existing Reaper/MOST registration continues to own `.rpr`.
 
-[Reaper README](../../README.md) · [Studio and IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md) · [GENREFLOW domain](../../domains/genreflow/README.md)
+[MORA visual system](../../design-system/mora/README.md) · [Reaper semantic syntax guide](../../docs/REAPER_MORA_SYNTAX.md) · [Reaper README](../../README.md) · [Studio and IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md) · [GENREFLOW domain](../../domains/genreflow/README.md)
+
+## MORA editor themes
+
+Choose **MORA Dark** or **MORA Light** from **Preferences: Color Theme**. Both themes share the Reaper semantic token scopes and editor chrome system. The existing **MOST White Red Blue** theme remains available. The `.rpr` and `.most` extensions remain registered to the existing `most` language ID for compatibility.
 
 ## GENREFLOW source support
 
