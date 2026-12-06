@@ -65,7 +65,20 @@ The phrase «улучшить железо» does **not** route device/driver in
 - VENTU `.vnt` or Ventu Audio Script `.vas` → VentuSample; keep the two source surfaces and their maturity levels distinct.
 - Ynifed snapshots, lifecycle, temporal relations or archive behavior → Ynifed; Reaper remains the contract/workflow language.
 
-## 5. Selection and execution protocol
+## 5. C + GitHub Languages bridge
+
+Every pull request that changes executable source follows the [C + GitHub Language Bridge v1](C_GITHUB_LANGUAGE_BRIDGE_V1.md):
+
+- Include a meaningful, tested C implementation anchor in a changed `.c` file. Preserve the C standard declared by the target repository.
+- Select one primary language from the artifact owner's language profile and canonical workstream. For Reaper general product logic this remains Reaper; for generic native mechanisms this remains Pytyliki; specialist repositories retain their declared language/domain owners.
+- Add only supporting languages required by the actual implementation, test, adapter or build boundary.
+- Query GitHub's repository Languages API for the current Linguist inventory. Use byte counts as a stack inventory only; never use them to override source ownership or infer compiler/runtime support.
+- Record the task kind, repository, primary workstream, primary language and complete selected-language set in exactly one `.vhs/tasks/<task-id>.json` manifest per code PR.
+- Documentation, schema, configuration and static-data-only work does not receive a dummy C file and is exempt from the code manifest requirement.
+
+C is a mandatory implementation anchor, not a replacement for Reaper semantics, Pytyliki native-language ownership or any specialist domain's canonical source language.
+
+## 6. Selection and execution protocol
 
 1. Read this registry, the target repository's `AGENTS.md`, `.vhs/language-profile.v1.json`, local `.vhs/workstream-map.v1.json`, feature matrix, source and tests. Validate the local map against its mirrored `.vhs/workstream-map.v1.schema.json`.
 2. Identify the canonical artifact being changed. A filename extension or matching keyword is only a clue, never sufficient proof of ownership.
