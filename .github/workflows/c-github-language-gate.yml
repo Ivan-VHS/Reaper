@@ -48,13 +48,13 @@ jobs:
           git fetch --no-tags origin "\${GITHUB_BASE_REF}"
           git diff --name-only --diff-filter=ACMR "origin/\${GITHUB_BASE_REF}...HEAD" > build/language-gate/changed-files.txt
 
-          source_pattern='\\.(c|h|cc|cpp|cxx|hpp|hh|py|pyi|js|mjs|cjs|jsx|ts|tsx|rpr|rs|go|java|cs|swift|kt|kts|lua|rb|php|sh|bash|ps1|html|htm|css|sql|hs|ex|exs|scala|dart|zig|f|f90|f95|r|jl|opl|oplag|vnt|vas)$'
+          source_pattern='\.(c|h|cc|cpp|cxx|hpp|hh|py|pyi|js|mjs|cjs|jsx|ts|tsx|rpr|rs|go|java|cs|swift|kt|kts|lua|rb|php|sh|bash|ps1|html|htm|css|sql|hs|ex|exs|scala|dart|zig|f|f90|f95|r|jl|opl|oplag|vnt|vas)$'
           if ! grep -Eiq "\${source_pattern}" build/language-gate/changed-files.txt; then
             echo "No executable source files changed; C implementation policy is not applicable."
             exit 0
           fi
 
-          mapfile -t manifests < <(grep -E '^\\.vhs/tasks/[a-z0-9-]+\\.json$' build/language-gate/changed-files.txt || true)
+          mapfile -t manifests < <(grep -E '^\.vhs/tasks/[a-z0-9-]+\\.json$' build/language-gate/changed-files.txt || true)
           if [[ "\${#manifests[@]}" -ne 1 ]]; then
             echo "::error::A code pull request must change exactly one .vhs/tasks/<task-id>.json manifest."
             exit 1
