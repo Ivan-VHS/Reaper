@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/vhs.task-language-plan.v1.schema.json",
+  "title": "VHS Task Language Plan v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task_id",
+    "repository",
+    "task_kind",
+    "primary_workstream",
+    "primary_language",
+    "selected_languages",
+    "rationale"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.task-language-plan.v1"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{3,80}$"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+    },
+    "task_kind": {
+      "enum": ["code", "non-code"]
+    },
+    "primary_workstream": {
+      "enum": [
+        "language-engineering",
+        "hardware-native-engineering",
+        "domain-integration-engineering"
+      ]
+    },
+    "primary_language": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,64}$"
+    },
+    "selected_languages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]{1,64}$"
+      }
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 255
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "task_kind": {
+            "const": "code"
+          }
+        },
+        "required": ["task_kind"]
+      },
+      "then": {
+        "properties": {
+          "selected_languages": {
+            "contains": {
+              "const": "c"
+            },
+            "minContains": 1
+          }
+        }
+      }
+    }
+  ]
+}
