@@ -368,6 +368,9 @@ static const char *source_language_for_path(const char *path)
     if (strcmp(dot, ".oplag") == 0) return "oplag";
     if (strcmp(dot, ".vnt") == 0) return "ventu";
     if (strcmp(dot, ".vas") == 0) return "ventu-audio-script";
+    if (strcmp(dot, ".s") == 0 || strcmp(dot, ".S") == 0 || strcmp(dot, ".asm") == 0) return "assembly";
+    if (strcmp(dot, ".bat") == 0 || strcmp(dot, ".cmd") == 0) return "batch";
+    if (strcmp(dot, ".psm1") == 0 || strcmp(dot, ".psd1") == 0) return "powershell";
     return NULL;
 }
 
