@@ -39,7 +39,7 @@
   },
   "source_language_map": {
     ".c": "c",
-    ".h": "c or cpp according to selected_languages",
+    ".h": "c or cpp20 according to selected_languages",
     ".cc": "cpp20",
     ".cpp": "cpp20",
     ".cxx": "cpp20",
@@ -70,7 +70,8 @@
     ".opl": "opl",
     ".oplag": "oplag",
     ".vnt": "ventu",
-    ".vas": "ventu-audio-script"
+    ".vas": "ventu-audio-script",
+    ".hh": "cpp20"
   },
   "non_code_exemptions": [
     "documentation-only changes",
