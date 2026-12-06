@@ -491,6 +491,12 @@
     "Keep source languages independent. Cross-project reuse requires an explicit versioned contract, ABI, ownership, effects and conformance evidence.",
     "Preserve existing domain implementations until a replacement passes behavior, numerical, negative, boundary and compatibility gates.",
     "If the target artifact or safety boundary remains genuinely ambiguous after repository inspection, ask one focused clarification instead of touching multiple projects speculatively.",
-    "Report the selected primary repository/language, delegated repositories, files changed and exact verification evidence."
+    "Report the selected primary repository/language, delegated repositories, files changed and exact verification evidence.",
+    "Every pull request that changes executable source must include a meaningful, tested C implementation anchor in a changed .c file; preserve the target repository's declared C standard.",
+    "The canonical primary language remains selected by artifact ownership, the target repository's AGENTS.md, language profile and workstream router; C does not replace Reaper, Pytyliki or specialist domain languages.",
+    "Select supporting languages only for concrete changed source, test, adapter and build boundaries; all recognized changed source languages must be listed in the task manifest.",
+    "Use GET https://api.github.com/repos/{owner}/{repository}/languages as the current GitHub Linguist inventory; byte counts are not ownership, priority or executable-support evidence.",
+    "Each code pull request must change exactly one .vhs/tasks/<task-id>.json plan validated by schemas/vhs.task-language-plan.v1.schema.json; docs, schemas, configuration and static data only are exempt.",
+    "Never add empty C stubs or duplicate domain logic solely to satisfy the C anchor; the C component must implement real behavior or a real native boundary with regression tests."
   ]
 }
