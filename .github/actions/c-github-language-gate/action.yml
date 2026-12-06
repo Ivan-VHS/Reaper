@@ -1,0 +1,63 @@
+name: C + GitHub Language Gate
+description: Validate the mandatory C implementation anchor and selected source-language plan for a pull request.
+
+runs:
+  using: composite
+  steps:
+    - name: Compile validator and run C17 regression tests
+      shell: bash
+      run: |
+        set -euo pipefail
+        ACTION_ROOT="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        GATE_BUILD="$RUNNER_TEMP/vhs-language-gate"
+        mkdir -p "$GATE_BUILD"
+
+        cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror \
+          -I"$ACTION_ROOT/tools/vhs_language_gate" \
+          "$ACTION_ROOT/tools/vhs_language_gate/vhs_language_gate.c" \
+          "$ACTION_ROOT/tests/test_vhs_language_gate.c" \
+          -o "$GATE_BUILD/tests"
+
+        cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror \
+          -I"$ACTION_ROOT/tools/vhs_language_gate" \
+          "$ACTION_ROOT/tools/vhs_language_gate/vhs_language_gate.c" \
+          "$ACTION_ROOT/tools/vhs_language_gate/main.c" \
+          -o "$GATE_BUILD/vhs-language-gate"
+
+        "$GATE_BUILD/tests"
+
+    - name: Validate changed sources against task plan and GitHub Languages API
+      shell: bash
+      run: |
+        set -euo pipefail
+        GATE_BUILD="$RUNNER_TEMP/vhs-language-gate"
+        BASE_REF="$GITHUB_BASE_REF"
+        if [[ -z "$BASE_REF" ]]; then BASE_REF="main"; fi
+        git fetch --no-tags origin "$BASE_REF"
+        git diff --name-only --diff-filter=ACMRD "origin/$BASE_REF...HEAD" > "$GATE_BUILD/changed-files.txt"
+
+        source_pattern='\.(c|h|cc|cpp|cxx|hpp|hh|py|pyi|js|mjs|cjs|jsx|ts|tsx|rpr|rs|go|java|cs|swift|kt|kts|lua|rb|php|sh|bash|ps1|html|htm|css|sql|hs|ex|exs|scala|dart|zig|f|f90|f95|r|jl|opl|oplag|vnt|vas)$'
+        if ! grep -Eiq "$source_pattern" "$GATE_BUILD/changed-files.txt"; then
+          echo "No executable source files changed; C implementation policy is not applicable."
+          exit 0
+        fi
+
+        manifest_count="$(grep -Ec '^\.vhs/tasks/[a-z0-9-]+\.json$' "$GATE_BUILD/changed-files.txt" || true)"
+        if [[ "$manifest_count" -ne 1 ]]; then
+          echo "::error::A code pull request must change exactly one .vhs/tasks/<task-id>.json manifest."
+          exit 1
+        fi
+        manifest_path="$(grep -E '^\.vhs/tasks/[a-z0-9-]+\.json$' "$GATE_BUILD/changed-files.txt")"
+
+        curl --fail --silent --show-error \
+          -H "Accept: application/vnd.github+json" \
+          -H "Authorization: Bearer $GH_TOKEN" \
+          -H "X-GitHub-Api-Version: 2022-11-28" \
+          "https://api.github.com/repos/$GITHUB_REPOSITORY/languages" \
+          -o "$GATE_BUILD/github-languages.json"
+
+        "$GATE_BUILD/vhs-language-gate" \
+          "$manifest_path" \
+          "$GATE_BUILD/github-languages.json" \
+          "$GATE_BUILD/changed-files.txt" \
+          "$GITHUB_REPOSITORY"
