@@ -207,7 +207,7 @@ static int parse_document(const char *text, document *doc)
 {
     parser p;
     size_t root;
-    if (text == NULL || doc == NULL) return -1;
+    if (text == NULL || doc == NULL || strlen(text) > 1024U * 1024U) return -1;
     doc->count = 0U;
     p.text = text;
     p.position = 0U;
@@ -312,6 +312,18 @@ static int language_id_valid(const char *language)
     if (language[0] == '\0') return 0;
     for (i = 0U; language[i] != '\0'; ++i) {
         unsigned char ch = (unsigned char)language[i];
+        if (!(islower(ch) || isdigit(ch) || ch == '-')) return 0;
+    }
+    return 1;
+}
+
+static int task_id_valid(const char *task_id)
+{
+    size_t i;
+    size_t length = strlen(task_id);
+    if (length < 3U || length > 80U) return 0;
+    for (i = 0U; i < length; ++i) {
+        unsigned char ch = (unsigned char)task_id[i];
         if (!(islower(ch) || isdigit(ch) || ch == '-')) return 0;
     }
     return 1;
@@ -440,7 +452,7 @@ int vhs_language_gate_validate(const char *plan_json,
     if (string_field(&plan, plan.root, plan_json, "schema", value, sizeof(value)) != 0 ||
         strcmp(value, "vhs.task-language-plan.v1") != 0 ||
         string_field(&plan, plan.root, plan_json, "task_id", task_id, sizeof(task_id)) != 0 ||
-        task_id[0] == '\0' ||
+        !task_id_valid(task_id) ||
         string_field(&plan, plan.root, plan_json, "repository", repository, sizeof(repository)) != 0 ||
         strcmp(repository, expected_repository) != 0 ||
         string_field(&plan, plan.root, plan_json, "task_kind", task_kind, sizeof(task_kind)) != 0 ||
