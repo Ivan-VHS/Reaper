@@ -49,6 +49,7 @@ int main(void)
     assert(run_case(missing_c, languages, "tools/gate.c\npolicy/compiler.rpr\n",
                     "Ivan-VHS/Reaper") != 0);
     assert(run_case(good, languages, "policy/compiler.rpr\n", "Ivan-VHS/Reaper") != 0);
+    assert(run_case(good, languages, "tests/test_only.c\n", "Ivan-VHS/Reaper") != 0);
     assert(run_case(good, languages, "src/gate.c\nscripts/check.py\n", "Ivan-VHS/Reaper") != 0);
     assert(run_case("{\"schema\":\"vhs.task-language-plan.v1\",\"task_id\":\"cpp-case\","
                     "\"repository\":\"Ivan-VHS/Reaper\",\"task_kind\":\"code\","
