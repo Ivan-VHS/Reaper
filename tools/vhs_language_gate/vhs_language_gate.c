@@ -323,7 +323,7 @@ static const char *source_language_for_path(const char *path)
     if (dot == NULL) return NULL;
     if (strcmp(dot, ".c") == 0) return "c";
     if (strcmp(dot, ".cc") == 0 || strcmp(dot, ".cpp") == 0 || strcmp(dot, ".cxx") == 0 ||
-        strcmp(dot, ".hpp") == 0 || strcmp(dot, ".hh") == 0) return "cpp";
+        strcmp(dot, ".hpp") == 0 || strcmp(dot, ".hh") == 0) return "cpp20";
     if (strcmp(dot, ".h") == 0) return "c-header";
     if (strcmp(dot, ".py") == 0 || strcmp(dot, ".pyi") == 0) return "python";
     if (strcmp(dot, ".js") == 0 || strcmp(dot, ".mjs") == 0 || strcmp(dot, ".cjs") == 0 ||
@@ -505,7 +505,7 @@ int vhs_language_gate_validate(const char *plan_json,
         ++source_count;
         if (strcmp(language, "c") == 0) ++c_count;
         if (strcmp(language, "c-header") == 0) {
-            if (!contains_language(&selected, "c") && !contains_language(&selected, "cpp")) {
+            if (!contains_language(&selected, "c") && !contains_language(&selected, "cpp20")) {
                 emit(errors, "VHS language gate: .h files require c or cpp in selected_languages.");
                 return 12;
             }
