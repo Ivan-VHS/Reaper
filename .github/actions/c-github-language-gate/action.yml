@@ -36,7 +36,7 @@ runs:
         git fetch --no-tags origin "$BASE_REF"
         git diff --name-only --diff-filter=ACMRD "origin/$BASE_REF...HEAD" > "$GATE_BUILD/changed-files.txt"
 
-        source_pattern='\.(c|h|cc|cpp|cxx|hpp|hh|py|pyi|js|mjs|cjs|jsx|ts|tsx|rpr|rs|go|java|cs|swift|kt|kts|lua|rb|php|sh|bash|ps1|html|htm|css|sql|hs|ex|exs|scala|dart|zig|f|f90|f95|r|jl|opl|oplag|vnt|vas)$'
+        source_pattern='\.(c|h|cc|cpp|cxx|hpp|hh|py|pyi|js|mjs|cjs|jsx|ts|tsx|rpr|rs|go|java|cs|swift|kt|kts|lua|rb|php|sh|bash|ps1|psm1|psd1|bat|cmd|s|S|asm|html|htm|css|sql|hs|ex|exs|scala|dart|zig|f|f90|f95|r|jl|opl|oplag|vnt|vas)$'
         if ! grep -Eiq "$source_pattern" "$GATE_BUILD/changed-files.txt"; then
           echo "No executable source files changed; C implementation policy is not applicable."
           exit 0
