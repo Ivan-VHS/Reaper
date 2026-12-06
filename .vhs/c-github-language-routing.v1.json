@@ -1,0 +1,94 @@
+{
+  "schema": "vhs.c-github-language-routing.v1",
+  "version": "1.0.0",
+  "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/C_GITHUB_LANGUAGE_BRIDGE_V1.md",
+  "implementation_anchor": {
+    "language": "c",
+    "required_for": "every task that adds or changes executable source code",
+    "minimum_evidence": "at least one changed, meaningful .c implementation file with regression coverage",
+    "standard": "preserve the target repository's declared C standard; never silently downgrade or upgrade it",
+    "quality_rule": "the C implementation must participate in the delivered behavior or its real native boundary; empty shims, unused duplicates and decorative code do not satisfy the rule",
+    "ownership_rule": "C is a shared implementation anchor, not a replacement for Reaper, Pytyliki or a domain repository's canonical language"
+  },
+  "language_selection": {
+    "primary_owner": "select exactly one primary workstream and its canonical language from the VHS Language Work Router and the target repository's AGENTS.md and language profile",
+    "additional_languages": "select only languages needed by changed source artifacts, required adapters, tests or build integration",
+    "github_inventory_endpoint_template": "https://api.github.com/repos/{owner}/{repository}/languages",
+    "github_inventory_semantics": "GitHub Linguist language names mapped to byte counts on the repository default branch",
+    "github_inventory_limits": [
+      "byte counts describe repository source-language composition, not task importance",
+      "the endpoint does not prove compiler, runtime, parser, ABI or adapter support",
+      "repository ownership and language profiles outrank byte-count ranking",
+      "custom ecosystem languages remain selectable by their canonical registry identifiers even when GitHub Linguist does not report them"
+    ],
+    "task_plan": {
+      "path_pattern": ".vhs/tasks/<task-id>.json",
+      "schema": "schemas/vhs.task-language-plan.v1.schema.json",
+      "required_per_code_pull_request": "exactly one changed task plan for the source-code changes in that pull request",
+      "required_fields": [
+        "schema",
+        "task_id",
+        "repository",
+        "task_kind",
+        "primary_workstream",
+        "primary_language",
+        "selected_languages",
+        "rationale"
+      ]
+    }
+  },
+  "source_language_map": {
+    ".c": "c",
+    ".h": "c or cpp according to selected_languages",
+    ".cc": "cpp",
+    ".cpp": "cpp",
+    ".cxx": "cpp",
+    ".hpp": "cpp",
+    ".py": "python",
+    ".pyi": "python",
+    ".js": "javascript",
+    ".mjs": "javascript",
+    ".cjs": "javascript",
+    ".jsx": "javascript",
+    ".ts": "typescript",
+    ".tsx": "typescript",
+    ".rpr": "reaper",
+    ".rs": "rust",
+    ".go": "go",
+    ".java": "java",
+    ".cs": "csharp",
+    ".swift": "swift",
+    ".kt": "kotlin",
+    ".lua": "lua",
+    ".rb": "ruby",
+    ".php": "php",
+    ".sh": "bash",
+    ".ps1": "powershell",
+    ".html": "html",
+    ".css": "css",
+    ".sql": "sql",
+    ".opl": "opl",
+    ".oplag": "oplag",
+    ".vnt": "ventu",
+    ".vas": "ventu-audio-script"
+  },
+  "non_code_exemptions": [
+    "documentation-only changes",
+    "schema-only changes",
+    "configuration-only changes",
+    "static-data-only changes"
+  ],
+  "enforcement": {
+    "validator": "tools/vhs_language_gate",
+    "validator_language": "C17",
+    "pull_request_workflow": ".github/workflows/c-github-language-gate.yml",
+    "checks": [
+      "task plan syntax and repository identity",
+      "primary language is explicitly selected",
+      "all recognized changed source extensions are represented in selected_languages",
+      "C is selected and a .c implementation file is changed for code tasks",
+      "non-code tasks do not contain changed executable source files",
+      "GitHub Languages API response is valid and reported alongside the selected stack"
+    ]
+  }
+}
