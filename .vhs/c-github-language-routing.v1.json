@@ -71,7 +71,14 @@
     ".oplag": "oplag",
     ".vnt": "ventu",
     ".vas": "ventu-audio-script",
-    ".hh": "cpp20"
+    ".hh": "cpp20",
+    ".s": "assembly",
+    ".S": "assembly",
+    ".asm": "assembly",
+    ".bat": "batch",
+    ".cmd": "batch",
+    ".psm1": "powershell",
+    ".psd1": "powershell"
   },
   "non_code_exemptions": [
     "documentation-only changes",
