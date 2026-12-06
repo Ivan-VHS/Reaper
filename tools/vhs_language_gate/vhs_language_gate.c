@@ -371,6 +371,21 @@ static const char *source_language_for_path(const char *path)
     return NULL;
 }
 
+static int is_test_source_path(const char *path)
+{
+    const char *base = strrchr(path, '/');
+    size_t length;
+    if (strncmp(path, "tests/", 6U) == 0 || strncmp(path, "test/", 5U) == 0 ||
+        strstr(path, "/tests/") != NULL || strstr(path, "/test/") != NULL ||
+        strstr(path, "/__tests__/") != NULL) return 1;
+    base = base == NULL ? path : base + 1;
+    if (strncmp(base, "test_", 5U) == 0) return 1;
+    length = strlen(base);
+    if ((length >= 7U && strcmp(base + length - 7U, "_test.c") == 0) ||
+        (length >= 8U && strcmp(base + length - 8U, "_tests.c") == 0)) return 1;
+    return 0;
+}
+
 static int safe_relative_path(const char *path)
 {
     const char *cursor;
@@ -515,7 +530,7 @@ int vhs_language_gate_validate(const char *plan_json,
         language = source_language_for_path(path);
         if (language == NULL) continue;
         ++source_count;
-        if (strcmp(language, "c") == 0) ++c_count;
+        if (strcmp(language, "c") == 0 && !is_test_source_path(path)) ++c_count;
         if (strcmp(language, "c-header") == 0) {
             if (!contains_language(&selected, "c") && !contains_language(&selected, "cpp20")) {
                 emit(errors, "VHS language gate: .h files require c or cpp in selected_languages.");
@@ -544,7 +559,7 @@ int vhs_language_gate_validate(const char *plan_json,
         for (index = 0U; index < selected.count; ++index) {
             (void)fprintf(output, "%s%s", index == 0U ? "" : ",", selected.values[index]);
         }
-        (void)fprintf(output, "\nChanged paths: %zu; recognized source files: %zu; C files: %zu\n",
+        (void)fprintf(output, "\nChanged paths: %zu; recognized source files: %zu; C implementation files: %zu\n",
                       line_count, source_count, c_count);
         emit(output, "VHS_LANGUAGE_GATE:PASS");
     }
