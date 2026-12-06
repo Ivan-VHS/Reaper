@@ -90,7 +90,7 @@ C is a mandatory implementation anchor, not a replacement for Reaper semantics, 
 8. If the selected artifact remains genuinely ambiguous after inspection, ask one focused question rather than modifying multiple repositories speculatively.
 9. Report the chosen language/repository, primary and supporting workstreams, changed files and exact checks actually run.
 
-## 6. Non-negotiable boundaries
+## 7. Non-negotiable boundaries
 
 - Reaper coordinates; it does not absorb all domain implementations.
 - Pytyliki owns generic native mechanisms; it does not silently absorb Ventu's audio-domain algorithms.
@@ -99,6 +99,6 @@ C is a mandatory implementation anchor, not a replacement for Reaper semantics, 
 - Ynifed remains a decision-context archive. Python is its documented host-I/O compatibility adapter; Reaper contracts are not evidence of a native Ynifed runtime.
 - DAK remains the OS/kernel/boot/device integration target when a task actually changes OS behavior; this routing contract does not move DAK ownership into the language repositories.
 
-## 7. Acceptance
+## 8. Acceptance
 
 A routing change is complete only when the central router and all five local workstream maps validate against their schemas, all five repository `AGENTS.md` files reference the same authority and local map, the four-language federation remains intact, and each selected implementation is verified with the owning repository's tests. This initial change installs the routing contract and repository instructions; it does not claim that missing compilers, adapters or hardware backends have been implemented.
