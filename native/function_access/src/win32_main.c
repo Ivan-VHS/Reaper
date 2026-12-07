@@ -294,7 +294,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous,
     ZeroMemory(&window_class, sizeof(window_class));
     window_class.lpfnWndProc = window_proc;
     window_class.hInstance = instance;
-    window_class.hCursor = LoadCursorW(NULL, IDC_ARROW);
+    window_class.hCursor = LoadCursorW(NULL, MAKEINTRESOURCEW(32512));
     window_class.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     window_class.lpszClassName = L"IVHFunctionAccessWindow";
     if (RegisterClassW(&window_class) == 0) return 2;
