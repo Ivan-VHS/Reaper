@@ -18,6 +18,29 @@ class SourceSpan:
     byte_end: int = 0
     source_id: str = "<memory>"
 
+    @classmethod
+    def cover(cls, *spans: SourceSpan | None) -> SourceSpan | None:
+        """Return the smallest source range covering all supplied ranges."""
+        present = [span for span in spans if span is not None]
+        if not present:
+            return None
+        source_ids = {span.source_id for span in present}
+        if len(source_ids) != 1:
+            raise ValueError("cannot combine source spans from different sources")
+        first = min(present, key=lambda span: (span.start, span.end))
+        last = max(present, key=lambda span: (span.end, span.start))
+        return cls(
+            start=first.start,
+            end=last.end,
+            line=first.line,
+            column=first.column,
+            end_line=last.end_line,
+            end_column=last.end_column,
+            byte_start=first.byte_start,
+            byte_end=last.byte_end,
+            source_id=first.source_id,
+        )
+
     def __post_init__(self) -> None:
         values = (
             self.start, self.end, self.line, self.column,

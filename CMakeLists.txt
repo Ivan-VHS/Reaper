@@ -122,6 +122,7 @@ reaper_add_source_module(reaper_data_objects
 )
 
 reaper_add_source_module(reaper_language_services_objects
+    src/ka_profile.c
     src/godra.c
     src/music_genre.c
     src/linguistic_system.c
@@ -275,6 +276,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-strict-types-v1-tests PRIVATE reaper_strict_types_v1)
  reaper_enable_native_test_assertions(reaper-strict-types-v1-tests)
  add_test(NAME native-strict-domain-types-v1 COMMAND reaper-strict-types-v1-tests)
+
+ add_executable(reaper-ka-profile-tests tests/test_ka_profile.c)
+ target_link_libraries(reaper-ka-profile-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-ka-profile-tests)
+ add_test(NAME native-ka-profile COMMAND reaper-ka-profile-tests)
 
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
@@ -576,4 +582,4 @@ install(TARGETS reaper_ffi_shared
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ka_profile.h DESTINATION include/reaper)

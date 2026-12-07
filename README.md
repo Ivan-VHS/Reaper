@@ -58,6 +58,10 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 
 ![Reaper toolchain preview](assets/reaper-toolchain-preview.svg)
 
+## Український профіль вихідного коду
+
+Профіль `ka` додає точні українські ключові слова до Reaper. Файли `.ka` автоматично отримують українські діагностики та використовують спільні парсер і runtime Reaper. Документація: [специфікація KA](docs/KA_UKRAINIAN_PROFILE_V1.md), [реєстр псевдонімів](language/ka_keyword_aliases.json), [виконуваний приклад](examples/ka/hello.ka).
+
 ## Architecture map
 
 | Concern | Canonical reference |

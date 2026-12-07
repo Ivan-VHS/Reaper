@@ -20,6 +20,7 @@ There is one Reaper language and one semantic contract.
 5. **`language/features.json`** records feature maturity. A registry row does not make a feature executable.
 6. **`language/token_catalog.json`** reserves symbolic lexemes only. A reserved lexeme is not an operator until grammar, semantics, diagnostics and tests exist.
 7. **`language/most_keyword_aliases.json`** is the exact МОСТ alias registry. It maps spellings to existing Reaper words; it does not define another language.
+8. **`language/ka_keyword_aliases.json`** is the exact KA Ukrainian alias registry. It selects the existing Reaper grammar and does not define independent semantics.
 8. The reference lexer, parser, runtime, tests and CI provide implementation evidence. A mismatch between this contract and an implementation is a conformance defect, not permission to create another interpretation.
 
 Architecture, hardware, IDE, marketing and roadmap documents are subordinate to this authority for language syntax and meaning. They may describe future work, but MUST label it as specified, partial or planned.
@@ -28,6 +29,7 @@ Architecture, hardware, IDE, marketing and roadmap documents are subordinate to 
 
 - The language name is **Reaper**.
 - The canonical source extension is **`.rpr`**.
+- The Ukrainian KA profile uses **`.ka`** and defaults diagnostic messages to Ukrainian; it maps exact aliases to the same canonical grammar and runtime.
 - Source text is UTF-8. Line and column information is retained for diagnostics.
 - Canonical keyword spellings are lowercase English words.
 - Identifiers preserve their source spelling. An alias is normalized only by an exact registered mapping.
@@ -125,9 +127,11 @@ A profile MUST be selected explicitly through a registered profile, file extensi
 |---|---|---|
 | Reaper canonical | Current | The `.rpr` language and canonical English keyword set |
 | МОСТ Russian | Partial | Exact Russian aliases normalized to canonical Reaper tokens |
-| Ukrainian aliases, Classic aliases, alternate flow grammars | Not promoted in the current mainline contract | Require a versioned profile, explicit selection and full conformance evidence before becoming supported profiles |
+| KA Ukrainian | Partial | Versioned `.ka` profile; exact Ukrainian aliases and Ukrainian default diagnostics normalize to canonical Reaper tokens; reference-runtime conformance is tested |
+| Classic aliases, alternate flow grammars | Not promoted in the current mainline contract | Require a versioned profile, explicit selection and full conformance evidence before becoming supported profiles |
 
 МОСТ currently records 54 exact aliases: 21 have reference-runtime support and 33 are lexically reserved. Reserved aliases do not imply parser, type-checker, IR, VM or native-backend support. No stemming, inflection guessing, transliteration or synonym inference is permitted.
+KA currently enables 22 exact Ukrainian aliases for the implemented reference grammar. They are selected by the `.ka` extension, default diagnostics to Ukrainian, and normalize into the same canonical syntax and semantics. The profile does not claim native C parser parity; its C17 helper only exposes exact keyword normalization.
 
 A foreign language frontend such as QCS, or a polyglot adapter for another language, is a separate frontend/tool integration. It is not automatically a Reaper dialect. Embedded languages require explicit delimiters, a pinned adapter and a canonical interchange boundary.
 

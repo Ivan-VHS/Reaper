@@ -7,7 +7,7 @@ from typing import Any
 
 from .errors import ParseError
 from .lexer import Token, tokenize
-from .source import SourceSpan
+from .source import SourceSpan, Span
 from .source_profile import localize_parse_message, span_for_token
 
 
@@ -19,12 +19,22 @@ class Node:
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
     end_token: Token | None = field(default=None, repr=False, compare=False)
+    start_token: Token | None = field(default=None, repr=False, compare=False)
+    span: SourceSpan | None = field(default=None, repr=False, compare=False)
 
-    @property
-    def span(self) -> SourceSpan | None:
-        """Return the originating token span when the lexer supplies one."""
-        return getattr(self.token, "span", None)
-
+    def __post_init__(self) -> None:
+        if self.span is not None:
+            return
+        spans: list[SourceSpan | None] = [
+            getattr(self.start_token or self.token, "span", None)
+        ]
+        if self.children:
+            spans.extend(
+                child.span for child in self.children
+                if isinstance(child, Node)
+            )
+        spans.append(getattr(self.end_token, "span", None))
+        self.span = Span.cover(*spans)
 
 _PRECEDENCE = {
     "::": 1, "->": 1,
@@ -37,6 +47,10 @@ _PRECEDENCE = {
     "**": 8,
 }
 
+# Bound recursive parsing before it can exhaust the host-language call stack.
+MAX_EXPRESSION_DEPTH = 128
+MAX_BLOCK_DEPTH = 128
+
 
 class Parser:
     def __init__(
@@ -45,7 +59,7 @@ class Parser:
         filename: str = "<memory>",
         *,
         flow_arrows: bool = False,
-        source_buffer: SourceBuffer | None = None,
+        source_buffer: Any | None = None,
     ) -> None:
         self.tokens = tokens
         self.filename = filename
@@ -54,6 +68,7 @@ class Parser:
         self.current = 0
         self._expression_depth = 0
         self._block_depth = 0
+        self.loop_depth = 0
 
     def parse(self) -> Node:
         statements = self._parse_statements("EOF")
@@ -412,9 +427,13 @@ class Parser:
         finally:
             self._block_depth -= 1
 
-    def _block_inner(self) -> Node:
-        self._consume("{", "expected '{' to start a block")
-        statements: list[Node] = []
+    def _attempt(self, token: Token) -> Node:
+        body = self._block()
+        boundary = self.current
+        recover_name: str | None = None
+        recover: Node | None = None
+        final_block: Node | None = None
+
         self._skip_newlines()
         if self._match("RECOVER"):
             recover_name = self._consume(
@@ -447,18 +466,13 @@ class Parser:
             children=children,
         )
 
-    def _block(self) -> Node:
+    def _block_inner(self) -> Node:
         opening = self._consume("{", "expected '{' to start a block")
         statements = self._parse_statements("}")
         closing = self._consume("}", "expected '}' after block")
-        # Preserve the historical node.token = closing-brace convention while
-        # retaining the opening brace for complete source-span construction.
         return Node(
-            "block",
-            closing,
-            children=statements,
-            end_token=closing,
-            start_token=opening,
+            "block", closing, children=statements,
+            end_token=closing, start_token=opening,
         )
 
     def _expression(self, minimum: int = 1) -> Node:

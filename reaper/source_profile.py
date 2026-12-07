@@ -215,7 +215,12 @@ def _parse_directive(
     )
 
 
-def prepare_source(source: str, filename: str = "<memory>") -> PreparedSource:
+def prepare_source(
+    source: str,
+    filename: str = "<memory>",
+    *,
+    default_locale: str = "en",
+) -> PreparedSource:
     """Mask source directives without changing offsets or line endings.
 
     Supported forms:
@@ -224,15 +229,21 @@ def prepare_source(source: str, filename: str = "<memory>") -> PreparedSource:
       @mode flow / @mode=flow
       @locale ru / @locale=ru
 
-    The default remains classic/en for backward compatibility.
+    The default syntax mode remains classic. The locale is selected by the
+    resolved file profile and can be overridden by an explicit source directive.
     """
+    if not isinstance(default_locale, str):
+        raise TypeError("default_locale must be text")
+    default_locale = default_locale.strip().lower()
+    if default_locale not in SUPPORTED_LOCALES:
+        raise ValueError(f"unsupported default locale: {default_locale!r}")
     if not source:
-        return PreparedSource("", (), "classic", "en")
+        return PreparedSource("", (), "classic", default_locale)
 
     output: list[str] = []
     segments: list[SourceSegment] = []
     cursor = 0
-    mode, locale = "classic", "en"
+    mode, locale = "classic", default_locale
 
     for raw_line in source.splitlines(keepends=True):
         body = raw_line.rstrip("\r\n")
@@ -400,6 +411,22 @@ def localize_parse_message(locale: str, message: str) -> str:
     known = _PARSE_MESSAGES[language].get(message)
     if known:
         return known
+    if message.startswith("expression nesting limit (") and message.endswith(") exceeded"):
+        limit = message[len("expression nesting limit ("):-len(") exceeded")]
+        if limit.isdecimal():
+            return (
+                f"перевищено межу вкладеності виразів ({limit})"
+                if language == "uk"
+                else f"превышен предел вложенности выражений ({limit})"
+            )
+    if message.startswith("block nesting limit (") and message.endswith(") exceeded"):
+        limit = message[len("block nesting limit ("):-len(") exceeded")]
+        if limit.isdecimal():
+            return (
+                f"перевищено межу вкладеності блоків ({limit})"
+                if language == "uk"
+                else f"превышен предел вложенности блоков ({limit})"
+            )
     if message.startswith("expected "):
         prefix = "ожидалось: " if language == "ru" else "очікувалося: "
         return prefix + message[len("expected "):]

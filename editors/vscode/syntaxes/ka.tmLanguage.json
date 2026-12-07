@@ -1,0 +1,91 @@
+{
+  "scopeName": "source.ka",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#directives"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.ka",
+          "match": "#[^\\n]*"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.ka",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.ka",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.ka",
+          "match": "\\b[0-9]+(?:\\.[0-9]+)?\\b"
+        }
+      ]
+    },
+    "directives": {
+      "patterns": [
+        {
+          "name": "keyword.control.directive.ka",
+          "match": "^\\s*@(?:use|locale|mode)\\b.*$"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.ka",
+          "match": "(?<![\\p{L}\\p{N}_])(?:нехай|змінна|змінити|функція|повернути|вивести|якщо|інакше|кожен|у|в|цикл|поки|істина|хиба|нічого|і|або|не|імпорт|експорт|як|make|vary|change|craft|yield|emit|when|otherwise|each|in|loop|while|true|false|nothing|and|or|not|import|export|as)(?![\\p{L}\\p{N}_])"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.ka",
+          "match": "\\b(Int|Float|Bool|Text|List|Map|Option|Result)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.ka",
+          "match": "(::|:=|==|!=|<=|>=|\\+\\+|->|&&|\\|\\||[+*/%=<>!-])"
+        }
+      ]
+    }
+  }
+}

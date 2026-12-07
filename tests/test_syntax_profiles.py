@@ -1,17 +1,22 @@
 """Conformance tests for Reaper's versioned multi-syntax front end."""
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from reaper.ide_support import highlight_spans
+from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans
 from reaper.ir import lower
 from reaper.language_service import LanguageService
 from reaper.native_compiler import compile_source
 from reaper.parser import parse
+from reaper.lexer import tokenize
+from reaper.errors import ParseError
+from reaper.typecheck import check_source
 from reaper.runtime import Interpreter
 from reaper.syntax_profiles import (
+    MOST_UK_KEYWORD_ALIASES,
     SyntaxProfile,
     SyntaxProfileError,
     available_syntax_profiles,
@@ -27,11 +32,15 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertIn("reaper-flow", profiles)
         self.assertIn("most-ru", profiles)
         self.assertIn("most-uk", profiles)
+        self.assertIn("ka", profiles)
         self.assertIn("classic", profiles)
         self.assertEqual(resolve_syntax_profile(filename="main.most").profile_id, "most-ru")
         self.assertEqual(resolve_syntax_profile(filename="main.rclass").profile_id, "classic")
         self.assertEqual(resolve_syntax_profile(filename="main.rflow").profile_id, "reaper-flow")
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").profile_id, "most-uk")
+        self.assertEqual(resolve_syntax_profile(filename="main.most-uk").default_locale, "uk")
+        self.assertEqual(resolve_syntax_profile(filename="main.ka").profile_id, "ka")
+        self.assertEqual(resolve_syntax_profile(filename="main.ka").default_locale, "uk")
 
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
@@ -44,6 +53,7 @@ class SyntaxProfileTests(unittest.TestCase):
             ("main.rpr", "make total := 40 + 2"),
             ("main.most", "пусть total := 40 + 2"),
             ("main.rclass", "let total := 40 + 2"),
+            ("main.ka", "нехай total := 40 + 2"),
         )
         shapes = []
         for filename, source in sources:
@@ -51,6 +61,7 @@ class SyntaxProfileTests(unittest.TestCase):
             shapes.append(tuple((item.op, item.argument) for item in module.code))
         self.assertEqual(shapes[0], shapes[1])
         self.assertEqual(shapes[0], shapes[2])
+        self.assertEqual(shapes[0], shapes[3])
 
     def test_native_aot_parser_accepts_explicit_syntax_override(self) -> None:
         generated = compile_source(
@@ -98,6 +109,65 @@ class SyntaxProfileTests(unittest.TestCase):
         spans = highlight_spans("нехай value := 1", "file:///project/main.most-uk")
         self.assertEqual(spans[0].kind, "keyword")
 
+    def test_ka_alias_registry_matches_the_reference_frontend(self) -> None:
+        registry_path = Path(__file__).resolve().parents[1] / "language" / "ka_keyword_aliases.json"
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+        self.assertEqual(registry["profile_id"], "ka")
+        self.assertEqual(registry["default_locale"], "uk")
+        self.assertEqual(registry["aliases"], MOST_UK_KEYWORD_ALIASES)
+        self.assertEqual(len(registry["aliases"]), 22)
+    def test_ka_vscode_language_registration_matches_profile(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        package = json.loads((root / "editors" / "vscode" / "package.json").read_text(encoding="utf-8"))
+        ka = next(item for item in package["contributes"]["languages"] if item["id"] == "ka")
+        self.assertIn(".ka", ka["extensions"])
+        grammar = next(item for item in package["contributes"]["grammars"] if item["language"] == "ka")
+        self.assertEqual(grammar["scopeName"], "source.ka")
+        grammar_path = root / "editors" / "vscode" / grammar["path"].removeprefix("./")
+        syntax = json.loads(grammar_path.read_text(encoding="utf-8"))
+        keyword_pattern = syntax["repository"]["keywords"]["patterns"][0]["match"]
+        for word in ("нехай", "функція", "повернути", "вивести", "і", "у"):
+            self.assertIn(word, keyword_pattern)
+    def test_ka_example_executes_with_ukrainian_defaults(self) -> None:
+        example = Path(__file__).resolve().parents[1] / "examples" / "ka" / "hello.ka"
+        source = example.read_text(encoding="utf-8")
+        tokens = tokenize(source, str(example))
+        ukrainian_words = {"функція", "повернути", "нехай", "вивести"}
+        selected = [token for token in tokens if token.value in ukrainian_words]
+        self.assertEqual({token.locale for token in selected}, {"uk"})
+        self.assertEqual({token.kind for token in selected}, {"CRAFT", "YIELD", "MAKE", "EMIT"})
+
+        output: list[str] = []
+        Interpreter(output=output.append).run(source, str(example))
+        self.assertEqual(output, ["42"])
+
+    def test_ka_diagnostics_are_ukrainian_without_a_locale_directive(self) -> None:
+        checked = check_source('вивести "text" ++ 2', "broken.ka")
+        self.assertFalse(checked.ok)
+        self.assertEqual(checked.diagnostics[0].locale, "uk")
+        self.assertIn("потребує операнди Text", checked.diagnostics[0].message)
+
+        with self.assertRaises(ParseError) as caught:
+            parse("вивести )", "broken.ka")
+        self.assertEqual(caught.exception.locale, "uk")
+        self.assertIn("очікувався вираз", str(caught.exception))
+
+    def test_ka_editor_completion_and_highlighting_use_ukrainian_words(self) -> None:
+        service = LanguageService()
+        self.addCleanup(service.shutdown)
+        uri = "file:///project/main.ka"
+        source = "нехай результат := 42\nвивести результат"
+        service.open(uri, source)
+        labels = {item["label"] for item in service.completion(uri, "ви")}
+        self.assertIn("вивести", labels)
+        spans = highlight_spans(source, uri)
+        self.assertEqual(
+            [source[span.start:span.end] for span in spans if span.kind == "keyword"],
+            ["нехай", "вивести"],
+        )
+        self.assertIn(".ka", SOURCE_EXTENSIONS)
+        ordinary_spans = highlight_spans("і у нехай", "file:///project/main.rpr")
+        self.assertEqual([source for source in ordinary_spans], [])
     def test_duplicate_extensions_are_rejected(self) -> None:
         with self.assertRaises(SyntaxProfileError):
             register_syntax_profile(SyntaxProfile(

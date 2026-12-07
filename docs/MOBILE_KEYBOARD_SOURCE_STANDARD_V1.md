@@ -12,12 +12,12 @@ The standard governs authored language syntax and configuration DSLs. It does no
 
 ## 2. Canonical source alphabet
 
-- Keywords are lower-case English ASCII words.
-- Identifiers match `[A-Za-z_][A-Za-z0-9_]*`; lower-case `snake_case` is preferred for new identifiers.
+- Canonical keywords are lower-case English ASCII words.
+- Identifiers match `[A-Za-z_][A-Za-z0-9_]*` in the canonical profile; lower-case `snake_case` is preferred for new identifiers.
 - Numbers use ASCII digits and a dot for decimal fractions.
 - Whitespace is ordinary space, tab or newline.
-- UTF-8 is permitted inside quoted strings, comments, documentation and localized UI labels only.
-- Non-ASCII characters in syntax positions are rejected with a source-position diagnostic.
+- UTF-8 is permitted inside quoted strings, comments, documentation and localized UI labels.
+- Non-ASCII source keywords are permitted only in an explicitly selected, versioned language profile with exact aliases, a dedicated extension or explicit profile selection, and conformance tests. Such aliases never become global keywords.
 
 ## 3. Preferred input tiers
 
@@ -53,7 +53,7 @@ New first-party syntax must not require:
 - Greek letters, mathematical Unicode operators, typographic arrows, superscripts, subscripts or combining marks.
 - Decorative framing sequences such as `[@ ... @]`, `P)-`, `^^^`, `//*`, or punctuation-only record prefixes.
 - Emoji, zero-width characters, non-breaking spaces or homoglyphs.
-- Unicode aliases that normalize invisibly to an ASCII operator.
+- Unicode punctuation or glyph aliases that silently normalize to an ASCII operator. Exact word aliases are allowed only under the explicit profile rule in §2.
 - Long punctuation sequences whose meaning cannot be inferred from their surrounding words.
 
 ## 6. Presentation is not source
@@ -75,11 +75,12 @@ Comments and strings preserve UTF-8 content. Identifiers and syntax tokens do no
 A first-party language profile is compliant only when it has tests for:
 
 1. A representative program written using the canonical mobile-friendly source spelling.
-2. Rejection of non-ASCII syntax tokens and identifiers.
-3. Acceptance of UTF-8 text inside comments and quoted strings, where the language supports them.
-4. Rejection of legacy decorative syntax in the canonical mode.
-5. Stable source positions and clear migration diagnostics.
-6. Examples and editor snippets that match the parser's actual accepted grammar.
+2. Rejection of non-ASCII syntax tokens and identifiers in the canonical profile.
+3. Acceptance of only registered exact localized aliases in the explicitly selected alias profile, including negative tests for unknown spellings.
+4. Acceptance of UTF-8 text inside comments and quoted strings, where the language supports them.
+5. Rejection of legacy decorative syntax in the canonical mode.
+6. Stable source positions and clear migration diagnostics.
+7. Examples and editor snippets that match the parser's actual accepted grammar.
 
 ## 9. Ownership
 
