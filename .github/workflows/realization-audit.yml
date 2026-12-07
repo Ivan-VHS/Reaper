@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release_gate:
+        description: Run the strict release-readiness gate before publishing
+        required: false
+        type: boolean
+        default: false
   release:
     types: [published]
 
@@ -35,6 +41,6 @@ jobs:
           path: ${{ runner.temp }}/realization-queue.tsv
           if-no-files-found: error
           retention-days: 30
-      - name: Block release while active features are unverified
-        if: github.event_name == 'release'
+      - name: Check strict release readiness
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_gate)
         run: "$RUNNER_TEMP/realization-gate" --release .realization/features.v1.tsv
