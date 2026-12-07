@@ -83,3 +83,7 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing syntax, semantics, IR, runtime or backends. Report vulnerabilities through [SECURITY.md](SECURITY.md). Reaper is distributed under the [Apache-2.0 License](LICENSE).
 
 **Explicit semantics. Inspectable execution. Versioned contracts. No claim beyond evidence.**
+
+## Ecosystem mesh
+
+This repository participates in the reciprocal [Ivan-VHS eight-repository mesh](docs/IVAN_VHS_EIGHT_REPOSITORY_MESH_V1.md). The local peer profile defines its exports, imports and boundaries; runtime integration is claimed only after pair-level verification.
