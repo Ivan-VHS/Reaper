@@ -39,3 +39,18 @@ jobs:
             build-native/ctest-results.xml
             build-native/reaper-c
             build-native/libreaper*
+
+  realization-kernel:
+    name: Verified realization kernel v1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure C17 realization target
+        run: cmake -S . -B build-realization -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build only the realization kernel and its native regression test
+        run: cmake --build build-realization --target reaper-realization-tests --parallel 2
+      - name: Run realization lifecycle, verification and rollback tests
+        run: ctest --test-dir build-realization -R native-realization-kernel-v1 --output-on-failure
