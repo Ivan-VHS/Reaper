@@ -89,7 +89,7 @@ static void refresh_results(void)
     char query[1024];
     const fa_item *matches[256];
     const size_t visible = sizeof(matches) / sizeof(matches[0]);
-    const size_t found;
+    size_t found;
     size_t index;
 
     if (g_search == NULL || g_results == NULL) return;
