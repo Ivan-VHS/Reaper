@@ -76,7 +76,7 @@ static void refresh_results(void)
     wchar_t wide_query[256];
     char query[1024];
     const fa_item *matches[256];
-    const size_t found;
+    size_t found;
     const size_t visible = (size_t)(sizeof(matches) / sizeof(matches[0]));
     size_t index;
 
@@ -174,7 +174,6 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message,
         SendMessageW(g_search, WM_SETFONT, (WPARAM)font, TRUE);
         SendMessageW(g_results, WM_SETFONT, (WPARAM)font, TRUE);
         SendMessageW(g_details, WM_SETFONT, (WPARAM)font, TRUE);
-        SetWindowTextW(g_search, L"Search by function id, name or area...");
         refresh_results();
         return 0;
     }
