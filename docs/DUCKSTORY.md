@@ -21,15 +21,15 @@ DAKStory обнаруживает технологические стеки и �
 
 ## Границы автоматизации
 
-DAKStory не запускает команды проекта, не устанавливает и не обновляет зависимости, не обращается к сети, не читает содержимое потенциальных секретов и не изменяет прикладные исходники. Команда safe-fix создаёт корневой .editorconfig только при его отсутствии; существующая конфигурация не перезаписывается. Отчёты хранятся в .duckstory/reports и исключаются из Git.
+DAKStory не запускает команды проекта, не устанавливает и не обновляет зависимости, не обращается к сети, не читает содержимое потенциальных секретов и не изменяет прикладные исходники. Команда safe-fix создаёт корневой .editorconfig только при его отсутствии; существующая конфигурация не перезаписывается. Отчёты хранятся в .dakstory/reports и исключаются из Git.
 
 ## Использование
 
 ```bash
-python scripts/duckstory.py self-test
-python scripts/duckstory.py audit
-python scripts/duckstory.py audit --json .duckstory/reports/latest.json --markdown .duckstory/reports/latest.md
-python scripts/duckstory.py safe-fix
+python scripts/dakstory.py self-test
+python scripts/dakstory.py audit
+python scripts/dakstory.py audit --json .dakstory/reports/latest.json --markdown .dakstory/reports/latest.md
+python scripts/dakstory.py safe-fix
 ```
 
 CI запускает self-test и статический аудит при push в main, pull request, вручную и по недельному расписанию. Отчёт попадает в GitHub Actions job summary. Синтаксические ошибки Python/JSON делают проверку неуспешной; рекомендации и ручные проверки видны, но сами по себе сборку не блокируют.
