@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble Reaper DABI64 GNU assembly and mark the ELF object as DuckOS."""
+"""Assemble Reaper DABI64 GNU assembly and mark the ELF object as DAK."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 
-ELF_OSABI_DUCKOS = 0xD5
+ELF_OSABI_DAK = 0xD5
 ELF_MACHINE_X86_64 = 62
 
 
@@ -26,7 +26,7 @@ def read_elf_sections(data: bytearray) -> tuple[int, list[str]]:
     if len(data) < 64 or data[:4] != b"\x7fELF":
         raise ValueError("assembler output is not an ELF file")
     if data[4] != 2 or data[5] != 1:
-        raise ValueError("DuckOS DABI64 requires ELF64 little-endian objects")
+        raise ValueError("DAK DABI64 requires ELF64 little-endian objects")
 
     object_type = struct.unpack_from("<H", data, 16)[0]
     if object_type != 1:
@@ -82,21 +82,21 @@ def main() -> int:
 
     data = bytearray(args.object.read_bytes())
     _, sections = read_elf_sections(data)
-    if ".note.duckos.abi" not in sections:
-        raise ValueError("object is missing the .note.duckos.abi contract note")
+    if ".note.dak.abi" not in sections:
+        raise ValueError("object is missing the .note.dak.abi contract note")
 
-    data[7] = ELF_OSABI_DUCKOS
+    data[7] = ELF_OSABI_DAK
     args.object.write_bytes(data)
 
     verified = bytearray(args.object.read_bytes())
     machine, verified_sections = read_elf_sections(verified)
-    if verified[7] != ELF_OSABI_DUCKOS:
-        raise ValueError("failed to mark ELF EI_OSABI as DuckOS")
-    if ".note.duckos.abi" not in verified_sections:
-        raise ValueError("DuckOS ABI note disappeared after object finalization")
+    if verified[7] != ELF_OSABI_DAK:
+        raise ValueError("failed to mark ELF EI_OSABI as DAK")
+    if ".note.dak.abi" not in verified_sections:
+        raise ValueError("DAK ABI note disappeared after object finalization")
 
     print(
-        f"DuckOS object: {args.object} "
+        f"DAK object: {args.object} "
         f"(ELF64, machine={machine}, EI_OSABI=0x{verified[7]:02x}, DABI64 note)"
     )
     return 0
