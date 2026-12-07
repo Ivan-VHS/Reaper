@@ -1,0 +1,33 @@
+name: Reaper Mobile Backend
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "mobile/backend/**"
+      - ".github/workflows/mobile-backend.yml"
+  pull_request:
+    paths:
+      - "mobile/backend/**"
+      - ".github/workflows/mobile-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-backend-contract:
+    name: Local-only backend security and contract tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile backend modules
+        run: python -m compileall -q mobile/backend
+      - name: Run bounded request, path and loopback tests
+        env:
+          PYTHONPATH: mobile/backend
+        run: python -m unittest discover -s mobile/backend -p "test_*.py" -v
