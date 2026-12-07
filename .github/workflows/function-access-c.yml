@@ -4,24 +4,10 @@ on:
   push:
     paths:
       - "native/function_access/**"
-      - "src/lexer.c"
-      - "src/parser.c"
-      - "src/ast_json.c"
-      - "src/command_palette.c"
-      - "include/reaper/**"
-      - "modules/division/**"
-      - "CMakeLists.txt"
       - ".github/workflows/function-access-c.yml"
   pull_request:
     paths:
       - "native/function_access/**"
-      - "src/lexer.c"
-      - "src/parser.c"
-      - "src/ast_json.c"
-      - "src/command_palette.c"
-      - "include/reaper/**"
-      - "modules/division/**"
-      - "CMakeLists.txt"
       - ".github/workflows/function-access-c.yml"
   workflow_dispatch:
 
@@ -30,17 +16,19 @@ permissions:
 
 jobs:
   c11:
-    name: C17 core with C11 access registry, CLI and tests
+    name: C11 registry, CLI and tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Configure native root graph
-        run: cmake -S . -B build/function-access -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=OFF
-      - name: Build C access entry points and required native core
-        run: cmake --build build/function-access --target function_access function_access_tests --parallel 2
-      - name: Test C function access registry
-        run: ctest --test-dir build/function-access -R "^function_access_registry$" --output-on-failure
+      - name: Configure
+        run: cmake -S native/function_access -B build/function-access -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/function-access --parallel 2
+      - name: Test
+        run: ctest --test-dir build/function-access --output-on-failure
+      - name: Smoke-test the registry
+        run: build/function-access/function_access check
 
   windows-gui:
     name: Win32 native function browser
@@ -48,9 +36,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Configure MSVC root graph
-        run: cmake -S . -B build/function-access -A x64 -DREAPER_BUILD_TESTS=OFF
-      - name: Build C access CLI, tests and Win32 GUI
-        run: cmake --build build/function-access --config Release --target function_access function_access_tests function_access_gui --parallel 2
+      - name: Configure MSVC build
+        run: cmake -S native/function_access -B build/function-access -A x64
+      - name: Build C CLI and Win32 GUI
+        run: cmake --build build/function-access --config Release --parallel 2
       - name: Run C registry tests
-        run: ctest --test-dir build/function-access -C Release -R "^function_access_registry$" --output-on-failure
+        run: ctest --test-dir build/function-access -C Release --output-on-failure
