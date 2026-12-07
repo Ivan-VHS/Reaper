@@ -50,3 +50,9 @@ The module is part of the Reaper C17 static core and the native CTest suite:
 `ctest --test-dir build --output-on-failure`
 
 The regression suite covers declared-only entries, missing callbacks, successful execution, local and global verification, deterministic sealed state, execution failure, post-verification failure, malformed evidence, snapshot bounds, rollback failure and immutable sealing.
+
+## Reaper evolution-policy integration
+
+`reaper_realization_evolution_gate_verify` is the supplied global-verifier adapter for the existing `reaper_evolution_evaluate` policy. It rejects empty or malformed evidence digests, unverified ledger entries, and any evidence set that has not met the configured policy. When no custom policy is supplied, initialization uses Reaper's conservative defaults: at least one positive test, one negative test, 1,000 fuzz cases and 100 differential cases. The existing policy also requires specification, implementation, compatibility, security review, rollback, and maintainer approval; performance claims require passing before/after evidence.
+
+The regression test proves that otherwise verified work remains unreleased until maintainer approval is present, and only then reaches `released`. This is release gating, not automatic source-code synthesis or automatic merging.
