@@ -2,13 +2,13 @@
 
 # Reaper syntax support for Visual Studio Code
 
-This folder contains syntax-only VS Code language support for `.rpr`, `.most` and `.gen` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax grammars.
+Ця тека містить синтаксичну підтримку VS Code для `.ka`, `.rpr`, `.most` і `.gen` файлів: language registration, bracket matching, comments, strings, indentation and TextMate syntax grammars.
 
-GENREFLOW uses its own `genreflow` language ID, `.gen` extension and genre-aware TextMate grammar. The existing Reaper/MOST registration continues to own `.rpr`.
+KA (Код українською) має окремий ідентифікатор мови `ka`, розширення `.ka`, українські ключові слова та граматику TextMate. Профіль використовує спільну граматику й семантику Reaper.\n\nGENREFLOW uses its own `genreflow` language ID, `.gen` extension and genre-aware TextMate grammar. The existing Reaper/MOST registration continues to own `.rpr`.
 
 [Reaper README](../../README.md) · [Studio and IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md) · [GENREFLOW domain](../../domains/genreflow/README.md)
 
-## GENREFLOW source support
+## Підтримка KA\n\nФайли `.ka` підсвічуються як український профіль Reaper. Підтримуються коментарі, рядки, числа, типи, оператори та українські ключові слова. Розширення забезпечує підсвічування, а не окремий компілятор чи автоматичне виконання.\n\nДокументація: [KA — Код українською](../../docs/KA_UKRAINIAN_CODING_PROFILE_V1.md).\n\n## GENREFLOW source support
 
 The GENREFLOW contribution highlights genre declarations, composition sections, timing and acoustic units, musical roles, mode names, seeds and flow operators. It is editor presentation only. The C17 bootstrap compiler and Reaper domain contract live under `domains/genreflow/`; this grammar does not claim semantic completion, live diagnostics or MIDI generation inside VS Code.
 
