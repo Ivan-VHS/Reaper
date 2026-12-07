@@ -1,0 +1,17 @@
+# Document Forge contract checks (source fixtures; runtime execution pending)
+
+import "domain.rpr" as forge
+
+make missing_evidence := forge["document_application_create"](
+    "DOC-001", "Ivan-VHS/Reaper", "docs/example.md", "example.app",
+    ["example.calculate"], "verified", []
+)
+emit "verified-without-evidence rejected: " ++ text(missing_evidence[0] == "ERR")
+
+make valid_mapping := forge["document_application_create"](
+    "DOC-001", "Ivan-VHS/Reaper", "docs/example.md", "example.app",
+    ["example.calculate"], "mapped", []
+)
+emit "mapping accepted: " ++ text(valid_mapping[0] == "OK")
+emit "mapping contract valid: " ++ text(forge["document_application_valid"](valid_mapping[1]))
+emit "unknown function rejected: " ++ text(forge["document_function_find"](valid_mapping[1], "example.missing")[0] == "ERR")
