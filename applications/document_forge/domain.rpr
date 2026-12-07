@@ -1,0 +1,77 @@
+# Document Forge — deterministic document-to-application contracts.
+# This module stores verified mappings only; prose is never treated as executable code.
+
+export craft document_application_create(document_id, repository, source_path, app_id, function_ids, maturity, evidence_ids) {
+    when size(document_id) < 1 or size(document_id) > 128 {
+        yield ["ERR", "document-id-invalid"]
+    }
+    when size(repository) < 1 or size(source_path) < 1 or size(app_id) < 1 {
+        yield ["ERR", "document-source-or-application-identity-missing"]
+    }
+    when size(function_ids) < 1 or size(function_ids) > 128 {
+        yield ["ERR", "application-function-list-out-of-bounds"]
+    }
+    when maturity != "mapped" and maturity != "implemented" and maturity != "verified" and maturity != "blocked" {
+        yield ["ERR", "application-maturity-invalid"]
+    }
+    when maturity == "verified" and size(evidence_ids) < 1 {
+        yield ["ERR", "verified-application-requires-evidence"]
+    }
+    each function_id in function_ids {
+        when size(function_id) < 1 or size(function_id) > 128 {
+            yield ["ERR", "function-id-invalid"]
+        }
+    }
+    yield ["OK", ["document-application", document_id, repository, source_path, app_id, function_ids, maturity, evidence_ids]]
+}
+
+export craft document_application_valid(application) {
+    when size(application) != 8 or application[0] != "document-application" {
+        yield false
+    }
+    when size(application[1]) < 1 or size(application[2]) < 1 or size(application[3]) < 1 or size(application[4]) < 1 {
+        yield false
+    }
+    when size(application[5]) < 1 or size(application[5]) > 128 {
+        yield false
+    }
+    when application[6] != "mapped" and application[6] != "implemented" and application[6] != "verified" and application[6] != "blocked" {
+        yield false
+    }
+    when application[6] == "verified" and size(application[7]) < 1 {
+        yield false
+    }
+    yield true
+}
+
+export craft document_application_transition(application, next_maturity, evidence_ids) {
+    when not document_application_valid(application) {
+        yield ["ERR", "document-application-contract-invalid"]
+    }
+    when next_maturity != "mapped" and next_maturity != "implemented" and next_maturity != "verified" and next_maturity != "blocked" {
+        yield ["ERR", "document-application-maturity-invalid"]
+    }
+    when application[6] == "verified" and next_maturity != "verified" {
+        yield ["ERR", "verified-state-requires-explicit-versioned-revision"]
+    }
+    when next_maturity == "verified" and size(evidence_ids) < 1 {
+        yield ["ERR", "verification-evidence-required"]
+    }
+    yield ["OK", ["document-application", application[1], application[2], application[3], application[4], application[5], next_maturity, evidence_ids]]
+}
+
+export craft document_function_find(application, function_id) {
+    when not document_application_valid(application) {
+        yield ["ERR", "document-application-contract-invalid"]
+    }
+    vary found := false
+    each candidate in application[5] {
+        when candidate == function_id {
+            change found := true
+        }
+    }
+    when not found {
+        yield ["ERR", "function-not-declared-by-document-application", function_id]
+    }
+    yield ["OK", [application[4], function_id, application[6]]]
+}
