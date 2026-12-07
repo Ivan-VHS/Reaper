@@ -1,5 +1,5 @@
-#include "reaper/codegen_duckos_lir.h"
-#include "reaper/duckos_abi.h"
+#include "reaper/codegen_dak_lir.h"
+#include "reaper/dak_abi.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -298,14 +298,14 @@ static int validate_module(
                     break;
 
                 case REAPER_LIR_EMIT:
-                    return codegen_fail(error, instruction_id, "emit requires the DuckOS I/O runtime, which is not linked yet");
+                    return codegen_fail(error, instruction_id, "emit requires the DAK I/O runtime, which is not linked yet");
 
                 case REAPER_LIR_LIST:
                 case REAPER_LIR_INDEX:
                 case REAPER_LIR_ITER_INIT:
                 case REAPER_LIR_ITER_NEXT:
                 case REAPER_LIR_ITER_CURRENT:
-                    return codegen_fail(error, instruction_id, "collections and each require the DuckOS collection runtime, which is not linked yet");
+                    return codegen_fail(error, instruction_id, "collections and each require the DAK collection runtime, which is not linked yet");
 
                 default:
                     return codegen_fail(error, instruction_id, "unknown LIR opcode for DABI64 code generation");
@@ -700,7 +700,7 @@ static int emit_instruction(
         return codegen_fail(
             error,
             instruction_id,
-            "LIR operation requires a DuckOS runtime lowering not yet available"
+            "LIR operation requires a DAK runtime lowering not yet available"
         );
     }
 }
@@ -858,7 +858,7 @@ static int emit_function(
     return 1;
 }
 
-int reaper_codegen_duckos_dabi64_lir(
+int reaper_codegen_dak_dabi64_lir(
     const ReaperLirModule *module,
     FILE *output,
     ReaperCodegenError *error
@@ -886,7 +886,7 @@ int reaper_codegen_duckos_dabi64_lir(
     }
 
     if (fprintf(output,
-        "# Reaper target: DuckOS DABI64 v1, scalar MIR/LIR subset\n"
+        "# Reaper target: DAK DABI64 v1, scalar MIR/LIR subset\n"
         ".section .text\n") < 0) {
         free(layouts);
         return codegen_fail(error, 0U, "failed to write DABI64 assembly header");
@@ -901,12 +901,12 @@ int reaper_codegen_duckos_dabi64_lir(
     }
 
     if (success && fprintf(output,
-        ".section .note.duckos.abi,\"a\",@note\n"
+        ".section .note.dak.abi,\"a\",@note\n"
         ".align 4\n"
         ".long 7\n"
         ".long 16\n"
         ".long %u\n"
-        ".asciz \"DUCKOS\"\n"
+        ".asciz \"DAK\"\n"
         ".align 4\n"
         ".long %u\n"
         ".long %u\n"
