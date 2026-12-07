@@ -20,7 +20,7 @@ target_link_libraries(function_access PRIVATE ivh_function_access)
 
 if(WIN32)
     add_executable(function_access_gui WIN32 src/win32_main.c)
-    target_link_libraries(function_access_gui PRIVATE ivh_function_access user32)
+    target_link_libraries(function_access_gui PRIVATE ivh_function_access user32 gdi32)
     if(MSVC)
         target_compile_options(function_access_gui PRIVATE /W4 /sdl /utf-8)
     else()
