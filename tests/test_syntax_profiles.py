@@ -79,9 +79,9 @@ class SyntaxProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / "main.ka"
             source = (
-                "нехай число := 21\\n"
-                "функція подвоїти(значення) { повернути значення * 2 }\\n"
-                "вивести подвоїти(число)\\n"
+                "нехай число := 21\n"
+                "функція подвоїти(значення) { повернути значення * 2 }\n"
+                "вивести подвоїти(число)\n"
             )
             entry.write_text(source, encoding="utf-8")
             output: list[str] = []
