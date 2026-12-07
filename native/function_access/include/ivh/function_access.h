@@ -23,6 +23,15 @@ typedef enum fa_route {
     FA_ROUTE_NONE
 } fa_route;
 
+typedef enum fa_action_result {
+    FA_ACTION_OK = 0,
+    FA_ACTION_INVALID_ARGUMENT,
+    FA_ACTION_NOT_FOUND,
+    FA_ACTION_NOT_AVAILABLE,
+    FA_ACTION_FAILED,
+    FA_ACTION_BUFFER_TOO_SMALL
+} fa_action_result;
+
 typedef struct fa_item {
     const char *id;
     const char *name;
@@ -41,6 +50,13 @@ size_t fa_registry_find_matches(const char *query,
 int fa_registry_validate(void);
 const char *fa_status_name(fa_status status);
 const char *fa_route_name(fa_route route);
+
+int fa_registry_action_available(const char *id);
+fa_action_result fa_registry_execute(const char *id,
+                                     const char *request,
+                                     char *output,
+                                     size_t output_capacity);
+const char *fa_action_result_name(fa_action_result result);
 
 #ifdef __cplusplus
 }
