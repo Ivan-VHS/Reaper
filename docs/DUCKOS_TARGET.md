@@ -3,7 +3,7 @@
 **Status:** executable scalar specification and reference/AOT conformance fixtures  
 **Runtime:** Reaper reference interpreter and experimental C17 AOT subset  
 **Target OS:** DAK  
-**Source:** `targets/duckos/boot_contract_v1.rpr`
+**Source:** `targets/dak/boot_contract_v1.rpr`
 
 ## Purpose
 
@@ -25,17 +25,17 @@ The source covers:
 The Reaper test suite compiles the target source through both the reference runtime and the experimental native AOT subset:
 
 ```sh
-python -m unittest tests.test_duckos_target -v
-python -m reaper --check --syntax-only targets/duckos/boot_contract_v1.rpr
-python -m reaper targets/duckos/boot_contract_v1.rpr
+python -m unittest tests.test_dak_target -v
+python -m reaper --check --syntax-only targets/dak/boot_contract_v1.rpr
+python -m reaper targets/dak/boot_contract_v1.rpr
 ```
 
-The DAK superproject runs the same fixture matrix beside the C implementation. Its CTest bridge compares the exact status stream from the Reaper reference runtime, the Reaper native executable and a C harness linked to `duckos_boot_contract`.
+The DAK superproject runs the same fixture matrix beside the C implementation. Its CTest bridge compares the exact status stream from the Reaper reference runtime, the Reaper native executable and a C harness linked to `dak_boot_contract`.
 
 ## Deliberate boundary
 
 This is not yet a replacement for `foundation/boot_info.c` and is not a freestanding kernel object. The native Reaper backend currently emits hosted C17 and has a scalar-only language subset; it does not yet provide records, general collections, a complete unsigned integer type system, target-specific calling conventions, direct ELF/PE object generation, a linker script contract or bootloader entry points.
 
-The fixture validator currently models two memory regions because the checked scalar subset has no array/record representation. The reusable region helpers operate on full split-u64 values, while the C implementation remains authoritative for arbitrary maps up to `DUCKOS_BOOT_MAX_MEMORY_REGIONS`.
+The fixture validator currently models two memory regions because the checked scalar subset has no array/record representation. The reusable region helpers operate on full split-u64 values, while the C implementation remains authoritative for arbitrary maps up to `DAK_BOOT_MAX_MEMORY_REGIONS`.
 
 The next safe expansion gate is to add typed records and bounded collections to Reaper, expose a versioned DAK boot ABI declaration, and then extend differential tests to arbitrary 1–256 entry maps before considering a freestanding backend. Until those gates pass, DAK keeps its tested C boot contract and Reaper provides a second, independently executable specification.
