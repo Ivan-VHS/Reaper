@@ -1,6 +1,6 @@
 # Reaper ↔ DAK system-service contracts
 
-**Contract:** `reaper.duckos-system-services/v1`  
+**Contract:** `reaper.dak-system-services/v1`  
 **Status:** contract-only; all 20 entries are Planned  
 **Ownership:** Reaper defines the language/host-call boundary; DAK implements the OS services and privileged adapters.
 
@@ -8,7 +8,7 @@
 
 This contract translates the proposed operations 111–130 into a versioned boundary between Reaper programs and DAK. It is not a claim that the current Reaper parser, reference runtime or native C17 track can execute these operations.
 
-The machine-readable registry is [`language/duckos_system_services.v1.json`](../language/duckos_system_services.v1.json). The existing `language/functions_666.json` MOST registry is deliberately unchanged: its `MOST-FN-111` through `MOST-FN-130` identifiers already have separate meanings.
+The machine-readable registry is [`language/dak_system_services.v1.json`](../language/dak_system_services.v1.json). The existing `language/functions_666.json` MOST registry is deliberately unchanged: its `MOST-FN-111` through `MOST-FN-130` identifiers already have separate meanings.
 
 ## Ownership and execution layers
 
