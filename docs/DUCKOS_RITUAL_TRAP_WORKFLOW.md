@@ -16,15 +16,15 @@ The helper does **not** load samples, synthesize sound, render audio, access an 
 From the Reaper repository root:
 
 ~~~sh
-python -m reaper --check examples/duckos_ritual_trap_grid.rpr
-python -m reaper examples/duckos_ritual_trap_grid.rpr
+python -m reaper --check examples/dak_ritual_trap_grid.rpr
+python -m reaper examples/dak_ritual_trap_grid.rpr
 ~~~
 
 From a DAK checkout that has the native Reaper bridge installed, the same helper can be checked after it is saved to a local path visible to the selected Reaper checkout:
 
 ~~~sh
-duckos reaper check /path/to/duckos_ritual_trap_grid.rpr
-duckos reaper typecheck /path/to/duckos_ritual_trap_grid.rpr
+dak reaper check /path/to/dak_ritual_trap_grid.rpr
+dak reaper typecheck /path/to/dak_ritual_trap_grid.rpr
 ~~~
 
 The DAK bridge runs static checks on a user-selected Reaper source file. It does not automatically launch the program, import samples or grant file/device access. The Reaper submodule remains independently versioned; this example does not silently update DAK's pinned submodule.
