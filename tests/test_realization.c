@@ -1,4 +1,5 @@
 #include "reaper/realization.h"
+#include "reaper/realization_evolution_gate.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -255,6 +256,52 @@ static void invalid_ids_callbacks_and_snapshot_capacity_are_rejected(void) {
     assert(context.value == 0U);
 }
 
+
+static void evolution_policy_blocks_release_until_review_is_complete(void) {
+    ReaperRealizationLedger ledger;
+    TestContext context = {0};
+    ReaperRealizationCallbacks callbacks = test_callbacks();
+    ReaperEvolutionEvidence evidence = {
+        .positive_tests = 1U,
+        .negative_tests = 1U,
+        .fuzz_cases = 1000U,
+        .differential_cases = 100U,
+        .specification_present = 1,
+        .implementation_present = 1,
+        .compatibility_checked = 1,
+        .security_reviewed = 1,
+        .rollback_available = 1,
+        .performance_claimed = 0,
+        .maintainer_approved = 0
+    };
+    ReaperRealizationEvolutionGate gate;
+    uint8_t snapshot[sizeof(context.value)];
+    char digest[REAPER_REALIZATION_DIGEST_HEX_SIZE];
+
+    assert(reaper_realization_evolution_gate_init(&gate, &evidence, NULL) == 1);
+    assert(reaper_realization_init(&ledger) == REAPER_REALIZATION_OK);
+    assert(reaper_realization_declare(&ledger, "feature.policy-gated", 1U, &context) ==
+           REAPER_REALIZATION_OK);
+    assert(reaper_realization_bind(&ledger, "feature.policy-gated", &callbacks) ==
+           REAPER_REALIZATION_OK);
+    assert(reaper_realization_run(&ledger, "feature.policy-gated", snapshot, sizeof(snapshot)) ==
+           REAPER_REALIZATION_OK);
+    assert(reaper_realization_seal(
+        &ledger, reaper_realization_evolution_gate_verify, &gate, digest) ==
+        REAPER_REALIZATION_GLOBAL_VERIFY_FAILED);
+    assert(ledger.sealed == 0U);
+    assert(reaper_realization_find(&ledger, "feature.policy-gated")->state ==
+           REAPER_REALIZATION_VERIFIED);
+
+    gate.evidence.maintainer_approved = 1;
+    assert(reaper_realization_seal(
+        &ledger, reaper_realization_evolution_gate_verify, &gate, digest) ==
+        REAPER_REALIZATION_OK);
+    assert(ledger.sealed == 1U);
+    assert(reaper_realization_find(&ledger, "feature.policy-gated")->state ==
+           REAPER_REALIZATION_RELEASED);
+}
+
 int main(void) {
     declarations_are_not_implementations();
     verified_execution_is_released_only_after_global_seal();
@@ -263,6 +310,7 @@ int main(void) {
     malformed_evidence_and_rollback_failure_fail_closed();
     global_verifier_cannot_publish_an_incomplete_ledger();
     invalid_ids_callbacks_and_snapshot_capacity_are_rejected();
-    puts("Reaper realization kernel v1: 7 groups passed");
+    evolution_policy_blocks_release_until_review_is_complete();
+    puts("Reaper realization kernel v1: 8 groups passed");
     return 0;
 }
