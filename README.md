@@ -71,7 +71,7 @@ The repository includes a captured view of Reaper Studio. The terminal and toolc
 | Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) · [Studio Adaptive Experience v1](docs/STUDIO_ADAPTIVE_EXPERIENCE_V1.md) |
 | Architectural decisions | [ADRs](docs/adr/README.md) |
 | VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
-| DAK desktop/mobile policy slice (reference runtime + VM; not a native OS) | [Cross-platform policy v1](docs/DUCKOS_CROSS_PLATFORM_RUNTIME_V1.md) · [Reaper source modules](targets/duckos/) |
+| DAK desktop/mobile policy slice (reference runtime + VM; not a native OS) | [Cross-platform policy v1](docs/DAK_CROSS_PLATFORM_RUNTIME_V1.md) · [Reaper source modules](targets/dak/) |
 
 ## Engineering boundaries
 
