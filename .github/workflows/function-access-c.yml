@@ -29,3 +29,16 @@ jobs:
         run: ctest --test-dir build/function-access --output-on-failure
       - name: Smoke-test the registry
         run: build/function-access/function_access check
+
+  windows-gui:
+    name: Win32 native function browser
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Configure MSVC build
+        run: cmake -S native/function_access -B build/function-access -A x64
+      - name: Build C CLI and Win32 GUI
+        run: cmake --build build/function-access --config Release --parallel 2
+      - name: Run C registry tests
+        run: ctest --test-dir build/function-access -C Release --output-on-failure
