@@ -1,4 +1,4 @@
-# DuckOS Concrete Thump companion example.
+# DAK Concrete Thump companion example.
 # Calculates swung eighth-note offbeat markers on a sixteenth-note grid for a 160 BPM / 60% profile.
 # This is a timing worksheet, not an audio engine or a sample player.
 
