@@ -98,3 +98,8 @@ The system is a deliberate evolution of useful interface ideas, not a period cos
 - Use product-owned colors and motifs; never copy franchise logos, characters, proprietary HUDs or screenshots.
 - Diagrams, mockups and screenshots have explicit labels. A design illustration is not a live application capture.
 - New graphics must be local, deterministic and free of remote font, image or script dependencies.
+
+
+## Warm Atelier material profile (2026-12)
+
+The cross-project Warm Atelier profile is specified in [WARM_ATELIER_VISUAL_SYSTEM_V1.md](WARM_ATELIER_VISUAL_SYSTEM_V1.md). It adds a shared warm-neutral material language—linen, champagne, espresso, cocoa and restrained clay/burgundy accents—without flattening product-specific identity or semantic status colors. Adopt it through each product's canonical theme source and native toolkit adapter; CSS is not a runtime dependency for native surfaces. The reference photograph informs material and color only, not literal background imagery.
