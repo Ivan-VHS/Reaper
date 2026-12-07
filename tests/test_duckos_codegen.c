@@ -19,7 +19,7 @@ static char *contents(FILE *stream) {
     return buffer;
 }
 
-static void emits_duckos_abi_note_and_call_contract(void) {
+static void emits_dak_abi_note_and_call_contract(void) {
     const ReaperIrNode nodes[] = {
         { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64,
           REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, 40, 1, 1 },
@@ -35,14 +35,14 @@ static void emits_duckos_abi_note_and_call_contract(void) {
     FILE *second = tmpfile();
     assert(first != NULL && second != NULL);
 
-    assert(reaper_codegen_duckos_dabi64_v1(&module, first, &error));
-    assert(reaper_codegen_duckos_dabi64_v1(&module, second, &error));
+    assert(reaper_codegen_dak_dabi64_v1(&module, first, &error));
+    assert(reaper_codegen_dak_dabi64_v1(&module, second, &error));
 
     char *a = contents(first);
     char *b = contents(second);
     assert(strcmp(a, b) == 0);
-    assert(strstr(a, ".note.duckos.abi") != NULL);
-    assert(strstr(a, ".globl duck_program") != NULL);
+    assert(strstr(a, ".note.dak.abi") != NULL);
+    assert(strstr(a, ".globl dak_program") != NULL);
     assert(strstr(a, "testq %r11, %r11") != NULL);
     assert(strstr(a, "testq $15, %r11") != NULL);
     assert(strstr(a, "movq %rax, 0(%r11)") != NULL);
@@ -66,20 +66,20 @@ static void rejects_non_i64_and_invalid_ir(void) {
     ReaperCodegenError error;
     FILE *output = tmpfile();
     assert(output != NULL);
-    assert(reaper_codegen_duckos_dabi64_v1(&module, output, &error));
+    assert(reaper_codegen_dak_dabi64_v1(&module, output, &error));
     fclose(output);
 }
 
 static void requires_module_and_output(void) {
     ReaperCodegenError error;
-    assert(!reaper_codegen_duckos_dabi64_v1(NULL, NULL, &error));
+    assert(!reaper_codegen_dak_dabi64_v1(NULL, NULL, &error));
     assert(strstr(error.message, "required") != NULL);
 }
 
 int main(void) {
-    emits_duckos_abi_note_and_call_contract();
+    emits_dak_abi_note_and_call_contract();
     rejects_non_i64_and_invalid_ir();
     requires_module_and_output();
-    puts("DuckOS DABI64 codegen tests: 3 groups passed");
+    puts("DAK DABI64 codegen tests: 3 groups passed");
     return 0;
 }
