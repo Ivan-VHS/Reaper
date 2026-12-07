@@ -1,9 +1,9 @@
 {
   "schema": "reaper.system-target.v1",
   "version": 1,
-  "target_id": "duckos-kernel",
-  "name": "DuckOS freestanding kernel",
-  "purpose": "Define the compiler and runtime gates required before Reaper can produce executable DuckOS kernel code.",
+  "target_id": "dak-kernel",
+  "name": "DAK freestanding kernel",
+  "purpose": "Define the compiler and runtime gates required before Reaper can produce executable DAK kernel code.",
   "maturity": "planned",
   "target": {
     "architecture": null,
@@ -30,7 +30,7 @@
       "freestanding": false,
       "emits_object_directly": false,
       "writes_linker_sections": false,
-      "supports_duckos_source": false,
+      "supports_dak_source": false,
       "supported_surface": [
         "make",
         "vary",
@@ -66,16 +66,16 @@
     },
     "embedded_workbench": {
       "status": "partial",
-      "scope": "MCU profiles, linker-script generation and external C toolchain invocation; not an x86_64 DuckOS kernel target"
+      "scope": "MCU profiles, linker-script generation and external C toolchain invocation; not an x86_64 DAK kernel target"
     }
   },
-  "duckos_reference_contract": {
+  "dak_reference_contract": {
     "status": "implemented",
     "execution": [
       "reference-runtime",
       "vm"
     ],
-    "scope": "DuckOS policy modules and contract suite; host execution only"
+    "scope": "DAK policy modules and contract suite; host execution only"
   },
   "required_compiler_capabilities": [
     {
@@ -101,7 +101,7 @@
     {
       "id": "native-collections",
       "status": "planned",
-      "acceptance": "native IR and lowering for lists, indexing, iteration, imports and collection pipelines used by existing DuckOS contracts"
+      "acceptance": "native IR and lowering for lists, indexing, iteration, imports and collection pipelines used by existing DAK contracts"
     },
     {
       "id": "ownership-and-lifetimes",
@@ -143,32 +143,32 @@
     {
       "id": "cpu-architecture",
       "status": "open",
-      "owner": "DuckOS architecture ADR"
+      "owner": "DAK architecture ADR"
     },
     {
       "id": "boot-protocol",
       "status": "open",
-      "owner": "DuckOS architecture ADR"
+      "owner": "DAK architecture ADR"
     },
     {
       "id": "kernel-abi",
       "status": "open",
-      "owner": "DuckOS ABI ADR"
+      "owner": "DAK ABI ADR"
     },
     {
       "id": "memory-map",
       "status": "open",
-      "owner": "DuckOS architecture ADR"
+      "owner": "DAK architecture ADR"
     },
     {
       "id": "interrupt-controller-and-timer",
       "status": "open",
-      "owner": "DuckOS architecture ADR"
+      "owner": "DAK architecture ADR"
     },
     {
       "id": "initial-emulator-machine",
       "status": "open",
-      "owner": "DuckOS architecture ADR"
+      "owner": "DAK architecture ADR"
     }
   ],
   "safety_policy": {
