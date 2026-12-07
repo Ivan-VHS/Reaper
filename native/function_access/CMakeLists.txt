@@ -18,6 +18,18 @@ endif()
 add_executable(function_access src/main.c)
 target_link_libraries(function_access PRIVATE ivh_function_access)
 
+if(WIN32)
+    add_executable(function_access_gui WIN32 src/win32_main.c)
+    target_link_libraries(function_access_gui PRIVATE ivh_function_access user32)
+    if(MSVC)
+        target_compile_options(function_access_gui PRIVATE /W4 /sdl /utf-8)
+    else()
+        target_compile_options(function_access_gui PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+        )
+    endif()
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(function_access_tests tests/test_registry.c)
