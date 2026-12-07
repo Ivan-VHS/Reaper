@@ -54,11 +54,23 @@ static int ascii_contains(const char *haystack, const char *needle)
     return 0;
 }
 
+static int ascii_prefix(const char *text, const char *prefix)
+{
+    size_t index = 0u;
+    if (text == NULL || prefix == NULL) return 0;
+    while (prefix[index] != '\\0') {
+        if (text[index] == '\\0' ||
+            tolower((unsigned char)text[index]) !=
+                tolower((unsigned char)prefix[index])) return 0;
+        ++index;
+    }
+    return 1;
+}
+
 static unsigned command_score(const command_entry *command, const char *query)
 {
     if (ascii_contains(command->id, query)) {
-        if (strlen(command->id) >= strlen(query) &&
-            strncasecmp(command->id, query, strlen(query)) == 0) return 4u;
+        if (ascii_prefix(command->id, query)) return 4u;
         return 3u;
     }
     if (ascii_contains(command->label, query)) return 2u;
