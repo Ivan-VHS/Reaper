@@ -53,6 +53,14 @@ The authoritative ecosystem language contract is [VHS Language Fabric](https://g
 - A language catalogue entry, syntax parser, installed compiler or successful metadata validation does not by itself establish executable support.
 - Preserve public interfaces, ABI, file formats, numeric semantics, resource bounds, provenance and existing evidence. Any migration must be incremental and independently verifiable.
 
+## C + GitHub language task policy
+
+For every task that adds or changes executable source, deliver a meaningful C implementation anchor in a changed `.c` file with regression coverage, while keeping the primary source language aligned with the canonical artifact owner and workstream. Preserve this repository's declared C17 standard.
+
+Select the primary language from this repository's language profile and the VHS Language Work Router. Reaper remains canonical for language semantics, product policy and orchestration; Pytyliki remains canonical for bounded native mechanisms; specialist domains retain their source ownership. Add supporting languages only when the concrete implementation, tests, adapter or build boundary requires them.
+
+Consult the target repository's `AGENTS.md`, language profile and local workstream map, then use GitHub's `/repos/{owner}/{repo}/languages` endpoint as a current Linguist inventory. Byte counts do not override ownership or prove executable support. Each code PR carries one `.vhs/tasks/<task-id>.json` manifest validated by the task-plan schema. Documentation, schema, configuration and static-data-only work is exempt: never add decorative C stubs or duplicate logic just to satisfy the rule.
+
 ## NEXT-10 Development Forecast (mandatory)
 
 For every non-trivial coding, architecture, debugging, migration, research-tooling or release task, follow [NEXT-10 Development Forecast](NEXT10_DEVELOPMENT_FORECAST.md). Before writing, forecast ten evidence-backed, project-specific next stages; execute only ready work; refresh the rolling horizon after discoveries and milestones. Track dependencies, acceptance gates, confidence, risks and Known/Inferred/Unknown. Never present predictions as completed work or fabricate verification. Preserve this repository's existing domain, language, architecture and safety rules.
