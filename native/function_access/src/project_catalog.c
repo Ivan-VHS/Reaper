@@ -12,8 +12,8 @@ const fa_item fa_project_items[] = {
     {"plugin-manager", "Plugin management", "Extensions", FA_STATUS_PARTIAL, FA_ROUTE_GUI, "Studio plugin manager", "No general native shared-library or marketplace loading is claimed."},
     {"git-workflows", "Integrated Git workflows", "Source control", FA_STATUS_PLANNED, FA_ROUTE_NONE, "No native route", "Gutter, staging, diff review, merge and worktree UI are deferred."},
     {"os-sandbox", "OS process sandbox", "Security", FA_STATUS_UNSUPPORTED, FA_ROUTE_NONE, "No native route", "Interpreter quotas are not an OS sandbox."},
-    {"native-command-search", "Native C command search", "Command palette", FA_STATUS_C_NATIVE, FA_ROUTE_C_API, "src/command_palette.c", "Ranks a local command catalogue; it discovers commands but does not execute them."},
-    {"native-expression-check", "Parse one Reaper expression in C", "Language", FA_STATUS_C_NATIVE, FA_ROUTE_C_API, "src/lexer.c + src/parser.c", "Runs the current expression-only native parser; this is not a whole-program frontend or runtime."}
+    {"native-command-search", "Native C command search", "Command palette", FA_STATUS_C_NATIVE, FA_ROUTE_C_API, "native/function_access/src/project_actions.c", "Ranks the native C action catalogue; it discovers commands but does not invoke IDE menu handlers."},
+    {"native-expression-check", "Check an integer expression in C", "Language", FA_STATUS_C_NATIVE, FA_ROUTE_C_API, "native/function_access/src/project_actions.c", "Checks integer literals, unary signs, arithmetic operators and parentheses only; not the full Reaper grammar or type checker."}
 };
 
 const size_t fa_project_item_count = sizeof(fa_project_items) / sizeof(fa_project_items[0]);
