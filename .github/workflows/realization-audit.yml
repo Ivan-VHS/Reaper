@@ -1,0 +1,40 @@
+name: Realization audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  realization-audit:
+    name: C11 realization inventory and release gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Compile realization gate (strict C11)
+        run: cc -std=c11 -Wall -Wextra -Wpedantic -Werror tools/realization_gate.c -o "$RUNNER_TEMP/realization-gate"
+      - name: Run realization-gate regression tests
+        run: "$RUNNER_TEMP/realization-gate" --self-test
+      - name: Audit all registered feature claims
+        run: "$RUNNER_TEMP/realization-gate" --audit .realization/features.v1.tsv
+      - name: Export the active realization queue
+        run: "$RUNNER_TEMP/realization-gate" --queue .realization/features.v1.tsv "$RUNNER_TEMP/realization-queue.tsv"
+      - name: Upload realization queue
+        uses: actions/upload-artifact@v4
+        with:
+          name: realization-queue-${{ github.run_id }}
+          path: ${{ runner.temp }}/realization-queue.tsv
+          if-no-files-found: error
+          retention-days: 30
+      - name: Block release while active features are unverified
+        if: github.event_name == 'release'
+        run: "$RUNNER_TEMP/realization-gate" --release .realization/features.v1.tsv
