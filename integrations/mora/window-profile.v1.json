@@ -1,0 +1,80 @@
+{
+  "schema": "mora.window-profile.v1",
+  "version": 1,
+  "id": "reaper",
+  "project": "Ivan-VHS/Reaper",
+  "surface_mode": "registered_application",
+  "windowing": {
+    "owner": "native_app_host",
+    "window_title": "Reaper Studio",
+    "placement": "native_top_level",
+    "multiple_instances": false,
+    "floating_panels": true,
+    "focus": "host_window_activation",
+    "drag": "native_titlebar_only",
+    "constrain_to_work_area": true,
+    "close": "application_lifecycle",
+    "minimize": "host_managed",
+    "restore": "host_managed"
+  },
+  "composition": {
+    "header_context": [
+      "workspace and source file",
+      "active language profile",
+      "build or debug session",
+      "branch context"
+    ],
+    "navigation": [
+      "Explorer",
+      "Semantic Core",
+      "Diagnostics",
+      "Conformance",
+      "Build",
+      "Debugger"
+    ],
+    "primary_view": "source editor with Reaper syntax and explicit execution/effect annotations",
+    "context_panel": "diagnostics, symbol details, semantic contracts and source-aware debugger context",
+    "footer_actions": [
+      "check source",
+      "run selected conformance cases",
+      "build eligible target",
+      "open debugger"
+    ],
+    "filter_chips": [
+      "errors",
+      "warnings",
+      "RPR codes",
+      "conformance",
+      "breakpoints"
+    ],
+    "floating_preview": "symbol or diagnostic detail; never obscure the source selection",
+    "dock_actions": [
+      "Explorer",
+      "Diagnostics",
+      "Terminal",
+      "Debugger"
+    ]
+  },
+  "appearance": {
+    "theme_source": "MORA_THEME_MODE",
+    "inherits_shell_tokens": true,
+    "material_style": "warm_matte",
+    "canvas_reference": "#E6DFD3",
+    "text_reference": "#2B2B2B",
+    "accent_reference": "#A83232",
+    "glass_policy": "subtle_overlays_only"
+  },
+  "policy": {
+    "local_only": true,
+    "no_hidden_polling": true,
+    "no_auto_execution": true,
+    "privileged_operations": false,
+    "confirmation": "required_for_launch_and_debug_execution",
+    "writes": "application_owned",
+    "data_owner": "Reaper Semantic Core, compiler, diagnostics and project workspace"
+  },
+  "maturity": {
+    "status": "specified",
+    "verification_status": "not_run"
+  }
+}
