@@ -88,9 +88,9 @@ int reaper_codegen_dak_dabi64_v1(
 
     if (!emit_note(output) || fprintf(output,
         ".section .text\n"
-        ".globl duck_program\n"
-        ".type duck_program, @function\n"
-        "duck_program:\n"
+        ".globl dak_program\n"
+        ".type dak_program, @function\n"
+        "dak_program:\n"
         "    pushq %%rbp\n"
         "    movq %%rsp, %%rbp\n"
         "    subq $%zu, %%rsp\n"
@@ -246,7 +246,7 @@ int reaper_codegen_dak_dabi64_v1(
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".size duck_program, .-duck_program\n"
+        ".size dak_program, .-dak_program\n"
         ".section .note.GNU-stack,\"\",@progbits\n",
         REAPER_DUCK_STATUS_ARITHMETIC_OVERFLOW,
         REAPER_DUCK_STATUS_DIVISION_BY_ZERO,
