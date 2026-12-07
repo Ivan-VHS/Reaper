@@ -1,5 +1,5 @@
-#ifndef REAPER_DUCKOS_ABI_H
-#define REAPER_DUCKOS_ABI_H
+#ifndef REAPER_DAK_ABI_H
+#define REAPER_DAK_ABI_H
 
 #include <stddef.h>
 #include <stdint.h>
