@@ -22,8 +22,13 @@ target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-add_library(reaper_realization STATIC src/realization.c src/sha256.c)
+add_library(reaper_realization STATIC
+    src/realization.c
+    src/realization_evolution_gate.c
+    src/sha256.c
+)
 target_include_directories(reaper_realization PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_realization PUBLIC reaper_evolution)
 
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
