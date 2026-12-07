@@ -8,7 +8,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(ivh_function_access STATIC src/registry.c src/project_catalog.c)
 target_include_directories(ivh_function_access PUBLIC include)
 if(MSVC)
-    target_compile_options(ivh_function_access PRIVATE /W4 /sdl)
+    target_compile_options(ivh_function_access PRIVATE /W4 /sdl /utf-8)
 else()
     target_compile_options(ivh_function_access PRIVATE
         -Wall -Wextra -Wpedantic -Wconversion -Wshadow
