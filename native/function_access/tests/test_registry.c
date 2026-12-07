@@ -9,7 +9,7 @@ int main(void)
     size_t count = 0u;
     const fa_item *items = fa_registry_items(&count);
     const fa_item *matches[8];
-    char output[128];
+    char output[1024];
 
     assert(fa_registry_validate());
     assert(items != NULL);
@@ -27,7 +27,15 @@ int main(void)
     assert(fa_registry_execute("ivh-id-that-does-not-exist", "", output,
                                sizeof(output)) == FA_ACTION_NOT_FOUND);
     assert(strstr(output, "Unknown function ID") != NULL);
-    assert(fa_registry_execute("native-expression-check", "1 + 2", output, sizeof(output)) == FA_ACTION_OK);
+    assert(fa_registry_execute("native-expression-check", "1 + 2", output,
+                               sizeof(output)) == FA_ACTION_OK);
     assert(strstr(output, "AST nodes: 3") != NULL);
+    assert(fa_registry_execute("native-expression-check", "1 + * 2", output,
+                               sizeof(output)) == FA_ACTION_FAILED);
+    assert(fa_registry_execute("native-expression-check", "(12 - 3) * -2", output,
+                               sizeof(output)) == FA_ACTION_OK);
+    assert(fa_registry_execute("native-command-search", "elf", output,
+                               sizeof(output)) == FA_ACTION_OK);
+    assert(strstr(output, "toolchain.elf") != NULL);
     return 0;
 }
