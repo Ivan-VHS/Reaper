@@ -1,6 +1,7 @@
 #include "ivh/function_access.h"
 
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 
 static int string_is_present(const char *value)
@@ -24,8 +25,7 @@ static int contains_folded(const char *text, const char *query)
         for (j = 0u; query[j] != '\0'; ++j) {
             const unsigned char left = (unsigned char)text[i + j];
             const unsigned char right = (unsigned char)query[j];
-            if (left == '\0' ||
-                tolower(left) != tolower(right)) {
+            if (left == '\0' || tolower(left) != tolower(right)) {
                 break;
             }
         }
@@ -147,4 +147,54 @@ int fa_registry_validate(void)
         }
     }
     return 1;
+}
+
+extern int fa_project_action_available(const char *id);
+extern fa_action_result fa_project_action(const char *id,
+                                           const char *request,
+                                           char *output,
+                                           size_t output_capacity);
+
+int fa_registry_action_available(const char *id)
+{
+    if (fa_registry_find(id) == NULL) {
+        return 0;
+    }
+    return fa_project_action_available(id);
+}
+
+fa_action_result fa_registry_execute(const char *id,
+                                     const char *request,
+                                     char *output,
+                                     size_t output_capacity)
+{
+    if (output == NULL || output_capacity == 0u || !string_is_present(id)) {
+        return FA_ACTION_INVALID_ARGUMENT;
+    }
+    output[0] = '\0';
+    if (fa_registry_find(id) == NULL) {
+        (void)snprintf(output, output_capacity, "Unknown function ID: %s", id);
+        return FA_ACTION_NOT_FOUND;
+    }
+    if (!fa_project_action_available(id)) {
+        (void)snprintf(output, output_capacity,
+                       "No native C action is connected for '%s'. The catalogue route is informational; this backend has not been ported.",
+                       id);
+        return FA_ACTION_NOT_AVAILABLE;
+    }
+    return fa_project_action(id, request != NULL ? request : "",
+                             output, output_capacity);
+}
+
+const char *fa_action_result_name(fa_action_result result)
+{
+    switch (result) {
+    case FA_ACTION_OK: return "ok";
+    case FA_ACTION_INVALID_ARGUMENT: return "invalid-argument";
+    case FA_ACTION_NOT_FOUND: return "not-found";
+    case FA_ACTION_NOT_AVAILABLE: return "not-available";
+    case FA_ACTION_FAILED: return "failed";
+    case FA_ACTION_BUFFER_TOO_SMALL: return "buffer-too-small";
+    default: return "invalid";
+    }
 }
