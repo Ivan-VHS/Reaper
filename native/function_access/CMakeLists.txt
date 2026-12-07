@@ -11,7 +11,6 @@ add_library(ivh_function_access STATIC
     src/project_actions.c
 )
 target_include_directories(ivh_function_access PUBLIC include)
-target_include_directories(ivh_function_access PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
 if(MSVC)
     target_compile_options(ivh_function_access PRIVATE /W4 /sdl /utf-8)
 else()
@@ -19,7 +18,6 @@ else()
         -Wall -Wextra -Wpedantic -Wconversion -Wshadow
     )
 endif()
-target_link_libraries(ivh_function_access PUBLIC reaper_core)
 add_executable(function_access src/main.c)
 target_link_libraries(function_access PRIVATE ivh_function_access)
 
