@@ -1,15 +1,15 @@
 {
-  "schema": "reaper.duckos-system-services/v1",
-  "title": "Reaper ↔ DuckOS system service contracts",
+  "schema": "reaper.dak-system-services/v1",
+  "title": "Reaper ↔ DAK system service contracts",
   "version": 1,
   "status": "contract_only",
   "generated_on": "2026-11-25",
   "repository": "Ivan-VHS/Reaper",
-  "purpose": "Versioned host-call contracts for a downstream DuckOS integration. This registry defines boundaries and acceptance criteria; it does not provide executable handlers.",
+  "purpose": "Versioned host-call contracts for a downstream DAK integration. This registry defines boundaries and acceptance criteria; it does not provide executable handlers.",
   "compatibility": {
     "most_function_registry": "Separate registry. Existing MOST-FN-111 through MOST-FN-130 retain their current meanings and identifiers.",
     "reaper_runtime": "No new callable runtime functions are introduced by this manifest.",
-    "implementation_owner": "DuckOS owns kernel, driver, service and package implementations. Reaper owns language, effect, type and host-call ABI contracts."
+    "implementation_owner": "DAK owns kernel, driver, service and package implementations. Reaper owns language, effect, type and host-call ABI contracts."
   },
   "status_model": {
     "planned": "Contract and acceptance criteria exist; no implementation claim is made.",
@@ -18,10 +18,10 @@
   },
   "services": [
     {
-      "id": "REAPER-DUCKOS-SYS-001",
+      "id": "REAPER-DAK-SYS-001",
       "symbol": "service.detach",
       "layer": "system",
-      "owner": "DuckOS service manager",
+      "owner": "DAK service manager",
       "effects": [
         "process",
         "io"
@@ -44,10 +44,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-SYS-002",
+      "id": "REAPER-DAK-SYS-002",
       "symbol": "service.register_lifecycle",
       "layer": "system",
-      "owner": "DuckOS service manager",
+      "owner": "DAK service manager",
       "effects": [
         "service"
       ],
@@ -68,10 +68,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-SYS-003",
+      "id": "REAPER-DAK-SYS-003",
       "symbol": "scheduler.register_calendar_job",
       "layer": "system",
-      "owner": "DuckOS scheduler service",
+      "owner": "DAK scheduler service",
       "effects": [
         "scheduler",
         "clock"
@@ -93,10 +93,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-SYS-004",
+      "id": "REAPER-DAK-SYS-004",
       "symbol": "log.append",
       "layer": "system",
-      "owner": "DuckOS logging service",
+      "owner": "DAK logging service",
       "effects": [
         "log",
         "io"
@@ -117,10 +117,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-SYS-005",
+      "id": "REAPER-DAK-SYS-005",
       "symbol": "service.start_unit",
       "layer": "system",
-      "owner": "DuckOS init/service manager",
+      "owner": "DAK init/service manager",
       "effects": [
         "service",
         "process"
@@ -142,10 +142,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-SYS-006",
+      "id": "REAPER-DAK-SYS-006",
       "symbol": "system.request_shutdown",
       "layer": "system",
-      "owner": "DuckOS power coordinator",
+      "owner": "DAK power coordinator",
       "effects": [
         "power",
         "storage",
@@ -167,10 +167,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-SYS-007",
+      "id": "REAPER-DAK-SYS-007",
       "symbol": "system.enter_recovery",
       "layer": "system",
-      "owner": "DuckOS recovery coordinator",
+      "owner": "DAK recovery coordinator",
       "effects": [
         "system",
         "recovery",
@@ -193,10 +193,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-DEV-008",
+      "id": "REAPER-DAK-DEV-008",
       "symbol": "device.apply_event",
       "layer": "devices",
-      "owner": "DuckOS device manager",
+      "owner": "DAK device manager",
       "effects": [
         "device",
         "driver"
@@ -218,10 +218,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-FW-009",
+      "id": "REAPER-DAK-FW-009",
       "symbol": "firmware.stage_image",
       "layer": "devices",
-      "owner": "DuckOS firmware broker plus device driver",
+      "owner": "DAK firmware broker plus device driver",
       "effects": [
         "firmware",
         "device",
@@ -244,10 +244,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-ACPI-010",
+      "id": "REAPER-DAK-ACPI-010",
       "symbol": "acpi.enumerate_tables",
       "layer": "kernel",
-      "owner": "DuckOS boot/HAL ACPI subsystem",
+      "owner": "DAK boot/HAL ACPI subsystem",
       "effects": [
         "boot",
         "memory"
@@ -268,10 +268,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-NPU-011",
+      "id": "REAPER-DAK-NPU-011",
       "symbol": "npu.open_session",
       "layer": "compute",
-      "owner": "DuckOS NPU driver and user-mode runtime",
+      "owner": "DAK NPU driver and user-mode runtime",
       "effects": [
         "device",
         "dma",
@@ -294,10 +294,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-TNS-012",
+      "id": "REAPER-DAK-TNS-012",
       "symbol": "tensor.matmul",
       "layer": "compute",
-      "owner": "DuckOS tensor runtime/NPU backend",
+      "owner": "DAK tensor runtime/NPU backend",
       "effects": [
         "compute",
         "dma",
@@ -321,10 +321,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-AI-013",
+      "id": "REAPER-DAK-AI-013",
       "symbol": "model.infer",
       "layer": "compute",
-      "owner": "DuckOS inference runtime",
+      "owner": "DAK inference runtime",
       "effects": [
         "compute",
         "memory"
@@ -345,10 +345,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-AI-014",
+      "id": "REAPER-DAK-AI-014",
       "symbol": "model.load_onnx",
       "layer": "compute",
-      "owner": "DuckOS model loader",
+      "owner": "DAK model loader",
       "effects": [
         "compute",
         "filesystem",
@@ -371,10 +371,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-AI-015",
+      "id": "REAPER-DAK-AI-015",
       "symbol": "model.infer_encrypted",
       "layer": "compute",
-      "owner": "DuckOS privacy compute runtime",
+      "owner": "DAK privacy compute runtime",
       "effects": [
         "crypto",
         "compute"
@@ -396,10 +396,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-VIRT-016",
+      "id": "REAPER-DAK-VIRT-016",
       "symbol": "container.create",
       "layer": "virtualization",
-      "owner": "DuckOS container service plus kernel isolation adapters",
+      "owner": "DAK container service plus kernel isolation adapters",
       "effects": [
         "process",
         "filesystem",
@@ -413,7 +413,7 @@
       ],
       "status": "planned",
       "safety_invariants": [
-        "Define isolation primitives in DuckOS rather than assuming Linux clone/chroot",
+        "Define isolation primitives in DAK rather than assuming Linux clone/chroot",
         "Verify image digest and mount policy before execution",
         "Apply CPU, memory, process, filesystem and network budgets"
       ],
@@ -424,10 +424,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-VIRT-017",
+      "id": "REAPER-DAK-VIRT-017",
       "symbol": "vm.create",
       "layer": "virtualization",
-      "owner": "DuckOS hypervisor service and architecture backend",
+      "owner": "DAK hypervisor service and architecture backend",
       "effects": [
         "virtualization",
         "memory"
@@ -449,7 +449,7 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-PKG-018",
+      "id": "REAPER-DAK-PKG-018",
       "symbol": "package.import_flatpak",
       "layer": "packages",
       "owner": "Optional Flatpak compatibility adapter",
@@ -475,10 +475,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-PKG-019",
+      "id": "REAPER-DAK-PKG-019",
       "symbol": "package.install",
       "layer": "packages",
-      "owner": "DuckOS native package manager",
+      "owner": "DAK native package manager",
       "effects": [
         "package",
         "filesystem",
@@ -502,10 +502,10 @@
       ]
     },
     {
-      "id": "REAPER-DUCKOS-BLD-020",
+      "id": "REAPER-DAK-BLD-020",
       "symbol": "build.cross_compile",
       "layer": "tooling",
-      "owner": "Reaper/DuckOS build orchestrator",
+      "owner": "Reaper/DAK build orchestrator",
       "effects": [
         "build",
         "process",
