@@ -11,7 +11,7 @@ const fa_item fa_project_items[] = {
     {"codex-66", "CODEX-66 feature navigator", "Governance", FA_STATUS_HOST_ONLY, FA_ROUTE_GUI, "reaper/codex66_ui.py", "Current data and UI live in the Python Studio host."},
     {"plugin-manager", "Plugin management", "Extensions", FA_STATUS_PARTIAL, FA_ROUTE_GUI, "Studio plugin manager", "No general native shared-library or marketplace loading is claimed."},
     {"git-workflows", "Integrated Git workflows", "Source control", FA_STATUS_PLANNED, FA_ROUTE_NONE, "No native route", "Gutter, staging, diff review, merge and worktree UI are deferred."},
-    {"os-sandbox", "OS process sandbox", "Security", FA_STATUS_UNSUPPORTED, FA_ROUTE_NONE, "No native route", "Interpreter quotas are not an OS sandbox."}
+    {"os-sandbox", "OS process sandbox", "Security", FA_STATUS_UNSUPPORTED, FA_ROUTE_NONE, "No native route", "Interpreter quotas are not an OS sandbox."},
 };
 
 const size_t fa_project_item_count = sizeof(fa_project_items) / sizeof(fa_project_items[0]);
