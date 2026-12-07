@@ -11,3 +11,24 @@ MostTextStatus most_alias_resolve(const char *src,size_t bytes,unsigned flags,co
 MostPluralCategory most_plural_ru_integer(uint64_t v){uint64_t a=v%100u,b=v%10u;if(a>=11u&&a<=14u)return MOST_PLURAL_MANY;if(b==1u)return MOST_PLURAL_ONE;if(b>=2u&&b<=4u)return MOST_PLURAL_FEW;return MOST_PLURAL_MANY;}
 MostTextStatus most_plural_format_ru(uint64_t n,const char *one,const char *few,const char *many,char *out,size_t cap){if(one==NULL||few==NULL||many==NULL||out==NULL||cap==0u)return MOST_TEXT_E_ARGUMENT;MostPluralCategory c=most_plural_ru_integer(n);const char *form=c==MOST_PLURAL_ONE?one:c==MOST_PLURAL_FEW?few:many;int k=snprintf(out,cap,"%" PRIu64 " %s",n,form);if(k<0)return MOST_TEXT_E_ARGUMENT;if((size_t)k>=cap){out[0]='\0';return MOST_TEXT_E_CAPACITY;}return MOST_TEXT_OK;}
 const char *most_text_status_name(MostTextStatus s){switch(s){case MOST_TEXT_OK:return "MOST_TEXT_OK";case MOST_TEXT_E_ARGUMENT:return "MOST_TEXT_E_ARGUMENT";case MOST_TEXT_E_UTF8:return "MOST_TEXT_E_UTF8";case MOST_TEXT_E_LIMIT:return "MOST_TEXT_E_LIMIT";case MOST_TEXT_E_CAPACITY:return "MOST_TEXT_E_CAPACITY";case MOST_TEXT_E_NOT_FOUND:return "MOST_TEXT_E_NOT_FOUND";default:return "MOST_TEXT_E_UNKNOWN";}}
+
+MostTextStatus most_alias_resolve_layout(const char *source,size_t bytes,unsigned flags,
+ const MostAliasEntry *entries,size_t count,const char **canonical_id)
+{
+ static const char *const map[128]={
+ [113]="й",[119]="ц",[101]="у",[114]="к",[116]="е",[121]="н",[117]="г",[105]="ш",[111]="щ",[112]="з",
+ [97]="ф",[115]="ы",[100]="в",[102]="а",[103]="п",[104]="р",[106]="о",[107]="л",[108]="д",
+ [122]="я",[120]="ч",[99]="с",[118]="м",[98]="и",[110]="т",[109]="ь"
+ };
+ char repaired[MOST_TEXT_MAX_BYTES+1u];size_t out=0u;
+ if(source==NULL||canonical_id==NULL)return MOST_TEXT_E_ARGUMENT;
+ *canonical_id=NULL;if(bytes>MOST_TEXT_MAX_BYTES)return MOST_TEXT_E_LIMIT;
+ for(size_t i=0u;i<bytes;++i){unsigned char ch=(unsigned char)source[i];
+  if(ch>=128u)return MOST_TEXT_E_NOT_FOUND;
+  const char *r=map[ch];
+  if(r!=NULL){size_t n=strlen(r);if(n>MOST_TEXT_MAX_BYTES-out)return MOST_TEXT_E_LIMIT;memcpy(repaired+out,r,n);out+=n;}
+  else repaired[out++]=(char)ch;
+ }
+ repaired[out]='\0';
+ return most_alias_resolve(repaired,out,flags,entries,count,canonical_id);
+}
