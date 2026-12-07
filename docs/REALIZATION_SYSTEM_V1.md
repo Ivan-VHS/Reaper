@@ -33,7 +33,7 @@ tools/realization_gate.c:
 5. exports every active, not-yet-verified row to a machine-readable queue with --queue;
 6. blocks strict release mode (--release) while any active feature is not VERIFIED.
 
-The workflow compiles the tool with strict C11 warnings, runs its built-in regression suite, audits the inventory and uploads the generated queue as an artifact. Published releases use the stricter release gate.
+The workflow compiles the tool with strict C11 warnings, runs its built-in regression suite, audits the inventory and uploads the generated queue as an artifact. The workflow can run the stricter gate manually before publication or audit a published release afterward. A published-release event is post-publication and cannot undo or prevent publication; the project publishing workflow must invoke --release as a required prerequisite if publication itself is to be blocked.
 
 The tool never executes arbitrary commands from the manifest, silently rewrites project code, or promotes a feature because a README mentions it. Project CI remains responsible for its actual build and domain-specific tests. A ci:<workflow> label is a named evidence pointer, not a remote GitHub API attestation; only enter it after that workflow passes for the implementation revision.
 
