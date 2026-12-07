@@ -1,3 +1,7 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+
 #include "ivh/function_access.h"
 
 #include <assert.h>
