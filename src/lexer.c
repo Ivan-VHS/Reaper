@@ -166,7 +166,7 @@ static const char *const keywords[] = {
     "нехай", "створити", "змінна", "змінити", "оновити",
     "функція", "повернути", "вивести", "якщо", "інакше", "кожен",
     "у", "істина", "хиба", "нічого", "і", "або", "імпорт",
-    "імпортувати", "експортувати", "як", "продовжити", "надрукувати", "поки"
+    "імпортувати", "експортувати", "експорт", "як", "продовжити", "надрукувати", "поки"
 };
 static int is_keyword(const char *s){for(size_t i=0;i<sizeof keywords/sizeof keywords[0];++i)if(strcmp(s,keywords[i])==0)return 1;return 0;}
 /* Count UTF-8 code points, not bytes, in the public 1-based source column. */
