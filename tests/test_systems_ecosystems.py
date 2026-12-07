@@ -124,6 +124,14 @@ class SystemsEcosystemMatrixTests(unittest.TestCase):
             )
         self.assertIn("Bluespec", output.getvalue())
 
+    def test_top_level_reaper_cli_exposes_operator_catalogue(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(reaper_cli_main(["--operators-json"]), 0)
+        payload = json.loads(output.getvalue())
+        self.assertTrue(payload)
+        self.assertTrue(all("id" in item and "glyph" in item for item in payload))
+
     def test_external_matrix_path(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "ecosystems.json"

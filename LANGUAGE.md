@@ -40,6 +40,26 @@ The design contract defines three context-sensitive backend markers: `-` binds a
 
 **These forms are design-only and are not accepted by the current parser.** Existing subtraction, type annotations, map separators, collection literals and `::` flow semantics remain unchanged until a versioned grammar and backend conformance release promotes the feature.
 
+## KA — український профіль вихідного коду
+
+KA — україномовний профіль Reaper. Розширення `.ka` автоматично вибирає точні українські
+псевдоніми ключових слів і українські повідомлення діагностики; канонічні AST,
+перевірка типів, IR і runtime залишаються спільними з Reaper. Див.
+[специфікацію профілю KA v1](docs/KA_UKRAINIAN_PROFILE_V1.md) та
+[реєстр точних псевдонімів](language/ka_keyword_aliases.json).
+
+```ka
+функція подвоїти(значення) {
+    повернути значення * 2
+}
+
+нехай результат := подвоїти(21)
+вивести результат
+```
+
+Очікуваний результат: `42`. Модуль C17 нормалізує точні українські ключові слова;
+це не є заявою про повну підтримку KA у нативному C-парсері.
+
 ## МОСТ
 
 The alias registry contains 54 exact Russian mappings: 21 runtime-supported aliases and 33 lexically reserved aliases. Reserved aliases do not imply parser or runtime support. No stemming, inflection guessing or synonym resolution is performed. See [МОСТ implementation status](docs/MOST_IMPLEMENTATION_STATUS.md) and [alias registry](language/most_keyword_aliases.json).
@@ -87,4 +107,4 @@ The Void-Script bridge defines a staged, type-safe path for fixed-width bitwise 
 
 ## Mobile-keyboard source rule
 
-Canonical Reaper source uses lower-case English ASCII keywords and ASCII identifiers. Prefer word operators such as `and`, `or`, `not`, `implies` and named calls such as `compose(a, b)` over symbolic glyphs. Unicode is presentation-only for formulas; source comments and strings may remain UTF-8. See [Mobile-Keyboard Source Standard v1](docs/MOBILE_KEYBOARD_SOURCE_STANDARD_V1.md).
+Canonical `.rpr` source uses lower-case English ASCII keywords and ASCII identifiers. The explicitly selected `.ka` profile is the documented Ukrainian-keyword exception; it does not reserve Ukrainian spellings in `.rpr` files. Prefer word operators such as `and`, `or`, `not`, `implies` and named calls such as `compose(a, b)` over symbolic glyphs. Source comments and strings may remain UTF-8. See [Mobile-Keyboard Source Standard v1](docs/MOBILE_KEYBOARD_SOURCE_STANDARD_V1.md).

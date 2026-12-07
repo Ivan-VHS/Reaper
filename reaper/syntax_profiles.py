@@ -26,6 +26,7 @@ class SyntaxProfile:
     description: str
     experimental: bool = False
     grammar_id: str = "reaper-core-v1"
+    default_locale: str = "en"
 
 
 # Exact-match compatibility aliases already used by the .rpr and MOST lexer.
@@ -94,6 +95,12 @@ def register_syntax_profile(profile: SyntaxProfile, *, replace: bool = False) ->
     extensions = tuple(dict.fromkeys(ext.casefold() for ext in profile.extensions))
     if any(not ext.startswith(".") or ext == "." or "/" in ext or "\\" in ext for ext in extensions):
         raise SyntaxProfileError("profile extensions must be simple dotted suffixes")
+    if not isinstance(profile.default_locale, str):
+        raise SyntaxProfileError("profile default locale must be text")
+    default_locale = profile.default_locale.strip().lower()
+    if default_locale not in {"en", "ru", "uk", "most"}:
+        raise SyntaxProfileError(f"unsupported profile default locale: {default_locale!r}")
+
     aliases: dict[str, str] = {}
     for source, canonical in profile.keyword_aliases.items():
         if not isinstance(source, str) or not source or not isinstance(canonical, str) or not canonical:
@@ -104,6 +111,7 @@ def register_syntax_profile(profile: SyntaxProfile, *, replace: bool = False) ->
         profile_id, version, extensions, MappingProxyType(dict(sorted(aliases.items()))),
         profile.description.strip(), bool(profile.experimental),
         profile.grammar_id.strip() or "reaper-core-v1",
+        default_locale,
     )
     with _LOCK:
         if profile_id in _PROFILES and not replace:
@@ -184,8 +192,15 @@ register_syntax_profile(SyntaxProfile(
 register_syntax_profile(SyntaxProfile(
     "most-uk", "0.1.0", (".most-uk",), MOST_UK_KEYWORD_ALIASES,
     "Ukrainian MOST surface vocabulary mapped to canonical Reaper tokens.",
+    default_locale="uk",
 ))
 register_syntax_profile(SyntaxProfile(
     "classic", "0.1.0", (".rclass",), CLASSIC_KEYWORD_ALIASES,
     "Classic imperative spellings mapped to the Reaper core statement grammar.",
+))
+
+register_syntax_profile(SyntaxProfile(
+    "ka", "1.0.0", (".ka",), MOST_UK_KEYWORD_ALIASES,
+    "Український профіль KA з точними псевдонімами канонічного синтаксису Reaper.",
+    default_locale="uk",
 ))

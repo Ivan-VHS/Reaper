@@ -89,10 +89,12 @@ class Lexer:
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
         self.original_source = source
-        self.prepared = prepare_source(source, filename)
-        self.source = self.prepared.text
         self.filename = filename
         self.profile = resolve_syntax_profile(syntax, filename)
+        self.prepared = prepare_source(
+            source, filename, default_locale=self.profile.default_locale
+        )
+        self.source = self.prepared.text
         self.index = 0
         self.byte_index = 0
         self.line = 1

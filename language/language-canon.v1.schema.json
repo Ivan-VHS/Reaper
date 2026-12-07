@@ -103,6 +103,9 @@
         },
         "native_aot_spec": {
           "type": "string"
+        },
+        "ka_alias_registry": {
+          "type": "string"
         }
       }
     },
@@ -367,6 +370,18 @@
           },
           "normalization": {
             "type": "string"
+          },
+          "source_extension": {
+            "type": "string",
+            "pattern": "^\\.[a-z0-9-]+$"
+          },
+          "default_locale": {
+            "enum": [
+              "en",
+              "ru",
+              "uk",
+              "most"
+            ]
           }
         },
         "additionalProperties": false

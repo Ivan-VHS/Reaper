@@ -72,6 +72,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--architecture-profile", choices=("pytyliki", "reaper", "oplague"), help="rank target architectures for a project profile")
     parser.add_argument("--available-architectures", action="store_true", help="show only architecture toolchain candidates found on PATH")
     parser.add_argument("--architectures-json", action="store_true", help="emit the architecture matrix as JSON")
+    parser.add_argument("--systems-ecosystems", action="store_true", help="показати каталог екосистем та інструментальних ланцюжків")
+    parser.add_argument("--ecosystem-profile", choices=ECOSYSTEM_PROFILES, help="профіль проєкту для фільтрації екосистем")
+    parser.add_argument("--ecosystem-category", choices=ECOSYSTEM_CATEGORIES, help="категорія екосистеми")
+    parser.add_argument("--ecosystem", metavar="TARGET", help="точна назва або ідентифікатор екосистеми")
+    parser.add_argument("--available-ecosystems", action="store_true", help="показати лише екосистеми з доступними інструментами")
+    parser.add_argument("--ecosystems-json", action="store_true", help="вивести каталог екосистем у форматі JSON")
+
+    parser.add_argument("--operators", action="store_true", help="показати каталог операторів Reaper")
+    parser.add_argument("--operators-json", action="store_true", help="вивести каталог операторів у форматі JSON")
+
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")

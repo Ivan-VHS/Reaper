@@ -12,6 +12,10 @@ These examples are small, runnable language programs. Each source file starts wi
 | [04-resources/read_fixture.rpr](04-resources/read_fixture.rpr) | UTF-8 file reading and deterministic resource closure with `with_file` | `python -m reaper examples/04-resources/read_fixture.rpr` |
 | [modules/main.rpr](modules/main.rpr) | Import aliases, exported functions and exported values | `python -m reaper examples/modules/main.rpr` |
 
+## Ukrainian-language profile
+
+| [ka/hello.ka](ka/hello.ka) | Українські ключові слова KA, автоматичну локаль `uk`, функції та виконання через спільний runtime Reaper | `python -m reaper examples/ka/hello.ka` |
+
 ## Existing focused examples
 
 The root of this directory also contains focused programs for the flow operator, mathematical invariants, orthogonal metrics, typed registries, neural-system contracts, native scalar lowering, platform evidence and the read-only device audit. Their CI coverage is kept explicit in [the Reaper workflow](../.github/workflows/ci.yml).
