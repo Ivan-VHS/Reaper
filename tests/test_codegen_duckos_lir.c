@@ -1,5 +1,5 @@
 #include "reaper/ast.h"
-#include "reaper/codegen_duckos_lir.h"
+#include "reaper/codegen_dak_lir.h"
 #include "reaper/hir.h"
 #include "reaper/lir.h"
 #include "reaper/mir.h"
@@ -111,20 +111,20 @@ static void emits_complete_scalar_program_deterministically(void) {
     FILE *second = tmpfile();
     assert(first != NULL && second != NULL);
     ReaperCodegenError error = {0};
-    assert(reaper_codegen_duckos_dabi64_lir(&lir, first, &error));
-    assert(reaper_codegen_duckos_dabi64_lir(&lir, second, &error));
+    assert(reaper_codegen_dak_dabi64_lir(&lir, first, &error));
+    assert(reaper_codegen_dak_dabi64_lir(&lir, second, &error));
 
     char *a = read_stream(first);
     char *b = read_stream(second);
     assert(strcmp(a, b) == 0);
-    assert(strstr(a, ".note.duckos.abi") != NULL);
-    assert(strstr(a, ".globl duck_program") != NULL);
-    assert(strstr(a, ".globl duck_fn_1") != NULL);
-    assert(strstr(a, ".globl duck_fn_2") != NULL);
-    assert(strstr(a, "call duck_fn_1") != NULL);
+    assert(strstr(a, ".note.dak.abi") != NULL);
+    assert(strstr(a, ".globl dak_program") != NULL);
+    assert(strstr(a, ".globl dak_fn_1") != NULL);
+    assert(strstr(a, ".globl dak_fn_2") != NULL);
+    assert(strstr(a, "call dak_fn_1") != NULL);
     assert(strstr(a, "imulq") != NULL);
-    assert(strstr(a, "jne .Lduck_fn_2_block_") != NULL);
-    assert(strstr(a, ".size duck_program, .-duck_program") != NULL);
+    assert(strstr(a, "jne .Ldak_fn_2_block_") != NULL);
+    assert(strstr(a, ".size dak_program, .-dak_program") != NULL);
 
     free(a);
     free(b);
@@ -151,7 +151,7 @@ static void rejects_each_until_the_collection_runtime_is_present(void) {
     FILE *output = tmpfile();
     assert(output != NULL);
     ReaperCodegenError error = {0};
-    assert(!reaper_codegen_duckos_dabi64_lir(&lir, output, &error));
+    assert(!reaper_codegen_dak_dabi64_lir(&lir, output, &error));
     assert(strstr(error.message, "collection runtime") != NULL);
 
     fclose(output);
@@ -175,7 +175,7 @@ static void rejects_output_until_the_io_runtime_is_present(void) {
     FILE *output = tmpfile();
     assert(output != NULL);
     ReaperCodegenError error = {0};
-    assert(!reaper_codegen_duckos_dabi64_lir(&lir, output, &error));
+    assert(!reaper_codegen_dak_dabi64_lir(&lir, output, &error));
     assert(strstr(error.message, "I/O runtime") != NULL);
 
     fclose(output);
@@ -186,6 +186,6 @@ int main(void) {
     emits_complete_scalar_program_deterministically();
     rejects_each_until_the_collection_runtime_is_present();
     rejects_output_until_the_io_runtime_is_present();
-    puts("DuckOS DABI64 LIR codegen tests: 3 groups passed");
+    puts("DAK DABI64 LIR codegen tests: 3 groups passed");
     return 0;
 }
