@@ -1,5 +1,5 @@
-#ifndef REAPER_CODEGEN_DUCKOS_LIR_H
-#define REAPER_CODEGEN_DUCKOS_LIR_H
+#ifndef REAPER_CODEGEN_DAK_LIR_H
+#define REAPER_CODEGEN_DAK_LIR_H
 
 #include "reaper/codegen.h"
 #include "reaper/lir.h"
@@ -20,12 +20,12 @@ extern "C" {
  * Emit x86-64 GNU assembly for the scalar DABI64 v1 program subset:
  * i64 locals/parameters, direct craft calls, arithmetic/comparisons,
  * when, loop while and :: pipe-calls. Lists, each, dynamic calls and host
- * I/O are rejected until their DuckOS runtime operations are available.
+ * I/O are rejected until their DAK runtime operations are available.
  *
  * User functions are exported as duck_fn_<function-id>; the program entry
  * is duck_program. Every entry uses R10=frame, R11=result, RAX=status.
  */
-int reaper_codegen_duckos_dabi64_lir(
+int reaper_codegen_dak_dabi64_lir(
     const ReaperLirModule *module,
     FILE *output,
     ReaperCodegenError *error
