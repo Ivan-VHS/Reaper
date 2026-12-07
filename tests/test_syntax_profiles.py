@@ -121,6 +121,11 @@ class SyntaxProfileTests(unittest.TestCase):
 
         spans = highlight_spans("нехай value := 1", "file:///project/main.most-uk")
         self.assertEqual(spans[0].kind, "keyword")
+        ka_spans = highlight_spans("нехай сума := 1", "file:///project/main.ka")
+        self.assertEqual(ka_spans[0].kind, "keyword")
+        service.open("file:///project/main.ka", "}")
+        ka_diagnostics = service.analyze("file:///project/main.ka").diagnostics
+        self.assertEqual(ka_diagnostics[0].message, "неочікуваний закривальний роздільник")
 
     def test_duplicate_extensions_are_rejected(self) -> None:
         with self.assertRaises(SyntaxProfileError):
