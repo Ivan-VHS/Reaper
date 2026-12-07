@@ -8,6 +8,20 @@ The language definition lives in the Semantic Core and its conformance corpus. C
 
 **Ukrainian coding:** Reaper also provides the **KA (Код українською)** source profile for `.ka` files, with Ukrainian keywords, Unicode identifiers and `uk` diagnostics. KA maps to the same canonical Reaper grammar and semantics; `.rpr` compatibility is unchanged. See the [KA profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) and [runnable example](examples/ka_basics.ka).
 
+## KA — код українською
+
+KA дає змогу писати програми українською: `нехай`, `функція`, `повернути`, `вивести`, а також використовувати українські назви змінних і функцій (`сума`, `значення`, `обчислити`). Файли `.ka` автоматично отримують українську локаль діагностик. Синтаксис KA працює на спільному ядрі Reaper й не змінює значення оператора `::`.
+
+```ka
+нехай число := 21
+функція подвоїти(значення) {
+    повернути значення * 2
+}
+вивести подвоїти(число)
+```
+
+Докладно: [профіль KA](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) · [приклад `.ka`](examples/ka_basics.ka) · [реєстр українських ключових слів](language/ka_keyword_aliases.json).
+
 <p align="center"><img src="assets/reaper-hero.svg" alt="Reaper flow-first systems language and verified execution pipeline" width="100%"></p>
 
 [Visual system 1993–2026](docs/INFERNAL_VISUAL_SYSTEM.md) · [Technical Atlas design standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) · [Build and verify](#build-and-verify) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Language features](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Documentation index](docs/README.md)
