@@ -1,6 +1,6 @@
 # DAK system services in Reaper
 
-**Contract:** `ivan-vhs.duckos-system-services.v1`  
+**Contract:** `ivan-vhs.dak-system-services.v1`  
 **Source language:** Reaper (`.rpr`)  
 **Target:** DAK x86-64 first; other architectures use explicit target backends  
 **Status:** contract integrated; executable system-service bindings are not yet implemented
@@ -28,7 +28,7 @@ A future typed declaration may look like this:
 craft sys_become_daemon(config: DaemonConfig) -> Result<DaemonHandle, SysError>
     effect process.control, process.fd
 {
-    // Reaper compiler intrinsic; lowered only for a DuckOS target.
+    // Reaper compiler intrinsic; lowered only for a DAK target.
     yield syscore.daemonize(config)
 }
 ```
