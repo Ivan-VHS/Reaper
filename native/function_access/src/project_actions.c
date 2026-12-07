@@ -117,14 +117,18 @@ static int parse_primary(expression_parser *parser)
 
 static int parse_unary(expression_parser *parser)
 {
+    size_t sign_count = 0u;
+
     skip_space(parser);
-    if (*parser->cursor == '+' || *parser->cursor == '-') {
+    while (*parser->cursor == '+' || *parser->cursor == '-') {
         ++parser->cursor;
-        if (!parse_unary(parser)) return 0;
-        ++parser->nodes;
-        return 1;
+        ++sign_count;
+        if (sign_count > 256u) return 0;
+        skip_space(parser);
     }
-    return parse_primary(parser);
+    if (!parse_primary(parser)) return 0;
+    parser->nodes += sign_count;
+    return 1;
 }
 
 static int parse_multiplicative(expression_parser *parser)
