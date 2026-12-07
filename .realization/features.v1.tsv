@@ -1,0 +1,13 @@
+id	state	implementation	verification	evidence	next_action_or_blocker
+realization-gate	IMPLEMENTED	tools/realization_gate.c	tools/realization_gate.c	.github/workflows/realization-audit.yml	Await green audit CI on this branch before promoting to VERIFIED
+repo-inventory-completeness	BLOCKED	-	-	README.md	Reconcile all Semantic Core forms language catalogues native backends compiler stages public APIs and conformance fixtures
+reaper-pattern-system	DECLARED	-	-	docs/FEATURES.md	Implement pattern values transactional captures scans transformations and bounded tables with semantic and runtime conformance tests
+static-type-analysis	PARTIAL	-	-	docs/FEATURES.md	Close the documented analysis gaps and prove each diagnostic class with positive negative and source-location fixtures
+engine-foundry	PARTIAL	-	-	docs/FEATURES.md	Move beyond reference-runtime dispatch by implementing and qualifying the required native adapters and lifecycle behavior
+execution-trace-hooks	PARTIAL	-	-	docs/FEATURES.md	Connect the implemented native event ledger to frontend VM and backend emission hooks with bounded trace tests
+rivet-project-generation	PARTIAL	-	-	docs/FEATURES.md	Implement project source emission and package backend; planning and dependency closure alone are not delivered project output
+studio-native-host-adapters	PARTIAL	-	-	docs/FEATURES.md	Implement and qualify native renderer sensors device transport durable store and rollback executor rather than policy-only contracts
+native-c17-language-backend	PARTIAL	-	-	docs/FEATURES.md	Complete source-language and runtime parity beyond the documented compiler slice with exact conformance coverage
+volt-source-lowering	PARTIAL	-	-	docs/FEATURES.md	Implement general .rpr source lowering into the VOLT native backend; the fifteen handlers do not prove general source execution
+processor-kernel-native-runtime	PARTIAL	-	-	docs/FEATURES.md	Replace the reference model boundary with a native scheduler and runtime tests before making native SMP or privileged-execution claims
+framework-programme-exact-head-ci	PARTIAL	-	-	docs/FEATURES.md	Run and retain CI evidence for the exact framework branch head; a source-complete branch is not verified until its exact revision passes
