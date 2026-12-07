@@ -86,16 +86,40 @@ class StructuredDiagnostic:
         return asdict(self)
 
 
-def explain_diagnostic(code: str) -> dict[str, str] | None:
-    definition = _DEFINITIONS.get(code.strip().upper()) if isinstance(code, str) else None
-    return dict(definition) if definition else None
+def _localized_definition(code: str, locale: str) -> dict[str, str] | None:
+    definition = _DEFINITIONS.get(code)
+    if definition is None:
+        return None
+    result = dict(definition)
+    if locale == "uk":
+        text = _UKRAINIAN_TEXT.get(code)
+        if text is not None:
+            result.update(zip(("title", "summary", "causes", "help"), text))
+    return result
 
 
-def diagnostic_definitions() -> tuple[dict[str, str], ...]:
-    return tuple(dict(item) for item in _DEFINITIONS.values())
+def explain_diagnostic(code: str, locale: str = "en") -> dict[str, str] | None:
+    normalized = code.strip().upper() if isinstance(code, str) else ""
+    return _localized_definition(normalized, locale)
 
 
-def diagnose_exception(error: ReaperError, fallback_file: str | None = None) -> StructuredDiagnostic:
+def diagnostic_definitions(locale: str = "en") -> tuple[dict[str, str], ...]:
+    return tuple(
+        item for code in _DEFINITIONS
+        if (item := _localized_definition(code, locale)) is not None
+    )
+
+
+def diagnose_exception(
+    error: ReaperError,
+    fallback_file: str | None = None,
+    locale: str | None = None,
+) -> StructuredDiagnostic:
+    selected_locale = locale or getattr(error, "locale", None)
+    if selected_locale is None and isinstance(fallback_file, str):
+        if fallback_file.lower().endswith((".ka", ".most-uk")):
+            selected_locale = "uk"
+    definition_locale = selected_locale or "en"
     if isinstance(error, LexError):
         code = "RPR-E0001"
     elif isinstance(error, ParseError):
@@ -130,7 +154,7 @@ def diagnose_exception(error: ReaperError, fallback_file: str | None = None) -> 
     else:
         end_column = column + 1
 
-    definition = _DEFINITIONS[code]
+    definition = _localized_definition(code, definition_locale) or _DEFINITIONS[code]
     return StructuredDiagnostic(
         code=code,
         severity=definition["severity"],
