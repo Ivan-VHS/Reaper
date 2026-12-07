@@ -118,14 +118,18 @@ static int rg_split_tsv(char *line, char *fields[RG_FIELD_COUNT])
     char *cursor = line;
     if (line == NULL || fields == NULL) return 0;
     while (count < RG_FIELD_COUNT) {
+        char *separator;
         fields[count++] = cursor;
-        cursor = strchr(cursor, '\t');
-        if (cursor == NULL) break;
-        *cursor = '\0';
-        ++cursor;
+        separator = strchr(cursor, '\t');
+        if (separator == NULL) {
+            cursor = NULL;
+            break;
+        }
+        if (count == RG_FIELD_COUNT) return 0;
+        *separator = '\0';
+        cursor = separator + 1;
     }
-    if (cursor != NULL && strchr(cursor, '\t') != NULL) return 0;
-    return count == RG_FIELD_COUNT;
+    return count == RG_FIELD_COUNT && cursor == NULL;
 }
 static void rg_count_state(rg_counts *counts, const char *state)
 {
@@ -153,6 +157,10 @@ static int rg_self_test(void)
     } } while (0)
     RG_EXPECT(rg_split_tsv(row, fields), "six-column TSV parser");
     RG_EXPECT(strcmp(fields[0], "demo-feature") == 0, "TSV first field");
+    {
+        char extra_column[] = "a\tb\tc\td\te\tf\tg";
+        RG_EXPECT(!rg_split_tsv(extra_column, fields), "extra TSV columns rejected");
+    }
     rg_count_state(&counts, "PARTIAL");
     RG_EXPECT(counts.total == 1U && counts.partial == 1U, "lifecycle counters");
     RG_EXPECT(rg_valid_id("kernel-memory-manager"), "valid feature id");
@@ -281,6 +289,10 @@ static int rg_audit(const char *manifest_path, int release_mode, const char *que
     }
     if (!header_seen) {
         (void)fprintf(stderr, "realization-gate: manifest has no header\n");
+        ++errors;
+    }
+    if (counts.total == 0U) {
+        (void)fprintf(stderr, "realization-gate: empty feature inventory is not allowed\n");
         ++errors;
     }
     (void)printf("\nRealization audit: %lu feature(s) | declared=%lu queued=%lu partial=%lu implemented=%lu verified=%lu blocked=%lu deferred=%lu rejected=%lu deprecated=%lu\n",
