@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from reaper.codex66_ui import Codex66Window
+from reaper.codex66_ui import VHS66Window
 from reaper.codex66 import (
     CATEGORIES, FEATURES, STATUS_LABELS, export_json,
     search_features, status_counts, validate_catalog,
@@ -10,7 +10,7 @@ from reaper.codex66 import (
 
 class Codex66CatalogueTests(unittest.TestCase):
     def test_public_window_uses_vhs_brand(self):
-        self.assertIn("VHS-66", Codex66Window.__doc__)
+        self.assertIn("VHS-66", VHS66Window.__doc__)
 
     def test_catalogue_has_66_ordered_unique_entries(self):
         self.assertEqual(validate_catalog(), 66)
