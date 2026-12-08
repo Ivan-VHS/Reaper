@@ -70,7 +70,7 @@
   },
   "capabilities": [
     "translation.document.max_60000_unicode_code_points",
-    "translation.provider.openai_compatible",
+    "translation.provider.vhs_chat_completions",
     "document.markdown.semantic_chunking",
     "document.structural_shield",
     "document.context_passport",
