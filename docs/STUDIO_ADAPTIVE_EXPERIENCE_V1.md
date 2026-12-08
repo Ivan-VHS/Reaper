@@ -37,7 +37,7 @@ The module has no ambient clock, filesystem, network, microphone, camera, clipbo
 | 16 | Gaze + Pinch | Require stable dwell, consented input and a deliberate pinch before activation. | Gaze and gesture sensors are external adapters. |
 | 17 | Anti-Midas Dwell | Reject glances, short dwell and unstable focus; gaze alone cannot activate. | Gaze measurement remains a host responsibility. |
 | 18 | Cross-Device Continuum | Validate device identity, content hash, increasing sequence and explicit transfer consent. | Discovery, authenticated transport and live handoff are not implemented here. |
-| 19 | Contextual Whisper | Require resolved object and recipient references and wait for explicit user confirmation. | Microphone, active-window context and messaging providers are external. |
+| 19 | Context Bridge | Require resolved object and recipient references and wait for explicit user confirmation. | Microphone, active-window context and messaging providers are external. |
 | 20 | Cognitive Calm | Compute a transient interaction-load score; optional wearable input is ignored unless explicit consent is true. | Telemetry acquisition and notification suppression are host functions. No biometric value is persisted by this module. |
 | 21 | Perceptual Adaptation | Apply contrast minimums, font scaling, parallax reduction and zero-motion overrides. | Host applies the profile and may need a richer user accessibility profile. |
 | 22 | Live Data Flow Aura | Validate sensor/network/filesystem flow records and expose them only while the privacy hold is active. | Host supplies audited live access telemetry; this module does not inspect processes or packets. |
@@ -102,7 +102,7 @@ The module exposes \`studio_adaptive_feature_catalog\` and \`studio_adaptive_con
 - \`studio_agent_cursor_create\`, \`studio_agent_takeover\`, \`studio_agent_inverse_trail_valid\`
 - \`studio_dual_projection_create\`, \`studio_clipboard_suggestion\`, \`studio_pipeline_order\`
 - \`studio_state_capsule_compact\`, \`studio_anti_midas_dwell\`, \`studio_gaze_pinch_gate\`
-- \`studio_device_handoff_plan\`, \`studio_contextual_whisper_plan\`, \`studio_cognitive_calm_profile\`
+- \`studio_device_handoff_plan\`, \`studio_context_bridge_plan\`, \`studio_cognitive_calm_profile\`
 - \`studio_perceptual_profile\`, \`studio_privacy_aura\`
 - \`studio_semantic_snapshot_valid\`, \`studio_semantic_restore_preview\`
 - \`studio_eco_render_profile\`
