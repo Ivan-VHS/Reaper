@@ -2,10 +2,6 @@
 
 Reaper is a flow-first programming language with its own `.rpr` syntax, typed program semantics, contract checks, source-aware diagnostics and a Python reference runtime. It makes data movement, state changes and effect boundaries explicit; its native C17 compiler path is a separately qualified, partial implementation.
 
-[![Reaper CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
-[![Desktop Build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
-[![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
-
 ## Language overview
 
 Reaper is intended for developers who need inspectable control and data flow, explicit contracts, bounded execution and compiler behavior that can be checked against a conformance corpus.
