@@ -103,6 +103,7 @@ reaper_add_source_module(reaper_ir_objects
 reaper_add_source_module(reaper_compiler_ir_objects
     src/compiler_frontend.c
     src/compiler_ir.c
+    src/compiler_pipeline.c
 )
 
 # Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
@@ -337,6 +338,11 @@ if(REAPER_BUILD_TESTS)
  add_library(reaper-compiler-ir-generated OBJECT
      "${REAPER_COMPILER_IR_GENERATED_C}")
  add_dependencies(reaper-compiler-ir-generated reaper-compiler-ir-tests)
+
+ add_executable(reaper-compiler-pipeline-tests tests/test_compiler_pipeline.c)
+ target_link_libraries(reaper-compiler-pipeline-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-compiler-pipeline-tests)
+ add_test(NAME native-compiler-pipeline COMMAND reaper-compiler-pipeline-tests)
 
  add_executable(reaper-harw-tests tests/test_harw.c)
  target_link_libraries(reaper-harw-tests PRIVATE reaper_core)
