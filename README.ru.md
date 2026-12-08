@@ -1,6 +1,6 @@
 # Reaper — потоковый системный язык
 
-<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan=VHS — Reaper" width="100%"></p>
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS — Reaper" width="100%"></p>
 
 **Делай исполнение явным. Закрепляй эффекты контрактами. Проверяй семантику до доверия backend.**
 
