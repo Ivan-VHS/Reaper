@@ -14,7 +14,8 @@ README = ROOT / "README.md"
 AGENTS = ROOT / "AGENTS.md"
 PALETTE = ("#090A0C", "#FFD400", "#F5F2E9", "#A6A6A6")
 # Construct the vendor strings so this guard does not flag its own source.
-FORBIDDEN_VISIBLE_MARKS = ("Open" + "AI", "Chat" + "GPT", "api." + "open" + "ai.com", "open" + "ai_" + "compatible", "OPEN" + "AI_" + "API_KEY")
+FORBIDDEN_VISIBLE_MARKS = ("Open" + "AI", "Chat" + "GPT", "CODEX-" + "66", "api." + "open" + "ai.com", "open" + "ai_" + "compatible", "OPEN" + "AI_" + "API_KEY")
+FORBIDDEN_DOC_MARKS = ("Codex" + "No",)
 FORBIDDEN_WORD_MARKS = ("GPT", "Whisper", "Sora")
 EXCLUDED_PARTS = {
     ".git", ".venv", "venv", "node_modules", "vendor", "third_party",
@@ -91,6 +92,10 @@ def verify() -> list[str]:
                 errors.append(
                     f"{path.relative_to(ROOT)}: external AI brand mark remains in a public-facing surface"
                 )
+        if path.suffix.casefold() in {".md", ".markdown", ".svg", ".html", ".htm"}:
+            for mark in FORBIDDEN_DOC_MARKS:
+                if mark.casefold() in text.casefold():
+                    errors.append(f"{path.relative_to(ROOT)}: legacy public product label remains: {mark}")
         for mark in FORBIDDEN_WORD_MARKS:
             if re.search(rf"\b{re.escape(mark)}\b", text, flags=re.IGNORECASE):
                 errors.append(
