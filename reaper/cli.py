@@ -55,6 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cc", metavar="COMPILER", help="GCC/Clang-compatible compiler for --native; otherwise CC or PATH is used")
     parser.add_argument("--optimization", choices=("0", "1", "2", "3", "s"), default="2", help="native build optimization level (default: 2)")
     parser.add_argument("--cache-dir", type=Path, metavar="PATH", help="opt in to a verified content-addressed native build cache")
+    parser.add_argument("--include-dir", action="append", default=[], metavar="PATH", help="add a C header search directory for --native")
+    parser.add_argument("--library-dir", action="append", default=[], metavar="PATH", help="add a native library search directory for --native")
+    parser.add_argument("--link-library", action="append", default=[], metavar="NAME", help="link a native library by name (for example sqlite3)")
 
     parser.add_argument("--module-graph", action="store_true", help="print the transitive Reaper module graph as JSON without executing code")
     parser.add_argument("--heap-bytes", type=int, default=64 * 1024 * 1024, help="managed heap ceiling in bytes")
@@ -68,10 +71,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--language-profile", choices=("pytyliki", "reaper", "oplague"), help="rank systems languages for a project profile")
     parser.add_argument("--available-languages", action="store_true", help="show only candidate toolchains found on PATH")
     parser.add_argument("--systems-json", action="store_true", help="emit the systems-language matrix as JSON")
+
+    parser.add_argument("--systems-ecosystems", action="store_true", help="list the systems ecosystem catalogue")
+    parser.add_argument("--ecosystem-profile", choices=ECOSYSTEM_PROFILES, help="rank ecosystems for a project profile")
+    parser.add_argument("--ecosystem-category", choices=ECOSYSTEM_CATEGORIES, help="filter by ecosystem category")
+    parser.add_argument("--ecosystem", metavar="TARGET", help="select one exact systems ecosystem target")
+    parser.add_argument("--available-ecosystems", action="store_true", help="show only ecosystems with available local toolchains")
+    parser.add_argument("--ecosystems-json", action="store_true", help="emit the systems ecosystem matrix as JSON")
     parser.add_argument("--systems-architectures", action="store_true", help="list the 14 CPU, MCU and virtual-ISA architecture profiles")
     parser.add_argument("--architecture-profile", choices=("pytyliki", "reaper", "oplague"), help="rank target architectures for a project profile")
     parser.add_argument("--available-architectures", action="store_true", help="show only architecture toolchain candidates found on PATH")
     parser.add_argument("--architectures-json", action="store_true", help="emit the architecture matrix as JSON")
+    parser.add_argument("--operators", action="store_true", help="list the symbolic operator registry")
+    parser.add_argument("--operators-json", action="store_true", help="emit the symbolic operator registry as JSON")
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")
@@ -157,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--optimization requires --native")
     if args.cache_dir is not None and args.native is None:
         parser.error("--cache-dir requires --native")
+    if (args.include_dir or args.library_dir or args.link_library) and args.native is None:
+        parser.error("--include-dir, --library-dir and --link-library require --native")
     if native_requested:
         conflicting_mode = any((
             args.check, args.repl, args.evolve, args.audit_log, args.verify_audit_log,
@@ -206,6 +220,9 @@ def main(argv: list[str] | None = None) -> int:
                     compiler=args.cc,
                     optimization=args.optimization,
                     cache_dir=args.cache_dir,
+                    include_dirs=tuple(args.include_dir),
+                    library_dirs=tuple(args.library_dir),
+                    link_libraries=tuple(args.link_library),
                 )
                 if args.json:
                     print(json.dumps({

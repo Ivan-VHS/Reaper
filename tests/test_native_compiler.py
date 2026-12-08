@@ -110,6 +110,41 @@ class NativeCompilerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, "12\n10\nnative ✓\n")
 
+    def test_native_link_flags_are_ordered_and_skip_unfingerprinted_cache(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-native-link-") as folder:
+            root = Path(folder)
+            output = root / ("program.exe" if os.name == "nt" else "program")
+            cache = root / "cache"
+            observed: list[str] = []
+
+            def fake_compiler(command, **_kwargs):
+                observed.extend(command)
+                executable = Path(command[command.index("-o") + 1])
+                executable.write_bytes(b"test executable")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with patch("reaper.native_compiler.find_c_compiler", return_value="fakecc"), \
+                 patch("reaper.native_compiler.shutil.which", return_value=str(root / "fakecc")), \
+                 patch("reaper.native_compiler.subprocess.run", side_effect=fake_compiler):
+                build_executable(
+                    "emit 1\n", output, filename="linked.rpr",
+                    include_dirs=(root,), library_dirs=(root,),
+                    link_libraries=("sqlite3",), cache_dir=cache,
+                )
+
+            self.assertIn(f"-I{root.resolve()}", observed)
+            self.assertIn(f"-L{root.resolve()}", observed)
+            self.assertIn("-lsqlite3", observed)
+            c_source = next(item for item in observed if item.endswith(".c"))
+            self.assertLess(observed.index(c_source), observed.index("-lsqlite3"))
+            self.assertFalse(cache.exists())
+
+    def test_native_link_library_names_reject_compiler_flags(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-native-link-invalid-") as folder:
+            output = Path(folder) / "program"
+            with self.assertRaisesRegex(ValueError, "invalid link library name"):
+                build_executable("emit 1\n", output, link_libraries=("-Wl,--as-needed",))
+
     def test_rejects_unknown_names_and_immutable_assignment(self) -> None:
         with self.assertRaisesRegex(NativeCompileError, "unknown name 'missing'"):
             compile_source("emit missing\n", "bad-name.rpr")
