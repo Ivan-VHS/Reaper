@@ -1,5 +1,7 @@
 # Reaper — 面向流的系统语言
 
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan=VHS — Reaper" width="100%"></p>
+
 **让执行过程显式化。为每种 effect 定义契约。在信任 backend 之前先验证语义。**
 
 Reaper 是一种面向流的系统语言，拥有自己的源代码语法（`.rpr`）、语言语义、诊断系统和开发工具。它围绕类型化操作、显式 effect、不变量和可检查执行来设计，而不是把宿主语言脚本包装成一门新语言。
