@@ -14,7 +14,7 @@ README = ROOT / "README.md"
 AGENTS = ROOT / "AGENTS.md"
 PALETTE = ("#090A0C", "#FFD400", "#F5F2E9", "#A6A6A6")
 # Construct the vendor strings so this guard does not flag its own source.
-FORBIDDEN_VISIBLE_MARKS = ("Open" + "AI", "Chat" + "GPT")
+FORBIDDEN_VISIBLE_MARKS = ("Open" + "AI", "Chat" + "GPT", "api." + "openai.com", "openai_" + "compatible", "OPENAI_" + "API_KEY")
 EXCLUDED_PARTS = {
     ".git", ".venv", "venv", "node_modules", "vendor", "third_party",
     "third-party", "build", "dist", "target", "__pycache__",
@@ -23,7 +23,7 @@ EXCLUDED_PARTS = {
 
 def public_surfaces() -> list[Path]:
     candidates = [README, BRAND_ASSET]
-    for suffix in ("*.svg", "*.html", "*.htm"):
+    for suffix in ("*.md", "*.markdown", "*.txt", "*.json", "*.yaml", "*.yml", "*.toml", "*.ini", "*.py", "*.c", "*.h", "*.cc", "*.cpp", "*.js", "*.mjs", "*.jsx", "*.ts", "*.tsx", "*.css", "*.svg", "*.html", "*.htm", "*.rpr", "*.sh"):
         candidates.extend(ROOT.rglob(suffix))
     result: list[Path] = []
     seen: set[Path] = set()
