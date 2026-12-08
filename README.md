@@ -8,6 +8,12 @@ The language definition lives in the Semantic Core and its conformance corpus. C
 
 <p align="center"><img src="assets/reaper-hero.svg" alt="Reaper flow-first systems language and verified execution pipeline" width="100%"></p>
 
+## Studio visual preview
+
+<p align="center"><img src="assets/readme/screenshots/workbench-preview.jpg" alt="Reaper Studio design preview with source editor, semantic inspector, flow graph and diagnostics" width="100%"></p>
+
+<sub>Visual design concept for the Studio workbench; it is not evidence of full IDE, compiler or backend feature completeness.</sub>
+
 [Visual system 1993–2026](docs/INFERNAL_VISUAL_SYSTEM.md) · [Technical Atlas design standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) · [Build and verify](#build-and-verify) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Language features](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Documentation index](docs/README.md)
 
 ## Language contract
