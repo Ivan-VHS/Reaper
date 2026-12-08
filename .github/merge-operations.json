@@ -117,7 +117,7 @@
     "audit": "Record the PR, source and target refs, checks, review state, merge method, resulting commit SHA and outcome."
   },
   "agent_identity": {
-    "chatgpt_github_user": null,
+    "assistant_github_user": null,
     "note": "The assistant is not a GitHub account. Unattended automation needs a dedicated GitHub App or service account with only the permissions it needs. Do not grant ruleset-bypass permissions."
   }
 }
