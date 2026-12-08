@@ -145,6 +145,7 @@ def main() -> int:
             summary.write("## Ivan=VHS brand audit\n\n")
             summary.write(f"- Branding violations: **{len(violations)}**\n")
             summary.write(f"- Retained technical interoperability references: **{len(technical)}**\n")
+            summary.write(f"- Preserved legal/upstream notices: **{len(legal)}**\n")
             if violations:
                 summary.write("\n### Violations\n")
                 for item in violations:
