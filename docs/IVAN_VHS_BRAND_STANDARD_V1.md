@@ -1,15 +1,15 @@
-# Ivan=VHS — Portfolio Brand Standard v1
+# Ivan-VHS — Portfolio Brand Standard v1
 
-**Canonical display name:** Ivan=VHS  
+**Canonical display name:** Ivan-VHS  
 **GitHub owner / URL handle:** Ivan-VHS (retain the hyphen in URLs, clone paths, package coordinates and API identifiers)  
 **Scope:** first-party repositories, documentation, developer tools, desktop/web interfaces, screenshots and release surfaces  
 **Status:** portfolio identity standard; product-specific visual systems remain authoritative for their own interfaces
 
 ## 1. Brand architecture
 
-Ivan=VHS is the parent engineering identity. Each repository keeps its own exact product name, purpose, technical vocabulary and domain-specific visual character. The parent brand identifies authorship and portfolio membership; it does not replace a product wordmark or imply that all projects share one application.
+Ivan-VHS is the parent engineering identity. Each repository keeps its own exact product name, purpose, technical vocabulary and domain-specific visual character. The parent brand identifies authorship and portfolio membership; it does not replace a product wordmark or imply that all projects share one application.
 
-Use the exact display spelling **Ivan=VHS** in visible brand copy. Use **Ivan-VHS** only where the literal GitHub owner, URL, repository path, clone URL, package namespace or other technical identifier requires it.
+Use the exact display spelling **Ivan-VHS** in visible brand copy. Use **Ivan-VHS** only where the literal GitHub owner, URL, repository path, clone URL, package namespace or other technical identifier requires it.
 
 ## 2. Master visual signature
 
@@ -36,7 +36,7 @@ Keep each product's established wordmark, icon, palette and interaction grammar 
 - DAK keeps its DAK product identity and its own approved desktop/mobile theme.
 - Pytyliki, VentuSample, OPlague, MEMENTO and Ynifed keep their product-specific task cues and visual hierarchy.
 
-The common parent signature is the exact **Ivan=VHS** wordmark and the black / yellow / chalk / grey frame, not identical product screens.
+The common parent signature is the exact **Ivan-VHS** wordmark and the black / yellow / chalk / grey frame, not identical product screens.
 
 ## 4. README and repository surfaces
 
@@ -60,7 +60,7 @@ Use descriptive alt text. Do not present illustrative mock-ups as live screensho
 
 ## 6. AI and provider branding
 
-First-party product identity must be Ivan=VHS. Remove third-party company logos, promotional lockups, default attribution banners and assistant-specific identity strings from first-party interfaces and documentation when they are not required.
+First-party product identity must be Ivan-VHS. Remove third-party company logos, promotional lockups, default attribution banners and assistant-specific identity strings from first-party interfaces and documentation when they are not required.
 
 Do not falsify interoperability or provenance. Provider-neutral code may describe the exact request/response shape and endpoint path it implements. If a third-party protocol, model identifier, SDK, service or compatibility target is genuinely required for operation, retain the minimum precise technical reference in the integration documentation and configuration; do not present it as the product's parent brand or imply endorsement. Preserve legal notices, copyright statements, licences, notices for copied/upstream code, dependency attribution and SBOM provenance exactly as required.
 
@@ -72,7 +72,7 @@ Do not silently rename wire-format fields, endpoint paths, model IDs, environmen
 - Never stretch, recolour or crop a product mark in a way that changes its meaning.
 - Do not invent sponsor, customer, certification, partnership or endorsement badges.
 - Do not insert generic “Powered by …” copy unless it is factually necessary and explicitly tied to the selected integration.
-- Keep the visible parent label exactly **Ivan=VHS**; the GitHub account slug stays **Ivan-VHS**.
+- Keep the visible parent label exactly **Ivan-VHS**; the GitHub account slug stays **Ivan-VHS**.
 
 ## 8. Verification gate
 
