@@ -1,6 +1,6 @@
 # Reaper — UI/UX Profile — Stage 0.5
 
-**Shared standard:** [Ivan=VHS Technical Atlas](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md).
+**Shared standard:** [Ivan-VHS Technical Atlas](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md).
 
 This file keeps only the Reaper Studio toolkit notes. The shared specification owns common interaction rules, accessibility budgets, theme/component contracts and the definition of done.
 
