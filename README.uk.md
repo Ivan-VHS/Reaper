@@ -1,6 +1,6 @@
 # Reaper — потокова системна мова
 
-<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan=VHS — Reaper" width="100%"></p>
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS — Reaper" width="100%"></p>
 
 **Роби виконання явним. Закріплюй ефекти контрактами. Перевіряй семантику, перш ніж довіряти backend.**
 
