@@ -12,7 +12,7 @@ from .codex66 import (
 )
 
 
-class Codex66Window(tk.Toplevel):
+class VHS66Window(tk.Toplevel):
     """Searchable, evidence-based VHS-66 browser for the 66 IDE capability records."""
 
     def __init__(self, master: tk.Misc, commands: Mapping[str, Callable[[], object]]) -> None:
@@ -248,3 +248,7 @@ class Codex66Window(tk.Toplevel):
         self.category_var.set("Все (66)")
         self.status_var.set("Все статусы")
         self._refresh()
+
+
+# Legacy import alias for callers that still use the historical class name.
+Codex66Window = VHS66Window
