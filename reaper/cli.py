@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import json
 import sys
 import time
 from pathlib import Path
@@ -35,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steps", type=int, default=1_000_000, help="maximum execution steps (default: 1000000)")
     parser.add_argument("--items", type=int, default=100_000, help="maximum items in any collection (default: 100000)")
     parser.add_argument("--text-length", type=int, default=1_000_000, help="maximum text length in characters (default: 1000000)")
-    parser.add_argument("--version", action="version", version="Reaper 0.1.0")
+    parser.add_argument("--version", action="version", version="Reaper 0.2.0")
     parser.add_argument(
         "--syntax", choices=tuple(item.profile_id for item in available_syntax_profiles()),
         help="explicit source syntax profile; by default the file extension selects it",
@@ -69,9 +68,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--available-languages", action="store_true", help="show only candidate toolchains found on PATH")
     parser.add_argument("--systems-json", action="store_true", help="emit the systems-language matrix as JSON")
     parser.add_argument("--systems-architectures", action="store_true", help="list the 14 CPU, MCU and virtual-ISA architecture profiles")
+    parser.add_argument("--systems-ecosystems", action="store_true", help="list the 40 low-level ecosystem profiles")
+    parser.add_argument("--ecosystem-profile", choices=ECOSYSTEM_PROFILES, help="rank ecosystem entries for a project profile")
+    parser.add_argument("--ecosystem-category", choices=ECOSYSTEM_CATEGORIES, help="filter ecosystem entries by category")
+    parser.add_argument("--ecosystem", metavar="ID_OR_NAME", help="show a single ecosystem entry")
+    parser.add_argument("--available-ecosystems", action="store_true", help="show only ecosystem toolchains found on PATH")
+    parser.add_argument("--ecosystems-json", action="store_true", help="emit ecosystem matrix as JSON")
     parser.add_argument("--architecture-profile", choices=("pytyliki", "reaper", "oplague"), help="rank target architectures for a project profile")
     parser.add_argument("--available-architectures", action="store_true", help="show only architecture toolchain candidates found on PATH")
     parser.add_argument("--architectures-json", action="store_true", help="emit the architecture matrix as JSON")
+    parser.add_argument("--operators", action="store_true", help="print the registered operator catalogue")
+    parser.add_argument("--operators-json", action="store_true", help="emit the registered operator catalogue as JSON")
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")

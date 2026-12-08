@@ -211,12 +211,17 @@ class Interpreter:
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
         maza_poll_interval_ms: int = 1_000,
+        capsule_root: str | Path | None = None,
+        max_capsule_bytes: int = 8 * 1024 * 1024,
+        max_capsule_snapshots: int = 16,
     ) -> None:
         if (
             max_steps < 1
             or max_call_depth < 1
             or max_collection_items < 1
             or max_text_length < 1
+            or max_capsule_bytes < 256
+            or max_capsule_snapshots < 2
         ):
             raise ValueError("execution limits must be positive")
         self.output = output
@@ -1024,6 +1029,14 @@ class Interpreter:
                 value = self._call(function, [value], token)
                 history.append(value)
             return history
+
+        def make_stream(values: Any) -> StreamValue:
+            token = Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                values,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
 
         register("ok", ResultValue.ok, 1, 1)
         register("err", ResultValue.err, 1, 1)
