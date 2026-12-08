@@ -1298,7 +1298,7 @@ def compile_source(
 
 
 def find_c_compiler(explicit: str | None = None) -> str:
-    """Find a GCC/Clang-compatible C compiler without invoking a shell."""
+    """Find a GCC/Clang-compatible host C compiler without invoking a shell."""
     requested = explicit or os.environ.get("CC")
     candidates = [requested] if requested else ["cc", "clang", "gcc"]
     for candidate in candidates:
@@ -1307,6 +1307,65 @@ def find_c_compiler(explicit: str | None = None) -> str:
     raise NativeToolchainError(
         "no GCC/Clang-compatible C compiler found; install clang or GCC, or use --emit-c"
     )
+
+
+def find_windows_c_compiler(explicit: str | None = None) -> str:
+    """Find a MinGW-w64 compiler capable of producing Windows x64 PE images."""
+    requested = explicit or os.environ.get("REAPER_WINDOWS_CC")
+    candidates = [requested] if requested else [
+        "x86_64-w64-mingw32-gcc",
+        "x86_64-w64-mingw32-clang",
+    ]
+    for candidate in candidates:
+        if candidate and shutil.which(candidate):
+            return candidate
+    raise NativeToolchainError(
+        "Windows x64 builds need MinGW-w64; install x86_64-w64-mingw32-gcc "
+        "or set REAPER_WINDOWS_CC / pass --cc. A .exe suffix alone does not create a Windows executable."
+    )
+
+
+def _verify_windows_pe32_plus(executable: Path) -> None:
+    """Reject files that are not AMD64 Windows PE32+ executable images."""
+    try:
+        if executable.is_symlink():
+            raise NativeToolchainError("Windows executable output must not be a symbolic link")
+        size = executable.stat().st_size
+        if size < 0x40:
+            raise NativeToolchainError("Windows target compiler did not create a valid PE image (missing DOS header)")
+        with executable.open("rb") as stream:
+            dos_header = stream.read(0x40)
+            if len(dos_header) != 0x40 or dos_header[:2] != b"MZ":
+                raise NativeToolchainError("Windows target compiler output is not a PE image (missing MZ signature)")
+            pe_offset = int.from_bytes(dos_header[0x3C:0x40], "little")
+            if pe_offset < 0x40 or pe_offset > size - 24:
+                raise NativeToolchainError("Windows target compiler output has an invalid PE header offset")
+            stream.seek(pe_offset)
+            coff_header = stream.read(24)
+            if len(coff_header) != 24 or coff_header[:4] != b"PE\\0\\0":
+                raise NativeToolchainError("Windows target compiler output is missing the PE signature")
+            machine = int.from_bytes(coff_header[4:6], "little")
+            section_count = int.from_bytes(coff_header[6:8], "little")
+            optional_size = int.from_bytes(coff_header[20:22], "little")
+            characteristics = int.from_bytes(coff_header[22:24], "little")
+            if machine != 0x8664:
+                raise NativeToolchainError(
+                    f"Windows target produced machine 0x{machine:04X}; expected AMD64 (0x8664)"
+                )
+            if section_count < 1 or optional_size < 2 or not (characteristics & 0x0002):
+                raise NativeToolchainError("Windows target output is not a complete executable image")
+            optional_offset = pe_offset + 24
+            section_table_end = optional_offset + optional_size + section_count * 40
+            if section_table_end > size:
+                raise NativeToolchainError("Windows target compiler output has truncated PE sections")
+            stream.seek(optional_offset)
+            optional_magic = stream.read(2)
+            if optional_magic != b"\\x0b\\x02":
+                raise NativeToolchainError(
+                    "Windows target produced PE32 or an unknown optional header; expected PE32+"
+                )
+    except OSError as error:
+        raise NativeToolchainError(f"cannot inspect Windows executable {executable}: {error}") from error
 
 
 _NATIVE_CACHE_SCHEMA = "reaper.native-build-cache.v1"
@@ -1439,31 +1498,47 @@ def build_executable(
     optimization: str = "2",
     timeout: float = 120.0,
     cache_dir: str | Path | None = None,
+    target: str = "host",
+    syntax: str | None = None,
 ) -> Path:
-    """Build a native host executable, optionally reusing a verified local cache.
+    """Build a host executable or a verified Windows x64 PE32+ executable.
 
-    The compiler is invoked as an argument vector (never through a shell). Cache
-    entries are content-addressed, integrity-checked and safe to delete. A cache
-    miss compiles normally; a malformed or stale entry never becomes executable.
+    Reaper emits its checked C17 subset and invokes a GCC/Clang-compatible
+    toolchain as an argument vector (never through a shell). Windows cross
+    builds use MinGW-w64; a .exe filename by itself never selects that target.
+    Cache entries are target-specific, content-addressed and integrity-checked.
     """
     if optimization not in {"0", "1", "2", "3", "s"}:
         raise ValueError("optimization must be one of 0, 1, 2, 3, or s")
     if not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ValueError("timeout must be a positive number of seconds")
-    cc = find_c_compiler(compiler)
-    compiler_location = shutil.which(cc)
-    if not compiler_location:
-        raise NativeToolchainError("resolved C compiler disappeared from PATH")
-    compiler_path = Path(compiler_location).resolve()
+    if target not in {"host", "windows-x64"}:
+        raise ValueError("target must be 'host' or 'windows-x64'")
+
     destination = Path(output).expanduser().resolve()
     if filename != "<memory>" and destination == Path(filename).expanduser().resolve():
         raise ValueError("native output must not overwrite its Reaper source file")
     if destination.suffix.casefold() in {".c", ".h"} | supported_source_extensions():
         raise ValueError("native output must be an executable path, not a Reaper source or C header/source path")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    generated = compile_source(source, filename)
+    if target == "windows-x64" and destination.suffix.casefold() != ".exe":
+        raise ValueError("the windows-x64 target requires an output path ending in .exe")
 
-    executable_name = "program.exe" if os.name == "nt" else "program"
+    cc = find_windows_c_compiler(compiler) if target == "windows-x64" else find_c_compiler(compiler)
+    compiler_location = shutil.which(cc)
+    if not compiler_location:
+        raise NativeToolchainError("resolved C compiler disappeared from PATH")
+    compiler_path = Path(compiler_location).resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    generated = compile_source(source, filename, syntax=syntax)
+
+    executable_name = "program.exe" if target == "windows-x64" or os.name == "nt" else "program"
+    compiler_basename = Path(cc).name.casefold()
+    compiler_target_flags = (
+        ["--target=x86_64-w64-windows-gnu"]
+        if target == "windows-x64" and "clang" in compiler_basename and "mingw" not in compiler_basename
+        else []
+    )
+    link_flags = ["-static", "-static-libgcc"] if target == "windows-x64" else []
     cache_root: Path | None = None
     cache_entry: Path | None = None
     if cache_dir is not None:
@@ -1479,7 +1554,9 @@ def build_executable(
         source_sha256 = hashlib.sha256(source.encode("utf-8")).hexdigest()
         compiler_sha256 = _stable_file_hash(compiler_path)
         command_flags = [
+            *compiler_target_flags,
             "-std=c17", f"-O{optimization}", "-Wall", "-Wextra", "-Wpedantic",
+            *link_flags,
         ]
         environment = {
             key: os.environ.get(key)
@@ -1491,6 +1568,7 @@ def build_executable(
             "generated_c_sha256": generated_sha256,
             "compiler_path": str(compiler_path),
             "compiler_sha256": compiler_sha256,
+            "target": target,
             "flags": command_flags,
             "environment": environment,
             "system": platform.system(),
@@ -1500,7 +1578,7 @@ def build_executable(
             identity, sort_keys=True, separators=(",", ":"), allow_nan=False
         ).encode("utf-8")).hexdigest()
         cache_entry = cache_root / cache_key
-        executable_suffix = ".exe" if os.name == "nt" else ""
+        executable_suffix = ".exe" if target == "windows-x64" or os.name == "nt" else ""
         cached_executable = cache_entry / f"program{executable_suffix}"
         cached_manifest = _cache_manifest(
             cache_entry, f"program{executable_suffix}", cache_key, identity
@@ -1514,7 +1592,15 @@ def build_executable(
             except (OSError, NativeToolchainError):
                 pass
             else:
-                return destination
+                if target == "windows-x64":
+                    try:
+                        _verify_windows_pe32_plus(destination)
+                    except NativeToolchainError:
+                        pass
+                    else:
+                        return destination
+                else:
+                    return destination
 
     # Build beside the requested output so a failed compiler invocation never
     # destroys a previously working binary.
@@ -1524,8 +1610,9 @@ def build_executable(
         temporary_executable = temporary_root / executable_name
         c_file.write_text(generated, encoding="utf-8", newline="\n")
         command = [
-            cc, "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
-            "-Wpedantic", str(c_file), "-o", str(temporary_executable),
+            cc, *compiler_target_flags,
+            "-std=c17", f"-O{optimization}", "-Wall", "-Wextra",
+            "-Wpedantic", *link_flags, str(c_file), "-o", str(temporary_executable),
         ]
         try:
             result = subprocess.run(
@@ -1544,6 +1631,8 @@ def build_executable(
             raise NativeToolchainError(f"C compiler failed:\n{details}")
         if not temporary_executable.is_file():
             raise NativeToolchainError("C compiler reported success but did not create an executable")
+        if target == "windows-x64":
+            _verify_windows_pe32_plus(temporary_executable)
         if cache_root is not None and _stable_file_hash(compiler_path) != compiler_sha256:
             raise NativeToolchainError("C compiler changed while the native build was running")
 
