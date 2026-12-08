@@ -21,7 +21,10 @@
         "common.settings.languageHelp": "Choose a language pack. Missing messages use the configured fallback.",
         "common.accessibility.closeWindow": "Close window",
         "common.accessibility.mainMenu": "Main menu",
-        "common.notice.fallback": "Some text is displayed in the fallback language."
+        "common.notice.fallback": "Some text is displayed in the fallback language.",
+        "language.reaper.ka.name": "KA — Ukrainian coding",
+        "language.reaper.ka.description": "Write Reaper programs with Ukrainian keywords and Unicode identifiers.",
+        "language.reaper.ka.extension": "KA source files (.ka)"
       }
     },
     "ru": {
@@ -43,7 +46,10 @@
         "common.settings.languageHelp": "Выберите языковой пакет. Для отсутствующих переводов используется резервный язык.",
         "common.accessibility.closeWindow": "Закрыть окно",
         "common.accessibility.mainMenu": "Главное меню",
-        "common.notice.fallback": "Некоторые надписи показаны на резервном языке."
+        "common.notice.fallback": "Некоторые надписи показаны на резервном языке.",
+        "language.reaper.ka.name": "KA — программирование на украинском",
+        "language.reaper.ka.description": "Пишите программы Reaper с украинскими ключевыми словами и Unicode-идентификаторами.",
+        "language.reaper.ka.extension": "Исходные файлы KA (.ka)"
       }
     },
     "uk": {
@@ -65,7 +71,10 @@
         "common.settings.languageHelp": "Виберіть мовний пакет. Для відсутніх перекладів використовується резервна мова.",
         "common.accessibility.closeWindow": "Закрити вікно",
         "common.accessibility.mainMenu": "Головне меню",
-        "common.notice.fallback": "Деякі написи показано резервною мовою."
+        "common.notice.fallback": "Деякі написи показано резервною мовою.",
+        "language.reaper.ka.name": "KA — код українською",
+        "language.reaper.ka.description": "Пишіть програми Reaper з українськими ключовими словами та Unicode-ідентифікаторами.",
+        "language.reaper.ka.extension": "Файли вихідного коду KA (.ka)"
       }
     },
     "zh-Hans": {
@@ -87,7 +96,10 @@
         "common.settings.languageHelp": "选择语言包。缺少的文本将使用回退语言显示。",
         "common.accessibility.closeWindow": "关闭窗口",
         "common.accessibility.mainMenu": "主菜单",
-        "common.notice.fallback": "部分文本以回退语言显示。"
+        "common.notice.fallback": "部分文本以回退语言显示。",
+        "language.reaper.ka.name": "KA — 乌克兰语编程",
+        "language.reaper.ka.description": "使用乌克兰语关键字和 Unicode 标识符编写 Reaper 程序。",
+        "language.reaper.ka.extension": "KA 源文件（.ka）"
       }
     },
     "ar": {
@@ -109,7 +121,10 @@
         "common.settings.languageHelp": "اختر حزمة لغة. ستُعرض الرسائل غير المترجمة باللغة الاحتياطية.",
         "common.accessibility.closeWindow": "إغلاق النافذة",
         "common.accessibility.mainMenu": "القائمة الرئيسية",
-        "common.notice.fallback": "تُعرض بعض النصوص باللغة الاحتياطية."
+        "common.notice.fallback": "تُعرض بعض النصوص باللغة الاحتياطية.",
+        "language.reaper.ka.name": "KA — البرمجة باللغة الأوكرانية",
+        "language.reaper.ka.description": "اكتب برامج Reaper باستخدام كلمات مفتاحية أوكرانية ومعرّفات Unicode.",
+        "language.reaper.ka.extension": "ملفات مصدر KA ‎(.ka)"
       }
     }
   }
