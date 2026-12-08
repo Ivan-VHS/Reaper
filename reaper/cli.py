@@ -52,7 +52,8 @@ def build_parser() -> argparse.ArgumentParser:
     native_group = parser.add_mutually_exclusive_group()
     native_group.add_argument("--emit-c", metavar="PATH", help="emit the checked native C17 subset from a Reaper source file to PATH; use '-' for stdout")
     native_group.add_argument("--native", metavar="PATH", help="compile the checked native C17 subset from a Reaper source file to a host executable")
-    parser.add_argument("--cc", metavar="COMPILER", help="GCC/Clang-compatible compiler for --native; otherwise CC or PATH is used")
+    parser.add_argument("--target", choices=("host", "windows-x64"), default="host", help="native executable target; windows-x64 requires a MinGW-w64 toolchain and a .exe output")
+    parser.add_argument("--cc", metavar="COMPILER", help="GCC/Clang-compatible compiler for --native; use MinGW-w64 for windows-x64")
     parser.add_argument("--optimization", choices=("0", "1", "2", "3", "s"), default="2", help="native build optimization level (default: 2)")
     parser.add_argument("--cache-dir", type=Path, metavar="PATH", help="opt in to a verified content-addressed native build cache")
 
@@ -143,6 +144,9 @@ def main(argv: list[str] | None = None) -> int:
     if arguments and arguments[0] == "polyglot-code":
         from .polyglot_code import main as polyglot_code_main
         return polyglot_code_main(arguments[1:])
+    if arguments and arguments[0] == "build":
+        from .build_cli import main as build_main
+        return build_main(arguments[1:])
     if arguments and arguments[0] in {"syntax", "multisyntax"}:
         from .multisyntax import main as multisyntax_main
         return multisyntax_main(arguments[1:])
@@ -151,6 +155,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.syntax_only and not args.check:
         parser.error("--syntax-only requires --check")
     native_requested = args.emit_c is not None or args.native is not None
+    if args.target != "host" and args.native is None:
+        parser.error("--target requires --native")
     if args.cc is not None and args.native is None:
         parser.error("--cc requires --native")
     if args.optimization != "2" and args.native is None:
@@ -206,14 +212,21 @@ def main(argv: list[str] | None = None) -> int:
                     compiler=args.cc,
                     optimization=args.optimization,
                     cache_dir=args.cache_dir,
+                    target=args.target,
+                    syntax=args.syntax,
                 )
+                artifact_format = "PE32+" if args.target == "windows-x64" else "host"
                 if args.json:
                     print(json.dumps({
-                        "ok": True, "mode": "native",
+                        "ok": True, "mode": "native", "target": args.target,
+                        "format": artifact_format,
                         "file": str(source_path), "executable": str(executable),
                     }, ensure_ascii=False))
                 else:
-                    print(f"Reaper: native executable created at {executable}")
+                    if args.target == "windows-x64":
+                        print(f"Reaper: Windows x64 PE32+ executable created at {executable}")
+                    else:
+                        print(f"Reaper: native host executable created at {executable}")
             return 0
         except (ReaperError, OSError, UnicodeError, ValueError, RuntimeError) as error:
             if args.json:
