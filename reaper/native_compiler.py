@@ -1342,7 +1342,7 @@ def _verify_windows_pe32_plus(executable: Path) -> None:
                 raise NativeToolchainError("Windows target compiler output has an invalid PE header offset")
             stream.seek(pe_offset)
             coff_header = stream.read(24)
-            if len(coff_header) != 24 or coff_header[:4] != b"PE\\0\\0":
+            if len(coff_header) != 24 or coff_header[:4] != b"PE\0\0":
                 raise NativeToolchainError("Windows target compiler output is missing the PE signature")
             machine = int.from_bytes(coff_header[4:6], "little")
             section_count = int.from_bytes(coff_header[6:8], "little")
@@ -1352,7 +1352,7 @@ def _verify_windows_pe32_plus(executable: Path) -> None:
                 raise NativeToolchainError(
                     f"Windows target produced machine 0x{machine:04X}; expected AMD64 (0x8664)"
                 )
-            if section_count < 1 or optional_size < 2 or not (characteristics & 0x0002):
+            if section_count < 1 or optional_size < 112 or not (characteristics & 0x0002):
                 raise NativeToolchainError("Windows target output is not a complete executable image")
             optional_offset = pe_offset + 24
             section_table_end = optional_offset + optional_size + section_count * 40
@@ -1360,7 +1360,7 @@ def _verify_windows_pe32_plus(executable: Path) -> None:
                 raise NativeToolchainError("Windows target compiler output has truncated PE sections")
             stream.seek(optional_offset)
             optional_magic = stream.read(2)
-            if optional_magic != b"\\x0b\\x02":
+            if optional_magic != b"\x0b\x02":
                 raise NativeToolchainError(
                     "Windows target produced PE32 or an unknown optional header; expected PE32+"
                 )
