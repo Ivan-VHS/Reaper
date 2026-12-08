@@ -1,6 +1,6 @@
 # Reaper — 面向流的系统语言
 
-<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan=VHS — Reaper" width="100%"></p>
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS — Reaper" width="100%"></p>
 
 **让执行过程显式化。为每种 effect 定义契约。在信任 backend 之前先验证语义。**
 
