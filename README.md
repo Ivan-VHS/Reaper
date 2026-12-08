@@ -1,5 +1,7 @@
 # Reaper — Flow-First Systems Language
 
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan=VHS — Reaper" width="100%"></p>
+
 **Make execution explicit. Give every effect a contract. Verify semantics before trusting a backend.**
 
 Reaper is a flow-first systems language with its own source syntax (`.rpr`), language semantics, diagnostics and developer tooling. It is designed around typed operations, explicit effects, invariants and inspectable execution—not around disguising a host-language script as a new language.
