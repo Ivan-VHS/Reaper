@@ -98,3 +98,12 @@ Treat every incoming user message as actionable repository work, not as a chat-o
 - Run relevant build, tests, static checks and integration verification. Report exact changed paths, commit/PR reference where available, commands, actual outcomes and any unverified boundary.
 - If access, missing source, permissions, safety constraints or a genuine technical blocker prevents a code change, inspect as far as possible, produce the most useful executable artifact that can be grounded in available evidence, and state the exact blocker. Never pretend that a repository was changed.
 - A chat response without a repository-side implementation is not a completed engineering task. Keep commentary brief; let the code and verification be the main deliverables.
+
+
+## Ivan=VHS portfolio identity (mandatory)
+
+Use **Ivan=VHS** as the exact visible parent-brand wordmark on first-party repository surfaces. Keep the GitHub owner slug **Ivan-VHS** unchanged in URLs, clone paths, package coordinates and technical identifiers. Use this repository's `assets/ivan-vhs-brand.svg` as the parent lockup and keep the product's own wordmark, palette and task-specific visual grammar intact. Do not replace a product identity with a generic parent logo.
+
+Do not add third-party company logos, promotional attribution banners or assistant-specific identity strings to first-party UI, screenshots, READMEs or product documentation. Provider interoperability, wire-format, SDK, dependency, model and service references may remain only where technically necessary and must be described neutrally and accurately. Preserve all licences, copyrights, upstream notices, vendor dependency attribution and provenance records. Never falsify provider compatibility or imply endorsement.
+
+For visual changes, read the central [Ivan=VHS Portfolio Brand Standard v1](https://github.com/Ivan-VHS/Reaper/blob/brand/ivan-vhs-identity-2026-12-08/docs/IVAN_VHS_BRAND_STANDARD_V1.md), verify local asset references, and retain product-specific design tokens. The README must show the local parent lockup near the project heading and link to the standard.
