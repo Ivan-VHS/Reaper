@@ -114,10 +114,10 @@ make handoff := studio_device_handoff_plan("session:01", "tablet:01", "desktop:0
 assert(handoff[0] == "OK" and studio_device_handoff_valid(handoff[1]), "consented device handoff rejected")
 assert(studio_device_handoff_plan("session:01", "tablet:01", "desktop:01", handoff_hash, false, 1)[0] == "ERR", "handoff without consent accepted")
 
-# 19 Contextual whisper resolves object and recipient but waits for user confirmation.
-make whisper_plan := studio_contextual_whisper_plan("Make this darker and send it to him", "asset:selected-image", "contact:resolved-01", 0.92)
-assert(whisper_plan[0] == "OK" and whisper_plan[1][5] == "awaiting_user_confirmation", "contextual whisper bypassed confirmation")
-assert(studio_contextual_whisper_plan("Send it", "", "contact:unknown", 0.99)[0] == "ERR", "ambiguous pronouns accepted")
+# 19 Context Bridge resolves object and recipient but waits for user confirmation.
+make bridge_plan := studio_context_bridge_plan("Make this darker and send it to him", "asset:selected-image", "contact:resolved-01", 0.92)
+assert(bridge_plan[0] == "OK" and bridge_plan[1][5] == "awaiting_user_confirmation", "context bridge bypassed confirmation")
+assert(studio_context_bridge_plan("Send it", "", "contact:unknown", 0.99)[0] == "ERR", "ambiguous context bridge accepted")
 
 # 20 Cognitive calm is transient and wearable input is explicitly consented.
 make calm := studio_cognitive_calm_profile(90, 100, 20, true)
