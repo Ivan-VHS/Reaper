@@ -44,7 +44,7 @@ SELF_EXEMPT = {
     ".github/scripts/check_ivan_vhs_brand.py",
     ".github/workflows/brand-integrity.yml",
 }
-MAX_TEXT_FILE_BYTES = 4 * 1024 * 1024
+MAX_TEXT_FILE_BYTES = 16 * 1024 * 1024
 
 
 def is_excluded(path: Path) -> bool:
@@ -59,9 +59,18 @@ def is_excluded(path: Path) -> bool:
     return False
 
 
-def scan_file(path: Path, violations: list[dict], technical: list[dict], legal: list[dict]) -> None:
+def scan_file(
+    path: Path,
+    violations: list[dict],
+    technical: list[dict],
+    legal: list[dict],
+    skipped_large: list[dict],
+) -> None:
+    relative = path.relative_to(ROOT).as_posix()
     try:
-        if path.stat().st_size > MAX_TEXT_FILE_BYTES:
+        size = path.stat().st_size
+        if size > MAX_TEXT_FILE_BYTES:
+            skipped_large.append({"path": relative, "size_bytes": size})
             return
         raw = path.read_bytes()
         if b"\0" in raw:
@@ -70,7 +79,6 @@ def scan_file(path: Path, violations: list[dict], technical: list[dict], legal: 
     except (OSError, UnicodeDecodeError):
         return
 
-    relative = path.relative_to(ROOT).as_posix()
     for marker, pattern in zip(MARKERS, MARKER_PATTERNS):
         if pattern.search(relative):
             violations.append({
@@ -121,10 +129,17 @@ def main() -> int:
     violations: list[dict] = []
     technical: list[dict] = []
     legal: list[dict] = []
-    for path in ROOT.rglob("*"):
-        if not path.is_file() or is_excluded(path):
-            continue
-        scan_file(path, violations, technical, legal)
+    skipped_large: list[dict] = []
+    for current, directories, filenames in os.walk(ROOT):
+        directories[:] = [
+            name for name in directories
+            if name.casefold() not in SKIP_DIRS and not (Path(current) / name).is_symlink()
+        ]
+        for filename in filenames:
+            path = Path(current) / filename
+            if path.is_symlink() or is_excluded(path):
+                continue
+            scan_file(path, violations, technical, legal, skipped_large)
 
     report = {
         "standard": "Ivan=VHS Brand Integrity v1",
@@ -132,9 +147,11 @@ def main() -> int:
         "violations": violations,
         "retained_technical_references": technical,
         "protected_legal_notices": legal,
+        "skipped_large_text_candidates": skipped_large,
         "violation_count": len(violations),
         "technical_reference_count": len(technical),
         "legal_notice_count": len(legal),
+        "skipped_large_count": len(skipped_large),
     }
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     print(rendered)
