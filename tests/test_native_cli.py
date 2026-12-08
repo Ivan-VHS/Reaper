@@ -131,7 +131,7 @@ class NativeCompilerCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="reaper-build-command-") as folder:
             source = Path(folder) / "program.rpr"
             output = Path(folder) / "program.exe"
-            source.write_text("emit 42\\n", encoding="utf-8")
+            source.write_text("emit 42\n", encoding="utf-8")
             with patch("reaper.native_compiler.build_executable", return_value=output) as build:
                 result = main([
                     "build", str(source), "--target", "windows-x64",
@@ -146,7 +146,7 @@ class NativeCompilerCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="reaper-build-default-") as folder:
             source = Path(folder) / "program.rpr"
             expected = source.with_suffix(".exe")
-            source.write_text("emit 42\\n", encoding="utf-8")
+            source.write_text("emit 42\n", encoding="utf-8")
             with patch("reaper.native_compiler.build_executable", return_value=expected) as build:
                 result = main(["build", str(source), "--target", "windows-x64"])
             self.assertEqual(result, 0)
