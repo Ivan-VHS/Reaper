@@ -15,6 +15,7 @@ AGENTS = ROOT / "AGENTS.md"
 PALETTE = ("#090A0C", "#FFD400", "#F5F2E9", "#A6A6A6")
 # Construct the vendor strings so this guard does not flag its own source.
 FORBIDDEN_VISIBLE_MARKS = ("Open" + "AI", "Chat" + "GPT", "api." + "open" + "ai.com", "open" + "ai_" + "compatible", "OPEN" + "AI_" + "API_KEY")
+FORBIDDEN_WORD_MARKS = ("GPT", "Whisper", "Sora")
 EXCLUDED_PARTS = {
     ".git", ".venv", "venv", "node_modules", "vendor", "third_party",
     "third-party", "build", "dist", "target", "__pycache__",
@@ -89,6 +90,11 @@ def verify() -> list[str]:
             if mark.casefold() in text.casefold():
                 errors.append(
                     f"{path.relative_to(ROOT)}: external AI brand mark remains in a public-facing surface"
+                )
+        for mark in FORBIDDEN_WORD_MARKS:
+            if re.search(rf"\\b{re.escape(mark)}\\b", text, flags=re.IGNORECASE):
+                errors.append(
+                    f"{path.relative_to(ROOT)}: external model/product name '{mark}' remains in a public-facing surface"
                 )
     return errors
 
