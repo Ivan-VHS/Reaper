@@ -61,7 +61,7 @@ export craft studio_adaptive_feature_catalog() {
         ["gaze_pinch", "Consented gaze focus plus deliberate pinch confirmation", "adapter_input_required", "gaze_and_gesture_sensors"],
         ["anti_midas_dwell", "Glance rejection and dwell-confidence threshold", "policy_implemented", "gaze_sensor"],
         ["cross_device_continuum", "Consent-bound handoff descriptor", "adapter_input_required", "device_discovery_and_transport"],
-        ["contextual_whisper", "Object and recipient resolution before confirmation", "policy_implemented", "microphone_and_context_provider"],
+        ["context_bridge", "Object and recipient resolution before confirmation", "policy_implemented", "microphone_and_context_provider"],
         ["cognitive_calm", "Transient load score and notification suppression policy", "policy_implemented", "optional_user_consented_wearable"],
         ["perceptual_adaptation", "Contrast, font, parallax and motion policy", "policy_implemented", "accessibility_profile"],
         ["privacy_aura", "Hold-to-reveal live access-flow projection", "policy_implemented", "audited_host_telemetry"],
@@ -504,8 +504,8 @@ export craft studio_device_handoff_plan(session_id, source_device, target_device
     yield ["OK", handoff]
 }
 
-# 19 — Contextual Whisper. Pronouns are resolved to explicit object and recipient references before action.
-export craft studio_contextual_whisper_plan(utterance, object_ref, recipient_ref, confidence) {
+# 19 — Context Bridge. Pronouns are resolved to explicit object and recipient references before action.
+export craft studio_context_bridge_plan(utterance, object_ref, recipient_ref, confidence) {
     when not studio_ad_text_valid(utterance) or not studio_ad_text_valid(object_ref) or not studio_ad_text_valid(recipient_ref) {
         yield ["ERR", "ambiguous object or recipient; no action planned"]
     }
