@@ -14,12 +14,14 @@ HANDLE_PATTERN = re.compile(re.escape(OWNER_HANDLE), re.IGNORECASE)
 TECHNICAL_REFERENCE = re.compile(
     r"compatib|chat[ -]completions|wire[ -]format|protocol|endpoint|"
     r"interoperab|provider[ -]api|api[ -](?:shape|contract|schema)|"
-    r"\bsdk\b|dependency|package import",
+    r"\bsdk\b|dependenc|package import|\bimport\b|\brequire\b",
     re.IGNORECASE,
 )
 OWNER_REFERENCE = re.compile(
-    r"(?:github\.com|api\.github\.com/repos)/Ivan-VHS/|"
-    r"git@github\.com:Ivan-VHS/|\bclone\b[^\n]*Ivan-VHS",
+    r"\b" + re.escape(OWNER_HANDLE) + r"/[A-Za-z0-9._-]+|"
+    r"(?:github\.com|api\.github\.com/repos)/" + re.escape(OWNER_HANDLE) + r"/|"
+    r"git@github\.com:" + re.escape(OWNER_HANDLE) + r"/|"
+    r"\bclone\b[^\n]*" + re.escape(OWNER_HANDLE),
     re.IGNORECASE,
 )
 VISIBLE_BRAND_CONTEXT = re.compile(
