@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the visible Ivan=VHS portfolio identity in public repository surfaces."""
+"""Verify the visible Ivan-VHS portfolio identity in public repository surfaces."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BRAND = "Ivan=VHS"
+BRAND = "Ivan-VHS"
 BRAND_ASSET = ROOT / "assets" / "ivan-vhs-brand.svg"
 README = ROOT / "README.md"
 AGENTS = ROOT / "AGENTS.md"
@@ -52,7 +52,7 @@ def verify() -> list[str]:
     else:
         svg = BRAND_ASSET.read_text(encoding="utf-8")
         if BRAND not in svg:
-            errors.append("brand SVG must contain the exact Ivan=VHS wordmark")
+            errors.append("brand SVG must contain the exact Ivan-VHS wordmark")
         for token in PALETTE:
             if token not in svg:
                 errors.append(f"brand SVG is missing canonical palette token {token}")
@@ -63,16 +63,16 @@ def verify() -> list[str]:
         )
         visible_copy = " ".join(re.sub(r"<[^>]+>", "", item) for item in visible_nodes)
         if BRAND not in visible_copy:
-            errors.append("brand SVG must expose Ivan=VHS in its visible title/description/text")
-        if "Ivan-VHS" in visible_copy or "IVAN-VHS" in visible_copy:
-            errors.append("legacy hyphenated parent mark remains in visible brand artwork")
+            errors.append("brand SVG must expose Ivan-VHS in its visible title/description/text")
+        if "Ivan=VHS" in visible_copy or "IVAN-VHS" in visible_copy:
+            errors.append("incorrect legacy parent mark remains in visible brand artwork")
 
     if not AGENTS.is_file():
         errors.append("AGENTS.md is missing")
     else:
         guidance = AGENTS.read_text(encoding="utf-8")
-        if "## Ivan=VHS portfolio identity (mandatory)" not in guidance:
-            errors.append("AGENTS.md must include the mandatory Ivan=VHS identity section")
+        if "## Ivan-VHS portfolio identity (mandatory)" not in guidance:
+            errors.append("AGENTS.md must include the mandatory Ivan-VHS identity section")
         if "## Every user message is a repository implementation task (mandatory)" not in guidance:
             errors.append("AGENTS.md must include the repository-first implementation rule")
 
@@ -110,7 +110,7 @@ def main() -> int:
         for error in errors:
             print(f"FAIL: {error}", file=sys.stderr)
         return 1
-    print("Ivan=VHS brand integrity: README, parent lockup, palette and public surfaces verified.")
+    print("Ivan-VHS brand integrity: README, parent lockup, palette and public surfaces verified.")
     return 0
 
 
