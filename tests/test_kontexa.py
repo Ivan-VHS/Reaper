@@ -288,15 +288,15 @@ class TranslationPipelineTests(unittest.TestCase):
         self.assertFalse(any(item["code"] == "glossary_lock_mismatch" for item in report.warnings))
 
     def test_do_not_translate_terms_are_restored_exactly_and_longest_lock_wins(self):
-        source = "Ivan=VHS Gateway uses Ivan=VHS."
+        source = "Ivan-VHS Gateway uses Ivan-VHS."
         translated, report = translate_document(
             source, provider=_EchoProvider(), source_lang="English", target_lang="Ukrainian",
             glossary=[
-                {"source": "Ivan=VHS", "target": "Ivan=VHS", "mode": "do_not_translate"},
-                {"source": "Ivan=VHS Gateway", "target": "Шлюз Ivan=VHS", "mode": "hard_lock"},
+                {"source": "Ivan-VHS", "target": "Ivan-VHS", "mode": "do_not_translate"},
+                {"source": "Ivan-VHS Gateway", "target": "Шлюз Ivan-VHS", "mode": "hard_lock"},
             ],
         )
-        self.assertEqual(translated, "Шлюз Ivan=VHS uses Ivan=VHS.")
+        self.assertEqual(translated, "Шлюз Ivan-VHS uses Ivan-VHS.")
         self.assertEqual(report.glossary_matches, 3)
         self.assertEqual(report.glossary_expected, 3)
 
