@@ -28,7 +28,7 @@ STATUS_LABELS = {
 
 
 @dataclass(frozen=True, slots=True)
-class CodexFeature:
+class VHSFeature:
     id: str
     category: str
     title: str
@@ -36,6 +36,10 @@ class CodexFeature:
     summary: str
     evidence: str
     action: str | None = None
+
+
+# Legacy import alias; serialized schema IDs remain unchanged.
+CodexFeature = VHSFeature
 
 
 _ROWS = (
@@ -269,11 +273,11 @@ _ROWS = (
      "export_catalog"),
 )
 
-FEATURES = tuple(CodexFeature(*row) for row in _ROWS)
+FEATURES = tuple(VHSFeature(*row) for row in _ROWS)
 CATEGORY_LABELS = dict(CATEGORIES)
 
 
-def validate_catalog(features: Iterable[CodexFeature] = FEATURES) -> int:
+def validate_catalog(features: Iterable[VHSFeature] = FEATURES) -> int:
     items = tuple(features)
     ids = [item.id for item in items]
     if len(items) != 66 or ids != [f"{number:02d}" for number in range(1, 67)]:
@@ -292,8 +296,8 @@ def search_features(
     query: str = "",
     category: str = "all",
     status: str = "all",
-    features: Iterable[CodexFeature] = FEATURES,
-) -> tuple[CodexFeature, ...]:
+    features: Iterable[VHSFeature] = FEATURES,
+) -> tuple[VHSFeature, ...]:
     needle = str(query or "").strip().casefold()
     result = []
     for feature in features:
@@ -311,7 +315,7 @@ def search_features(
     return tuple(result)
 
 
-def status_counts(features: Iterable[CodexFeature] = FEATURES) -> dict[str, int]:
+def status_counts(features: Iterable[VHSFeature] = FEATURES) -> dict[str, int]:
     counts = {key: 0 for key in STATUS_LABELS}
     for feature in features:
         counts[feature.status] += 1
