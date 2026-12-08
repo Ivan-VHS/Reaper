@@ -72,7 +72,6 @@ Make language claims reproducible against named fixtures
 - target profile
 - test result and logs
 
-![Reaper design map](../assets/identity/design-map.svg)
 
 ## Component and state model
 
