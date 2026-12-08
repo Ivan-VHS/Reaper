@@ -32,7 +32,7 @@ from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
-from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences, fade_in_window
+from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
