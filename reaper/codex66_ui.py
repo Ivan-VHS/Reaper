@@ -13,7 +13,7 @@ from .codex66 import (
 
 
 class Codex66Window(tk.Toplevel):
-    """Searchable, evidence-based browser for the 66 IDE capability records."""
+    """Searchable, evidence-based VHS-66 browser for the 66 IDE capability records."""
 
     def __init__(self, master: tk.Misc, commands: Mapping[str, Callable[[], object]]) -> None:
         super().__init__(master)
