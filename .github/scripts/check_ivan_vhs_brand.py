@@ -142,7 +142,7 @@ def main() -> int:
             scan_file(path, violations, technical, legal, skipped_large)
 
     report = {
-        "standard": "Ivan=VHS Brand Integrity v1",
+        "standard": "Ivan-VHS Brand Integrity v1",
         "root": str(ROOT),
         "violations": violations,
         "retained_technical_references": technical,
@@ -159,7 +159,7 @@ def main() -> int:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as summary:
-            summary.write("## Ivan=VHS brand audit\n\n")
+            summary.write("## Ivan-VHS brand audit\n\n")
             summary.write(f"- Branding violations: **{len(violations)}**\n")
             summary.write(f"- Retained technical interoperability references: **{len(technical)}**\n")
             summary.write(f"- Preserved legal/upstream notices: **{len(legal)}**\n")
@@ -175,7 +175,7 @@ def main() -> int:
     if violations:
         print(f"::error::{len(violations)} non-canonical brand traces found.")
         return 1
-    print("Ivan=VHS brand integrity passed.")
+    print("Ivan-VHS brand integrity passed.")
     return 0
 
 
