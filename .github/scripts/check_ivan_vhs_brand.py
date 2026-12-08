@@ -71,6 +71,14 @@ def scan_file(path: Path, violations: list[dict], technical: list[dict], legal: 
         return
 
     relative = path.relative_to(ROOT).as_posix()
+    for marker, pattern in zip(MARKERS, MARKER_PATTERNS):
+        if pattern.search(relative):
+            violations.append({
+                "path": relative,
+                "line": 0,
+                "marker": marker,
+                "text": "first-party file path",
+            })
     for number, line in enumerate(content.splitlines(), 1):
         if LEGAL_NOTICE.search(line) and (
             any(pattern.search(line) for pattern in MARKER_PATTERNS) or HANDLE_PATTERN.search(line)
