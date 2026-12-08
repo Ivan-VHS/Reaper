@@ -277,5 +277,62 @@ when true {
         self.assertIn("signed integer overflow", result.stderr)
 
 
+    @staticmethod
+    def _minimal_pe32_plus_image() -> bytes:
+        image = bytearray(512)
+        image[0:2] = b"MZ"
+        image[0x3C:0x40] = (0x80).to_bytes(4, "little")
+        image[0x80:0x84] = b"PE\\0\\0"
+        image[0x84:0x86] = (0x8664).to_bytes(2, "little")
+        image[0x86:0x88] = (1).to_bytes(2, "little")
+        image[0x94:0x96] = (240).to_bytes(2, "little")
+        image[0x96:0x98] = (0x0002).to_bytes(2, "little")
+        image[0x98:0x9A] = b"\\x0b\\x02"
+        return bytes(image)
+
+    def test_windows_pe32_plus_verifier_rejects_host_executable_bytes(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-pe-reject-") as folder:
+            candidate = Path(folder) / "not-windows.exe"
+            candidate.write_bytes(b"\x7fELF" + bytes(256))
+            with self.assertRaisesRegex(NativeToolchainError, "MZ signature"):
+                native_compiler._verify_windows_pe32_plus(candidate)
+
+    def test_windows_pe32_plus_verifier_accepts_amd64_image(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-pe-verify-") as folder:
+            candidate = Path(folder) / "valid.exe"
+            candidate.write_bytes(self._minimal_pe32_plus_image())
+            native_compiler._verify_windows_pe32_plus(candidate)
+
+    def test_windows_target_requires_exe_extension(self) -> None:
+        with self.assertRaisesRegex(ValueError, "ending in .exe"):
+            build_executable("emit 42\\n", "program.bin", target="windows-x64")
+
+    def test_windows_target_build_verifies_pe_output_and_links_statically(self) -> None:
+        image = self._minimal_pe32_plus_image()
+
+        def fake_compiler(command, **kwargs):
+            Path(command[-1]).write_bytes(image)
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        with tempfile.TemporaryDirectory(prefix="reaper-windows-aot-") as folder:
+            output = Path(folder) / "program.exe"
+            with patch("reaper.native_compiler.find_windows_c_compiler", return_value="x86_64-w64-mingw32-gcc"), \
+                 patch("reaper.native_compiler.shutil.which", return_value="/usr/bin/cc"), \
+                 patch("reaper.native_compiler.subprocess.run", side_effect=fake_compiler) as run:
+                result = build_executable(
+                    "emit 42\\n",
+                    output,
+                    filename="program.rpr",
+                    target="windows-x64",
+                )
+
+            self.assertEqual(result, output.resolve())
+            self.assertEqual(output.read_bytes(), image)
+            command = run.call_args.args[0]
+            self.assertIn("-static", command)
+            self.assertIn("-static-libgcc", command)
+            self.assertNotIn("--target=x86_64-w64-windows-gnu", command)
+
+
 if __name__ == "__main__":
     unittest.main()
