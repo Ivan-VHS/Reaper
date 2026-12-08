@@ -184,7 +184,7 @@ static const ReaperFrameworkFunction FUNCTIONS_020[] = {
 };
 
 static const ReaperFramework FRAMEWORKS[] = {
-    { "codex-no", "CodexNo", "Compiler and language feature catalog", "RPR-FWK-001", "contract-only", FUNCTIONS_001, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
+    { "codex-no", "VHS Forge", "Compiler and language feature catalog", "RPR-FWK-001", "contract-only", FUNCTIONS_001, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
     { "joint-baby", "Joint Baby", "Cross-language composition and ABI binding", "RPR-FWK-002", "contract-only", FUNCTIONS_002, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
     { "correpse", "Correpse", "Contracts, consistency and reconciliation", "RPR-FWK-003", "contract-only", FUNCTIONS_003, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
     { "allocate-purpose", "Allocate Purpose", "Memory, allocation and resource budgets", "RPR-FWK-004", "contract-only", FUNCTIONS_004, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },

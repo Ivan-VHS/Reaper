@@ -66,7 +66,7 @@ GitHub Markdown remains the portable baseline. Choose one site generator only wh
 
 Reaper is an expression-oriented language with a Python compatibility-reference runtime, an active but incomplete C17 native track, and a Windows Tk Studio. Visuals must keep source and diagnostics primary. LSP/DAP diagrams must distinguish per-document language features from cross-file analysis (not claimed), and local IDE commands from cloud AI. Use native Tk transitions only; the browser-only HTML showcase effects are not a desktop implementation.
 
-Keep the visual hierarchy editor-first: source text is primary; output, variables, debugger context and navigation are secondary but reachable. Preserve the visible distinction between Check, Run, Debug, Continue, Step and Stop. Show the Python runtime as the current compatibility reference; mark C17 as partial until conformance evidence exists. CODEX-66 catalogue entries must keep their individual maturity status.
+Keep the visual hierarchy editor-first: source text is primary; output, variables, debugger context and navigation are secondary but reachable. Preserve the visible distinction between Check, Run, Debug, Continue, Step and Stop. Show the Python runtime as the current compatibility reference; mark C17 as partial until conformance evidence exists. VHS-66 catalogue entries must keep their individual maturity status.
 
 ## Review checklist
 

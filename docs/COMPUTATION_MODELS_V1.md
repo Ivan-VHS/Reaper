@@ -2,7 +2,7 @@
 
 **Status:** architecture and integration contract. This document does not introduce fifteen new languages or claim fifteen new runtime engines.
 
-The supplied KINETIC, LEXICON, TOPOS, VESSEL, COVENANT, CONSTELLATION, PULSE, AEGIS, INVARIANT, CHRONICLE, QUORUM, TESSERA, NEXUS, VOW and CODEX sketches are adopted as **computational model families**. They describe useful semantic dimensions, not competing source grammars.
+The supplied KINETIC, LEXICON, TOPOS, VESSEL, COVENANT, CONSTELLATION, PULSE, AEGIS, INVARIANT, CHRONICLE, QUORUM, TESSERA, NEXUS, VOW and FORGE sketches are adopted as **computational model families**. They describe useful semantic dimensions, not competing source grammars.
 
 ## 1. Canonical source-language boundary
 
@@ -55,7 +55,7 @@ The existing `reaper/semantic_graph.py` is an immutable typed graph sidecar: it 
 | TESSERA — grids and fields | bounded collections and explicit shape metadata | system-array and audio/DSP numeric kernels | No general tensor compiler or automatic SIMD guarantee. |
 | NEXUS — non-invasive taps | separate observation nodes and declared read effects | read-only audio analysis and trace APIs | The analyzer is allocation-free and read-only; hard real-time non-interference is not claimed. |
 | VOW — capabilities and leases | explicit capability and lifetime obligations | DMA/MMIO/IRQ capability contracts | A validated descriptor does not pin pages or perform physical DMA by itself. |
-| CODEX — IR rewrites | canonical IR and optimizer passes | native pipeline/build validation only | No user-defined rewrite language or general termination proof. |
+| FORGE — IR rewrites | canonical IR and optimizer passes | native pipeline/build validation only | No user-defined rewrite language or general termination proof. |
 
 Maturity labels describe the checked-in implementation, not the expressive power of the supplied pseudocode.
 
@@ -79,7 +79,7 @@ The following is the normative lowering target for future model-specific semanti
 | TESSERA | Shape/stride/element-type field descriptors and bounded kernel nodes | Element type, rank, dimensions, strides and alignment are explicit | Check shape products for overflow, bounds, aliasing and alignment; SIMD lowering requires backend-specific evidence. |
 | NEXUS | Main-flow node plus read-only observation/tap nodes | Tap receives a read-only view and carries no mutation effect | Prove observer edges cannot write or reorder the main-flow dependency; hard real-time non-interference needs measurements. |
 | VOW | Capability, memory-region and lifetime records | A capability names an operation, resource region and validity interval | Check capability grant, region bounds and lifetime containment; page pinning/DMA completion require native platform evidence. |
-| CODEX | Rewrite pattern, side condition, replacement and proof-obligation record | Rewrite effects must preserve the source EffectSet and evaluation order | Check type/effect preservation and a well-founded decreasing metric or bounded fuel; general termination proof is not available. |
+| FORGE | Rewrite pattern, side condition, replacement and proof-obligation record | Rewrite effects must preserve the source EffectSet and evaluation order | Check type/effect preservation and a well-founded decreasing metric or bounded fuel; general termination proof is not available. |
 
 ## 4. Cross-model invariants
 

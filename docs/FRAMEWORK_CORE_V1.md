@@ -60,7 +60,7 @@ The stable JSON schema is at schemas/framework-manifest.v1.schema.json. The five
 
 | Profile | Responsibility | Initial extension points |
 |---|---|---|
-| CodexNo | Framework scaffolding, compiler/backend extensions and source metadata | compiler backend, source generator, workspace scaffold |
+| VHS Forge | Framework scaffolding, compiler/backend extensions and source metadata | compiler backend, source generator, workspace scaffold |
 | Joint Baby | Cross-language adapters, serialization and host ABI bindings | language adapter, host ABI, serialization |
 | Correpse | Composition graphs, dependency resolution and lifecycle policy | composition node, composition policy, framework lifecycle |
 | Allocate Purpose | Resource budgets, allocation policy and bounded pools | resource allocator, resource budget, resource pool |

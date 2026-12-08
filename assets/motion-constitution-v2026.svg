@@ -44,7 +44,7 @@
   <path d="M128 234h24M140 222v24M130 226l20 16M150 226l-20 16" stroke="#93C5FD" stroke-width="2.5" stroke-linecap="round"/>
   <text x="184" y="225" class="sans product">01 / IDE &amp; AI WORKSPACE</text>
   <text x="184" y="265" class="sans cardtitle">Reaper Studio</text>
-  <text x="120" y="315" class="sans body">Project tree · editor · CODEX-66 · local LSP / DAP</text>
+  <text x="120" y="315" class="sans body">Project tree · editor · VHS-66 · local LSP / DAP</text>
   <text x="120" y="349" class="sans body">Bounded Tk spring feedback and persisted accessibility</text>
   <rect x="120" y="383" width="185" height="30" rx="15" fill="#163F6B"/>
   <text x="212" y="403" text-anchor="middle" class="sans tag">NATIVE IDE TOOLING</text>

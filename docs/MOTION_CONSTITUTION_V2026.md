@@ -93,7 +93,7 @@ A ring reflects actual operation state; a chart plots sourced values with units 
 
 | Domain | Intended visual language | Current repository mapping | Explicit boundary |
 |---|---|---|---|
-| **IDE & AI workspace** | command palette, editor/AST fold, diagnostics, diff timeline, tab focus | **Reaper:** native IDE, project tree/editor, local language tooling, CODEX-66 browser, LSP/DAP and debugger | no cloud AI agent, streamed AI diff or cross-file semantic inference unless implemented and tested |
+| **IDE & AI workspace** | command palette, editor/AST fold, diagnostics, diff timeline, tab focus | **Reaper:** native IDE, project tree/editor, local language tooling, VHS-66 browser, LSP/DAP and debugger | no cloud AI agent, streamed AI diff or cross-file semantic inference unless implemented and tested |
 | **Drivers & peripherals** | device state, profile/status cards, package verification and (if supported) OTA progress | **OPlague:** read-only PnP inventory, INF/ZIP inspection, hashes and candidate compatibility graph | no driver install/load/modify, firmware OTA, device DPI/polling controls or live USB animation |
 | **Desktop application tools** | application-specific state, progress and settings | **VentuSample:** maintained as an independent product in its own repository | no runtime module or processing dependency is owned by Reaper |
 | **Processors & telemetry** | measured frequency/temperature charts, bounded V/F reference curve and workload flow | **Pytyliki:** processor discovery, bounded benchmarks/planning and static diagnostics | no overclock/voltage writes or live thermal/V/F control unless a reviewed module and sensor source are added |
