@@ -156,3 +156,8 @@ The Python reference runtime defines current behavioral semantics. The native C1
 ## Contributing and license
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing syntax, semantics, IR, runtime or backend contracts. Report security issues through [SECURITY.md](SECURITY.md). Reaper is distributed under [Apache-2.0](LICENSE).
+
+
+## Checked C17 + Swift 6 native bridge
+
+The [`examples/native-languages/`](examples/native-languages/README.md) package exposes overflow-safe fixed-width arithmetic across the C17/Swift ABI: `Int32` addition and `Int64` add/subtract/multiply. Failures are explicit and covered at integer boundaries. Run `swift test --package-path examples/native-languages`.

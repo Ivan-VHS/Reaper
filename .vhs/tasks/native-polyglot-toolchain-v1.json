@@ -7,8 +7,7 @@
   "primary_language": "c",
   "selected_languages": [
     "c",
-    "assembly",
     "swift"
   ],
-  "rationale": "User-authorized C, assembly and Swift toolchain fixtures add real compile, ABI, boundary and interoperability checks while preserving this repository's product and safety boundaries."
+  "rationale": "This PR adds checked C17 arithmetic functions and a Swift 6 facade with integer-boundary tests; it changes no Assembly source."
 }
