@@ -1,4 +1,4 @@
-name: Ivan=VHS Brand Integrity
+name: Ivan-VHS Brand Integrity
 
 on:
   push:
@@ -17,19 +17,19 @@ jobs:
         uses: actions/checkout@v4
       - name: Audit all first-party files for non-canonical branding
         run: python3 .github/scripts/check_ivan_vhs_brand.py
-      - name: Verify Ivan=VHS lockup and README wiring
+      - name: Verify Ivan-VHS lockup and README wiring
         shell: bash
         run: |
           set -euo pipefail
           asset="assets/ivan-vhs-brand.svg"
           test -s "$asset"
-          grep -Fq 'Ivan=VHS' "$asset"
-          if grep -Eiq 'Ivan-VHS|OpenAI|ChatGPT' "$asset"; then
+          grep -Fq 'Ivan-VHS' "$asset"
+          if grep -Eiq 'Ivan=VHS|IVAN-VHS|OpenAI|ChatGPT' "$asset"; then
             echo "::error::Parent lockup contains a non-canonical or third-party brand label."
             exit 1
           fi
           grep -Fq 'assets/ivan-vhs-brand.svg' README.md
-          grep -Fq 'Ivan=VHS brand standard' README.md
-          grep -Fq '## Ivan=VHS portfolio identity (mandatory)' AGENTS.md
+          grep -Fq 'Ivan-VHS brand standard' README.md
+          grep -Fq '## Ivan-VHS portfolio identity (mandatory)' AGENTS.md
       - name: Guard Kontexa first-party provider identity
         run: python -m unittest tests.test_kontexa_branding -v
