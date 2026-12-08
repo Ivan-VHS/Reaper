@@ -24,7 +24,7 @@ jobs:
           asset="assets/ivan-vhs-brand.svg"
           test -s "$asset"
           grep -Fq 'Ivan-VHS' "$asset"
-          if grep -Eiq 'Ivan=VHS|IVAN-VHS|OpenAI|ChatGPT' "$asset"; then
+          if grep -Eq 'Ivan=VHS|IVAN-VHS|OpenAI|ChatGPT' "$asset"; then
             echo "::error::Parent lockup contains a non-canonical or third-party brand label."
             exit 1
           fi
