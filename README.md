@@ -1,4 +1,7 @@
 # Reaper — Flow-First Systems Language
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan=VHS engineering portfolio — Reaper" width="100%"></p>
+
+[ Ivan=VHS brand standard ](https://github.com/Ivan-VHS/Reaper/blob/brand/ivan-vhs-identity-2026-12-08/docs/IVAN_VHS_BRAND_STANDARD_V1.md)
 
 **Make execution explicit. Give every effect a contract. Verify semantics before trusting a backend.**
 
