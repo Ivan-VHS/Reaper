@@ -92,7 +92,7 @@ def verify() -> list[str]:
                     f"{path.relative_to(ROOT)}: external AI brand mark remains in a public-facing surface"
                 )
         for mark in FORBIDDEN_WORD_MARKS:
-            if re.search(rf"\\b{re.escape(mark)}\\b", text, flags=re.IGNORECASE):
+            if re.search(rf"\b{re.escape(mark)}\b", text, flags=re.IGNORECASE):
                 errors.append(
                     f"{path.relative_to(ROOT)}: external model/product name '{mark}' remains in a public-facing surface"
                 )
