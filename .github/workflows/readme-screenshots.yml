@@ -55,10 +55,6 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Could not discard generated build and bytecode changes." }
             git clean -fd
             if ($LASTEXITCODE -ne 0) { throw "Could not remove generated untracked build changes." }
-            git fetch origin "$env:TARGET_BRANCH"
-            if ($LASTEXITCODE -ne 0) { throw "Could not fetch the current PR branch before adding the screenshot." }
-            git rebase "origin/$env:TARGET_BRANCH"
-            if ($LASTEXITCODE -ne 0) { throw "Screenshot commit conflicts with newer PR changes; refusing to force-push." }
             git push origin "HEAD:$env:TARGET_BRANCH"
             if ($LASTEXITCODE -ne 0) { throw "Could not push the live screenshot to the PR branch." }
           }
