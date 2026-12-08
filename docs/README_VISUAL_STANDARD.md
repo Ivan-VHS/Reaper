@@ -14,17 +14,15 @@
 
 Adaptive hero → one-line pitch → badges/navigation → maturity boundary → requirements and quick start → documentation-revival comparison → implementation matrix → visual overview → Mermaid architecture → real configuration/trust boundaries → repository map → verification and roadmap links → contribution/license.
 
-## Hero assets
+## Text-first identity
 
-Use `assets/readme/hero-banner-light.svg` and `assets/readme/hero-banner-dark.svg` with the same viewBox/dimensions. Select with `<picture>` and `prefers-color-scheme`; keep accessible fallback alt text. SVG assets must be self-contained and use no external network resources.
+Do not add decorative hero images, logos, wordmarks, preview artwork or standalone SVG diagrams. Keep public surfaces text-first and preserve product-specific typography and code examples.
 
-## Screenshots and architecture visuals
+## Screenshots
 
-- Use the original committed Studio capture in `assets/screenshots/` and link to its full-size file.
-- Keep the workflow illustration under `assets/readme/`; do not call it a screenshot.
-- Use a two-column, one-row visual grid where the screen width allows it.
-- Add meaningful alt text and captions. Never depict a planned native compiler or IDE surface as implemented.
-- If no verified capture exists, say so and use clearly labelled schematics.
+- Only use a screenshot captured from the running application by the checked-in workflow in `assets/screenshots/`.
+- Do not keep mockups, workflow illustrations, generated promotional artwork or stale captures in the repository.
+- Do not describe a diagram or mockup as a screenshot. If no current application capture exists, leave the documentation text-only.
 
 ## Technical accuracy
 
