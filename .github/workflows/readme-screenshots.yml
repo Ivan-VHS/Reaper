@@ -33,7 +33,7 @@ jobs:
           $python = (Get-Command python).Source
           $pythonw = $python -replace 'python.exe$', 'pythonw.exe'
           if (-not (Test-Path $pythonw)) { throw "pythonw.exe was not found beside the configured Python runtime." }
-          .github/scripts/capture_desktop_screenshot.ps1 -FilePath $pythonw -Arguments @("reaper_desktop.py") -OutputPath "assets/screenshots/reaper-studio.png" -StartupSeconds 15
+          try { .github/scripts/capture_desktop_screenshot.ps1 -FilePath $pythonw -Arguments @(".github/scripts/reaper_screenshot_runner.py", "reaper-studio-startup.log") -OutputPath "assets/screenshots/reaper-studio.png" -StartupSeconds 15 } catch { if (Test-Path "reaper-studio-startup.log") { Get-Content "reaper-studio-startup.log" } throw }
       - name: Commit fresh capture to the pull request
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         shell: pwsh
