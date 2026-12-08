@@ -18,10 +18,10 @@ from tkinter.scrolledtext import ScrolledText
 
 from reaper.noo_tah import Runtime as NooTahRuntime
 from reaper.embedded import (
-    EmbeddedError,
-    build_project as embedded_build_project,
-    init_project as embedded_init_project,
-    inspect_project as embedded_inspect_project,
+    embedded_build_plan,
+    embedded_inspect,
+    embedded_targets,
+    embedded_toolchain,
 )
 from reaper.errors import ReaperError
 from reaper.parser import parse
@@ -163,9 +163,9 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="NOO TAH / Node.js", menu=node_menu)
 
         embedded_menu = tk.Menu(menu, tearoff=False)
-        embedded_menu.add_command(label="Создать проект встроенной C…", command=self.embedded_new_project)
-        embedded_menu.add_command(label="Проверить профиль микроконтроллера…", command=self.embedded_inspect_project)
-        embedded_menu.add_command(label="Собрать прошивку…", command=self.embedded_build)
+        embedded_menu.add_command(label="Показать профили MCU…", command=self.embedded_show_targets)
+        embedded_menu.add_command(label="Инспекция исходника C…", command=self.embedded_inspect_project)
+        embedded_menu.add_command(label="Сформировать план компиляции…", command=self.embedded_build)
         menu.add_cascade(label="Встроенная C", menu=embedded_menu)
 
         product_menu = tk.Menu(menu, tearoff=False)
@@ -233,7 +233,7 @@ class ReaperStudio(tk.Tk):
             ("Сбросить размер текста", self.reset_editor_font),
             ("Системный язык и MMIO", self.show_hardware_overview),
             ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
-            ("Создать embedded-проект", self.embedded_new_project),
+            ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
             ("Настройки движения", self.show_motion_settings),
@@ -1292,67 +1292,81 @@ class ReaperStudio(tk.Tk):
             pass
         self._redraw_line_numbers()
 
-    def embedded_new_project(self) -> None:
-        directory = filedialog.askdirectory(parent=self, title="Создать проект встроенной C")
-        if not directory:
-            return
-        try:
-            root = embedded_init_project(directory)
-        except (EmbeddedError, OSError, ValueError) as error:
-            messagebox.showerror("Проект встроенной C", str(error), parent=self)
-            return
-        self._append_output(f"EMBEDDED: создан проект {root}")
-        self._append_output("Проверьте embedded.json и linker.ld по документации конкретного MCU.")
+    def embedded_show_targets(self) -> None:
+        """List the bounded C profiles implemented by the embedded reference module."""
+        for profile in embedded_targets():
+            toolchain = embedded_toolchain(profile["id"])
+            availability = toolchain["executable"] or "not found on PATH"
+            self._append_output(
+                f"{profile['id']} | {profile['architecture']} | {profile['abi']} | "
+                f"{profile['word_bits']} bit | compiler: {availability}"
+            )
 
     def embedded_inspect_project(self) -> None:
-        directory = filedialog.askdirectory(parent=self, title="Выбрать проект встроенной C")
-        if not directory:
+        """Inspect one C source file with bounded lexical heuristics; never compile it."""
+        filename = filedialog.askopenfilename(
+            parent=self,
+            title="Инспекция исходника C",
+            filetypes=(("C source", "*.c *.h"), ("All files", "*.*")),
+        )
+        if not filename:
             return
         try:
-            report = embedded_inspect_project(directory)
-        except (EmbeddedError, OSError, ValueError) as error:
-            messagebox.showerror("Профиль встроенной C", str(error), parent=self)
+            source = Path(filename).read_text(encoding="utf-8")
+            report = embedded_inspect(source)
+        except (OSError, UnicodeError, ValueError, TypeError) as error:
+            messagebox.showerror("Инспекция исходника C", str(error), parent=self)
             return
-        profile = report["profile"]
         self._append_output(
-            f"MCU: {profile['id']} | {profile['architecture']} | {profile['clock_hz']} Hz | "
-            f"toolchain {'найден' if report['toolchain'] else 'не найден'}"
-        )
-        self._append_output(
-            f"FLASH: {profile['flash']['size']} bytes | SRAM: {profile['sram']['size']} bytes | "
-            f"stack reserve: {profile['stack_bytes']} bytes"
+            f"EMBEDDED SOURCE: {filename}\n"
+            f"bytes={report['source_bytes']} lines={report['line_count']} "
+            f"includes={report['include_count']}\n"
+            f"heap_calls={report['heap_calls']} blocking_calls={report['blocking_calls']} "
+            f"register_markers={report['register_markers']} host_io_calls={report['host_io_calls']}\n"
+            f"warnings={', '.join(report['warnings']) or 'none'}\n"
+            "LEXICAL ADVISORY ONLY — source was not compiled or executed."
         )
 
     def embedded_build(self) -> None:
-        directory = filedialog.askdirectory(parent=self, title="Выбрать проект встроенной C для сборки")
-        if not directory:
-            return
-        self._append_output(f"EMBEDDED: сборка {directory}…")
-        def worker() -> None:
-            try:
-                result = embedded_build_project(directory)
-            except Exception as error:
-                self._run_queue.put(("embedded-error", str(error)))
-            else:
-                self._run_queue.put(("embedded", result))
-        threading.Thread(target=worker, name="reaper-embedded-build", daemon=True).start()
-
-    def _finish_embedded_build(self, result: dict[str, object] | None, error: str | None) -> None:
-        if error:
-            self._append_output(f"EMBEDDED BUILD FAILED: {error}")
-            self.status.set("Сборка встроенного проекта завершилась с ошибкой")
-            return
-        if result is None:
-            return
-        self._append_output(f"EMBEDDED BUILD: {'OVER BUDGET' if result['over_budget'] else 'success'}")
-        for kind, path in result["artifacts"].items():
-            self._append_output(f"{kind}: {path}")
-        budget = result["budget"]
-        self._append_output(
-            f"FLASH: {budget['flash_used']}/{budget['flash_total']} bytes ({budget['flash_percent']}%) | "
-            f"SRAM incl. stack: {budget['sram_used_with_stack']}/{budget['sram_total']} bytes ({budget['sram_percent']}%)"
+        """Create an argv-style build plan without starting a compiler process."""
+        target = simpledialog.askstring(
+            "Профиль встроенной C",
+            "Идентификатор target (например, native-c11):",
+            initialvalue="native-c11",
+            parent=self,
         )
-        self.status.set("Сборка встроенного проекта завершена" if not result["over_budget"] else "Образ превышает заданный объём памяти")
+        if not target:
+            return
+        source = filedialog.askopenfilename(
+            parent=self,
+            title="Исходный файл C",
+            filetypes=(("C source", "*.c"), ("All files", "*.*")),
+        )
+        if not source:
+            return
+        output = filedialog.asksaveasfilename(
+            parent=self,
+            title="Путь выходного файла (план)",
+            initialfile="firmware.elf",
+            defaultextension=".elf",
+        )
+        if not output:
+            return
+        try:
+            plan = embedded_build_plan(target, source, output)
+        except (OSError, ValueError, TypeError) as error:
+            messagebox.showerror("План компиляции C", str(error), parent=self)
+            return
+        command = subprocess.list2cmdline(plan["command"])
+        self._append_output(
+            f"EMBEDDED BUILD PLAN: {plan['target']}\n"
+            f"compiler={plan['compiler']} available={plan['compiler_available']}\n"
+            f"command={command}\n"
+            f"shell={plan['shell']} executed={plan['executed']} "
+            f"deployment={plan['deployment']}\n"
+            f"{plan['note']}"
+        )
+        self.status.set("План компиляции сформирован; компилятор не запускался")
 
     def _on_close(self) -> None:
         if not self._confirm_discard():
