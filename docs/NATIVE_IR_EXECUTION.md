@@ -55,6 +55,41 @@ Reduced-motion is a module-level lowering rule: declared motion durations become
 
 This validates a bounded native expression AST-to-HIR frontend, the typed IR and generated-C contract. It does **not** yet mean complete Reaper programs or imported `.rpr` module graphs are compiled to C17. Semantic name resolution, module declarations/imports, functions/calls, collections, complete control-flow, effects/ownership, runtime calls, complete SourceMap integration and differential parity are still separate compiler milestones.
 
+## Single-call native API
+
+`include/reaper/compiler_pipeline.h` exposes
+`reaper_native_compile_expression_c17`. It composes the existing lexer,
+expression parser, typed HIR/MIR/LIR lowerers, verifiers and C17 emitter into
+one bounded call. The API uses caller-owned output storage, releases its
+temporary token/AST/IR allocations on every exit path, clears partial output
+on failure and reports the failing stage with the available source location.
+
+The current AST-to-HIR limit remains `REAPER_COMPILER_IR_MAX_NODES`; target
+validation, operand typing and supported operators remain owned by the
+existing stage contracts. This API emits deterministic C17 instruction-table
+source only. It does not expand grammar support or invoke a host compiler.
+
+The native build registers:
+- `native-compiler-ir`: lower/verify/emit and typed-IR regression coverage;
+- `native-compiler-pipeline`: end-to-end API success, unsupported identifier,
+  parser failure, bounded-output and argument validation;
+- `reaper-compiler-ir-generated`: compiles the C17 fixture emitted by the IR
+  regression executable as an object target.
+
+Run the focused checks with:
+
+~~~sh
+cmake -S . -B build -DREAPER_BUILD_TESTS=ON
+cmake --build build --parallel --target reaper-compiler-ir-tests reaper-compiler-pipeline-tests reaper-compiler-ir-generated
+ctest --test-dir build --output-on-failure -R '^native-compiler-(ir|pipeline)
+## Error contract
+
+Failures return zero and fill `ReaperCompilerIrError` with the affected node index and a bounded diagnostic. The verifier rejects mismatched stages, unsupported operations, malformed spans, invalid values and invalid or forward operand references. It does not silently coerce unknown types.
+
+Python remains the reference runtime for language features outside the current native compiler subset.
+
+~~~
+
 ## Error contract
 
 Failures return zero and fill `ReaperCompilerIrError` with the affected node index and a bounded diagnostic. The verifier rejects mismatched stages, unsupported operations, malformed spans, invalid values and invalid or forward operand references. It does not silently coerce unknown types.
