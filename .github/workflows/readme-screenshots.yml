@@ -14,6 +14,9 @@ on:
 permissions:
   contents: write
 
+env:
+  PYTHONPATH: ${{ github.workspace }}
+
 jobs:
   capture-live-studio:
     name: Capture the running Reaper Studio
