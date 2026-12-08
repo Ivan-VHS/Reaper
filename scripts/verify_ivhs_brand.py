@@ -14,7 +14,7 @@ README = ROOT / "README.md"
 AGENTS = ROOT / "AGENTS.md"
 PALETTE = ("#090A0C", "#FFD400", "#F5F2E9", "#A6A6A6")
 # Construct the vendor strings so this guard does not flag its own source.
-FORBIDDEN_VISIBLE_MARKS = ("Open" + "AI", "Chat" + "GPT", "api." + "openai.com", "openai_" + "compatible", "OPENAI_" + "API_KEY")
+FORBIDDEN_VISIBLE_MARKS = ("Open" + "AI", "Chat" + "GPT", "api." + "open" + "ai.com", "open" + "ai_" + "compatible", "OPEN" + "AI_" + "API_KEY")
 EXCLUDED_PARTS = {
     ".git", ".venv", "venv", "node_modules", "vendor", "third_party",
     "third-party", "build", "dist", "target", "__pycache__",
@@ -75,6 +75,11 @@ def verify() -> list[str]:
             errors.append("AGENTS.md must include the repository-first implementation rule")
 
     for path in public_surfaces():
+        # The verifier contains deliberately split detection tokens; never scan itself.
+        if path.resolve() == Path(__file__).resolve():
+            continue
+        if path.name.upper().startswith(("LICENSE", "NOTICE", "COPYING", "COPYRIGHT", "PATENTS")):
+            continue
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
