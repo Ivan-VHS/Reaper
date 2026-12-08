@@ -282,12 +282,12 @@ when true {
         image = bytearray(512)
         image[0:2] = b"MZ"
         image[0x3C:0x40] = (0x80).to_bytes(4, "little")
-        image[0x80:0x84] = b"PE\\0\\0"
+        image[0x80:0x84] = b"PE\0\0"
         image[0x84:0x86] = (0x8664).to_bytes(2, "little")
         image[0x86:0x88] = (1).to_bytes(2, "little")
         image[0x94:0x96] = (240).to_bytes(2, "little")
         image[0x96:0x98] = (0x0002).to_bytes(2, "little")
-        image[0x98:0x9A] = b"\\x0b\\x02"
+        image[0x98:0x9A] = b"\x0b\x02"
         return bytes(image)
 
     def test_windows_pe32_plus_verifier_rejects_host_executable_bytes(self) -> None:
@@ -305,7 +305,7 @@ when true {
 
     def test_windows_target_requires_exe_extension(self) -> None:
         with self.assertRaisesRegex(ValueError, "ending in .exe"):
-            build_executable("emit 42\\n", "program.bin", target="windows-x64")
+            build_executable("emit 42\n", "program.bin", target="windows-x64")
 
     def test_windows_target_build_verifies_pe_output_and_links_statically(self) -> None:
         image = self._minimal_pe32_plus_image()
@@ -320,7 +320,7 @@ when true {
                  patch("reaper.native_compiler.shutil.which", return_value="/usr/bin/cc"), \
                  patch("reaper.native_compiler.subprocess.run", side_effect=fake_compiler) as run:
                 result = build_executable(
-                    "emit 42\\n",
+                    "emit 42\n",
                     output,
                     filename="program.rpr",
                     target="windows-x64",
