@@ -1,18 +1,37 @@
-# Reaper — flow-first systems programming language and developer IDE
+# Reaper — flow-first programming language and compiler toolchain
 
-> A typed, contract-oriented language for explicit data flow, inspectable effects and verifiable execution across reference and native compiler paths.
+Reaper is a flow-first programming language with its own `.rpr` syntax, typed program semantics, contract checks, source-aware diagnostics and a Python reference runtime. It makes data movement, state changes and effect boundaries explicit; its native C17 compiler path is a separately qualified, partial implementation.
 
 [![Reaper CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
 [![Desktop Build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
 [![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
 
-Reaper is a flow-first systems programming language with its own .rpr source syntax, Semantic Core, parser, diagnostics, execution tools and Reaper Studio developer environment. It targets engineers who need explicit data movement, typed operations, declared effects and evidence-backed compiler behavior—not a new name for a host-language script.
+## Language overview
 
-**Ukrainian coding:** Reaper also provides the **KA (Код українською)** source profile for `.ka` files, with Ukrainian keywords, Unicode identifiers and `uk` diagnostics. KA maps to the same canonical Reaper grammar and semantics; `.rpr` compatibility is unchanged. See the [KA profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) and [runnable example](examples/ka_basics.ka).
+Reaper is intended for developers who need inspectable control and data flow, explicit contracts, bounded execution and compiler behavior that can be checked against a conformance corpus.
 
-## KA — код українською
+### Core language features
 
-KA дає змогу писати програми українською: `нехай`, `функція`, `повернути`, `вивести`, а також використовувати українські назви змінних і функцій (`сума`, `значення`, `обчислити`). Файли `.ka` автоматично отримують українську локаль діагностик. Синтаксис KA працює на спільному ядрі Reaper й не змінює значення оператора `::`.
+- **Flow composition:** the `::` operator expresses ordered data transformations.
+- **Typed contracts:** supported constructs include preconditions, postconditions and state invariants.
+- **Explicit effects:** I/O, state and privileged operations have declared contracts and ownership.
+- **Diagnostics:** stable diagnostic codes and source locations support CLI, editor and automation workflows.
+- **Execution surfaces:** reference interpreter, tree-walk and VM engine options, with native C17 support limited to its verified subset.
+- **Ukrainian source profile:** KA uses `.ka` files, Ukrainian keywords and Unicode identifiers on the same canonical language semantics.
+
+### Minimal `.rpr` example
+
+```rpr
+craft double(value) {
+    yield value * 2
+}
+
+make values := [1, 2, 3, 4, 5]
+make doubled := values :: map(double)
+emit doubled
+```
+
+### Ukrainian KA example
 
 ```ka
 нехай число := 21
@@ -22,97 +41,102 @@ KA дає змогу писати програми українською: `не
 вивести подвоїти(число)
 ```
 
-Докладно: [профіль KA](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) · [приклад `.ka`](examples/ka_basics.ka) · [реєстр українських ключових слів](language/ka_keyword_aliases.json).
+See [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) and [runnable KA example](examples/ka_basics.ka).
 
-<p align="center"><img src="assets/reaper-hero.svg" alt="Reaper flow-first systems language and verified execution pipeline" width="100%"></p>
+## Toolchain and implementation status
 
-<sub>Studio design concept. It illustrates the intended editor hierarchy; it is not a live capture or proof of complete IDE, compiler or backend parity.</sub>
+| Component | Current scope | Maturity boundary |
+|---|---|---|
+| Lexer, parser and semantic checks | Supported language slice and static diagnostics | Defined by the Semantic Core and conformance cases |
+| Python reference runtime | Reference execution semantics and bounded runtime controls | Primary behavioral reference |
+| CLI and REPL | Run, check, inspect and report | Commands are exposed by the Python package |
+| Reaper Studio | Windows developer workspace | UI availability does not imply backend feature parity |
+| LSP and DAP | Editor protocol endpoints | Feature support is tracked independently |
+| Native C17 compiler | Lexer, expression AST, checked typed IR and limited lowering | Partial; not full language, object, ABI or runtime parity |
+| VOLT//15 native backend | Intrinsic-gated native backend subset | Does not imply general-purpose native code generation |
 
-<p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Saved Windows screenshot of Reaper Studio with a source editor, toolbar, execution and debugging controls" width="100%"></p>
+A successful check or test establishes only the cases exercised by that implementation and target. A C17 build is not evidence of complete `.rpr` compatibility or operating-system execution.
 
-<sub>Saved native application capture committed on 2026-11-21. The live-capture workflow is linked from <a href="https://github.com/Ivan-VHS/Reaper/actions/workflows/readme-screenshots.yml">README screenshot automation</a>; this saved image is not a capture of the current commit.</sub>
+## Requirements
 
-## Language contract
+- Python 3.10 or newer for the package and reference runtime.
+- CMake 3.16 or newer for the native C17 build.
+- A C17-capable compiler for native targets.
+- Git.
 
-A Reaper program is a typed flow whose stages, values, state transitions and effects are inspectable. The language contract is defined by the Semantic Core and conformance corpus; an implementation is compatible only for the cases it has actually verified.
+## Install and run
 
-- **Flow composition:** the :: operator makes data movement and stage order explicit.
-- **Typed semantics:** supported source forms and behavior are defined independently of a particular runtime.
-- **Contracts and invariants:** preconditions, postconditions and state invariants are part of program behavior.
-- **Explicit effects:** I/O, state and privileged operations require declared contracts and an owner.
-- **Source-aware diagnostics:** stable diagnostic identity and source locations support editor and automation tooling.
-- **Conformance-driven backends:** tree-walk, VM and C17 paths earn claims through tests rather than inheriting parity by name.
+Install the editable package from the repository root:
 
-## Toolchain and current maturity
+```sh
+python -m pip install -e .
+```
 
-| Surface | Current boundary |
-|---|---|
-| Lexer, parser, semantic contracts and diagnostics | Implemented supported language slice, defined by the Semantic Core |
-| CLI, REPL, Reaper Studio, LSP and DAP | Available with feature coverage tracked independently |
-| Bytecode VM and typed IR | In progress; only verified stages are execution guarantees |
-| Native C17 compiler/runtime | Partial compiler slice; not full language, object, ABI or runtime parity |
-| VOLT//15 native backend | Implemented subset with intrinsic-gated runtime ABI |
-| Hardware services and target-qualified backends | Not complete; specifications and manifests are not hardware execution evidence |
+Check the starter source file without executing it:
 
-## Build and verify
+```sh
+python -m reaper --check examples/flow.rpr
+```
 
-**Requirements:** Python 3.10+, CMake, a C17-capable compiler and Git.
+Open the Windows developer environment:
 
-Install the editable package and open the Studio application:
+```sh
+reaper-studio
+```
 
-Install and open Reaper Studio from a source checkout:
+Run the repository verification target:
 
-    python -m pip install -e .
-    reaper-studio
-
-Run the repository verification entry point:
-
-~~~sh
+```sh
 make verify-all
-~~~
+```
 
-The canonical source example is [examples/flow.rpr](examples/flow.rpr). It demonstrates craft declarations, yield, make, flow composition and explicit iteration:
+The verification script is maintained in [scripts/verify-all.sh](scripts/verify-all.sh). It is the repository-level verification entry point; check its output and the CI workflow for the exact targets exercised on the current commit.
 
-A small flow-language example:
+## CLI reference
 
-    craft double(value) {
-        yield value * 2
-    }
-
-    make values := [1, 2, 3, 4, 5]
-    make doubled := values :: map(double)
-    emit doubled
-
-The current mainline CI and live-capture path have recently reported failures. A command in this README is a documented entry point, not a claim that the current mainline is green. Check the CI badge and run logs before relying on a compiler or backend result.
-
-## Reaper Studio and developer UI
-
-The Studio interface provides an editor-first workspace for source files, semantic inspection, diagnostics, build output, tests, debugging and terminal workflows. The vector design concept shows the intended information hierarchy; the saved Windows screenshot shows a real, earlier application session.
-
-Reaper Studio does not make every compiler stage complete. UI availability, source-language support, backend parity and privileged effects are tracked as separate maturity claims.
-
-## Architecture map
-
-| Concern | Canonical reference |
+| Command or option | Purpose |
 |---|---|
-| Source syntax, types and semantics | [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) |
-| Supported features and limitations | [Feature matrix](docs/FEATURES.md) |
-| Conformance cases and expected behavior | [Conformance corpus](conformance/README.md) |
-| Compiler/runtime stage ownership | [Architecture](docs/ARCHITECTURE.md) |
-| Reaper-authored CFG compiler and host C17 candidate profile | [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md) · [Release candidate scope](docs/REAPER_COMPILER_RELEASE_CANDIDATE_V1.md) |
-| Execution evidence and stage traces | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
-| Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) · [Studio Adaptive Experience v1](docs/STUDIO_ADAPTIVE_EXPERIENCE_V1.md) |
-| Architectural decisions | [ADRs](docs/adr/README.md) |
-| VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
-| DAK desktop/mobile policy slice (reference runtime + VM; not a native OS) | [Cross-platform policy v1](docs/DAK_CROSS_PLATFORM_RUNTIME_V1.md) · [Reaper source modules](targets/dak/) |
+| `python -m reaper <file.rpr>` | Execute a source file in the reference runtime |
+| `--check` / `--lint` | Parse and run static type analysis without executing source |
+| `--syntax-only` | Limit checking to lexer/parser validation |
+| `--engine treewalk` / `--engine vm` | Select the reference execution engine |
+| `--json` | Emit structured result and diagnostic output |
+| `--profile` | Report elapsed time and interpreter steps |
+| `--steps N`, `--items N`, `--text-length N` | Set reference-runtime resource limits |
+| `--emit-c PATH` | Emit the checked native C17 subset |
+| `--native PATH` | Compile the checked native subset to a host executable |
+| `--target host` / `--target windows-x64` | Select the supported native target profile |
+| `--capsule-root PATH` | Opt in to local Capsule snapshot storage |
 
-## Engineering boundaries
+Use `python -m reaper --help` for the full option list. Native compilation accepts only the implemented subset. Native FFI loading is opt-in through `--allow-native-ffi` and should be used only with trusted libraries.
 
-- A successful test run proves only the tested source forms, inputs and backend path.
-- A C17 build does not imply complete .rpr support, object/ABI compatibility or operating-system execution.
-- DABI64 and processor-facing operations need independent contracts and target-specific evidence.
-- Proposals, catalogues, roadmaps and generated editor surfaces are not proof that a feature ships.
+## Architecture
 
-See [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md), [feature matrix](docs/FEATURES.md), [conformance corpus](conformance/README.md), [compiler pipeline](docs/COMPILER_PIPELINE_V1.md) and [Studio guide](docs/REAPER_IDE.md).
+```text
+.rpr / .ka source
+       │
+       ▼
+lexer → parser → AST → semantic checks
+                           │
+              ┌────────────┴────────────┐
+              ▼                         ▼
+      Python reference runtime    native C17 subset
+              │                         │
+              └──── diagnostics / execution evidence
+```
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing syntax, semantics, IR, runtime or backends. Report vulnerabilities through [SECURITY.md](SECURITY.md). Reaper is distributed under [Apache-2.0](LICENSE).
+The Python reference runtime defines current behavioral semantics. The native C17 path is developed against explicit conformance gates and must not be assumed equivalent outside its implemented subset. Hardware and DAK integrations are contracts/adapters with their own maturity and permission boundaries.
+
+## Documentation and conformance
+
+- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Feature matrix](docs/FEATURES.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Conformance corpus](conformance/README.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [Studio guide](docs/REAPER_IDE.md)
+- [Documentation index](docs/README.md)
+
+## Contributing and license
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing syntax, semantics, IR, runtime or backend contracts. Report security issues through [SECURITY.md](SECURITY.md). Reaper is distributed under [Apache-2.0](LICENSE).
