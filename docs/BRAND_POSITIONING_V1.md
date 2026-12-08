@@ -3,7 +3,7 @@
 **Brand status:** existing language name retained; category clarity strengthened  
 **Canonical name:** Reaper  
 **Repository:** Ivan-VHS/Reaper  
-**Portfolio standard:** [Ivan=VHS Brand, Naming and Market Communication Standard v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/BRAND_MARKET_STANDARD_V1.md)  
+**Portfolio standard:** [Ivan-VHS Brand, Naming and Market Communication Standard v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/BRAND_MARKET_STANDARD_V1.md)  
 **Category:** systems programming language and local developer toolchain
 
 ## Brand statement
