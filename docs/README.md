@@ -137,10 +137,10 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
 - [Reaper Backend Federation v1](REAPER_BACKEND_FEDERATION_V1.md) — canonical typed backend envelope, six repository bindings, capability/effect ownership, resource budgets and local-first execution rules.
 
-## DuckOS platform contracts
+## DAK platform contracts
 
-- [DuckOS desktop and boot policy contracts v1](DUCKOS_DESKTOP_BOOT_CONTRACTS_V1.md) — proposed Reaper contract groups for native desktop sessions, display surfaces, portals, boot adapters, trust evidence and recovery. This is a specification; source modules and runtime enforcement are not yet delivered.
-- [DuckOS native desktop and DuckBoot architecture v1](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/DESKTOP_AND_DUCKBOOT_ARCHITECTURE_V1.md) — canonical OS-owned architecture and implementation gates.
+- [DAK desktop and boot policy contracts v1](DAK_DESKTOP_BOOT_CONTRACTS_V1.md) — proposed Reaper contract groups for native desktop sessions, display surfaces, portals, boot adapters, trust evidence and recovery. This is a specification; source modules and runtime enforcement are not yet delivered.
+- [DAK native desktop and DAK Boot architecture v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/DESKTOP_AND_DAKBOOT_ARCHITECTURE_V1.md) — canonical OS-owned architecture and implementation gates.
 
 ## Browse by topic
 

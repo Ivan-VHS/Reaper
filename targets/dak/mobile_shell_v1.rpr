@@ -1,4 +1,4 @@
-# Mobile shell policy for DuckOS.
+# Mobile shell policy for DAK.
 # This source validates application lifecycle, viewport and input descriptors.
 # Native OS services own scheduling, rendering, sensors and actual permissions.
 
@@ -6,7 +6,7 @@ import "./ui_contract_v1.rpr" as ui
 
 export craft mobile_profile_valid(profile) {
     when size(profile) != 10 { yield false }
-    when profile[0] != "reaper.duckos.mobile.profile.v1" { yield false }
+    when profile[0] != "reaper.dak.mobile.profile.v1" { yield false }
     when size(profile[1]) == 0 or size(profile[1]) > 64 { yield false }
     when not ui["ui_theme_valid"](profile[2]) { yield false }
     when profile[3] < 240 or profile[3] > 8192 or profile[4] < 240 or profile[4] > 8192 {
@@ -40,12 +40,12 @@ export craft mobile_app_make(app_id, owner_pid, memory_quota, cpu_quota_milli) {
     when cpu_quota_milli < 1 or cpu_quota_milli > 1000 {
         yield ["ERR", "mobile app CPU quota is outside supported bounds"]
     }
-    yield ["OK", ["reaper.duckos.mobile.app.v1", app_id, owner_pid, "created", 1, 0,
+    yield ["OK", ["reaper.dak.mobile.app.v1", app_id, owner_pid, "created", 1, 0,
         memory_quota, cpu_quota_milli, ""]]
 }
 
 export craft mobile_app_valid(app) {
-    when size(app) != 9 or app[0] != "reaper.duckos.mobile.app.v1" { yield false }
+    when size(app) != 9 or app[0] != "reaper.dak.mobile.app.v1" { yield false }
     when size(app[1]) == 0 or app[2] < 1 or app[4] < 1 or app[5] < 0 { yield false }
     when app[6] < 16777216 or app[6] > 1073741824 or app[7] < 1 or app[7] > 1000 {
         yield false
@@ -78,7 +78,7 @@ export craft mobile_app_transition(app, next_state, reason) {
     }
     vary fault_reason := ""
     when next_state == "faulted" { change fault_reason := reason }
-    yield ["OK", ["reaper.duckos.mobile.app.v1", app[1], app[2], next_state,
+    yield ["OK", ["reaper.dak.mobile.app.v1", app[1], app[2], next_state,
         app[4] + 1, app[5], app[6], app[7], fault_reason]]
 }
 
@@ -98,7 +98,7 @@ export craft mobile_touch_route(app, event) {
     when event[3] != "touch.start" and event[3] != "touch.move" and event[3] != "touch.end" {
         yield ["ERR", "mobile input route accepts touch events only"]
     }
-    make updated := ["reaper.duckos.mobile.app.v1", app[1], app[2], app[3],
+    make updated := ["reaper.dak.mobile.app.v1", app[1], app[2], app[3],
         app[4] + 1, event[1], app[6], app[7], ""]
     yield ["OK", updated, [event[2], event[3], event[4]]]
 }

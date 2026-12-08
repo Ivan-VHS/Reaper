@@ -4,7 +4,7 @@ This repository currently contains the ABI adapter contract and a host-stub test
 
 ## Files
 
-- \`include/duckos/reaper_host_v1.h\` defines the syscall table and adapter to \`ReaperDabiHostV1\`.
+- \`include/dak/reaper_host_v1.h\` defines the syscall table and adapter to \`ReaperDabiHostV1\`.
 - \`tests/test_reaper_host.c\` validates the adapter against a deterministic mock kernel.
 - \`CMakeLists.txt\` can build that test when \`REAPER_SOURCE_DIR\` points at a Reaper checkout.
 
@@ -26,7 +26,7 @@ The low-level syscall callback returns zero on success and a negative kernel err
 \`\`\`sh
 cmake -S . -B build \\
   -DREAPER_SOURCE_DIR=/path/to/Reaper \\
-  -DDUCKOS_BUILD_DABI64_TESTS=ON
+  -DDAK_BUILD_DABI64_TESTS=ON
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 \`\`\`

@@ -1,5 +1,5 @@
 #include "reaper/codegen.h"
-#include "reaper/duckos_abi.h"
+#include "reaper/dak_abi.h"
 
 #include <inttypes.h>
 #include <stdint.h>
@@ -23,12 +23,12 @@ static size_t duck_stack_slot(size_t index) {
 
 static int emit_note(FILE *output) {
     return fprintf(output,
-        ".section .note.duckos.abi,\"a\",@note\n"
+        ".section .note.dak.abi,\"a\",@note\n"
         ".balign 4\n"
         ".long 7\n"
         ".long 16\n"
         ".long 0x%08" PRIx32 "\n"
-        ".asciz \"DUCKOS\"\n"
+        ".asciz \"DAK\"\n"
         ".balign 4\n"
         ".long %u\n"
         ".long %u\n"
@@ -41,7 +41,7 @@ static int emit_note(FILE *output) {
     ) >= 0;
 }
 
-int reaper_codegen_duckos_dabi64_v1(
+int reaper_codegen_dak_dabi64_v1(
     const ReaperIrModule *module,
     FILE *output,
     ReaperCodegenError *error
@@ -88,9 +88,9 @@ int reaper_codegen_duckos_dabi64_v1(
 
     if (!emit_note(output) || fprintf(output,
         ".section .text\n"
-        ".globl duck_program\n"
-        ".type duck_program, @function\n"
-        "duck_program:\n"
+        ".globl dak_program\n"
+        ".type dak_program, @function\n"
+        "dak_program:\n"
         "    pushq %%rbp\n"
         "    movq %%rsp, %%rbp\n"
         "    subq $%zu, %%rsp\n"
@@ -246,7 +246,7 @@ int reaper_codegen_duckos_dabi64_v1(
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".size duck_program, .-duck_program\n"
+        ".size dak_program, .-dak_program\n"
         ".section .note.GNU-stack,\"\",@progbits\n",
         REAPER_DUCK_STATUS_ARITHMETIC_OVERFLOW,
         REAPER_DUCK_STATUS_DIVISION_BY_ZERO,

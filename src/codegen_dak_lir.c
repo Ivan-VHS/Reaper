@@ -1,5 +1,5 @@
-#include "reaper/codegen_duckos_lir.h"
-#include "reaper/duckos_abi.h"
+#include "reaper/codegen_dak_lir.h"
+#include "reaper/dak_abi.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -9,12 +9,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct DuckLirLayout {
+typedef struct DAKLirLayout {
     size_t frame_offset;
     size_t result_offset;
     size_t frame_size;
     size_t max_call_arguments;
-} DuckLirLayout;
+} DAKLirLayout;
 
 static int codegen_fail(
     ReaperCodegenError *error,
@@ -175,15 +175,15 @@ static int parse_integer(const char *text, int64_t *value) {
 
 static int validate_module(
     const ReaperLirModule *module,
-    DuckLirLayout *layouts,
+    DAKLirLayout *layouts,
     ReaperCodegenError *error
 ) {
     ReaperLirError lir_error;
     if (!reaper_lir_verify(module, &lir_error)) {
         return codegen_fail(error, lir_error.node_index, lir_error.message);
     }
-    if (module->function_count > REAPER_DUCK_LIR_MAX_FUNCTIONS ||
-        module->block_count > REAPER_DUCK_LIR_MAX_BLOCKS ||
+    if (module->function_count > REAPER_DAK_LIR_MAX_FUNCTIONS ||
+        module->block_count > REAPER_DAK_LIR_MAX_BLOCKS ||
         module->function_count == 0U || module->functions[0].parameter_count != 0U) {
         return codegen_fail(error, 0U, "DABI64 scalar module exceeds its limits or has an invalid entry");
     }
@@ -192,9 +192,9 @@ static int validate_module(
 
     for (size_t f = 0U; f < module->function_count; ++f) {
         const ReaperLirFunction *function = &module->functions[f];
-        if (function->vreg_count > REAPER_DUCK_LIR_MAX_VREGS ||
-            function->stack_slot_count > REAPER_DUCK_LIR_MAX_SLOTS ||
-            function->parameter_count > REAPER_DUCK_LIR_MAX_CALL_ARGUMENTS) {
+        if (function->vreg_count > REAPER_DAK_LIR_MAX_VREGS ||
+            function->stack_slot_count > REAPER_DAK_LIR_MAX_SLOTS ||
+            function->parameter_count > REAPER_DAK_LIR_MAX_CALL_ARGUMENTS) {
             return codegen_fail(error, f, "DABI64 function exceeds vreg, stack-slot or parameter limits");
         }
         if (function->stack_slot_count != function->local_count) {
@@ -298,14 +298,14 @@ static int validate_module(
                     break;
 
                 case REAPER_LIR_EMIT:
-                    return codegen_fail(error, instruction_id, "emit requires the DuckOS I/O runtime, which is not linked yet");
+                    return codegen_fail(error, instruction_id, "emit requires the DAK I/O runtime, which is not linked yet");
 
                 case REAPER_LIR_LIST:
                 case REAPER_LIR_INDEX:
                 case REAPER_LIR_ITER_INIT:
                 case REAPER_LIR_ITER_NEXT:
                 case REAPER_LIR_ITER_CURRENT:
-                    return codegen_fail(error, instruction_id, "collections and each require the DuckOS collection runtime, which is not linked yet");
+                    return codegen_fail(error, instruction_id, "collections and each require the DAK collection runtime, which is not linked yet");
 
                 default:
                     return codegen_fail(error, instruction_id, "unknown LIR opcode for DABI64 code generation");
@@ -365,7 +365,7 @@ static int validate_module(
                 if (!resolve_call_target(module, function->id, instruction,
                         &target, error, i)) return 0;
                 if (target->id == 0U) {
-                    return codegen_fail(error, i, "the top-level duck_main entry cannot be called as a value");
+                    return codegen_fail(error, i, "the top-level dak_main entry cannot be called as a value");
                 }
                 break;
             }
@@ -377,7 +377,7 @@ static int validate_module(
 static int emit_frame_validation(
     FILE *output,
     const ReaperLirFunction *function,
-    const DuckLirLayout *layout,
+    const DAKLirLayout *layout,
     size_t function_id
 ) {
 #define EMIT(...) do { if (fprintf(output, __VA_ARGS__) < 0) return 0; } while (0)
@@ -392,58 +392,58 @@ static int emit_frame_validation(
 
     EMIT(
         "    testq %%r10, %%r10\n"
-        "    je .Lduck_fn_%zu_bad_pointer\n"
+        "    je .Ldak_fn_%zu_bad_pointer\n"
         "    testq $15, %%r10\n"
-        "    jne .Lduck_fn_%zu_bad_alignment\n"
+        "    jne .Ldak_fn_%zu_bad_alignment\n"
         "    testq %%r11, %%r11\n"
-        "    je .Lduck_fn_%zu_bad_pointer\n"
+        "    je .Ldak_fn_%zu_bad_pointer\n"
         "    testq $15, %%r11\n"
-        "    jne .Lduck_fn_%zu_bad_alignment\n",
+        "    jne .Ldak_fn_%zu_bad_alignment\n",
         function_id, function_id, function_id, function_id
     );
 
     EMIT(
         "    cmpl $0x49424144, 0(%%r10)\n"
-        "    jne .Lduck_fn_%zu_bad_magic\n"
+        "    jne .Ldak_fn_%zu_bad_magic\n"
         "    cmpw $1, 4(%%r10)\n"
-        "    jne .Lduck_fn_%zu_bad_version\n"
+        "    jne .Ldak_fn_%zu_bad_version\n"
         "    cmpw $0, 6(%%r10)\n"
-        "    jne .Lduck_fn_%zu_bad_version\n"
+        "    jne .Ldak_fn_%zu_bad_version\n"
         "    cmpl $48, 8(%%r10)\n"
-        "    jb .Lduck_fn_%zu_bad_frame_size\n"
+        "    jb .Ldak_fn_%zu_bad_frame_size\n"
         "    cmpl $%u, 12(%%r10)\n"
-        "    jne .Lduck_fn_%zu_bad_arguments\n",
+        "    jne .Ldak_fn_%zu_bad_arguments\n",
         function_id, function_id, function_id, function_id,
         function->parameter_count, function_id
     );
 
     EMIT(
         "    cmpl $0, 16(%%r10)\n"
-        "    jne .Lduck_fn_%zu_bad_arguments\n"
+        "    jne .Ldak_fn_%zu_bad_arguments\n"
         "    cmpl $0, 20(%%r10)\n"
-        "    jne .Lduck_fn_%zu_bad_flags\n"
+        "    jne .Ldak_fn_%zu_bad_flags\n"
         "    cmpl $0, 24(%%r10)\n"
-        "    jne .Lduck_fn_%zu_bad_flags\n"
+        "    jne .Ldak_fn_%zu_bad_flags\n"
         "    cmpl $0, 28(%%r10)\n"
-        "    jne .Lduck_fn_%zu_bad_flags\n"
+        "    jne .Ldak_fn_%zu_bad_flags\n"
         "    cmpq $0, 40(%%r10)\n"
-        "    jne .Lduck_fn_%zu_bad_arguments\n",
+        "    jne .Ldak_fn_%zu_bad_arguments\n",
         function_id, function_id, function_id, function_id, function_id
     );
 
     if (function->parameter_count == 0U) {
         EMIT(
             "    cmpq $0, 32(%%r10)\n"
-            "    jne .Lduck_fn_%zu_bad_arguments\n",
+            "    jne .Ldak_fn_%zu_bad_arguments\n",
             function_id
         );
     } else {
         EMIT(
             "    movq 32(%%r10), %%r8\n"
             "    testq %%r8, %%r8\n"
-            "    je .Lduck_fn_%zu_bad_arguments\n"
+            "    je .Ldak_fn_%zu_bad_arguments\n"
             "    testq $15, %%r8\n"
-            "    jne .Lduck_fn_%zu_bad_alignment\n",
+            "    jne .Ldak_fn_%zu_bad_alignment\n",
             function_id, function_id
         );
     }
@@ -464,9 +464,9 @@ static int emit_parameter_loads(
         uint32_t slot = module->parameter_slots[function->parameter_offset + parameter];
         if (fprintf(output,
             "    cmpl $1, %zu(%%r8)\n"
-            "    jne .Lduck_fn_%zu_bad_arguments\n"
+            "    jne .Ldak_fn_%zu_bad_arguments\n"
             "    cmpl $0, %zu(%%r8)\n"
-            "    jne .Lduck_fn_%zu_bad_arguments\n"
+            "    jne .Ldak_fn_%zu_bad_arguments\n"
             "    movq %zu(%%r8), %%rax\n"
             "    movq %%rax, -%zu(%%rbp)\n",
             parameter * 16U + 8U, function_index,
@@ -480,7 +480,7 @@ static int emit_parameter_loads(
 static int emit_call(
     const ReaperLirModule *module,
     const ReaperLirFunction *caller,
-    const DuckLirLayout *layout,
+    const DAKLirLayout *layout,
     const ReaperLirInstruction *instruction,
     size_t instruction_id,
     FILE *output,
@@ -531,13 +531,13 @@ static int emit_call(
         "    movq $0, -%zu(%%rbp)\n"
         "    movq $0, -%zu(%%rbp)\n"
         "    leaq -%zu(%%rbp), %%r11\n"
-        "    call duck_fn_%u\n"
+        "    call dak_fn_%u\n"
         "    testl %%eax, %%eax\n"
-        "    jne .Lduck_fn_%u_propagate\n"
+        "    jne .Ldak_fn_%u_propagate\n"
         "    cmpl $1, -%zu(%%rbp)\n"
-        "    jne .Lduck_fn_%u_bad_arguments\n"
+        "    jne .Ldak_fn_%u_bad_arguments\n"
         "    cmpl $0, -%zu(%%rbp)\n"
-        "    jne .Lduck_fn_%u_bad_arguments\n"
+        "    jne .Ldak_fn_%u_bad_arguments\n"
         "    movq -%zu(%%rbp), %%rax\n"
         "    movq %%rax, -%zu(%%rbp)\n",
         layout->result_offset,
@@ -559,7 +559,7 @@ static int emit_call(
 static int emit_instruction(
     const ReaperLirModule *module,
     const ReaperLirFunction *function,
-    const DuckLirLayout *layout,
+    const DAKLirLayout *layout,
     const ReaperLirInstruction *instruction,
     size_t instruction_id,
     FILE *output,
@@ -615,7 +615,7 @@ static int emit_instruction(
             "    movq -%zu(%%rbp), %%rax\n",
             vreg_offset(instruction->left)) < 0) return 0;
         if (strcmp(instruction->text, "-") == 0) {
-            if (fprintf(output, "    negq %%rax\n    jo .Lduck_fn_%u_overflow\n",
+            if (fprintf(output, "    negq %%rax\n    jo .Ldak_fn_%u_overflow\n",
                     function->id) < 0) return 0;
         } else if (strcmp(instruction->text, "!") == 0 ||
                    strcmp(instruction->text, "not") == 0) {
@@ -637,20 +637,20 @@ static int emit_instruction(
                 strcmp(op, "-") == 0 ? "subq" : "imulq";
             if (fprintf(output,
                 "    %s -%zu(%%rbp), %%rax\n"
-                "    jo .Lduck_fn_%u_overflow\n",
+                "    jo .Ldak_fn_%u_overflow\n",
                 machine, vreg_offset(instruction->right), function->id) < 0) return 0;
         } else if (strcmp(op, "/") == 0 || strcmp(op, "//") == 0 ||
                    strcmp(op, "%") == 0) {
             if (fprintf(output,
                 "    movq -%zu(%%rbp), %%rcx\n"
                 "    testq %%rcx, %%rcx\n"
-                "    je .Lduck_fn_%u_divzero\n"
+                "    je .Ldak_fn_%u_divzero\n"
                 "    cmpq $-1, %%rcx\n"
-                "    jne .Lduck_fn_%u_div_ready_%zu\n"
+                "    jne .Ldak_fn_%u_div_ready_%zu\n"
                 "    movabsq $-9223372036854775808, %%rdx\n"
                 "    cmpq %%rdx, %%rax\n"
-                "    je .Lduck_fn_%u_overflow\n"
-                ".Lduck_fn_%u_div_ready_%zu:\n"
+                "    je .Ldak_fn_%u_overflow\n"
+                ".Ldak_fn_%u_div_ready_%zu:\n"
                 "    cqto\n"
                 "    idivq %%rcx\n",
                 vreg_offset(instruction->right), function->id,
@@ -700,7 +700,7 @@ static int emit_instruction(
         return codegen_fail(
             error,
             instruction_id,
-            "LIR operation requires a DuckOS runtime lowering not yet available"
+            "LIR operation requires a DAK runtime lowering not yet available"
         );
     }
 }
@@ -716,15 +716,15 @@ static int emit_terminator(
 
     switch (block->terminator) {
     case REAPER_LIR_TERM_JUMP:
-        return fprintf(output, "    jmp .Lduck_fn_%u_block_%u\n",
+        return fprintf(output, "    jmp .Ldak_fn_%u_block_%u\n",
             function->id, block->target_true) >= 0;
 
     case REAPER_LIR_TERM_BRANCH:
         if (fprintf(output,
             "    movq -%zu(%%rbp), %%rax\n"
             "    testq %%rax, %%rax\n"
-            "    jne .Lduck_fn_%u_block_%u\n"
-            "    jmp .Lduck_fn_%u_block_%u\n",
+            "    jne .Ldak_fn_%u_block_%u\n"
+            "    jmp .Ldak_fn_%u_block_%u\n",
             vreg_offset(block->terminator_value),
             function->id, block->target_true,
             function->id, block->target_false) < 0) {
@@ -754,7 +754,7 @@ static int emit_terminator(
 
 static int emit_function(
     const ReaperLirModule *module,
-    const DuckLirLayout *layouts,
+    const DAKLirLayout *layouts,
     const ReaperLirFunction *function,
     FILE *output,
     ReaperCodegenError *error
@@ -762,14 +762,14 @@ static int emit_function(
     size_t f = function->id;
     if (f == 0U) {
         if (fprintf(output,
-            ".globl duck_program\n"
-            ".type duck_program, @function\n"
-            "duck_program:\n") < 0) return 0;
+            ".globl dak_program\n"
+            ".type dak_program, @function\n"
+            "dak_program:\n") < 0) return 0;
     } else {
         if (fprintf(output,
-            ".globl duck_fn_%zu\n"
-            ".type duck_fn_%zu, @function\n"
-            "duck_fn_%zu:\n",
+            ".globl dak_fn_%zu\n"
+            ".type dak_fn_%zu, @function\n"
+            "dak_fn_%zu:\n",
             f, f, f) < 0) return 0;
     }
 
@@ -781,7 +781,7 @@ static int emit_function(
     size_t block_end = (size_t)function->first_block + function->block_count;
     for (size_t block_id = function->first_block; block_id < block_end; ++block_id) {
         const ReaperLirBlock *block = &module->blocks[block_id];
-        if (fprintf(output, ".Lduck_fn_%zu_block_%zu:\n", f, block_id) < 0) return 0;
+        if (fprintf(output, ".Ldak_fn_%zu_block_%zu:\n", f, block_id) < 0) return 0;
 
         size_t order_end = (size_t)block->first_instruction + block->instruction_count;
         for (size_t order = block->first_instruction;
@@ -798,42 +798,42 @@ static int emit_function(
     }
 
     if (fprintf(output,
-        ".Lduck_fn_%zu_propagate:\n"
+        ".Ldak_fn_%zu_propagate:\n"
         "    leave\n"
         "    ret\n"
-        ".Lduck_fn_%zu_overflow:\n"
+        ".Ldak_fn_%zu_overflow:\n"
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".Lduck_fn_%zu_divzero:\n"
+        ".Ldak_fn_%zu_divzero:\n"
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".Lduck_fn_%zu_bad_pointer:\n"
+        ".Ldak_fn_%zu_bad_pointer:\n"
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".Lduck_fn_%zu_bad_alignment:\n"
+        ".Ldak_fn_%zu_bad_alignment:\n"
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".Lduck_fn_%zu_bad_magic:\n"
+        ".Ldak_fn_%zu_bad_magic:\n"
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".Lduck_fn_%zu_bad_version:\n"
+        ".Ldak_fn_%zu_bad_version:\n"
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".Lduck_fn_%zu_bad_frame_size:\n"
+        ".Ldak_fn_%zu_bad_frame_size:\n"
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".Lduck_fn_%zu_bad_flags:\n"
+        ".Ldak_fn_%zu_bad_flags:\n"
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n"
-        ".Lduck_fn_%zu_bad_arguments:\n"
+        ".Ldak_fn_%zu_bad_arguments:\n"
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n",
@@ -850,15 +850,15 @@ static int emit_function(
     }
 
     if (f == 0U) {
-        if (fprintf(output, ".size duck_program, .-duck_program\n") < 0) return 0;
-    } else if (fprintf(output, ".size duck_fn_%zu, .-duck_fn_%zu\n",
+        if (fprintf(output, ".size dak_program, .-dak_program\n") < 0) return 0;
+    } else if (fprintf(output, ".size dak_fn_%zu, .-dak_fn_%zu\n",
             f, f) < 0) {
         return 0;
     }
     return 1;
 }
 
-int reaper_codegen_duckos_dabi64_lir(
+int reaper_codegen_dak_dabi64_lir(
     const ReaperLirModule *module,
     FILE *output,
     ReaperCodegenError *error
@@ -871,11 +871,11 @@ int reaper_codegen_duckos_dabi64_lir(
         return codegen_fail(error, 0U, "LIR module and output stream are required");
     }
     if (module->function_count == 0U ||
-        module->function_count > SIZE_MAX / sizeof(DuckLirLayout)) {
+        module->function_count > SIZE_MAX / sizeof(DAKLirLayout)) {
         return codegen_fail(error, 0U, "DABI64 LIR module function count is invalid");
     }
 
-    DuckLirLayout *layouts = calloc(module->function_count, sizeof *layouts);
+    DAKLirLayout *layouts = calloc(module->function_count, sizeof *layouts);
     if (layouts == NULL) {
         return codegen_fail(error, 0U, "unable to allocate DABI64 function layouts");
     }
@@ -886,7 +886,7 @@ int reaper_codegen_duckos_dabi64_lir(
     }
 
     if (fprintf(output,
-        "# Reaper target: DuckOS DABI64 v1, scalar MIR/LIR subset\n"
+        "# Reaper target: DAK DABI64 v1, scalar MIR/LIR subset\n"
         ".section .text\n") < 0) {
         free(layouts);
         return codegen_fail(error, 0U, "failed to write DABI64 assembly header");
@@ -901,12 +901,12 @@ int reaper_codegen_duckos_dabi64_lir(
     }
 
     if (success && fprintf(output,
-        ".section .note.duckos.abi,\"a\",@note\n"
+        ".section .note.dak.abi,\"a\",@note\n"
         ".align 4\n"
         ".long 7\n"
         ".long 16\n"
         ".long %u\n"
-        ".asciz \"DUCKOS\"\n"
+        ".asciz \"DAK\"\n"
         ".align 4\n"
         ".long %u\n"
         ".long %u\n"

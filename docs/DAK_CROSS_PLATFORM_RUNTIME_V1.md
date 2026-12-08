@@ -14,8 +14,8 @@ The modules are:
 - targets/DAK/ui_contract_v1.rpr — shared MORA theme, surface descriptor, input sequence and user-consent validation.
 - targets/DAK/desktop_shell_v1.rpr — desktop profile, session lifecycle, output/window validation, focus ownership and focused input routing.
 - targets/DAK/mobile_shell_v1.rpr — mobile profile, orientation normalization, application lifecycle, foreground touch routing and consent delegation.
-- examples/duckos_cross_platform_shell.rpr — executable integration fixture shared by the tree-walk reference runtime and bytecode VM.
-- tests/test_duckos_cross_platform_shell.py — runner-level conformance checks.
+- examples/dak_cross_platform_shell.rpr — executable integration fixture shared by the tree-walk reference runtime and bytecode VM.
+- tests/test_dak_cross_platform_shell.py — runner-level conformance checks.
 
 ## Contract boundaries
 
@@ -68,10 +68,10 @@ Mobile profiles constrain viewport size, density, orientation, navigation mode, 
 
 Run:
 
-    python -m unittest tests.test_duckos_cross_platform_shell -v
-    python -m reaper --check --syntax-only examples/duckos_cross_platform_shell.rpr
-    python -m reaper examples/duckos_cross_platform_shell.rpr
-    python -m reaper --engine vm examples/duckos_cross_platform_shell.rpr
+    python -m unittest tests.test_dak_cross_platform_shell -v
+    python -m reaper --check --syntax-only examples/dak_cross_platform_shell.rpr
+    python -m reaper examples/dak_cross_platform_shell.rpr
+    python -m reaper --engine vm examples/dak_cross_platform_shell.rpr
 
 The fixture verifies reference tree-walk and VM behavior only. It does not prove C17 AOT support, native object generation, syscall execution, hardware rendering, input delivery or an installable DAK image.
 

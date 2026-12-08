@@ -7,11 +7,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "examples" / "duckos_cross_platform_shell.rpr"
-EXPECTED = "duckos-cross-platform-policy=OK\n"
+SOURCE = ROOT / "examples" / "dak_cross_platform_shell.rpr"
+EXPECTED = "dak-cross-platform-policy=OK\n"
 
 
-class DuckOSCrossPlatformShellTests(unittest.TestCase):
+class DAKCrossPlatformShellTests(unittest.TestCase):
     def test_desktop_and_mobile_contracts_match_across_reference_engines(self) -> None:
         for engine in ("treewalk", "vm"):
             with self.subTest(engine=engine):
@@ -29,10 +29,10 @@ class DuckOSCrossPlatformShellTests(unittest.TestCase):
 
     def test_policy_modules_are_individually_parseable(self) -> None:
         modules = (
-            ROOT / "targets" / "duckos" / "ui_contract_v1.rpr",
-            ROOT / "targets" / "duckos" / "desktop_shell_v1.rpr",
-            ROOT / "targets" / "duckos" / "mobile_shell_v1.rpr",
-            ROOT / "targets" / "duckos" / "mora_adaptive_layout_v1.rpr",
+            ROOT / "targets" / "dak" / "ui_contract_v1.rpr",
+            ROOT / "targets" / "dak" / "desktop_shell_v1.rpr",
+            ROOT / "targets" / "dak" / "mobile_shell_v1.rpr",
+            ROOT / "targets" / "dak" / "mora_adaptive_layout_v1.rpr",
         )
         for module in modules:
             with self.subTest(module=module.name):

@@ -78,7 +78,7 @@ Never move a row to Delivered because a registry, design, README, schema or gene
 
 **Status: Partial for capability contracts and bounded validators; execution adapters remain Planned.**
 
-- The approved downstream DAK integration is tracked as a separate host-call contract in `docs/DUCKOS_SYSTEM_SERVICE_CONTRACTS.md` and `language/duckos_system_services.v1.json`. The manifest is contract-only; it does not make Reaper or DAK operations callable.
+- The approved downstream DAK integration is tracked as a separate host-call contract in `docs/DAK_SYSTEM_SERVICE_CONTRACTS.md` and `language/dak_system_services.v1.json`. The manifest is contract-only; it does not make Reaper or DAK operations callable.
 - Keep kernel/HAL primitives, user-mode service orchestration, compute runtimes and build tools in separate ownership and privilege domains.
 
 - Define allocator ownership, lifetime, overflow, failure and cleanup semantics before implementing memory arenas.

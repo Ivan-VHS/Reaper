@@ -1,5 +1,5 @@
 {
-  "schema": "duckstory.config.v1",
+  "schema": "dakstory.config.v1",
   "project": "Reaper",
   "repository": "Ivan-VHS/Reaper",
   "profile": "python-reference-language-c17-native-track",

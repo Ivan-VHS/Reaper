@@ -104,7 +104,7 @@ static void test_elf_load_plan_and_apply(void) {
 static void test_initial_stack(void) {
     uint8_t storage[4096] = {0};
     const char *argv[] = {"reaper", "--native"};
-    const char *envp[] = {"MODE=duckos"};
+    const char *envp[] = {"MODE=dak"};
     ReaperElf64StackInput input = {
         argv, 2u, envp, 1u, 0x70000000u, 0x401000u, 4096u
     };
@@ -126,7 +126,7 @@ static void test_initial_stack(void) {
     assert(strcmp((const char *)(storage + (size_t)(argv1 - input.virtual_base)),
                   "--native") == 0);
     assert(strcmp((const char *)(storage + (size_t)(env0 - input.virtual_base)),
-                  "MODE=duckos") == 0);
+                  "MODE=dak") == 0);
 }
 
 int main(void) {

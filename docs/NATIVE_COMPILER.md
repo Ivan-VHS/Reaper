@@ -12,8 +12,8 @@ The C17 compiler now has a connected whole-program path for a deliberately bound
   -> HIR name, scope, mutability and type checks
   -> MIR functions and control-flow graph
   -> LIR virtual registers and local stack slots
-  -> DuckOS DABI64 v1 GNU assembly
-  -> ELF64 relocatable object with DuckOS ABI identity
+  -> DAK DABI64 v1 GNU assembly
+  -> ELF64 relocatable object with DAK ABI identity
 ~~~
 
 The AST accepts declarations, immutable and mutable bindings, reassignment, craft functions and parameters, blocks, yield/emit, when/otherwise, loop while, each, lists, calls, indexes and the :: pipeline. HIR resolves names and checks lexical scopes, mutability, function arity and basic types. MIR builds function and control-flow representations. LIR assigns virtual registers, parameter maps and local slots.
@@ -33,7 +33,7 @@ The current full-program target compiles:
 A full source program is compiled with:
 
 ~~~sh
-./build/reaper-c --emit-asm --target duckos-dabi64-v1 \
+./build/reaper-c --emit-asm --target dak-dabi64-v1 \
     examples/native/program.rpr -o build/program.s
 ~~~
 
@@ -56,14 +56,14 @@ DABI64 is a custom x86-64 DAK calling convention, not System V.
 The frame is 48 bytes and carries the magic, major/minor ABI version, byte size, argument count, capture count, flags, reserved fields and argument/capture pointers. DAKValue and DAKCallResult are 16 bytes. V1 supports up to 64 scalar i64 arguments, no captures and zero flags. A generated function writes a typed result only on success.
 
 The ABI header and host-side reference validator live in the separate DAK repository:
-[DAK DABI64 header](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/include/duckos/abi/dabi64.h) · [DABI64 contract](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md).
+[DAK DABI64 header](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/include/dak/abi/dabi64.h) · [DABI64 contract](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md).
 
 ## Produce a DAK-marked ELF object
 
 The compiler emits assembly. The host assembler currently creates the relocatable object; the finalizer verifies ELF64/x86-64, checks for the .note.DAK.abi section and sets the DAK EI_OSABI marker (0xD5):
 
 ~~~sh
-python scripts/duckos_assemble.py \
+python scripts/dak_assemble.py \
     --cc cc \
     --assembly build/program.s \
     --object build/program.o

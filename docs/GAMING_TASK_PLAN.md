@@ -6,7 +6,7 @@ Reaper provides a bounded, declarative scheduler-hint adapter for DAK game sessi
 
 ## Contract
 
-Input schema: `duckos.gaming-session-profile.v1`. Output schema: `reaper.gaming-task-plan.v1`.
+Input schema: `dak.gaming-session-profile.v1`. Output schema: `reaper.gaming-task-plan.v1`.
 
 The plan carries relative role weights, deadline classes, migration hints and the source DAK rules (GPR-13…GPR-24). It does not translate those hints into native Windows/Linux scheduling classes because that translation belongs to an authenticated DAK executor with measured CPU topology and explicit policy.
 

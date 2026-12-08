@@ -1,4 +1,4 @@
-# Desktop shell policy for DuckOS.
+# Desktop shell policy for DAK.
 # All functions are deterministic policy decisions over caller-supplied
 # descriptors. Rendering, process control and input-device access stay native.
 
@@ -6,7 +6,7 @@ import "./ui_contract_v1.rpr" as ui
 
 export craft desktop_profile_valid(profile) {
     when size(profile) != 9 { yield false }
-    when profile[0] != "reaper.duckos.desktop.profile.v1" { yield false }
+    when profile[0] != "reaper.dak.desktop.profile.v1" { yield false }
     when size(profile[1]) == 0 or size(profile[1]) > 64 { yield false }
     when profile[2] != "floating" and profile[2] != "tiling" and profile[2] != "focus" { yield false }
     when not ui["ui_theme_valid"](profile[3]) { yield false }
@@ -21,11 +21,11 @@ export craft desktop_profile_valid(profile) {
 export craft desktop_session_make(session_id, profile) {
     when size(session_id) == 0 or size(session_id) > 64 { yield ["ERR", "desktop session id is invalid"] }
     when not desktop_profile_valid(profile) { yield ["ERR", "desktop profile is invalid"] }
-    yield ["OK", ["reaper.duckos.desktop.session.v1", session_id, "stopped", 1, profile, 0, 0, ""]]
+    yield ["OK", ["reaper.dak.desktop.session.v1", session_id, "stopped", 1, profile, 0, 0, ""]]
 }
 
 export craft desktop_session_valid(session) {
-    when size(session) != 8 or session[0] != "reaper.duckos.desktop.session.v1" { yield false }
+    when size(session) != 8 or session[0] != "reaper.dak.desktop.session.v1" { yield false }
     when size(session[1]) == 0 or session[3] < 1 or session[5] < 0 or session[6] < 0 {
         yield false
     }
@@ -61,12 +61,12 @@ export craft desktop_session_transition(session, next_state, reason) {
     }
     vary fault_reason := ""
     when next_state == "faulted" { change fault_reason := reason }
-    yield ["OK", ["reaper.duckos.desktop.session.v1", session[1], next_state,
+    yield ["OK", ["reaper.dak.desktop.session.v1", session[1], next_state,
         session[3] + 1, session[4], session[5], session[6], fault_reason]]
 }
 
 export craft desktop_output_valid(output) {
-    when size(output) != 8 or output[0] != "reaper.duckos.desktop.output.v1" { yield false }
+    when size(output) != 8 or output[0] != "reaper.dak.desktop.output.v1" { yield false }
     when output[1] < 1 or output[2] < 320 or output[2] > 16384 { yield false }
     when output[3] < 240 or output[3] > 16384 { yield false }
     when output[4] < 500 or output[4] > 4000 or output[5] < 1 { yield false }
@@ -79,7 +79,7 @@ export craft desktop_output_valid(output) {
 }
 
 export craft desktop_window_valid(window, output) {
-    when size(window) != 12 or window[0] != "reaper.duckos.desktop.window.v1" { yield false }
+    when size(window) != 12 or window[0] != "reaper.dak.desktop.window.v1" { yield false }
     when not desktop_output_valid(output) { yield false }
     when window[1] < 1 or window[2] < 1 or window[3] != output[1] { yield false }
     when window[4] < 0 or window[5] < 0 or window[6] < 1 or window[7] < 1 { yield false }
@@ -102,7 +102,7 @@ export craft desktop_focus_set(session, window, output, caller_pid) {
     when window[10] == "minimized" or window[10] == "closed" or window[11] != true {
         yield ["ERR", "window is not eligible for focus"]
     }
-    yield ["OK", ["reaper.duckos.desktop.session.v1", session[1], session[2],
+    yield ["OK", ["reaper.dak.desktop.session.v1", session[1], session[2],
         session[3] + 1, session[4], session[5], window[1], ""]]
 }
 
@@ -111,7 +111,7 @@ export craft desktop_input_route(session, event) {
     when session[2] != "active" or session[6] < 1 { yield ["ERR", "desktop session has no active focus"] }
     when not ui["ui_input_event_valid"](session[5], event) { yield ["ERR", "input event is stale or malformed"] }
     when event[2] != session[6] { yield ["ERR", "input event does not target the focused window"] }
-    make updated := ["reaper.duckos.desktop.session.v1", session[1], session[2],
+    make updated := ["reaper.dak.desktop.session.v1", session[1], session[2],
         session[3] + 1, session[4], event[1], session[6], ""]
     yield ["OK", updated, [event[2], event[3], event[4]]]
 }

@@ -4,7 +4,7 @@
 **Date:** 24 November 2026  
 **Owner:** Reaper language and toolchain  
 **Status:** target-platform specification; no claim of a complete native DAK backend  
-**Related canonical plan:** https://github.com/Ivan-VHS/DAK/blob/main/docs/REAPER_DUCKOS_FULL_MIGRATION.md
+**Related canonical plan:** https://github.com/Ivan-VHS/DAK/blob/main/docs/REAPER_DAK_FULL_MIGRATION.md
 
 ## 1. Purpose
 

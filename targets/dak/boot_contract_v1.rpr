@@ -1,4 +1,4 @@
-# DuckOS boot-info v1 conformance model.
+# DAK boot-info v1 conformance model.
 #
 # This file deliberately uses only Reaper's checked scalar subset. A u64 value
 # is represented as (high_u32, low_u32), so address arithmetic never relies on

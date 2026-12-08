@@ -1,8 +1,8 @@
 {
-  "schema": "ivan-vhs.duckos-system-services.v1",
+  "schema": "ivan-vhs.dak-system-services.v1",
   "version": 1,
   "project": "Reaper",
-  "target_os": "DuckOS",
+  "target_os": "DAK",
   "primary_architecture": "x86_64",
   "source_language": "Reaper",
   "implementation_status": "planned",
@@ -10,7 +10,7 @@
   "current_compiler_boundary": {
     "parser_accepts_system_declarations": false,
     "native_aot_supports_system_calls": false,
-    "privileged_duckos_provider_present": false,
+    "privileged_dak_provider_present": false,
     "proposed_typed_surface_is_current_syntax": false
   },
   "abi_rules": {
@@ -23,7 +23,7 @@
     "deterministic_resource_release": true,
     "bounded_inputs_and_work": true,
     "calling_abi": "DABI64 v1: user-entry, call-frame and value layout contract; separate from kernel syscall dispatch",
-    "system_service_abi": "ivan-vhs.duckos-system-services.v1",
+    "system_service_abi": "ivan-vhs.dak-system-services.v1",
     "dabi64_is_syscall_dispatcher": false
   },
   "modules": [
@@ -246,7 +246,7 @@
         "net.namespace",
         "resource.limit"
       ],
-      "contract": "DuckOS-native isolated process tree"
+      "contract": "DAK-native isolated process tree"
     },
     {
       "id": 127,
@@ -272,7 +272,7 @@
         "crypto.verify",
         "fs.transaction"
       ],
-      "contract": "optional Flatpak import; not DuckOS native package format"
+      "contract": "optional Flatpak import; not DAK native package format"
     },
     {
       "id": 129,
@@ -330,9 +330,9 @@
     }
   ],
   "dependencies": {
-    "duckos_dabi64_v1": "Call/entry/value ABI; current draft does not provide a kernel syscall dispatcher",
-    "duckos_kernel_syscall_dispatcher": "not_present_on_mainline",
+    "dak_dabi64_v1": "Call/entry/value ABI; current draft does not provide a kernel syscall dispatcher",
+    "dak_kernel_syscall_dispatcher": "not_present_on_mainline",
     "reaper_typed_system_effects_and_lowering": "not_present_on_mainline",
-    "integration_rule": "Do not mark any operation Partial or Delivered until Reaper compiler, DABI64/runtime bridge, DuckOS provider and tests agree"
+    "integration_rule": "Do not mark any operation Partial or Delivered until Reaper compiler, DABI64/runtime bridge, DAK provider and tests agree"
   }
 }
