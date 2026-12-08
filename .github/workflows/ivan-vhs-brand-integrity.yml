@@ -1,4 +1,4 @@
-name: Ivan=VHS brand integrity
+name: Ivan-VHS brand integrity
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify-brand:
-    name: Verify Ivan=VHS identity
+    name: Verify Ivan-VHS identity
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
