@@ -84,6 +84,12 @@ Open the Windows developer environment:
 reaper-studio
 ```
 
+To launch the desktop entry point directly from the repository checkout:
+
+```sh
+python reaper_desktop.py
+```
+
 Run the repository verification target:
 
 ```sh
