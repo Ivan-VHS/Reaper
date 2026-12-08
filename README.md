@@ -10,7 +10,7 @@ The language definition lives in the Semantic Core and its conformance corpus. C
 
 ## Studio visual preview
 
-<p align="center"><img src="assets/readme/screenshots/workbench-preview.jpg" alt="Reaper Studio design preview with source editor, semantic inspector, flow graph and diagnostics" width="100%"></p>
+<p align="center"><img src="assets/readme/screenshots/workbench-preview.svg" alt="Reaper Studio vector preview with enlarged source editor, semantic inspector, flow graph and diagnostics" width="100%"></p>
 
 <sub>Visual design concept for the Studio workbench; it is not evidence of full IDE, compiler or backend feature completeness.</sub>
 
