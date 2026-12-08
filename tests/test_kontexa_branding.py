@@ -26,15 +26,15 @@ BRANDED_SURFACES = (
 class IvanVHSBrandingTests(unittest.TestCase):
     def test_parent_lockup_uses_the_exact_portfolio_wordmark(self):
         mark = (ROOT / "assets/ivan-vhs-brand.svg").read_text(encoding="utf-8")
-        self.assertIn("Ivan=VHS", mark)
-        self.assertNotIn("Ivan-VHS", mark)
+        self.assertIn("Ivan-VHS", mark)
+        self.assertNotIn("Ivan=VHS", mark)
         for forbidden in ("Open" + "AI", "Chat" + "GPT"):
             self.assertNotIn(forbidden, mark)
 
     def test_readme_references_the_local_parent_lockup_and_standard(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("assets/ivan-vhs-brand.svg", readme)
-        self.assertIn("Ivan=VHS brand standard", readme)
+        self.assertIn("Ivan-VHS brand standard", readme)
 
     def test_first_party_surfaces_do_not_expose_third_party_assistant_branding(self):
         for relative_path in BRANDED_SURFACES:
