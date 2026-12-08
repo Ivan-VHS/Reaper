@@ -1,6 +1,6 @@
 # Reaper — Flow-First Systems Language
 
-<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan=VHS — Reaper" width="100%"></p>
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS — Reaper" width="100%"></p>
 
 **Make execution explicit. Give every effect a contract. Verify semantics before trusting a backend.**
 
