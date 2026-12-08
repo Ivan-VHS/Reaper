@@ -44,10 +44,10 @@ A Reaper program is a typed flow whose stages, values, state transitions and eff
 
 Install the editable package and open the Studio application:
 
-~~~sh
-python -m pip install -e .
-reaper-studio
-~~~
+Install and open Reaper Studio from a source checkout:
+
+    python -m pip install -e .
+    reaper-studio
 
 Run the repository verification entry point:
 
@@ -57,15 +57,15 @@ make verify-all
 
 The canonical source example is [examples/flow.rpr](examples/flow.rpr). It demonstrates craft declarations, yield, make, flow composition and explicit iteration:
 
-~~~reaper
-craft double(value) {
-    yield value * 2
-}
+A small flow-language example:
 
-make values := [1, 2, 3, 4, 5]
-make doubled := values :: map(double)
-emit doubled
-~~~
+    craft double(value) {
+        yield value * 2
+    }
+
+    make values := [1, 2, 3, 4, 5]
+    make doubled := values :: map(double)
+    emit doubled
 
 The current mainline CI and live-capture path have recently reported failures. A command in this README is a documented entry point, not a claim that the current mainline is green. Check the CI badge and run logs before relying on a compiler or backend result.
 
@@ -77,18 +77,16 @@ Reaper Studio does not make every compiler stage complete. UI availability, sour
 
 ## Architecture map
 
-~~~text
-.rpr source
-   │
-   ▼
-Lexer → Parser → Semantic Core → Typed IR
-                              ├─ Reference execution
-                              ├─ Bytecode VM
-                              └─ Native C17 subset
-                                   │
-                                   ▼
-                         target-specific evidence
-~~~
+    .rpr source
+       │
+       ▼
+    Lexer → Parser → Semantic Core → Typed IR
+                                  ├─ Reference execution
+                                  ├─ Bytecode VM
+                                  └─ Native C17 subset
+                                       │
+                                       ▼
+                             target-specific evidence
 
 The normative language rules belong to the Semantic Core. The Python reference runtime is a compatibility and bootstrap path, not the language definition or production-runtime authority.
 
