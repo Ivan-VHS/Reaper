@@ -3,12 +3,12 @@
 #include <stdio.h>
 #include <string.h>
 
-static const char *const CODEXNO_PROVIDES[] = {
+static const char *const VHSFORGE_PROVIDES[] = {
     "framework.scaffold.v1",
     "framework.codegen.extension.v1",
     "framework.source-metadata.v1"
 };
-static const char *const CODEXNO_POINTS[] = {
+static const char *const VHSFORGE_POINTS[] = {
     "compiler.backend",
     "source.generator",
     "workspace.scaffold"
@@ -77,9 +77,9 @@ static const char *const COLLILLIO_POINTS[] = {
 
 static const ReaperFrameworkManifest BUILTINS[] = {
     DECLARATIVE_MANIFEST(
-        "codexno", "CodexNo",
+        "codexno", "VHS Forge",
         "Framework scaffolding, compiler extension contracts and source metadata.",
-        CODEXNO_PROVIDES, CODEXNO_POINTS
+        VHSFORGE_PROVIDES, VHSFORGE_POINTS
     ),
     DECLARATIVE_MANIFEST(
         "joint-baby", "Joint Baby",
@@ -372,8 +372,12 @@ const ReaperFrameworkManifest *reaper_framework_builtin_at(size_t index) {
 const ReaperFrameworkManifest *reaper_framework_builtin_find(const char *id_or_name) {
     if (id_or_name == NULL) return NULL;
     for (size_t i = 0U; i < reaper_framework_builtin_count(); ++i) {
+        const int legacy_codex_alias =
+            ascii_equal_ci(BUILTINS[i].id, "codex-no") &&
+            ascii_equal_ci(id_or_name, "codexno");
         if (ascii_equal_ci(BUILTINS[i].id, id_or_name) ||
-            ascii_equal_ci(BUILTINS[i].name, id_or_name)) return &BUILTINS[i];
+            ascii_equal_ci(BUILTINS[i].name, id_or_name) ||
+            legacy_codex_alias) return &BUILTINS[i];
     }
     return NULL;
 }

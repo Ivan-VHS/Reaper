@@ -1,6 +1,6 @@
-# CODEX-66 — Reaper Studio IDE capability browser
+# VHS-66 — Reaper Studio IDE capability browser
 
-CODEX-66 is a native Tkinter tool window in Reaper Studio, not a hosted HTML demo. Open it from **Вид → CODEX-66**, the toolbar button, or **Ctrl+Alt+K**. The catalogue contains six groups of eleven entries (IDs 01–66), searchable by number, name, description and status.
+VHS-66 is a native Tkinter tool window in Reaper Studio, not a hosted HTML demo. Open it from **Вид → VHS-66**, the toolbar button, or **Ctrl+Alt+K**. The catalogue contains six groups of eleven entries (IDs 01–66), searchable by number, name, description and status.
 
 ## Status contract
 
@@ -31,4 +31,7 @@ The current IDE remains a single-document editor. Integrated Git staging/diff, s
 
 ## Source of truth
 
-The catalogue is defined in `reaper/codex66.py`, shown by `reaper/codex66_ui.py`, and validated by `tests/test_codex66.py`. Reaper Psychoporter — Stage 0.1 remains the engineering doctrine for IDE acceptance gates; CODEX-66 is a user-facing capability map, not a replacement for that doctrine.
+The catalogue is defined in `reaper/codex66.py (legacy-compatible internal module)`, shown by `reaper/codex66_ui.py (legacy-compatible internal module)`, and validated by `tests/test_codex66.py`. Reaper Psychoporter — Stage 0.1 remains the engineering doctrine for IDE acceptance gates; VHS-66 is a user-facing capability map, not a replacement for that doctrine.
+
+
+The historic Python module names and exported schema identifier remain compatibility contracts; the user-facing capability browser is branded VHS-66.
