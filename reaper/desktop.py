@@ -169,7 +169,7 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="Встроенная C", menu=embedded_menu)
 
         product_menu = tk.Menu(menu, tearoff=False)
-        product_menu.add_command(label="Обзор внутренних продуктов…", command=self.show_internal_products)
+        product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
         research_menu = tk.Menu(menu, tearoff=False)
@@ -231,7 +231,7 @@ class ReaperStudio(tk.Tk):
             ("Увеличить текст редактора", lambda: self.adjust_editor_font(1)),
             ("Уменьшить текст редактора", lambda: self.adjust_editor_font(-1)),
             ("Сбросить размер текста", self.reset_editor_font),
-            ("Системный язык и MMIO", self.show_hardware_overview),
+            ("Профили встроенной C", self.embedded_show_targets),
             ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
             ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
@@ -468,7 +468,6 @@ class ReaperStudio(tk.Tk):
         self.editor.bind("<MouseWheel>", self._redraw_line_numbers)
         self.editor.bind("<ButtonRelease-1>", self._update_cursor_status)
         self.editor.bind("<Configure>", self._redraw_line_numbers)
-        self.editor.bind("<Control-space>", self._completion_shortcut)
         self.editor.bind("<Control-plus>", lambda _event: (self.adjust_editor_font(1), "break")[1])
         self.editor.bind("<Control-equal>", lambda _event: (self.adjust_editor_font(1), "break")[1])
         self.editor.bind("<Control-minus>", lambda _event: (self.adjust_editor_font(-1), "break")[1])
@@ -533,6 +532,16 @@ class ReaperStudio(tk.Tk):
         ttk.Label(bar, textvariable=self.status, anchor="w").pack(side="left", fill="x", expand=True)
         ttk.Label(bar, textvariable=self.cursor_status, anchor="e").pack(side="right")
 
+    def _insert_starter(self) -> None:
+        """Populate the editor with the checked-in starter sample."""
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", STARTER)
+        self.editor.edit_modified(False)
+        self._dirty = False
+        self._refresh_title()
+        self._schedule_highlight()
+        self._update_cursor_status()
+
     def _editor_zoom_wheel(self, event: tk.Event) -> str:
         if getattr(event, "delta", 0) == 0:
             return "break"
@@ -559,9 +568,7 @@ class ReaperStudio(tk.Tk):
             "<Control-f>": self.find_text, "<Control-g>": self.goto_line,
             "<F5>": self.run_source, "<Shift-F5>": self.check_source,
             "<Control-Shift-a>": self.inspect_ast,
-            "<F9>": self.toggle_breakpoint, "<F12>": self.go_to_definition,
-            "<Control-Shift-R>": self.rename_symbol,
-            "<Control-Alt-k>": self.show_codex66,
+            "<F9>": self.toggle_breakpoint,
             "<Control-plus>": lambda: self.adjust_editor_font(1),
             "<Control-equal>": lambda: self.adjust_editor_font(1),
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
