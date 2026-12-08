@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import json
 import sys
 import time
 from pathlib import Path
@@ -63,6 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--capsule-max-bytes", type=int, default=8 * 1024 * 1024, help="maximum bytes per capsule snapshot (default: 8388608)")
     parser.add_argument("--capsule-snapshots", type=int, default=16, help="maximum retained snapshots per capsule (default: 16)")
     parser.add_argument("--systems", action="store_true", help="list the 20 engineering system contracts")
+    parser.add_argument("--operators", action="store_true", help="list registered language operators")
+    parser.add_argument("--operators-json", action="store_true", help="emit registered language operators as JSON")
     parser.add_argument("--embedded-targets", action="store_true", help="print Embedded C target profiles as JSON")
     parser.add_argument("--systems-languages", action="store_true", help="list the 66 systems-language capability profiles")
     parser.add_argument("--language-profile", choices=("pytyliki", "reaper", "oplague"), help="rank systems languages for a project profile")

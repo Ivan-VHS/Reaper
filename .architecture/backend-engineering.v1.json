@@ -20,7 +20,7 @@
       "id": "boundaries-contracts",
       "title": "Module boundaries and versioned contracts",
       "status": "partial",
-      "assessment": "The language modules, runtime APIs and transactional snapshot contract define explicit component boundaries. A separately buildable native C17 backend library consumes verified Canonical Typed IR v1 for bounded i64 and u32 scalar subsets, including checked u32 arithmetic; broader cross-file semantic, CFG and ABI guarantees remain staged.",
+      "assessment": "The language modules, runtime APIs and transactional snapshot contract define explicit component boundaries. Canonical Typed IR v1 verification is now an independently buildable C17 library; the separately buildable host C17 emitter depends on that verifier and consumes verified IR for bounded i64 and u32 scalar subsets, including checked u32 arithmetic. Broader cross-file semantic, CFG and ABI guarantees remain staged.",
       "evidence": [
         "reaper/modules.py",
         "docs/ARCHITECTURE.md",
