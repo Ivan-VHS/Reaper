@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_PROFILE = ROOT / "language" / "targets" / "duckos-kernel.v1.json"
+DEFAULT_PROFILE = ROOT / "language" / "targets" / "dak-kernel.v1.json"
 DEFAULT_SCHEMA = ROOT / "schemas" / "system-target.v1.schema.json"
 
 
@@ -54,8 +54,8 @@ def validate_profile(profile: dict[str, Any], schema: dict[str, Any] | None = No
     native = toolchain["native_aot"]
     if native.get("freestanding") is not False and native.get("status") == "experimental":
         raise TargetProfileError("the current experimental AOT slice must not be reported as freestanding")
-    if native.get("supports_duckos_source") is True and native.get("target_profile") == "hosted-scalar":
-        raise TargetProfileError("the hosted scalar backend cannot claim DuckOS source coverage")
+    if native.get("supports_dak_source") is True and native.get("target_profile") == "hosted-scalar":
+        raise TargetProfileError("the hosted scalar backend cannot claim DAK source coverage")
 
     caps = profile.get("required_compiler_capabilities")
     if not isinstance(caps, list) or not caps:
@@ -112,7 +112,7 @@ def validate_profile(profile: dict[str, Any], schema: dict[str, Any] | None = No
         "required_compiler_capabilities": len(caps),
         "open_architecture_decisions": sum(item["status"] == "open" for item in decisions),
         "native_aot_freestanding": native.get("freestanding"),
-        "native_aot_supports_duckos_source": native.get("supports_duckos_source"),
+        "native_aot_supports_dak_source": native.get("supports_dak_source"),
     }
 
 

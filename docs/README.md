@@ -20,6 +20,7 @@ The root [README](../README.md) describes the language, current implementation m
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
 - [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
 - [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
+- [KA — Код українською v1](KA_UKRAINIAN_CODING_PROFILE_V1.md) — Ukrainian Reaper syntax profile, `.ka` extension, exact keyword aliases and Unicode identifiers.
 - [Features and maturity](FEATURES.md) — implemented, partial, experimental and planned language surfaces.
 - [Conformance corpus](../conformance/README.md) — versioned positive/negative cases, expected behavior and stable diagnostics.
 - [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — staged acceptance gates for compiler and runtime work.
@@ -137,10 +138,10 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [NEXUS federation profile](NEXUS_FEDERATION_PROFILE_V1.md) — Reaper ownership, peer contracts and compatibility boundaries.
 - [Reaper Backend Federation v1](REAPER_BACKEND_FEDERATION_V1.md) — canonical typed backend envelope, six repository bindings, capability/effect ownership, resource budgets and local-first execution rules.
 
-## DuckOS platform contracts
+## DAK platform contracts
 
-- [DuckOS desktop and boot policy contracts v1](DUCKOS_DESKTOP_BOOT_CONTRACTS_V1.md) — proposed Reaper contract groups for native desktop sessions, display surfaces, portals, boot adapters, trust evidence and recovery. This is a specification; source modules and runtime enforcement are not yet delivered.
-- [DuckOS native desktop and DuckBoot architecture v1](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/DESKTOP_AND_DUCKBOOT_ARCHITECTURE_V1.md) — canonical OS-owned architecture and implementation gates.
+- [DAK desktop and boot policy contracts v1](DAK_DESKTOP_BOOT_CONTRACTS_V1.md) — proposed Reaper contract groups for native desktop sessions, display surfaces, portals, boot adapters, trust evidence and recovery. This is a specification; source modules and runtime enforcement are not yet delivered.
+- [DAK native desktop and DAK Boot architecture v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/DESKTOP_AND_DAKBOOT_ARCHITECTURE_V1.md) — canonical OS-owned architecture and implementation gates.
 
 ## Browse by topic
 

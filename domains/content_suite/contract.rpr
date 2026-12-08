@@ -12,7 +12,7 @@ export make CONTENT_SUITE_APP_IDS := [
 export make CONTENT_SUITE_OWNERS := [
     "reaper+external-engines",
     "ventusample",
-    "reaper+duckos"
+    "reaper+dak"
 ]
 
 export make CONTENT_SUITE_MATURITY := [
@@ -93,7 +93,7 @@ export craft content_suite_catalog() {
         ],
         [
             "foundry", "Development, Knowledge and Utilities",
-            "reaper+duckos", "planned",
+            "reaper+dak", "planned",
             "os-capability-adapters-required",
             [
                 "ide-debugging-version-control", "local-web-stack",

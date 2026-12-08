@@ -8,7 +8,23 @@
 
 Reaper is a flow-first systems programming language with its own .rpr source syntax, Semantic Core, parser, diagnostics, execution tools and Reaper Studio developer environment. It targets engineers who need explicit data movement, typed operations, declared effects and evidence-backed compiler behavior—not a new name for a host-language script.
 
-<p align="center"><img src="assets/readme/screenshots/workbench-preview.svg" alt="Reaper Studio visual concept with a source editor, semantic inspector, flow graph and diagnostics panel" width="100%"></p>
+**Ukrainian coding:** Reaper also provides the **KA (Код українською)** source profile for `.ka` files, with Ukrainian keywords, Unicode identifiers and `uk` diagnostics. KA maps to the same canonical Reaper grammar and semantics; `.rpr` compatibility is unchanged. See the [KA profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) and [runnable example](examples/ka_basics.ka).
+
+## KA — код українською
+
+KA дає змогу писати програми українською: `нехай`, `функція`, `повернути`, `вивести`, а також використовувати українські назви змінних і функцій (`сума`, `значення`, `обчислити`). Файли `.ka` автоматично отримують українську локаль діагностик. Синтаксис KA працює на спільному ядрі Reaper й не змінює значення оператора `::`.
+
+```ka
+нехай число := 21
+функція подвоїти(значення) {
+    повернути значення * 2
+}
+вивести подвоїти(число)
+```
+
+Докладно: [профіль KA](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) · [приклад `.ka`](examples/ka_basics.ka) · [реєстр українських ключових слів](language/ka_keyword_aliases.json).
+
+<p align="center"><img src="assets/reaper-hero.svg" alt="Reaper flow-first systems language and verified execution pipeline" width="100%"></p>
 
 <sub>Studio design concept. It illustrates the intended editor hierarchy; it is not a live capture or proof of complete IDE, compiler or backend parity.</sub>
 
@@ -77,18 +93,18 @@ Reaper Studio does not make every compiler stage complete. UI availability, sour
 
 ## Architecture map
 
-    .rpr source
-       │
-       ▼
-    Lexer → Parser → Semantic Core → Typed IR
-                                  ├─ Reference execution
-                                  ├─ Bytecode VM
-                                  └─ Native C17 subset
-                                       │
-                                       ▼
-                             target-specific evidence
-
-The normative language rules belong to the Semantic Core. The Python reference runtime is a compatibility and bootstrap path, not the language definition or production-runtime authority.
+| Concern | Canonical reference |
+|---|---|
+| Source syntax, types and semantics | [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) |
+| Supported features and limitations | [Feature matrix](docs/FEATURES.md) |
+| Conformance cases and expected behavior | [Conformance corpus](conformance/README.md) |
+| Compiler/runtime stage ownership | [Architecture](docs/ARCHITECTURE.md) |
+| Reaper-authored CFG compiler and host C17 candidate profile | [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md) · [Release candidate scope](docs/REAPER_COMPILER_RELEASE_CANDIDATE_V1.md) |
+| Execution evidence and stage traces | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
+| Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) · [Studio Adaptive Experience v1](docs/STUDIO_ADAPTIVE_EXPERIENCE_V1.md) |
+| Architectural decisions | [ADRs](docs/adr/README.md) |
+| VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
+| DAK desktop/mobile policy slice (reference runtime + VM; not a native OS) | [Cross-platform policy v1](docs/DAK_CROSS_PLATFORM_RUNTIME_V1.md) · [Reaper source modules](targets/dak/) |
 
 ## Engineering boundaries
 

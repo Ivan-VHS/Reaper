@@ -9,7 +9,7 @@ from typing import Any, Iterator
 
 from .syntax_profiles import keyword_spellings
 
-SOURCE_EXTENSIONS = frozenset({".rpr", ".most", ".most-uk", ".rclass", ".rflow", ".js", ".mjs", ".cjs"})
+SOURCE_EXTENSIONS = frozenset({".rpr", ".ka", ".most", ".most-uk", ".rclass", ".rflow", ".js", ".mjs", ".cjs"})
 IGNORED_DIRECTORIES = frozenset({"__pycache__", "node_modules", "build", "dist", ".venv"})
 KEYWORDS = frozenset({
     "make", "vary", "change", "craft", "yield", "emit", "when", "otherwise",
