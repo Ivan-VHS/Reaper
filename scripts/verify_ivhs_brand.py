@@ -55,7 +55,7 @@ def verify() -> list[str]:
             if token not in svg:
                 errors.append(f"brand SVG is missing canonical palette token {token}")
         visible_nodes = re.findall(
-            r"<(?:title|desc|text)\\b[^>]*>(.*?)</(?:title|desc|text)>",
+            r"<(?:title|desc|text)\b[^>]*>(.*?)</(?:title|desc|text)>",
             svg,
             flags=re.IGNORECASE | re.DOTALL,
         )
