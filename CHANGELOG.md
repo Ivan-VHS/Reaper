@@ -5,7 +5,7 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 ## [Unreleased]
 
 ### Added
-- No release entries yet.
+- MEMENTO 1.0.0: local-first living stickers, SQLite/WAL store, PWA shell, lifecycle transitions, linked dependencies, recurring cycles, history and authenticated HTTPS LAN mode.
 
 ### Changed
 - No release entries yet.

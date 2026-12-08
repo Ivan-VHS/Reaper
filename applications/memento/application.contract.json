@@ -1,0 +1,66 @@
+{
+  "schema": "reaper.application.experience.v1",
+  "id": "reaper.memento",
+  "name": "MEMENTO",
+  "foundation": "dak.pomni",
+  "purpose": "Living intent stickers with temporal return checkpoints, multi-prerequisite activation, recurrence, and attention-aware reminder policy.",
+  "source_languages": [
+    "Reaper (.rpr) for deterministic domain policy",
+    "HTML/CSS/JavaScript for the browser presentation and storage adapter"
+  ],
+  "source_files": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "policy.js",
+    "policy.rpr",
+    "policy-vectors.v1.json",
+    "manifest.webmanifest",
+    "sw.js",
+    "version.json",
+    "scripts/build.mjs",
+    "tests/policy.test.mjs",
+    "styles-part-2.css",
+    "styles-part-3.css",
+    "styles-part-4.css",
+    "README.md",
+    "VERIFICATION.md"
+  ],
+  "experience_surface": "Installable responsive PWA for desktop and mobile browsers",
+  "maturity": "browser-shell-implemented",
+  "release_scope": "MEMENTO PWA shell 1.0.0-FINAL; not a native DAK application or a complete Pomni backend",
+  "ownership": {
+    "Pomni": "Canonical notes, tasks, personal knowledge, and reminder domain foundation",
+    "MEMENTO": "Specialized living-sticker interaction model, PWA experience, and versioned Reaper policy profile"
+  },
+  "policy_contract": "MEMENTO-RPR-CORE-1.0.0",
+  "runtime_evidence": {
+    "browser_policy_adapter": "Node tests against shared JSON vectors",
+    "Reaper_reference_runtime": "Source and conformance test supplied; execution requires repository Reaper runtime/CI",
+    "native_c17": "Not claimed"
+  },
+  "capabilities": {
+    "local_storage": "browser localStorage, origin/profile scoped",
+    "offline_shell": "Service Worker cache after first successful load",
+    "notifications": "Explicit browser permission; in-app checkpoint processing while open/reopened; optional push event receiver without a push service",
+    "network": "No application network calls or cloud sync",
+    "filesystem": "User-initiated JSON file export/import only",
+    "background_execution": "No guaranteed timer while the browser is fully closed"
+  },
+  "safety": {
+    "ambient_filesystem_access": false,
+    "ambient_network_access": false,
+    "ambient_process_launch": false,
+    "ambient_privilege_changes": false,
+    "hardware_control": false,
+    "analytics_or_tracking": false,
+    "default_mode": "local-first-no-account"
+  },
+  "pending": [
+    "Pomni domain adapter integration and shared persistent-data contract",
+    "native DAK desktop/mobile shell",
+    "verified push transport and operating-system scheduled notifications",
+    "end-to-end import/export and storage quota testing on real mobile devices",
+    "Reaper reference-runtime CI evidence for the .rpr policy on this exact revision"
+  ]
+}

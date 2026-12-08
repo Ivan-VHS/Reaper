@@ -76,6 +76,16 @@ jobs:
         run: node tools/validate_conformance_traceability.mjs
       - name: Test conformance traceability validator
         run: node --test tests/conformance-traceability.test.mjs
+      - name: Build and test MEMENTO browser experience
+        run: |
+          node --version
+          node applications/memento/scripts/build.mjs
+          node --test applications/memento/tests/*.test.mjs
+      - name: Validate MEMENTO Reaper policy on the reference runtime
+        run: |
+          python -m reaper --check applications/memento/policy.rpr
+          python -m reaper applications/memento/policy.rpr
+          python -m unittest tests.test_memento_policy -v
       - name: Compile package and tests
         run: python -m compileall -q reaper tests
       - name: Validate localized README links

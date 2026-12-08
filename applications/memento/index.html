@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f2ed">
+  <meta name="description" content="MEMENTO — живые стикеры, которые помнят контекст, время и следующий шаг.">
+  <meta name="color-scheme" content="light dark">
+  <title>MEMENTO — живые стикеры</title>
+  <link rel="icon" href="assets/memento-mark.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles-part-2.css">
+  <link rel="stylesheet" href="styles-part-3.css">
+  <link rel="stylesheet" href="styles-part-4.css">
+</head>
+<body>
+  <div class="app-frame">
+    <aside class="sidebar" aria-label="Основная навигация">
+      <a class="brand" href="#focus" aria-label="MEMENTO — на главную">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 20h7l4-10 6 20 4-10h5"/><circle cx="31" cy="20" r="2.2"/></svg></span>
+        <span><strong>MEMENTO</strong><small>живые стикеры</small></span>
+      </a>
+      <button class="create-button" id="new-note" type="button"><span aria-hidden="true">＋</span> Новый стикер <kbd>N</kbd></button>
+      <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+      <nav class="primary-nav" id="primary-nav">
+        <button class="nav-item is-active" data-view="focus" type="button"><span class="nav-icon">◷</span><span>Мой пульс</span><span class="nav-count" id="focus-count">0</span></button>
+        <button class="nav-item" data-view="inbox" type="button"><span class="nav-icon">▤</span><span>Входящие</span><span class="nav-count" id="inbox-count">0</span></button>
+        <button class="nav-item" data-view="waiting" type="button"><span class="nav-icon">↗</span><span>Ожидание</span><span class="nav-count" id="waiting-count">0</span></button>
+        <button class="nav-item" data-view="constellation" type="button"><span class="nav-icon">⌘</span><span>Связи</span></button>
+        <button class="nav-item" data-view="done" type="button"><span class="nav-icon">✓</span><span>Завершено</span></button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <section class="sidebar-tip" aria-label="Подсказка MEMENTO">
+        <span class="tip-spark">✳</span>
+        <p>Стикер может проснуться не только по времени, но и после завершения другого дела.</p>
+        <button type="button" id="tip-create">Создать связь <span aria-hidden="true">↗</span></button>
+      </section>
+      <div class="sidebar-foot"><span class="status-dot"></span> Локальное хранилище <span class="privacy-lock" aria-label="Без облачной синхронизации">⌑</span></div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>ПРОСТРАНСТВО</span><span class="crumb-slash">/</span><strong id="view-crumb">МОЙ ПУЛЬС</strong></div>
+        <div class="top-actions">
+          <label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Найти стикер…" autocomplete="off" aria-label="Поиск по стикерам"><kbd>⌘ K</kbd></label>
+          <button class="icon-button" id="theme-toggle" type="button" aria-label="Переключить тему" title="Переключить тему">◐</button>
+          <button class="avatar" id="export-data" type="button" aria-label="Экспортировать данные" title="Экспорт данных">И</button>
+        </div>
+      </header>
+
+      <section class="welcome-row">
+        <div>
+          <div class="eyebrow" id="today-label">СЕГОДНЯ · ЗАГРУЗКА…</div>
+          <h1 id="page-title">Всё важное — <em>живое.</em></h1>
+          <p class="lead" id="page-subtitle">Не просто записывай. Дай каждой мысли правильный момент вернуться.</p>
+        </div>
+        <div class="welcome-actions"><button class="quiet-button" id="notification-toggle" type="button"><span aria-hidden="true">♧</span><span id="notification-label">Включить напоминания</span></button><button class="primary-button" id="new-note-top" type="button">＋ <span>Стикер</span></button></div>
+      </section>
+
+      <section class="metric-row" aria-label="Сводка стикеров">
+        <div class="metric-card"><span class="metric-kicker">В РАБОТЕ</span><strong id="metric-active">0</strong><small>живых намерений</small></div>
+        <div class="metric-card"><span class="metric-kicker">ЖДУТ СИГНАЛА</span><strong id="metric-waiting">0</strong><small>связаны с событием</small></div>
+        <div class="metric-card"><span class="metric-kicker">ЗАВЕРШЕНО</span><strong id="metric-done">0</strong><small>зафиксированных итогов</small></div>
+        <div class="metric-card metric-pulse"><span class="metric-kicker">ВНИМАНИЕ</span><strong><span class="pulse-dot"></span><span id="metric-attention">спокойно</span></strong><small id="metric-attention-sub">ничего не требует реакции</small></div>
+      </section>
+
+      <section class="focus-banner" id="focus-banner">
+        <div class="focus-symbol"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 24h9l5-12 8 24 6-12h10"/></svg></div>
+        <div class="focus-copy"><span class="focus-kicker">СЛЕДУЮЩЕЕ ВОЗВРАЩЕНИЕ</span><strong id="next-title">Пока тихо. Создай первый живой стикер.</strong><small id="next-copy">MEMENTO подскажет, когда к нему стоит вернуться.</small></div>
+        <span class="focus-time" id="next-time">—</span>
+      </section>
+
+      <div class="board-heading">
+        <div><span class="eyebrow" id="board-kicker">ТВОЯ СИСТЕМА</span><h2 id="board-title">На радаре</h2></div>
+        <div class="board-controls"><button class="view-toggle is-selected" data-layout="grid" type="button" aria-label="Сетка">▦</button><button class="view-toggle" data-layout="list" type="button" aria-label="Список">☷</button><button class="sort-button" id="sort-notes" type="button">Сначала важное <span aria-hidden="true">⌄</span></button></div>
+      </div>
+
+      <section class="note-grid" id="note-grid" aria-live="polite" aria-label="Стикеры"></section>
+      <section class="empty-state hidden" id="empty-state"><div class="empty-orbit">✳</div><h3>Здесь пока свободно</h3><p>Добавь мысль, задачу или ожидание. MEMENTO поможет ей не потеряться.</p><button class="primary-button" id="empty-create" type="button">＋ Создать стикер</button></section>
+
+      <footer class="main-footer"><span><span class="status-dot"></span> MEMENTO работает локально</span><span>Никаких аккаунтов. Никакого шума.</span></footer>
+    </main>
+
+    <aside class="right-rail" aria-label="Пульс и настройки">
+      <section class="rail-card attention-card">
+        <div class="rail-heading"><div><span class="eyebrow">ВНИМАНИЕ</span><h2>Тихий радар</h2></div><span class="radar-icon">◎</span></div>
+        <div class="radar-visual"><div class="radar-ring ring-one"></div><div class="radar-ring ring-two"></div><div class="radar-ring ring-three"></div><div class="radar-center"><span>●</span></div><span class="radar-point point-a"></span><span class="radar-point point-b"></span></div>
+        <div class="radar-caption"><strong id="radar-status">Система спокойна</strong><small id="radar-detail">MEMENTO собирает сигналы, чтобы не отвлекать по одному.</small></div>
+        <div class="attention-meter"><span id="attention-fill"></span></div>
+        <div class="meter-labels"><span>НАГРУЗКА</span><strong id="attention-level">Низкая</strong></div>
+      </section>
+
+      <section class="rail-card timeline-card">
+        <div class="rail-heading"><div><span class="eyebrow">БЛИЖАЙШИЕ СОБЫТИЯ</span><h2>Линия времени</h2></div><span class="timeline-mark">↗</span></div>
+        <div id="timeline" class="timeline-list"></div>
+      </section>
+
+      <section class="rail-card ritual-card">
+        <div class="rail-heading"><div><span class="eyebrow">ПРАВИЛА ВОЗВРАЩЕНИЯ</span><h2>Твой ритм</h2></div><span class="ritual-icon">✳</span></div>
+        <div class="setting-row"><div><strong>Тихие часы</strong><small>Не беспокоить ночью</small></div><label class="switch"><input type="checkbox" id="quiet-enabled" checked><span></span></label></div>
+        <div class="quiet-times"><label>С <input type="time" id="quiet-start" value="22:00"></label><label>До <input type="time" id="quiet-end" value="08:00"></label></div>
+        <div class="setting-row digest-row"><div><strong>Одно сводное уведомление</strong><small>Вместо серии отдельных сигналов</small></div><label class="switch"><input type="checkbox" id="digest-enabled" checked><span></span></label></div>
+        <p class="settings-note">Напоминания проверяются, пока приложение открыто, и при следующем запуске. Полностью закрытое приложение не будит браузер самостоятельно.</p>
+      </section>
+
+      <section class="privacy-card"><span class="privacy-icon">⌑</span><div><strong>Твои данные принадлежат тебе</strong><p>Стикеры хранятся на этом устройстве. Создай резервную копию в любой момент.</p><div class="privacy-actions"><button type="button" id="backup-link">Экспортировать ↗</button><button type="button" id="import-data">Импортировать ↗</button></div></div></section>
+    </aside>
+  </div>
+
+  <dialog class="editor-dialog" id="editor">
+    <form id="note-form" method="dialog">
+      <div class="dialog-head"><div><span class="eyebrow">НОВАЯ МЫСЛЬ / НОВОЕ НАМЕРЕНИЕ</span><h2 id="editor-title">Создать живой стикер</h2></div><button class="icon-button" id="close-editor" type="button" aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="note-id">
+      <label class="field-label" for="note-title">Название</label><input class="text-field title-field" id="note-title" maxlength="90" placeholder="Что не должно потеряться?" required>
+      <label class="field-label" for="note-body">Контекст <span>необязательно</span></label><textarea class="text-field" id="note-body" rows="3" maxlength="420" placeholder="Почему это важно? Что нужно помнить, когда стикер вернётся?"></textarea>
+      <div class="field-pair"><div><label class="field-label" for="note-kind">Тип стикера</label><select class="text-field" id="note-kind"><option value="action">Действие</option><option value="idea">Идея</option><option value="waiting">Ожидание</option><option value="reference">Память / справка</option><option value="ritual">Повторяемый ритуал</option></select></div><div><label class="field-label" for="note-state">Состояние</label><select class="text-field" id="note-state"><option value="active">В работе</option><option value="inbox">Входящие</option><option value="waiting">Ожидаю ответ / событие</option></select></div></div>
+      <div class="field-pair"><div><label class="field-label" for="note-priority">Важность</label><select class="text-field" id="note-priority"><option value="35">Обычная</option><option value="60" selected>Важная</option><option value="85">Критичная</option></select></div><div><label class="field-label" for="note-repeat">Повторение</label><select class="text-field" id="note-repeat"><option value="none">Не повторять</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option></select></div></div>
+      <div class="field-pair"><div><label class="field-label" for="note-due">Вернуться к этому</label><input class="text-field" id="note-due" type="datetime-local"></div><div><label class="field-label" for="note-color">Цвет стикера</label><select class="text-field" id="note-color"><option value="butter">Сливочный</option><option value="mint">Мятный</option><option value="lilac">Лавандовый</option><option value="peach">Персиковый</option><option value="sky">Небесный</option></select></div></div>
+      <div class="waiting-field hidden" id="waiting-field"><label class="field-label" for="note-waiting">Чего ожидаешь?</label><input class="text-field" id="note-waiting" maxlength="120" placeholder="Например: ответ от команды"><div class="field-hint">Дата возврата выше станет контрольной точкой: если событие не наступит, стикер снова появится в работе.</div></div>
+      <label class="field-label" for="note-first-step">Маленький следующий шаг <span>необязательно</span></label><input class="text-field" id="note-first-step" maxlength="120" placeholder="Например: открыть файл и проверить один пункт">
+      <div class="reframe-hint hidden" id="reframe-hint">Этот стикер несколько раз переносили. Вместо нового сигнала попробуй уменьшить следующий шаг, уточнить ожидание или изменить срок.</div>
+      <label class="field-label" for="note-after">Разбудить после завершения всех выбранных стикеров <span>можно выбрать несколько</span></label><select class="text-field dependency-select" id="note-after" multiple size="4" aria-describedby="dependency-help"></select><div class="field-hint" id="dependency-help">Стикер останется заблокированным, пока каждый выбранный стикер не будет завершён. Циклические связи запрещены.</div>
+      <div class="dialog-actions"><button class="quiet-button" id="cancel-editor" type="button">Отмена</button><button class="primary-button" type="submit">Сохранить стикер <span aria-hidden="true">↗</span></button></div>
+    </form>
+  </dialog>
+  <input id="import-file" type="file" accept="application/json,.json" class="visually-hidden">
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
