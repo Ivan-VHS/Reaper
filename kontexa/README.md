@@ -1,6 +1,6 @@
 # Kontexa
 
-**An Ivan=VHS project.**
+**An Ivan-VHS project.**
 
 **Kontexa** is a local-first, context-aware translator for long technical, analytical and Markdown documents. It preserves document structure, protects code and embedded markup, applies a controlled glossary, and checks translated output for structural, numeric and terminology drift.
 
