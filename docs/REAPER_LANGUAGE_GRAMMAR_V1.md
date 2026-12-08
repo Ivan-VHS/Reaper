@@ -118,9 +118,9 @@ The current parser therefore parses `-2 ** 2` as `(-2) ** 2`. This is an explici
 
 ### Names and numbers
 
-- An identifier starts with a letter or underscore and continues with letters, digits or underscore.
-- The compatibility lexer currently delegates non-ASCII classification to the host runtime's Unicode `isalpha`, `isalnum` and `isdigit` properties. The Unicode version and combining-mark policy are not yet frozen as a portable language contract. The Reaper-authored bootstrap lexer has a bounded script-range table and is not yet complete Unicode parity.
-- A number is a digit sequence, optionally followed by a dot and a non-empty digit sequence. Exponent notation, leading-dot decimals and trailing-dot decimals are not part of this grammar profile. Negative values are unary-minus expressions, not signed number tokens.
+- An identifier starts with an ASCII letter or underscore and continues only with ASCII letters, digits or underscore. The exact form is `[A-Za-z_][A-Za-z0-9_]*`. A non-ASCII character outside a string, comment or explicitly selected alias adapter is rejected; it must not be absorbed into an identifier.
+- Numeric literals use ASCII digits only. A number is a digit sequence, optionally followed by a dot and a non-empty ASCII digit sequence. Exponent notation, leading-dot decimals and trailing-dot decimals are not part of this grammar profile. Negative values are unary-minus expressions, not signed number tokens.
+- The compatibility lexer enforces ASCII at both the first and continuation character of identifiers and numbers. Localized keyword adapters are explicit source-profile transformations; they do not broaden canonical identifier syntax.
 
 ### Strings
 
@@ -174,7 +174,7 @@ Other localized spellings in the lexer are reserved aliases only. They do not ha
 
 ## 6. Source positions and implementation gaps
 
-The current lexer reports one-based line and column coordinates in host string-character units. It does not emit canonical UTF-8 byte spans. The self-hosted AST and Span modules currently use half-open code-point offsets; they do not yet provide byte offsets and UTF-16 editor projections as one versioned source-map contract.
+The current compatibility lexer records half-open source ranges in both host code-point coordinates (`start`/`end`) and UTF-8 byte coordinates (`byte_start`/`byte_end`), together with one-based line/column positions. `reaper.source.LineIndex` provides byte-offset-to-line/code-point lookup. The Reaper-authored bootstrap Span and SourceMap modules still use code-point offsets only. The language does not yet have one end-to-end, versioned SourceMap contract shared by the reference lexer, self-hosted compiler, every IR stage and the LSP UTF-16 projection; this remains a compiler conformance gate.
 
 The grammar profile also does not imply that all parsed constructs have identical maturity in every backend. Module loading, dynamic values, effects, resource limits, and host functions have separate semantic and capability contracts. Native support is declared per conformance fixture and remains deliberately narrower than the language grammar.
 
