@@ -58,6 +58,26 @@ class FixedWidthRuntimeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ReaperRuntimeError, "overflows u8"):
                     self.run_program("make value: u8 := 255\nemit value + 1", engine)
 
+    def test_fixed_width_arithmetic_infers_type_from_either_operand(self) -> None:
+        source = """
+        make value: u8 := 4
+        emit 1 + value
+        emit value + 1
+        """
+        expected = ["5", "5"]
+        self.assertEqual(self.run_program(source, "treewalk"), expected)
+        self.assertEqual(self.run_program(source, "vm"), expected)
+
+        mismatched = """
+        make byte: u8 := 1
+        make word: u32 := 2
+        emit byte + word
+        """
+        for engine in ("treewalk", "vm"):
+            with self.subTest(engine=engine):
+                with self.assertRaisesRegex(ReaperRuntimeError, "incompatible types"):
+                    self.run_program(mismatched, engine)
+
     def test_unsigned_underflow_and_signed_overflow_are_rejected(self) -> None:
         programs = (
             ("make value: u32 := 0\nemit value - 1", "underflows u32"),
