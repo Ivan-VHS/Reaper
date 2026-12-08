@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Audit all first-party files for non-canonical branding
+        run: python3 .github/scripts/check_ivan_vhs_brand.py
       - name: Verify Ivan=VHS lockup and README wiring
         shell: bash
         run: |
