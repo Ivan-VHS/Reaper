@@ -24,6 +24,7 @@ OWNER_REFERENCE = re.compile(
     r"\bclone\b[^\n]*" + re.escape(OWNER_HANDLE),
     re.IGNORECASE,
 )
+LEGAL_NOTICE = re.compile(r"copyright|all rights reserved|SPDX-License-Identifier|licensed under|license agreement|redistribution and use|third.party notices", re.IGNORECASE)
 VISIBLE_BRAND_CONTEXT = re.compile(
     r"powered by|built with|logo|wordmark|sponsor|endorse|"
     r"brand identity|brand lockup|assistant identity",
@@ -58,7 +59,7 @@ def is_excluded(path: Path) -> bool:
     return False
 
 
-def scan_file(path: Path, violations: list[dict], technical: list[dict]) -> None:
+def scan_file(path: Path, violations: list[dict], technical: list[dict], legal: list[dict]) -> None:
     try:
         if path.stat().st_size > MAX_TEXT_FILE_BYTES:
             return
@@ -71,6 +72,15 @@ def scan_file(path: Path, violations: list[dict], technical: list[dict]) -> None
 
     relative = path.relative_to(ROOT).as_posix()
     for number, line in enumerate(content.splitlines(), 1):
+        if LEGAL_NOTICE.search(line) and (
+            any(pattern.search(line) for pattern in MARKER_PATTERNS) or HANDLE_PATTERN.search(line)
+        ):
+            legal.append({
+                "path": relative,
+                "line": number,
+                "text": line.strip()[:240],
+            })
+            continue
         for marker, pattern in zip(MARKERS, MARKER_PATTERNS):
             if not pattern.search(line):
                 continue
@@ -102,18 +112,21 @@ def scan_file(path: Path, violations: list[dict], technical: list[dict]) -> None
 def main() -> int:
     violations: list[dict] = []
     technical: list[dict] = []
+    legal: list[dict] = []
     for path in ROOT.rglob("*"):
         if not path.is_file() or is_excluded(path):
             continue
-        scan_file(path, violations, technical)
+        scan_file(path, violations, technical, legal)
 
     report = {
         "standard": "Ivan=VHS Brand Integrity v1",
         "root": str(ROOT),
         "violations": violations,
         "retained_technical_references": technical,
+        "protected_legal_notices": legal,
         "violation_count": len(violations),
         "technical_reference_count": len(technical),
+        "legal_notice_count": len(legal),
     }
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     print(rendered)
