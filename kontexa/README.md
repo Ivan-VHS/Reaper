@@ -13,7 +13,7 @@ Kontexa is an independent application distributed alongside the Reaper toolchain
 | Additional imports | `.rst`, `.html`, `.htm` are accepted as text; specialised AST round-trip is not claimed |
 | Output | Markdown/text translation, source export, quality report JSON |
 | Languages | 30 common language presets plus a custom language name |
-| Translation engine | User-configured OpenAI-compatible Chat Completions endpoint |
+| Translation engine | User-configured VHS Chat Completions endpoint using the /v1/chat/completions request shape |
 | Provider transport | HTTPS for remote endpoints; HTTP only for loopback services |
 | Runtime | Python 3.10+ standard library; browser UI uses local HTML/CSS/JavaScript assets |
 | Dependencies | No third-party Python runtime dependencies |
