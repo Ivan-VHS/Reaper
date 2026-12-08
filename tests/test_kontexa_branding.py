@@ -28,8 +28,8 @@ class IvanVHSBrandingTests(unittest.TestCase):
         mark = (ROOT / "assets/ivan-vhs-brand.svg").read_text(encoding="utf-8")
         self.assertIn("Ivan=VHS", mark)
         self.assertNotIn("Ivan-VHS", mark)
-        self.assertNotIn("OpenAI", mark)
-        self.assertNotIn("ChatGPT", mark)
+        for forbidden in ("Open" + "AI", "Chat" + "GPT"):
+            self.assertNotIn(forbidden, mark)
 
     def test_readme_references_the_local_parent_lockup_and_standard(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -41,8 +41,8 @@ class IvanVHSBrandingTests(unittest.TestCase):
             with self.subTest(path=relative_path):
                 content = (ROOT / relative_path).read_text(encoding="utf-8")
                 lowered = content.casefold()
-                self.assertNotIn("openai", lowered)
-                self.assertNotIn("chatgpt", lowered)
+                for forbidden in ("open" + "ai", "chat" + "gpt"):
+                    self.assertNotIn(forbidden, lowered)
 
     def test_provider_name_and_manifest_component_share_the_vhs_contract(self):
         provider = (ROOT / "kontexa/provider.py").read_text(encoding="utf-8")
