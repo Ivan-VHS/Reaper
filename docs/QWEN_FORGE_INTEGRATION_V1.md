@@ -8,7 +8,7 @@ This PR adds the Reaper-specific advisory profile, its JSON Schema, profile-vali
 
 ## Provider and execution model
 
-- Qwen: OpenAI-compatible QwenCloud endpoint.
+- Qwen: QwenCloud Chat Completions endpoint.
 - Gemini: Google Interactions API.
 - GitHub Copilot: official Copilot SDK/runtime.
 
