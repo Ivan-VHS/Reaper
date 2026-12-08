@@ -53,12 +53,9 @@ It runs the configured reference/compatibility checks and native CTest suite. Fo
 
 ## Reaper Studio and developer UI
 
-Reaper Studio uses the shared [Technical Atlas visual standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) as a presentation contract while keeping source editing, diagnostics, execution output and debugger context in their existing editor-first hierarchy. The capture below is the repository's existing Studio screenshot; current live captures are also produced by the dedicated Windows screenshot workflow.
+Reaper Studio uses the shared [Technical Atlas visual standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) as a presentation contract while keeping source editing, diagnostics, execution output and debugger context in their existing editor-first hierarchy. The vector preview above uses enlarged typography for readability; it is a design concept, not a live application capture or a claim that every compiler stage and backend is complete.
 
-
-The repository includes a captured view of Reaper Studio. The terminal and toolchain illustrations are supplemental previews; they are not claims that every compiler stage or backend is complete.
-
-![Reaper Studio UI screenshot](assets/screenshots/reaper-studio.png)
+The terminal and toolchain illustrations below remain supplemental previews.
 
 ![Reaper terminal preview](assets/reaper-terminal-preview.svg)
 
