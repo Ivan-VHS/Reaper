@@ -66,7 +66,7 @@ The module set and the ДОМ runtime have separate ownership. All ten additions
 
 | ID | Namespace | Domain | Initial integration owner |
 |---:|---|---|---|
-| 001 | CodexNo | Compiler and language feature catalog | Reaper compiler/tooling |
+| 001 | VHS Forge | Compiler and language feature catalog | Reaper compiler/tooling |
 | 002 | Joint Baby | Cross-language composition and ABI binding | Nonconcrete |
 | 003 | Correpse | Contracts, consistency and reconciliation | Establish / Nonconcrete |
 | 004 | Allocate Purpose | Memory, allocation and resource budgets | poooVERTY |
@@ -91,7 +91,7 @@ The 120 function entries in the registry are operation contracts. A metadata hel
 
 ## 5. Native Framework Core profiles
 
-The separate C17 Framework Core proposal defines five declarative profiles: CodexNo, Joint Baby, Correpse, Allocate Purpose and Collillio. They are metadata/extension contracts, not complete domain implementations. The API currently accepts trusted in-process callbacks and does not load arbitrary packages or provide an OS sandbox.
+The separate C17 Framework Core proposal defines five declarative profiles: VHS Forge, Joint Baby, Correpse, Allocate Purpose and Collillio. They are metadata/extension contracts, not complete domain implementations. The API currently accepts trusted in-process callbacks and does not load arbitrary packages or provide an OS sandbox.
 
 The Framework Core must be treated as a host registry and activation adapter. ДОМ remains the canonical runtime for applications and services. If both APIs are retained, a documented adapter must map typed manifests and lifecycle operations without creating two authorities for the same instance.
 

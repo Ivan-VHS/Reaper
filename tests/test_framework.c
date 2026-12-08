@@ -64,7 +64,8 @@ static void builtins_are_stable_and_resolve_deterministically(void) {
     ReaperFrameworkError error;
     reaper_framework_registry_init(&registry, 0U);
     assert(reaper_framework_builtin_count() == 5U);
-    assert(reaper_framework_builtin_find("CODEXNO") != NULL);
+    assert(reaper_framework_builtin_find("CODEXNO") != NULL); /* legacy lookup alias */
+    assert(reaper_framework_builtin_find("VHS Forge") != NULL);
     assert(reaper_framework_builtin_find("Allocate Purpose") != NULL);
     assert(reaper_framework_builtin_at(5U) == NULL);
     assert(reaper_framework_register_builtins(&registry, &error) == REAPER_FRAMEWORK_OK);
