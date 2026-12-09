@@ -15,5 +15,6 @@
     "runner_scope": "repository",
     "runner_mode": "ephemeral",
     "actions_source": "internal-mirror"
-  }
+  },
+  "mirror_host_env": "IVHS_MIRROR_HOST"
 }
