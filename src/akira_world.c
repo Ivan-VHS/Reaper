@@ -151,6 +151,45 @@ static int has_string(
     return 0;
 }
 
+static int validate_object_fields(
+    const ReaperHarwValue *document,
+    uint32_t object_index,
+    const char *const *allowed,
+    size_t allowed_count,
+    ReaperAkiraWorldError *error)
+{
+    const ReaperHarwValueNode *object = node_at(document, object_index);
+    if (object == NULL || object->kind != REAPER_HARW_VALUE_OBJECT) {
+        akira_error(error, REAPER_AKIRA_WORLD_SCHEMA_ERROR, object_index,
+                    "record must be a JSON object");
+        return 0;
+    }
+
+    uint32_t child = object->first_child;
+    while (child != AKIRA_NO_NODE) {
+        const ReaperHarwValueNode *field = node_at(document, child);
+        if (field == NULL || field->key == NULL) {
+            akira_error(error, REAPER_AKIRA_WORLD_SCHEMA_ERROR, child,
+                        "object field has no valid key");
+            return 0;
+        }
+        int recognized = 0;
+        for (size_t i = 0u; i < allowed_count; ++i) {
+            if (strcmp(field->key, allowed[i]) == 0) {
+                recognized = 1;
+                break;
+            }
+        }
+        if (!recognized) {
+            akira_error(error, REAPER_AKIRA_WORLD_SCHEMA_ERROR, child,
+                        "object contains a field not declared by the Story IR v1 schema");
+            return 0;
+        }
+        child = field->next_sibling;
+    }
+    return 1;
+}
+
 static int required_string(
     const ReaperHarwValue *document,
     uint32_t object_index,
@@ -359,7 +398,8 @@ static int validate_sources(
     };
     for (size_t i = 0u; i < sources->count; ++i) {
         const uint32_t record = sources->nodes[i];
-        if (!required_enum(document, record, "kind", kinds,
+        if (!validate_scope(document, record, error) ||
+            !required_enum(document, record, "kind", kinds,
                            sizeof kinds / sizeof kinds[0], error) ||
             !required_string(document, record, "description", error)) return 0;
     }
@@ -499,6 +539,12 @@ static int validate_time(
     if (time_node == NULL || time_node->kind != REAPER_HARW_VALUE_OBJECT) {
         akira_error(error, REAPER_AKIRA_WORLD_TIME_ERROR, event,
                     "event time must be an object");
+        return 0;
+    }
+    static const char *const time_fields[] = {"kind", "value", "label"};
+    if (!validate_object_fields(document, time, time_fields, 3u, error)) {
+        akira_error(error, REAPER_AKIRA_WORLD_TIME_ERROR, time,
+                    "event time contains fields outside its v1 contract");
         return 0;
     }
     const uint32_t kind_node = object_field(document, time, "kind");
@@ -817,7 +863,13 @@ int reaper_akira_world_validate_document(
     }
 
     const uint32_t root = document->root;
+    static const char *const root_fields[] = {
+        "schema", "version", "work", "canon_policy", "sources",
+        "continuities", "places", "factions", "characters", "phenomena",
+        "timeline", "relationships", "themes", "adaptation_notes", "open_questions"
+    };
     const ReaperHarwValueNode *root_node = node_at(document, root);
+    if (!validate_object_fields(document, root, root_fields, 15u, error)) return 0;
     if (root_node == NULL || root_node->kind != REAPER_HARW_VALUE_OBJECT ||
         !string_is(document, object_field(document, root, "schema"),
                    REAPER_AKIRA_WORLD_SCHEMA) ||
