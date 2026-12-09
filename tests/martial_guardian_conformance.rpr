@@ -1,8 +1,6 @@
 # Reaper runtime conformance for the Martial Guardian scoring module.
 import "../stdlib/martial_guardian.rpr" as martial
 
-make baseline := [90, 80, 70, 60, 50, 40, 30, 20]
-
 assert(martial["guardian_score"](90, 80, 70, 60, 50, 40, 30, 20) == 57, "guardian score must match its Wushu profile")
 assert(martial["watchman_score"](90, 80, 70, 60, 50, 40, 30, 20) == 53, "watchman score must match its Gongfu profile")
 assert(martial["lookout_score"](90, 80, 70, 60, 50, 40, 30, 20) == 52, "lookout score must emphasize awareness")
