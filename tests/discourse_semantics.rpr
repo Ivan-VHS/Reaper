@@ -1,0 +1,88 @@
+import "../stdlib/discourse.rpr" as discourse
+
+make original := discourse["create"]("memo-404", "The initial statement")
+assert(discourse["result_ok"](original), "discourse constructor")
+
+make faceted := original :: discourse["facetator"]([
+    ["wording", "form", "The wording has one clear interpretation."],
+    ["consequences", "impact", "The outcome must be bounded."],
+    ["timing", "time", "The decision has a finite review window."]
+])
+assert(discourse["result_ok"](faceted), "facetator accepts independent views")
+assert(size(discourse["result_value"](faceted)[5]) == 3, "facets are retained")
+
+make vetoed := faceted :: discourse["vetograph"]("preliminary", false, "The claim exceeds the current authority.", "")
+assert(discourse["result_ok"](vetoed), "preliminary veto result")
+assert(discourse["result_value"](vetoed)[6][2] == "vetoed", "preliminary veto blocks")
+make deferred := faceted :: discourse["vetograph"]("suspensive", false, "Evidence is not ready.", "")
+assert(discourse["result_value"](deferred)[6][2] == "deferred", "suspensive veto defers")
+make redirected := faceted :: discourse["vetograph"]("deflect", false, "Use the supported route.", "appendix")
+assert(discourse["result_value"](redirected)[6][3] == "Use the supported route.", "redirect reason is kept")
+assert(discourse["result_value"](redirected)[6][4] == "appendix", "alternate route is explicit")
+make allowed := faceted :: discourse["vetograph"]("preliminary", true, "Scope check passed.", "")
+assert(discourse["result_value"](allowed)[6][2] == "allowed", "permitted claim continues")
+
+make amended := original :: discourse["amendment_walk"]([
+    ["AMEND_V1", "The initial statement", "The revised statement", "Added an explicit condition."],
+    ["AMEND_V1", "The revised statement", "The final statement", "Clarified the result."]
+])
+assert(discourse["result_ok"](amended), "ordered amendments apply")
+assert(discourse["result_value"](amended)[3] == "The initial statement", "original core is immutable")
+assert(discourse["result_value"](amended)[4] == "The final statement", "latest revision is visible")
+assert(size(discourse["result_value"](amended)[7]) == 2, "amendment history is preserved")
+
+make preamble := original :: discourse["preambulator"]([
+    "State the governing principle.",
+    "Separate authority from observation."
+])
+assert(size(discourse["result_value"](preamble)[8]) == 2, "preamble is retained separately")
+
+make scoped := original :: discourse["jurisdictioner"]("language policy", ["grammar", "semantics", "diagnostics"])
+make in_scope := discourse["scope_check"](scoped, "semantics")
+make out_scope := discourse["scope_check"](scoped, "network transport")
+assert(in_scope[1] and in_scope[2], "declared topic is in scope")
+assert(out_scope[1] and not out_scope[2], "undeclared topic is out of scope")
+
+make landed := original :: discourse["sublanding"]("line-18", "Inspect the local source span.", 2)
+make one_step := landed :: discourse["sublanding_tick"]()
+assert(discourse["result_value"](one_step)[10][3] == 1, "landing budget decreases")
+make expired := one_step :: discourse["sublanding_tick"]()
+assert(discourse["result_value"](expired)[10][3] == 0, "landing expires at zero")
+assert(discourse["result_value"](expired)[10][1] == "", "expired focus is cleared")
+
+make steady := original :: discourse["hum_regulator"]("steady", 35, 60)
+assert(discourse["result_value"](steady)[11][1] == "steady", "steady cadence profile")
+make modulated := original :: discourse["hum_regulator"]("modulated", 70, 25)
+assert(discourse["result_value"](modulated)[11][2] == 70, "modulation density is retained")
+
+make invalid_facets := original :: discourse["facetator"]([
+    ["same", "first", "one"],
+    ["same", "second", "two"]
+])
+assert(not discourse["result_ok"](invalid_facets), "duplicate facet identifiers are rejected")
+assert(discourse["result_error"](invalid_facets)[0] == "RPR-DISC-0201", "facet diagnostic is stable")
+
+make invalid_deflection := original :: discourse["vetograph"]("deflect", false, "No alternate provided.", "")
+assert(not discourse["result_ok"](invalid_deflection), "deflection without target is rejected")
+assert(discourse["result_error"](invalid_deflection)[0] == "RPR-DISC-0305", "deflection diagnostic is stable")
+
+make stale_patch := original :: discourse["amendment_walk"]([
+    ["AMEND_V1", "not the current text", "A replacement", "Stale expected value."]
+])
+assert(not discourse["result_ok"](stale_patch), "stale amendment is rejected")
+
+make invalid_budget := original :: discourse["sublanding"]("line-1", "Too many steps.", 65)
+assert(not discourse["result_ok"](invalid_budget), "unbounded local focus is rejected")
+
+make invalid_hum := original :: discourse["hum_regulator"]("off", 1, 0)
+assert(not discourse["result_ok"](invalid_hum), "disabled hum cannot retain active values")
+
+make malformed := ["DISCOURSE_V1", 2, "broken", "core", "body", [], ["ROUTE_V1", "normal", "allowed", "", ""], [], [], ["JURISDICTION_V1", "general", []], ["LANDING_V1", "", "", 0], ["HUM_V1", "off", 0, 0]]
+make malformed_check := discourse["validate"](malformed)
+assert(not malformed_check[0] and malformed_check[1] == "RPR-DISC-0002", "unsupported version is rejected")
+
+make operators := discourse["operator_catalog"]()
+assert(size(operators) == 7, "all seven language-level operations are present")
+assert(operators[0][0] == "facetator" and operators[6][0] == "hum_regulator", "operator identity is stable")
+
+emit "REAPER_DISCOURSE_SEMANTICS_V1_OK"
