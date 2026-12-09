@@ -8,14 +8,14 @@ Veg Ecological Core is one cohesive domain module for ecological cultivation, ho
 
 Import it from a Reaper program:
 
-\`\`\`rpr
+```rpr
 import "../stdlib/veg_ecological_core.rpr" as veg
 
 make yield := veg["veg_yield_kg_ha"](1200, 2)
 make water := veg["veg_water_footprint_l_kg"](300, 200, 100)
 emit yield
 emit water
-\`\`\`
+```
 
 Most functions return a map with ok=true on success or ok=false plus a stable error string when inputs are invalid. The traceability predicate returns a boolean. Inputs are caller-supplied; no sensor, agronomic database, weather feed, certification service or external inventory is consulted.
 
@@ -67,12 +67,12 @@ This library is a tested native primitive for embedders. It is not wired to the 
 
 ## Verification
 
-\`\`\`sh
+```sh
 python -m unittest tests.test_veg_ecological_core -v
 python -m reaper tests/veg_ecological_core.rpr
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
-\`\`\`
+```
 
 The Reaper source fixture covers positive, negative, boundary and aggregation cases. Native tests cover ratio boundaries, null arguments, out-of-range values, zero denominators, weighted results and overflow.

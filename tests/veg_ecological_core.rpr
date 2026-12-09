@@ -80,7 +80,7 @@ assert(not veg["veg_sustainability_score_bps"]([{score_bps:10001, weight:1}]).ok
 make report := veg["veg_build_environmental_report"]("farm-01", "2026-season", {
     yield_kg_ha:600, energy_kwh_kg:2, transport_kgco2e:8
 })
-assert(report.schema == "reaper.veg-ecological-core.v1", "report schema")
+assert(report.ok and report.schema == "reaper.veg-ecological-core.v1", "report schema")
 assert(report.status == "draft" and not report.certified and report.evidence_required, "report evidence gate")
 assert(not veg["veg_build_environmental_report"]("", "2026", {}).ok, "invalid report identity")
 

@@ -219,6 +219,7 @@ export craft veg_build_environmental_report(farm_id, period, metrics) {
     when not veg_text_valid(farm_id) or not veg_text_valid(period) { yield veg_failure("invalid_farm_or_period") }
     when kind(metrics) != "map" { yield veg_failure("metrics_must_be_map") }
     yield {
+        ok: true,
         schema: VEG_ECOLOGICAL_SCHEMA,
         farm_id: farm_id,
         period: period,
