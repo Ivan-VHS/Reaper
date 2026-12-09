@@ -104,7 +104,11 @@ ReaperMemoryStatus reaper_memory_view_read(
 ReaperMemoryStatus reaper_memory_view_write(
     ReaperMemoryView *view, size_t index, const void *value, size_t value_size);
 
-/* init() uses caller-owned storage and never allocates. */
+/*
+ * init() uses caller-owned storage and never allocates. The arena object
+ * must be fresh or previously destroyed; init/create must not overwrite a
+ * live arena or release storage owned by an earlier initialization.
+ */
 ReaperMemoryStatus reaper_arena_init(
     ReaperArena *arena, void *storage, size_t capacity);
 /* create() owns its storage and uses the supplied allocator or malloc/free. */
