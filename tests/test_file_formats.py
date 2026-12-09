@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from reaper import Interpreter
+from reaper.typecheck import check_source
 from reaper.file_formats import (
     classify_file,
     file_backend,
@@ -55,6 +56,16 @@ class FileFormatRegistryTests(unittest.TestCase):
         extensions = [item["extension"] for item in registry]
         self.assertEqual(len(extensions), len(set(extensions)))
         self.assertGreaterEqual(len(registry), 100)
+
+    def test_typechecker_accepts_file_metadata_builtins(self) -> None:
+        source = (
+            'emit file_kind("src/main.py")\n'
+            'emit file_backend("src/kernel.c")\n'
+            'emit file_is_secret("keys/signing.pem")\n'
+            'emit file_is_test("tests/test_runtime.py")\n'
+        )
+        result = check_source(source, "file-formats.rpr")
+        self.assertTrue(result.ok, [item.as_dict() for item in result.diagnostics])
 
     def test_reference_runtime_exposes_file_metadata_builtins(self) -> None:
         output: list[str] = []
