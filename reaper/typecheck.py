@@ -372,6 +372,19 @@ class TypeChecker:
             return binding.type_name if binding else ANY
         if node.kind == "list":
             return f"List[{self._unify_all([self._expression(item) for item in children])}]"
+        if node.kind == "map":
+            if len(children) % 2:
+                self._report(node, "RPR-T0022", "map literal must contain key/value pairs")
+                return "Map"
+            for offset in range(0, len(children), 2):
+                key_type = self._expression(children[offset])
+                self._expression(children[offset + 1])
+                if key_type not in {"Text", "Int", "Float", "Bool", ANY}:
+                    self._report(
+                        children[offset], "RPR-T0023",
+                        f"map key must be a hashable scalar, got {key_type}",
+                    )
+            return "Map"
         if node.kind == "index":
             collection_type = self._expression(children[0])
             index_type = self._expression(children[1])
