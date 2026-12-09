@@ -15,6 +15,7 @@ from typing import Any
 from .errors import ReaperError
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
+from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
 
 def _integer_literal_value(node: Node) -> int | None:
     if node.kind == "literal" and isinstance(node.value, int) and not isinstance(node.value, bool):
@@ -84,6 +85,8 @@ BUILTIN_RETURN: dict[str, str] = {
     "maza_status": "Map", "maza_links": "List[Any]",
     "maza_refresh": "Map", "maza_detach": "Bool",
 }
+BUILTIN_ARITY.update({name: (1, 2) for name in SHELLFISH_FUNCTION_NAMES})
+BUILTIN_RETURN.update({name: "Map" for name in SHELLFISH_FUNCTION_NAMES})
 
 
 @dataclass(frozen=True, slots=True)
@@ -695,6 +698,19 @@ class TypeChecker:
     def _check_builtin_arguments(self, node: Node, name: str, types: list[str]) -> None:
         if not types:
             return
+        if name in SHELLFISH_FUNCTION_NAMES:
+            if types[0] not in {"Text", ANY}:
+                self._report(
+                    node, "RPR-T0005",
+                    f"{name}() label must be Text, got {types[0]}",
+                )
+            if len(types) > 1:
+                metadata_type = types[1]
+                if metadata_type not in {"Map", NOTHING, ANY} and not metadata_type.startswith("Map["):
+                    self._report(
+                        node, "RPR-T0008",
+                        f"{name}() metadata must be a Map or nothing, got {metadata_type}",
+                    )
         sequence_builtins = {
             "size", "first", "rest", "sum", "sorted", "sort_by", "map", "keep",
             "filter", "fold", "reduce", "chunk", "take", "drop", "flatten",
