@@ -144,6 +144,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 - [Conformance corpus](conformance/README.md)
 - [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
 - [Studio guide](docs/REAPER_IDE.md)
+- [Visual UI Builder v1](docs/REAPER_UI_BUILDER_V1.md)
 - [Documentation index](docs/README.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
