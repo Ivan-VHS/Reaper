@@ -89,7 +89,8 @@ typedef enum {
     REAPER_RV32_BGEU,
     REAPER_RV32_FENCE,
     REAPER_RV32_ECALL,
-    REAPER_RV32_EBREAK
+    REAPER_RV32_EBREAK,
+    REAPER_RV32_FENCE_I
 } ReaperRv32Opcode;
 
 typedef struct {
