@@ -1,0 +1,15 @@
+/* IVHS Triad 22 — Qt Widgets palette adapter. */
+QWidget { background: #050505; color: #FFFFFF; }
+QLineEdit, QComboBox, QPlainTextEdit, QTextEdit, QListView, QTreeView {
+  background: #141414; color: #FFFFFF; border: 1px solid #4A4A4A;
+  selection-background-color: #2E2E2E; selection-color: #FFE600;
+}
+QPushButton { background: #1F1F1F; color: #FFFFFF; border: 1px solid #4A4A4A; padding: 8px 12px; }
+QPushButton:hover { border-color: #FFE600; color: #FFE600; }
+QPushButton:pressed { background: #2E2E2E; }
+QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus, QPushButton:focus {
+  border: 2px solid #F7FF00;
+}
+QProgressBar { background: #2E2E2E; color: #FFFFFF; border: 1px solid #4A4A4A; }
+QProgressBar::chunk { background: #FFE600; }
+QToolTip { background: #1F1F1F; color: #FFFFFF; border: 1px solid #4A4A4A; }
