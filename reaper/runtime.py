@@ -1086,6 +1086,11 @@ class Interpreter:
         register("err", ResultValue.err, 1, 1)
         register("some", OptionValue.some, 1, 1)
         register("none", OptionValue.none, 0, 0)
+        # Capitalized constructor spellings align values with the match-pattern syntax.
+        register("Ok", ResultValue.ok, 1, 1)
+        register("Err", ResultValue.err, 1, 1)
+        register("Some", OptionValue.some, 1, 1)
+        register("None", OptionValue.none, 0, 0)
         register("result_is_ok", lambda value: require_result(value).is_ok, 1, 1)
         register("result_is_err", lambda value: not require_result(value).is_ok, 1, 1)
         register("result_value", result_value, 1, 1)
