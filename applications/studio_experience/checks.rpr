@@ -9,6 +9,12 @@ assert(studio["product_count"]() == 6, "six product profiles must be registered"
 assert(studio["region_count"]() == 9, "all shell regions must be present")
 assert(studio["evolution_stage_count"]() == 8, "all governed evolution stages must be present")
 assert(studio["adaptive_feature_count"]() == 25, "all 25 adaptive interaction contracts must be present")
+assert(studio["dimension_constructor_count"]() == 20, "all twenty dimension constructors must be registered")
+assert(studio["dimension_constructor_contract_valid"](), "dimension constructor contracts must be valid")
+make dimension_report := studio["dimension_constructor_report"]()
+assert(dimension_report[2] == 20, "dimension constructor report count must match its registry")
+make responsive_probe := studio["breadth_frontend_designer"]("studio.breakpoint.probe", "Responsive breakpoint probe", 820)
+assert(responsive_probe[0] == "OK" and responsive_probe[1][4][1] == "narrow", "Studio domain must expose responsive constructor")
 assert(studio["adaptive_contract_valid"](), "adaptive experience contracts must be valid")
 
 make reaper_profile := studio["product_report"]("reaper")
