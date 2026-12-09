@@ -418,7 +418,7 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-x86-64-typed-ir-elf64 COMMAND reaper-native-x86-64-backend-tests)
 
  find_package(Python3 COMPONENTS Interpreter QUIET)
- if(UNIX AND NOT APPLE AND Python3_Interpreter_FOUND)
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Python3_Interpreter_FOUND)
   add_test(NAME native-x86-64-generated-code-execution
    COMMAND ${Python3_EXECUTABLE}
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_x86_64_backend.py"
