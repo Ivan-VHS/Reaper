@@ -16,7 +16,8 @@
     "types",
     "functions",
     "entry_points",
-    "capabilities"
+    "requested_capabilities",
+    "declared_effects"
   ],
   "properties": {
     "schema": {
@@ -71,14 +72,6 @@
         "minLength": 1
       }
     },
-    "capabilities": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
-      }
-    },
     "imports": {
       "type": "array",
       "items": {
@@ -99,6 +92,22 @@
     },
     "metadata": {
       "type": "object"
+    },
+    "declared_effects": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+      }
+    },
+    "requested_capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+      }
     }
   },
   "$defs": {
