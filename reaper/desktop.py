@@ -98,27 +98,25 @@ class ReaperStudio(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("Treeview", rowheight=42)
-        try:
-            installed = {family.casefold(): family for family in tkfont.families(self)}
-        except tk.TclError:
-            installed = {}
-        heading_font = next(
-            (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
-            "Segoe UI Semibold",
-        )
-        style.configure("PaneTitle.TLabel", font=(heading_font, 12))
-        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
+        # IDE chrome is compact and typographic; decorative script fonts compete
+        # with source code and diagnostic tables.
+        style.configure("Treeview", rowheight=30, font=("Segoe UI", 9))
+        style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"), padding=(8, 6))
+        style.configure("PaneTitle.TLabel", font=("Segoe UI", 10, "bold"))
+        style.configure("Toolbar.TButton", padding=(9, 6), focusthickness=2)
+        style.configure("Toolbar.TMenubutton", padding=(9, 6), focusthickness=2)
 
     def _build_brand_strip(self) -> None:
-        """Paint the shared white-blue-red identity without changing editor layout."""
-        strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
+        """Use a restrained Reaper blue identity rule; red is reserved for warnings."""
+        strip = tk.Frame(
+            self,
+            height=3,
+            background="#0039A6",
+            bd=0,
+            highlightthickness=0,
+        )
         strip.pack(fill="x")
         strip.pack_propagate(False)
-        for color in ("#0039A6", "#FFFFFF", "#D52B1E"):
-            tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
-                side="left", fill="both", expand=True
-            )
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)
@@ -405,26 +403,114 @@ class ReaperStudio(tk.Tk):
         ttk.Label(frame, text="Сервисы работают в Python reference runtime; нативная C17-паритетность не заявляется.").pack(anchor="w", pady=(8, 0))
 
     def _build_toolbar(self) -> None:
-        bar = ttk.Frame(self, padding=(10, 8))
-        bar.pack(fill="x")
+        """Keep frequent editing actions visible; move specialist tools into one menu."""
+        bar = ttk.Frame(self, padding=(12, 6))
+        bar.pack(fill="x", pady=(0, 3))
+
         for label, command in (
-            ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+            ("Новый", self.new_file),
+            ("Открыть", self.open_file),
+            ("Сохранить", self.save_file),
         ):
-            ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
-        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
-        ttk.Button(bar, text="Проверить", command=self.check_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="AST", command=self.inspect_ast, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="▶ Запустить", command=self.run_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Run", command=self.run_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Check", command=self.check_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Debug", command=lambda: self.run_node_source(inspect=True), style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Stop", command=self.stop_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Отладка", command=self.debug_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Точка останова", command=self.toggle_breakpoint, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Атмосфера", command=self.toggle_ui_theme, style="Toolbar.TButton").pack(side="left", padx=3)
+            ttk.Button(
+                bar, text=label, command=command, style="Toolbar.TButton"
+            ).pack(side="left", padx=(0, 4))
+
+        ttk.Separator(bar, orient="vertical").pack(
+            side="left", fill="y", padx=(5, 8)
+        )
+
+        ttk.Button(
+            bar, text="Проверить", command=self.check_source,
+            style="Toolbar.TButton",
+        ).pack(side="left", padx=(0, 4))
+        ttk.Button(
+            bar, text="▶ Запустить", command=self.run_source,
+            style="Primary.TButton",
+        ).pack(side="left", padx=(0, 4))
+        ttk.Button(
+            bar, text="Отладка", command=self.debug_source,
+            style="Toolbar.TButton",
+        ).pack(side="left", padx=(0, 4))
+
+        tools_menu = tk.Menu(bar, tearoff=False)
+        tools_menu.add_command(
+            label="Открыть папку проекта…", command=self.open_folder
+        )
+        tools_menu.add_command(
+            label="Kaskad Research Workbench…",
+            command=self.open_kaskad_workspace,
+        )
+        tools_menu.add_separator()
+        tools_menu.add_command(
+            label="Инспекция AST", command=self.inspect_ast
+        )
+        tools_menu.add_command(
+            label="Точка останова", command=self.toggle_breakpoint
+        )
+        tools_menu.add_command(
+            label="Продолжить отладку", command=self.continue_debug
+        )
+        tools_menu.add_command(
+            label="Шаг отладки", command=self.step_debug
+        )
+        tools_menu.add_command(
+            label="Остановить отладку", command=self.stop_debug
+        )
+        tools_menu.add_separator()
+        tools_menu.add_command(
+            label="Run JavaScript (NOO TAH)", command=self.run_node_source
+        )
+        tools_menu.add_command(
+            label="Check JavaScript", command=self.check_node_source
+        )
+        tools_menu.add_command(
+            label="Debug JavaScript", command=lambda: self.run_node_source(inspect=True)
+        )
+        tools_menu.add_command(
+            label="Run npm command…", command=self.run_noo_tah_npm
+        )
+        tools_menu.add_command(
+            label="Node.js Runtime Diagnostics", command=self.noo_tah_doctor
+        )
+        tools_menu.add_command(
+            label="Stop Node.js Process", command=self.stop_node_source
+        )
+        tools_menu.add_separator()
+        tools_menu.add_command(
+            label="Профили встроенной C…", command=self.embedded_show_targets
+        )
+        tools_menu.add_command(
+            label="Инспекция исходника C…", command=self.embedded_inspect_project
+        )
+        tools_menu.add_command(
+            label="План компиляции C…", command=self.embedded_build
+        )
+        tools_menu.add_separator()
+        tools_menu.add_command(
+            label="Менеджер плагинов…", command=self.show_plugins
+        )
+        tools_menu.add_command(
+            label="Переключить тему", command=self.toggle_ui_theme
+        )
+        tools_menu.add_command(
+            label="Настройки движения…", command=self.show_motion_settings
+        )
+
+        ttk.Menubutton(
+            bar,
+            text="Ещё ▾",
+            menu=tools_menu,
+            style="Toolbar.TMenubutton",
+        ).pack(side="left", padx=(4, 0))
+
         self.file_label = tk.StringVar(value="Untitled.rpr")
-        ttk.Label(bar, textvariable=self.file_label, style="Muted.TLabel").pack(side="right", padx=8)
+        ttk.Label(
+            bar,
+            textvariable=self.file_label,
+            style="Muted.TLabel",
+            anchor="e",
+        ).pack(side="right", padx=(8, 0))
 
     def _build_workspace(self) -> None:
         outer = ttk.Panedwindow(self, orient="horizontal")
@@ -450,15 +536,23 @@ class ReaperStudio(tk.Tk):
 
         editor_shell = ttk.Frame(editor_frame)
         editor_shell.pack(fill="both", expand=True)
-        self.line_numbers = tk.Canvas(editor_shell, width=48, highlightthickness=0, background="#f1f5f9")
+        self.line_numbers = tk.Canvas(
+            editor_shell, width=48, highlightthickness=0,
+            background=getattr(self, "_dak_palette", {}).get("elevated", "#17384B"),
+        )
         self.line_numbers.pack(side="left", fill="y")
         self.editor = ScrolledText(
             editor_shell, wrap="none", undo=True, maxundo=-1,
             font=self._editor_font, tabs=("4c",), padx=10, pady=10,
         )
         self.editor.pack(side="left", fill="both", expand=True)
-        self.editor.configure(takefocus=True, highlightthickness=2, highlightbackground="#3A3A3A",
-                              highlightcolor="#FFE45C", insertwidth=2)
+        self.editor.configure(
+            takefocus=True,
+            highlightthickness=1,
+            highlightbackground=getattr(self, "_dak_palette", {}).get("border", "#3A3A3A"),
+            highlightcolor=getattr(self, "_dak_palette", {}).get("focus", "#73B7FF"),
+            insertwidth=2,
+        )
         self.editor.tag_configure("keyword", foreground="#7c3aed")
         self.editor.tag_configure("string", foreground="#0f766e")
         self.editor.tag_configure("number", foreground="#b45309")
@@ -591,7 +685,7 @@ class ReaperStudio(tk.Tk):
         """Keep the code editor, syntax colors and line gutter in the active theme."""
         palette = getattr(self, "_dak_palette", {})
         theme_name = getattr(self, "_dak_theme", self._theme_name)
-        dark = theme_name in {"dark", "night"}
+        dark = theme_name in {"dark", "night", "mora"}
 
         editor_bg = palette.get("surface", "#0F2A45" if dark else "#FFFFFF")
         editor_fg = palette.get("fg", "#E8EDF2" if dark else "#122C45")
@@ -619,13 +713,27 @@ class ReaperStudio(tk.Tk):
             highlightthickness=1,
         )
 
-        syntax = (
-            {"keyword": "#C4B5FD", "string": "#5EEAD4",
-             "number": "#FCD34D", "comment": "#A7B4C7"}
-            if dark else
-            {"keyword": "#6D28D9", "string": "#0F766E",
-             "number": "#92400E", "comment": "#64748B"}
-        )
+        if theme_name == "mora":
+            syntax = {
+                "keyword": "#FFD700",
+                "string": "#70D39A",
+                "number": "#E8C66A",
+                "comment": "#A6A9AF",
+            }
+        elif dark:
+            syntax = {
+                "keyword": "#9ACBFF",
+                "string": "#8ED6B2",
+                "number": "#EACB83",
+                "comment": "#A1B6C1",
+            }
+        else:
+            syntax = {
+                "keyword": "#174EA6",
+                "string": "#167B63",
+                "number": "#825A12",
+                "comment": "#617387",
+            }
         for token, color in syntax.items():
             self.editor.tag_configure(token, foreground=color)
         self.editor.tag_configure(
