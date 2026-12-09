@@ -90,3 +90,7 @@ To wrap an existing JSON result in the common report metadata contract, run `pyt
 ## Independent approval
 
 All non-trivial changes follow the [PNO independent approval protocol](docs/INDEPENDENT_APPROVAL_PROTOCOL.md). Automated CI success is not independent approval. Reviews count only when they attest the exact current head SHA, declare conflicts and identify concrete evidence. Reaper changes affecting language semantics, parser/lowering, canonical IR/Span, VM/bytecode, native backend, ABI/DABI, borrow/regions or MMIO/DMA/IRQ contracts use the high-assurance path in the PNO policy.
+
+## Approval, budget and language policy
+
+Follow [APPROVAL_BUDGET_LANGUAGE_POLICY_V1](docs/APPROVAL_BUDGET_LANGUAGE_POLICY_V1.md). C/C++/C# selection is module- and target-driven; keep current public ABI and ownership contracts. Non-zero spending remains disallowed until financial thresholds are explicitly configured. A green CI run is not independent approval.
