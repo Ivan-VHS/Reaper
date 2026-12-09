@@ -5,26 +5,16 @@ Reaper is a flow-first language with a Python compatibility reference runtime an
 ## Source of truth
 
 - Language behavior: the Semantic Core, grammar profile and conformance corpus.
-- Native targets: `CMakeLists.txt`; native shortcuts: `Makefile`.
+- Native targets and test registration: `CMakeLists.txt`; native shortcuts: `Makefile`.
 - Python compatibility package metadata: `pyproject.toml`.
-- Versioned interfaces: schemas and public headers in `include/`.
+- Public interfaces: versioned schemas and headers under `include/`.
 - Architecture decisions: [docs/adr/](docs/adr/README.md); mathematical references: [math/](math/README.md).
 
-Use [engineering governance v1](docs/ENGINEERING_GOVERNANCE_V1.md) for the complete SSOT, file-hygiene, evidence and release policy. Update the owning source first and synchronize its README/CONTRIBUTING/CI consumers in the same PR.
-
-## Source of truth
-
-- Language behavior: Semantic Core, grammar profile and conformance corpus.
-- Native targets and test registration: CMakeLists.txt; shortcuts: Makefile.
-- Python compatibility package metadata: pyproject.toml.
-- Public interfaces: versioned schemas and headers under include/.
-- Architecture decisions: docs/adr/; mathematical references: math/.
-
-See [engineering governance](docs/ENGINEERING_GOVERNANCE_V1.md). Update the owning source first and synchronize README, docs and CI in the same PR.
+Use [engineering governance v1](docs/ENGINEERING_GOVERNANCE_V1.md) for the complete SSOT, file-hygiene, evidence and release policy. Update each owning source first, then synchronize README, contributor guidance, documentation and CI consumers in the same PR.
 
 ## Architecture decisions and mathematical traceability
 
-Use ADRs when changing semantic authority, compiler-stage ownership, Canonical IR, backend boundaries, public ABI or dependency direction. Use `@math-ref MATH-REAPER-<DOMAIN>-<NNN>` only for non-trivial algorithms/invariants, with assumptions, bounds, owning code and conformance fixtures. Tests are finite evidence, not universal proof.
+Add or update an ADR when changing semantic authority, compiler-stage ownership, canonical IR, backend boundaries, public ABI or dependency direction. Use `@math-ref MATH-REAPER-<DOMAIN>-<NNN>` only for non-trivial algorithms and invariants. Each reference must resolve to assumptions, preconditions/postconditions, resource bounds, owning code and conformance fixtures. Tests are finite evidence, not universal proofs.
 
 ## Before opening a pull request
 

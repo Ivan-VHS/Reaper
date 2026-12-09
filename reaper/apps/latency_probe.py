@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .common import ApplicationInputError, require_array, require_number
+from .application_input import ApplicationInputError, require_array, require_number
 
 
 def _nearest_rank(values: list[float], q: float) -> float:

@@ -191,12 +191,87 @@ with zipfile.ZipFile(wheel) as archive:
     required = [
         *(f"reaper/harvest_bundle/chunk-{i:03d}.b64" for i in range(1, 17)),
         "reaper/mathematical_research.v1.json",
+        "reaper/security/__init__.py",
+        "reaper/security/capabilities.py",
+        "reaper/security/beelzebul.py",
+        "reaper/security/beelzebul.v1.json",
+        "reaper/frameworks/__init__.py",
+        "reaper/frameworks/skeleton/manifest.rpr",
+        "reaper/frameworks/skeleton/layers.rpr",
+        "reaper/frameworks/skeleton/lifecycle.rpr",
+        "reaper/frameworks/skeleton/capabilities.rpr",
+        "reaper/frameworks/skeleton/extensions.rpr",
     ]
     missing = [name for name in required if name not in names]
     if missing:
-        raise SystemExit(f"wheel is missing bundled contract data: {missing}")
-print(f"Validated wheel contents: {wheel}")
+        raise SystemExit(f"wheel is missing packaged modules or contract data: {missing}")
+
+    entry_points_path = next(
+        (name for name in names if name.endswith(".dist-info/entry_points.txt")),
+        None,
+    )
+    if entry_points_path is None:
+        raise SystemExit("wheel is missing entry_points.txt")
+    entry_points = archive.read(entry_points_path).decode("utf-8")
+    required_entry_points = [
+        "reaper = reaper.cli:main",
+        "reaper-lsp = reaper.lsp:serve",
+        "reaper-dap = reaper.dap:serve",
+        "reaper-studio = reaper.desktop:main",
+        "kontexa = kontexa.server:main",
+    ]
+    missing_entry_points = [
+        entry for entry in required_entry_points if entry not in entry_points
+    ]
+    if missing_entry_points:
+        raise SystemExit(f"wheel is missing declared command entry points: {missing_entry_points}")
+print(f"Validated wheel modules, framework assets, security policy and entry points: {wheel}")
 PY
+
+  local install_dir="$WHEEL_DIR/isolated-install"
+  "$PYTHON" -m pip install --no-deps --no-compile --target "$install_dir" "${wheels[0]}"
+  (
+    cd "$install_dir"
+    PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" - <<'PY'
+from importlib.resources import files
+from pathlib import Path
+import importlib
+import reaper
+
+installed_package = Path(reaper.__file__).resolve()
+expected_package = (Path.cwd() / "reaper" / "__init__.py").resolve()
+assert installed_package == expected_package, (
+    f"expected wheel import from {expected_package}, got {installed_package}"
+)
+
+for package in (
+    "reaper",
+    "reaper.apps",
+    "reaper.kora",
+    "reaper.harvest_bundle",
+    "reaper.frameworks",
+    "reaper.security",
+    "reaper.security.capabilities",
+    "reaper.security.beelzebul",
+    "kontexa",
+):
+    importlib.import_module(package)
+
+from reaper.security import (
+    CapabilityAuthority,
+    CapabilityError,
+    CapabilityToken,
+    capability_scope,
+    require_capability,
+)
+
+assert all((CapabilityAuthority, CapabilityError, CapabilityToken, capability_scope, require_capability))
+assert files("reaper.frameworks").joinpath("skeleton", "manifest.rpr").is_file()
+assert files("reaper.security").joinpath("beelzebul.v1.json").is_file()
+print("Installed-package imports, public capability API and bundled resources passed")
+PY
+    PYTHONPATH="$install_dir${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" -m reaper --help >/dev/null
+  )
 }
 
 say "Reaper verification starts: $STARTED_AT"

@@ -26,7 +26,7 @@ from . import (
     telemetry_guard,
     text_shield,
 )
-from .common import ApplicationInputError, require_object
+from .application_input import ApplicationInputError, require_object
 
 _MANIFEST_PATH = Path(__file__).with_name("manifest.json")
 _MANIFEST = json.loads(_MANIFEST_PATH.read_text(encoding="utf-8"))

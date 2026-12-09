@@ -19,7 +19,7 @@ Do not duplicate dependency versions or commands in independent documentation fr
 
 - `make build` — configure and build the native C17 targets.
 - `make test` — build and run native CTest targets.
-- `make verify` — reference-runtime tests followed by native CTest.
+- `make verify-all` — the repository's combined verification pipeline, including configured reference-runtime, native, documentation, example and wheel checks.
 - `python -m unittest discover -s tests -v` — retained reference-runtime suite.
 - `python -m reaper --check examples/flow.rpr` — source validation for the documented reference slice.
 

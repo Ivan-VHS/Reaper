@@ -21,7 +21,7 @@ from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
 from typing import Any
 
-from .common import (
+from .application_input import (
     ApplicationInputError,
     require_array,
     require_integer,

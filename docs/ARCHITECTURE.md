@@ -2,8 +2,29 @@
 
 ## Native build decomposition
 
-The C17 build now separates eight focused static libraries (division, locale tags, capability suite, hardware descriptors, system features, evolution, lineage, architecture registry and snapshot audit). The remaining compiler stages are built as four OBJECT groups: frontend, IR, language services and command-palette architecture services. Focused native tests link to the owning static target or object group; CLI and FFI consumers retain the `reaper_core` aggregate. See [Native source decomposition v2](SOURCE_DECOMPOSITION_V1.md) for the exact ownership map and migration gates.
+The current CMake graph compiles five responsibility groups as OBJECT targets: frontend, IR, data/HARW, language services and architecture services. The `reaper_core` STATIC aggregate composes those groups and preserves the downstream link contract while native ownership is extracted incrementally.
 
+Eight extracted native leaf libraries are grouped in `_reaper_static_leaf_targets`: hardware descriptors, locale tags, capability suite, system features, evolution, lineage, architecture registry and snapshot audit. `reaper_division` is an additional independent leaf under `modules/division/`. Other independently owned targets cover token catalog, execution trace, VOLT//15, intrinsics, typed IR, strict types, system ABI and FFI. The optional `reaper_ffi_shared` target exposes the opt-in shared ABI bridge. These target families do not imply that every language feature has native parity.
+
+Focused native tests link to the owning static target or object group; CLI and FFI consumers retain the `reaper_core` aggregate. See [Native source decomposition v1](SOURCE_DECOMPOSITION_V1.md) for the exact ownership map and migration gates.
+
+## Component ownership and semantic authority
+
+| Concern | Owning implementation | Normative contract and boundary |
+|---|---|---|
+| Reaper DSL syntax and language meaning | `reaper/lexer.py`, `reaper/parser.py`, `language/` | [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md), grammar profile and [conformance corpus](../conformance/README.md) define behavior; implementation code does not override them. |
+| Python tree-walk reference runtime | `reaper/runtime.py` | Temporary executable compatibility implementation and differential oracle; not the language authority or a permanent runtime dependency. |
+| Host capability tokens | `reaper/security/capabilities.py`, re-exported from `reaper.security` | Process-local HMAC capability tokens, revocation and context-local scopes; distinct from the repository-scanning Beelzebul policy engine and from the separate refined object-capability API in `reaper.capabilities`. |
+| Stack instruction IR and bytecode VM | `reaper/ir.py`, `reaper/vm.py` | [Reaper IR v1](REAPER_IR_V1.md) and its versioned schema; this execution representation is distinct from the semantic graph representation. |
+| Semantic graph IR | `reaper/semantic_ir.py` | Versioned semantic graph for expressions and flow pipelines; it is deliberately separate from stack instructions consumed by the VM. |
+| Native Typed IR and C17 emission | `include/reaper/typed_ir.h`, `src/typed_ir.c`, `src/typed_ir_backend.c` | CMake target `reaper_typed_ir_backend`; bounded native subset with separate conformance and maturity gates. |
+| Native build and ABI surface | `CMakeLists.txt`, `include/reaper/`, `src/`, `modules/division/` | Five OBJECT groups, individually owned native libraries and the `reaper_core` compatibility aggregate; public headers and ABI remain compatibility-sensitive. |
+| Foreign-function boundary | `include/reaper/ffi.h`, `src/ffi.c`, `reaper/ffi.py` | Explicitly selected native ABI and capability-gated host loading; not unrestricted C/C++ parsing or automatic pointer ownership. |
+| Processor Fabric evidence import | `tools/import_processor_fabric.mjs`, versioned schemas | Pytyliki evidence is imported as bounded, validated evidence; Reaper retains semantic/type/effect ownership and does not infer native backend qualification. |
+| First-party application suite | `reaper/apps/manifest.json`, `reaper/apps/__init__.py`, `reaper/apps/application_input.py` | Manifest IDs and executable handler registry must match; application inputs are checked against bounded payload contracts. |
+| Python distribution | `pyproject.toml`, `scripts/verify-all.sh` | Package inclusion, package resources and console/GUI entry points are checked in the wheel gate. |
+
+This map records ownership and evidence boundaries, not a claim that all listed components have equivalent maturity or complete cross-backend behavior.
 
 | Layer | Responsibility |
 |---|---|
