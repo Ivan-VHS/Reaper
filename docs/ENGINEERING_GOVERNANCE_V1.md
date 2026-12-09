@@ -19,7 +19,7 @@ Do not duplicate dependency versions or commands in independent documentation fr
 
 - `make build` — configure and build the native C17 targets.
 - `make test` — build and run native CTest targets.
-- `make verify` — reference-runtime tests followed by native CTest.
+- `make verify-all` — run the staged repository-wide verification pipeline in `scripts/verify-all.sh`; the report is written to `build/verify-all/REPORT.md` by default.
 - `python -m unittest discover -s tests -v` — retained reference-runtime suite.
 - `python -m reaper --check examples/flow.rpr` — source validation for the documented reference slice.
 
@@ -41,6 +41,8 @@ A property test can falsify an invariant for a finite case; it does not establis
 - No generated binary, benchmark output, local secret, build tree or temporary file is committed as source.
 - Markdown, YAML, JSON, XML, shell, Python and C/C++ checks run incrementally for changed files. Existing CI owns compiler conformance, native builds and schema/fixture validation.
 - Code examples in documentation must use the canonical grammar and be executable through the documented command before being described as validated.
+- Update affected documentation in the same PR as changes to behavior, grammar, public contracts, schemas, flags, configuration or build commands. When no doc update is needed, record the reason.
+- Verify commands and links against the current source; passing prose/link checks does not prove factual accuracy or backend parity.
 
 ## Security, dependencies and releases
 
