@@ -163,7 +163,8 @@
             }
           }
         }
-      ]
+      ],
+      "entry_block": "bb.entry"
     }
   ],
   "entry_points": [
@@ -176,6 +177,6 @@
   "metadata": {
     "fixture_kind": "schema-and-source-map-example",
     "expected_result": 42,
-    "execution_evidence": "not-yet-implemented"
+    "execution_evidence": "reaper-reference-vm-subset; tests/test_vhs_ir_v2.py; native-parity-not-yet-implemented"
   }
 }
