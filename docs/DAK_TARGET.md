@@ -2,7 +2,7 @@
 
 **Status:** executable scalar specification and reference/AOT conformance fixtures  
 **Runtime:** Reaper reference interpreter and experimental C17 AOT subset  
-**Target OS:** Duck OS (repository: DAK)  
+**Target OS:** Duck (repository: DAK)  
 **Source:** `targets/dak/boot_contract_v1.rpr`
 
 ## Purpose
