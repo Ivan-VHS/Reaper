@@ -189,6 +189,14 @@ static int add_label(ReaperRv32SourceContext *context, const char *name,
 static int add_reference(ReaperRv32SourceContext *context, const char *name,
                          uint32_t symbol_id, size_t line, size_t column) {
     size_t index;
+    for (index = 0u; index < context->label_count; ++index) {
+        if (context->labels[index].symbol_id == symbol_id &&
+            !same_text(context->label_names[index], name)) {
+            set_diagnostic(context, REAPER_BACKEND_SYNTAX_ERROR, line, column,
+                           "RASM-E004", "symbol identifier hash collision");
+            return 0;
+        }
+    }
     for (index = 0u; index < context->reference_count; ++index) {
         if (context->references[index] == symbol_id) {
             if (!same_text(context->reference_names[index], name)) {
