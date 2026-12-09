@@ -1,0 +1,231 @@
+# Veg Ecological Core v1
+# Pure Reaper domain policy for cultivation inputs, resource use and produce provenance.
+# Numeric inputs are caller-supplied measurements in the named units.
+# This module performs no I/O, device access, network requests or certification.
+
+export make VEG_ECOLOGICAL_SCHEMA := "reaper.veg-ecological-core.v1"
+
+craft veg_measure_valid(value) {
+    yield kind(value) == "number" and is_finite(value) and value >= 0
+}
+
+craft veg_text_valid(value) {
+    yield kind(value) == "text" and size(value) > 0
+}
+
+craft veg_failure(code) {
+    yield {ok: false, error: code}
+}
+
+craft veg_measure(value, unit) {
+    yield {ok: true, value: value, unit: unit}
+}
+
+craft veg_ratio_bps(part, whole) {
+    yield to_int(((part / whole) * 10000) // 1)
+}
+
+craft veg_nutrient_record_valid(record) {
+    when kind(record) != "map" { yield false }
+    when not has_key(record, "n_kg") or not has_key(record, "p_kg") or not has_key(record, "k_kg") {
+        yield false
+    }
+    yield veg_measure_valid(record.n_kg) and veg_measure_valid(record.p_kg) and veg_measure_valid(record.k_kg)
+}
+
+export craft veg_yield_kg_ha(harvest_mass_kg, cultivated_area_ha) {
+    when not veg_measure_valid(harvest_mass_kg) { yield veg_failure("invalid_harvest_mass_kg") }
+    when not veg_measure_valid(cultivated_area_ha) or cultivated_area_ha == 0 { yield veg_failure("invalid_cultivated_area_ha") }
+    make value := harvest_mass_kg / cultivated_area_ha
+    when not is_finite(value) { yield veg_failure("yield_overflow") }
+    yield veg_measure(value, "kg/ha")
+}
+
+export craft veg_water_footprint_l_kg(blue_water_l, green_water_l, produce_kg) {
+    when not veg_measure_valid(blue_water_l) or not veg_measure_valid(green_water_l) { yield veg_failure("invalid_water_volume_l") }
+    when not veg_measure_valid(produce_kg) or produce_kg == 0 { yield veg_failure("invalid_produce_kg") }
+    make total_water_l := blue_water_l + green_water_l
+    when not is_finite(total_water_l) { yield veg_failure("water_total_overflow") }
+    make value := total_water_l / produce_kg
+    when not is_finite(value) { yield veg_failure("water_footprint_overflow") }
+    yield {
+        ok: true,
+        value: value,
+        unit: "L/kg",
+        blue_l_kg: blue_water_l / produce_kg,
+        green_l_kg: green_water_l / produce_kg
+    }
+}
+
+export craft veg_irrigation_efficiency_bps(beneficial_water_l, applied_water_l) {
+    when not veg_measure_valid(beneficial_water_l) or not veg_measure_valid(applied_water_l) { yield veg_failure("invalid_irrigation_volume_l") }
+    when applied_water_l == 0 { yield veg_failure("zero_applied_water") }
+    when beneficial_water_l > applied_water_l { yield veg_failure("beneficial_water_exceeds_applied") }
+    yield {ok: true, value_bps: veg_ratio_bps(beneficial_water_l, applied_water_l), unit: "basis_points"}
+}
+
+export craft veg_nutrient_balance_kg_ha(applied_npk, removed_npk, cultivated_area_ha) {
+    when not veg_nutrient_record_valid(applied_npk) or not veg_nutrient_record_valid(removed_npk) { yield veg_failure("invalid_npk_record") }
+    when not veg_measure_valid(cultivated_area_ha) or cultivated_area_ha == 0 { yield veg_failure("invalid_cultivated_area_ha") }
+    yield {
+        ok: true,
+        unit: "kg nutrient/ha",
+        n_kg_ha: (applied_npk.n_kg - removed_npk.n_kg) / cultivated_area_ha,
+        p_kg_ha: (applied_npk.p_kg - removed_npk.p_kg) / cultivated_area_ha,
+        k_kg_ha: (applied_npk.k_kg - removed_npk.k_kg) / cultivated_area_ha
+    }
+}
+
+export craft veg_fertilizer_intensity_kg_ha(fertilizer_mass_kg, cultivated_area_ha) {
+    when not veg_measure_valid(fertilizer_mass_kg) { yield veg_failure("invalid_fertilizer_mass_kg") }
+    when not veg_measure_valid(cultivated_area_ha) or cultivated_area_ha == 0 { yield veg_failure("invalid_cultivated_area_ha") }
+    make value := fertilizer_mass_kg / cultivated_area_ha
+    when not is_finite(value) { yield veg_failure("fertilizer_intensity_overflow") }
+    yield veg_measure(value, "kg product/ha")
+}
+
+export craft veg_soil_organic_matter_delta_pp(before_pct, after_pct) {
+    when not veg_measure_valid(before_pct) or not veg_measure_valid(after_pct) { yield veg_failure("invalid_soil_organic_matter_pct") }
+    when before_pct > 100 or after_pct > 100 { yield veg_failure("soil_organic_matter_out_of_range") }
+    yield veg_measure(after_pct - before_pct, "percentage_points")
+}
+
+export craft veg_crop_rotation_allowed(previous_families, proposed_family, restricted_families) {
+    when kind(previous_families) != "list" or kind(restricted_families) != "list" { yield veg_failure("invalid_rotation_policy_lists") }
+    when not veg_text_valid(proposed_family) { yield veg_failure("invalid_crop_family") }
+    yield {
+        ok: true,
+        allowed: not contains(previous_families, proposed_family) and not contains(restricted_families, proposed_family),
+        reason: "caller_defined_rotation_policy"
+    }
+}
+
+export craft veg_cover_crop_biomass_kg_ha(biomass_kg, sampled_area_ha) {
+    when not veg_measure_valid(biomass_kg) { yield veg_failure("invalid_biomass_kg") }
+    when not veg_measure_valid(sampled_area_ha) or sampled_area_ha == 0 { yield veg_failure("invalid_sampled_area_ha") }
+    make value := biomass_kg / sampled_area_ha
+    when not is_finite(value) { yield veg_failure("cover_crop_biomass_overflow") }
+    yield veg_measure(value, "kg/ha")
+}
+
+export craft veg_compost_recovery_bps(input_dry_matter_kg, compost_dry_matter_kg) {
+    when not veg_measure_valid(input_dry_matter_kg) or not veg_measure_valid(compost_dry_matter_kg) { yield veg_failure("invalid_dry_matter_mass_kg") }
+    when input_dry_matter_kg == 0 { yield veg_failure("zero_input_dry_matter") }
+    when compost_dry_matter_kg > input_dry_matter_kg { yield veg_failure("compost_output_exceeds_input") }
+    yield {ok: true, value_bps: veg_ratio_bps(compost_dry_matter_kg, input_dry_matter_kg), unit: "basis_points"}
+}
+
+export craft veg_residue_recovery_bps(total_residue_kg, recovered_residue_kg) {
+    when not veg_measure_valid(total_residue_kg) or not veg_measure_valid(recovered_residue_kg) { yield veg_failure("invalid_residue_mass_kg") }
+    when total_residue_kg == 0 { yield veg_failure("zero_total_residue") }
+    when recovered_residue_kg > total_residue_kg { yield veg_failure("recovered_residue_exceeds_total") }
+    yield {ok: true, value_bps: veg_ratio_bps(recovered_residue_kg, total_residue_kg), unit: "basis_points"}
+}
+
+export craft veg_harvest_loss_bps(harvested_kg, lost_or_rejected_kg) {
+    when not veg_measure_valid(harvested_kg) or not veg_measure_valid(lost_or_rejected_kg) { yield veg_failure("invalid_harvest_mass_kg") }
+    when harvested_kg == 0 { yield veg_failure("zero_harvested_mass") }
+    when lost_or_rejected_kg > harvested_kg { yield veg_failure("loss_exceeds_harvest") }
+    yield {ok: true, value_bps: veg_ratio_bps(lost_or_rejected_kg, harvested_kg), unit: "basis_points"}
+}
+
+export craft veg_packaging_intensity_g_kg(packaging_g, produce_kg) {
+    when not veg_measure_valid(packaging_g) { yield veg_failure("invalid_packaging_g") }
+    when not veg_measure_valid(produce_kg) or produce_kg == 0 { yield veg_failure("invalid_produce_kg") }
+    make value := packaging_g / produce_kg
+    when not is_finite(value) { yield veg_failure("packaging_intensity_overflow") }
+    yield veg_measure(value, "g/kg")
+}
+
+export craft veg_transport_emissions_kgco2e(tonne_km, factor_kgco2e_per_tonne_km) {
+    when not veg_measure_valid(tonne_km) or not veg_measure_valid(factor_kgco2e_per_tonne_km) { yield veg_failure("invalid_transport_activity_or_factor") }
+    make value := tonne_km * factor_kgco2e_per_tonne_km
+    when not is_finite(value) { yield veg_failure("transport_emissions_overflow") }
+    yield veg_measure(value, "kgCO2e")
+}
+
+export craft veg_energy_intensity_kwh_kg(energy_kwh, produce_kg) {
+    when not veg_measure_valid(energy_kwh) { yield veg_failure("invalid_energy_kwh") }
+    when not veg_measure_valid(produce_kg) or produce_kg == 0 { yield veg_failure("invalid_produce_kg") }
+    make value := energy_kwh / produce_kg
+    when not is_finite(value) { yield veg_failure("energy_intensity_overflow") }
+    yield veg_measure(value, "kWh/kg")
+}
+
+export craft veg_activity_emissions_kgco2e(activity_rows) {
+    when kind(activity_rows) != "list" { yield veg_failure("activity_rows_must_be_list") }
+    vary total_kgco2e := 0
+    each row in activity_rows {
+        when kind(row) != "map" { yield veg_failure("invalid_activity_row") }
+        when not has_key(row, "activity") or not has_key(row, "quantity") or not has_key(row, "factor_kgco2e_per_unit") {
+            yield veg_failure("activity_row_missing_field")
+        }
+        when not veg_text_valid(row.activity) or not veg_measure_valid(row.quantity) or not veg_measure_valid(row.factor_kgco2e_per_unit) {
+            yield veg_failure("invalid_activity_row_value")
+        }
+        make row_emissions := row.quantity * row.factor_kgco2e_per_unit
+        when not is_finite(row_emissions) { yield veg_failure("activity_emissions_overflow") }
+        change total_kgco2e := total_kgco2e + row_emissions
+        when not is_finite(total_kgco2e) { yield veg_failure("activity_emissions_total_overflow") }
+    }
+    yield veg_measure(total_kgco2e, "kgCO2e")
+}
+
+export craft veg_water_reuse_bps(reused_water_l, total_water_l) {
+    when not veg_measure_valid(reused_water_l) or not veg_measure_valid(total_water_l) { yield veg_failure("invalid_water_volume_l") }
+    when total_water_l == 0 { yield veg_failure("zero_total_water") }
+    when reused_water_l > total_water_l { yield veg_failure("reused_water_exceeds_total") }
+    yield {ok: true, value_bps: veg_ratio_bps(reused_water_l, total_water_l), unit: "basis_points"}
+}
+
+export craft veg_local_sourcing_bps(local_produce_kg, total_produce_kg) {
+    when not veg_measure_valid(local_produce_kg) or not veg_measure_valid(total_produce_kg) { yield veg_failure("invalid_produce_mass_kg") }
+    when total_produce_kg == 0 { yield veg_failure("zero_total_produce") }
+    when local_produce_kg > total_produce_kg { yield veg_failure("local_produce_exceeds_total") }
+    yield {ok: true, value_bps: veg_ratio_bps(local_produce_kg, total_produce_kg), unit: "basis_points"}
+}
+
+export craft veg_traceability_lot_valid(lot) {
+    when kind(lot) != "map" { yield false }
+    when not has_key(lot, "lot_id") or not has_key(lot, "crop") or not has_key(lot, "origin") or not has_key(lot, "harvest_date") {
+        yield false
+    }
+    yield veg_text_valid(lot.lot_id) and veg_text_valid(lot.crop) and veg_text_valid(lot.origin) and veg_text_valid(lot.harvest_date)
+}
+
+export craft veg_sustainability_score_bps(metrics) {
+    when kind(metrics) != "list" or size(metrics) == 0 { yield veg_failure("metrics_must_be_nonempty_list") }
+    vary weighted_sum := 0
+    vary total_weight := 0
+    each metric in metrics {
+        when kind(metric) != "map" { yield veg_failure("invalid_metric_record") }
+        when not has_key(metric, "score_bps") or not has_key(metric, "weight") { yield veg_failure("metric_record_missing_field") }
+        when not veg_measure_valid(metric.score_bps) or metric.score_bps > 10000 or metric.score_bps % 1 != 0 {
+            yield veg_failure("invalid_metric_score_bps")
+        }
+        when not veg_measure_valid(metric.weight) or metric.weight == 0 { yield veg_failure("invalid_metric_weight") }
+        make next_product := metric.score_bps * metric.weight
+        when not is_finite(next_product) { yield veg_failure("weighted_metric_overflow") }
+        change weighted_sum := weighted_sum + next_product
+        change total_weight := total_weight + metric.weight
+        when not is_finite(weighted_sum) or not is_finite(total_weight) { yield veg_failure("metric_aggregate_overflow") }
+    }
+    when total_weight == 0 { yield veg_failure("zero_total_metric_weight") }
+    make value := to_int(((weighted_sum / total_weight) + 0.5) // 1)
+    yield {ok: true, value_bps: value, unit: "basis_points", certification: false}
+}
+
+export craft veg_build_environmental_report(farm_id, period, metrics) {
+    when not veg_text_valid(farm_id) or not veg_text_valid(period) { yield veg_failure("invalid_farm_or_period") }
+    when kind(metrics) != "map" { yield veg_failure("metrics_must_be_map") }
+    yield {
+        schema: VEG_ECOLOGICAL_SCHEMA,
+        farm_id: farm_id,
+        period: period,
+        metrics: metrics,
+        status: "draft",
+        certified: false,
+        evidence_required: true,
+        evidence_status: "user_supplied_unverified"
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "veg-ecological-core-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["c", "reaper"],
+  "rationale": "Reaper owns ecological domain semantics; C17 supplies bounded fixed-point metrics for native embedders."
+}

@@ -36,3 +36,18 @@ Import bounded game-command and simulation-profile validators with:
     emit valid
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
+
+## Veg Ecological Core v1
+
+Import the pure Reaper domain functions for cultivation metrics and produce traceability:
+
+\`\`\`rpr
+import "../stdlib/veg_ecological_core.rpr" as veg
+make yield := veg["veg_yield_kg_ha"](1200, 2)
+make irrigation := veg["veg_irrigation_efficiency_bps"](75, 100)
+emit yield
+emit irrigation
+\`\`\`
+
+The module computes caller-supplied measurements and builds draft reports. It does not collect sensor data, choose external emissions factors, certify sustainability claims or perform farm-device operations. See docs/VEG_ECOLOGICAL_CORE_V1.md.
+
