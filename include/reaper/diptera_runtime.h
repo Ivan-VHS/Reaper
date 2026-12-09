@@ -71,8 +71,9 @@ ReaperDipteraStatus reaper_diptera_saccade_transition(
 /*
  * Normalize CRLF/CR to LF, remove ASCII C0/DEL controls except TAB/LF,
  * and remove trailing spaces/tabs from each line. UTF-8 bytes are preserved.
- * output_bytes excludes the terminating NUL. On capacity failure destination
- * is left untouched and output_bytes is set to zero.
+ * output_bytes excludes the terminating NUL. Source and destination ranges
+ * must not overlap. On capacity failure destination is left untouched and
+ * output_bytes is set to zero.
  */
 ReaperDipteraStatus reaper_diptera_tarsate(
     const char *source,

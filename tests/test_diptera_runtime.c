@@ -71,7 +71,7 @@ static void test_saccade_transition(void) {
 static void test_tarsator(void) {
     const char source[] = {
         'f', 'i', 'r', 's', 't', ' ', ' ', '\r', '\n',
-        's', 'e', 'c', 'o', 'n', 'd', 1, '\r'
+        's', 'e', 'c', 'o', 'n', 'd', 1, ' ', '\t', '\r'
     };
     const char expected[] = "first\nsecond\n";
     char output[32] = {0};

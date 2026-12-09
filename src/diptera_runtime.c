@@ -125,10 +125,15 @@ static ReaperDipteraStatus copy_clean_line(
     char *destination,
     size_t *written
 ) {
-    while (end > start &&
-           (source[end - 1U] == (unsigned char)' ' ||
-            source[end - 1U] == (unsigned char)'\t')) {
-        --end;
+    while (end > start) {
+        const unsigned char value = source[end - 1U];
+        if (value == (unsigned char)' ' ||
+            value == (unsigned char)'\t' ||
+            is_disallowed_control(value)) {
+            --end;
+            continue;
+        }
+        break;
     }
 
     for (size_t index = start; index < end; ++index) {
