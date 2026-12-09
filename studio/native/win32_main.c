@@ -39,6 +39,7 @@
 #define ID_EDIT_FORMAT 1103
 #define ID_RUN_CHECK 1201
 #define ID_RUN_START 1202
+#define ID_RUN_STOP 1203
 
 #define ID_BUTTON_OPEN 2001
 #define ID_BUTTON_SAVE 2002
@@ -46,6 +47,7 @@
 #define ID_BUTTON_RUN 2004
 #define ID_BUTTON_FORMAT 2005
 #define ID_BUTTON_FOLDER 2006
+#define ID_BUTTON_STOP 2007
 #define ID_PROJECT_TREE 2101
 #define ID_EDITOR 2102
 #define ID_OUTPUT 2103
@@ -82,12 +84,16 @@ typedef struct {
     HWND run_button;
     HWND format_button;
     HWND folder_button;
+    HWND stop_button;
+    HANDLE runtime_cancel_event;
+    HANDLE runtime_thread;
     wchar_t current_file[APP_MAX_PATH];
     wchar_t project_root[APP_MAX_PATH];
     uint64_t revision;
     int dirty;
     int loading;
     int running;
+    int close_when_finished;
 } StudioWindow;
 
 typedef struct {
@@ -95,6 +101,7 @@ typedef struct {
     wchar_t file_path[APP_MAX_PATH];
     uint64_t revision;
     int check_only;
+    HANDLE cancel_event;
 } EngineWork;
 
 typedef struct {
@@ -103,6 +110,7 @@ typedef struct {
     uint64_t revision;
     DWORD exit_code;
     int check_only;
+    int cancelled;
 } EngineResult;
 
 static StudioWindow g_studio;
