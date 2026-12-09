@@ -255,8 +255,10 @@ class TypeChecker:
             covers_true = False
             covers_false = False
             for case in children[1:]:
+                case_children = case.children or []
+                guarded = len(case_children) == 2
                 pattern = case.value
-                if isinstance(pattern, tuple) and pattern:
+                if not guarded and isinstance(pattern, tuple) and pattern:
                     if pattern[0] in {"wildcard", "bind"}:
                         covers_all = True
                     elif pattern[0] == "variant":
@@ -272,8 +274,7 @@ class TypeChecker:
                     name: Binding(type_name, False)
                     for name, type_name in bindings.items()
                 })
-                case_children = case.children or []
-                if len(case_children) == 2:
+                if guarded:
                     guard, body = case_children
                     guard_type = self._expression(guard)
                     if guard_type not in {"Bool", ANY}:
