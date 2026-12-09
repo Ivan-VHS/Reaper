@@ -38,6 +38,16 @@ from .capsule import CapsuleStore
 from .modules import ModuleError, ModuleLoader
 from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
+from .file_formats import (
+    file_backend as describe_file_backend,
+    file_format as describe_file_format,
+    file_is_artifact as describe_file_artifact,
+    file_is_generated as describe_file_generated,
+    file_is_secret as describe_file_secret,
+    file_is_text as describe_file_text,
+    file_kind as describe_file_kind,
+    file_format_registry as list_file_formats,
+)
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 
@@ -1317,6 +1327,20 @@ class Interpreter:
         register("path_exists", path_exists, 1, 1)
         register("path_is_file", path_is_file, 1, 1)
         register("path_is_dir", path_is_dir, 1, 1)
+
+        def file_path_metadata(path: Any) -> str:
+            if not isinstance(path, str):
+                raise TypeError("file format operations expect a text path")
+            return path
+
+        register("file_format", lambda path: describe_file_format(file_path_metadata(path)), 1, 1)
+        register("file_kind", lambda path: describe_file_kind(file_path_metadata(path)), 1, 1)
+        register("file_backend", lambda path: describe_file_backend(file_path_metadata(path)), 1, 1)
+        register("file_is_text", lambda path: describe_file_text(file_path_metadata(path)), 1, 1)
+        register("file_is_generated", lambda path: describe_file_generated(file_path_metadata(path)), 1, 1)
+        register("file_is_artifact", lambda path: describe_file_artifact(file_path_metadata(path)), 1, 1)
+        register("file_is_secret", lambda path: describe_file_secret(file_path_metadata(path)), 1, 1)
+        register("file_format_registry", list_file_formats, 0, 0)
         register("file_open", open_file, 1, 2)
         register("file_read", self.resources.read, 1, 1)
         register("file_write", self.resources.write, 2, 2)
