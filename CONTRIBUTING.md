@@ -65,7 +65,7 @@ Add or update an ADR when changing semantic authority, compiler-stage ownership,
 
 ## Psychoporter 666 review gate
 
-Use [Psychoporter 666](docs/PSYCHOPORTER_666.md) as Reaper's normative code-style and engineering doctrine.
+Use [Psychoporter 666](https://github.com/Ivan-VHS/DAK/blob/main/projects/reaper/docs/PSYCHOPORTER_666.md) as Reaper's normative code-style and engineering doctrine.
 
 For each change:
 
