@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.five-language-convergence.v1.schema.json",
+  "title": "Reaper five-language convergence registry v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "date",
+    "canonical_language",
+    "source_extension",
+    "capability_count",
+    "policy",
+    "status_vocabulary",
+    "profiles"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.five-language-convergence.v1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "canonical_language": {
+      "const": "Reaper"
+    },
+    "source_extension": {
+      "const": ".rpr"
+    },
+    "capability_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "grammar_v1_unchanged",
+        "semantic_core_v1_unchanged",
+        "pipeline_operator",
+        "foreign_runtime_embedding",
+        "automatic_toolchain_install",
+        "automatic_toolchain_execution",
+        "host_authority",
+        "promotion_rule"
+      ],
+      "properties": {
+        "mode": {
+          "const": "capability-adoption-not-language-embedding"
+        },
+        "grammar_v1_unchanged": {
+          "const": true
+        },
+        "semantic_core_v1_unchanged": {
+          "const": true
+        },
+        "pipeline_operator": {
+          "const": "::"
+        },
+        "foreign_runtime_embedding": {
+          "const": "not-default"
+        },
+        "automatic_toolchain_install": {
+          "const": false
+        },
+        "automatic_toolchain_execution": {
+          "const": false
+        },
+        "host_authority": {
+          "const": "explicit-versioned-capabilities"
+        },
+        "promotion_rule": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
+    },
+    "status_vocabulary": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "implemented",
+          "partial",
+          "specified",
+          "planned",
+          "missing",
+          "not_applicable"
+        ]
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "role",
+          "integration_boundary",
+          "existing_reaper_evidence",
+          "features"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "csharp",
+              "sql",
+              "javascript",
+              "rust",
+              "swift"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "integration_boundary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "existing_reaper_evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "features": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "status",
+                "acceptance"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^(csharp|sql|javascript|rust|swift)\\."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "status": {
+                  "enum": [
+                    "implemented",
+                    "partial",
+                    "specified",
+                    "planned",
+                    "missing",
+                    "not_applicable"
+                  ]
+                },
+                "acceptance": {
+                  "type": "string",
+                  "minLength": 8
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
