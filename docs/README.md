@@ -19,7 +19,8 @@ The root [README](../README.md) describes the language, current implementation m
 ## Language authority
 
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
-- [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
+- [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md)
+- [Five-language convergence v1](REAPER_FIVE_LANGUAGE_CONVERGENCE_V1_RU.md) — capability crosswalk for C#, SQL, JavaScript, Rust and Swift, with maturity registry and grammar/backend acceptance gates. — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
 - [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
 - [KA — Код українською v1](KA_UKRAINIAN_CODING_PROFILE_V1.md) — Ukrainian Reaper syntax profile, `.ka` extension, exact keyword aliases and Unicode identifiers.
 - [Features and maturity](FEATURES.md) — implemented, partial, experimental and planned language surfaces.

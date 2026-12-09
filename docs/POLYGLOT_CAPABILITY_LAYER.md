@@ -7,7 +7,7 @@
 
 ## Design decision
 
-Reaper remains one language with one canonical lexer, parser, AST, semantic model, runtime and versioned compiler IR. The Java, Kotlin, Swift, TypeScript, Go, C++, Rust, Zig, D, Nim, F#, Scala, Elixir, OCaml and Julia ecosystems are capability references—not fifteen syntaxes to concatenate and not a promise that their libraries or runtimes are embedded.
+Reaper remains one language with one canonical lexer, parser, AST, semantic model, runtime and versioned compiler IR. The C#, Java, Kotlin, Swift, TypeScript, JavaScript, SQL, Go, C++, Rust, Zig, D, Nim, F#, Scala, Elixir, OCaml and Julia ecosystems are capability references—not fifteen syntaxes to concatenate and not a promise that their libraries or runtimes are embedded.
 
 A capability is considered implemented only when its source contract, runtime/compiler path, tests and supported-target evidence exist together. A reserved token, catalogue record, editor colour or documentation example is not executable support.
 
@@ -66,3 +66,16 @@ python -m reaper --check --syntax-only path/to/program.rpr
 7. **Studio integration:** surface the same diagnostics, type information, IR and capability maturity through LSP and the desktop workbench.
 
 Each stage must preserve existing .rpr behavior and publish its own tests. Features that require OS privileges, physical hardware or external compilers remain explicit host adapters; Reaper source must never silently acquire those permissions.
+
+
+## Five-language convergence profile
+
+The dedicated [C# / SQL / JavaScript / Rust / Swift convergence specification](REAPER_FIVE_LANGUAGE_CONVERGENCE_V1_RU.md) and its machine-readable registry define the requested crosswalk. The registry contains 70 individually identified capabilities, each with a maturity status and an acceptance gate. This is a target capability map, not a claim that the compiler already implements all five ecosystems.
+
+- C# contributes managed application types, records, interfaces, delegates/events, LINQ-style queries, async tasks and metadata contracts.
+- SQL contributes typed relational queries, schema/data operations, joins, grouping, windows, transactions, constraints, migrations and provider-specific data types.
+- JavaScript contributes closures, dynamic boundary values, object/record composition, iterators/generators, async futures and hosted event-loop adapters.
+- Rust contributes ownership, borrowing, lifetimes, deterministic cleanup, traits, generics, `no_std`, unsafe contracts and zero-cost abstractions.
+- Swift contributes value semantics, protocols, optionals/results, properties, actors, structured concurrency and C-ABI host interop.
+
+The current status remains feature-specific: grammar v1 is frozen, static type analysis is partial, SQL/SQLite is specified but not a completed language runtime, Rust ownership checking is not implemented, and Swift support is limited to the separate C-ABI fixture. See the convergence registry for each exact status and gate.
