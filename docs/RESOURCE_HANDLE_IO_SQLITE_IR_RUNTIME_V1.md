@@ -292,6 +292,21 @@ Deliver: cleanup-scope transaction lowering, savepoint nesting, commit/rollback 
 
 Acceptance: WAV metadata and PCM16 blocks are imported into SQLite inside one transaction; simulated failure at each import stage leaves no partial committed rows; mapping is unmapped on every exit; full-bundle and checksum/error fixtures are repeatable.
 
+## 8.1 Implemented Alpha registry increment
+
+The native C17 resource registry is now an executable, bounded runtime primitive:
+
+- Registry creation allocates a fixed-capacity slot table and borrow-lease table once. Registration, validation, borrow and release use those preallocated tables.
+- Public handle tokens contain a 1-based opaque slot ID, never a payload address. A process-wide 64-bit generation distinguishes reused slots and separate registries; generation exhaustion fails closed.
+- Every access validates registry membership, generation, nominal resource tag and required rights. Cached handle flags are advisory only.
+- Shared borrows may coexist. An exclusive borrow conflicts with every other borrow. Every lease has a unique single-use ID, so copied or repeated lease-end calls are rejected.
+- Release is exactly-once, rejects live borrows, marks the slot closing before invoking the host destructor outside the registry lock, and only then makes the slot reusable.
+- Registry operations are synchronized. Registry destruction requires external synchronization against concurrent API calls and succeeds only when no resources or leases remain.
+
+The public API is declared in \`include/reaper/resource_runtime.h\`, implemented in \`src/resource_runtime.c\`, linked into \`reaper_core\` through CMake, and covered by \`native-resource-runtime-registry-v1\` CTest. The native test covers type/rights rejection, stale generations after slot reuse, registry isolation, shared/exclusive conflicts, copied lease rejection, release while borrowed, bounded capacity and exactly-once destruction.
+
+**Still not implemented by this increment:** rooted \`Path\` resolution, POSIX/Win32 file adapters, synchronous block I/O, resource-aware HIR/MIR/IR v2 lowering, compiler-emitted runtime calls, compile-time linear ownership, \`using/defer\` cleanup insertion, SQLite, mmap and async I/O. The registry is a runtime foundation, not evidence that those source-language operations compile or execute.
+
 ## 9. Explicit non-goals of this architecture increment
 
-This contract does not claim that the parser, HIR/MIR lowerer, resource registry, filesystem adapter, SQLite amalgamation, SQL typechecker, async executor, mmap adapter or transaction cleanup backend has already been implemented. It establishes their versioned acceptance boundary. Application-specific config parsers, loggers and WAV importers are intentionally deferred until the Alpha/Beta/Gamma runtime gates pass.
+This contract does not claim that the parser, HIR/MIR lowerer, filesystem adapter, SQLite amalgamation, SQL typechecker, async executor, mmap adapter or transaction cleanup backend has already been implemented. It establishes their versioned acceptance boundary. Application-specific config parsers, loggers and WAV importers are intentionally deferred until the Alpha/Beta/Gamma runtime gates pass.
