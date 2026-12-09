@@ -7,6 +7,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 
 static int parse_expression(const char *source, ReaperAst *ast) {
@@ -154,6 +155,28 @@ static void test_invalid_ast_source_span_is_rejected(void) {
     assert(error.status == REAPER_TYPECHECK_INVALID_AST);
 }
 
+static void test_signed_i64_minimum_literal(void) {
+    const char *source = "-9223372036854775808";
+    ReaperAst ast;
+    ReaperTypedExpression typed;
+    ReaperTypecheckError error;
+
+    assert(parse_expression(source, &ast));
+    assert(reaper_typecheck_expression(&ast, &typed, &error));
+    assert(typed.items[typed.root].kind == REAPER_TYPED_I64_CONSTANT);
+    assert(typed.items[typed.root].i64_value == INT64_MIN);
+    assert(typed.items[typed.root].byte_start == 0u);
+    assert(typed.items[typed.root].byte_end == strlen(source));
+    reaper_typed_expression_free(&typed);
+    reaper_ast_free(&ast);
+
+    source = "9223372036854775808";
+    assert(parse_expression(source, &ast));
+    assert(!reaper_typecheck_expression(&ast, &typed, &error));
+    assert(error.status == REAPER_TYPECHECK_INVALID_LITERAL);
+    reaper_ast_free(&ast);
+}
+
 int main(void) {
     test_checked_integer_expression_types_and_spans();
     test_utf8_byte_spans_survive_typed_expression();
@@ -161,6 +184,7 @@ int main(void) {
     test_unary_typed_operations();
     test_implicit_conversions_and_unknown_symbols_are_rejected();
     test_invalid_ast_source_span_is_rejected();
-    puts("native typed expression tests: 6 groups passed");
+    test_signed_i64_minimum_literal();
+    puts("native typed expression tests: 7 groups passed");
     return 0;
 }
