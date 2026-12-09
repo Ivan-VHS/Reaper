@@ -96,6 +96,7 @@ python -m reaper plague/examples/policy_smoke.rpr
 python -m reaper plague/examples/evolution_smoke.rpr
 python -m reaper --check plague/examples/prism_smoke.rpr
 python -m reaper plague/examples/prism_smoke.rpr
+python -m reaper --engine vm plague/examples/prism_smoke.rpr
 python -m unittest discover -s tests -p "test_plague_evolution.py" -v
 python -m unittest discover -s tests -p "test_plague_prism.py" -v
 python -m unittest discover -s tests -p "test_plague_framework.py" -v
