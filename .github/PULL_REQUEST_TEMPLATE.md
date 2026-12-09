@@ -8,21 +8,27 @@ Describe the user problem and the behavior changed.
 - [ ] Public interfaces and output formats remain compatible, or the breaking change is documented.
 - [ ] Unsupported platform behavior is explicit.
 
+## Documentation impact
+
+- [ ] Updated the owning reference, examples, schemas and operational instructions affected by this change.
+- [ ] Updated README locale(s) when onboarding, product scope or shared user-facing facts changed; unrelated locales were left untouched.
+- [ ] Added or updated the docs index/topic hub when a document was added, renamed or retired.
+- [ ] Verified documented commands, paths, flags, defaults and examples against the current source and tests.
+- [ ] No documentation change is needed; the reason is recorded below.
+
+**Affected documentation / source of truth:**
+
+**Reason when no documentation changed:**
+
 ## Verification
 
 - [ ] Relevant unit or regression tests were added or updated.
 - [ ] CMake build and CTest pass, where applicable.
-- [ ] README link and four-language parity checks pass.
+- [ ] `python tools/validate_markdown_inventory.py` passes.
+- [ ] `python .github/scripts/check_readme_links.py` passes.
+- [ ] `python .github/scripts/check_readme_parity.py` passes when README content changed.
 - [ ] CI-relevant architecture and contract checks pass.
-
-## Documentation
-
-- [ ] README.md
-- [ ] README.uk.md
-- [ ] README.ru.md
-- [ ] README.zh-CN.md
-- [ ] docs/, schemas/, or project-contract.json updated where required.
 
 ## Evidence and limitations
 
-List commands run, results, and any remaining limitations. Do not present host-specific benchmark results as universal claims.
+List the exact commands run, results and any remaining limitations. Identify the tested revision/platform where relevant. Do not present host-specific benchmark results as universal claims or describe an unrun check as passing.
