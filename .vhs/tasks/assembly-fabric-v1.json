@@ -1,0 +1,12 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "assembly-fabric-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c"
+  ],
+  "rationale": "C17 implements Reaper's bounded RV32I source frontend and typed assembler backend; Pytyliki retains ownership of target-specific native mechanisms."
+}
