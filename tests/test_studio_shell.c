@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 static void test_editor_commands_are_scoped(void) {
     assert(reaper_studio_command_decide(REAPER_STUDIO_PAGE_EDITOR,
