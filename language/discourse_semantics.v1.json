@@ -7,35 +7,69 @@
   "value": {
     "tag": "DISCOURSE_V1",
     "slots": [
-      "tag", "version", "message_id", "core", "current_body",
-      "facets", "route", "amendments", "preamble", "jurisdiction",
-      "landing", "hum"
+      "tag",
+      "version",
+      "message_id",
+      "core",
+      "current_body",
+      "facets",
+      "route",
+      "amendments",
+      "preamble",
+      "jurisdiction",
+      "landing",
+      "hum"
     ],
     "slot_count": 12,
     "result_tag": "DISCOURSE_RESULT_V1",
-    "result_slots": ["tag", "ok", "value", "diagnostic_code", "message"],
+    "result_slots": [
+      "tag",
+      "ok",
+      "value",
+      "diagnostic_code",
+      "message"
+    ],
     "immutable_transformations": true
   },
   "operators": [
     {
       "id": "facetator",
       "protocol_name": "Фасетатор",
-      "record": ["facet_id", "angle", "observation"],
+      "record": [
+        "facet_id",
+        "angle",
+        "observation"
+      ],
       "max_items": 64,
       "unique_by": "facet_id"
     },
     {
       "id": "vetograph",
       "protocol_name": "Ветограф",
-      "modes": ["preliminary", "suspensive", "deflect"],
-      "states": ["allowed", "vetoed", "deferred", "deflected"],
+      "modes": [
+        "preliminary",
+        "suspensive",
+        "deflect"
+      ],
+      "states": [
+        "allowed",
+        "vetoed",
+        "deferred",
+        "deflected"
+      ],
       "requires_explicit_reason": true,
-      "deflection_requires_alternate_route": true
+      "deflection_requires_alternate_route": true,
+      "requires_non_empty_reason": true
     },
     {
       "id": "amendment_walk",
       "protocol_name": "Поправкоход",
-      "record": ["AMEND_V1", "expected_current", "replacement", "reason"],
+      "record": [
+        "AMEND_V1",
+        "expected_current",
+        "replacement",
+        "reason"
+      ],
       "max_history": 32,
       "preserves_original_core": true,
       "rejects_stale_expected_value": true
@@ -52,7 +86,8 @@
       "protocol_name": "Юрисдикционер",
       "max_topics": 64,
       "max_domain_characters": 128,
-      "explicit_scope_is_closed": true
+      "explicit_scope_is_closed": true,
+      "empty_topic_list_allowed_only_for_domain": "general"
     },
     {
       "id": "sublanding",
@@ -65,9 +100,19 @@
     {
       "id": "hum_regulator",
       "protocol_name": "Гул-регулятор",
-      "modes": ["off", "steady", "modulated"],
-      "density_range": [0, 100],
-      "cadence_range": [0, 100],
+      "modes": [
+        "off",
+        "steady",
+        "modulated"
+      ],
+      "density_range": [
+        0,
+        100
+      ],
+      "cadence_range": [
+        0,
+        100
+      ],
       "active_values_must_be_nonzero": true,
       "audio_generation": false
     }
