@@ -9,28 +9,28 @@ import math
 from typing import Any, Callable
 
 
-# function name, normalized rank, display descriptor, fixed subject
-SHELLFISH_FUNCTION_SPECS: tuple[tuple[str, str, str, str], ...] = (
-    ("novel_kinds_prawn", "kind", "Novel Kinds", "Prawn"),
-    ("fresh_categories_crevette", "category", "Fresh Categories", "Crevette"),
-    ("recent_classes_gambas", "class", "Recent Classes", "Gambas"),
-    ("modern_varieties_scampi", "variety", "Modern Varieties", "Scampi"),
-    ("latest_sorts_crangon", "sort", "Latest Sorts", "Crangon"),
-    ("unused_forms_caridean", "form", "Unused Forms", "Caridean"),
-    ("original_groups_decapod", "group", "Original Groups", "Decapod"),
-    ("innovative_styles_crustacean", "style", "Innovative Styles", "Crustacean"),
-    ("unprecedented_models_shellfish", "model", "Unprecedented Models", "Shellfish"),
-    ("contemporary_genres_seafood", "genre", "Contemporary Genres", "Seafood"),
-    ("current_species_prawnlet", "species", "Current Species", "Prawnlet"),
-    ("unreleased_classifications_krill", "classification", "Unreleased Classifications", "Krill"),
-    ("unfamiliar_variants_mantis_shrimp", "variant", "Unfamiliar Variants", "Mantis Shrimp"),
-    ("unseen_patterns_rock_shrimp", "pattern", "Unseen Patterns", "Rock Shrimp"),
-    ("brand_new_formats_tiger_prawn", "format", "Brand-New Formats", "Tiger Prawn"),
-    ("cutting_edge_designs_king_prawn", "design", "Cutting-Edge Designs", "King Prawn"),
-    ("revolutionary_structures_grass_shrimp", "structure", "Revolutionary Structures", "Grass Shrimp"),
-    ("updated_families_sand_shrimp", "family", "Updated Families", "Sand Shrimp"),
-    ("newly_created_configurations_freshwater_prawn", "configuration", "Newly-Created Configurations", "Freshwater Prawn"),
-    ("next_generation_taxonomies_marine_crustacean", "taxonomy", "Next-Generation Taxonomies", "Marine Crustacean"),
+# One-word public function name, normalized taxonomy rank, and one-word subject.
+SHELLFISH_FUNCTION_SPECS: tuple[tuple[str, str, str], ...] = (
+    ("prawn", "kind", "Prawn"),
+    ("crevette", "category", "Crevette"),
+    ("gambas", "class", "Gambas"),
+    ("scampi", "variety", "Scampi"),
+    ("crangon", "sort", "Crangon"),
+    ("caridean", "form", "Caridean"),
+    ("decapod", "group", "Decapod"),
+    ("crustacean", "style", "Crustacean"),
+    ("shellfish", "model", "Shellfish"),
+    ("seafood", "genre", "Seafood"),
+    ("prawnlet", "species", "Prawnlet"),
+    ("krill", "classification", "Krill"),
+    ("mantis", "variant", "Mantis"),
+    ("rock", "pattern", "Rock"),
+    ("tiger", "format", "Tiger"),
+    ("king", "design", "King"),
+    ("grass", "structure", "Grass"),
+    ("sand", "family", "Sand"),
+    ("freshwater", "configuration", "Freshwater"),
+    ("marine", "taxonomy", "Marine"),
 )
 
 SHELLFISH_FUNCTION_NAMES = frozenset(
@@ -89,14 +89,13 @@ def install_shellfish_taxonomy_builtins(
     interpreter: Any,
     register: Callable[..., None],
 ) -> None:
-    """Install the twenty deterministic taxonomy constructors."""
+    """Install the twenty one-word taxonomy constructors."""
     item_limit = interpreter.max_collection_items
     text_limit = interpreter.max_text_length
 
     def constructor(
         function_name: str,
         rank: str,
-        descriptor: str,
         subject: str,
     ) -> Callable[..., dict[str, Any]]:
         def create(label: Any, metadata: Any = None) -> dict[str, Any]:
@@ -121,7 +120,6 @@ def install_shellfish_taxonomy_builtins(
                 "type": "taxonomy_node",
                 "function": function_name,
                 "rank": rank,
-                "descriptor": descriptor,
                 "subject": subject,
                 "label": label,
                 "metadata": copied_metadata,
@@ -129,10 +127,10 @@ def install_shellfish_taxonomy_builtins(
 
         return create
 
-    for function_name, rank, descriptor, subject in SHELLFISH_FUNCTION_SPECS:
+    for function_name, rank, subject in SHELLFISH_FUNCTION_SPECS:
         register(
             function_name,
-            constructor(function_name, rank, descriptor, subject),
+            constructor(function_name, rank, subject),
             1,
             2,
         )
