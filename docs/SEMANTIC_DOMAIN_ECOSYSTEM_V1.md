@@ -35,7 +35,7 @@ The lists do not identify, classify or assert wealth, status, character, locatio
 
 ## 3. ChronoScroll message history
 
-The ChronoScroll policy is owned by DAK in `duckos/storage/chrono_scroll.rpr`. It is separate from `duckos/storage/history.rpr`, which models branchable revision history.
+The ChronoScroll policy is owned by DAK in `dak/storage/chrono_scroll.rpr`. It is separate from `dak/storage/history.rpr`, which models branchable revision history.
 
 A message record is `[message_id, created_at_ms, body_text]`. The stable keyset cursor is `[created_at_ms, message_id]`. Storage queries use descending tuple order; a bounded fetched page is reversed before it enters the strictly ascending UI buffer. The message ID tie-break makes equal timestamps deterministic.
 

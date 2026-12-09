@@ -20,8 +20,8 @@ REPOSITORIES = {
     "oplague": "Ivan-VHS/OPlague",
     "ventusample": "Ivan-VHS/VentuSample",
 }
-# DuckOS is an integration host, not a fifth OCTA-8 specialist peer.
-INTEGRATION_REPOSITORIES = {**REPOSITORIES, "duckos": "Ivan-VHS/DuckOS"}
+# DAK is an integration host, not a fifth OCTA-8 specialist peer.
+INTEGRATION_REPOSITORIES = {**REPOSITORIES, "dak": "Ivan-VHS/DAK"}
 STATUSES = {"implemented", "partial"}
 INTEGRATION_MODES = {"native-ffi", "json-file", "shared-contract", "subprocess"}
 INTEGRATION_STATUSES = STATUSES | {"optional", "planned", "not_applicable"}

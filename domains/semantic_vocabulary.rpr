@@ -1,0 +1,343 @@
+# Reaper-native semantic vocabulary engine.
+# Each profile has one canonical concept and twenty ordered editorial alternatives.
+# Labels are metadata: this module does not perform NLP, fuzzy matching or inference.
+
+export craft quality_terms() {
+    yield [
+        "Finest",
+        "Finest-in-Class",
+        "Superior",
+        "Supreme",
+        "Ultimate",
+        "Optimal",
+        "Premier",
+        "Preeminent",
+        "Outstanding",
+        "Excellent",
+        "Exceptional",
+        "Unrivaled",
+        "Unsurpassed",
+        "Peerless",
+        "Unmatched",
+        "Exemplary",
+        "Top-Tier",
+        "First-Rate",
+        "World-Class",
+        "Foremost"
+    ]
+}
+
+export craft billionaire_terms() {
+    yield [
+        "Tycoon",
+        "Magnate",
+        "Mogul",
+        "Plutocrat",
+        "Business Titan",
+        "Wealth Baron",
+        "Financial Magnate",
+        "Industrialist",
+        "Capitalist",
+        "Business Mogul",
+        "Corporate Titan",
+        "Media Mogul",
+        "Property Tycoon",
+        "Investment Magnate",
+        "Business Baron",
+        "Wealthy Financier",
+        "Empire Builder",
+        "Ultra-Wealthy Individual",
+        "High-Net-Worth Mogul",
+        "Multi-Billionaire"
+    ]
+}
+
+export craft anthem_terms() {
+    yield [
+        "Hymn",
+        "Chant",
+        "Ode",
+        "Paean",
+        "Ballad",
+        "Jingle",
+        "Song",
+        "Hymnal",
+        "March",
+        "Melody",
+        "Serenade",
+        "Eulogy",
+        "Panegyric",
+        "Psalms",
+        "Battle Cry",
+        "Victory Song",
+        "Theme Song",
+        "Signature Song",
+        "Triumphal Hymn",
+        "Inspirational Song"
+    ]
+}
+
+export craft material_terms() {
+    yield [
+        "Substance",
+        "Matter",
+        "Content",
+        "Fabric",
+        "Textile",
+        "Cloth",
+        "Raw Material",
+        "Resources",
+        "Supplies",
+        "Components",
+        "Elements",
+        "Ingredients",
+        "Constituents",
+        "Commodities",
+        "Goods",
+        "Stock",
+        "Medium",
+        "Composition",
+        "Feedstock",
+        "Substrate"
+    ]
+}
+
+export craft code_terms() {
+    yield [
+        "Source Code",
+        "Program Code",
+        "Computer Code",
+        "Programming Code",
+        "Software Code",
+        "Codebase",
+        "Script",
+        "Program",
+        "Instructions",
+        "Commands",
+        "Syntax",
+        "Algorithm",
+        "Machine Code",
+        "Binary Code",
+        "Assembly Code",
+        "Executable Code",
+        "Source Text",
+        "Coding Language",
+        "Instruction Set",
+        "Programming Script"
+    ]
+}
+
+export craft span_terms() {
+    yield [
+        "Range",
+        "Extent",
+        "Stretch",
+        "Duration",
+        "Interval",
+        "Scope",
+        "Reach",
+        "Breadth",
+        "Width",
+        "Distance",
+        "Expanse",
+        "Length",
+        "Coverage",
+        "Spread",
+        "Scale",
+        "Amplitude",
+        "Sweep",
+        "Expansion",
+        "Traverse",
+        "Extension"
+    ]
+}
+
+export craft ui_terms() {
+    yield [
+        "User Interface",
+        "Graphical Interface",
+        "Visual Interface",
+        "Human-Computer Interface",
+        "Interaction Layer",
+        "Control Panel",
+        "Dashboard",
+        "Frontend",
+        "Presentation Layer",
+        "Visual Framework",
+        "Interaction System",
+        "Display Interface",
+        "Operating Interface",
+        "Navigation System",
+        "Command Interface",
+        "Interface Layer",
+        "User Experience Layer",
+        "Visual Environment",
+        "Interaction Framework",
+        "Application Interface"
+    ]
+}
+
+export craft builder_terms() {
+    yield [
+        "Constructor",
+        "Creator",
+        "Developer",
+        "Maker",
+        "Architect",
+        "Assembler",
+        "Generator",
+        "Designer",
+        "Fabricator",
+        "Producer",
+        "Manufacturer",
+        "Engineer",
+        "Craftsman",
+        "Implementer",
+        "Formulator",
+        "Configurator",
+        "Composer",
+        "Solution Architect",
+        "Integrator",
+        "System Architect"
+    ]
+}
+
+export craft vocabulary_catalog() {
+    yield [
+        ["best", "Best", "quality_and_distinction", "quality_descriptor", quality_terms()],
+        ["billionaire", "Billionaire", "business_wealth_and_scale", "business_role_variant", billionaire_terms()],
+        ["anthem", "Anthem", "music_and_collective_expression", "creative_form_variant", anthem_terms()],
+        ["material", "Material", "materials_and_supplies", "material_concept_variant", material_terms()],
+        ["code", "Code", "software_and_computation", "technical_concept_variant", code_terms()],
+        ["span", "SPAN", "extent_and_measurement", "scope_or_measure_variant", span_terms()],
+        ["ui", "UI", "interface_and_interaction_design", "interface_concept_variant", ui_terms()],
+        ["builder", "Builder", "creation_and_implementation", "creator_role_variant", builder_terms()]
+    ]
+}
+
+export craft vocabulary_group(group_id) {
+    each group in vocabulary_catalog() {
+        when group[0] == group_id {
+            yield group
+        }
+    }
+    yield nothing
+}
+
+export craft vocabulary_terms(group_id) {
+    make group := vocabulary_group(group_id)
+    when group == nothing {
+        yield []
+    }
+    yield group[4]
+}
+
+export craft vocabulary_term(group_id, ordinal) {
+    make entries := vocabulary_terms(group_id)
+    when kind(ordinal) != "number" {
+        yield nothing
+    }
+    when ordinal % 1 != 0 {
+        yield nothing
+    }
+    when ordinal < 1 or ordinal > size(entries) {
+        yield nothing
+    }
+    yield entries[ordinal - 1]
+}
+
+export craft vocabulary_has_exact(group_id, label) {
+    when kind(label) != "text" {
+        yield false
+    }
+    yield contains(vocabulary_terms(group_id), label)
+}
+
+export craft vocabulary_find_exact(label) {
+    when kind(label) != "text" {
+        yield []
+    }
+
+    vary matches := []
+    each group in vocabulary_catalog() {
+        vary ordinal := 1
+        each phrase in group[4] {
+            when phrase == label {
+                change matches := push(matches, [group[0], ordinal, phrase])
+            }
+            change ordinal := ordinal + 1
+        }
+    }
+    yield matches
+}
+
+export craft vocabulary_column_valid(terms) {
+    when kind(terms) != "list" {
+        yield false
+    }
+    when size(terms) != 20 {
+        yield false
+    }
+
+    vary seen := []
+    each term in terms {
+        when kind(term) != "text" or term == "" {
+            yield false
+        }
+        when contains(seen, term) {
+            yield false
+        }
+        change seen := push(seen, term)
+    }
+    yield true
+}
+
+export craft vocabulary_catalog_valid() {
+    make groups := vocabulary_catalog()
+    when size(groups) != 8 {
+        yield false
+    }
+
+    vary seen_ids := []
+    each group in groups {
+        when kind(group) != "list" {
+            yield false
+        }
+        when size(group) != 5 {
+            yield false
+        }
+        when kind(group[0]) != "text" or group[0] == "" {
+            yield false
+        }
+        when kind(group[1]) != "text" or group[1] == "" {
+            yield false
+        }
+        when kind(group[2]) != "text" or group[2] == "" {
+            yield false
+        }
+        when kind(group[3]) != "text" or group[3] == "" {
+            yield false
+        }
+        when contains(seen_ids, group[0]) {
+            yield false
+        }
+        when not vocabulary_column_valid(group[4]) {
+            yield false
+        }
+        change seen_ids := push(seen_ids, group[0])
+    }
+    yield true
+}
+
+craft vocabulary_count_group(total, group) {
+    yield total + size(group[4])
+}
+
+export craft vocabulary_catalog_report() {
+    make groups := vocabulary_catalog()
+    when not vocabulary_catalog_valid() {
+        yield [false, "invalid_catalog", size(groups), 0]
+    }
+    make total := groups :: fold(0, vocabulary_count_group)
+    yield [true, "ok", size(groups), total]
+}
