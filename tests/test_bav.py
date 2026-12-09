@@ -19,7 +19,7 @@ class BAVMergeTests(unittest.TestCase):
             {"verdict": "blocked", "risk_score": 25, "findings": [
                 {"rule_id": "BAV-J-001", "severity": "critical", "enforcement": "block",
                  "path": "src/App.java", "line": 4, "message": "credential detected"}
-            ], "policy": {"rules_total": 8}, "scan": {}},
+            ], "policy": {"rules_total": 14}, "scan": {}},
             self.root,
         )
         self.assertEqual(merged["verdict"], "blocked")
@@ -33,7 +33,7 @@ class BAVMergeTests(unittest.TestCase):
             {"verdict": "blocked", "risk_score": 25, "findings": [finding],
              "policy": {"rules_total": 66}, "scan": {}},
             {"verdict": "blocked", "risk_score": 25, "findings": [finding],
-             "policy": {"rules_total": 8}, "scan": {}},
+             "policy": {"rules_total": 14}, "scan": {}},
             self.root,
         )
         self.assertEqual(merged["findings_count"], 1)
@@ -44,12 +44,24 @@ class BAVMergeTests(unittest.TestCase):
             {"verdict": "clear", "risk_score": 0, "findings": [],
              "policy": {"rules_total": 66}, "scan": {}},
             {"verdict": "clear", "risk_score": 0, "findings": [],
-             "policy": {"rules_total": 8}, "scan": {}},
+             "policy": {"rules_total": 14}, "scan": {}},
             self.root,
         )
         self.assertEqual(merged["verdict"], "clear")
         self.assertTrue(merged["scan"]["read_only"])
         self.assertFalse(merged["scan"]["project_code_executed"])
+        self.assertEqual(merged["components"]["java_guard"]["rules_total"], 14)
+        self.assertEqual(merged["policy"]["java_guard_rules"], 14)
+
+    def test_unknown_component_cannot_produce_clear_verdict(self) -> None:
+        merged = merge_reports(
+            {"verdict": "clear", "risk_score": 0, "findings": [],
+             "policy": {"rules_total": 66}, "scan": {}},
+            {"verdict": "unknown", "risk_score": 0, "findings": [],
+             "policy": {"rules_total": 14}, "scan": {}},
+            self.root,
+        )
+        self.assertEqual(merged["verdict"], "review")
 
 
 if __name__ == "__main__":
