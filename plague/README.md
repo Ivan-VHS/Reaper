@@ -2,9 +2,9 @@
 
 PLAGUE is a Reaper-native framework family for evidence-driven evolution of explicitly delegated repositories. It is designed to inspect implementation gaps, map cross-project dependencies, plan bounded changes, prepare reviewable patches, verify behavior and coordinate recovery.
 
-**Release:** 1.0.0-foundation  
-**Maturity:** Genesis  
-**Current status:** ten-component registry and default-deny action policy are present; Plaguecore also has a bounded proposal-assessment slice. Repository discovery, grant enforcement and patch/verification adapters are not implemented.
+**Foundation:** 1.0.0  
+**Maturity:** Genesis; Prism/Delocator Plan v1 is an incremental, review-pending planning slice  
+**Current status:** the ten-component registry, default-deny action policy, bounded proposal assessment, Reaper-native Prism/Delocator descriptor planner and allocation-free C17 DAG ordering primitive are present on this branch. Repository discovery, grant authentication, remote module loading, sandbox enforcement and patch/verification adapters remain unimplemented.
 
 ## Framework family
 
@@ -46,6 +46,14 @@ Unknown modes and actions fail closed. The current policy denies default-branch 
 - Deterministic selection by expected benefit minus declared risk; equal scores use ascending proposal ID.
 - Separate Reaper smoke programs for the action policy and proposal evaluator.
 
+## Prism / Base / Delocator planning v1
+
+The Reaper-native planner is in `engine/prism.rpr`; its executable smoke fixture is `examples/prism_smoke.rpr`. It validates Prism and Delocator descriptors, resolves only requested saturators plus their transitive dependencies, selects a deterministic dependency-first order, and checks ABI identity, declared capabilities, declared read/write patterns and explicit budgets. Base run values accept only the declared INIT/MOUNT/PROJECT/PLAN/SATURATE/VERIFY/COMMIT/ROLLBACK terminal transitions.
+
+The bounded native C17 ordering primitive is `include/reaper/prism_plan.h` / `src/prism_plan.c`; its tests are `tests/test_prism_plan.c`. It caps input at 256 tasks and 4096 edges, uses a stable lexical tie-break, performs no allocation and never publishes a partial order for an invalid graph.
+
+This is a plan/contract layer only. It does not fetch or execute external Delocator code, authenticate manifests, enforce an OS sandbox, expand glob patterns against real files, apply patches, write repositories or perform rollback. See [Prism / Base / Delocator Plan v1](../docs/PLAGUE_PRISM_DELOCATOR_V1.md) for the exact contract and maturity boundary.
+
 ## Proposal assessment v1
 
 The external contracts are `schemas/repository-profile.v1.schema.json` and `schemas/evolution-proposal.v1.schema.json`. The Reaper tuple layouts and assessment states are specified in [the v1 policy document](../docs/PLAGUE_FOUNDATION_V1.md).
@@ -81,11 +89,15 @@ python -m reaper --check plague/engine/policy.rpr
 python -m reaper --check plague/engine/registry.rpr
 python -m reaper --check plague/engine/core.rpr
 python -m reaper --check plague/engine/evolution.rpr
+python -m reaper --check plague/engine/prism.rpr
 python -m reaper --check plague/examples/policy_smoke.rpr
 python -m reaper --check plague/examples/evolution_smoke.rpr
 python -m reaper plague/examples/policy_smoke.rpr
 python -m reaper plague/examples/evolution_smoke.rpr
+python -m reaper --check plague/examples/prism_smoke.rpr
+python -m reaper plague/examples/prism_smoke.rpr
 python -m unittest discover -s tests -p "test_plague_evolution.py" -v
+python -m unittest discover -s tests -p "test_plague_prism.py" -v
 python -m unittest discover -s tests -p "test_plague_framework.py" -v
 ```
 
