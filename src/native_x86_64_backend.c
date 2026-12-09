@@ -229,6 +229,17 @@ static int module_shape_supported(
         return 0;
     }
 
+    {
+        static const uint8_t test_result_pointer[] = {0x48u, 0x85u, 0xFFu};
+        if (!emit_instruction(&code, test_result_pointer, sizeof test_result_pointer) ||
+            !emit_branch_to_failure(&code, 0x84u)) { /* JZ: null result pointer */
+            free(code.data);
+            free(code.branch_displacements);
+            return reject(error, REAPER_NATIVE_X64_ENCODING_ERROR, 0u,
+                          "unable to encode the result-pointer safety check");
+        }
+    }
+
     for (size_t i = 0u; i < module->value_count; ++i) {
         const ReaperTypedIrValue *value = &module->values[i];
         if (value->block_id != block->id) {
