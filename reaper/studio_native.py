@@ -25,6 +25,11 @@ MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
 MAX_ARCHIVE_FILES = 2_000
 
 
+def _export_stem(filename: str) -> str:
+    candidate = Path(filename).stem
+    return candidate if candidate and not candidate.startswith("<") else "Untitled"
+
+
 def _short_value(value: Any, limit: int = 96) -> str:
     if value is None:
         return ""
@@ -195,6 +200,8 @@ def write_source_archive(project_root: Path | None, active_file: Path | None,
     if active_file is None and project_root is None:
         raise ValueError("open a source file or project before creating a source bundle")
     root = Path(project_root) if project_root is not None else Path(active_file).parent
+    if active_file is not None and Path(active_file).is_symlink():
+        raise ValueError("active source file is a symlink and cannot enter a source archive")
     if root.is_symlink() or not root.is_dir():
         raise ValueError("project root must be an existing non-symlink directory")
     current = Path(active_file).resolve() if active_file is not None else None
@@ -741,6 +748,9 @@ class NativeStudioWorkbench:
 
     def format_source(self) -> None:
         source, filename = self._source()
+        if getattr(self.app, "current_file", None) is not None and self.app.current_file.suffix.lower() in {".js", ".mjs", ".cjs"}:
+            self.messagebox.showinfo("Форматирование", "Для JavaScript в этой сборке не подключён форматтер; исходник не изменён.", parent=self.window)
+            return
         try:
             formatted = format_document(source)
         except (TypeError, ValueError) as error:
@@ -821,7 +831,7 @@ class NativeStudioWorkbench:
         _source, filename = self._source()
         path = self.filedialog.asksaveasfilename(
             parent=self.window, title="Экспорт Reaper AST",
-            initialfile=Path(filename).stem + ".ast.json",
+            initialfile=_export_stem(filename) + ".ast.json",
             defaultextension=".json", filetypes=(("JSON", "*.json"),),
         )
         if not path:
@@ -845,7 +855,7 @@ class NativeStudioWorkbench:
         source, filename = self._source()
         path = self.filedialog.asksaveasfilename(
             parent=self.window, title="Экспорт source viewer",
-            initialfile=Path(filename).stem + ".html",
+            initialfile=_export_stem(filename) + ".html",
             defaultextension=".html", filetypes=(("HTML", "*.html"),),
         )
         if not path:
