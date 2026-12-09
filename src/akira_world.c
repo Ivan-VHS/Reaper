@@ -193,15 +193,6 @@ static int index_contains(const AkiraIdIndex *index, const char *id)
     return 0;
 }
 
-static uint32_t index_find_node(const AkiraIdIndex *index, const char *id)
-{
-    if (index == NULL || id == NULL) return AKIRA_NO_NODE;
-    for (size_t i = 0u; i < index->count; ++i) {
-        if (strcmp(index->ids[i], id) == 0) return index->nodes[i];
-    }
-    return AKIRA_NO_NODE;
-}
-
 static int collect_ids(
     const ReaperHarwValue *document,
     uint32_t root,
@@ -584,6 +575,8 @@ static int validate_events(
 
     return 1;
 }
+
+static size_t event_index(const AkiraEventGraph *graph, const char *id);
 
 static int validate_causal_order(
     const AkiraEventGraph *graph,
