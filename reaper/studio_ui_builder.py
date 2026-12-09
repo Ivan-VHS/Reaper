@@ -42,38 +42,38 @@ def default_ui_document() -> dict[str, Any]:
             {
                 "id": "w_badge", "type": "status.badge",
                 "label": {"ru": "Синхронизация: локально", "uk": "Синхронізація: локально", "en": "Sync: local"},
-                "bind": "profile.syncState", "variant": "accent", "min_height": 44,
+                "bind": "profile.syncState", "variant": "accent", "min_height": 44, "min_width": 44,
             },
             {
                 "id": "w_title", "type": "input.text",
                 "label": {"ru": "Название профиля", "uk": "Назва профілю", "en": "Profile title"},
                 "bind": "form.title", "placeholder": {"ru": "Введите имя пресета", "uk": "Введіть назву пресету", "en": "Enter preset name"},
-                "min_height": 64,
+                "min_height": 64, "min_width": 44,
             },
             {
                 "id": "w_gain", "type": "slider.number",
                 "label": {"ru": "Базовый уровень (dB)", "uk": "Базовий рівень (dB)", "en": "Base gain (dB)"},
-                "bind": "form.gainDb", "min": -24.0, "max": 12.0, "step": 0.5, "min_height": 76,
+                "bind": "form.gainDb", "min": -24.0, "max": 12.0, "step": 0.5, "min_height": 76, "min_width": 44,
             },
             {
                 "id": "w_preset", "type": "select.list",
                 "label": {"ru": "Пресет обработки", "uk": "Пресет обробки", "en": "Processing preset"},
-                "bind": "form.presetId", "min_height": 70,
+                "bind": "form.presetId", "min_height": 70, "min_width": 44,
             },
             {
                 "id": "w_norm", "type": "switch.toggle",
                 "label": {"ru": "Авто-нормализация пиков", "uk": "Авто-нормалізація піків", "en": "Auto peak normalization"},
-                "bind": "form.autoNormalize", "min_height": 48,
+                "bind": "form.autoNormalize", "min_height": 48, "min_width": 44,
             },
             {
                 "id": "w_telemetry", "type": "preset.card",
                 "label": {"ru": "Телеметрия профиля", "uk": "Телеметрія профілю", "en": "Profile telemetry"},
-                "bind": "form.summary", "min_height": 92,
+                "bind": "form.summary", "min_height": 92, "min_width": 44,
             },
             {
                 "id": "w_save", "type": "button",
                 "label": {"ru": "Сохранить профиль", "uk": "Зберегти профіль", "en": "Save profile"},
-                "bind": "form.submit", "variant": "primary", "min_height": 48,
+                "bind": "form.submit", "variant": "primary", "min_height": 48, "min_width": 44,
             },
         ],
         "form_data": {
