@@ -8,6 +8,13 @@ Reaper is a programming language for expressing ordered data transformations, ty
 [![Desktop build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
 [![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
 
+## Desktop application
+
+[**Download Reaper Studio — Windows x64**](https://github.com/Ivan-VHS/Reaper/releases)
+
+The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
+
+
 ## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.
@@ -141,3 +148,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
+
+## Shared visual system
+
+This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
