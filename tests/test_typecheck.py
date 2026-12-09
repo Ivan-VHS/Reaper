@@ -224,6 +224,17 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertEqual(signature["parameter_types"], ("&Item",))
         self.assertEqual(signature["return_type"], "&Item")
 
+    def test_nested_generic_and_mutable_borrow_types_preserve_signature_metadata(self):
+        from reaper.parser import parse
+
+        tree = parse(
+            "craft inspect(value: &mut Map<Text, List<Int>>) "
+            "-> Result<List<Int>, Text> { yield ok([]) }"
+        )
+        signature = tree.children[0].metadata
+        self.assertEqual(signature["parameter_types"], ("&mut Map<Text, List<Int>>",))
+        self.assertEqual(signature["return_type"], "Result<List<Int>, Text>")
+
     def test_allows_text_keys_on_unknown_map_like_host_values(self):
         result = check_source("""
         make report := read_json("report.json")
