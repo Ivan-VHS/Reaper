@@ -37,8 +37,8 @@
           "value_id": {"type": "integer", "minimum": 0, "maximum": 4294967294},
           "ownership": {"enum": ["trivial", "owned", "shared_borrow", "mut_borrow", "static"]},
           "region_id": {"type": "integer", "minimum": 0, "maximum": 4294967295},
-          "observed_effects": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
-          "required_capabilities": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+          "observed_effects": {"type": "array", "uniqueItems": true, "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "spawn", "message", "blocking", "gpu", "task"]}},
+          "required_capabilities": {"type": "array", "uniqueItems": true, "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "scheduler", "message", "blocking", "gpu"]}}
         }
       }
     },
@@ -50,8 +50,8 @@
         "required": ["function_id", "declared_effects", "required_capabilities", "flags"],
         "properties": {
           "function_id": {"type": "integer", "minimum": 0, "maximum": 4294967294},
-          "declared_effects": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
-          "required_capabilities": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+          "declared_effects": {"type": "array", "uniqueItems": true, "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "spawn", "message", "blocking", "gpu", "task"]}},
+          "required_capabilities": {"type": "array", "uniqueItems": true, "items": {"enum": ["alloc", "panic", "io", "fs.read", "fs.write", "network", "process", "env.read", "clock", "random", "db.read", "db.write", "unsafe", "ffi", "mmio", "dma", "scheduler", "message", "blocking", "gpu"]}},
           "flags": {"type": "array", "uniqueItems": true, "items": {"enum": ["pure", "async", "actor", "unsafe", "ffi", "no_panic", "realtime"]}}
         }
       }
