@@ -80,8 +80,10 @@ typedef struct {
 
 /*
  * Parse strict JSON, then validate the Akira World IR v1 domain contract.
- * The output is empty on failure. Input is bounded by HARW's 16 MiB parser
- * limit. Duplicate JSON keys, malformed UTF-8 and trailing bytes are rejected.
+ * The output must be zero-initialized before the first call and must not
+ * already own a loaded document. It is empty on failure. Input is bounded by
+ * HARW's 16 MiB parser limit. Duplicate JSON keys, malformed UTF-8 and
+ * trailing bytes are rejected.
  */
 int reaper_akira_world_load_json(
     const void *json,
