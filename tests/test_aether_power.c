@@ -46,6 +46,12 @@ static void test_telemetry_validation(void) {
     telemetry = telemetry_make(0U);
     telemetry.abi_version++;
     assert(reaper_aether_telemetry_validate(&telemetry) == REAPER_AETHER_INVALID_ABI);
+    telemetry = telemetry_make(REAPER_AETHER_TELEMETRY_ON_BATTERY |
+                               REAPER_AETHER_TELEMETRY_BATTERY_PRESENT |
+                               REAPER_AETHER_TELEMETRY_BATTERY_PERCENT_VALID);
+    telemetry.battery_percent = 101U;
+    assert(reaper_aether_telemetry_validate(&telemetry) ==
+           REAPER_AETHER_INVALID_TELEMETRY);
 }
 
 static void test_policy_decisions(void) {
