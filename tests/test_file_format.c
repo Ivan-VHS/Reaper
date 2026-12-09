@@ -48,8 +48,7 @@ static void checks_special_paths_and_safety_markers(void) {
 
     format = reaper_file_format_for_path("tests/api.fixture.json");
     assert(format != NULL);
-    assert(strcmp(format->kind == REAPER_FILE_KIND_TEST_FIXTURE ? "test" : "bad",
-                  "test") == 0);
+    assert(format->kind == REAPER_FILE_KIND_TEST_FIXTURE);
 
     format = reaper_file_format_for_path("secrets/release.key");
     assert(format != NULL);
@@ -63,6 +62,15 @@ static void checks_special_paths_and_safety_markers(void) {
     format = reaper_file_format_for_path("generated/client.pb.go");
     assert(format != NULL);
     assert(reaper_file_format_has_flag(format, REAPER_FILE_FORMAT_GENERATED) == 1);
+}
+
+static void checks_conventional_test_paths(void) {
+    assert(reaper_file_path_is_test("tests/test_runtime.py") == 1);
+    assert(reaper_file_path_is_test("src/runtime.spec.ts") == 1);
+    assert(reaper_file_path_is_test("internal/parser_test.go") == 1);
+    assert(reaper_file_path_is_test("tests/api.fixture.json") == 1);
+    assert(reaper_file_path_is_test("src/runtime.py") == 0);
+    assert(reaper_file_path_is_test(NULL) == 0);
 }
 
 static void checks_registry_contract(void) {
@@ -83,6 +91,7 @@ int main(void) {
     checks_compound_and_case_sensitive_suffixes();
     checks_special_paths_and_safety_markers();
     checks_registry_contract();
-    puts("native file format registry v1: 4 groups passed");
+    checks_conventional_test_paths();
+    puts("native file format registry v1: 5 groups passed");
     return 0;
 }
