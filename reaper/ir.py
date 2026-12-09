@@ -9,6 +9,7 @@ from typing import Any
 from .lexer import Span
 from .parser import Node
 from .source import SourceSpan, span_to_data
+from .mood import build_mood_profile
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +41,7 @@ class IRFunction:
     parameters: tuple[str, ...]
     code: tuple[IRInstruction, ...]
     span: SourceSpan | None = field(default=None)
+    mood_modifiers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,9 +148,12 @@ class _Lowerer:
             nested.statements(children[0].children)
             nested.emit("CONST", None, node.token)
             nested.emit("RETURN", None, node.token)
+            metadata = node.metadata or {}
+            mood_modifiers = tuple(metadata.get("mood_modifiers") or ())
             function = IRFunction(
                 name, tuple(parameters), tuple(nested.code),
                 span=getattr(node.token, "span", None),
+                mood_modifiers=mood_modifiers,
             )
             self.emit("MAKE_FUNCTION", function, node.token)
             self.emit("DEFINE", (name, False), node.token)
@@ -281,6 +286,7 @@ def _argument_data(value: Any) -> Any:
             "name": value.name,
             "parameters": list(value.parameters),
             "span": span_to_data(value.span),
+            "mood_modifiers": list(value.mood_modifiers),
             "code": [_instruction_data(item, index) for index, item in enumerate(value.code)],
         }
     if value is None or type(value) in {str, bool, int}:
@@ -473,6 +479,12 @@ def verify(module: CanonicalIR) -> None:
                     raise IRVerificationError(f"{where}: MAKE_FUNCTION requires an IRFunction")
                 validate_span(function.span, where)
                 require_name(function.name, where)
+                if not isinstance(function.mood_modifiers, tuple):
+                    raise IRVerificationError(f"{where}: mood modifiers must be an immutable tuple")
+                try:
+                    build_mood_profile(function.mood_modifiers)
+                except ValueError as error:
+                    raise IRVerificationError(f"{where}: invalid mood modifiers: {error}") from error
                 if not isinstance(function.parameters, tuple):
                     raise IRVerificationError(f"{where}: function parameters must be a tuple")
                 for parameter in function.parameters:

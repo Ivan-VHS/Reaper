@@ -12,6 +12,7 @@ from . import algebra
 
 from .errors import ExecutionLimitError, ReaperRuntimeError
 from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
+from .mood import result_contract_expectation
 
 
 class FixedInteger(int):
@@ -101,6 +102,7 @@ class UserFunction:
     parameters: list[str]
     body: Node
     closure: Environment
+    mood: dict[str, Any] = field(default_factory=dict)
 
 
 
@@ -398,7 +400,14 @@ class Interpreter:
             raise self._error(node.token, f"thrown: {self._display(value)}")
         elif node.kind == "function":
             name, parameters = node.value
-            environment.define(name, UserFunction(name, parameters, children[0], environment))
+            metadata = node.metadata or {}
+            environment.define(
+                name,
+                UserFunction(
+                    name, parameters, children[0], environment,
+                    mood=dict(metadata.get("mood_profile") or {}),
+                ),
+            )
         elif node.kind == "attempt":
             recover_name, has_recover, has_final = node.value
             cursor = 1
@@ -733,13 +742,16 @@ class Interpreter:
             self.call_stack.append(callee.name)
             try:
                 try:
-                    return self.memory.track(self._execute_block(callee.body, local, create_scope=False))
+                    result = self.memory.track(
+                        self._execute_block(callee.body, local, create_scope=False)
+                    )
                 except _ReturnSignal as signal:
-                    return self.memory.track(signal.value)
+                    result = self.memory.track(signal.value)
                 except _BreakSignal as signal:
                     raise self._error(token, "break cannot cross a function boundary") from signal
                 except _ContinueSignal as signal:
                     raise self._error(token, "continue cannot cross a function boundary") from signal
+                return self._enforce_mood_contract(callee.name, callee.mood, result, token)
             finally:
                 self.call_stack.pop()
                 self.call_depth -= 1
@@ -749,6 +761,12 @@ class Interpreter:
         def register(name: str, callback: Callable[..., Any], minimum: int, maximum: int | None = None) -> None:
             self.globals.define(name, Builtin(name, callback, minimum, maximum))
 
+        def mood_of(value: Any) -> dict[str, Any]:
+            if isinstance(value, UserFunction) or getattr(value, "__reaper_bytecode__", False):
+                return dict(getattr(value, "mood", {}))
+            raise TypeError("mood_of() expects a Reaper function")
+
+        register("mood_of", mood_of, 1, 1)
         register("maza_status", self.maza.status, 1, 1)
         register("maza_links", self.maza.links, 0, 0)
         register("maza_refresh", self.maza.refresh, 1, 1)
@@ -1728,6 +1746,32 @@ class Interpreter:
     def _assert(self, condition: Any, message: Any = "assertion failed") -> None:
         if not self._truthy(condition):
             raise ReaperRuntimeError(self._display(message))
+
+    def _enforce_mood_contract(
+        self, function_name: str, mood: dict[str, Any], value: Any, token: Token
+    ) -> Any:
+        contract = mood.get("result_contract")
+        if contract is None:
+            return value
+
+        valid = {
+            "truthy": lambda: self._truthy(value),
+            "falsy": lambda: not self._truthy(value),
+            "boolean": lambda: type(value) is bool,
+            "true": lambda: type(value) is bool and value is True,
+            "false": lambda: type(value) is bool and value is False,
+        }.get(contract)
+        if valid is None:
+            raise self._error(token, f"unknown mood result contract {contract!r}")
+        if not valid():
+            actual = "Boolean" if type(value) is bool else type(value).__name__
+            expected = result_contract_expectation(contract)
+            raise self._error(
+                token,
+                f"mood contract '{contract}' failed for {function_name}(): "
+                f"expected {expected}, got {actual} ({self._display(value)})",
+            )
+        return value
 
     @staticmethod
     def _truthy(value: Any) -> bool:

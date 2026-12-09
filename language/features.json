@@ -850,6 +850,24 @@
         "explicit-dispatch-conflict-policy",
         "deterministic-dispatch-table"
       ]
+    },
+    {
+      "id": "MOOD-SYN-001",
+      "name": "contextual mood modifiers and checked function result contracts",
+      "area": "syntax",
+      "status": "partial",
+      "depends_on": [
+        "MOST-SYN-002"
+      ],
+      "acceptance": [
+        "exact-modifier-vocabulary",
+        "parser-positive-negative",
+        "treewalk-contract-enforcement",
+        "bytecode-vm-parity",
+        "profile-reflection",
+        "native-lexer-classifier",
+        "class-and-native-declaration-parity"
+      ]
     }
   ],
   "profile": "МОСТ — exact Russian keyword aliases; no separate parser, semantics, runtime or backend"
