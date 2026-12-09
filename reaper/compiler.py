@@ -278,12 +278,13 @@ class TypeChecker:
                 if index_type not in {"Any", "Text"}:
                     self._error(node, "index-type", "map indexes must be text")
                 result = "Any"
-            else:
+            elif collection_type.startswith("List["):
                 if index_type not in {"Any", "Integer"}:
                     self._error(node, "index-type", "sequence indexes must be whole numbers")
-                if collection_type.startswith("List["):
-                    result = collection_type[5:-1]
+                result = collection_type[5:-1]
             elif collection_type == "Text":
+                if index_type not in {"Any", "Integer"}:
+                    self._error(node, "index-type", "text indexes must be whole numbers")
                 result = "Text"
             elif collection_type == "Any":
                 result = "Any"
