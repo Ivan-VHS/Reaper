@@ -1034,6 +1034,7 @@ class ReaperStudio(tk.Tk):
                     self.status.set("Ошибка выполнения")
                 elif kind == "done":
                     self._running = False
+                    self._node_process = None
                     self.status.set(str(payload))
                 elif kind == "node-error":
                     self._running = False
