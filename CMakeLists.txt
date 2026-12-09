@@ -125,6 +125,29 @@ endif()
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Direct x86-64 machine-code backend consumes only verified Canonical Typed IR.
+# The existing ELF writer is shared by this backend and future target emitters.
+add_library(reaper_elf64_writer STATIC src/elf64.c)
+target_include_directories(reaper_elf64_writer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_elf64_writer PRIVATE /W4)
+else()
+    target_compile_options(reaper_elf64_writer PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_library(reaper_native_x86_64_backend STATIC src/native_x86_64_backend.c)
+target_include_directories(reaper_native_x86_64_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_native_x86_64_backend PUBLIC
+    reaper_typed_ir_backend
+    reaper_elf64_writer
+)
+if(MSVC)
+    target_compile_options(reaper_native_x86_64_backend PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_x86_64_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+
 # Strict, statically typed C17 representations for fixed domain contracts.
 add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
 target_include_directories(reaper_strict_types_v1 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -381,6 +404,13 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir_backend)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
  add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
+
+ add_executable(reaper-native-x86-64-backend-tests
+  tests/test_native_x86_64_backend.c
+ )
+ target_link_libraries(reaper-native-x86-64-backend-tests PRIVATE reaper_native_x86_64_backend)
+ reaper_enable_native_test_assertions(reaper-native-x86-64-backend-tests)
+ add_test(NAME native-x86-64-typed-ir-elf64 COMMAND reaper-native-x86-64-backend-tests)
 
  add_executable(reaper-typed-ir-backend-tests
   tests/test_typed_ir_backend.c
