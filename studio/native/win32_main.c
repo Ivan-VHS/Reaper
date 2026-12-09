@@ -395,6 +395,8 @@ static void add_project_tree_children(HTREEITEM parent,
 }
 
 
+static void refresh_project_tree(void);
+
 static void open_project_folder(void) {
     IFileOpenDialog *dialog = NULL;
     IShellItem *item = NULL;
@@ -1226,6 +1228,8 @@ static void layout_children(HWND window) {
     MoveWindow(g_studio.check_button, 174, 9, 82, 30, TRUE);
     MoveWindow(g_studio.run_button, 264, 9, 74, 30, TRUE);
     MoveWindow(g_studio.format_button, 346, 9, 84, 30, TRUE);
+    ShowWindow(g_studio.folder_button, width >= 530u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.folder_button, 438, 9, 84, 30, TRUE);
 }
 
 static HMENU create_main_menu(void) {
@@ -1235,7 +1239,8 @@ static HMENU create_main_menu(void) {
     HMENU run_menu = CreatePopupMenu();
     if (menu == NULL || file_menu == NULL || edit_menu == NULL || run_menu == NULL) return NULL;
     AppendMenuW(file_menu, MF_STRING, ID_FILE_NEW, L"New source\tCtrl+N");
-    AppendMenuW(file_menu, MF_STRING, ID_FILE_OPEN, L"Open...\tCtrl+O");
+    AppendMenuW(file_menu, MF_STRING, ID_FILE_OPEN, L"Open Source...\tCtrl+O");
+    AppendMenuW(file_menu, MF_STRING, ID_PROJECT_OPEN_FOLDER, L"Open Project Folder...\tCtrl+Shift+O");
     AppendMenuW(file_menu, MF_STRING, ID_FILE_SAVE, L"Save\tCtrl+S");
     AppendMenuW(file_menu, MF_STRING, ID_FILE_SAVE_AS, L"Save As...\tCtrl+Shift+S");
     AppendMenuW(file_menu, MF_SEPARATOR, 0u, NULL);
@@ -1290,10 +1295,13 @@ static void create_controls(HWND window) {
     g_studio.format_button = CreateWindowExW(0, L"BUTTON", L"Format",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         346, 9, 84, 30, window, (HMENU)(INT_PTR)ID_BUTTON_FORMAT, g_instance, NULL);
+    g_studio.folder_button = CreateWindowExW(0, L"BUTTON", L"Folder",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        438, 9, 84, 30, window, (HMENU)(INT_PTR)ID_BUTTON_FOLDER, g_instance, NULL);
     if (g_ui_font != NULL) {
         HWND controls[] = {g_studio.project_tree, g_studio.inspector, g_studio.status,
                            g_studio.open_button, g_studio.save_button,
-                           g_studio.check_button, g_studio.run_button, g_studio.format_button};
+                           g_studio.check_button, g_studio.run_button, g_studio.format_button, g_studio.folder_button};
         size_t index;
         for (index = 0u; index < sizeof controls / sizeof controls[0]; ++index)
             SendMessageW(controls[index], WM_SETFONT, (WPARAM)g_ui_font, TRUE);
@@ -1335,6 +1343,10 @@ static void handle_command(HWND window, int command_id) {
         case ID_FILE_OPEN:
         case ID_BUTTON_OPEN:
             open_source_file();
+            break;
+        case ID_PROJECT_OPEN_FOLDER:
+        case ID_BUTTON_FOLDER:
+            open_project_folder();
             break;
         case ID_FILE_SAVE:
         case ID_BUTTON_SAVE:
@@ -1403,6 +1415,43 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message,
             return 0;
         case WM_NOTIFY: {
             const NMHDR *header = (const NMHDR *)lparam;
+            if (header != NULL && header->idFrom == ID_PROJECT_TREE) {
+                if (header->code == TVN_DELETEITEMW) {
+                    const NMTREEVIEWW *tree_event = (const NMTREEVIEWW *)lparam;
+                    free((void *)tree_event->itemOld.lParam);
+                    return 0;
+                }
+                if (header->code == NM_DBLCLK) {
+                    HTREEITEM selected = TreeView_GetSelection(g_studio.project_tree);
+                    TVITEMW item;
+                    const wchar_t *selected_path;
+                    DWORD attributes;
+                    ZeroMemory(&item, sizeof item);
+                    item.mask = TVIF_PARAM;
+                    item.hItem = selected;
+                    if (selected != NULL &&
+                        TreeView_GetItem(g_studio.project_tree, &item) &&
+                        item.lParam != 0) {
+                        selected_path = (const wchar_t *)item.lParam;
+                        attributes = GetFileAttributesW(selected_path);
+                        if (attributes != INVALID_FILE_ATTRIBUTES &&
+                            (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0u) {
+                            (void)TreeView_Expand(g_studio.project_tree, selected, TVE_TOGGLE);
+                        } else if (attributes != INVALID_FILE_ATTRIBUTES) {
+                            const wchar_t *extension = wcsrchr(selected_path, L'.');
+                            if (extension != NULL &&
+                                (_wcsicmp(extension, L".rpr") == 0 ||
+                                 _wcsicmp(extension, L".most") == 0)) {
+                                if (confirm_discard_changes())
+                                    load_source_path(selected_path);
+                            } else {
+                                set_status(L"Select a Reaper .rpr or .most source file");
+                            }
+                        }
+                    }
+                    return 0;
+                }
+            }
             if (header != NULL && header->idFrom == ID_EDITOR) {
                 if (header->code == EN_CHANGE) mark_editor_changed();
                 else if (header->code == EN_SELCHANGE) update_inspector();
@@ -1487,6 +1536,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
         }
     }
     g_instance = instance;
+    (void)CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     ZeroMemory(&common_controls, sizeof common_controls);
     common_controls.dwSize = sizeof common_controls;
     common_controls.dwICC = ICC_TREEVIEW_CLASSES | ICC_STANDARD_CLASSES;
@@ -1525,6 +1575,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
         ACCEL keys[] = {
             {FVIRTKEY | FCONTROL, 'N', ID_FILE_NEW},
             {FVIRTKEY | FCONTROL, 'O', ID_FILE_OPEN},
+            {FVIRTKEY | FCONTROL | FSHIFT, 'O', ID_PROJECT_OPEN_FOLDER},
             {FVIRTKEY | FCONTROL, 'S', ID_FILE_SAVE},
             {FVIRTKEY | FCONTROL | FSHIFT, 'S', ID_FILE_SAVE_AS},
             {FVIRTKEY | FCONTROL, 'Z', ID_EDIT_UNDO},
@@ -1552,5 +1603,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
     if (g_panel_brush != NULL) DeleteObject(g_panel_brush);
     if (g_elevated_brush != NULL) DeleteObject(g_elevated_brush);
     if (g_richedit_module != NULL) FreeLibrary(g_richedit_module);
+    CoUninitialize();
     return (int)message.wParam;
 }
