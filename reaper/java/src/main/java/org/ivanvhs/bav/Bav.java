@@ -608,31 +608,15 @@ public final class Bav {
         }
 
         private static boolean containsAddition(Tree tree) {
-            if (tree instanceof BinaryTree binary && binary.getKind() == Tree.Kind.PLUS) {
-                return true;
-            }
-            for (Tree child : childTrees(tree)) {
-                if (containsAddition(child)) return true;
-            }
-            return false;
-        }
-
-        private static List<? extends Tree> childTrees(Tree tree) {
-            List<Tree> children = new ArrayList<>();
-            tree.accept(new com.sun.source.util.TreeScanner<Void, List<Tree>>() {
-                private boolean root = true;
+            final boolean[] found = {false};
+            tree.accept(new com.sun.source.util.TreeScanner<Void, Void>() {
                 @Override
-                public Void scan(Tree node, List<Tree> result) {
-                    if (node == null) return null;
-                    if (!root) result.add(node);
-                    boolean previous = root;
-                    root = false;
-                    Void value = super.scan(node, result);
-                    root = previous;
-                    return value;
+                public Void visitBinary(BinaryTree node, Void unused) {
+                    if (node.getKind() == Tree.Kind.PLUS) found[0] = true;
+                    return super.visitBinary(node, unused);
                 }
-            }, children);
-            return children;
+            }, null);
+            return found[0];
         }
 
         private static String firstStringArgument(MethodInvocationTree node) {
@@ -649,17 +633,21 @@ public final class Bav {
         }
 
         private static boolean containsObsoleteTlsLiteral(Tree tree) {
-            if (tree instanceof LiteralTree literal && literal.getValue() instanceof String value) {
-                String normalized = value.toUpperCase(Locale.ROOT);
-                if (normalized.equals("SSLV3") || normalized.equals("TLSV1")
-                        || normalized.equals("TLSV1.0") || normalized.equals("TLSV1.1")) {
-                    return true;
+            final boolean[] found = {false};
+            tree.accept(new com.sun.source.util.TreeScanner<Void, Void>() {
+                @Override
+                public Void visitLiteral(LiteralTree node, Void unused) {
+                    if (node.getValue() instanceof String value) {
+                        String normalized = value.toUpperCase(Locale.ROOT);
+                        if (normalized.equals("SSLV3") || normalized.equals("TLSV1")
+                                || normalized.equals("TLSV1.0") || normalized.equals("TLSV1.1")) {
+                            found[0] = true;
+                        }
+                    }
+                    return super.visitLiteral(node, unused);
                 }
-            }
-            for (Tree child : childTrees(tree)) {
-                if (containsObsoleteTlsLiteral(child)) return true;
-            }
-            return false;
+            }, null);
+            return found[0];
         }
 
         private static boolean isXmlFactory(String receiver) {
