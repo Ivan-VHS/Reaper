@@ -355,14 +355,6 @@
             "pure"
           ],
           "contract": "normalized hardware-ID matches are candidates for manual review, not compatibility certification"
-        },
-        {
-          "id": "inspect.driver_mutation",
-          "maturity": "planned",
-          "effects": [
-            "hardware.write"
-          ],
-          "contract": "excluded from OPlague's read-only remit; do not expose through this adapter"
         }
       ]
     },
