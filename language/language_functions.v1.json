@@ -1,0 +1,137 @@
+{
+  "schema": "reaper.language-functions/v1",
+  "version": "1.0.0",
+  "title": "Reaper Language Function Profiles and Distinctions",
+  "classification": "speculative_metaphorical_analysis",
+  "language": "Reaper",
+  "source_model": "Seven metaphorical modes supplied in the language-functions tractate; not a claim about established linguistic taxonomy.",
+  "source_contract": {
+    "input": "verified reaper.semantic_ir.SemanticIR v1",
+    "output": "read-only structural profile and source-anchored evidence",
+    "grammar_changes": false,
+    "new_source_keywords": false,
+    "runtime_intrinsics_added": false,
+    "natural_language_understanding_claimed": false,
+    "host_execution": false,
+    "source_locations_are_semantics": false
+  },
+  "analysis_limits": {
+    "max_ir_nodes": 100000,
+    "max_ir_depth": 512,
+    "max_profile_observations": 256,
+    "max_barrage_observations": 128,
+    "max_distinct_symbols": 4096
+  },
+  "categories": [
+    {
+      "id": "mechanics",
+      "label_ru": "Механика",
+      "label_en": "Mechanics",
+      "focus": "Stable semantic structure, deterministic traversal order, node depth and fan-out.",
+      "measures": [
+        "node_count",
+        "max_depth",
+        "max_fanout",
+        "node_kinds"
+      ]
+    },
+    {
+      "id": "muhanica",
+      "label_ru": "Муханика",
+      "label_en": "Muhanica",
+      "focus": "AST-topology zig-zag measured by depth-direction turns and adjacent node-kind switches.",
+      "measures": [
+        "depth_turns",
+        "node_kind_switches",
+        "drift_score"
+      ],
+      "qualification": "Structural heuristic only; it does not infer natural-language associations or attention."
+    },
+    {
+      "id": "functionalator",
+      "label_ru": "Функционатор",
+      "label_en": "Functionalator",
+      "focus": "Operator intrinsics, named/dynamic calls, arity and pipeline shape.",
+      "measures": [
+        "intrinsic_call_count",
+        "named_call_count",
+        "dynamic_call_count",
+        "piped_call_count",
+        "distinct_call_shapes"
+      ]
+    },
+    {
+      "id": "aplyukator",
+      "label_ru": "Аплюкатор",
+      "label_en": "Aplyukator",
+      "focus": "Precise source-span anchoring, related provenance spans and inferred type coverage.",
+      "measures": [
+        "anchor_count",
+        "related_span_count",
+        "typed_node_count",
+        "untyped_node_count"
+      ]
+    },
+    {
+      "id": "delocator",
+      "label_ru": "Делокатор",
+      "label_en": "Delocator",
+      "focus": "Normalized structural fingerprint independent of source name, coordinates and node IDs.",
+      "measures": [
+        "location_independent",
+        "normalized_fingerprint",
+        "source_identity_included"
+      ]
+    },
+    {
+      "id": "conversioner",
+      "label_ru": "Конверсионер",
+      "label_en": "Conversioner",
+      "focus": "Trace of normalizations already performed while lowering parsed expressions to SemanticIR.",
+      "measures": [
+        "transformation_count",
+        "pipe_lowering_count",
+        "call_normalization_count",
+        "operator_lowering_count",
+        "other_transformation_count"
+      ]
+    },
+    {
+      "id": "barrage",
+      "label_ru": "Барраж",
+      "label_en": "Barrage",
+      "focus": "Bounded evidence roll-up across the other six profiles.",
+      "measures": [
+        "evidence_count",
+        "evidence_returned",
+        "evidence_truncated",
+        "evidence_per_node",
+        "source_profiles"
+      ]
+    }
+  ],
+  "difference_contract": {
+    "schema": "reaper.language-function-diff/v1",
+    "compares": [
+      "numeric profile metrics",
+      "call-shape additions and removals",
+      "normalization additions and removals",
+      "normalized structural fingerprint"
+    ],
+    "ignores": [
+      "source filenames",
+      "source coordinates",
+      "node IDs"
+    ],
+    "exact_symbol_comparison": true,
+    "symbol_limit": 4096,
+    "fail_on_symbol_truncation": true
+  },
+  "maturity": {
+    "python_reference_api": "implemented",
+    "reaper_source_keywords": "not_added",
+    "vm_intrinsics": "not_added",
+    "native_c17_backend": "not_claimed",
+    "natural_language_nlp": "not_implemented"
+  }
+}

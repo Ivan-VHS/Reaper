@@ -77,6 +77,19 @@ from .semantic_ir import (
     analyze_expression_source, lower_expression as lower_semantic_ir,
     typecheck_ir, verify_semantic_ir,
 )
+from .language_functions import (
+    LanguageCategoryDifference,
+    LanguageFunctionAnalysis,
+    LanguageFunctionAnalysisError,
+    LanguageFunctionDifference,
+    LanguageFunctionObservation,
+    LanguageFunctionProfile,
+    LanguageFunctionReport,
+    LanguageMetricDifference,
+    analyze_language_functions,
+    analyze_language_functions_source,
+    compare_language_functions,
+)
 from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
 from .modules import ModuleCycleError, ModuleError, ModuleLoader
 from .memory import HeapLimitError, MemoryManager, RegionError
@@ -130,6 +143,11 @@ __all__ = [
     "IRDiagnostic", "IRTypeChecker", "IRTypeCheckResult", "lower_semantic_ir",
     "typecheck_ir", "verify_semantic_ir", "SemanticAnalysisResult",
     "analyze_expression_source",
+    "LanguageFunctionAnalysisError", "LanguageFunctionObservation",
+    "LanguageFunctionProfile", "LanguageFunctionReport", "LanguageFunctionAnalysis",
+    "LanguageMetricDifference", "LanguageCategoryDifference", "LanguageFunctionDifference",
+    "analyze_language_functions", "analyze_language_functions_source",
+    "compare_language_functions",
     "VirtualMachine", "assemble_bytecode", "ModuleCycleError", "ModuleError",
     "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
     "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
