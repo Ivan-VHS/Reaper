@@ -72,7 +72,7 @@ class ReaperUIBuilderModelTests(unittest.TestCase):
     def test_upsert_preserves_other_source_and_replaces_only_ui_declaration(self) -> None:
         first = default_design()
         source = (
-            '// keep this comment\n'
+            '# keep this comment\n'
             'make title := "Existing program"\n'
             + serialize_ui_declaration(first)
             + '\nemit title\n'
@@ -86,7 +86,7 @@ class ReaperUIBuilderModelTests(unittest.TestCase):
             ),
         )
         updated = upsert_ui_source(source, changed, "main.rpr")
-        self.assertTrue(updated.startswith('// keep this comment\nmake title := "Existing program"'))
+        self.assertTrue(updated.startswith('# keep this comment\nmake title := "Existing program"'))
         self.assertTrue(updated.endswith('\nemit title\n'))
         self.assertEqual(updated.count("make ui :="), 1)
         self.assertEqual(load_design_from_source(updated, "main.rpr"), changed)
