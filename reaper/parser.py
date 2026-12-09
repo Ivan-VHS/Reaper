@@ -142,9 +142,8 @@ class Parser:
             value = self._expression()
             return Node(
                 "declare", declaration,
-                value=(name.value, declaration.kind == "VARY"),
+                value=(name.value, declaration.kind == "VARY", declared_type),
                 children=[value],
-                metadata={"declared_type": declared_type},
             )
         if self._match("REG"):
             declaration = self._previous()
