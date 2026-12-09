@@ -78,20 +78,20 @@ The repository's existing DABI64 LIR-to-assembly backend remains a separate targ
 
 ## Verification
 
-The focused test target checks:
+The focused test target and Linux execution harness check:
 
 1. direct Typed IR to ELF64 ET_REL generation;
 2. ELF magic, class, endianness, type and machine fields;
 3. deterministic byte-for-byte output;
 4. signed and unsigned arithmetic lowering paths;
-5. target mismatch, malformed IR and unsupported function shape rejection.
+5. target mismatch, malformed IR and unsupported function shape rejection;\n6. host-linking and execution of emitted objects for successful i64/u32 values, i64 overflow, u32 division by zero and null-result rejection.
 
 Build and run:
 
 ~~~sh
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
 cmake --build build --target reaper-native-x86-64-backend-tests --parallel
-ctest --test-dir build -R native-x86-64-typed-ir-elf64 --output-on-failure
+ctest --test-dir build -R "native-x86-64-(typed-ir-elf64|generated-code-execution)" --output-on-failure
 ~~~
 
 A passing object-generation test does not establish linker compatibility, executable loading, native source-language coverage, DAK ABI compatibility or full backend parity. Those require separate end-to-end tests.
