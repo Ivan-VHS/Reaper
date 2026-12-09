@@ -903,13 +903,18 @@ int reaper_akira_world_load_json(
     ReaperAkiraWorldError *error)
 {
     ReaperHarwValueError parse_error;
-    if (out_world == NULL || json == NULL || json_length == 0u) {
+    if (out_world == NULL) {
         akira_error(error, REAPER_AKIRA_WORLD_INVALID_ARGUMENT, 0u,
-                    "JSON input and output world are required");
+                    "output world is required");
         return 0;
     }
     memset(out_world, 0, sizeof *out_world);
     if (error != NULL) memset(error, 0, sizeof *error);
+    if (json == NULL || json_length == 0u) {
+        akira_error(error, REAPER_AKIRA_WORLD_INVALID_ARGUMENT, 0u,
+                    "non-empty JSON input is required");
+        return 0;
+    }
 
     if (!reaper_harw_value_parse_json(json, json_length,
                                       &out_world->document, &parse_error)) {
