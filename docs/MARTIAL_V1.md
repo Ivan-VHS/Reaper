@@ -1,8 +1,8 @@
-# Martial Guardian scoring API v1
+# Martial scoring API v1
 
 ## Purpose
 
-The Martial Guardian module provides deterministic, pure scoring functions for martial-arts fantasy and Wuxia game systems. It does not execute combat actions, control devices, or predict real-world fighting outcomes.
+The Martial module provides deterministic, pure scoring functions for martial-arts fantasy and Wuxia game systems. It does not execute combat actions, control devices, or predict real-world fighting outcomes.
 
 Every profile function accepts eight integer training metrics in this exact order:
 
