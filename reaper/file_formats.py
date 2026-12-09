@@ -294,11 +294,33 @@ def file_is_artifact(path: str) -> bool:
     )
 
 
+def file_is_test(path: str) -> bool:
+    if not isinstance(path, str):
+        raise TypeError("file path must be text")
+    normalized = path.replace(chr(92), "/").casefold()
+    name = _basename(normalized)
+    parts = {part for part in normalized.split("/") if part}
+    info = classify_file(path)
+    return bool(
+        (info is not None and info.kind == "test-fixture")
+        or bool({"test", "tests", "spec", "specs", "fixtures", "conformance", "integration", "__tests__"} & parts)
+        or name.startswith("test_")
+        or name.endswith(("_test.py", "_test.go"))
+        or ".test." in name
+        or ".spec." in name
+        or ".fixture." in name
+    )
+
 def file_is_secret(path: str) -> bool:
     info = classify_file(path)
     return bool(info is not None and info.secret)
 
 
 def file_format_registry() -> list[dict[str, str | bool]]:
-    """Return a deterministic snapshot of the built-in suffix registry."""
-    return [info.to_dict() for info in _ROWS]
+    """Return a deterministic snapshot, including exact-name and pattern entries."""
+    patterns = (
+        FileFormat(".env.*", "dotenv.environment", "dotenv", "configuration", "dotenv"),
+        FileFormat(".fixture.*", "test.fixture", "test", "test-fixture", "fixture"),
+        FileFormat(".Dockerfile", "dockerfile.fragment", "container", "build", "docker"),
+    )
+    return [info.to_dict() for info in (*_ROWS, *_EXACT_NAMES.values(), *patterns)]
