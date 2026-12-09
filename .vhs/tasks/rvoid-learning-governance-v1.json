@@ -4,10 +4,10 @@
   "repository": "Ivan-VHS/Reaper",
   "task_kind": "code",
   "primary_workstream": "language-engineering",
-  "primary_language": "c",
+  "primary_language": "reaper",
   "selected_languages": [
-    "c",
-    "reaper"
+    "reaper",
+    "c"
   ],
-  "rationale": "C17 provides checked portable Q16.16 arithmetic with regression coverage; Reaper owns RVoid dataset admission, privacy/provenance policy and candidate qualification, with executable fixtures on the reference runtime and VM."
+  "rationale": "Reaper owns the RVoid learning-governance policy and executable data/evaluation contracts; C17 provides the mandatory checked Q16.16 implementation anchor and regression-tested native primitive."
 }
