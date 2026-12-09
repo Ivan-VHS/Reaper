@@ -180,6 +180,7 @@ class ReaperStudio(tk.Tk):
         for mode, label in (
             ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
             ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
+            ("mora", "MORA / DAK"),
         ):
             view_menu.add_radiobutton(label=label, variable=self._theme_mode, value=mode, command=self.apply_visual_theme)
         view_menu.add_separator()
