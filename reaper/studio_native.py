@@ -289,6 +289,7 @@ class NativeStudioWorkbench:
         self._tree_nodes: dict[str, Node] = {}
         self._flow_nodes: dict[str, Node] = {}
         self._analysis: dict[str, Any] = {}
+        self._last_analysis_error: str | None = None
         self._refresh_job: str | None = None
         self._events: list[str] = []
         self._terminal_lines: list[str] = []
@@ -527,11 +528,11 @@ class NativeStudioWorkbench:
         try:
             if self._refresh_job is not None:
                 self.window.after_cancel(self._refresh_job)
-            self._refresh_job = self.window.after(350, self.refresh)
+            self._refresh_job = self.window.after(350, lambda: self.refresh(log_event=False))
         except self.tk.TclError:
             self._refresh_job = None
 
-    def refresh(self) -> None:
+    def refresh(self, *, log_event: bool = True) -> None:
         try:
             source, filename = self._source()
             self._analysis = inspect_source(source, filename)
@@ -541,15 +542,20 @@ class NativeStudioWorkbench:
             self._render_theme_tokens()
             self._render_project_tree()
             self._render_workspace()
-            if self._analysis["error"]:
+            error = self._analysis["error"]
+            if error:
                 self.status_var.set("AST не обновлено · ошибка frontend")
-                self._append_terminal(f"AST: {self._analysis['error']}")
+                if error != self._last_analysis_error:
+                    self._append_terminal(f"AST: {error}")
+                self._last_analysis_error = error
             else:
+                self._last_analysis_error = None
                 self.status_var.set(
                     f"AST: {self._analysis['node_count']} узлов · "
                     f"{self._analysis['source_bytes']} UTF-8 bytes"
                 )
-            self._event(f"Синхронизирована структура {filename}")
+            if log_event:
+                self._event(f"Синхронизирована структура {filename}")
         except self.tk.TclError:
             return
 
