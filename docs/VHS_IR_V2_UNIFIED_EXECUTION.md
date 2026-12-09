@@ -184,9 +184,9 @@ A failed or unimplemented gate keeps the relevant language feature at `specified
 
 **Stage A — contract:** freeze v2 schema, opcode registry, language profiles and repository adoption manifests (this change).
 
-**Stage B — verifier:** implement Reaper reference verifier and independent fixed-storage C11 verifier in Pytyliki. Add block arguments, dominance, type/effect checks, memory tokens and cleanup-scope verification.
+**Stage B — verifier:** the initial Reaper verifier and bounded reference VM now execute a closed scalar/CFG slice (`const.int`, `const.bool`, `value.copy`, checked integer add, return and branch terminators), with type checks, UTF-8 source-span checks, SSA dominance, block arguments, effects, checked overflow, capability denial and step/wall-time limits. The independent fixed-storage C11 v2 verifier in Pytyliki, memory-token verification, full ownership transitions, exception cleanup and expanded opcode families remain next gates.
 
-**Stage C — Reaper vertical slice:** produce v2 from the existing supported Reaper subset; execute the exact same fixtures in the reference VM and existing native slice.
+**Stage C — Reaper vertical slice:** connect the source compiler to the v2 producer and compare the same source-generated v2 fixtures across the reference VM and existing native slice. The current checked-add module is hand-authored IR and proves only that the first VM profile executes a verified module.
 
 **Stage D — native ABI:** lower the verified scalar/control-flow subset to DABI64 and at least one standard host ABI; validate object/relocation/link/loader behavior.
 
