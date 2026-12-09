@@ -1,0 +1,60 @@
+# Reaper Studio Native Shell v1
+
+**Repository:** Ivan-VHS/Reaper  
+**Implementation:** C17 shell contract and Windows Win32 application  
+**Design profile:** Mora Noir, dark workspace, opaque high-contrast editor, white text, restrained amber and blue actions  
+**Runtime boundary:** Existing Reaper reference runtime; this shell does not claim full native compiler parity.
+
+## 1. Purpose
+
+This increment adds a real native desktop host alongside the existing Python/Tk Studio. The Windows application uses Win32 windows, common controls, Rich Edit, native file dialogs and child-process pipes. The C17 shell core owns a bounded command catalogue, page/action/capability decisions, stale-worker result rejection and responsive pane layout calculations.
+
+The application is not an HTML wrapper and does not load the supplied browser prototype. The editor, project-file selection, UTF-8 source loading and saving, undo/redo controls, output surface, syntax check and program execution are native host operations.
+
+## 2. Implemented native behavior
+
+| Capability | Native behavior | Evidence boundary |
+|---|---|---|
+| Desktop shell | Win32 top-level window, native toolbar, project tree, source editor, inspector, output panel and status line | Built only on Windows; C17 shell contract is portable |
+| Design | Dark Mora surfaces, white text, amber primary action, blue check action, high-contrast opaque editor/output | No blur or parallax over source text |
+| Responsive layout | Wide, medium and narrow pane plans; inspector and project tree collapse at smaller widths | Shared C17 breakpoint logic and tests |
+| Source files | Open .rpr/.most, validate UTF-8, cap source at 16 MiB, save using a flushed temporary file and replace operation | Windows native filesystem APIs |
+| Editor | Native Rich Edit control with text selection, keyboard input, undo and redo | Edit history is provided by Rich Edit, not simulated |
+| Syntax check | Launches python -m reaper --check --syntax-only <file> and streams child stdout/stderr into the output panel | Uses the installed Reaper reference runtime |
+| Run | Launches python -m reaper --engine vm <file> and streams actual VM output and exit status | Uses the installed Reaper reference runtime |
+| Background results | Worker runs outside the UI thread; the result is delivered back to the window message loop | Output is bounded; editor revisions are tracked in the C17 contract |
+| Command policy | Page/action allowlist, explicit capability match, session scope and confirmation gate for mutating actions | Unit-tested C17 policy; this is not an OS security boundary |
+| Command search | Reuses the existing deterministic native command-ranking implementation | Search ranks commands and never executes them |
+
+Set REAPER_PYTHON to the full path of the Python executable when python.exe is not available on PATH.
+
+## 3. Explicitly not claimed in v1
+
+The existing reaper-c C17 executable is a partial compiler track and is not yet a feature-equivalent native implementation of the full Reaper language. The native shell therefore labels its execution backend as the **Reaper reference runtime**. It does not route arbitrary modules through the expression-only native reaper-c path or report a native AOT build when no such build has occurred.
+
+The following prototype-level capabilities are not yet native in this increment: visual UI builder/canvas, widget AST editing, UX Flow graph editor, Quality Forge autofix, plugin-authoring workbench, full project directory indexing, a DAP client/debug panes, source formatter parity, native compiler pipeline inspection, export/package wizard, network/offline queue and cross-device features. They must be integrated against their existing contracts and real service APIs in later increments; no placeholder buttons are exposed for them here.
+
+The current shell is Windows-native. Other platforms continue using the existing reaper-studio Python/Tk application until a platform-specific native host is delivered and verified.
+
+## 4. Build and verify
+
+From the repository root:
+
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+    cmake --build build --config Release --target reaper-studio-native reaper-studio-shell-tests
+    ctest --test-dir build -C Release --output-on-failure -R native-studio-shell-contract
+
+On non-Windows hosts, the portable reaper_studio_native library and its C test target are available; the Win32 application target is intentionally omitted.
+
+## 5. Next implementation gates
+
+1. Complete the native DAP client for launch, breakpoints, stack/scopes, continue, step and stop against reaper.dap.
+2. Add an indexed project tree with bounded traversal, ignore rules and file-watch refresh.
+3. Add a native formatter adapter and verify output against LanguageService fixtures.
+4. Add native diagnostic navigation and filter views using stable diagnostic codes/source spans.
+5. Connect the UI builder to Reaper's existing Studio Experience and dimension-constructor contracts.
+6. Add a real component tree, inspector editing, canvas layout, preview state and deterministic .rpr serialization.
+7. Port UX Flow and Quality Forge as real contract-backed workbenches, with explicit per-check evidence.
+8. Add a real local plugin lifecycle and permission surface; do not imply that inspection activates a plugin.
+9. Add a native build/export pipeline only after C17 backend coverage supports the requested project target.
+10. Run Windows accessibility, keyboard, high-DPI, large-project and full runtime regression tests before replacing the Python/Tk fallback.
