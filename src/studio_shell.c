@@ -127,11 +127,14 @@ ReaperStudioDecision reaper_studio_command_decide(
     ReaperStudioCapability granted_capability, int confirmed) {
     ReaperStudioCapability required = REAPER_STUDIO_CAP_COUNT;
     if (confirmed != 0 && confirmed != 1) return REAPER_STUDIO_DENY_INVALID_ARGUMENT;
-    if (page < 0 || page >= REAPER_STUDIO_PAGE_COUNT) return REAPER_STUDIO_DENY_UNKNOWN_PAGE;
-    if (action < 0 || action >= REAPER_STUDIO_ACTION_COUNT) return REAPER_STUDIO_DENY_UNKNOWN_ACTION;
+    if ((int)page < 0 || (int)page >= (int)REAPER_STUDIO_PAGE_COUNT)
+        return REAPER_STUDIO_DENY_UNKNOWN_PAGE;
+    if ((int)action < 0 || (int)action >= (int)REAPER_STUDIO_ACTION_COUNT)
+        return REAPER_STUDIO_DENY_UNKNOWN_ACTION;
     if (!page_action_valid(page, action, &required)) return REAPER_STUDIO_DENY_UNKNOWN_ACTION;
     if (scope != REAPER_STUDIO_SCOPE_SESSION) return REAPER_STUDIO_DENY_SCOPE;
-    if (granted_capability < 0 || granted_capability >= REAPER_STUDIO_CAP_COUNT ||
+    if ((int)granted_capability < 0 ||
+        (int)granted_capability >= (int)REAPER_STUDIO_CAP_COUNT ||
         granted_capability != required) return REAPER_STUDIO_DENY_CAPABILITY;
     if (action_requires_confirmation(page, action) && confirmed != 1)
         return REAPER_STUDIO_DENY_CONFIRMATION;
