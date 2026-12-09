@@ -32,6 +32,12 @@ NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
 
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
+    "ok": (1, 2), "err": (1, 4), "some": (1, 1), "none": (0, 0),
+    "result_is_ok": (1, 1), "result_is_err": (1, 1),
+    "result_value": (1, 1), "result_error": (1, 1),
+    "option_is_some": (1, 1), "option_is_none": (1, 1),
+    "option_value": (1, 1), "option_or": (2, 2),
+    "map_ok": (2, 2), "map_err": (2, 2), "zip_ok": (2, 2), "zip3_ok": (3, 3),
     "divmod_euclidean": (2, 2), "euclidean_divmod": (2, 2),
     "quotient": (2, 2), "remainder": (2, 2), "is_divisible": (2, 2),
     "partition": (2, 2), "distribute": (2, 2), "proportional_split": (2, 2),
@@ -503,7 +509,7 @@ class TypeChecker:
                 right = self._generic_parts(argument_types[1])
                 if left and right and left[0] == right[0] == "Result":
                     return "Result<List[Any], Any>"
-                return "Result<List[Any]>, Any>"
+                return "Result<List[Any], Any>"
             if name == "zip3_ok":
                 return "Result<List[Any], Any>"
             if name == "push" and argument_types:
@@ -729,9 +735,20 @@ class TypeChecker:
         if name == "duck_adapt" and any(item not in {"Map", ANY} for item in types[:2]):
             self._report(node, "RPR-T0008", "duck_adapt() expects source and defaults to be Maps")
 
-        if name in {"is_ok", "is_err", "result_value", "result_error", "result_context", "result_or", "result_map", "result_and_then", "result_recover"} and types:
-            if types[0] != ANY and not types[0].startswith("Result["):
-                self._report(node, "RPR-T0011", f"{name}() expects a Result, got {types[0]}")
+        result_builtins = {
+            "is_ok", "is_err", "result_is_ok", "result_is_err", "result_value",
+            "result_error", "result_context", "result_or", "result_map",
+            "result_and_then", "result_recover", "map_ok", "map_err", "zip_ok", "zip3_ok",
+        }
+        if name in result_builtins and types:
+            checked_types = types if name in {"zip_ok", "zip3_ok"} else types[:1]
+            for value_type in checked_types:
+                if value_type != ANY and not value_type.startswith(("Result<", "Result[")):
+                    self._report(node, "RPR-T0011", f"{name}() expects a Result, got {value_type}")
+
+        if name in {"option_is_some", "option_is_none", "option_value", "option_or"} and types:
+            if types[0] != ANY and not types[0].startswith(("Option<", "Option[")):
+                self._report(node, "RPR-T0011", f"{name}() expects an Option, got {types[0]}")
 
         if name == "ok" and len(types) > 1 and types[1] not in {"Context", "Optional[Context]", ANY}:
             self._report(node, "RPR-T0012", f"ok() context must be Context, got {types[1]}")
