@@ -85,7 +85,7 @@ def _validate_component(node: UIComponent, seen: set[str], depth: int, count: li
         raise UIBuilderError(f"UI tree exceeds maximum node count ({MAX_UI_NODES})")
     if not isinstance(node, UIComponent):
         raise UIBuilderError("every child must be a UIComponent")
-    if node.type not in COMPONENT_TYPES:
+    if not isinstance(node.type, str) or node.type not in COMPONENT_TYPES:
         raise UIBuilderError(f"unsupported component type: {node.type!r}")
     if not isinstance(node.id, str) or not _ID_PATTERN.fullmatch(node.id):
         raise UIBuilderError(f"invalid component id: {node.id!r}")
@@ -95,6 +95,8 @@ def _validate_component(node: UIComponent, seen: set[str], depth: int, count: li
     seen.add(folded_id)
     if not isinstance(node.props, Mapping):
         raise UIBuilderError(f"properties for {node.id!r} must be a mapping")
+    if not isinstance(node.children, tuple):
+        raise UIBuilderError(f"children for {node.id!r} must be an immutable tuple")
     unknown = set(node.props) - _PROPERTY_KEYS[node.type]
     if unknown:
         raise UIBuilderError(
@@ -157,13 +159,13 @@ def _validate_component(node: UIComponent, seen: set[str], depth: int, count: li
 def validate_design(design: UIDesign) -> None:
     if not isinstance(design, UIDesign):
         raise UIBuilderError("expected a UIDesign")
-    if design.version != UI_VERSION:
+    if type(design.version) is not int or design.version != UI_VERSION:
         raise UIBuilderError(f"unsupported UI design version: {design.version!r}")
     if not isinstance(design.name, str) or not design.name.strip() or len(design.name) > 80:
         raise UIBuilderError("screen name must contain 1–80 characters")
     if not isinstance(design.root, UIComponent):
         raise UIBuilderError("the screen root must be a UIComponent")
-    if design.root.type not in CONTAINER_TYPES:
+    if not isinstance(design.root.type, str) or design.root.type not in CONTAINER_TYPES:
         raise UIBuilderError("the screen root must be a column, row or card")
     _validate_component(design.root, set(), 1, [0])
 
@@ -286,7 +288,10 @@ def _value_to_design(value: Any) -> UIDesign:
     version = value.get("version")
     if type(version) is not int or version != UI_VERSION:
         raise UIBuilderError(f"unsupported UI version: {version!r}")
-    design = UIDesign(str(value.get("name", "")), _mapping_to_component(value.get("root")), version)
+    name = value.get("name")
+    if not isinstance(name, str):
+        raise UIBuilderError("screen name must be text")
+    design = UIDesign(name, _mapping_to_component(value.get("root")), version)
     validate_design(design)
     return design
 
