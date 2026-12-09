@@ -15,10 +15,10 @@
 | 4 | Tighten the meaningful-C implementation anchor | Exclude test, example, fixture, generated, vendor, documentation and workflow paths; retain actual tools/ implementations | Legitimate source under unusual directories needs explicit review | High | Implemented |
 | 5 | Add C regression tests for new languages and excluded anchor paths | Strict C17 test binary passes all positive and negative cases | Incorrect path classification or parser regression | High | Implemented |
 | 6 | Synchronize workflow filter, machine-readable map and bridge documentation | All sources reflect the same extension map; deleted paths are not treated as additions | Map/regex drift; inspect the resulting diff | High | Implemented |
-| 7 | Run strict C17 build and regression tests | Compile with strict warnings and execute tests | Local toolchain or hosted runner differences | Medium | Pending CI |
-| 8 | Validate task manifest and changed-path semantics | Exactly one task manifest; selected primary language; all edited source paths represented | Manifest correctness does not prove runtime support | High | Ready |
+| 7 | Run strict C17 build and regression tests | Compile with strict warnings and execute tests | Local toolchain or hosted runner differences | Medium | Pending (queued) |
+| 8 | Validate task manifest and changed-path semantics | Exactly one task manifest; selected primary language; all edited source paths represented | Manifest correctness does not prove runtime support | High | Verified |
 | 9 | Open a reviewable PR and inspect its checks | PR targets main; no direct push to protected main; language gate runs | Workflow permissions or runner failures | Medium | Ready |
-| 10 | Reforecast from CI evidence and close the loop | Report delivered paths, commit/PR and exact observed check results | Do not claim untested runtimes are supported | High | Ready |
+| 10 | Reforecast from CI evidence and close the loop | Inspect the hosted C17 build, language gate and static analysis results | Do not claim untested runtimes are supported | High | Pending |
 
 ## Known / Inferred / Unknown
 
@@ -43,4 +43,6 @@
 - Implemented the C extension map, language-ID length bound and meaningful-anchor path classification.
 - Added regression cases for YNI, OCaml, Erlang, WebAssembly and excluded C paths.
 - Synchronized the Actions source filter and machine-readable language-routing map.
-- CI results are pending; update this section only after checking the actual run output.
+- Task manifest parsed and its required fields, primary-language selection and C anchor selection were checked.
+- Draft PR #745 is open against main; the latest C17 and language-gate jobs are queued.
+- CI results are not yet verified; do not treat queued checks as passing.
