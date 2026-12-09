@@ -6,6 +6,7 @@
 #include <commctrl.h>
 #include <commdlg.h>
 #include <richedit.h>
+#include <shlobj.h>
 
 #include "reaper/studio_shell.h"
 #include "reaper/lexer.h"
@@ -23,12 +24,15 @@
 #define APP_MAX_SOURCE_BYTES (16u * 1024u * 1024u)
 #define APP_MAX_OUTPUT_BYTES (2u * 1024u * 1024u)
 #define WM_ENGINE_FINISHED (WM_APP + 17u)
+#define PROJECT_TREE_ENTRY_LIMIT 2000u
+#define PROJECT_TREE_MAX_DEPTH 4u
 
 #define ID_FILE_NEW 1000
 #define ID_FILE_OPEN 1001
 #define ID_FILE_SAVE 1002
 #define ID_FILE_SAVE_AS 1003
 #define ID_FILE_EXIT 1004
+#define ID_PROJECT_OPEN_FOLDER 1301
 #define ID_EDIT_UNDO 1101
 #define ID_EDIT_REDO 1102
 #define ID_EDIT_FORMAT 1103
@@ -40,6 +44,7 @@
 #define ID_BUTTON_CHECK 2003
 #define ID_BUTTON_RUN 2004
 #define ID_BUTTON_FORMAT 2005
+#define ID_BUTTON_FOLDER 2006
 #define ID_PROJECT_TREE 2101
 #define ID_EDITOR 2102
 #define ID_OUTPUT 2103
@@ -74,7 +79,9 @@ typedef struct {
     HWND check_button;
     HWND run_button;
     HWND format_button;
+    HWND folder_button;
     wchar_t current_file[APP_MAX_PATH];
+    wchar_t project_root[APP_MAX_PATH];
     uint64_t revision;
     int dirty;
     int loading;
