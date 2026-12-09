@@ -31,6 +31,8 @@ Use [engineering governance v1](docs/ENGINEERING_GOVERNANCE_V1.md) for the full 
 
 ## Documentation changes are part of implementation
 
+Follow [the documentation compression and integrity standard](docs/DOCUMENTATION_COMPRESSION_STANDARD.md). Preserve language semantics, diagnostics, ABI/IR contracts, effects, resource limits and maturity evidence while removing repetition.
+
 Update documentation in the same pull request whenever behavior, grammar, flags, configuration, schemas, public interfaces, build commands, diagnostics, platform support or operational procedures change.
 
 For each affected document:
