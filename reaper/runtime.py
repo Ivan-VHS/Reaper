@@ -1498,6 +1498,8 @@ class Interpreter:
         register("pytyliki_orthogonal", pytyliki_orthogonal, 4, 4)
         from .evolution_pack import install_evolution_builtins
         install_evolution_builtins(self, register)
+        from .shellfish_taxonomy import install_shellfish_taxonomy_builtins
+        install_shellfish_taxonomy_builtins(self, register)
 
         from . import octa8 as _octa8
 
