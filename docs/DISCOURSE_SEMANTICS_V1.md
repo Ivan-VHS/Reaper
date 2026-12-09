@@ -152,7 +152,7 @@ All transformations are pure: they construct a new list and do not mutate the ca
 
 ## 7. Native boundary
 
-The C17 API exposes a read-only operator registry and validates a borrowed, length-delimited envelope before native consumers accept it. It performs no allocation and retains no caller pointers. The boundary validator checks ABI version, text extents, collection counts, route-state consistency, landing lifetime and cadence bounds.
+The C17 API exposes a read-only operator registry and validates a borrowed, length-delimited envelope before native consumers accept it. It performs no allocation and retains no caller pointers. C fields are length-delimited UTF-8 byte spans; the validator checks strict UTF-8 validity and counts Unicode code points so its text limits match the Reaper reference semantics. It also checks ABI version, collection counts, route-state consistency, landing lifetime and cadence bounds.
 
 The C17 layer does not evaluate the seven transformations. The Python reference runtime remains the executable compatibility implementation for this source-level module. Native compiler/VM parity requires its own lowering, effects, conformance and deterministic replay work before being advertised.
 
