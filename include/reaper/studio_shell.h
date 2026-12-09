@@ -106,6 +106,16 @@ typedef enum {
     REAPER_STUDIO_LAYOUT_WIDE
 } ReaperStudioLayoutMode;
 
+#define REAPER_STUDIO_FORMAT_SOURCE_MAX (2u * 1024u * 1024u)
+#define REAPER_STUDIO_FORMAT_MAX_NESTING 128u
+
+typedef struct {
+    char message[192];
+    size_t line;
+    size_t column;
+    size_t required_bytes;
+} ReaperStudioFormatError;
+
 typedef struct {
     ReaperStudioLayoutMode mode;
     unsigned int project_width;
@@ -139,6 +149,17 @@ int reaper_studio_worker_result_is_current(
     uint64_t current_revision,
     uint64_t result_revision,
     int result_valid
+);
+
+/* Native indentation formatter. A NULL output with zero capacity is a sizing pass. */
+int reaper_studio_format_source(
+    const char *source,
+    size_t source_size,
+    unsigned int indent_width,
+    char *output,
+    size_t output_capacity,
+    size_t *output_size,
+    ReaperStudioFormatError *error
 );
 
 /* Bounded responsive pane plan shared by native UI hosts. */
