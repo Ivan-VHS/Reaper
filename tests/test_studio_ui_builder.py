@@ -60,6 +60,12 @@ class UIDocumentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at most"):
             validate_ui_document(document)
 
+    def test_rejects_unreasonable_touch_target_dimensions(self) -> None:
+        document = default_ui_document()
+        document["widgets"][0]["min_width"] = 513
+        with self.assertRaisesRegex(ValueError, "min_width"):
+            validate_ui_document(document)
+
     def test_save_and_load_round_trip(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "studio.reaper-ui.json"
