@@ -152,7 +152,12 @@ int reaper_studio_worker_result_is_current(
     int result_valid
 );
 
-/* Native indentation formatter. A NULL output with zero capacity is a sizing pass. */
+/*
+ * Native indentation formatter. source must expose source_size bytes followed
+ * by a NUL sentinel and must not contain embedded NUL bytes. A NULL output
+ * with zero capacity is a sizing pass. The operation never writes partial
+ * formatted output when validation or capacity checks fail.
+ */
 int reaper_studio_format_source(
     const char *source,
     size_t source_size,
