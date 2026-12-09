@@ -705,12 +705,12 @@ static void start_engine(int check_only) {
         set_status(L"The Reaper runtime is already active");
         return;
     }
-    if (g_studio.current_file[0] == L'\0' || g_studio.dirty) {
-        if (!save_source_file()) return;
-    }
     if (!check_only && MessageBoxW(g_studio.window,
             L"Run the saved source with the Reaper VM reference runtime?",
             L"Confirm program execution", MB_ICONQUESTION | MB_YESNO) != IDYES) return;
+    if (g_studio.current_file[0] == L'\0' || g_studio.dirty) {
+        if (!save_source_file()) return;
+    }
     if (reaper_studio_command_decide(REAPER_STUDIO_PAGE_EDITOR,
             check_only ? REAPER_STUDIO_ACTION_CHECK : REAPER_STUDIO_ACTION_RUN,
             REAPER_STUDIO_SCOPE_SESSION, REAPER_STUDIO_CAP_SOURCE_EDIT,
@@ -837,6 +837,9 @@ static void layout_children(HWND window) {
     MoveWindow(g_studio.status, 0, (int)height - 26, (int)width, 26, TRUE);
     MoveWindow(g_studio.open_button, 12, 9, 74, 30, TRUE);
     MoveWindow(g_studio.save_button, 92, 9, 74, 30, TRUE);
+    ShowWindow(g_studio.check_button, width >= 270u ? SW_SHOW : SW_HIDE);
+    ShowWindow(g_studio.run_button, width >= 350u ? SW_SHOW : SW_HIDE);
+    ShowWindow(g_studio.format_button, width >= 440u ? SW_SHOW : SW_HIDE);
     MoveWindow(g_studio.check_button, 174, 9, 82, 30, TRUE);
     MoveWindow(g_studio.run_button, 264, 9, 74, 30, TRUE);
     MoveWindow(g_studio.format_button, 346, 9, 84, 30, TRUE);
