@@ -156,3 +156,7 @@ The Python reference runtime defines current behavioral semantics. The native C1
 ## Contributing and license
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing syntax, semantics, IR, runtime or backend contracts. Report security issues through [SECURITY.md](SECURITY.md). Reaper is distributed under [Apache-2.0](LICENSE).
+
+## Sovereign repository operations
+
+See [Sovereign repository operations](.ivhs/README.md) for origin auditing, verified offline Git bundles, guarded internal mirroring, and Forgejo migration procedures.
