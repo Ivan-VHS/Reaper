@@ -59,6 +59,19 @@ int reaper_ui_scale_value(double value, double factor, double minimum, double ma
     return 1;
 }
 
+int reaper_ui_resolve_target_size(double requested_width, double requested_height, double minimum_edge, ReaperUiTargetSize *resolved) {
+    ReaperUiTargetSize result;
+    if (resolved == NULL ||
+        !finite_between(requested_width, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(requested_height, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(minimum_edge, 1.0, 256.0)) return 0;
+
+    result.width = requested_width < minimum_edge ? minimum_edge : requested_width;
+    result.height = requested_height < minimum_edge ? minimum_edge : requested_height;
+    *resolved = result;
+    return 1;
+}
+
 int reaper_ui_extent_overflow(double viewport_width, double viewport_height, double content_width, double content_height, ReaperUiOverflow *overflow) {
     if (overflow == NULL || !finite_between(viewport_width, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
         !finite_between(viewport_height, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
