@@ -1,0 +1,20 @@
+make source := file_format("src/kernel.c")
+emit source["format_id"]
+emit source["kind"]
+emit source["backend"]
+
+when file_is_generated("generated/client.pb.go") {
+    emit "generated source"
+}
+
+when file_is_test("tests/test_runtime.py") {
+    emit "test input"
+}
+
+when file_is_artifact("build/reaper-c.exe") {
+    emit "build output"
+}
+
+when file_is_secret("release/signing.pem") {
+    emit "sensitive material"
+}
