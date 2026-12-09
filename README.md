@@ -14,6 +14,8 @@ Reaper is a programming language for expressing ordered data transformations, ty
 
 The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
 
+Open the **Native Workbench** from View, the toolbar, or **Ctrl+Alt+W** for a live AST inspector, source-flow view, type/theme quality report, Reaper language templates and bounded source/AST exports. The workbench is native Tkinter UI and delegates parsing, type checking, execution and debugging to existing Reaper services. Its ZIP output is a source archive, not a compiled binary.
+
 
 ## Language model
 
