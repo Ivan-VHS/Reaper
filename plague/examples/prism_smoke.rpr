@@ -79,6 +79,44 @@ assert(plan["capability_count"] == 3, "capability budget must count declared nee
 make repeated := prism["compile_plan"](prism_spec, delocator)
 assert(repeated[0] == "ready" and repeated[1] == plan, "identical descriptors must produce identical plans")
 
+make tie_prism := {
+    "schema": "reaper.prism/v1",
+    "id": "tie_prism",
+    "target": "repo://billing",
+    "lens": "public_interfaces",
+    "delocator_id": "delocator_core",
+    "delocator_version": "1.4.0",
+    "abi": 1,
+    "include": ["src/public/**", "docs/**"],
+    "exclude": [],
+    "saturators": ["unused_summarizer", "scan_deps"],
+    "capabilities": ["repo.read"],
+    "post_rules": [],
+    "budget": {"max_functions": 8, "max_capabilities": 8}
+}
+make tie_result := prism["compile_plan"](tie_prism, delocator)
+assert(tie_result[0] == "ready", "independent saturators must form a valid plan")
+assert(tie_result[1]["nodes"][0]["id"] == "scan_deps", "lexically smallest ready ID must win the tie")
+assert(tie_result[1]["nodes"][1]["id"] == "unused_summarizer", "remaining ready node must follow deterministically")
+
+make scope_prism := {
+    "schema": "reaper.prism/v1",
+    "id": "scope_prism",
+    "target": "repo://billing",
+    "lens": "public_interfaces",
+    "delocator_id": "delocator_core",
+    "delocator_version": "1.4.0",
+    "abi": 1,
+    "include": ["src/public/**"],
+    "exclude": [],
+    "saturators": ["doc_synthesizer"],
+    "capabilities": ["repo.read", "report.write"],
+    "post_rules": [],
+    "budget": {"max_functions": 8, "max_capabilities": 16}
+}
+make scope_result := prism["compile_plan"](scope_prism, delocator)
+assert(scope_result[0] == "blocked" and scope_result[1] == "write_scope_not_declared:docs/**", "write patterns outside Prism include must be rejected")
+
 make denied_prism := {
     "schema": "reaper.prism/v1",
     "id": "denied_prism",
@@ -174,5 +212,7 @@ assert(projected[0] == "ready", "MOUNT must advance to PROJECT")
 
 make invalid_digest := prism["base_new_run"]("run_002", "repo://billing", "bad")
 assert(invalid_digest[0] == "blocked", "Base must reject an unpinned source revision")
+assert(not prism["valid_path_pattern"]("../outside/**"), "path traversal patterns must be rejected")
+assert(not prism["valid_path_pattern"]("C:/outside/**"), "absolute drive paths must be rejected")
 
 emit "PLAGUE_PRISM_DELOCATOR_V1_OK"
