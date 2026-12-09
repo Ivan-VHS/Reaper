@@ -142,8 +142,9 @@ class Parser:
             value = self._expression()
             return Node(
                 "declare", declaration,
-                value=(name.value, declaration.kind == "VARY", declared_type),
+                value=(name.value, declaration.kind == "VARY"),
                 children=[value],
+                metadata={"declared_type": declared_type},
             )
         if self._match("REG"):
             declaration = self._previous()
@@ -232,9 +233,25 @@ class Parser:
             )
         self._pattern_depth += 1
         try:
-            return self._pattern_inner()
+            pattern = self._pattern_inner()
+            names = self._pattern_names(pattern)
+            if len(names) != len(set(names)):
+                raise self._error(self._previous(), "pattern binding names must be unique")
+            return pattern
         finally:
             self._pattern_depth -= 1
+
+    def _pattern_names(self, pattern: Any) -> list[str]:
+        if not isinstance(pattern, tuple) or not pattern:
+            return []
+        if pattern[0] == "bind":
+            return [pattern[1]]
+        if pattern[0] in {"list", "variant"}:
+            values = pattern[1] if pattern[0] == "list" else pattern[2]
+            return [name for item in values for name in self._pattern_names(item)]
+        if pattern[0] == "map":
+            return [name for _key, item in pattern[1] for name in self._pattern_names(item)]
+        return []
 
     def _pattern_inner(self) -> Any:
         if self._match("NUMBER"):
@@ -254,6 +271,8 @@ class Parser:
             name = self._previous().value
             if name == "_":
                 return ("wildcard",)
+            if name == "None":
+                return ("variant", "None", ())
             if self._match("("):
                 items = []
                 self._skip_newlines()
