@@ -43,8 +43,8 @@ Import the pure Reaper domain functions for cultivation metrics and produce trac
 
 ```rpr
 import "stdlib/veg_ecological_core.rpr" as veg
-make yield := veg["veg_yield_kg_ha"](1200, 2)
-make irrigation := veg["veg_irrigation_efficiency_bps"](75, 100)
+make yield := veg["veg_yield"](1200, 2)
+make irrigation := veg["veg_irrigation_eff"](75, 100)
 emit yield
 emit irrigation
 ```
