@@ -71,6 +71,14 @@ The end-to-end test assembles and links this generated code with a host harness.
 
 The scalar backend deliberately rejects emit, each, list/index operations, dynamic calls, captures and collection built-ins. MIR/LIR can represent some of those operations, but a representation is not a runtime implementation. The next compiler work is the DAK string/list/iterator and I/O runtime, then ownership and effect-aware lowering.
 
+## Direct Canonical Typed IR to ELF64 object emitter
+
+A separate, deliberately narrow vertical slice accepts verified Canonical Typed IR v1 and emits an ELF64 x86-64 ET_REL object directly. It reuses the repository's ELF64 writer and does not use the DAK custom calling convention. The target is x86_64-unknown-linux-gnu with a System V AMD64 C-facing entry adapter.
+
+The exact scope is one parameter-free function and one basic block, returning i64 or u32 from constant, copy and checked scalar arithmetic operations. It is wired as the CMake target reaper_native_x86_64_backend and has a focused positive/negative test executable. See [Direct Typed IR to x86-64 ELF64 backend v1](NATIVE_TYPED_IR_X86_64_BACKEND_V1.md).
+
+This API does not yet connect the full .rpr parser/HIR/MIR/LIR route to direct ELF output. It does not replace the DABI64 LIR assembly backend, and it is not a DAK kernel ABI implementation. Multi-block CFG, general calls, register allocation, full ABI lowering, executable linking/loading and other CPU targets remain unqualified.
+
 ## DAK DABI64 v1
 
 DABI64 is a custom x86-64 DAK calling convention, not System V. Each externally visible entry receives R10 = DAKCallFrame pointer and R11 = DAKCallResult pointer; RAX returns a DAKAbiStatus. The caller aligns RSP to 32 bytes before CALL. Frame, result and non-empty argument arrays are 16-byte aligned.
