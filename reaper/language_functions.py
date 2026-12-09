@@ -707,7 +707,9 @@ def compare_language_functions(
             right_symbols = _symbols(right_profile)
             added = tuple(sorted(right_symbols - left_symbols))
             removed = tuple(sorted(left_symbols - right_symbols))
-            same = not added and not removed
+            same = not added and not removed and all(
+                item.delta == 0 for item in metric_differences
+            )
         elif category_id == "delocator":
             same = (
                 left_profile.metric("normalized_fingerprint")
