@@ -342,6 +342,54 @@ const ReaperFileFormatInfo *reaper_file_format_for_path(const char *path) {
     return best;
 }
 
+static int ascii_equal_n(const char *value, size_t length, const char *expected) {
+    size_t expected_length = 0U;
+    size_t index;
+    if (value == NULL || expected == NULL) return 0;
+    while (expected[expected_length] != '\0') ++expected_length;
+    if (length != expected_length) return 0;
+    for (index = 0U; index < length; ++index) {
+        if (ascii_lower((unsigned char)value[index]) !=
+            ascii_lower((unsigned char)expected[index])) return 0;
+    }
+    return 1;
+}
+
+int reaper_file_path_is_test(const char *path) {
+    size_t path_length = 0U;
+    size_t start = 0U;
+    size_t index;
+    const char *basename;
+    const ReaperFileFormatInfo *format;
+    if (path == NULL || path[0] == '\0') return 0;
+    while (path[path_length] != '\0' &&
+           path_length <= REAPER_FILE_FORMAT_MAX_PATH_BYTES) ++path_length;
+    if (path_length == 0U || path_length > REAPER_FILE_FORMAT_MAX_PATH_BYTES) return 0;
+    format = reaper_file_format_for_path(path);
+    if (format != NULL && format->kind == REAPER_FILE_KIND_TEST_FIXTURE) return 1;
+    basename = path;
+    for (index = 0U; index < path_length; ++index) {
+        if (path[index] == '/' || path[index] == '\\\\') basename = path + index + 1U;
+        if (path[index] == '/' || path[index] == '\\\\') {
+            if (ascii_equal_n(path + start, index - start, "test") ||
+                ascii_equal_n(path + start, index - start, "tests") ||
+                ascii_equal_n(path + start, index - start, "spec") ||
+                ascii_equal_n(path + start, index - start, "specs") ||
+                ascii_equal_n(path + start, index - start, "fixtures") ||
+                ascii_equal_n(path + start, index - start, "conformance") ||
+                ascii_equal_n(path + start, index - start, "integration") ||
+                ascii_equal_n(path + start, index - start, "__tests__")) return 1;
+            start = index + 1U;
+        }
+    }
+    if (ascii_starts_with(basename, "test_")) return 1;
+    if (ascii_contains(basename, ".test.") ||
+        ascii_contains(basename, ".spec.") ||
+        ascii_contains(basename, ".fixture.")) return 1;
+    return ascii_ends_with(basename, "_test.py", 0) ||
+           ascii_ends_with(basename, "_test.go", 0);
+}
+
 const char *reaper_file_kind_name(ReaperFileKind kind) {
     switch (kind) {
         case REAPER_FILE_KIND_SOURCE: return "source";
