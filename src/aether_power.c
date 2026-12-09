@@ -103,18 +103,19 @@ ReaperAetherStatus reaper_aether_policy_evaluate(
     decision->background_quantum_ms = 0U;
     decision->flags = REAPER_AETHER_DECISION_PROCESS_HINT;
 
-    if (context->thermal_state == REAPER_AETHER_THERMAL_CRITICAL) {
+    if ((context->flags & (REAPER_AETHER_CONTEXT_INTERACTIVE |
+                           REAPER_AETHER_CONTEXT_AUDIO_ACTIVE |
+                           REAPER_AETHER_CONTEXT_REALTIME_NETWORK)) != 0U ||
+        context->input_idle_ms < 500U ||
+        context->p95_input_latency_us > REAPER_AETHER_INTERACTIVE_LATENCY_US) {
+        decision->profile = context->thermal_state == REAPER_AETHER_THERMAL_CRITICAL
+            ? REAPER_AETHER_PROFILE_QUIET : REAPER_AETHER_PROFILE_BALANCED;
+    } else if (context->thermal_state == REAPER_AETHER_THERMAL_CRITICAL) {
         decision->profile = REAPER_AETHER_PROFILE_QUIET;
         decision->tier = REAPER_AETHER_TIER_BACKGROUND_ACTIVE;
         decision->wake_window_ms = 50U;
         decision->background_quantum_ms = 50U;
         decision->flags |= REAPER_AETHER_DECISION_BATCH_BACKGROUND;
-    } else if ((context->flags & (REAPER_AETHER_CONTEXT_INTERACTIVE |
-                                  REAPER_AETHER_CONTEXT_AUDIO_ACTIVE |
-                                  REAPER_AETHER_CONTEXT_REALTIME_NETWORK)) != 0U ||
-               context->input_idle_ms < 500U ||
-               context->p95_input_latency_us > REAPER_AETHER_INTERACTIVE_LATENCY_US) {
-        decision->profile = REAPER_AETHER_PROFILE_BALANCED;
     } else if ((context->flags & REAPER_AETHER_CONTEXT_PERFORMANCE_REQUESTED) != 0U ||
                (telemetry->flags & REAPER_AETHER_TELEMETRY_ON_AC) != 0U) {
         decision->profile = (context->flags &
