@@ -40,6 +40,14 @@ The design contract defines three context-sensitive backend markers: `-` binds a
 
 **These forms are design-only and are not accepted by the current parser.** Existing subtraction, type annotations, map separators, collection literals and `::` flow semantics remain unchanged until a versioned grammar and backend conformance release promotes the feature.
 
+
+## Semantic declaration modifiers — specified
+
+Reaper's modifier proposal defines two composable families: **Sanctity** (purity, determinism, capabilities, ABI and verification contracts) and **Departure** (single-use calls, async tasks, cancellation, ownership transfer, rollback, disposal and scope teardown). Canonical spellings include `holy`, `sacred`, `godly`, `journey`, `retreat`, `migration` and `taking_leave`.
+
+The modifier syntax and all 40 contracts are specified in [Semantic Declaration Modifiers v1](docs/REAPER_SEMANTIC_MODIFIERS_V1.md). **This is a design contract only:** current `.rpr` source does not yet accept modifier prefixes, and class declarations remain a separate implementation milestone.
+
+
 ## МОСТ
 
 The alias registry contains 54 exact Russian mappings: 21 runtime-supported aliases and 33 lexically reserved aliases. Reserved aliases do not imply parser or runtime support. No stemming, inflection guessing or synonym resolution is performed. See [МОСТ implementation status](docs/MOST_IMPLEMENTATION_STATUS.md) and [alias registry](language/most_keyword_aliases.json).
