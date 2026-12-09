@@ -7,8 +7,11 @@ Both scanners are read-only and never execute the inspected project.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -20,6 +23,12 @@ JAVA_SOURCE = Path(__file__).resolve().parent / "java" / "src" / "main" / "java"
 PYTHON_SCANNER = Path(__file__).resolve().parent / "security" / "beelzebul.py"
 JAVA_MAIN = "org.ivanvhs.bav.Bav"
 SEVERITY_WEIGHT = {"critical": 25, "high": 12, "medium": 5, "low": 2, "info": 1}
+MAX_ENDPOINT_REPORT_BYTES = 16 * 1024 * 1024
+MAX_ENDPOINT_FINDINGS = 100_000
+MAX_ENDPOINT_FILES = 100_000
+MAX_ENDPOINT_BYTES = 1 << 50
+ENDPOINT_SEVERITY = {"SUSPICIOUS": ("medium", 40), "HIGH": ("high", 70), "CRITICAL": ("critical", 100)}
+ENDPOINT_RULE_ID = re.compile(r"^BAV-E-[0-9]{3}$")
 
 
 class BAVError(RuntimeError):
@@ -166,6 +175,202 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
     }
 
 
+def load_endpoint_report(path: Path) -> dict[str, Any]:
+    """Load one bounded, completed-or-explicitly-incomplete DAK scan report."""
+    candidate = Path(path).expanduser()
+    if candidate.is_symlink():
+        raise BAVError("DAK endpoint report must not be a symbolic link")
+    try:
+        descriptor = os.open(candidate, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as exc:
+        raise BAVError(f"cannot open DAK endpoint report safely: {exc}") from exc
+
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise BAVError("DAK endpoint report must be a regular file")
+        if metadata.st_size > MAX_ENDPOINT_REPORT_BYTES:
+            raise BAVError("DAK endpoint report exceeds the 16 MiB limit")
+        with os.fdopen(descriptor, "rb", closefd=False) as stream:
+            raw = stream.read(MAX_ENDPOINT_REPORT_BYTES + 1)
+    finally:
+        os.close(descriptor)
+
+    if len(raw) > MAX_ENDPOINT_REPORT_BYTES:
+        raise BAVError("DAK endpoint report exceeded the 16 MiB read limit")
+    try:
+        report = json.loads(raw.decode("utf-8", errors="strict"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise BAVError("DAK endpoint report is not valid UTF-8 JSON") from exc
+    if not isinstance(report, dict) or report.get("schema") != "beelzebub.scan-report.v1":
+        raise BAVError("DAK endpoint report has an unsupported schema")
+
+    target = report.get("target")
+    if not isinstance(target, str) or not target or len(target) > 4096:
+        raise BAVError("DAK endpoint report has an invalid scan target")
+    counters: dict[str, int] = {}
+    for field in ("files_scanned", "bytes_scanned", "skipped", "failures", "duration_ms"):
+        value = report.get(field)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise BAVError(f"DAK endpoint report has an invalid {field} counter")
+        counters[field] = value
+    if counters["files_scanned"] > MAX_ENDPOINT_FILES or counters["bytes_scanned"] > MAX_ENDPOINT_BYTES:
+        raise BAVError("DAK endpoint report exceeds the configured resource bounds")
+    if counters["skipped"] > MAX_ENDPOINT_FILES or counters["failures"] > MAX_ENDPOINT_FILES:
+        raise BAVError("DAK endpoint report has an invalid skipped/failure count")
+    cancelled = report.get("cancelled")
+    if not isinstance(cancelled, bool):
+        raise BAVError("DAK endpoint report has an invalid cancelled flag")
+
+    findings = report.get("findings")
+    if not isinstance(findings, list) or len(findings) > MAX_ENDPOINT_FINDINGS:
+        raise BAVError("DAK endpoint report has a malformed or oversized findings collection")
+    normalized: list[dict[str, Any]] = []
+    for index, finding in enumerate(findings):
+        if not isinstance(finding, dict):
+            raise BAVError(f"DAK endpoint finding {index} is not an object")
+        rule_id = finding.get("rule_id")
+        if not isinstance(rule_id, str) or ENDPOINT_RULE_ID.fullmatch(rule_id) is None:
+            raise BAVError(f"DAK endpoint finding {index} has an invalid stable rule ID")
+        severity = finding.get("severity")
+        if severity not in ENDPOINT_SEVERITY:
+            raise BAVError(f"DAK endpoint finding {index} has an unsupported severity")
+        file_path = finding.get("path")
+        name = finding.get("name")
+        reason = finding.get("reason")
+        digest = finding.get("sha256")
+        size = finding.get("size")
+        if not isinstance(file_path, str) or not file_path or len(file_path) > 4096:
+            raise BAVError(f"DAK endpoint finding {index} has an invalid path")
+        if not isinstance(name, str) or not name or len(name) > 512:
+            raise BAVError(f"DAK endpoint finding {index} has an invalid name")
+        if not isinstance(reason, str) or len(reason) > 8192:
+            raise BAVError(f"DAK endpoint finding {index} has an invalid reason")
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise BAVError(f"DAK endpoint finding {index} has an invalid SHA-256")
+        if isinstance(size, bool) or not isinstance(size, int) or not 0 <= size <= MAX_ENDPOINT_BYTES:
+            raise BAVError(f"DAK endpoint finding {index} has an invalid file size")
+        normalized.append({
+            "rule_id": rule_id,
+            "severity": severity,
+            "path": file_path,
+            "name": name,
+            "reason": reason,
+            "sha256": digest,
+            "size": size,
+        })
+
+    complete = not cancelled and counters["skipped"] == 0 and counters["failures"] == 0
+    return {
+        "schema": "beelzebub.scan-report.v1",
+        "target": target,
+        **counters,
+        "cancelled": cancelled,
+        "findings": normalized,
+        "complete": complete,
+        "report_sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+def merge_federated_report(
+    repository_report: dict[str, Any],
+    endpoint_report: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Merge repository SAST and DAK endpoint evidence without conflating them."""
+    if endpoint_report is None:
+        return repository_report
+    if endpoint_report.get("schema") != "beelzebub.scan-report.v1":
+        raise BAVError("DAK endpoint report was not validated before federated merge")
+
+    endpoint_findings: list[dict[str, Any]] = []
+    endpoint_risk = 0
+    for finding in endpoint_report["findings"]:
+        severity, risk = ENDPOINT_SEVERITY[finding["severity"]]
+        endpoint_risk = max(endpoint_risk, risk)
+        endpoint_findings.append({
+            "rule_id": finding["rule_id"],
+            "severity": severity,
+            "enforcement": "review",
+            "path": finding["path"],
+            "line": None,
+            "message": f"{finding['name']}: {finding['reason']}",
+            "remediation": (
+                "Review the file and its provenance. Use DAK's explicit quarantine "
+                "action only after a human confirms the target and operation."
+            ),
+            "component": "dak_endpoint",
+            "sha256": finding["sha256"],
+            "file_size": finding["size"],
+        })
+
+    findings = list(repository_report["findings"]) + endpoint_findings
+    findings.sort(key=lambda item: (
+        str(item.get("component", "")),
+        str(item.get("path", "")),
+        item.get("line") if isinstance(item.get("line"), int) else 0,
+        str(item.get("rule_id", "")),
+        str(item.get("message", "")),
+    ))
+
+    endpoint_complete = bool(endpoint_report["complete"])
+    if endpoint_findings:
+        endpoint_verdict = "review"
+    elif endpoint_complete:
+        endpoint_verdict = "clear"
+    else:
+        endpoint_verdict = "unknown"
+
+    repository_verdict = repository_report["verdict"]
+    if repository_verdict == "blocked":
+        verdict = "blocked"
+    elif repository_verdict == "review" or endpoint_findings:
+        verdict = "review"
+    elif endpoint_complete:
+        verdict = "clear"
+    else:
+        verdict = "unknown"
+
+    components = dict(repository_report["components"])
+    components["dak_endpoint"] = {
+        "verdict": endpoint_verdict,
+        "risk_score": endpoint_risk,
+        "findings_count": len(endpoint_findings),
+        "rules_total": 0,
+        "files_scanned": endpoint_report["files_scanned"],
+        "bytes_scanned": endpoint_report["bytes_scanned"],
+        "skipped": endpoint_report["skipped"],
+        "failures": endpoint_report["failures"],
+        "cancelled": endpoint_report["cancelled"],
+        "complete": endpoint_complete,
+        "report_schema": endpoint_report["schema"],
+        "report_sha256": endpoint_report["report_sha256"],
+        "kernel_enforcement": False,
+        "on_access_interception": False,
+    }
+
+    result = dict(repository_report)
+    result.update({
+        "schema": "bav.federated.security.report.v2",
+        "scanner": {
+            "name": "BAV Federation — Reaper repository + DAK endpoint",
+            "version": "2.0.0",
+        },
+        "verdict": verdict,
+        "risk_score": max(int(repository_report["risk_score"]), endpoint_risk),
+        "findings_count": len(findings),
+        "findings": findings,
+        "components": components,
+        "policy": {
+            **repository_report["policy"],
+            "endpoint_scanner": "DAK Beelzebub AV",
+            "endpoint_report_schema": endpoint_report["schema"],
+            "endpoint_report_sha256": endpoint_report["report_sha256"],
+            "secret_values_in_reports": False,
+        },
+    })
+    return result
+
+
 def _write_report(path: Path, report: dict[str, Any]) -> None:
     path = path.expanduser().resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -202,6 +407,16 @@ def _format_text(report: dict[str, Any]) -> str:
         ),
         "Mode: read-only; inspected project code is never executed.",
     ]
+    endpoint = report.get("components", {}).get("dak_endpoint")
+    if endpoint is not None:
+        lines.append(
+            "DAK endpoint: "
+            f"{endpoint['verdict']} ({endpoint['findings_count']} findings); "
+            f"files={endpoint['files_scanned']}, bytes={endpoint['bytes_scanned']}, "
+            f"complete={str(endpoint['complete']).lower()}"
+        )
+        if not endpoint["complete"]:
+            lines.append("Endpoint evidence is incomplete; this report cannot be CLEAR.")
     if not report["findings"]:
         lines.append("No automated findings.")
     for finding in report["findings"]:
@@ -219,13 +434,19 @@ def _format_text(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def scan(root: Path, policy: Path | None = None, base_ref: str | None = None) -> dict[str, Any]:
+def scan(
+    root: Path,
+    policy: Path | None = None,
+    base_ref: str | None = None,
+    endpoint_report: Path | None = None,
+) -> dict[str, Any]:
     root = root.expanduser().resolve(strict=True)
     if not root.is_dir():
         raise BAVError("scan root must be an existing directory")
     policy_path = (policy or (Path(__file__).resolve().parent / "security" / "beelzebul.v1.json")).expanduser().resolve(strict=True)
     if not policy_path.is_file():
         raise BAVError("canonical Beelzebul policy is not a regular file")
+    endpoint_evidence = load_endpoint_report(endpoint_report) if endpoint_report is not None else None
     if not JAVA_SOURCE.is_file() or not PYTHON_SCANNER.is_file():
         raise BAVError("BAV engine sources are incomplete; refusing a partial scan")
 
@@ -278,7 +499,8 @@ def scan(root: Path, policy: Path | None = None, base_ref: str | None = None) ->
         )
     if beelzebul_report.get("schema") not in (None, "beelzebul.report.v1"):
         raise BAVError("canonical Beelzebul engine returned an unexpected report schema")
-    return merge_reports(beelzebul_report, java_report, root)
+    repository_report = merge_reports(beelzebul_report, java_report, root)
+    return merge_federated_report(repository_report, endpoint_evidence)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -289,12 +511,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="repository root to inspect")
     parser.add_argument("--policy", type=Path, help="canonical Beelzebul JSON policy")
     parser.add_argument("--base-ref", help="Git base ref for change-correlation checks")
+    parser.add_argument(
+        "--endpoint-report",
+        type=Path,
+        help="completed DAK Beelzebub scan-report.v1 JSON to include as endpoint evidence",
+    )
     parser.add_argument("--json", action="store_true", help="emit the unified machine-readable report")
     parser.add_argument("--output", type=Path, help="atomically write the unified JSON report")
     parser.add_argument("--strict-review", action="store_true", help="return 1 when review findings exist")
     args = parser.parse_args(argv)
     try:
-        report = scan(args.root, args.policy, args.base_ref)
+        report = scan(args.root, args.policy, args.base_ref, args.endpoint_report)
     except (BAVError, OSError, ValueError) as exc:
         print(f"BAV ERROR: {exc}", file=sys.stderr)
         return 2
@@ -307,7 +534,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"BAV ERROR: cannot write report: {exc}", file=sys.stderr)
             return 2
     print(encoded if args.json else _format_text(report))
-    if report["verdict"] == "blocked":
+    if report["verdict"] in {"blocked", "unknown"}:
         return 2
     if args.strict_review and report["verdict"] == "review":
         return 1
