@@ -428,6 +428,7 @@ class ReaperUIBuilder(tk.Toplevel):
         self.minimum_var = tk.StringVar(value="0")
         self.maximum_var = tk.StringVar(value="100")
         self.value_var = tk.StringVar(value="50")
+        self.size_var = tk.StringVar(value="body")
         self.checked_var = tk.BooleanVar(value=False)
         self.disabled_var = tk.BooleanVar(value=False)
         self.status_var = tk.StringVar(value="AST-backed design · изменения синхронизируются с редактором")
@@ -518,6 +519,12 @@ class ReaperUIBuilder(tk.Toplevel):
                     "primary", "secondary", "ghost", "destructive"),
         )
         self.style_box.pack(fill="x")
+        ttk.Label(right, text="Text size").pack(anchor="w", pady=(8, 2))
+        self.size_box = ttk.Combobox(
+            right, textvariable=self.size_var, state="readonly",
+            values=("small", "body", "title"),
+        )
+        self.size_box.pack(fill="x")
         ttk.Button(right, text="Применить свойства", command=self._apply_properties).pack(fill="x", pady=(10, 12))
         ttk.Separator(right).pack(fill="x", pady=8)
         ttk.Label(
@@ -576,6 +583,7 @@ class ReaperUIBuilder(tk.Toplevel):
         self.minimum_var.set(str(node.props.get("minimum", 0)))
         self.maximum_var.set(str(node.props.get("maximum", 100)))
         self.value_var.set(str(node.props.get("value", node.props.get("size", 16))))
+        self.size_var.set(str(node.props.get("size", "body")))
         self.checked_var.set(bool(node.props.get("checked", False)))
         self.disabled_var.set(bool(node.props.get("disabled", False)))
         style = node.props.get("variant", node.props.get("tone", node.props.get("size", "default")))
@@ -608,7 +616,7 @@ class ReaperUIBuilder(tk.Toplevel):
             tone = self.style_var.get()
             props["tone"] = tone if tone in _TONES else "surface"
         elif node.type == "text":
-            props["size"] = self.style_var.get() if self.style_var.get() in _TEXT_SIZES else "body"
+            props["size"] = self.size_var.get()
             props["tone"] = self.style_var.get() if self.style_var.get() in _TONES else "default"
         elif node.type == "button":
             props["variant"] = self.style_var.get() if self.style_var.get() in _BUTTON_VARIANTS else "primary"
