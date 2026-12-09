@@ -105,16 +105,35 @@ class Parser:
             statement.children[0] = target
             statement.end_token = target.end_token
 
+    def _mood_modifier_at(self, index: int) -> tuple[str, int] | None:
+        if index >= len(self.tokens) or self.tokens[index].kind != "IDENT":
+            return None
+
+        word = self.tokens[index].value
+        if is_mood_modifier(word):
+            return word, index + 1
+
+        if (
+            index + 2 < len(self.tokens)
+            and self.tokens[index + 1].kind == "-"
+            and self.tokens[index + 2].kind == "IDENT"
+        ):
+            hyphenated = word + "-" + self.tokens[index + 2].value
+            if is_mood_modifier(hyphenated):
+                return hyphenated, index + 3
+        return None
+
     def _mood_modifier_declaration_start(self) -> bool:
         index = self.current
-        while (
-            index < len(self.tokens)
-            and self.tokens[index].kind == "IDENT"
-            and is_mood_modifier(self.tokens[index].value)
-        ):
-            index += 1
+        found_modifier = False
+        while True:
+            modifier = self._mood_modifier_at(index)
+            if modifier is None:
+                break
+            found_modifier = True
+            _word, index = modifier
         return (
-            index > self.current
+            found_modifier
             and index < len(self.tokens)
             and self.tokens[index].kind in {"CRAFT", "SCENARIO"}
         )
@@ -122,8 +141,13 @@ class Parser:
     def _statement(self) -> Node:
         if self._mood_modifier_declaration_start():
             modifiers: list[str] = []
-            while self._check("IDENT") and is_mood_modifier(self._peek().value):
-                modifiers.append(self._advance().value)
+            while True:
+                modifier = self._mood_modifier_at(self.current)
+                if modifier is None:
+                    break
+                word, next_index = modifier
+                modifiers.append(word)
+                self.current = next_index
             declaration = self._advance()
             return self._function_declaration(declaration, modifiers)
 

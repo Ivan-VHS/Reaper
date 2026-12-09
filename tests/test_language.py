@@ -11,8 +11,10 @@ from reaper.mood import MOOD_MODIFIERS, mood_modifier_family
 
 class LexerTests(unittest.TestCase):
     def test_mood_vocabulary_stays_contextual_and_exact(self) -> None:
-        tokens = tokenize(" ".join(sorted(MOOD_MODIFIERS)))
-        self.assertEqual([token.kind for token in tokens[:-1]], ["IDENT"] * len(MOOD_MODIFIERS))
+        for modifier in MOOD_MODIFIERS:
+            with self.subTest(modifier=modifier):
+                tree = parse(f'{modifier} craft marked() {{ yield "ok" }}')
+                self.assertEqual(tree.children[0].metadata["mood_modifiers"], (modifier,))
         self.assertEqual(mood_modifier_family("ultra"), "intensity")
         self.assertEqual(mood_modifier_family("melancholic"), "negative")
         self.assertEqual(mood_modifier_family("joyful"), "positive")
