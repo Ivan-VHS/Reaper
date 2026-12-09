@@ -44,6 +44,7 @@ from .file_formats import (
     file_is_artifact as describe_file_artifact,
     file_is_generated as describe_file_generated,
     file_is_secret as describe_file_secret,
+    file_is_test as describe_file_test,
     file_is_text as describe_file_text,
     file_kind as describe_file_kind,
     file_format_registry as list_file_formats,
@@ -1340,6 +1341,7 @@ class Interpreter:
         register("file_is_generated", lambda path: describe_file_generated(file_path_metadata(path)), 1, 1)
         register("file_is_artifact", lambda path: describe_file_artifact(file_path_metadata(path)), 1, 1)
         register("file_is_secret", lambda path: describe_file_secret(file_path_metadata(path)), 1, 1)
+        register("file_is_test", lambda path: describe_file_test(file_path_metadata(path)), 1, 1)
         register("file_format_registry", list_file_formats, 0, 0)
         register("file_open", open_file, 1, 2)
         register("file_read", self.resources.read, 1, 1)
