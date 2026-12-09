@@ -90,17 +90,33 @@
       ]
     }
   },
-  "anyOf": [
+  "allOf": [
     {
-      "required": [
-        "name",
-        "kind"
+      "anyOf": [
+        {
+          "required": [
+            "name"
+          ]
+        },
+        {
+          "required": [
+            "id"
+          ]
+        }
       ]
     },
     {
-      "required": [
-        "id",
-        "category"
+      "anyOf": [
+        {
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "required": [
+            "category"
+          ]
+        }
       ]
     }
   ]
