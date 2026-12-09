@@ -54,6 +54,20 @@ class RemoteIdentityTests(unittest.TestCase):
                 "Ivan-VHS/Reaper",
             )
 
+    def test_plaintext_mirror_transports_are_rejected(self):
+        for target in (
+            "http://git.internal.example/Ivan-VHS/Reaper.git",
+            "git://git.internal.example/Ivan-VHS/Reaper.git",
+            "file:///srv/git/Ivan-VHS/Reaper.git",
+        ):
+            with self.subTest(target=target):
+                with self.assertRaises(SovereignError):
+                    validate_mirror_target(
+                        "https://github.com/Ivan-VHS/Reaper.git",
+                        target,
+                        "Ivan-VHS/Reaper",
+                    )
+
     def test_owner_repository_mismatch_is_rejected(self):
         with self.assertRaises(SovereignError):
             validate_mirror_target(
