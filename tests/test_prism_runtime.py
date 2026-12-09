@@ -251,6 +251,13 @@ class PrismRuntimeTests(unittest.TestCase):
             ('make s := vtoraya({ nope: 3 })', "expected a Reaper function"),
             ('make s := vtoraya({})', "at least one capability"),
             (
+                'craft one(x) { yield x }\ncraft two(x) { yield x }\n'
+                'make b := osnova({ max_steps: 1 })\n'
+                'make s := vtoraya({ one: one, two: two })\n'
+                'make p := prism("too_many", b, s, ["one", "two"])',
+                "facet count exceeds osnova max_steps",
+            ),
+            (
                 'craft one(x) { yield x }\nmake b := osnova({ max_steps: 1 })\n'
                 'make s := vtoraya({ one: one })\nmake p := prism("too_many", b, s, ["one", "one"])',
                 "must not contain duplicates",
