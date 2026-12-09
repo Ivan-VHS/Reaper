@@ -12,7 +12,7 @@ The current source frontend accepts the `.text` section, `.section .text`,
 `.globl` / `.global`, labels, integer registers (`x0`–`x31`) and standard
 ABI register aliases. It supports RV32I base integer instructions: immediate
 and register arithmetic/logical operations, shifts, loads/stores, six branch
-conditions, `jal`, `jalr`, `lui`, `auipc`, `fence`, `ecall` and `ebreak`.
+conditions, `jal`, `jalr`, `lui`, `auipc`, `fence`, `fence.i` (Zifencei), `ecall` and `ebreak`.
 
 Pseudo-operations currently lowered are `nop`, `mv`, `li`, `j`, `call`,
 `ret`, `jr`, `beqz` and `bnez`. `li` is expanded to one or two base
@@ -33,5 +33,7 @@ instructions as needed. Branch and jump labels create PC-relative relocations.
   complete GNU as/NASM replacement or a multi-ISA assembler.
 
 Diagnostics use stable `RASM-E###` codes and one-based line/column locations.
-The linker remains a separate stage and resolves only the relocation kinds
-present in the current RV32I object ABI.
+The emulator implements the same integer, branch, load/store and fence subset.
+ECALL and EBREAK are bounded simulator stop events; no host syscall is invoked.
+The linker remains a separate stage and resolves only relocation kinds present
+in the current RV32I object ABI.
