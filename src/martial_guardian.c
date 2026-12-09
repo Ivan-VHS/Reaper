@@ -2,11 +2,11 @@
 
 #include <stddef.h>
 
-#define REAPER_MARTIAL_GUARDIAN_METRIC_COUNT 8u
-#define REAPER_MARTIAL_GUARDIAN_WEIGHT_TOTAL 100u
+#define REAPER_MARTIAL_METRIC_COUNT 8u
+#define REAPER_MARTIAL_WEIGHT_TOTAL 100u
 
-static const uint8_t profile_weights[REAPER_MARTIAL_GUARDIAN_PROFILE_COUNT]
-                                    [REAPER_MARTIAL_GUARDIAN_METRIC_COUNT] = {
+static const uint8_t profile_weights[REAPER_MARTIAL_PROFILE_COUNT]
+                                    [REAPER_MARTIAL_METRIC_COUNT] = {
     {16u, 14u, 12u, 16u, 10u, 8u, 4u, 20u},
     {10u, 10u, 14u, 14u, 20u, 8u, 4u, 20u},
     {8u, 8u, 12u, 10u, 28u, 14u, 4u, 16u},
@@ -29,7 +29,7 @@ static const uint8_t profile_weights[REAPER_MARTIAL_GUARDIAN_PROFILE_COUNT]
     {14u, 16u, 10u, 18u, 12u, 8u, 2u, 20u}
 };
 
-static const char *const profile_names[REAPER_MARTIAL_GUARDIAN_PROFILE_COUNT] = {
+static const char *const profile_names[REAPER_MARTIAL_PROFILE_COUNT] = {
     "guardian",
     "watchman",
     "lookout",
@@ -53,8 +53,8 @@ static const char *const profile_names[REAPER_MARTIAL_GUARDIAN_PROFILE_COUNT] = 
 };
 
 static void metrics_to_values(
-    const ReaperMartialGuardianMetricsV1 *metrics,
-    uint8_t values[REAPER_MARTIAL_GUARDIAN_METRIC_COUNT])
+    const ReaperMartialMetrics *metrics,
+    uint8_t values[REAPER_MARTIAL_METRIC_COUNT])
 {
     values[0] = metrics->stance;
     values[1] = metrics->balance;
@@ -66,47 +66,47 @@ static void metrics_to_values(
     values[7] = metrics->discipline;
 }
 
-const char *reaper_martial_guardian_profile_name_v1(
-    ReaperMartialGuardianProfileV1 profile)
+const char *reaper_martial_profile_name(
+    ReaperMartialProfile profile)
 {
     const unsigned int profile_index = (unsigned int)profile;
 
-    if (profile_index >= (unsigned int)REAPER_MARTIAL_GUARDIAN_PROFILE_COUNT) {
+    if (profile_index >= (unsigned int)REAPER_MARTIAL_PROFILE_COUNT) {
         return NULL;
     }
 
     return profile_names[profile_index];
 }
 
-ReaperMartialGuardianStatusV1 reaper_martial_guardian_score_v1(
-    ReaperMartialGuardianProfileV1 profile,
-    const ReaperMartialGuardianMetricsV1 *metrics,
+ReaperMartialStatus reaper_martial_score(
+    ReaperMartialProfile profile,
+    const ReaperMartialMetrics *metrics,
     uint8_t *score)
 {
     const unsigned int profile_index = (unsigned int)profile;
-    uint8_t values[REAPER_MARTIAL_GUARDIAN_METRIC_COUNT];
+    uint8_t values[REAPER_MARTIAL_METRIC_COUNT];
     uint32_t weighted_sum = 0u;
     size_t metric_index;
 
     if (metrics == NULL || score == NULL ||
-        profile_index >= (unsigned int)REAPER_MARTIAL_GUARDIAN_PROFILE_COUNT) {
-        return REAPER_MARTIAL_GUARDIAN_INVALID_ARGUMENT;
+        profile_index >= (unsigned int)REAPER_MARTIAL_PROFILE_COUNT) {
+        return REAPER_MARTIAL_INVALID_ARGUMENT;
     }
 
     metrics_to_values(metrics, values);
     for (metric_index = 0u;
-         metric_index < REAPER_MARTIAL_GUARDIAN_METRIC_COUNT;
+         metric_index < REAPER_MARTIAL_METRIC_COUNT;
          ++metric_index) {
         const uint8_t value = values[metric_index];
         const uint8_t weight = profile_weights[profile_index][metric_index];
 
-        if (value > REAPER_MARTIAL_GUARDIAN_SCORE_MAX) {
-            return REAPER_MARTIAL_GUARDIAN_METRIC_OUT_OF_RANGE;
+        if (value > REAPER_MARTIAL_SCORE_MAX) {
+            return REAPER_MARTIAL_METRIC_OUT_OF_RANGE;
         }
 
         weighted_sum += (uint32_t)value * (uint32_t)weight;
     }
 
-    *score = (uint8_t)(weighted_sum / REAPER_MARTIAL_GUARDIAN_WEIGHT_TOTAL);
-    return REAPER_MARTIAL_GUARDIAN_OK;
+    *score = (uint8_t)(weighted_sum / REAPER_MARTIAL_WEIGHT_TOTAL);
+    return REAPER_MARTIAL_OK;
 }
