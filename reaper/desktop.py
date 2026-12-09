@@ -122,6 +122,7 @@ class ReaperStudio(tk.Tk):
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)
+
         file_menu = tk.Menu(menu, tearoff=False)
         file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
         file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
@@ -140,7 +141,30 @@ class ReaperStudio(tk.Tk):
         edit_menu.add_command(label="Выделить всё", command=lambda: self.editor.tag_add("sel", "1.0", "end-1c"))
         edit_menu.add_command(label="Отменить", command=lambda: self.editor.edit_undo(), accelerator="Ctrl+Z")
         edit_menu.add_command(label="Повторить", command=lambda: self.editor.edit_redo(), accelerator="Ctrl+Y")
-        menu.add_cascade(label="Правка", menu=edit_menu)
+        menu.add_cascade(label="Изменить", menu=edit_menu)
+
+        profile_menu = tk.Menu(menu, tearoff=False)
+        profile_menu.add_command(label="Профили MCU…", command=self.embedded_show_targets)
+        profile_menu.add_command(label="Проверить профиль текущего проекта…", command=self.embedded_inspect_project)
+        profile_menu.add_separator()
+        profile_menu.add_command(label="План встроенной C-сборки…", command=self.embedded_build)
+        menu.add_cascade(label="Профиль", menu=profile_menu)
+
+        settings_menu = tk.Menu(menu, tearoff=False)
+        for mode, label in (
+            ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
+            ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
+        ):
+            settings_menu.add_radiobutton(
+                label=label,
+                variable=self._theme_mode,
+                value=mode,
+                command=self.apply_visual_theme,
+            )
+        settings_menu.add_separator()
+        settings_menu.add_command(label="Настройки движения…", command=self.show_motion_settings)
+        settings_menu.add_command(label="Переключить тему", command=self.toggle_ui_theme)
+        menu.add_cascade(label="Настройки", menu=settings_menu)
 
         run_menu = tk.Menu(menu, tearoff=False)
         run_menu.add_command(label="Проверить синтаксис и типы", command=self.check_source, accelerator="Shift+F5")
@@ -153,6 +177,7 @@ class ReaperStudio(tk.Tk):
         run_menu.add_command(label="Остановить отладку", command=self.stop_debug)
         run_menu.add_command(label="Очистить вывод", command=self.clear_output)
         menu.add_cascade(label="Выполнение", menu=run_menu)
+
         node_menu = tk.Menu(menu, tearoff=False)
         node_menu.add_command(label="Run JavaScript (NOO TAH)", command=self.run_node_source)
         node_menu.add_command(label="Check JavaScript", command=self.check_node_source)
@@ -161,12 +186,6 @@ class ReaperStudio(tk.Tk):
         node_menu.add_command(label="Node.js Runtime Diagnostics", command=self.noo_tah_doctor)
         node_menu.add_command(label="Stop Node.js Process", command=self.stop_node_source)
         menu.add_cascade(label="NOO TAH / Node.js", menu=node_menu)
-
-        embedded_menu = tk.Menu(menu, tearoff=False)
-        embedded_menu.add_command(label="Показать профили MCU…", command=self.embedded_show_targets)
-        embedded_menu.add_command(label="Инспекция исходника C…", command=self.embedded_inspect_project)
-        embedded_menu.add_command(label="Сформировать план компиляции…", command=self.embedded_build)
-        menu.add_cascade(label="Встроенная C", menu=embedded_menu)
 
         product_menu = tk.Menu(menu, tearoff=False)
         product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
@@ -178,18 +197,19 @@ class ReaperStudio(tk.Tk):
             command=self.open_kaskad_workspace,
         )
         menu.add_cascade(label="Математические исследования", menu=research_menu)
+
         view_menu = tk.Menu(menu, tearoff=False)
-        for mode, label in (
-            ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
-            ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
-        ):
-            view_menu.add_radiobutton(label=label, variable=self._theme_mode, value=mode, command=self.apply_visual_theme)
-        view_menu.add_separator()
-        view_menu.add_command(label="Увеличить текст редактора", command=lambda: self.adjust_editor_font(1), accelerator="Ctrl++")
-        view_menu.add_command(label="Уменьшить текст редактора", command=lambda: self.adjust_editor_font(-1), accelerator="Ctrl+-")
+        view_menu.add_command(
+            label="Увеличить текст редактора",
+            command=lambda: self.adjust_editor_font(1),
+            accelerator="Ctrl++",
+        )
+        view_menu.add_command(
+            label="Уменьшить текст редактора",
+            command=lambda: self.adjust_editor_font(-1),
+            accelerator="Ctrl+-",
+        )
         view_menu.add_command(label="Сбросить размер текста", command=self.reset_editor_font, accelerator="Ctrl+0")
-        view_menu.add_separator()
-        view_menu.add_command(label="Настройки движения…", command=self.show_motion_settings)
         menu.add_cascade(label="Вид", menu=view_menu)
         self.configure(menu=menu)
 
