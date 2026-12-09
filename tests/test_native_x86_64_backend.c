@@ -1,6 +1,7 @@
 #include "reaper/native_x86_64_backend.h"
 
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -54,6 +55,19 @@ static ReaperTypedIrModule make_i64_module(void) {
     return module;
 }
 
+static void write_fixture(const char *filename, const ReaperElf64Buffer *buffer) {
+    char path[1024];
+    int written = snprintf(path, sizeof path, "%s/%s",
+                           REAPER_NATIVE_X64_FIXTURE_DIR, filename);
+    assert(written > 0 && (size_t)written < sizeof path);
+    assert(buffer != NULL && buffer->data != NULL && buffer->size <= SIZE_MAX);
+    FILE *file = fopen(path, "wb");
+    assert(file != NULL);
+    assert(fwrite(buffer->data, 1u, (size_t)buffer->size, file) ==
+           (size_t)buffer->size);
+    assert(fclose(file) == 0);
+}
+
 static void assert_elf64_relocatable(const ReaperElf64Buffer *buffer) {
     assert(buffer != NULL);
     assert(buffer->data != NULL);
@@ -90,6 +104,7 @@ static void test_direct_typed_ir_to_elf_object(void) {
     assert(strcmp(report.abi, "sysv-amd64-native-entry-v1") == 0);
     assert(strcmp(report.object_format, "elf64-et-rel") == 0);
     assert_elf64_relocatable(&first);
+    write_fixture("add-i64.o", &first);
 
     assert(reaper_backend_x86_64_sysv_elf64_emit(
         &module, &second, NULL, &error
@@ -138,6 +153,7 @@ static void test_unsigned_typed_operations_emit_checked_code(void) {
     assert(report.value_count == 5u);
     assert(report.checked_failure_edges >= 4u); /* null result + multiply overflow + divide by zero */
     assert_elf64_relocatable(&object);
+    write_fixture("u32-mul-div.o", &object);
     reaper_elf64_buffer_destroy(&object);
 }
 
@@ -177,10 +193,72 @@ static void test_unsupported_and_malformed_inputs_fail_closed(void) {
     }
 }
 
+static void test_checked_failure_objects(void) {
+    static const ReaperTypedIrValue overflow_values[] = {
+        {0u, 10u, 1u, REAPER_TIR_OP_CONST_I64,
+         REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, INT64_MAX, 3u},
+        {1u, 10u, 1u, REAPER_TIR_OP_CONST_I64,
+         REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 1, 3u},
+        {2u, 10u, 1u, REAPER_TIR_OP_ADD_I64, 0u, 1u, 0, 3u}
+    };
+    static const ReaperTypedIrBlock overflow_blocks[] = {
+        {10u, 9u, 0u, 3u, REAPER_TIR_TERM_RETURN, 2u,
+         REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u}
+    };
+    static const ReaperTypedIrFunction overflow_functions[] = {
+        {9u, "main", 1u, 0u, 0u, 0u, 1u, 10u, 3u}
+    };
+    static const ReaperTypedIrValue divzero_values[] = {
+        {0u, 10u, 3u, REAPER_TIR_OP_CONST_U32,
+         REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 7, 3u},
+        {1u, 10u, 3u, REAPER_TIR_OP_CONST_U32,
+         REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 0, 3u},
+        {2u, 10u, 3u, REAPER_TIR_OP_DIV_U32, 0u, 1u, 0, 3u}
+    };
+    static const ReaperTypedIrBlock divzero_blocks[] = {
+        {10u, 9u, 0u, 3u, REAPER_TIR_TERM_RETURN, 2u,
+         REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u}
+    };
+    static const ReaperTypedIrFunction divzero_functions[] = {
+        {9u, "main", 3u, 0u, 0u, 0u, 1u, 10u, 3u}
+    };
+    ReaperTypedIrModule module = make_i64_module();
+    ReaperElf64Buffer object = {0};
+    ReaperNativeX64Error error;
+
+    module.values = overflow_values;
+    module.value_count = sizeof overflow_values / sizeof overflow_values[0];
+    module.blocks = overflow_blocks;
+    module.block_count = 1u;
+    module.functions = overflow_functions;
+    module.function_count = 1u;
+    assert(reaper_typed_ir_verify(&module, NULL));
+    assert(reaper_backend_x86_64_sysv_elf64_emit(
+        &module, &object, NULL, &error
+    ) == REAPER_NATIVE_X64_OK);
+    write_fixture("i64-overflow.o", &object);
+    reaper_elf64_buffer_destroy(&object);
+
+    module = make_i64_module();
+    module.values = divzero_values;
+    module.value_count = sizeof divzero_values / sizeof divzero_values[0];
+    module.blocks = divzero_blocks;
+    module.block_count = 1u;
+    module.functions = divzero_functions;
+    module.function_count = 1u;
+    assert(reaper_typed_ir_verify(&module, NULL));
+    assert(reaper_backend_x86_64_sysv_elf64_emit(
+        &module, &object, NULL, &error
+    ) == REAPER_NATIVE_X64_OK);
+    write_fixture("u32-div-zero.o", &object);
+    reaper_elf64_buffer_destroy(&object);
+}
+
 int main(void) {
     test_direct_typed_ir_to_elf_object();
     test_unsigned_typed_operations_emit_checked_code();
     test_unsupported_and_malformed_inputs_fail_closed();
-    puts("native x86-64 typed IR ELF backend tests: 3 groups passed");
+    test_checked_failure_objects();
+    puts("native x86-64 typed IR ELF backend tests: 4 groups passed");
     return 0;
 }
