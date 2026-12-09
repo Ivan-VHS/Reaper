@@ -32,6 +32,8 @@ if(WIN32)
         reaper_studio_native
         comctl32
         comdlg32
+        ole32
+        shell32
         gdi32
         user32
     )
