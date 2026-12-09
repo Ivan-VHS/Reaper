@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/vhs.autoforge-repository-binding.v1.schema.json",
+  "title": "VHS AutoForge Repository Binding v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schema",
+    "version",
+    "repository",
+    "profile_id",
+    "registry_uri",
+    "adoption_standard_uri",
+    "engine_id",
+    "execution",
+    "branch_policy",
+    "source_mutation_enabled"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri"
+    },
+    "schema": {
+      "const": "vhs.autoforge.repository-binding.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+    },
+    "profile_id": {
+      "enum": [
+        "reaper",
+        "pytyliki",
+        "oplague",
+        "ventusample",
+        "dak",
+        "kaskad",
+        "ynifed",
+        "memento"
+      ]
+    },
+    "registry_uri": {
+      "const": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/federation/autoforge-ecosystem.v1.json"
+    },
+    "adoption_standard_uri": {
+      "const": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/docs/AUTOFORGE_ECOSYSTEM_HARDENING_V1.md"
+    },
+    "engine_id": {
+      "const": "plaguecore-v1"
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_mode",
+        "enabled_modes",
+        "apply_status"
+      ],
+      "properties": {
+        "default_mode": {
+          "const": "observe"
+        },
+        "enabled_modes": {
+          "const": [
+            "observe",
+            "propose"
+          ]
+        },
+        "apply_status": {
+          "const": "blocked_without_host_adapter"
+        }
+      }
+    },
+    "branch_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_branch",
+        "protected_branch_required",
+        "write_target",
+        "promotion",
+        "merge_authority",
+        "direct_push_main",
+        "force_push",
+        "bypass_branch_protection"
+      ],
+      "properties": {
+        "default_branch": {
+          "const": "main"
+        },
+        "protected_branch_required": {
+          "const": true
+        },
+        "write_target": {
+          "const": "topic_branch_only"
+        },
+        "promotion": {
+          "const": "pull_request"
+        },
+        "merge_authority": {
+          "const": "human_maintainer"
+        },
+        "direct_push_main": {
+          "const": false
+        },
+        "force_push": {
+          "const": false
+        },
+        "bypass_branch_protection": {
+          "const": false
+        }
+      }
+    },
+    "source_mutation_enabled": {
+      "const": false
+    }
+  }
+}
