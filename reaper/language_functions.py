@@ -9,6 +9,7 @@ from collections import Counter
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 from typing import Any, Mapping
 
 from .semantic_ir import (
@@ -280,6 +281,20 @@ def _collect(module: SemanticIR) -> tuple[_Visit, ...]:
             raise LanguageFunctionAnalysisError(
                 "node origin related spans must be an immutable tuple of SourceSpan values"
             )
+        if node.inferred_type is not None and not isinstance(node.inferred_type, str):
+            raise LanguageFunctionAnalysisError("inferred_type must be text or None")
+        if isinstance(node, IRList) and not isinstance(node.items, tuple):
+            raise LanguageFunctionAnalysisError("IRList items must be an immutable tuple")
+        if isinstance(node, IRCall) and type(node.from_pipe) is not bool:
+            raise LanguageFunctionAnalysisError("IRCall.from_pipe must be a boolean")
+        if isinstance(node, IRLiteral) and type(node.value) not in (
+            type(None), bool, int, float, str
+        ):
+            raise LanguageFunctionAnalysisError(
+                "semantic literals must be scalar None, bool, int, float or str values"
+            )
+        if isinstance(node, IRLiteral) and type(node.value) is float and not math.isfinite(node.value):
+            raise LanguageFunctionAnalysisError("semantic float literals must be finite")
 
         children = _children(node)
         visits.append(_Visit(node, depth, len(children)))
@@ -295,7 +310,7 @@ def _collect(module: SemanticIR) -> tuple[_Visit, ...]:
 
 def _fingerprint(visits: tuple[_Visit, ...]) -> str:
     """Hash tree shape and language values while excluding all source locations."""
-    rows: list[dict[str, Any]] = []
+    digest = hashlib.sha256()
     for visit in visits:
         node = visit.node
         row: dict[str, Any] = {
@@ -313,11 +328,12 @@ def _fingerprint(visits: tuple[_Visit, ...]) -> str:
             row["intrinsic"] = node.name
         elif isinstance(node, IRCall):
             row["from_pipe"] = node.from_pipe
-        rows.append(row)
-    payload = json.dumps(
-        rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
-    return hashlib.sha256(payload).hexdigest()
+        encoded = json.dumps(
+            row, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        digest.update(encoded)
+        digest.update(b"\n")
+    return digest.hexdigest()
 
 
 def _observation(
@@ -370,15 +386,17 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
     max_depth = max(item.depth for item in visits)
     max_fanout = max(item.child_count for item in visits)
 
-    mechanics_observations = [
-        _observation(
-            "mechanics",
-            item,
-            depth=item.depth,
-            child_count=item.child_count,
-        )
-        for item in visits
-    ]
+    mechanics_observations: list[LanguageFunctionObservation] = []
+    for item in visits:
+        if len(mechanics_observations) < MAX_PROFILE_OBSERVATIONS:
+            mechanics_observations.append(
+                _observation(
+                    "mechanics",
+                    item,
+                    depth=item.depth,
+                    child_count=item.child_count,
+                )
+            )
     mechanics = _profile(
         "mechanics",
         "Механика",
@@ -399,6 +417,7 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
     kind_switches = 0
     previous_direction = 0
     muhanica_observations: list[LanguageFunctionObservation] = []
+    muhanica_observations_total = 0
     for index in range(1, node_count):
         previous = visits[index - 1]
         current = visits[index]
@@ -406,21 +425,25 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
         direction = 1 if delta > 0 else -1 if delta < 0 else 0
         if direction and previous_direction and direction != previous_direction:
             depth_turns += 1
-            muhanica_observations.append(
-                _observation("muhanica", current, event="depth-direction-turn")
-            )
+            muhanica_observations_total += 1
+            if len(muhanica_observations) < MAX_PROFILE_OBSERVATIONS:
+                muhanica_observations.append(
+                    _observation("muhanica", current, event="depth-direction-turn")
+                )
         if direction:
             previous_direction = direction
         if type(previous.node) is not type(current.node):
             kind_switches += 1
-            muhanica_observations.append(
-                _observation(
-                    "muhanica",
-                    current,
-                    event="node-kind-switch",
-                    previous_kind=type(previous.node).__name__,
+            muhanica_observations_total += 1
+            if len(muhanica_observations) < MAX_PROFILE_OBSERVATIONS:
+                muhanica_observations.append(
+                    _observation(
+                        "muhanica",
+                        current,
+                        event="node-kind-switch",
+                        previous_kind=type(previous.node).__name__,
+                    )
                 )
-            )
     denominator = max(1, node_count - 1)
     drift_score = round(
         (
@@ -440,7 +463,7 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
             "heuristic_only": True,
         },
         muhanica_observations,
-        len(muhanica_observations),
+        muhanica_observations_total,
     )
 
     intrinsic_calls = 0
@@ -448,6 +471,7 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
     dynamic_calls = 0
     piped_calls = 0
     call_observations: list[LanguageFunctionObservation] = []
+    call_observations_total = 0
     call_symbols: set[str] = set()
     for item in visits:
         node = item.node
@@ -467,19 +491,23 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
             dynamic_calls += 1
         if node.from_pipe:
             piped_calls += 1
-        call_symbols.add(
+        call_signature = (
             f"{call_kind}:{name}/{len(node.arguments)}/pipe={int(node.from_pipe)}"
         )
-        call_observations.append(
-            _observation(
-                "functionalator",
-                item,
-                call_kind=call_kind,
-                name=name,
-                arity=len(node.arguments),
-                from_pipe=node.from_pipe,
+        if len(call_symbols) <= MAX_DISTINCT_SYMBOLS:
+            call_symbols.add(call_signature)
+        call_observations_total += 1
+        if len(call_observations) < MAX_PROFILE_OBSERVATIONS:
+            call_observations.append(
+                _observation(
+                    "functionalator",
+                    item,
+                    call_kind=call_kind,
+                    name=name,
+                    arity=len(node.arguments),
+                    from_pipe=node.from_pipe,
+                )
             )
-        )
     functionalator = _profile(
         "functionalator",
         "Функционатор",
@@ -492,21 +520,23 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
             "distinct_call_shapes": len(call_symbols),
         },
         call_observations,
-        len(call_observations),
+        call_observations_total,
         symbols=call_symbols,
     )
 
     related_span_count = sum(len(item.node.origin.related) for item in visits)
     typed_node_count = sum(item.node.inferred_type is not None for item in visits)
-    anchor_observations = [
-        _observation(
-            "aplyukator",
-            item,
-            inferred_type=item.node.inferred_type or "untyped",
-            related_span_count=len(item.node.origin.related),
-        )
-        for item in visits
-    ]
+    anchor_observations: list[LanguageFunctionObservation] = []
+    for item in visits:
+        if len(anchor_observations) < MAX_PROFILE_OBSERVATIONS:
+            anchor_observations.append(
+                _observation(
+                    "aplyukator",
+                    item,
+                    inferred_type=item.node.inferred_type or "untyped",
+                    related_span_count=len(item.node.origin.related),
+                )
+            )
     aplyukator = _profile(
         "aplyukator",
         "Аплюкатор",
@@ -543,6 +573,7 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
 
     transform_counts: Counter[str] = Counter()
     conversion_observations: list[LanguageFunctionObservation] = []
+    conversion_observations_total = 0
     conversion_symbols: set[str] = set()
     for item in visits:
         node = item.node
@@ -554,14 +585,17 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
         if transformation is None:
             continue
         transform_counts[transformation] += 1
-        conversion_symbols.add(transformation)
-        conversion_observations.append(
-            _observation(
-                "conversioner",
-                item,
-                transformation=transformation,
+        if len(conversion_symbols) <= MAX_DISTINCT_SYMBOLS:
+            conversion_symbols.add(transformation)
+        conversion_observations_total += 1
+        if len(conversion_observations) < MAX_PROFILE_OBSERVATIONS:
+            conversion_observations.append(
+                _observation(
+                    "conversioner",
+                    item,
+                    transformation=transformation,
+                )
             )
-        )
     conversioner = _profile(
         "conversioner",
         "Конверсионер",
@@ -582,7 +616,7 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
             ),
         },
         conversion_observations,
-        len(conversion_observations),
+        conversion_observations_total,
         symbols=conversion_symbols,
     )
 
