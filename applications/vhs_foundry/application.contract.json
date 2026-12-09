@@ -37,7 +37,7 @@
     "hardware_control": false,
     "default_mode": "inspect",
     "imported_code_executes_on_ingest": false,
-    "unknown_adapter": "deny_execution",
+    "unknown_adapter": "external_process_only_with_qualified_supervisor",
     "network_default": "deny",
     "filesystem_default": "workspace_only",
     "runtime_extra_mounts": "disabled_in_v1",
