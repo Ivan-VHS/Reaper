@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "prism-dual-anchor-runtime-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper"
+  ],
+  "rationale": "Reaper owns Prism language semantics and the reference runtime; C17 supplies a bounded native executor contract with caller-owned checkpoints and explicit callbacks."
+}
