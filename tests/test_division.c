@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 
 static void expect_division(
@@ -43,6 +44,35 @@ int main(void) {
     assert(offset == 2U && count == 0U);
     assert(reaper_partition_plan_init(1U, 0U, &plan) != 0);
     assert(reaper_partition_plan_range(&plan, 5U, &offset, &count) != 0);
+
+    {
+        ReaperPartitionPlan corrupted;
+        offset = 17U;
+        count = 23U;
+        corrupted.item_count = 10U;
+        corrupted.partition_count = 3U;
+        corrupted.base_count = SIZE_MAX;
+        corrupted.remainder_count = 2U;
+        assert(reaper_partition_plan_range(&corrupted, 2U,
+                                           &offset, &count) != 0);
+        assert(offset == 17U && count == 23U);
+
+        corrupted.base_count = 2U;
+        corrupted.remainder_count = 1U;
+        assert(reaper_partition_plan_range(&corrupted, 2U,
+                                           &offset, &count) != 0);
+        assert(offset == 17U && count == 23U);
+
+        corrupted.base_count = 3U;
+        corrupted.remainder_count = 3U;
+        assert(reaper_partition_plan_range(&corrupted, 2U,
+                                           &offset, &count) != 0);
+        assert(offset == 17U && count == 23U);
+    }
+
+    assert(reaper_partition_plan_init(SIZE_MAX, 4U, &plan) == 0);
+    assert(reaper_partition_plan_range(&plan, 3U, &offset, &count) == 0);
+    assert(offset <= SIZE_MAX && count <= SIZE_MAX - offset);
 
     assert(reaper_recommend_partition_count(10000U, 16U, 256U, &recommended) == 0);
     assert(recommended == 16U);
