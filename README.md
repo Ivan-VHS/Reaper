@@ -110,6 +110,7 @@ make test
 | python -m reaper FILE.rpr | Execute through the reference runtime |
 | --check / --lint | Parse and analyze without executing source |
 | --syntax-only | Limit checking to lexer and parser validation |
+| review-proposal FILE.json [--root DIR] | Validate a bounded improvement proposal; optional local HEAD and source-digest verification |
 | --engine treewalk / --engine vm | Select a reference execution engine |
 | --json | Emit structured results and diagnostics |
 | --profile | Report elapsed time and interpreter steps |
@@ -137,6 +138,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 
 ## Documentation and contribution
 
+- [Four-Lens Improvement Guard](docs/NEURO_IMPROVEMENT_GUARD_V1.md)
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
