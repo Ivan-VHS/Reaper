@@ -112,12 +112,12 @@ def remote_parts(remote: str) -> tuple[str, str, str]:
 def validate_mirror_target(origin: str, target: str, expected_repository: str) -> str:
     origin_host, origin_slug, _ = remote_parts(origin)
     target_host, target_slug, target_scheme = remote_parts(target)
-    if target_scheme in {"http", "https"} and target_host == "github.com":
-        raise SovereignError("mirror target must not be hosted on public GitHub")
+    if target_scheme in {"http", "git"}:
+        raise SovereignError("mirror target must use HTTPS or SSH, not plaintext transport")
     if target_slug.casefold() != expected_repository.casefold():
         raise SovereignError("mirror target owner/repository does not match this repository")
-    if target_host == origin_host and target_slug.casefold() == origin_slug.casefold():
-        raise SovereignError("mirror target resolves to the primary repository")
+    if target_host == origin_host:
+        raise SovereignError("mirror target must use a different host from the primary remote")
     return target_host
 
 
