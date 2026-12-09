@@ -1,0 +1,1037 @@
+#define WIN32_LEAN_AND_MEAN
+#define UNICODE
+#define _UNICODE
+
+#include <windows.h>
+#include <commctrl.h>
+#include <commdlg.h>
+#include <richedit.h>
+
+#include "reaper/studio_shell.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+#define APP_CLASS_NAME L"ReaperStudioNativeShell"
+#define APP_TITLE L"Reaper Studio - Native"
+#define APP_MAX_PATH 32768u
+#define APP_MAX_SOURCE_BYTES (16u * 1024u * 1024u)
+#define APP_MAX_OUTPUT_BYTES (2u * 1024u * 1024u)
+#define WM_ENGINE_FINISHED (WM_APP + 17u)
+
+#define ID_FILE_NEW 1000
+#define ID_FILE_OPEN 1001
+#define ID_FILE_SAVE 1002
+#define ID_FILE_SAVE_AS 1003
+#define ID_FILE_EXIT 1004
+#define ID_EDIT_UNDO 1101
+#define ID_EDIT_REDO 1102
+#define ID_RUN_CHECK 1201
+#define ID_RUN_START 1202
+
+#define ID_BUTTON_OPEN 2001
+#define ID_BUTTON_SAVE 2002
+#define ID_BUTTON_CHECK 2003
+#define ID_BUTTON_RUN 2004
+#define ID_PROJECT_TREE 2101
+#define ID_EDITOR 2102
+#define ID_OUTPUT 2103
+#define ID_INSPECTOR 2104
+#define ID_STATUS 2105
+
+#define COLOR_BG RGB(5, 5, 5)
+#define COLOR_PANEL RGB(16, 16, 16)
+#define COLOR_PANEL_ELEVATED RGB(24, 24, 24)
+#define COLOR_BORDER RGB(52, 52, 52)
+#define COLOR_TEXT RGB(255, 255, 255)
+#define COLOR_MUTED RGB(163, 163, 163)
+#define COLOR_ACCENT RGB(255, 215, 0)
+
+static HINSTANCE g_instance;
+static HBRUSH g_background_brush;
+static HBRUSH g_panel_brush;
+static HBRUSH g_elevated_brush;
+static HFONT g_ui_font;
+static HFONT g_editor_font;
+static HMODULE g_richedit_module;
+
+typedef struct {
+    HWND window;
+    HWND project_tree;
+    HWND editor;
+    HWND output;
+    HWND inspector;
+    HWND status;
+    HWND open_button;
+    HWND save_button;
+    HWND check_button;
+    HWND run_button;
+    wchar_t current_file[APP_MAX_PATH];
+    uint64_t revision;
+    int dirty;
+    int loading;
+    int running;
+} StudioWindow;
+
+typedef struct {
+    HWND window;
+    wchar_t file_path[APP_MAX_PATH];
+    uint64_t revision;
+    int check_only;
+} EngineWork;
+
+typedef struct {
+    char *output;
+    size_t length;
+    uint64_t revision;
+    DWORD exit_code;
+    int check_only;
+} EngineResult;
+
+static StudioWindow g_studio;
+
+static void set_status(const wchar_t *message) {
+    if (g_studio.status != NULL) SetWindowTextW(g_studio.status, message);
+}
+
+static void update_window_title(void) {
+    wchar_t title[APP_MAX_PATH + 96u];
+    const wchar_t *file_name = g_studio.current_file[0] != L'\0'
+        ? wcsrchr(g_studio.current_file, L'\\') : NULL;
+    file_name = file_name != NULL ? file_name + 1 :
+        (g_studio.current_file[0] != L'\0' ? g_studio.current_file : L"Untitled.rpr");
+    swprintf(title, sizeof title / sizeof title[0], L"%ls%ls - %ls",
+             g_studio.dirty ? L"* " : L"", file_name, APP_TITLE);
+    SetWindowTextW(g_studio.window, title);
+}
+
+static int utf8_to_wide(const char *source, size_t source_length,
+                        wchar_t **destination, size_t *wide_length) {
+    int required;
+    wchar_t *buffer;
+    if (source == NULL || destination == NULL || wide_length == NULL ||
+        source_length > (size_t)INT_MAX) return 0;
+    *destination = NULL;
+    *wide_length = 0u;
+    if (source_length == 0u) {
+        buffer = (wchar_t *)malloc(sizeof *buffer);
+        if (buffer == NULL) return 0;
+        buffer[0] = L'\0';
+        *destination = buffer;
+        return 1;
+    }
+    required = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, source,
+                                   (int)source_length, NULL, 0);
+    if (required <= 0) return 0;
+    if ((size_t)required > SIZE_MAX / sizeof *buffer - 1u) return 0;
+    buffer = (wchar_t *)malloc(((size_t)required + 1u) * sizeof *buffer);
+    if (buffer == NULL) return 0;
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, source,
+                            (int)source_length, buffer, required) != required) {
+        free(buffer);
+        return 0;
+    }
+    buffer[required] = L'\0';
+    *destination = buffer;
+    *wide_length = (size_t)required;
+    return 1;
+}
+
+static int wide_to_utf8(const wchar_t *source, size_t source_length,
+                        char **destination, size_t *byte_length) {
+    int required;
+    char *buffer;
+    if (source == NULL || destination == NULL || byte_length == NULL ||
+        source_length > (size_t)INT_MAX) return 0;
+    *destination = NULL;
+    *byte_length = 0u;
+    required = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, source,
+                                   (int)source_length, NULL, 0, NULL, NULL);
+    if (required < 0 || (required == 0 && source_length != 0u)) return 0;
+    buffer = (char *)malloc((size_t)required + 1u);
+    if (buffer == NULL) return 0;
+    if (required > 0 && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
+            source, (int)source_length, buffer, required, NULL, NULL) != required) {
+        free(buffer);
+        return 0;
+    }
+    buffer[required] = '\0';
+    *destination = buffer;
+    *byte_length = (size_t)required;
+    return 1;
+}
+
+static void append_output_wide(const wchar_t *message) {
+    size_t current_length;
+    size_t append_length;
+    if (g_studio.output == NULL || message == NULL) return;
+    current_length = (size_t)GetWindowTextLengthW(g_studio.output);
+    append_length = wcslen(message);
+    if (current_length > APP_MAX_OUTPUT_BYTES ||
+        append_length > APP_MAX_OUTPUT_BYTES - current_length) {
+        SetWindowTextW(g_studio.output, L"[Output truncated - clear the panel to continue]\r\n");
+        current_length = (size_t)GetWindowTextLengthW(g_studio.output);
+        if (append_length > APP_MAX_OUTPUT_BYTES - current_length) return;
+    }
+    SendMessageW(g_studio.output, EM_SETSEL, (WPARAM)current_length, (LPARAM)current_length);
+    SendMessageW(g_studio.output, EM_REPLACESEL, FALSE, (LPARAM)message);
+    SendMessageW(g_studio.output, EM_SCROLLCARET, 0, 0);
+}
+
+static void append_output_utf8(const char *message, size_t length) {
+    wchar_t *wide = NULL;
+    size_t wide_length = 0u;
+    if (message == NULL || length == 0u) return;
+    if (!utf8_to_wide(message, length, &wide, &wide_length)) {
+        append_output_wide(L"[Output contains invalid UTF-8; undecodable bytes were omitted]\r\n");
+        return;
+    }
+    (void)wide_length;
+    append_output_wide(wide);
+    free(wide);
+}
+
+static int confirm_discard_changes(void) {
+    int answer;
+    if (!g_studio.dirty) return 1;
+    answer = MessageBoxW(g_studio.window,
+        L"The current source has unsaved changes. Save before continuing?",
+        L"Unsaved Reaper source", MB_ICONWARNING | MB_YESNOCANCEL);
+    if (answer == IDCANCEL) return 0;
+    if (answer == IDYES) {
+        (void)SendMessageW(g_studio.window, WM_COMMAND, ID_FILE_SAVE, 0);
+        return !g_studio.dirty;
+    }
+    return answer == IDNO;
+}
+
+static int read_source_file(const wchar_t *path, wchar_t **wide_text,
+                            size_t *wide_length) {
+    HANDLE file;
+    LARGE_INTEGER size;
+    DWORD read_count = 0u;
+    char *bytes;
+    size_t skip = 0u;
+    int result;
+    if (path == NULL || wide_text == NULL || wide_length == NULL) return 0;
+    *wide_text = NULL;
+    *wide_length = 0u;
+    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                       NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return 0;
+    if (!GetFileSizeEx(file, &size) || size.QuadPart < 0 ||
+        (uint64_t)size.QuadPart > APP_MAX_SOURCE_BYTES) {
+        CloseHandle(file);
+        SetLastError(ERROR_FILE_TOO_LARGE);
+        return 0;
+    }
+    if ((uint64_t)size.QuadPart > SIZE_MAX - 1u) {
+        CloseHandle(file);
+        SetLastError(ERROR_FILE_TOO_LARGE);
+        return 0;
+    }
+    bytes = (char *)malloc((size_t)size.QuadPart + 1u);
+    if (bytes == NULL) {
+        CloseHandle(file);
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+    result = ReadFile(file, bytes, (DWORD)size.QuadPart, &read_count, NULL) &&
+             (uint64_t)read_count == (uint64_t)size.QuadPart;
+    CloseHandle(file);
+    if (!result) {
+        free(bytes);
+        return 0;
+    }
+    bytes[read_count] = '\0';
+    if (read_count > 0u && memchr(bytes, '\0', (size_t)read_count) != NULL) {
+        free(bytes);
+        SetLastError(ERROR_INVALID_DATA);
+        return 0;
+    }
+    if (read_count >= 3u && (unsigned char)bytes[0] == 0xefu &&
+        (unsigned char)bytes[1] == 0xbbu && (unsigned char)bytes[2] == 0xbfu) skip = 3u;
+    result = utf8_to_wide(bytes + skip, (size_t)read_count - skip,
+                          wide_text, wide_length);
+    free(bytes);
+    if (!result) SetLastError(ERROR_NO_UNICODE_TRANSLATION);
+    return result;
+}
+
+static int choose_source_file(wchar_t *path, size_t capacity, int save_dialog) {
+    OPENFILENAMEW dialog;
+    wchar_t file_name[APP_MAX_PATH] = L"";
+    const wchar_t filter[] = L"Reaper source (*.rpr;*.most)\0*.rpr;*.most\0All files (*.*)\0*.*\0\0";
+    if (capacity == 0u || capacity > APP_MAX_PATH) return 0;
+    if (!save_dialog && g_studio.current_file[0] != L'\0')
+        wcsncpy(file_name, g_studio.current_file, APP_MAX_PATH - 1u);
+    ZeroMemory(&dialog, sizeof dialog);
+    dialog.lStructSize = sizeof dialog;
+    dialog.hwndOwner = g_studio.window;
+    dialog.lpstrFilter = filter;
+    dialog.lpstrFile = file_name;
+    dialog.nMaxFile = APP_MAX_PATH;
+    dialog.Flags = OFN_EXPLORER | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    dialog.lpstrDefExt = L"rpr";
+    if (save_dialog) {
+        dialog.Flags |= OFN_OVERWRITEPROMPT | OFN_NOREADONLYRETURN;
+        if (!GetSaveFileNameW(&dialog)) return 0;
+    } else {
+        dialog.Flags |= OFN_FILEMUSTEXIST;
+        if (!GetOpenFileNameW(&dialog)) return 0;
+    }
+    wcsncpy(path, file_name, capacity - 1u);
+    path[capacity - 1u] = L'\0';
+    return 1;
+}
+
+static void refresh_project_tree(void) {
+    TVINSERTSTRUCTW item;
+    wchar_t root_label[] = L"PROJECT";
+    wchar_t file_label[APP_MAX_PATH];
+    HTREEITEM root_item;
+    const wchar_t *file_name;
+    if (g_studio.project_tree == NULL) return;
+    TreeView_DeleteAllItems(g_studio.project_tree);
+    ZeroMemory(&item, sizeof item);
+    item.hParent = TVI_ROOT;
+    item.hInsertAfter = TVI_LAST;
+    item.item.mask = TVIF_TEXT;
+    item.item.pszText = root_label;
+    root_item = TreeView_InsertItem(g_studio.project_tree, &item);
+    if (g_studio.current_file[0] == L'\0') return;
+    file_name = wcsrchr(g_studio.current_file, L'\\');
+    file_name = file_name != NULL ? file_name + 1 : g_studio.current_file;
+    wcsncpy(file_label, file_name, APP_MAX_PATH - 1u);
+    file_label[APP_MAX_PATH - 1u] = L'\0';
+    item.hParent = root_item;
+    item.item.pszText = file_label;
+    (void)TreeView_InsertItem(g_studio.project_tree, &item);
+    TreeView_Expand(g_studio.project_tree, root_item, TVE_EXPAND);
+}
+
+static void update_inspector(void) {
+    wchar_t details[1024];
+    wchar_t file_label[384];
+    DWORD selection_start = 0u;
+    DWORD selection_end = 0u;
+    DWORD line_number;
+    DWORD line_start;
+    DWORD column;
+    const wchar_t *path = L"No file open";
+    if (g_studio.current_file[0] != L'\0') {
+        const wchar_t *name = wcsrchr(g_studio.current_file, L'\\');
+        name = name != NULL ? name + 1 : g_studio.current_file;
+        wcsncpy(file_label, name, sizeof file_label / sizeof file_label[0] - 1u);
+        file_label[sizeof file_label / sizeof file_label[0] - 1u] = L'\0';
+        path = file_label;
+    }
+    SendMessageW(g_studio.editor, EM_GETSEL,
+                 (WPARAM)&selection_start, (LPARAM)&selection_end);
+    line_number = (DWORD)SendMessageW(g_studio.editor, EM_LINEFROMCHAR,
+                                       (WPARAM)selection_start, 0) + 1u;
+    line_start = (DWORD)SendMessageW(g_studio.editor, EM_LINEINDEX,
+                                      (WPARAM)(line_number - 1u), 0);
+    column = selection_start >= line_start ? selection_start - line_start + 1u : 1u;
+    swprintf(details, sizeof details / sizeof details[0],
+        L"DOCUMENT\r\n%ls\r\n\r\nENCODING\r\nUTF-8\r\n\r\nCURSOR\r\nLn %lu, Col %lu\r\n\r\nENGINE\r\nReaper reference runtime\r\n\r\nNATIVE SHELL\r\nC17 + Win32\r\n\r\nREVISION\r\n%llu",
+        path, (unsigned long)line_number, (unsigned long)column,
+        (unsigned long long)g_studio.revision);
+    SetWindowTextW(g_studio.inspector, details);
+}
+
+static int save_source_file(void) {
+    wchar_t target[APP_MAX_PATH];
+    wchar_t temporary[APP_MAX_PATH];
+    wchar_t *wide_text;
+    char *utf8_text = NULL;
+    size_t byte_length = 0u;
+    int text_length;
+    int temp_length;
+    HANDLE file;
+    DWORD written = 0u;
+    if (g_studio.current_file[0] == L'\0') {
+        if (!choose_source_file(target, APP_MAX_PATH, 1)) return 0;
+    } else {
+        wcsncpy(target, g_studio.current_file, APP_MAX_PATH - 1u);
+        target[APP_MAX_PATH - 1u] = L'\0';
+    }
+    text_length = GetWindowTextLengthW(g_studio.editor);
+    if (text_length < 0 || (unsigned int)text_length > APP_MAX_SOURCE_BYTES) {
+        MessageBoxW(g_studio.window, L"The source buffer exceeds the 16 MiB editor limit.",
+                    L"Save rejected", MB_ICONERROR);
+        return 0;
+    }
+    wide_text = (wchar_t *)malloc(((size_t)text_length + 1u) * sizeof *wide_text);
+    if (wide_text == NULL) return 0;
+    GetWindowTextW(g_studio.editor, wide_text, text_length + 1);
+    if (!wide_to_utf8(wide_text, (size_t)text_length, &utf8_text, &byte_length) ||
+        byte_length > APP_MAX_SOURCE_BYTES) {
+        free(wide_text);
+        free(utf8_text);
+        MessageBoxW(g_studio.window, L"The editor buffer cannot be encoded as bounded UTF-8.",
+                    L"Save rejected", MB_ICONERROR);
+        return 0;
+    }
+    free(wide_text);
+    temp_length = swprintf(temporary, APP_MAX_PATH, L"%ls.tmp", target);
+    if (temp_length < 0 || (size_t)temp_length >= APP_MAX_PATH) {
+        free(utf8_text);
+        return 0;
+    }
+    file = CreateFileW(temporary, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                       FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        free(utf8_text);
+        MessageBoxW(g_studio.window, L"Unable to create a temporary source file.",
+                    L"Save failed", MB_ICONERROR);
+        return 0;
+    }
+    if (byte_length > 0u &&
+        (!WriteFile(file, utf8_text, (DWORD)byte_length, &written, NULL) ||
+         (size_t)written != byte_length || !FlushFileBuffers(file))) {
+        CloseHandle(file);
+        DeleteFileW(temporary);
+        free(utf8_text);
+        MessageBoxW(g_studio.window, L"Unable to write the complete source file.",
+                    L"Save failed", MB_ICONERROR);
+        return 0;
+    }
+    CloseHandle(file);
+    free(utf8_text);
+    if (!MoveFileExW(temporary, target, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileW(temporary);
+        MessageBoxW(g_studio.window, L"Unable to replace the destination source file.",
+                    L"Save failed", MB_ICONERROR);
+        return 0;
+    }
+    wcsncpy(g_studio.current_file, target, APP_MAX_PATH - 1u);
+    g_studio.current_file[APP_MAX_PATH - 1u] = L'\0';
+    g_studio.dirty = 0;
+    SendMessageW(g_studio.editor, EM_SETMODIFY, FALSE, 0);
+    update_window_title();
+    refresh_project_tree();
+    update_inspector();
+    set_status(L"Saved - UTF-8 - atomic replace");
+    return 1;
+}
+
+static void open_source_file(void) {
+    wchar_t path[APP_MAX_PATH];
+    wchar_t *text = NULL;
+    size_t text_length = 0u;
+    DWORD error;
+    if (!confirm_discard_changes()) return;
+    if (!choose_source_file(path, APP_MAX_PATH, 0)) return;
+    if (!read_source_file(path, &text, &text_length)) {
+        error = GetLastError();
+        if (error == ERROR_NO_UNICODE_TRANSLATION)
+            MessageBoxW(g_studio.window, L"The file is not valid UTF-8. Convert it to UTF-8 before opening.",
+                        L"Open failed", MB_ICONERROR);
+        else
+            MessageBoxW(g_studio.window, L"The file could not be read or exceeds the 16 MiB editor limit.",
+                        L"Open failed", MB_ICONERROR);
+        return;
+    }
+    (void)text_length;
+    g_studio.loading = 1;
+    SetWindowTextW(g_studio.editor, text);
+    g_studio.loading = 0;
+    free(text);
+    wcsncpy(g_studio.current_file, path, APP_MAX_PATH - 1u);
+    g_studio.current_file[APP_MAX_PATH - 1u] = L'\0';
+    g_studio.dirty = 0;
+    ++g_studio.revision;
+    SendMessageW(g_studio.editor, EM_SETMODIFY, FALSE, 0);
+    update_window_title();
+    refresh_project_tree();
+    update_inspector();
+    set_status(L"Opened source - Reaper .rpr / UTF-8");
+}
+
+static void append_result_bytes(EngineResult *result, const char *data, size_t length) {
+    size_t required;
+    char *grown;
+    if (result == NULL || data == NULL || length == 0u ||
+        result->length >= APP_MAX_OUTPUT_BYTES) return;
+    if (length > APP_MAX_OUTPUT_BYTES - result->length)
+        length = APP_MAX_OUTPUT_BYTES - result->length;
+    if (result->length > SIZE_MAX - length - 1u) return;
+    required = result->length + length + 1u;
+    grown = (char *)realloc(result->output, required);
+    if (grown == NULL) return;
+    result->output = grown;
+    memcpy(result->output + result->length, data, length);
+    result->length += length;
+    result->output[result->length] = '\0';
+}
+
+static DWORD WINAPI run_engine_worker(LPVOID parameter) {
+    EngineWork *work = (EngineWork *)parameter;
+    EngineResult *result = (EngineResult *)calloc(1u, sizeof *result);
+    SECURITY_ATTRIBUTES security;
+    STARTUPINFOW startup;
+    PROCESS_INFORMATION process;
+    HANDLE read_pipe = NULL;
+    HANDLE write_pipe = NULL;
+    wchar_t python[APP_MAX_PATH] = L"python.exe";
+    wchar_t command_line[APP_MAX_PATH];
+    wchar_t working_directory[APP_MAX_PATH];
+    DWORD exit_code = 1u;
+    DWORD error_code = ERROR_SUCCESS;
+    char chunk[8192];
+    if (result == NULL || work == NULL) {
+        free(result);
+        free(work);
+        return 0u;
+    }
+    result->check_only = work->check_only;
+    result->revision = work->revision;
+    {
+        const DWORD python_length = GetEnvironmentVariableW(L"REAPER_PYTHON", python, APP_MAX_PATH);
+        if (python_length == 0u || python_length >= APP_MAX_PATH)
+            wcscpy(python, L"python.exe");
+    }
+    ZeroMemory(&security, sizeof security);
+    security.nLength = sizeof security;
+    security.bInheritHandle = TRUE;
+    if (!CreatePipe(&read_pipe, &write_pipe, &security, 0u) ||
+        !SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0u)) {
+        error_code = GetLastError();
+        goto finished;
+    }
+    ZeroMemory(&startup, sizeof startup);
+    startup.cb = sizeof startup;
+    startup.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    startup.wShowWindow = SW_HIDE;
+    startup.hStdOutput = write_pipe;
+    startup.hStdError = write_pipe;
+    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    ZeroMemory(&process, sizeof process);
+    {
+        int command_length;
+        if (work->check_only) {
+            command_length = swprintf(command_line, sizeof command_line / sizeof command_line[0],
+                L"\"%ls\" -m reaper --check --syntax-only \"%ls\"",
+                python, work->file_path);
+        } else {
+            command_length = swprintf(command_line, sizeof command_line / sizeof command_line[0],
+                L"\"%ls\" -m reaper --engine vm \"%ls\"",
+                python, work->file_path);
+        }
+        if (command_length < 0 || (size_t)command_length >=
+                sizeof command_line / sizeof command_line[0]) {
+            error_code = ERROR_FILENAME_EXCED_RANGE;
+            goto finished;
+        }
+    }
+    wcsncpy(working_directory, work->file_path, APP_MAX_PATH - 1u);
+    working_directory[APP_MAX_PATH - 1u] = L'\0';
+    {
+        wchar_t *separator = wcsrchr(working_directory, L'\\');
+        if (separator != NULL) *separator = L'\0';
+        else wcscpy(working_directory, L".");
+    }
+    if (!CreateProcessW(NULL, command_line, NULL, NULL, TRUE,
+                        CREATE_NO_WINDOW, NULL, working_directory,
+                        &startup, &process)) {
+        error_code = GetLastError();
+        goto finished;
+    }
+    CloseHandle(write_pipe);
+    write_pipe = NULL;
+    for (;;) {
+        DWORD bytes_read = 0u;
+        if (!ReadFile(read_pipe, chunk, (DWORD)sizeof chunk, &bytes_read, NULL) || bytes_read == 0u)
+            break;
+        append_result_bytes(result, chunk, (size_t)bytes_read);
+    }
+    (void)WaitForSingleObject(process.hProcess, INFINITE);
+    (void)GetExitCodeProcess(process.hProcess, &exit_code);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    result->exit_code = exit_code;
+    goto finished;
+
+finished:
+    if (write_pipe != NULL) CloseHandle(write_pipe);
+    if (read_pipe != NULL) CloseHandle(read_pipe);
+    if (error_code != ERROR_SUCCESS) {
+        char message[160];
+        int written = snprintf(message, sizeof message,
+            "Unable to start the Reaper reference runtime (Win32 error %lu).\r\n",
+            (unsigned long)error_code);
+        if (written > 0) append_result_bytes(result, message, (size_t)written);
+        result->exit_code = 1u;
+    }
+    if (result->output == NULL) {
+        result->output = (char *)malloc(1u);
+        if (result->output != NULL) result->output[0] = '\0';
+    }
+    if (result->output != NULL && result->length < APP_MAX_OUTPUT_BYTES) {
+        const char *summary = result->exit_code == 0u
+            ? (result->check_only ? "\r\nCHECK PASSED - Reaper reference runtime\r\n"
+                                  : "\r\nRUN FINISHED - Reaper reference runtime\r\n")
+            : "\r\nENGINE FAILED - See diagnostics above\r\n";
+        append_result_bytes(result, summary, strlen(summary));
+    }
+    if (!PostMessageW(work->window, WM_ENGINE_FINISHED, 0, (LPARAM)result)) {
+        free(result->output);
+        free(result);
+    }
+    free(work);
+    return 0u;
+}
+
+static void start_engine(int check_only) {
+    EngineWork *work;
+    HANDLE thread;
+    if (g_studio.running) {
+        set_status(L"The Reaper runtime is already active");
+        return;
+    }
+    if (g_studio.current_file[0] == L'\0' || g_studio.dirty) {
+        if (!save_source_file()) return;
+    }
+    if (reaper_studio_command_decide(REAPER_STUDIO_PAGE_EDITOR,
+            check_only ? REAPER_STUDIO_ACTION_CHECK : REAPER_STUDIO_ACTION_RUN,
+            REAPER_STUDIO_SCOPE_SESSION, REAPER_STUDIO_CAP_SOURCE_EDIT,
+            check_only ? 0 : 1) != REAPER_STUDIO_DECISION_DISPATCH) {
+        set_status(L"The editor capability policy denied the request");
+        return;
+    }
+    work = (EngineWork *)calloc(1u, sizeof *work);
+    if (work == NULL) {
+        set_status(L"Unable to allocate the runtime worker context");
+        return;
+    }
+    work->window = g_studio.window;
+    work->check_only = check_only;
+    work->revision = g_studio.revision;
+    wcsncpy(work->file_path, g_studio.current_file, APP_MAX_PATH - 1u);
+    work->file_path[APP_MAX_PATH - 1u] = L'\0';
+    g_studio.running = 1;
+    EnableWindow(g_studio.check_button, FALSE);
+    EnableWindow(g_studio.run_button, FALSE);
+    append_output_wide(check_only
+        ? L"\r\n> Reaper reference runtime - syntax check\r\n"
+        : L"\r\n> Reaper reference runtime - VM execution\r\n");
+    set_status(check_only ? L"Checking with the reference runtime..." :
+                            L"Running on the reference VM...");
+    thread = CreateThread(NULL, 0u, run_engine_worker, work, 0u, NULL);
+    if (thread == NULL) {
+        g_studio.running = 0;
+        EnableWindow(g_studio.check_button, TRUE);
+        EnableWindow(g_studio.run_button, TRUE);
+        free(work);
+        set_status(L"Unable to start the runtime worker thread");
+        return;
+    }
+    CloseHandle(thread);
+}
+
+static void mark_editor_changed(void) {
+    if (g_studio.loading) return;
+    if (SendMessageW(g_studio.editor, EM_GETMODIFY, 0, 0) != 0) {
+        g_studio.dirty = 1;
+        ++g_studio.revision;
+        update_window_title();
+        update_inspector();
+        set_status(L"Modified - not saved");
+    }
+}
+
+static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
+    COLORREF fill = COLOR_PANEL_ELEVATED;
+    COLORREF text = COLOR_TEXT;
+    HBRUSH brush;
+    RECT rect;
+    wchar_t label[64];
+    if (draw == NULL) return;
+    rect = draw->rcItem;
+    if (draw->itemState & ODS_DISABLED) text = COLOR_MUTED;
+    if (draw->CtlID == ID_BUTTON_RUN) {
+        fill = COLOR_ACCENT;
+        text = RGB(7, 7, 7);
+    } else if (draw->CtlID == ID_BUTTON_CHECK) {
+        fill = RGB(35, 72, 112);
+        text = COLOR_TEXT;
+    }
+    if (draw->itemState & ODS_SELECTED) {
+        InflateRect(&rect, -1, -1);
+        fill = draw->CtlID == ID_BUTTON_RUN ? RGB(255, 227, 95) : RGB(45, 45, 45);
+    }
+    brush = CreateSolidBrush(fill);
+    FillRect(draw->hDC, &rect, brush);
+    DeleteObject(brush);
+    FrameRect(draw->hDC, &rect, g_panel_brush);
+    GetWindowTextW(draw->hwndItem, label, (int)(sizeof label / sizeof label[0]));
+    SetBkMode(draw->hDC, TRANSPARENT);
+    SetTextColor(draw->hDC, text);
+    SelectObject(draw->hDC, g_ui_font);
+    DrawTextW(draw->hDC, label, -1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+}
+
+static void layout_children(HWND window) {
+    RECT client;
+    unsigned int width;
+    unsigned int height;
+    ReaperStudioLayout layout;
+    int tree_width;
+    int inspector_width;
+    int output_height;
+    int editor_left;
+    int editor_right;
+    int workspace_top = 50;
+    int workspace_bottom;
+    int editor_width;
+    GetClientRect(window, &client);
+    width = (unsigned int)(client.right - client.left);
+    height = (unsigned int)(client.bottom - client.top);
+    if (!reaper_studio_layout_for_viewport(width, height, &layout)) return;
+    tree_width = (int)layout.project_width;
+    inspector_width = (int)layout.inspector_width;
+    output_height = (int)layout.output_height;
+    workspace_bottom = (int)height - 28;
+    if (workspace_bottom < workspace_top + 80) workspace_bottom = workspace_top + 80;
+    editor_left = layout.show_project_tree ? tree_width + 12 : 12;
+    editor_right = (int)width - (layout.show_inspector ? inspector_width + 12 : 12);
+    if (editor_right < editor_left + 240) editor_right = editor_left + 240;
+    editor_width = editor_right - editor_left;
+    if (g_studio.project_tree != NULL) {
+        ShowWindow(g_studio.project_tree, layout.show_project_tree ? SW_SHOW : SW_HIDE);
+        if (layout.show_project_tree)
+            MoveWindow(g_studio.project_tree, 0, workspace_top, tree_width,
+                       workspace_bottom - workspace_top, TRUE);
+    }
+    if (g_studio.inspector != NULL) {
+        ShowWindow(g_studio.inspector, layout.show_inspector ? SW_SHOW : SW_HIDE);
+        if (layout.show_inspector)
+            MoveWindow(g_studio.inspector, (int)width - inspector_width,
+                       workspace_top, inspector_width,
+                       workspace_bottom - workspace_top, TRUE);
+    }
+    MoveWindow(g_studio.editor, editor_left, workspace_top,
+               editor_width, workspace_bottom - workspace_top - output_height - 8, TRUE);
+    MoveWindow(g_studio.output, editor_left,
+               workspace_bottom - output_height,
+               editor_width, output_height, TRUE);
+    MoveWindow(g_studio.status, 0, (int)height - 26, (int)width, 26, TRUE);
+    MoveWindow(g_studio.open_button, 12, 9, 74, 30, TRUE);
+    MoveWindow(g_studio.save_button, 92, 9, 74, 30, TRUE);
+    MoveWindow(g_studio.check_button, 174, 9, 82, 30, TRUE);
+    MoveWindow(g_studio.run_button, 264, 9, 74, 30, TRUE);
+}
+
+static HMENU create_main_menu(void) {
+    HMENU menu = CreateMenu();
+    HMENU file_menu = CreatePopupMenu();
+    HMENU edit_menu = CreatePopupMenu();
+    HMENU run_menu = CreatePopupMenu();
+    if (menu == NULL || file_menu == NULL || edit_menu == NULL || run_menu == NULL) return NULL;
+    AppendMenuW(file_menu, MF_STRING, ID_FILE_NEW, L"New source\tCtrl+N");
+    AppendMenuW(file_menu, MF_STRING, ID_FILE_OPEN, L"Open...\tCtrl+O");
+    AppendMenuW(file_menu, MF_STRING, ID_FILE_SAVE, L"Save\tCtrl+S");
+    AppendMenuW(file_menu, MF_STRING, ID_FILE_SAVE_AS, L"Save As...\tCtrl+Shift+S");
+    AppendMenuW(file_menu, MF_SEPARATOR, 0u, NULL);
+    AppendMenuW(file_menu, MF_STRING, ID_FILE_EXIT, L"Exit");
+    AppendMenuW(edit_menu, MF_STRING, ID_EDIT_UNDO, L"Undo\tCtrl+Z");
+    AppendMenuW(edit_menu, MF_STRING, ID_EDIT_REDO, L"Redo\tCtrl+Y");
+    AppendMenuW(run_menu, MF_STRING, ID_RUN_CHECK, L"Check source\tShift+F5");
+    AppendMenuW(run_menu, MF_STRING, ID_RUN_START, L"Run source\tF5");
+    AppendMenuW(menu, MF_POPUP, (UINT_PTR)file_menu, L"File");
+    AppendMenuW(menu, MF_POPUP, (UINT_PTR)edit_menu, L"Edit");
+    AppendMenuW(menu, MF_POPUP, (UINT_PTR)run_menu, L"Run");
+    return menu;
+}
+
+static void create_controls(HWND window) {
+    DWORD edit_style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL |
+        WS_HSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_NOHIDESEL;
+    DWORD output_style = WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE |
+        ES_AUTOVSCROLL | ES_READONLY;
+    g_studio.window = window;
+    g_studio.project_tree = CreateWindowExW(WS_EX_CLIENTEDGE, WC_TREEVIEWW, L"",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | TVS_HASLINES | TVS_LINESATROOT |
+        TVS_HASBUTTONS | TVS_SHOWSELALWAYS, 0, 50, 220, 600,
+        window, (HMENU)(INT_PTR)ID_PROJECT_TREE, g_instance, NULL);
+    g_studio.editor = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS, L"",
+        edit_style, 240, 50, 800, 500, window,
+        (HMENU)(INT_PTR)ID_EDITOR, g_instance, NULL);
+    g_studio.output = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS,
+        L"Reaper Studio native session ready.\r\nThe shell is native; language execution uses the installed Reaper reference runtime.",
+        output_style, 240, 560, 800, 180, window,
+        (HMENU)(INT_PTR)ID_OUTPUT, g_instance, NULL);
+    g_studio.inspector = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS,
+        L"DOCUMENT\r\nNo file open\r\n\r\nENGINE\r\nReaper reference runtime\r\n\r\nSHELL\r\nC17 + Win32",
+        WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY,
+        1040, 50, 220, 600, window, (HMENU)(INT_PTR)ID_INSPECTOR, g_instance, NULL);
+    g_studio.status = CreateWindowExW(0, L"STATIC", L"Ready - Native Win32 shell",
+        WS_CHILD | WS_VISIBLE | SS_LEFTNOWORDWRAP,
+        0, 760, 1200, 26, window, (HMENU)(INT_PTR)ID_STATUS, g_instance, NULL);
+    g_studio.open_button = CreateWindowExW(0, L"BUTTON", L"Open",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        12, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_OPEN, g_instance, NULL);
+    g_studio.save_button = CreateWindowExW(0, L"BUTTON", L"Save",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        92, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_SAVE, g_instance, NULL);
+    g_studio.check_button = CreateWindowExW(0, L"BUTTON", L"Check",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        174, 9, 82, 30, window, (HMENU)(INT_PTR)ID_BUTTON_CHECK, g_instance, NULL);
+    g_studio.run_button = CreateWindowExW(0, L"BUTTON", L"Run",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        264, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_RUN, g_instance, NULL);
+    if (g_ui_font != NULL) {
+        HWND controls[] = {g_studio.project_tree, g_studio.inspector, g_studio.status,
+                           g_studio.open_button, g_studio.save_button,
+                           g_studio.check_button, g_studio.run_button};
+        size_t index;
+        for (index = 0u; index < sizeof controls / sizeof controls[0]; ++index)
+            SendMessageW(controls[index], WM_SETFONT, (WPARAM)g_ui_font, TRUE);
+    }
+    if (g_editor_font != NULL) {
+        SendMessageW(g_studio.editor, WM_SETFONT, (WPARAM)g_editor_font, TRUE);
+        SendMessageW(g_studio.output, WM_SETFONT, (WPARAM)g_editor_font, TRUE);
+    }
+    TreeView_SetBkColor(g_studio.project_tree, COLOR_PANEL);
+    TreeView_SetTextColor(g_studio.project_tree, COLOR_TEXT);
+    TreeView_SetLineColor(g_studio.project_tree, COLOR_MUTED);
+    SendMessageW(g_studio.editor, EM_SETLIMITTEXT, APP_MAX_SOURCE_BYTES, 0);
+    SendMessageW(g_studio.editor, EM_SETEVENTMASK, 0, ENM_CHANGE | ENM_SELCHANGE);
+    SendMessageW(g_studio.output, EM_SETLIMITTEXT, APP_MAX_OUTPUT_BYTES, 0);
+    SendMessageW(g_studio.inspector, EM_SETLIMITTEXT, 32768u, 0);
+    SendMessageW(g_studio.editor, EM_SETMODIFY, FALSE, 0);
+    refresh_project_tree();
+    update_inspector();
+}
+
+static void handle_command(HWND window, int command_id) {
+    switch (command_id) {
+        case ID_FILE_NEW:
+            if (confirm_discard_changes()) {
+                g_studio.loading = 1;
+                SetWindowTextW(g_studio.editor, L"");
+                g_studio.loading = 0;
+                g_studio.current_file[0] = L'\0';
+                g_studio.dirty = 0;
+                ++g_studio.revision;
+                SendMessageW(g_studio.editor, EM_SETMODIFY, FALSE, 0);
+                update_window_title();
+                refresh_project_tree();
+                update_inspector();
+                set_status(L"New source buffer - Reaper .rpr");
+            }
+            break;
+        case ID_FILE_OPEN:
+        case ID_BUTTON_OPEN:
+            open_source_file();
+            break;
+        case ID_FILE_SAVE:
+        case ID_BUTTON_SAVE:
+            (void)save_source_file();
+            break;
+        case ID_FILE_SAVE_AS: {
+            wchar_t old_path[APP_MAX_PATH];
+            wcsncpy(old_path, g_studio.current_file, APP_MAX_PATH - 1u);
+            old_path[APP_MAX_PATH - 1u] = L'\0';
+            g_studio.current_file[0] = L'\0';
+            if (!save_source_file()) {
+                wcsncpy(g_studio.current_file, old_path, APP_MAX_PATH - 1u);
+                g_studio.current_file[APP_MAX_PATH - 1u] = L'\0';
+                update_window_title();
+            }
+            break;
+        }
+        case ID_FILE_EXIT:
+            SendMessageW(window, WM_CLOSE, 0, 0);
+            break;
+        case ID_EDIT_UNDO:
+            SendMessageW(g_studio.editor, EM_UNDO, 0, 0);
+            break;
+        case ID_EDIT_REDO:
+            SendMessageW(g_studio.editor, EM_REDO, 0, 0);
+            break;
+        case ID_RUN_CHECK:
+        case ID_BUTTON_CHECK:
+            start_engine(1);
+            break;
+        case ID_RUN_START:
+        case ID_BUTTON_RUN:
+            start_engine(0);
+            break;
+        default:
+            break;
+    }
+}
+
+static LRESULT CALLBACK window_proc(HWND window, UINT message,
+                                    WPARAM wparam, LPARAM lparam) {
+    switch (message) {
+        case WM_CREATE:
+            create_controls(window);
+            return 0;
+        case WM_SIZE:
+            layout_children(window);
+            return 0;
+        case WM_COMMAND:
+            if (HIWORD(wparam) == EN_CHANGE && LOWORD(wparam) == ID_EDITOR) {
+                mark_editor_changed();
+                return 0;
+            }
+            handle_command(window, LOWORD(wparam));
+            return 0;
+        case WM_NOTIFY: {
+            const NMHDR *header = (const NMHDR *)lparam;
+            if (header != NULL && header->idFrom == ID_EDITOR) {
+                if (header->code == EN_CHANGE) mark_editor_changed();
+                else if (header->code == EN_SELCHANGE) update_inspector();
+                return 0;
+            }
+            break;
+        }
+        case WM_DRAWITEM:
+            draw_toolbar_button((const DRAWITEMSTRUCT *)lparam);
+            return TRUE;
+        case WM_CTLCOLOREDIT:
+            SetTextColor((HDC)wparam, COLOR_TEXT);
+            SetBkColor((HDC)wparam, COLOR_PANEL);
+            return (LRESULT)g_panel_brush;
+        case WM_CTLCOLORSTATIC:
+            SetTextColor((HDC)wparam, COLOR_TEXT);
+            SetBkColor((HDC)wparam, COLOR_PANEL_ELEVATED);
+            return (LRESULT)g_elevated_brush;
+        case WM_CTLCOLORBTN:
+            SetTextColor((HDC)wparam, COLOR_TEXT);
+            SetBkColor((HDC)wparam, COLOR_PANEL_ELEVATED);
+            return (LRESULT)g_elevated_brush;
+        case WM_ERASEBKGND: {
+            RECT rect;
+            GetClientRect(window, &rect);
+            FillRect((HDC)wparam, &rect, g_background_brush);
+            return 1;
+        }
+        case WM_ENGINE_FINISHED: {
+            EngineResult *result = (EngineResult *)lparam;
+            wchar_t status[160];
+            if (result != NULL) {
+                if (reaper_studio_worker_result_is_current(
+                        g_studio.revision, result->revision, 1)) {
+                    if (result->output != NULL)
+                        append_output_utf8(result->output, result->length);
+                } else {
+                    append_output_wide(L"Worker output discarded because the source changed while the task was running.\r\n");
+                }
+                swprintf(status, sizeof status / sizeof status[0],
+                    L"%ls - exit %lu - reference runtime",
+                    result->check_only ? L"Check complete" : L"Run complete",
+                    (unsigned long)result->exit_code);
+                set_status(status);
+                free(result->output);
+                free(result);
+            }
+            g_studio.running = 0;
+            EnableWindow(g_studio.check_button, TRUE);
+            EnableWindow(g_studio.run_button, TRUE);
+            return 0;
+        }
+        case WM_CLOSE:
+            if (!confirm_discard_changes()) return 0;
+            DestroyWindow(window);
+            return 0;
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            return 0;
+        default:
+            return DefWindowProcW(window, message, wparam, lparam);
+    }
+    return DefWindowProcW(window, message, wparam, lparam);
+}
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
+                    PWSTR command_line, int show_command) {
+    WNDCLASSEXW window_class;
+    HWND window;
+    MSG message;
+    HACCEL accelerators;
+    INITCOMMONCONTROLSEX common_controls;
+    (void)previous;
+    (void)command_line;
+    {
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        if (user32 != NULL) {
+            typedef BOOL (WINAPI *SetDpiContextFunction)(HANDLE);
+            SetDpiContextFunction set_dpi = (SetDpiContextFunction)(void *)
+                GetProcAddress(user32, "SetProcessDpiAwarenessContext");
+            if (set_dpi != NULL) (void)set_dpi((HANDLE)(INT_PTR)-4);
+        }
+    }
+    g_instance = instance;
+    ZeroMemory(&common_controls, sizeof common_controls);
+    common_controls.dwSize = sizeof common_controls;
+    common_controls.dwICC = ICC_TREEVIEW_CLASSES | ICC_STANDARD_CLASSES;
+    InitCommonControlsEx(&common_controls);
+    g_richedit_module = LoadLibraryW(L"Msftedit.dll");
+    if (g_richedit_module == NULL) {
+        MessageBoxW(NULL, L"Windows Rich Edit (Msftedit.dll) is required.",
+                    APP_TITLE, MB_ICONERROR);
+        return 1;
+    }
+    g_background_brush = CreateSolidBrush(COLOR_BG);
+    g_panel_brush = CreateSolidBrush(COLOR_PANEL);
+    g_elevated_brush = CreateSolidBrush(COLOR_PANEL_ELEVATED);
+    g_ui_font = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+    g_editor_font = CreateFontW(-16, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+        CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Cascadia Code");
+    ZeroMemory(&window_class, sizeof window_class);
+    window_class.cbSize = sizeof window_class;
+    window_class.style = CS_HREDRAW | CS_VREDRAW;
+    window_class.lpfnWndProc = window_proc;
+    window_class.hInstance = instance;
+    window_class.hCursor = LoadCursorW(NULL, IDC_ARROW);
+    window_class.hIcon = LoadIconW(NULL, IDI_APPLICATION);
+    window_class.hbrBackground = g_background_brush;
+    window_class.lpszClassName = APP_CLASS_NAME;
+    if (!RegisterClassExW(&window_class)) return 1;
+    window = CreateWindowExW(0, APP_CLASS_NAME, APP_TITLE,
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, 1480, 920,
+        NULL, create_main_menu(), instance, NULL);
+    if (window == NULL) return 1;
+    {
+        ACCEL keys[] = {
+            {FVIRTKEY | FCONTROL, 'N', ID_FILE_NEW},
+            {FVIRTKEY | FCONTROL, 'O', ID_FILE_OPEN},
+            {FVIRTKEY | FCONTROL, 'S', ID_FILE_SAVE},
+            {FVIRTKEY | FCONTROL | FSHIFT, 'S', ID_FILE_SAVE_AS},
+            {FVIRTKEY | FCONTROL, 'Z', ID_EDIT_UNDO},
+            {FVIRTKEY | FCONTROL, 'Y', ID_EDIT_REDO},
+            {FVIRTKEY, VK_F5, ID_RUN_START},
+            {FVIRTKEY | FSHIFT, VK_F5, ID_RUN_CHECK}
+        };
+        accelerators = CreateAcceleratorTableW(keys, (int)(sizeof keys / sizeof keys[0]));
+    }
+    ShowWindow(window, show_command);
+    UpdateWindow(window);
+    while (GetMessageW(&message, NULL, 0, 0) > 0) {
+        if (accelerators == NULL ||
+            (!TranslateAcceleratorW(window, accelerators, &message) &&
+             !IsDialogMessageW(window, &message))) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+    if (accelerators != NULL) DestroyAcceleratorTable(accelerators);
+    if (g_editor_font != NULL) DeleteObject(g_editor_font);
+    if (g_ui_font != NULL) DeleteObject(g_ui_font);
+    if (g_background_brush != NULL) DeleteObject(g_background_brush);
+    if (g_panel_brush != NULL) DeleteObject(g_panel_brush);
+    if (g_elevated_brush != NULL) DeleteObject(g_elevated_brush);
+    if (g_richedit_module != NULL) FreeLibrary(g_richedit_module);
+    return (int)message.wParam;
+}
