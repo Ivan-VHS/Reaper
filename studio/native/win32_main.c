@@ -700,8 +700,12 @@ static DWORD WINAPI run_engine_worker(LPVOID parameter) {
     DWORD exit_code = 1u;
     DWORD error_code = ERROR_SUCCESS;
     char chunk[8192];
-    if (result == NULL || work == NULL) {
+    if (work == NULL) {
         free(result);
+        return 0u;
+    }
+    if (result == NULL) {
+        (void)PostMessageW(work->window, WM_ENGINE_FINISHED, 0, 0);
         free(work);
         return 0u;
     }
@@ -1222,6 +1226,9 @@ static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
     } else if (draw->CtlID == ID_BUTTON_CHECK) {
         fill = RGB(35, 72, 112);
         text = COLOR_TEXT;
+    } else if (draw->CtlID == ID_BUTTON_STOP) {
+        fill = RGB(92, 35, 39);
+        text = COLOR_TEXT;
     }
     if (draw->itemState & ODS_SELECTED) {
         InflateRect(&rect, -1, -1);
@@ -1293,6 +1300,8 @@ static void layout_children(HWND window) {
     MoveWindow(g_studio.format_button, 346, 9, 84, 30, TRUE);
     ShowWindow(g_studio.folder_button, width >= 530u ? SW_SHOW : SW_HIDE);
     MoveWindow(g_studio.folder_button, 438, 9, 84, 30, TRUE);
+    ShowWindow(g_studio.stop_button, width >= 620u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.stop_button, 530, 9, 74, 30, TRUE);
 }
 
 static HMENU create_main_menu(void) {
@@ -1313,6 +1322,7 @@ static HMENU create_main_menu(void) {
     AppendMenuW(edit_menu, MF_STRING, ID_EDIT_FORMAT, L"Format source\tCtrl+Shift+F");
     AppendMenuW(run_menu, MF_STRING, ID_RUN_CHECK, L"Check source\tShift+F5");
     AppendMenuW(run_menu, MF_STRING, ID_RUN_START, L"Run source\tF5");
+    AppendMenuW(run_menu, MF_STRING, ID_RUN_STOP, L"Stop execution\tCtrl+F6");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)file_menu, L"File");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)edit_menu, L"Edit");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)run_menu, L"Run");
@@ -1361,10 +1371,14 @@ static void create_controls(HWND window) {
     g_studio.folder_button = CreateWindowExW(0, L"BUTTON", L"Folder",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         438, 9, 84, 30, window, (HMENU)(INT_PTR)ID_BUTTON_FOLDER, g_instance, NULL);
+    g_studio.stop_button = CreateWindowExW(0, L"BUTTON", L"Stop",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        530, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_STOP, g_instance, NULL);
+    EnableWindow(g_studio.stop_button, FALSE);
     if (g_ui_font != NULL) {
         HWND controls[] = {g_studio.project_tree, g_studio.inspector, g_studio.status,
                            g_studio.open_button, g_studio.save_button,
-                           g_studio.check_button, g_studio.run_button, g_studio.format_button, g_studio.folder_button};
+                           g_studio.check_button, g_studio.run_button, g_studio.format_button, g_studio.folder_button, g_studio.stop_button};
         size_t index;
         for (index = 0u; index < sizeof controls / sizeof controls[0]; ++index)
             SendMessageW(controls[index], WM_SETFONT, (WPARAM)g_ui_font, TRUE);
@@ -1443,6 +1457,10 @@ static void handle_command(HWND window, int command_id) {
         case ID_RUN_START:
         case ID_BUTTON_RUN:
             start_engine(0);
+            break;
+        case ID_RUN_STOP:
+        case ID_BUTTON_STOP:
+            stop_engine();
             break;
         case ID_EDIT_FORMAT:
         case ID_BUTTON_FORMAT:
@@ -1545,7 +1563,6 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message,
         }
         case WM_ENGINE_FINISHED: {
             EngineResult *result = (EngineResult *)lparam;
-            wchar_t status[160];
             if (result != NULL) {
                 if (reaper_studio_worker_result_is_current(
                         g_studio.revision, result->revision, 1)) {
@@ -1554,20 +1571,46 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message,
                 } else {
                     append_output_wide(L"Worker output discarded because the source changed while the task was running.\r\n");
                 }
-                swprintf(status, sizeof status / sizeof status[0],
-                    L"%ls - exit %lu - reference runtime",
-                    result->check_only ? L"Check complete" : L"Run complete",
-                    (unsigned long)result->exit_code);
-                set_status(status);
+                if (result->cancelled) {
+                    set_status(L"Execution stopped - cancellation acknowledged");
+                } else if (result->exit_code == 0u) {
+                    set_status(result->check_only
+                        ? L"Static check complete - reference runtime"
+                        : L"Execution complete - reference runtime");
+                } else {
+                    set_status(L"Runtime task failed - inspect diagnostics");
+                }
                 free(result->output);
                 free(result);
+            } else {
+                append_output_wide(L"Runtime worker could not allocate its result buffer.\r\n");
+                set_status(L"Runtime worker failed before execution");
             }
             g_studio.running = 0;
+            if (g_studio.runtime_thread != NULL) {
+                (void)WaitForSingleObject(g_studio.runtime_thread, INFINITE);
+                CloseHandle(g_studio.runtime_thread);
+                g_studio.runtime_thread = NULL;
+            }
+            if (g_studio.runtime_cancel_event != NULL) {
+                CloseHandle(g_studio.runtime_cancel_event);
+                g_studio.runtime_cancel_event = NULL;
+            }
             EnableWindow(g_studio.check_button, TRUE);
             EnableWindow(g_studio.run_button, TRUE);
+            EnableWindow(g_studio.stop_button, FALSE);
+            if (g_studio.close_when_finished) {
+                g_studio.close_when_finished = 0;
+                (void)PostMessageW(window, WM_CLOSE, 0, 0);
+            }
             return 0;
         }
         case WM_CLOSE:
+            if (g_studio.running) {
+                g_studio.close_when_finished = 1;
+                stop_engine();
+                return 0;
+            }
             if (!confirm_discard_changes()) return 0;
             DestroyWindow(window);
             return 0;
@@ -1645,6 +1688,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
             {FVIRTKEY | FCONTROL, 'Z', ID_EDIT_UNDO},
             {FVIRTKEY | FCONTROL, 'Y', ID_EDIT_REDO},
             {FVIRTKEY | FCONTROL | FSHIFT, 'F', ID_EDIT_FORMAT},
+            {FVIRTKEY | FCONTROL, VK_F6, ID_RUN_STOP},
             {FVIRTKEY, VK_F5, ID_RUN_START},
             {FVIRTKEY | FSHIFT, VK_F5, ID_RUN_CHECK}
         };
