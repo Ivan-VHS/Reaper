@@ -89,5 +89,19 @@
         "language_capability_overlay"
       ]
     }
-  }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "name",
+        "kind"
+      ]
+    },
+    {
+      "required": [
+        "id",
+        "category"
+      ]
+    }
+  ]
 }
