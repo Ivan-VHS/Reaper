@@ -7,7 +7,7 @@
 - Reaper owns deterministic package/update policy source and semantic
   contracts. Reaper policy is not privileged and cannot directly write disks,
   edit boot variables or claim cryptographic verification.
-- The DAK C11 module at `aur/` is the native execution core. Its callbacks
+- The C11 module in the DAK repository at `aur/` is the native execution core. Its callbacks
   must be implemented by Duck trust, WAL, storage and boot services.
 
 ## Shared policy fields
