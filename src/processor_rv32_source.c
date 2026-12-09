@@ -488,13 +488,9 @@ static int parse_instruction(ReaperRv32SourceContext *context, char *mnemonic,
         if (immediate >= -2048 && immediate <= 2047) {
             instruction.opcode = REAPER_RV32_ADDI;
             instruction.rd = first_reg;
-            instruction.immediate = immediate;
-            if (!push_instruction(context, &instruction, line, column)) return 0;
-            instruction.opcode = REAPER_RV32_ADDI;
-            instruction.rd = first_reg;
             instruction.rs1 = 0u;
             instruction.immediate = immediate;
-            return 1;
+            return push_instruction(context, &instruction, line, column);
         }
         adjusted = (int64_t)immediate + INT64_C(2048);
         high = adjusted / INT64_C(4096);
