@@ -1,0 +1,62 @@
+# Reaper UI/UX Builder — accessibility, security, diff and performance contracts.
+import "core.rpr" as core
+import "components.rpr" as components
+export craft uiux_accessibility_lint(document) {
+    when not core["uiux_document_valid"](document) { yield ["ERR", "cannot lint an invalid project"] }
+    vary issues := []
+    each node in document[6] {
+        when node[0] != "root" {
+            make descriptor := components["uiux_component_descriptor"](node[2])
+            when descriptor != nothing and descriptor[4] and (node[6] < 44 or node[7] < 44) {
+                change issues := push(issues, [node[0], "touch_target_below_44px", node[6], node[7]])
+            }
+            when node[2] == "image" {
+                vary has_alt := false
+                each property in node[8] { when property[0] == "alt" and core["uiux_text_valid"](property[1]) { change has_alt := true } }
+                when not has_alt { change issues := push(issues, [node[0], "image_alt_text_required"]) }
+            }
+        }
+    }
+    yield ["OK", [size(issues), issues, "host_accessibility_tree_not_measured"]]
+}
+export craft uiux_performance_budget(document, maximum_components) {
+    when not core["uiux_document_valid"](document) or not core["uiux_integer_between"](maximum_components, 1, 256) { yield ["ERR", "invalid performance budget input"] }
+    make count := size(document[6]) - 1
+    yield ["OK", [count, maximum_components, count <= maximum_components, "render_fps_and_memory_require_host_measurement"]]
+}
+export craft uiux_plugin_admission(plugin_id, requested_capabilities, approved_capabilities, local_only) {
+    when not core["uiux_text_valid"](plugin_id) or kind(requested_capabilities) != "list" or kind(approved_capabilities) != "list" or kind(local_only) != "boolean" { yield "deny_invalid_manifest" }
+    when local_only != true or size(requested_capabilities) > 16 or size(approved_capabilities) > 16 { yield "deny_policy" }
+    each capability in requested_capabilities {
+        when not core["uiux_text_valid"](capability) or not contains(approved_capabilities, capability) { yield "deny_ungranted_capability" }
+    }
+    yield "admit_manifest_only"
+}
+export craft uiux_sensitive_field_presentation(field_kind, reveal_authorized) {
+    when kind(field_kind) != "text" or kind(reveal_authorized) != "boolean" { yield ["ERR", "invalid sensitive-field policy"] }
+    when contains(["password", "secret", "token", "credential", "private_key"], field_kind) and reveal_authorized != true { yield ["OK", "masked"] }
+    yield ["OK", "visible"]
+}
+export craft uiux_document_diff(before_document, after_document) {
+    when not core["uiux_document_valid"](before_document) or not core["uiux_document_valid"](after_document) { yield ["ERR", "diff requires two valid project snapshots"] }
+    when before_document[1] != after_document[1] { yield ["ERR", "cannot compare different project identities"] }
+    vary added := 0
+    vary removed := 0
+    vary changed := 0
+    each after_node in after_document[6] {
+        vary matched := false
+        each before_node in before_document[6] {
+            when before_node[0] == after_node[0] {
+                change matched := true
+                when before_node != after_node { change changed := changed + 1 }
+            }
+        }
+        when not matched { change added := added + 1 }
+    }
+    each before_node in before_document[6] {
+        vary matched := false
+        each after_node in after_document[6] { when before_node[0] == after_node[0] { change matched := true } }
+        when not matched { change removed := removed + 1 }
+    }
+    yield ["OK", [added, removed, changed]]
+}

@@ -14,6 +14,8 @@ Reaper is a programming language for expressing ordered data transformations, ty
 
 The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
 
+The desktop IDE also includes **Reaper UI/UX Builder**: create a component tree on a visual canvas, edit accessible properties in the inspector, validate the project with Reaper, save portable .uix.json documents and export declarative .rpr source. Open it from **Внутренние продукты → UI/UX Builder** or the Ctrl+K command palette.
+
 
 ## Language model
 

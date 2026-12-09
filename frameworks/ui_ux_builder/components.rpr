@@ -1,0 +1,59 @@
+# Reaper UI/UX Builder — concrete component descriptors and binding/flow checks.
+import "core.rpr" as core
+# [component, category, default_width, default_height, minimum_touch_target, host_surface].
+export craft uiux_component_catalog() {
+    yield [
+        ["canvas", "layout", 1280, 800, false, "scrollable_canvas"],
+        ["container", "layout", 480, 280, false, "layout_frame"],
+        ["card", "layout", 320, 180, false, "surface_frame"],
+        ["text", "content", 240, 48, false, "text_label"],
+        ["button", "input", 144, 44, true, "native_button"],
+        ["input", "input", 260, 44, true, "native_entry"],
+        ["toggle", "input", 64, 44, true, "native_checkbutton"],
+        ["slider", "input", 240, 44, true, "native_scale"],
+        ["badge", "content", 96, 32, false, "status_label"],
+        ["divider", "layout", 240, 2, false, "separator"],
+        ["table", "data", 420, 220, false, "treeview"],
+        ["chart", "data", 420, 240, false, "canvas_chart"],
+        ["image", "media", 320, 200, false, "image_surface"]
+    ]
+}
+export craft uiux_component_descriptor(component) {
+    vary found := nothing
+    each item in uiux_component_catalog() { when item[0] == component { change found := item } }
+    yield found
+}
+export craft uiux_component_create(component, id, label, x, y) {
+    make descriptor := uiux_component_descriptor(component)
+    when descriptor == nothing { yield ["ERR", "unknown UI component"] }
+    when not core["uiux_text_valid"](id) or not core["uiux_text_valid"](label) { yield ["ERR", "component id and accessible label are required"] }
+    when not core["uiux_number_between"](x, 0, 100000) or not core["uiux_number_between"](y, 0, 100000) { yield ["ERR", "invalid component position"] }
+    yield ["OK", [id, "root", component, label, x, y, descriptor[2], descriptor[3], [], nothing, true]]
+}
+export craft uiux_binding_valid(binding) {
+    when binding == nothing { yield true }
+    when kind(binding) != "list" or size(binding) != 2 { yield false }
+    when not core["uiux_text_valid"](binding[0]) { yield false }
+    yield contains(["one_way", "two_way"], binding[1])
+}
+export craft uiux_form_fields_valid(fields) {
+    when kind(fields) != "list" or size(fields) > 64 { yield false }
+    vary seen := []
+    each field in fields {
+        when kind(field) != "list" or size(field) != 5 { yield false }
+        when not core["uiux_text_valid"](field[0]) or not core["uiux_text_valid"](field[1]) { yield false }
+        when not contains(["text", "number", "email", "password", "choice"], field[2]) { yield false }
+        when kind(field[3]) != "boolean" or kind(field[4]) != "boolean" { yield false }
+        when contains(seen, field[0]) { yield false }
+        change seen := push(seen, field[0])
+    }
+    yield true
+}
+export craft uiux_form_value_valid(field, value) {
+    when kind(field) != "list" or size(field) != 5 or not uiux_form_fields_valid([field]) { yield false }
+    when field[3] and (kind(value) != "text" or size(trim(value)) == 0) { yield false }
+    when field[2] == "number" and value != nothing and kind(value) != "number" { yield false }
+    when field[2] != "number" and value != nothing and kind(value) != "text" { yield false }
+    when field[2] == "password" and kind(value) == "text" and size(value) > 1024 { yield false }
+    yield true
+}

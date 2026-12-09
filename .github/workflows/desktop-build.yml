@@ -27,7 +27,7 @@ jobs:
           python -m reaper --check examples/flow.rpr
           python -m reaper examples/flow.rpr
       - name: Build standalone desktop application
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio --add-data "reaper/ui_ux_builder;reaper/ui_ux_builder" reaper_desktop.py
       - name: Prepare distributable archive
         shell: pwsh
         run: |

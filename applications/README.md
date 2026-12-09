@@ -1,6 +1,6 @@
 # Six Reaper application foundations for DAK
 
-This directory contains six independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications.
+This directory contains six independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications. The directory also contains Reaper-native developer tools, which are documented separately and are not counted as product applications.
 
 | Product | Responsibility |
 |---|---|
@@ -43,3 +43,8 @@ The `checks.rpr` files define smoke-check scenarios, but those scenarios have no
 - `DEPRECATED` — superseded.
 
 A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.
+
+
+## Reaper developer tools
+
+- **UI/UX Builder** — visual component canvas, Reaper-validated project model, accessibility checks, portable .uix.json files and declarative .rpr export. See [UI/UX Builder v1](../docs/UI_UX_BUILDER_V1_RU.md).

@@ -42,3 +42,8 @@ Package provenance metadata is not signature verification. Target/ABI validation
 ## Banka domain frameworks
 
 Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
+
+
+## UI/UX Builder module family
+
+- `ui_ux_builder/` — the framework-facing Reaper UI/UX Builder module family. The package-shared Reaper source is stored under `reaper/ui_ux_builder/` so the same semantic contracts can be included in the desktop distribution. The registry contains the complete 50-module architecture and records maturity per module; it does not mark planned host capabilities as implemented.
