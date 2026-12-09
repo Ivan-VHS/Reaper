@@ -85,6 +85,13 @@ class PrismRuntime:
         if unknown:
             raise PrismContractError("unsupported osnova invariant: " + ", ".join(unknown))
 
+        required = {"non_destructive", "deterministic_order"}
+        missing = sorted(required - set(invariants))
+        if missing:
+            raise PrismContractError(
+                "osnova must include mandatory invariant(s): " + ", ".join(missing)
+            )
+
         max_steps = config.get("max_steps", self._max_steps)
         if isinstance(max_steps, bool) or not isinstance(max_steps, int):
             raise PrismContractError("osnova max_steps must be a whole number")
@@ -236,6 +243,29 @@ class PrismRuntime:
             "failed_capability": None,
             "error": None,
             "ledger": ledger,
+        }
+
+    def project_slice(self, target: Any, selector: Any, prism: Any) -> dict[str, Any]:
+        current_prism = self._require_prism(prism)
+        raw_slice, normalized_selector = self._extract_slice(target, selector)
+        result = self.saturate(raw_slice, current_prism)
+        return {
+            "kind": "projected_slice",
+            "version": 1,
+            "prism": current_prism.name,
+            "source_kind": self._kind(target),
+            "selector": normalized_selector,
+            "lineage": {
+                "source_kind": self._kind(target),
+                "selector": self._snapshot(normalized_selector),
+            },
+            "status": result["status"],
+            "baseline": self._snapshot(result["baseline"]),
+            "value": self._snapshot(result["value"]),
+            "completed_steps": result["completed_steps"],
+            "failed_capability": result["failed_capability"],
+            "error": result["error"],
+            "ledger": self._snapshot(result["ledger"]),
         }
 
     def refract(self, target: Any, prism: Any, facets: Any = None) -> dict[str, Any]:
@@ -418,7 +448,9 @@ class PrismRuntime:
         )
 
     def inspect_saturation(self, view: Any) -> dict[str, Any]:
-        self._require_view(view, "saturated_view")
+        self._require_view(view)
+        if view.get("kind") not in {"saturated_view", "projected_slice", "guarded_step"}:
+            raise PrismContractError("expected a saturation, projected-slice or guarded-step result")
         ledger = view.get("ledger")
         if not isinstance(ledger, list):
             raise PrismContractError("saturated view ledger must be a list")
@@ -512,6 +544,47 @@ class PrismRuntime:
         if "preserve_map_keys" in invariants and isinstance(baseline, dict):
             if not isinstance(candidate, dict) or not set(baseline).issubset(candidate):
                 raise PrismContractError("osnova preserve_map_keys invariant was violated")
+
+    def _extract_slice(self, entity: Any, selector: Any) -> tuple[Any, dict[str, Any]]:
+        if isinstance(entity, dict):
+            if isinstance(selector, (list, tuple)):
+                keys = self._string_sequence(selector, "project_slice keys")
+            elif isinstance(selector, dict):
+                self._reject_unknown(selector, {"keys"}, "project_slice selector")
+                keys = self._string_sequence(selector.get("keys"), "project_slice keys")
+            else:
+                raise PrismContractError("map project_slice selector must be a list of keys")
+            if not keys:
+                raise PrismContractError("project_slice requires at least one map key")
+            if len(keys) != len(set(keys)):
+                raise PrismContractError("project_slice keys must not contain duplicates")
+            missing = [key for key in keys if key not in entity]
+            if missing:
+                raise PrismContractError("project_slice map key not found: " + ", ".join(missing))
+            selected = {key: self._snapshot(entity[key]) for key in keys}
+            return selected, {"keys": list(keys)}
+
+        if isinstance(entity, (list, tuple, str)):
+            selector_map = self._mapping(selector, "sequence project_slice selector")
+            self._reject_unknown(selector_map, {"start", "stop"}, "project_slice selector")
+            total = len(entity)
+            if total > self._max_collection_items:
+                raise PrismContractError("project_slice source exceeds interpreter collection limit")
+            start = selector_map.get("start", 0)
+            stop = selector_map.get("stop", total)
+            if (
+                isinstance(start, bool) or not isinstance(start, int) or
+                isinstance(stop, bool) or not isinstance(stop, int)
+            ):
+                raise PrismContractError("project_slice start and stop must be whole numbers")
+            if start < 0 or stop < start or stop > total:
+                raise PrismContractError("project_slice range must satisfy 0 <= start <= stop <= size")
+            selected = entity[start:stop]
+            return self._snapshot(selected), {"start": start, "stop": stop}
+
+        raise PrismContractError(
+            "project_slice supports only maps, lists, tuples and text values"
+        )
 
     def _snapshot(self, value: Any) -> Any:
         budget = [self._max_collection_items]
@@ -626,7 +699,10 @@ class PrismRuntime:
     def _require_view(value: Any, kind: str | None = None) -> None:
         if not isinstance(value, dict) or value.get("version") != 1:
             raise PrismContractError("expected a version 1 Prism result map")
+        supported_kinds = {"saturated_view", "projected_slice", "guarded_step"}
         if kind is not None and value.get("kind") != kind:
             raise PrismContractError("expected a " + kind + " result")
+        if kind is None and value.get("kind") not in supported_kinds:
+            raise PrismContractError("expected a supported Prism result")
         if "baseline" not in value or "value" not in value:
             raise PrismContractError("Prism result is missing its baseline or value")
