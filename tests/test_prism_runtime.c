@@ -89,6 +89,8 @@ static void initialize_plan(
     size_t ordered_count,
     uint8_t *checkpoint,
     size_t checkpoint_capacity,
+    uint8_t *step_checkpoint,
+    size_t step_checkpoint_capacity,
     const reaper_prism_capability_v1_t *capabilities,
     size_t capability_count
 ) {
@@ -102,6 +104,8 @@ static void initialize_plan(
         REAPER_PRISM_MAX_STEPS,
         checkpoint,
         checkpoint_capacity,
+        step_checkpoint,
+        step_checkpoint_capacity,
         capture,
         restore,
         verify_non_decreasing,
@@ -126,6 +130,7 @@ static void initialize_plan(
 static void test_ordered_execution_and_fallback(void) {
     Fixture fixture = {10, 0U, 0U};
     uint8_t checkpoint[sizeof(int)];
+    uint8_t step_checkpoint[sizeof(int)];
     const int one = 1;
     const int ten = 10;
     reaper_prism_capability_v1_t capabilities[] = {
@@ -143,7 +148,7 @@ static void test_ordered_execution_and_fallback(void) {
         REAPER_PRISM_INVALID_ARGUMENT, 0U, SIZE_MAX, 0U, 0U
     };
     initialize_plan(&plan, &osnova, &vtoraya, ordered, 2U, checkpoint,
-                    sizeof checkpoint, capabilities, 2U);
+                    sizeof checkpoint, step_checkpoint, sizeof step_checkpoint, capabilities, 2U);
 
     assert(reaper_prism_execute_v1(&plan, &fixture, &result) == REAPER_PRISM_OK);
     assert(fixture.value == 21);
@@ -158,6 +163,7 @@ static void test_ordered_execution_and_fallback(void) {
 static void test_failed_step_restores_osnova_checkpoint(void) {
     Fixture fixture = {25, 0U, 0U};
     uint8_t checkpoint[sizeof(int)];
+    uint8_t step_checkpoint[sizeof(int)];
     reaper_prism_capability_v1_t capabilities[] = {
         {(uint32_t)sizeof(reaper_prism_capability_v1_t), 1U,
          "fail", fail_without_fallback, NULL, NULL}
@@ -171,7 +177,7 @@ static void test_failed_step_restores_osnova_checkpoint(void) {
         REAPER_PRISM_INVALID_ARGUMENT, 0U, SIZE_MAX, 0U, 0U
     };
     initialize_plan(&plan, &osnova, &vtoraya, ordered, 1U, checkpoint,
-                    sizeof checkpoint, capabilities, 1U);
+                    sizeof checkpoint, step_checkpoint, sizeof step_checkpoint, capabilities, 1U);
 
     assert(reaper_prism_execute_v1(&plan, &fixture, &result) ==
            REAPER_PRISM_STEP_FAILED);
@@ -185,6 +191,7 @@ static void test_failed_step_restores_osnova_checkpoint(void) {
 static void test_duplicate_and_unknown_plan_entries_are_rejected_before_capture(void) {
     Fixture fixture = {4, 0U, 0U};
     uint8_t checkpoint[sizeof(int)];
+    uint8_t step_checkpoint[sizeof(int)];
     reaper_prism_capability_v1_t capabilities[] = {
         {(uint32_t)sizeof(reaper_prism_capability_v1_t), 1U,
          "increment", add_one, NULL, NULL}
@@ -198,7 +205,7 @@ static void test_duplicate_and_unknown_plan_entries_are_rejected_before_capture(
         REAPER_PRISM_INVALID_ARGUMENT, 0U, SIZE_MAX, 0U, 0U
     };
     initialize_plan(&plan, &osnova, &vtoraya, duplicates, 2U, checkpoint,
-                    sizeof checkpoint, capabilities, 1U);
+                    sizeof checkpoint, step_checkpoint, sizeof step_checkpoint, capabilities, 1U);
 
     assert(reaper_prism_execute_v1(&plan, &fixture, &result) ==
            REAPER_PRISM_DUPLICATE_CAPABILITY);
@@ -216,6 +223,7 @@ static void test_duplicate_and_unknown_plan_entries_are_rejected_before_capture(
 static void test_limits_and_required_trace_callback_are_enforced(void) {
     Fixture fixture = {7, 0U, 0U};
     uint8_t checkpoint[sizeof(int)];
+    uint8_t step_checkpoint[sizeof(int)];
     reaper_prism_capability_v1_t capabilities[] = {
         {(uint32_t)sizeof(reaper_prism_capability_v1_t), 1U,
          "increment", add_one, NULL, NULL}
@@ -229,7 +237,7 @@ static void test_limits_and_required_trace_callback_are_enforced(void) {
         REAPER_PRISM_INVALID_ARGUMENT, 0U, SIZE_MAX, 0U, 0U
     };
     initialize_plan(&plan, &osnova, &vtoraya, ordered, 1U, checkpoint,
-                    sizeof checkpoint, capabilities, 1U);
+                    sizeof checkpoint, step_checkpoint, sizeof step_checkpoint, capabilities, 1U);
 
     osnova.max_steps = REAPER_PRISM_MAX_STEPS + 1U;
     assert(reaper_prism_execute_v1(&plan, &fixture, &result) ==
