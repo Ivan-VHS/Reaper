@@ -155,6 +155,12 @@ int main(void) {
                                            &object, &diagnostic) ==
                REAPER_BACKEND_SYNTAX_ERROR);
     }
+    {
+        static const char source[] = ".data\n";
+        assert(reaper_rv32_assemble_source(source, sizeof(source) - 1u,
+                                           &object, NULL) ==
+               REAPER_BACKEND_SYNTAX_ERROR);
+    }
     puts("RV32I assembler backend tests passed");
     return 0;
 }
