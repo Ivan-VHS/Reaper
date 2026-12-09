@@ -360,7 +360,7 @@ export craft expression_profile(source_state) {
         yield checked_state
     }
 
-    make pace := "steady"
+    vary pace := "steady"
     when source_state[3] >= 0.70 {
         change pace := "brisk"
     }
@@ -368,7 +368,7 @@ export craft expression_profile(source_state) {
         change pace := "slow"
     }
 
-    make emphasis := "balanced"
+    vary emphasis := "balanced"
     when source_state[5] >= 0.70 {
         change emphasis := "strong"
     }
@@ -376,7 +376,7 @@ export craft expression_profile(source_state) {
         change emphasis := "soft"
     }
 
-    make stance := "balanced"
+    vary stance := "balanced"
     when source_state[4] >= 0.40 {
         change stance := "direct"
     }
@@ -384,7 +384,7 @@ export craft expression_profile(source_state) {
         change stance := "gentle"
     }
 
-    make warmth := "neutral"
+    vary warmth := "neutral"
     when source_state[2] >= 0.40 {
         change warmth := "warm"
     }
@@ -392,7 +392,7 @@ export craft expression_profile(source_state) {
         change warmth := "reserved"
     }
 
-    make attention := "standard"
+    vary attention := "standard"
     when source_state[6] >= 0.70 {
         change attention := "attentive"
     }
