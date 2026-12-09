@@ -66,7 +66,8 @@ int main(void) {
             {REAPER_RV32_BGEU, 0u, 1u, 2u, 8, 0u},
             {REAPER_RV32_FENCE, 0u, 0u, 0u, 0x33, 0u},
             {REAPER_RV32_ECALL, 0u, 0u, 0u, 0, 0u},
-            {REAPER_RV32_EBREAK, 0u, 0u, 0u, 0, 0u}
+            {REAPER_RV32_EBREAK, 0u, 0u, 0u, 0, 0u},
+            {REAPER_RV32_FENCE_I, 0u, 0u, 0u, 0, 0u}
         };
         const uint32_t expected[] = {
             UINT32_C(0x00713093), UINT32_C(0x00521193), UINT32_C(0x00525193),
@@ -75,7 +76,8 @@ int main(void) {
             UINT32_C(0x00111083), UINT32_C(0x00114083), UINT32_C(0x00115083),
             UINT32_C(0x00310223), UINT32_C(0x00311223), UINT32_C(0x0020C463),
             UINT32_C(0x0020D463), UINT32_C(0x0020E463), UINT32_C(0x0020F463),
-            UINT32_C(0x0330000F), UINT32_C(0x00000073), UINT32_C(0x00100073)
+            UINT32_C(0x0330000F), UINT32_C(0x00000073), UINT32_C(0x00100073),
+            UINT32_C(0x0000100F)
         };
         size_t index;
         assert(reaper_rv32_assemble(extra, sizeof(extra) / sizeof(extra[0]),
