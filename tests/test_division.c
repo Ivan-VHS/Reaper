@@ -44,6 +44,17 @@ int main(void) {
     assert(reaper_partition_plan_init(1U, 0U, &plan) != 0);
     assert(reaper_partition_plan_range(&plan, 5U, &offset, &count) != 0);
 
+    assert(reaper_partition_plan_init(10U, 3U, &plan) == 0);
+    plan.base_count++;
+    offset = 777U;
+    count = 888U;
+    assert(reaper_partition_plan_range(&plan, 0U, &offset, &count) != 0);
+    assert(offset == 777U && count == 888U);
+    assert(reaper_partition_plan_init(10U, 3U, &plan) == 0);
+    plan.remainder_count++;
+    assert(reaper_partition_plan_range(&plan, 0U, &offset, &count) != 0);
+    assert(offset == 777U && count == 888U);
+
     assert(reaper_recommend_partition_count(10000U, 16U, 256U, &recommended) == 0);
     assert(recommended == 16U);
     assert(reaper_recommend_partition_count(100U, 16U, 256U, &recommended) == 0);
