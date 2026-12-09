@@ -694,6 +694,7 @@ static DWORD WINAPI run_engine_worker(LPVOID parameter) {
     PROCESS_INFORMATION process;
     HANDLE read_pipe = NULL;
     HANDLE write_pipe = NULL;
+    HANDLE input_handle = INVALID_HANDLE_VALUE;
     wchar_t python[APP_MAX_PATH] = L"python.exe";
     wchar_t command_line[APP_MAX_PATH];
     wchar_t working_directory[APP_MAX_PATH];
@@ -730,7 +731,14 @@ static DWORD WINAPI run_engine_worker(LPVOID parameter) {
     startup.wShowWindow = SW_HIDE;
     startup.hStdOutput = write_pipe;
     startup.hStdError = write_pipe;
-    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    input_handle = CreateFileW(L"NUL", GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, &security, OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL, NULL);
+    if (input_handle == INVALID_HANDLE_VALUE) {
+        error_code = GetLastError();
+        goto finished;
+    }
+    startup.hStdInput = input_handle;
     ZeroMemory(&process, sizeof process);
     {
         int command_length;
@@ -764,6 +772,8 @@ static DWORD WINAPI run_engine_worker(LPVOID parameter) {
     }
     CloseHandle(write_pipe);
     write_pipe = NULL;
+    CloseHandle(input_handle);
+    input_handle = INVALID_HANDLE_VALUE;
     for (;;) {
         DWORD available = 0u;
         DWORD wait_result;
@@ -800,6 +810,7 @@ static DWORD WINAPI run_engine_worker(LPVOID parameter) {
 finished:
     if (write_pipe != NULL) CloseHandle(write_pipe);
     if (read_pipe != NULL) CloseHandle(read_pipe);
+    if (input_handle != INVALID_HANDLE_VALUE) CloseHandle(input_handle);
     if (error_code != ERROR_SUCCESS) {
         char message[160];
         int written = snprintf(message, sizeof message,
