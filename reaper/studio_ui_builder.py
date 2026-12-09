@@ -10,11 +10,10 @@ import json
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, ttk
-from tkinter.scrolledtext import ScrolledText
 from time import perf_counter
 from typing import Any
 
-from .ui_theme import PALETTES, contrast_ratio
+from .ui_theme import contrast_ratio
 
 UI_DOCUMENT_FORMAT = "reaper-studio-ui/v1"
 MAX_DOCUMENT_BYTES = 512 * 1024
