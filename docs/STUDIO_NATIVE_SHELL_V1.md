@@ -15,7 +15,7 @@ The application is not an HTML wrapper and does not load the supplied browser pr
 
 | Capability | Native behavior | Evidence boundary |
 |---|---|---|
-| Desktop shell | Win32 top-level window, native toolbar, project tree, source editor, inspector, output panel and status line | Built only on Windows; C17 shell contract is portable |
+| Desktop shell | Win32 top-level window, native toolbar, active-document pane, source editor, inspector, output panel and status line | Built only on Windows; project-root indexing and multi-file tree navigation remain future work |
 | Design | Dark Mora surfaces, white text, amber primary action, blue check action, high-contrast opaque editor/output | No blur or parallax over source text |
 | Responsive layout | Wide, medium and narrow pane plans; inspector and project tree collapse at smaller widths | Shared C17 breakpoint logic and tests |
 | Source files | Open .rpr/.most, validate UTF-8, cap source at 16 MiB, save using a flushed temporary file and replace operation | Windows native filesystem APIs |
@@ -34,7 +34,7 @@ Set REAPER_PYTHON to the full path of the Python executable when python.exe is n
 
 The existing reaper-c C17 executable is a partial compiler track and is not yet a feature-equivalent native implementation of the full Reaper language. The native shell therefore labels its execution backend as the **Reaper reference runtime**. It does not route arbitrary modules through the expression-only native reaper-c path or report a native AOT build when no such build has occurred.
 
-The native formatter currently implements bounded token-aware indentation and whitespace normalization; full formatter parity and broad malformed-source conformance remain to be established. The following prototype-level capabilities are not yet native in this increment: visual UI builder/canvas, widget AST editing, UX Flow graph editor, Quality Forge autofix, plugin-authoring workbench, full project directory indexing, a DAP client/debug panes, native compiler pipeline inspection, export/package wizard, network/offline queue and cross-device features. They must be integrated against their existing contracts and real service APIs in later increments; no placeholder buttons are exposed for them here.
+The native formatter currently implements bounded token-aware indentation and whitespace normalization; full formatter parity and broad malformed-source conformance remain to be established. The active-document pane is not yet a recursively indexed project tree. The following prototype-level capabilities are not yet native in this increment: visual UI builder/canvas, widget AST editing, UX Flow graph editor, Quality Forge autofix, plugin-authoring workbench, full project directory indexing, a DAP client/debug panes, native compiler pipeline inspection, export/package wizard, network/offline queue and cross-device features. They must be integrated against their existing contracts and real service APIs in later increments; no placeholder buttons are exposed for them here.
 
 The current shell is Windows-native. Other platforms continue using the existing reaper-studio Python/Tk application until a platform-specific native host is delivered and verified.
 
