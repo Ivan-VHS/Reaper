@@ -30,8 +30,11 @@ class UIDocumentTests(unittest.TestCase):
         created = add_ui_component(document, "input.text")
         self.assertIn(created["id"], [item["id"] for item in document["widgets"]])
         original_first = document["widgets"][0]["id"]
+        original_index = next(i for i, item in enumerate(document["widgets"]) if item["id"] == created["id"])
         self.assertTrue(move_ui_component(document, created["id"], -1))
-        self.assertEqual(document["widgets"][0]["id"], created["id"])
+        moved_index = next(i for i, item in enumerate(document["widgets"]) if item["id"] == created["id"])
+        self.assertEqual(moved_index, original_index - 1)
+        self.assertEqual(document["widgets"][0]["id"], original_first)
         self.assertTrue(remove_ui_component(document, created["id"]))
         self.assertEqual(document["widgets"][0]["id"], original_first)
         self.assertFalse(remove_ui_component(document, "missing"))
