@@ -96,6 +96,21 @@ static void test_local_focus_lifecycle(void) {
     assert(reaper_discourse_validate(&value, &error) == REAPER_DISCOURSE_INVALID_LANDING);
 }
 
+static void test_utf8_character_bounds(void) {
+    static const char unicode_id[] = "\xD0\xBC\xD0\xB5\xD0\xBC\xD0\xBE-01";
+    static const char invalid_utf8[] = "\xC0\xAF";
+    ReaperDiscourseEnvelope value = valid_envelope();
+    ReaperDiscourseError error;
+
+    value.message_id = unicode_id;
+    value.message_id_bytes = sizeof unicode_id - 1u;
+    assert(reaper_discourse_validate(&value, &error) == REAPER_DISCOURSE_OK);
+
+    value.message_id = invalid_utf8;
+    value.message_id_bytes = sizeof invalid_utf8 - 1u;
+    assert(reaper_discourse_validate(&value, &error) == REAPER_DISCOURSE_INVALID_IDENTITY);
+}
+
 static void test_hum_modes_and_invalid_text(void) {
     ReaperDiscourseEnvelope value = valid_envelope();
     ReaperDiscourseError error;
@@ -135,6 +150,7 @@ int main(void) {
     test_route_state_machine();
     test_local_focus_lifecycle();
     test_hum_modes_and_invalid_text();
+    test_utf8_character_bounds();
     test_null_and_version_fail_closed();
     puts("Reaper discourse C17 boundary tests: PASS");
     return 0;
