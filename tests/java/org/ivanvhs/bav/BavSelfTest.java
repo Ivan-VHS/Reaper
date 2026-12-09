@@ -16,6 +16,7 @@ public final class BavSelfTest {
         testMalformedJavaIsReportedAsPartiallyAnalyzed();
         testSecretRedactionAndReadOnlyBehavior();
         testFileCountLimit();
+        testDirectoryCountLimit();
         System.out.println("BAV Java Guard self-test: PASS");
     }
 
@@ -146,6 +147,25 @@ public final class BavSelfTest {
                 throw new AssertionError("workspace file-count limit must be enforced");
             } catch (IOException expected) {
                 if (!expected.getMessage().contains("file-count limit")) {
+                    throw expected;
+                }
+            }
+        } finally {
+            deleteTree(root);
+        }
+    }
+
+    private static void testDirectoryCountLimit() throws Exception {
+        Path root = Files.createTempDirectory("bav-java-directory-limit-test-");
+        try {
+            for (int index = 0; index <= 5_000; index++) {
+                Files.createDirectory(root.resolve(String.format("directory-%05d", index)));
+            }
+            try {
+                Bav.scan(root);
+                throw new AssertionError("workspace directory-count limit must be enforced");
+            } catch (IOException expected) {
+                if (!expected.getMessage().contains("directory-count limit")) {
                     throw expected;
                 }
             }
