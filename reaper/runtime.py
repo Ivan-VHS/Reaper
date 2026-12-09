@@ -1479,6 +1479,7 @@ class Interpreter:
         register("couple", lambda left, right: arithmetic.couple(sequence(left), sequence(right)), 2, 2)
         register("convolve", lambda signal, kernel: arithmetic.convolve(sequence(signal), sequence(kernel)), 2, 2)
         register("cartesianize", lambda left, right: arithmetic.cartesianize(sequence(left), sequence(right)), 2, 2)
+        register("map_contract", lambda action, value, *options: duck_profile.contract(action, value, *options, item_limit=self.max_collection_items, text_limit=self.max_text_length), 2, 4)
         from .federation import read_json, write_json, oplage_metrics, compare_oplage_snapshots
         from .gpu_telemetry import normalize_oplage_gpu_snapshot, load_oplage_gpu_snapshot
         from .ventusample import ventusample_metrics, compare_ventusample_packs
