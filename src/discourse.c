@@ -76,9 +76,12 @@ static int required_text_valid(const char *value, size_t length, size_t maximum)
             }
             width = 2u;
         } else if (first >= 0xE0u && first <= 0xEFu) {
-            const unsigned char second = (unsigned char)value[offset + 1u];
-            if (length - offset < 3u ||
-                !continuation_byte(second) ||
+            unsigned char second;
+            if (length - offset < 3u) {
+                return 0;
+            }
+            second = (unsigned char)value[offset + 1u];
+            if (!continuation_byte(second) ||
                 !continuation_byte((unsigned char)value[offset + 2u]) ||
                 (first == 0xE0u && second < 0xA0u) ||
                 (first == 0xEDu && second > 0x9Fu)) {
@@ -86,9 +89,12 @@ static int required_text_valid(const char *value, size_t length, size_t maximum)
             }
             width = 3u;
         } else if (first >= 0xF0u && first <= 0xF4u) {
-            const unsigned char second = (unsigned char)value[offset + 1u];
-            if (length - offset < 4u ||
-                !continuation_byte(second) ||
+            unsigned char second;
+            if (length - offset < 4u) {
+                return 0;
+            }
+            second = (unsigned char)value[offset + 1u];
+            if (!continuation_byte(second) ||
                 !continuation_byte((unsigned char)value[offset + 2u]) ||
                 !continuation_byte((unsigned char)value[offset + 3u]) ||
                 (first == 0xF0u && second < 0x90u) ||
