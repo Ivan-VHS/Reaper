@@ -36,10 +36,10 @@ The route planner returns `host_adapter_required`. The model contract calculates
 **Learning governance — `stdlib/rvoid_learning.rpr`**
 
 - versioned sample, dataset, policy and evaluation records;
-- mandatory redaction, explicit consent for user feedback and human review for verified synthetic samples;
-- unique input digests and non-empty, separate train/validation/test partitions;
-- bounded training configuration with synthetic data disabled by default;
-- candidate admission only after full validation-split coverage, loss improvement, non-regressing accuracy, zero recorded safety regressions and explicit human approval;
+- mandatory redaction plus evidence references for consent, redaction, human review and candidate approval;
+- unique input digests and non-empty, separate train/validation/test partitions, with test samples never entering optimizer batches;
+- bounded training configuration with synthetic data disabled by default in every split;
+- candidate admission only after complete validation and sealed-test evaluation, improved validation loss, non-regressing validation/test accuracy and test loss, zero recorded safety regressions and explicit approval evidence;
 - no active-weight mutation: the host must provide artifact verification, atomic backup, canary and rollback.
 
 **Checked numeric primitive — `include/reaper/rvoid_fixed.h` / `src/rvoid_fixed.c`**
