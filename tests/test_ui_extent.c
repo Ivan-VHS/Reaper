@@ -7,6 +7,7 @@
 int main(void) {
     ReaperUiDimension dimension = {120.0, 240.0, 480.0};
     ReaperUiOverflow overflow = {0, 0};
+    ReaperUiTargetSize target = {0.0, 0.0};
     ReaperUiBreakpoint breakpoint = REAPER_UI_BREAKPOINT_NARROW;
     ReaperUiRect rect = {10.0, 20.0, 80.0, 40.0};
     double resolved = -1.0;
@@ -29,6 +30,16 @@ int main(void) {
 
     assert(reaper_ui_scale_value(100.0, 1.5, 50.0, 120.0, &resolved) && resolved == 120.0);
     assert(!reaper_ui_scale_value(10.0, NAN, 0.0, 20.0, &resolved));
+
+    assert(reaper_ui_resolve_target_size(28.0, 32.0, REAPER_UI_MINIMUM_TARGET_EDGE, &target));
+    assert(target.width == 44.0 && target.height == 44.0);
+    assert(reaper_ui_resolve_target_size(48.0, 52.0, REAPER_UI_MINIMUM_TARGET_EDGE, &target));
+    assert(target.width == 48.0 && target.height == 52.0);
+    target.width = 17.0;
+    target.height = 19.0;
+    assert(!reaper_ui_resolve_target_size(NAN, 32.0, 44.0, &target));
+    assert(target.width == 17.0 && target.height == 19.0);
+    assert(!reaper_ui_resolve_target_size(28.0, 32.0, 300.0, &target));
 
     assert(reaper_ui_extent_overflow(800.0, 600.0, 900.0, 400.0, &overflow));
     assert(overflow.horizontal == 1 && overflow.vertical == 0);
