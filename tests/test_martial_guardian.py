@@ -38,7 +38,7 @@ class MartialGuardianRuntimeTests(unittest.TestCase):
         return output
 
     def test_treewalk_and_vm_match_all_twenty_profiles(self) -> None:
-        expected = ["REAPER_MARTIAL_GUARDIAN_V1:PASS"]
+        expected = ["REAPER_MARTIAL_V1:PASS"]
         self.assertEqual(self._run_reference("treewalk"), expected)
         self.assertEqual(self._run_reference("vm"), expected)
 
