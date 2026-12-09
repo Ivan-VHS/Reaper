@@ -1,4 +1,4 @@
-# DAK target: boot-info v1 contract
+# Duck target: boot-info v1 contract
 
 **Status:** executable scalar specification and reference/AOT conformance fixtures  
 **Runtime:** Reaper reference interpreter and experimental C17 AOT subset  
