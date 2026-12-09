@@ -1,7 +1,7 @@
 #ifndef REAPER_DABI64_PROGRAM_H
 #define REAPER_DABI64_PROGRAM_H
 
-#include "reaper/dabi64.h"
+#include "reaper/dabi64_runtime.h"
 #include "reaper/ir.h"
 
 #ifdef __cplusplus

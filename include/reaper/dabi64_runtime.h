@@ -77,6 +77,7 @@ typedef struct ReaperDabiRuntimeConfig {
     uint64_t max_frame_slots;
 } ReaperDabiRuntimeConfig;
 
+/* Address-stable while initialized: do not copy or move a live runtime. */
 typedef struct ReaperDabiRuntime {
     ReaperDabiHostV1 host;
     uint64_t max_live_objects;
@@ -126,6 +127,7 @@ ReaperDabiValue reaper_dabi_unit(void);
 ReaperDabiValue reaper_dabi_i64(int64_t value);
 ReaperDabiValue reaper_dabi_bool(int value);
 
+/* destination must be an initialized unit; self-copy is a no-op. */
 ReaperDabiStatus reaper_dabi_value_copy(
     ReaperDabiRuntime *runtime,
     const ReaperDabiValue *source,

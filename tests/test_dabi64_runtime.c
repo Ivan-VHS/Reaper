@@ -225,6 +225,34 @@ static void test_runtime_limits_and_runtime_identity(void) {
     assert(reaper_dabi_runtime_destroy(&runtime_b) == REAPER_DABI_OK);
 }
 
+
+static void test_value_copy_and_drop_runtime_identity(void) {
+    RuntimeHostState host_a = {{0}, 0U, 0U, 0};
+    RuntimeHostState host_b = {{0}, 0U, 0U, 0};
+    ReaperDabiRuntime runtime_a = make_runtime(&host_a);
+    ReaperDabiRuntime runtime_b = make_runtime(&host_b);
+    static const uint8_t bytes[] = "owned";
+    ReaperDabiValue source = reaper_dabi_unit();
+    ReaperDabiValue destination = reaper_dabi_unit();
+
+    assert(reaper_dabi_string_new(&runtime_a, bytes,
+        sizeof bytes - 1U, &source) == REAPER_DABI_OK);
+    assert(reaper_dabi_value_copy(&runtime_a, &source,
+        &destination) == REAPER_DABI_OK);
+    assert(reaper_dabi_value_copy(&runtime_a, &source,
+        &source) == REAPER_DABI_OK);
+    assert(reaper_dabi_value_copy(&runtime_a, &source,
+        &destination) == REAPER_DABI_INVALID_ARGUMENT);
+
+    reaper_dabi_value_drop(&runtime_b, &source);
+    assert(source.tag == REAPER_DABI_TAG_STRING);
+    reaper_dabi_value_drop(&runtime_a, &destination);
+    reaper_dabi_value_drop(&runtime_a, &source);
+    assert(runtime_a.live_objects == 0U);
+    assert(reaper_dabi_runtime_destroy(&runtime_a) == REAPER_DABI_OK);
+    assert(reaper_dabi_runtime_destroy(&runtime_b) == REAPER_DABI_OK);
+}
+
 int main(void) {
     test_string_concat_and_owned_views();
     test_array_iteration_retains_source();
@@ -232,6 +260,7 @@ int main(void) {
     test_cleanup_frames_and_runtime_busy();
     test_partial_write_and_zero_progress();
     test_runtime_limits_and_runtime_identity();
-    puts("DABI64 runtime tests: 6 groups passed");
+    test_value_copy_and_drop_runtime_identity();
+    puts("DABI64 runtime tests: 7 groups passed");
     return 0;
 }

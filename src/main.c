@@ -108,7 +108,6 @@ static int run_dabi64_file(const char *path, const ReaperTokenArray *tokens) {
     ReaperDabiInstruction *instructions = NULL;
     ReaperIrNode *ir = NULL;
     ReaperIrNode *optimized = NULL;
-    int64_t *values = NULL;
     size_t capacity;
     size_t ir_length = 0U;
     size_t optimized_length = 0U;
@@ -135,8 +134,7 @@ static int run_dabi64_file(const char *path, const ReaperTokenArray *tokens) {
     }
     if (ast.length == SIZE_MAX ||
         ast.length + 1U > SIZE_MAX / sizeof(ReaperIrNode) ||
-        ast.length + 1U > SIZE_MAX / sizeof(ReaperDabiInstruction) ||
-        ast.length + 1U > SIZE_MAX / sizeof(int64_t)) {
+        ast.length + 1U > SIZE_MAX / sizeof(ReaperDabiInstruction)) {
         fprintf(stderr, "reaper-c: expression exceeds DABI64 workspace limits\n");
         goto cleanup;
     }
@@ -145,9 +143,8 @@ static int run_dabi64_file(const char *path, const ReaperTokenArray *tokens) {
     ir = calloc(capacity, sizeof *ir);
     optimized = calloc(capacity, sizeof *optimized);
     instructions = calloc(capacity, sizeof *instructions);
-    values = calloc(capacity, sizeof *values);
     if (ir == NULL || optimized == NULL ||
-        instructions == NULL || values == NULL) {
+        instructions == NULL) {
         fprintf(stderr, "reaper-c: unable to allocate DABI64 workspaces\n");
         goto cleanup;
     }
@@ -205,7 +202,6 @@ static int run_dabi64_file(const char *path, const ReaperTokenArray *tokens) {
     result_code = 0;
 
 cleanup:
-    free(values);
     free(instructions);
     free(optimized);
     free(ir);
@@ -297,6 +293,7 @@ static void usage(FILE *f) {
       "  --tokens            Print lexical tokens\n"
       "  --ast-json          Parse one expression and print deterministic AST JSON\n"
       "  --eval-i64          Evaluate one supported integer/bitwise expression\n"
+      "  --run-dabi64        Execute one integer expression through the C17 DABI64 VM\n"
       "  --capabilities      List the native capability registry\n"
       "  --capability NAME   Inspect one native capability module\n"
       "  --frameworks        List built-in framework extension profiles\n"

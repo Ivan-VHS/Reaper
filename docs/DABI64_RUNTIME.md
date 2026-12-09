@@ -25,6 +25,13 @@ frames remain live.
 Strings are byte sequences at this stage. UTF-8 validation, Unicode scalar
 indexing and language-level string slicing are not implemented here.
 
+An initialized runtime is address-stable: callers must not copy or move its
+struct while any object or cleanup frame is alive. Values belong to the runtime
+that created them; dropping a heap value through another runtime leaves the
+value intact. Value-copy destinations must first be initialized with
+reaper_dabi_unit(), and an already-owned destination is rejected rather than
+silently overwritten.
+
 ## Runtime calls and execution
 
 The runtime call table currently exposes:

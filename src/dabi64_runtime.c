@@ -147,6 +147,10 @@ ReaperDabiStatus reaper_dabi_value_copy(
     ReaperDabiValue copy;
     if (!runtime_valid(runtime) || source == NULL || destination == NULL)
         return REAPER_DABI_INVALID_ARGUMENT;
+    if (source == destination) return REAPER_DABI_OK;
+    if (destination->tag != REAPER_DABI_TAG_UNIT ||
+        destination->payload.object != NULL)
+        return REAPER_DABI_INVALID_ARGUMENT;
     if (!value_is_valid_scalar(source)) return REAPER_DABI_INVALID_VALUE;
     copy = *source;
     if (copy.tag == REAPER_DABI_TAG_STRING ||
@@ -168,14 +172,18 @@ void reaper_dabi_value_drop(
     ReaperDabiValue old;
     if (value == NULL) return;
     old = *value;
-    *value = reaper_dabi_unit();
-    if (!runtime_valid(runtime)) return;
-    if ((old.tag == REAPER_DABI_TAG_STRING ||
-         old.tag == REAPER_DABI_TAG_ARRAY ||
-         old.tag == REAPER_DABI_TAG_ITERATOR) &&
-        object_tag_matches(old.tag, old.payload.object) &&
-        old.payload.object->owner == runtime)
+    if (old.tag == REAPER_DABI_TAG_STRING ||
+        old.tag == REAPER_DABI_TAG_ARRAY ||
+        old.tag == REAPER_DABI_TAG_ITERATOR) {
+        if (!runtime_valid(runtime) ||
+            !object_tag_matches(old.tag, old.payload.object) ||
+            old.payload.object->owner != runtime)
+            return;
+        *value = reaper_dabi_unit();
         object_release(runtime, old.payload.object);
+        return;
+    }
+    *value = reaper_dabi_unit();
 }
 
 static void object_release(ReaperDabiRuntime *runtime, ReaperDabiObject *object) {

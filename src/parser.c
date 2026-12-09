@@ -214,10 +214,17 @@ static uint32_t parse_primary(Parser *parser) {
         return REAPER_AST_NO_NODE;
     }
 
-    if (token_is(parser, "-") || token_is(parser, "+") ||
-        token_is(parser, "!") || token_is(parser, "not") ||
-        token_is(parser, "~")) {
-        char *operator_text = copy_text(token->text);
+    {
+        const char *canonical = reaper_token_canonical_text(token);
+        const int is_unary_operator =
+            strcmp(token->text, "-") == 0 ||
+            strcmp(token->text, "+") == 0 ||
+            strcmp(token->text, "!") == 0 ||
+            strcmp(token->text, "~") == 0 ||
+            (token->kind == REAPER_TOK_KEYWORD &&
+             strcmp(canonical, "not") == 0);
+        if (is_unary_operator) {
+        char *operator_text = copy_text(canonical);
         const size_t line = token->line;
         const size_t column = token->column;
         const size_t byte_start = token->byte_start;
@@ -239,6 +246,7 @@ static uint32_t parse_primary(Parser *parser) {
         if (id == REAPER_AST_NO_NODE)
             (void)set_error(parser, "out of memory building unary expression");
         return id;
+        }
     }
 
     if (token_is(parser, "(")) {
@@ -311,7 +319,9 @@ static uint32_t parse_primary(Parser *parser) {
         return REAPER_AST_NO_NODE;
     }
 
-    id = add_node(parser, kind, token->text,
+    id = add_node(parser, kind,
+        token->kind == REAPER_TOK_KEYWORD
+            ? reaper_token_canonical_text(token) : token->text,
         REAPER_AST_NO_NODE, REAPER_AST_NO_NODE,
         token->line, token->column, token->byte_start, token->byte_end);
     if (id == REAPER_AST_NO_NODE) {
@@ -414,7 +424,10 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power) {
             break;
 
         {
-            const int binding_power = precedence(token->text);
+            const char *canonical_operator =
+                token->kind == REAPER_TOK_KEYWORD
+                    ? reaper_token_canonical_text(token) : token->text;
+            const int binding_power = precedence(canonical_operator);
             char *operator_text;
             uint32_t rhs;
             uint32_t combined;
@@ -424,7 +437,7 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power) {
             size_t byte_end;
             if (binding_power < min_binding_power || binding_power == 0) break;
 
-            operator_text = copy_text(token->text);
+            operator_text = copy_text(canonical_operator);
             if (operator_text == NULL) {
                 --parser->depth;
                 (void)set_error(parser, "out of memory copying binary operator");
@@ -435,7 +448,7 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power) {
             byte_start = parser->ast->items[lhs].byte_start;
             ++parser->pos;
             rhs = parse_bp(parser,
-                binding_power + (strcmp(operator_text, "**") == 0 ? 0 : 1));
+                binding_power + (strcmp(canonical_operator, "**") == 0 ? 0 : 1));
             if (rhs == REAPER_AST_NO_NODE) {
                 free(operator_text);
                 --parser->depth;
