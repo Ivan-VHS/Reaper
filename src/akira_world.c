@@ -269,6 +269,16 @@ static int validate_string_array(
                         "string arrays may contain only non-empty strings");
             return 0;
         }
+        uint32_t previous = array->first_child;
+        while (previous != child) {
+            const char *prior_value = string_value(document, previous);
+            if (prior_value != NULL && strcmp(prior_value, value) == 0) {
+                akira_error(error, REAPER_AKIRA_WORLD_SCHEMA_ERROR, child,
+                            "string arrays must not contain duplicate values");
+                return 0;
+            }
+            previous = document->nodes[previous].next_sibling;
+        }
         child = document->nodes[child].next_sibling;
     }
     return 1;
@@ -295,6 +305,16 @@ static int validate_reference_array(
             akira_error(error, REAPER_AKIRA_WORLD_REFERENCE_ERROR, child,
                         "array contains a reference to an unknown ID");
             return 0;
+        }
+        uint32_t previous = array->first_child;
+        while (previous != child) {
+            const char *prior_reference = string_value(document, previous);
+            if (prior_reference != NULL && strcmp(prior_reference, reference) == 0) {
+                akira_error(error, REAPER_AKIRA_WORLD_REFERENCE_ERROR, child,
+                            "reference arrays must not contain duplicate IDs");
+                return 0;
+            }
+            previous = document->nodes[previous].next_sibling;
         }
         child = document->nodes[child].next_sibling;
     }
