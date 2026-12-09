@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.akira-world-ir.v1.schema.json",
+  "title": "Reaper Akira World IR v1",
+  "description": "Continuity-aware, provenance-carrying narrative world model. This is a domain IR, not compiler machine IR.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "work", "canon_policy", "sources", "continuities", "places", "factions", "characters", "phenomena", "timeline", "relationships", "themes", "adaptation_notes", "open_questions"],
+  "properties": {
+    "schema": { "const": "reaper.akira-world-ir/v1" },
+    "version": { "const": 1 },
+    "work": { "$ref": "#/$defs/work" },
+    "canon_policy": { "$ref": "#/$defs/canonPolicy" },
+    "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/source" } },
+    "continuities": { "type": "array", "minItems": 3, "items": { "$ref": "#/$defs/continuity" } },
+    "places": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/place" } },
+    "factions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/faction" } },
+    "characters": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/character" } },
+    "phenomena": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/phenomenon" } },
+    "timeline": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/event" } },
+    "relationships": { "type": "array", "items": { "$ref": "#/$defs/relationship" } },
+    "themes": { "type": "array", "items": { "$ref": "#/$defs/theme" } },
+    "adaptation_notes": { "type": "array", "items": { "$ref": "#/$defs/adaptationNote" } },
+    "open_questions": { "type": "array", "items": { "$ref": "#/$defs/openQuestion" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+    "scope": { "type": "string", "enum": ["shared", "manga", "film", "interpretation"] },
+    "text": { "type": "string", "minLength": 1 },
+    "stringList": { "type": "array", "items": { "$ref": "#/$defs/text" }, "uniqueItems": true },
+    "idList": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+    "work": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "creator", "media", "manga_publication", "film_release_year"],
+      "properties": {
+        "id": { "const": "akira" }, "title": { "const": "Akira" }, "creator": { "const": "Katsuhiro Otomo" },
+        "media": { "type": "array", "minItems": 2, "items": { "type": "string", "enum": ["manga", "animated_film"] }, "uniqueItems": true },
+        "manga_publication": {
+          "type": "object", "additionalProperties": false, "required": ["start_year", "end_year"],
+          "properties": { "start_year": { "const": 1982 }, "end_year": { "const": 1990 } }
+        },
+        "film_release_year": { "const": 1988 }
+      }
+    },
+    "canonPolicy": {
+      "type": "object", "additionalProperties": false,
+      "required": ["separation", "unknown_date_policy", "interpretation_policy", "power_model"],
+      "properties": {
+        "separation": { "const": "manga_and_film_are_distinct_continuities" },
+        "unknown_date_policy": { "const": "preserve_relative_order_without_inventing_calendar_dates" },
+        "interpretation_policy": { "const": "label_analysis_separately_from_in_world_fact" },
+        "power_model": { "const": "fictional_psychic_phenomena_not_real_world_scientific_claims" }
+      }
+    },
+    "source": {
+      "type": "object", "additionalProperties": false, "required": ["id", "kind", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "type": "string", "enum": ["user_supplied_summary", "manga", "animated_film", "editorial_note"] },
+        "description": { "$ref": "#/$defs/text" }, "locator": { "type": "string" }
+      }
+    },
+    "continuity": {
+      "type": "object", "additionalProperties": false, "required": ["id", "medium", "label", "scope_note"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "medium": { "type": "string", "enum": ["shared", "manga", "film"] },
+        "label": { "$ref": "#/$defs/text" }, "scope_note": { "$ref": "#/$defs/text" }
+      }
+    },
+    "place": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "kind", "scope", "summary"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/text" },
+        "kind": { "type": "string", "enum": ["city", "district", "facility", "landmark", "ruins"] },
+        "scope": { "$ref": "#/$defs/scope" }, "summary": { "$ref": "#/$defs/text" },
+        "continuity_ids": { "$ref": "#/$defs/idList" }
+      }
+    },
+    "faction": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "scope", "role", "methods", "conflict"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/text" },
+        "scope": { "$ref": "#/$defs/scope" }, "role": { "$ref": "#/$defs/text" },
+        "methods": { "$ref": "#/$defs/stringList" }, "conflict": { "$ref": "#/$defs/text" },
+        "character_ids": { "$ref": "#/$defs/idList" }
+      }
+    },
+    "character": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "scope", "narrative_role", "starting_state", "motivation", "arc", "ability_ids"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/text" },
+        "scope": { "$ref": "#/$defs/scope" }, "narrative_role": { "$ref": "#/$defs/text" },
+        "starting_state": { "$ref": "#/$defs/text" }, "motivation": { "$ref": "#/$defs/text" },
+        "arc": { "$ref": "#/$defs/text" }, "ability_ids": { "$ref": "#/$defs/idList" },
+        "faction_ids": { "$ref": "#/$defs/idList" }, "relationship_ids": { "$ref": "#/$defs/idList" }
+      }
+    },
+    "phenomenon": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "category", "scope", "manifestations", "cost", "failure_mode", "known_bearer_ids"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/text" },
+        "category": { "type": "string", "enum": ["psychokinesis", "telepathy", "precognition", "energy_release", "matter_distortion", "spatial_distortion", "biological_overload"] },
+        "scope": { "$ref": "#/$defs/scope" }, "manifestations": { "$ref": "#/$defs/stringList" },
+        "cost": { "$ref": "#/$defs/text" }, "failure_mode": { "$ref": "#/$defs/text" },
+        "known_bearer_ids": { "$ref": "#/$defs/idList" }
+      }
+    },
+    "time": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "value", "label"],
+          "properties": { "kind": { "const": "exact_date" }, "value": { "type": "string", "format": "date" }, "label": { "$ref": "#/$defs/text" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "value", "label"],
+          "properties": { "kind": { "const": "year" }, "value": { "type": "integer", "minimum": 1900, "maximum": 2200 }, "label": { "$ref": "#/$defs/text" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "value", "label"],
+          "properties": { "kind": { "const": "relative" }, "value": { "$ref": "#/$defs/id" }, "label": { "$ref": "#/$defs/text" } }
+        }
+      ]
+    },
+    "event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "order", "scope", "kind", "title", "time", "summary", "cause_event_ids", "actor_ids", "place_id", "phenomenon_ids"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "order": { "type": "integer", "minimum": 0 },
+        "scope": { "$ref": "#/$defs/scope" },
+        "kind": { "type": "string", "enum": ["experiment", "catastrophe", "war", "reconstruction", "social_unrest", "accident", "awakening", "confrontation"] },
+        "title": { "$ref": "#/$defs/text" }, "time": { "$ref": "#/$defs/time" },
+        "summary": { "$ref": "#/$defs/text" }, "cause_event_ids": { "$ref": "#/$defs/idList" },
+        "actor_ids": { "$ref": "#/$defs/idList" },
+        "place_id": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "phenomenon_ids": { "$ref": "#/$defs/idList" }
+      }
+    },
+    "relationship": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "from_kind", "from_id", "relation", "to_kind", "to_id", "scope", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "from_kind": { "type": "string", "enum": ["character", "faction", "place", "phenomenon"] },
+        "from_id": { "$ref": "#/$defs/id" },
+        "relation": { "type": "string", "enum": ["friend_of", "rival_of", "protects", "controls", "opposes", "member_of", "located_in", "studies", "worships", "awakens", "causes"] },
+        "to_kind": { "type": "string", "enum": ["character", "faction", "place", "phenomenon"] },
+        "to_id": { "$ref": "#/$defs/id" }, "scope": { "$ref": "#/$defs/scope" },
+        "description": { "$ref": "#/$defs/text" }
+      }
+    },
+    "theme": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "statement", "evidence_event_ids"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/text" },
+        "statement": { "$ref": "#/$defs/text" }, "evidence_event_ids": { "$ref": "#/$defs/idList" }
+      }
+    },
+    "adaptationNote": {
+      "type": "object", "additionalProperties": false, "required": ["id", "medium", "focus", "difference"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "medium": { "type": "string", "enum": ["manga", "film"] },
+        "focus": { "$ref": "#/$defs/text" }, "difference": { "$ref": "#/$defs/text" }
+      }
+    },
+    "openQuestion": {
+      "type": "object", "additionalProperties": false, "required": ["id", "question", "handling"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "question": { "$ref": "#/$defs/text" },
+        "handling": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}
