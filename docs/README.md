@@ -40,6 +40,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.
 - [Typed compiler IR](NATIVE_IR_EXECUTION.md) — HIR/MIR/LIR contracts and native-emission limits.
 - [Typed IR v2 overlay](../schemas/reaper.typed-ir.v2.schema.json) — additive effect, capability, ownership and region contract over Typed IR v1.
+- [Multi-language capability registry](../language/multilanguage_capabilities.v1.json) — machine-readable list of the 14 adopted language capability families and their maturity.
 - [Execution Trace v1](REAPER_EXECUTION_TRACE_V1.md) — bounded source-mapped evidence stream; backend emission hooks remain incomplete.
 - [Reaper System Features](REAPER_SYSTEM_FEATURES_V1.md) — bounded systems-language contracts and maturity.
 - [DABI64 Desktop Host](DABI64_DESKTOP_HOST_V1.md) — desktop ABI and host-provider boundary.
