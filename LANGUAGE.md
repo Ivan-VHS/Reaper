@@ -38,7 +38,7 @@ From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`,
 
 The reference runtime exposes the bounded two-anchor Prism API through ordinary
 built-ins: `osnova(...)`, `vtoraya(...)`, `prism(...)`, `saturate(...)`,
-`refract(...)`, `synthesize(...)`, `guard_step(...)`, and the binding,
+`project_slice(...)`, `refract(...)`, `synthesize(...)`, `guard_step(...)`, and the binding,
 composition, inspection and rollback helpers. Both anchors are mandatory;
 secondary capabilities are explicit Reaper callables. The API is available
 through the common interpreter call path for tree-walk and VM execution. This
