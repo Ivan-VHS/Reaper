@@ -16,6 +16,8 @@ static const ReaperTypedIrType types[] = {
      0u, 0u, 1u, 0u, 0u, 3u, "unit"},
     {1u, REAPER_TIR_TYPE_I64, REAPER_TIR_TYPE_FLAG_NONE, REAPER_TIR_NO_ID,
      0u, 8u, 8u, 0u, 0u, 3u, "i64"},
+    {2u, REAPER_TIR_TYPE_BOOL, REAPER_TIR_TYPE_FLAG_NONE, REAPER_TIR_NO_ID,
+     0u, 1u, 1u, 0u, 0u, 3u, "bool"},
     {3u, REAPER_TIR_TYPE_U32, REAPER_TIR_TYPE_FLAG_NONE, REAPER_TIR_NO_ID,
      0u, 4u, 4u, 0u, 0u, 3u, "u32"}
 };
