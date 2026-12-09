@@ -1,0 +1,41 @@
+name: Native x86-64 Typed IR ELF backend
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "include/reaper/native_x86_64_backend.h"
+      - "include/reaper/elf64.h"
+      - "src/native_x86_64_backend.c"
+      - "src/elf64.c"
+      - "src/typed_ir.c"
+      - "tests/test_native_x86_64_backend.c"
+      - "CMakeLists.txt"
+      - ".github/workflows/native-x86-64-typed-ir.yml"
+  pull_request:
+    paths:
+      - "include/reaper/native_x86_64_backend.h"
+      - "include/reaper/elf64.h"
+      - "src/native_x86_64_backend.c"
+      - "src/elf64.c"
+      - "src/typed_ir.c"
+      - "tests/test_native_x86_64_backend.c"
+      - "CMakeLists.txt"
+      - ".github/workflows/native-x86-64-typed-ir.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  direct-elf-emission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure focused native backend tests
+        run: cmake -S . -B build -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build Typed IR, ELF writer, direct x86-64 backend and tests
+        run: cmake --build build --target reaper-native-x86-64-backend-tests --parallel 2
+      - name: Run direct Typed IR to ELF64 conformance
+        run: ctest --test-dir build -R native-x86-64-typed-ir-elf64 --output-on-failure
