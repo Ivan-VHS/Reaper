@@ -705,44 +705,28 @@ static int validate_themes(
 
 static int validate_adaptation_notes(
     const ReaperHarwValue *document,
-    uint32_t root,
+    const AkiraIdIndex *notes,
     ReaperAkiraWorldError *error)
 {
     static const char *const media[] = {"manga", "film"};
-    const uint32_t array_index = object_field(document, root, "adaptation_notes");
-    const ReaperHarwValueNode *array = node_at(document, array_index);
-    if (array == NULL || array->kind != REAPER_HARW_VALUE_ARRAY) {
-        akira_error(error, REAPER_AKIRA_WORLD_SCHEMA_ERROR, root,
-                    "adaptation_notes must be an array");
-        return 0;
-    }
-    uint32_t child = array->first_child;
-    while (child != AKIRA_NO_NODE) {
+    for (size_t i = 0u; i < notes->count; ++i) {
+        const uint32_t child = notes->nodes[i];
         if (!required_enum(document, child, "medium", media, 2u, error) ||
             !required_string(document, child, "focus", error) ||
             !required_string(document, child, "difference", error)) return 0;
-        child = document->nodes[child].next_sibling;
     }
     return 1;
 }
 
 static int validate_open_questions(
     const ReaperHarwValue *document,
-    uint32_t root,
+    const AkiraIdIndex *questions,
     ReaperAkiraWorldError *error)
 {
-    const uint32_t array_index = object_field(document, root, "open_questions");
-    const ReaperHarwValueNode *array = node_at(document, array_index);
-    if (array == NULL || array->kind != REAPER_HARW_VALUE_ARRAY) {
-        akira_error(error, REAPER_AKIRA_WORLD_SCHEMA_ERROR, root,
-                    "open_questions must be an array");
-        return 0;
-    }
-    uint32_t child = array->first_child;
-    while (child != AKIRA_NO_NODE) {
+    for (size_t i = 0u; i < questions->count; ++i) {
+        const uint32_t child = questions->nodes[i];
         if (!required_string(document, child, "question", error) ||
             !required_string(document, child, "handling", error)) return 0;
-        child = document->nodes[child].next_sibling;
     }
     return 1;
 }
@@ -793,6 +777,7 @@ int reaper_akira_world_validate_document(
     static const char *const media[] = {"manga", "animated_film"};
     AkiraIdIndex sources, continuities, places, factions, characters;
     AkiraIdIndex phenomena, events, relationships, themes;
+    AkiraIdIndex adaptation_notes, open_questions;
     AkiraEventGraph graph;
 
     if (out_counts != NULL) memset(out_counts, 0, sizeof *out_counts);
@@ -839,7 +824,9 @@ int reaper_akira_world_validate_document(
         !collect_ids(document, root, "phenomena", 1u, &phenomena, error) ||
         !collect_ids(document, root, "timeline", 1u, &events, error) ||
         !collect_ids(document, root, "relationships", 0u, &relationships, error) ||
-        !collect_ids(document, root, "themes", 0u, &themes, error)) return 0;
+        !collect_ids(document, root, "themes", 0u, &themes, error) ||
+        !collect_ids(document, root, "adaptation_notes", 0u, &adaptation_notes, error) ||
+        !collect_ids(document, root, "open_questions", 0u, &open_questions, error)) return 0;
 
     if (!validate_sources(document, &sources, error) ||
         !validate_continuities(document, root, &continuities, error) ||
@@ -853,8 +840,8 @@ int reaper_akira_world_validate_document(
         !validate_relationships(document, &relationships, &characters, &factions,
                                 &places, &phenomena, error) ||
         !validate_themes(document, &themes, &events, error) ||
-        !validate_adaptation_notes(document, root, error) ||
-        !validate_open_questions(document, root, error)) return 0;
+        !validate_adaptation_notes(document, &adaptation_notes, error) ||
+        !validate_open_questions(document, &open_questions, error)) return 0;
 
     for (size_t i = 0u; i < graph.count; ++i) {
         if (!visit_event(&graph, i, error)) return 0;
