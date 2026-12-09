@@ -171,6 +171,8 @@ static const ReaperFileFormatInfo FORMATS[] = {
     FF(".rst", "restructuredtext", "documentation", "rst", REAPER_FILE_KIND_DOCUMENTATION, T),
     FF(".adoc", "asciidoc", "documentation", "asciidoc", REAPER_FILE_KIND_DOCUMENTATION, T),
     FF(".asciidoc", "asciidoc", "documentation", "asciidoc", REAPER_FILE_KIND_DOCUMENTATION, T),
+    FF(".txt", "plain-text", "text", "text", REAPER_FILE_KIND_DATA, T),
+    FF(".log", "runtime-log", "log", "text", REAPER_FILE_KIND_DATA, T),
     FF(".snap", "test.snapshot", "test", "snapshot", REAPER_FILE_KIND_TEST_FIXTURE, T),
     FF(".golden", "test.golden", "test", "golden", REAPER_FILE_KIND_TEST_FIXTURE, T),
 
@@ -185,6 +187,8 @@ static const ReaperFileFormatInfo FORMATS[] = {
     FF(".class", "java.bytecode", "jvm-artifact", "jvm", REAPER_FILE_KIND_BINARY_ARTIFACT, B),
     FF(".jar", "java.archive", "jvm-artifact", "jvm", REAPER_FILE_KIND_BINARY_ARTIFACT, B),
     FF(".pyc", "python.bytecode", "python-artifact", "python", REAPER_FILE_KIND_BINARY_ARTIFACT, B),
+    FF(".sqlite", "sqlite.database", "database-artifact", "sqlite", REAPER_FILE_KIND_BINARY_ARTIFACT, B),
+    FF(".dump", "data.dump", "data-artifact", "archive", REAPER_FILE_KIND_BINARY_ARTIFACT, B),
     FF(".pem", "private-key-or-certificate", "secret", "deny-by-default", REAPER_FILE_KIND_SECRET_MATERIAL, S),
     FF(".key", "private-key", "secret", "deny-by-default", REAPER_FILE_KIND_SECRET_MATERIAL, S),
     FF(".p12", "pkcs12-container", "secret", "deny-by-default", REAPER_FILE_KIND_SECRET_MATERIAL, B | REAPER_FILE_FORMAT_SECRET),
@@ -248,8 +252,7 @@ static int ascii_ends_with(const char *value, const char *suffix, int case_sensi
     if (suffix_length > value_length) return 0;
     offset = value_length - suffix_length;
     return case_sensitive
-        ? (value[offset] == suffix[0] && value[offset] != '\0' &&
-           value + offset != NULL && (strcmp(value + offset, suffix) == 0))
+        ? strcmp(value + offset, suffix) == 0
         : ascii_equal(value + offset, suffix);
 }
 
