@@ -60,6 +60,10 @@ static void test_route_state_machine(void) {
 
     value.route_mode = REAPER_DISCOURSE_ROUTE_PRELIMINARY;
     value.route_state = REAPER_DISCOURSE_STATE_VETOED;
+    assert(reaper_discourse_validate(&value, &error) == REAPER_DISCOURSE_INVALID_ROUTE);
+
+    value.route_reason = "authority check";
+    value.route_reason_bytes = sizeof "authority check" - 1u;
     assert(reaper_discourse_validate(&value, &error) == REAPER_DISCOURSE_OK);
 
     value.route_mode = REAPER_DISCOURSE_ROUTE_SUSPENSIVE;
@@ -76,6 +80,19 @@ static void test_route_state_machine(void) {
 
     value.route_state = REAPER_DISCOURSE_STATE_VETOED;
     assert(reaper_discourse_validate(&value, &error) == REAPER_DISCOURSE_INVALID_ROUTE);
+}
+
+static void test_empty_explicit_jurisdiction_rejected(void) {
+    ReaperDiscourseEnvelope value = valid_envelope();
+    ReaperDiscourseError error;
+
+    value.allowed_topic_count = 0u;
+    assert(reaper_discourse_validate(&value, &error) == REAPER_DISCOURSE_OK);
+
+    value.jurisdiction = "policy";
+    value.jurisdiction_bytes = sizeof "policy" - 1u;
+    assert(reaper_discourse_validate(&value, &error) == REAPER_DISCOURSE_INVALID_JURISDICTION);
+    assert(strcmp(error.field, "jurisdiction") == 0);
 }
 
 static void test_local_focus_lifecycle(void) {
@@ -148,6 +165,7 @@ int main(void) {
     test_operator_registry();
     test_valid_envelope_and_collection_boundaries();
     test_route_state_machine();
+    test_empty_explicit_jurisdiction_rejected();
     test_local_focus_lifecycle();
     test_hum_modes_and_invalid_text();
     test_utf8_character_bounds();
