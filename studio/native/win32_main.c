@@ -8,8 +8,10 @@
 #include <richedit.h>
 
 #include "reaper/studio_shell.h"
+#include "reaper/lexer.h"
 
 #include <stdint.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -845,6 +847,17 @@ static void highlight_source_tokens(void) {
     const LONG maximum_selection = LONG_MAX;
 
     if (g_studio.editor == NULL) return;
+    SendMessageW(g_studio.editor, EM_EXGETSEL, 0, (LPARAM)&selection);
+    ZeroMemory(&normal, sizeof normal);
+    normal.cbSize = sizeof normal;
+    normal.dwMask = CFM_COLOR | CFM_BOLD | CFM_ITALIC;
+    normal.dwEffects = 0u;
+    normal.crTextColor = COLOR_TEXT;
+    SendMessageW(g_studio.editor, EM_SETSEL, 0, -1);
+    SendMessageW(g_studio.editor, EM_SETCHARFORMAT, SCF_SELECTION,
+                 (LPARAM)&normal);
+    SendMessageW(g_studio.editor, EM_EXSETSEL, 0, (LPARAM)&selection);
+
     text_length = GetWindowTextLengthW(g_studio.editor);
     if (text_length < 0 || (unsigned int)text_length > STUDIO_HIGHLIGHT_MAX_BYTES) {
         return;
@@ -873,16 +886,6 @@ static void highlight_source_tokens(void) {
         reaper_tokens_free(&tokens);
         return;
     }
-
-    SendMessageW(g_studio.editor, EM_EXGETSEL, 0, (LPARAM)&selection);
-    ZeroMemory(&normal, sizeof normal);
-    normal.cbSize = sizeof normal;
-    normal.dwMask = CFM_COLOR | CFM_BOLD | CFM_ITALIC;
-    normal.dwEffects = 0u;
-    normal.crTextColor = COLOR_TEXT;
-    SendMessageW(g_studio.editor, EM_SETSEL, 0, -1);
-    SendMessageW(g_studio.editor, EM_SETCHARFORMAT, SCF_SELECTION,
-                 (LPARAM)&normal);
 
     for (size_t index = 0u; index < tokens.length; ++index) {
         const ReaperToken *token = &tokens.items[index];
