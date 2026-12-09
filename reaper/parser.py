@@ -11,6 +11,10 @@ from .source import SourceSpan
 from .source_profile import localize_parse_message, span_for_token
 
 
+MAX_BLOCK_DEPTH = 128
+MAX_EXPRESSION_DEPTH = 128
+
+
 @dataclass(slots=True)
 class Node:
     kind: str

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/vhs.autoforge-repository-binding.v1.schema.json",
+  "schema": "vhs.autoforge.repository-binding.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "profile_id": "reaper",
+  "registry_uri": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/federation/autoforge-ecosystem.v1.json",
+  "adoption_standard_uri": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/docs/AUTOFORGE_ECOSYSTEM_HARDENING_V1.md",
+  "engine_id": "plaguecore-v1",
+  "execution": {
+    "default_mode": "observe",
+    "enabled_modes": [
+      "observe",
+      "propose"
+    ],
+    "apply_status": "blocked_without_host_adapter"
+  },
+  "branch_policy": {
+    "default_branch": "main",
+    "protected_branch_required": true,
+    "write_target": "topic_branch_only",
+    "promotion": "pull_request",
+    "merge_authority": "human_maintainer",
+    "direct_push_main": false,
+    "force_push": false,
+    "bypass_branch_protection": false
+  },
+  "source_mutation_enabled": false
+}

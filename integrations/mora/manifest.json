@@ -1,5 +1,5 @@
 {
-  "$schema": "https://github.com/Ivan-VHS/DuckOS/blob/main/mora/app-manifest.schema.json",
+  "$schema": "https://github.com/Ivan-VHS/DAK/blob/main/mora/app-manifest.schema.json",
   "schema_version": "1.0.0",
   "application_id": "ivan-vhs.reaper-studio",
   "project": "Ivan-VHS/Reaper",
