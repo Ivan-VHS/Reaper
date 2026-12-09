@@ -182,6 +182,7 @@ class PrismRuntimeTests(unittest.TestCase):
             ('make b := osnova({ typo: true })', "unknown option"),
             ('make b := osnova({ invariants: ["invented"] })', "unsupported osnova invariant"),
             ('make s := vtoraya({ nope: 3 })', "expected a Reaper function"),
+            ('make s := vtoraya({})', "at least one capability"),
             (
                 'craft one(x) { yield x }\nmake b := osnova({ max_steps: 1 })\n'
                 'make s := vtoraya({ one: one })\nmake p := prism("too_many", b, s, ["one", "one"])',
