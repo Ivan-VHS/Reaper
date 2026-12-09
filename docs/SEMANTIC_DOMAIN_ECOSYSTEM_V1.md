@@ -4,12 +4,12 @@
 
 ## 1. Canonical ownership
 
-The linked GitHub account currently exposes eight Ivan-VHS repositories, but this domain-specific design involves six participants rather than treating every repository as an interchangeable execution target. Each project owns a different layer. Shared terminology is canonical in Reaper; temporal message policy belongs to the DAK repository (Duck OS); audio-facing projection belongs to VentuSample. Ynifed and MEMENTO are in the wider inventory but are outside this design and retain their independent contracts.
+The linked GitHub account currently exposes eight Ivan-VHS repositories, but this domain-specific design involves six participants rather than treating every repository as an interchangeable execution target. Each project owns a different layer. Shared terminology is canonical in Reaper; temporal message policy belongs to the DAK repository (Duck); audio-facing projection belongs to VentuSample. Ynifed and MEMENTO are in the wider inventory but are outside this design and retain their independent contracts.
 
 | Repository | Owned responsibility in this design | Change in this delivery |
 |---|---|---|
 | Reaper | Canonical terminology, exact ordered vocabularies, Reaper-native validation and source provenance | Source module, full-order fixture, CI gate and language specification in PR #515 |
-| DAK repository / Duck OS | Chronological message-window policy, cursor semantics, ordered merge and dual-engine contract tests | ChronoScroll source module and root integration tests in PR #291 |
+| DAK repository / Duck | Chronological message-window policy, cursor semantics, ordered merge and dual-engine contract tests | ChronoScroll source module and root integration tests in PR #291 |
 | VentuSample | Audio-facing display vocabulary for the two anthem families; numeric genre and rendering contracts remain separate | Versioned JSON projection and schema in PR #245 |
 | Pytyliki | Native bounded memory, numeric and device mechanisms only when a concrete native adapter is required | No new stream runtime or ABI claimed; existing stream-native primitives remain a separately specified target |
 | OPlague | Device/plugin trust, capability checks, quarantine and isolation boundaries | Existing policies remain authoritative; a descriptive label never grants a capability |
