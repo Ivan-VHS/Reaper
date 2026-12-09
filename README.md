@@ -48,6 +48,7 @@ A construct not implemented by a particular backend must not be assumed to work 
 | Reaper Studio | Tk desktop IDE for .rpr and .ka | IDE availability does not imply backend parity |
 | LSP and DAP | Editor protocol services | Capabilities are tracked separately |
 | Native C17 compiler | Checked IR and limited lowering path | Partial; not full language, ABI or runtime parity |
+| Direct x86-64 Typed IR backend | Experimental verified Typed IR v1 to ELF64 ET_REL machine-code slice | One parameter-free function/one block with i64/u32 operations; no general source AOT or DAK DABI64 parity |
 | VOLT//15 backend | Intrinsic-gated native subset | Not a general-purpose native backend |
 
 A successful native build proves only the targets and cases exercised by that build. It does not establish full .rpr compatibility or parity with the Python reference runtime.
