@@ -1,0 +1,51 @@
+add_library(reaper_studio_native STATIC
+    ../../src/studio_shell.c
+)
+target_include_directories(reaper_studio_native PUBLIC
+    \${PROJECT_SOURCE_DIR}/include
+)
+target_link_libraries(reaper_studio_native PUBLIC reaper_core reaper_ui_extent)
+if(MSVC)
+    target_compile_options(reaper_studio_native PRIVATE /W4)
+else()
+    target_compile_options(reaper_studio_native PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
+endif()
+
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-studio-shell-tests ../../tests/test_studio_shell.c)
+    target_link_libraries(reaper-studio-shell-tests PRIVATE reaper_studio_native)
+    if(MSVC)
+        target_compile_options(reaper-studio-shell-tests PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(reaper-studio-shell-tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+        )
+    endif()
+    add_test(NAME native-studio-shell-contract COMMAND reaper-studio-shell-tests)
+endif()
+
+if(WIN32)
+    add_executable(reaper-studio-native WIN32 win32_main.c)
+    target_link_libraries(reaper-studio-native PRIVATE
+        reaper_studio_native
+        comctl32
+        comdlg32
+        gdi32
+        user32
+    )
+    target_compile_definitions(reaper-studio-native PRIVATE
+        UNICODE
+        _UNICODE
+        _CRT_SECURE_NO_WARNINGS
+    )
+    if(MSVC)
+        target_compile_options(reaper-studio-native PRIVATE /W4 /utf-8)
+    else()
+        target_compile_options(reaper-studio-native PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+        )
+    endif()
+    install(TARGETS reaper-studio-native RUNTIME DESTINATION bin)
+endif()
