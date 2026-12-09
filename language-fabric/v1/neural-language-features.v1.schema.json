@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v1/neural-language-features.v1.schema.json",
+  "title": "VHS Neural Language Features v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "feature_order",
+    "values",
+    "policy"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.neural-language-features.v1"
+    },
+    "feature_order": {
+      "type": "array",
+      "minItems": 26,
+      "maxItems": 26,
+      "items": {
+        "type": "string"
+      }
+    },
+    "values": {
+      "type": "array",
+      "minItems": 26,
+      "maxItems": 26,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    },
+    "policy": {
+      "const": "advisory_model_input_only"
+    }
+  }
+}

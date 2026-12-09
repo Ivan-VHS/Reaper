@@ -16,9 +16,101 @@ static int run_case(const char *plan, const char *languages, const char *changed
     return result;
 }
 
+
+static void assert_path_language(const char *path, const char *language)
+{
+    char accepted_plan[2048];
+    char missing_plan[2048];
+    char changed[8192];
+    (void)snprintf(accepted_plan, sizeof(accepted_plan),
+        "{\"schema\":\"vhs.task-language-plan.v1\",\"task_id\":\"language-map-test\","
+        "\"repository\":\"Ivan-VHS/Reaper\",\"task_kind\":\"code\","
+        "\"primary_workstream\":\"language-engineering\",\"primary_language\":\"c\","
+        "\"selected_languages\":[\"c\",\"%s\"],"
+        "\"rationale\":\"Reaper owns semantics; C implements the tested native anchor.\"}",
+        language);
+    (void)snprintf(missing_plan, sizeof(missing_plan),
+        "{\"schema\":\"vhs.task-language-plan.v1\",\"task_id\":\"language-map-test\","
+        "\"repository\":\"Ivan-VHS/Reaper\",\"task_kind\":\"code\","
+        "\"primary_workstream\":\"language-engineering\",\"primary_language\":\"c\","
+        "\"selected_languages\":[\"c\"],"
+        "\"rationale\":\"Reaper owns semantics; C implements the tested native anchor.\"}");
+    (void)snprintf(changed, sizeof(changed), "src/vhs_language_gate.c\n%s\n", path);
+    assert(run_case(missing_plan, "{\"C\":1234}", changed, "Ivan-VHS/Reaper") != 0);
+    assert(run_case(accepted_plan, "{\"C\":1234}", changed, "Ivan-VHS/Reaper") == 0);
+}
+
+static void assert_language_inventory(void)
+{
+    static const struct {
+        const char *path;
+        const char *language;
+    } cases[] = {
+        {"src/module.ptl", "pytyliki"},
+        {"src/module.rpr", "reaper"},
+        {"src/module.ka", "reaper"},
+        {"src/module.most", "reaper"},
+        {"src/module.most-uk", "reaper"},
+        {"src/module.rclass", "reaper"},
+        {"src/module.rflow", "reaper"},
+        {"src/module.cpp", "cpp20"},
+        {"src/module.rs", "rust"},
+        {"src/module.py", "python"},
+        {"src/module.js", "javascript"},
+        {"src/module.ts", "typescript"},
+        {"src/module.go", "go"},
+        {"src/module.java", "java"},
+        {"src/module.cs", "csharp"},
+        {"src/module.swift", "swift"},
+        {"src/module.kt", "kotlin"},
+        {"src/module.zig", "zig"},
+        {"src/module.lua", "lua"},
+        {"src/module.rb", "ruby"},
+        {"src/module.php", "php"},
+        {"src/module.f90", "fortran"},
+        {"src/module.jl", "julia"},
+        {"src/module.hs", "haskell"},
+        {"src/module.ml", "ocaml"},
+        {"src/module.erl", "erlang"},
+        {"src/module.ex", "elixir"},
+        {"src/module.dart", "dart"},
+        {"src/module.sc", "scala"},
+        {"src/module.sh", "bash"},
+        {"src/module.psm1", "powershell"},
+        {"src/module.sql", "sql"},
+        {"src/module.wasm", "wasm"},
+        {"src/module.opl", "opl"},
+        {"src/module.oplag", "oplag"},
+        {"src/module.vnt", "ventu"},
+        {"src/module.vas", "ventu-audio-script"},
+        {"src/module.yni", "yni"},
+        {"src/module.pl", "perl"},
+        {"src/module.nim", "nim"},
+        {"src/module.clj", "clojure"},
+        {"src/module.elm", "elm"},
+        {"src/module.sol", "solidity"},
+        {"src/module.move", "move"},
+        {"src/module.wat", "webassembly-text"},
+        {"src/module.r", "r"},
+        {"src/module.asm", "assembly"},
+        {"src/module.bat", "batch"}
+    };
+    size_t index;
+    for (index = 0U; index < sizeof(cases) / sizeof(cases[0]); ++index) {
+        assert_path_language(cases[index].path, cases[index].language);
+    }
+}
+
 int main(void)
 {
     const char *languages = "{\"C\":1234,\"Python\":456,\"C++\":789}";
+
+    const char *cpp_header =
+        "{\"schema\":\"vhs.task-language-plan.v1\",\"task_id\":\"header-test\","
+        "\"repository\":\"Ivan-VHS/Reaper\",\"task_kind\":\"code\","
+        "\"primary_workstream\":\"language-engineering\",\"primary_language\":\"cpp20\","
+        "\"selected_languages\":[\"c\",\"cpp20\"],"
+        "\"rationale\":\"C and C++ headers share an explicit native header boundary.\"}";
     const char *good =
         "{\"schema\":\"vhs.task-language-plan.v1\",\"task_id\":\"gate-test\","
         "\"repository\":\"Ivan-VHS/Reaper\",\"task_kind\":\"code\","
@@ -66,6 +158,12 @@ int main(void)
     assert(run_case(good, languages, "src/../outside.c\n", "Ivan-VHS/Reaper") != 0);
     assert(run_case(good, languages, "src/gate.c\nscripts/check.py\n",
                     "Ivan-VHS/Reaper") != 0);
+
+    assert_language_inventory();
+    assert(run_case(good, languages, "src/vhs_language_gate.c\nsrc/api.h\n",
+                    "Ivan-VHS/Reaper") == 0);
+    assert(run_case(cpp_header, languages, "src/vhs_language_gate.c\nsrc/api.h\n",
+                    "Ivan-VHS/Reaper") == 0);
     (void)puts("VHS_LANGUAGE_GATE_TESTS:PASS");
     return 0;
 }

@@ -27,14 +27,60 @@ DEFAULT_FILES, DEFAULT_FILE_BYTES, DEFAULT_TOTAL_BYTES = 2_000, 2_000_000, 50_00
 MAX_NODES = 2_500
 IGNORED = {".git", ".hg", ".svn", "__pycache__", ".venv", "venv", "node_modules", "vendor", "third_party", "build", "dist", "target", "out", "coverage", "site-packages", "Pods", "DerivedData"}
 EXT = {
-    ".py": "python", ".pyi": "python", ".c": "c", ".h": "c", ".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp", ".hpp": "cpp",
-    ".rs": "rust", ".go": "go", ".java": "java", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript",
-    ".ts": "typescript", ".tsx": "typescript", ".cs": "csharp", ".kt": "kotlin", ".swift": "swift", ".rb": "ruby",
-    ".php": "php", ".scala": "scala", ".lua": "lua", ".pl": "perl", ".jl": "julia", ".zig": "zig", ".nim": "nim",
-    ".ex": "elixir", ".exs": "elixir", ".erl": "erlang", ".dart": "dart", ".sql": "sql", ".sh": "shell", ".bash": "shell",
-    ".ps1": "powershell", ".hs": "haskell", ".ml": "ocaml", ".clj": "clojure", ".elm": "elm", ".sol": "solidity",
-    ".move": "move", ".wat": "webassembly-text", ".asm": "assembly", ".s": "assembly", ".rpr": "reaper",
+    # VHS Language Fabric v1 canonical profiles.
+    ".rpr": "reaper", ".ka": "reaper", ".most": "reaper", ".most-uk": "reaper",
+    ".rclass": "reaper", ".rflow": "reaper",
+    ".ptl": "pytyliki",
+    ".c": "c", ".h": "c", ".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp",
+    ".hpp": "cpp", ".hh": "cpp", ".hxx": "cpp",
+    ".rs": "rust", ".py": "python", ".pyi": "python",
+    ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
+    ".ts": "typescript", ".tsx": "typescript", ".go": "go", ".java": "java",
+    ".cs": "csharp", ".kt": "kotlin", ".kts": "kotlin", ".swift": "swift",
+    ".rb": "ruby", ".php": "php", ".scala": "scala", ".sc": "scala", ".lua": "lua",
+    ".jl": "julia", ".zig": "zig", ".f": "fortran", ".for": "fortran",
+    ".f90": "fortran", ".f95": "fortran", ".f03": "fortran", ".f08": "fortran",
+    ".hs": "haskell", ".ml": "ocaml", ".mli": "ocaml", ".erl": "erlang",
+    ".hrl": "erlang", ".ex": "elixir", ".exs": "elixir", ".dart": "dart",
+    ".sh": "bash", ".bash": "bash", ".ps1": "powershell", ".psm1": "powershell",
+    ".psd1": "powershell", ".sql": "sql", ".wasm": "wasm",
+    # Repository-owned dialects are preserved as separate language identities.
+    ".opl": "opl", ".oplag": "oplag", ".vnt": "ventu",
+    ".vas": "ventu-audio-script", ".yni": "yni",
+    # Additional source families already recognized by OmniCore.
+    ".pl": "perl", ".nim": "nim", ".clj": "clojure", ".elm": "elm",
+    ".sol": "solidity", ".move": "move", ".wat": "webassembly-text",
+    ".asm": "assembly", ".s": "assembly", ".r": "r",
 }
+NEURAL_FEATURE_SCHEMA = "vhs.neural-language-features.v1"
+NEURAL_FEATURE_ORDER = (
+    "known_source_profile",
+    "python_ast_parser",
+    "tree_sitter_parser",
+    "structural_parser",
+    "other_parser",
+    "opaque_recovery",
+    "test_fixture",
+    "function_declaration_density",
+    "type_declaration_density",
+    "binding_declaration_density",
+    "import_declaration_density",
+    "branch_density",
+    "loop_density",
+    "call_density",
+    "async_await_evidence",
+    "ownership_borrowing_evidence",
+    "algebraic_type_evidence",
+    "error_value_evidence",
+    "pipeline_composition_evidence",
+    "resource_scope_evidence",
+    "io_effect_evidence",
+    "memory_management_evidence",
+    "metaprogramming_evidence",
+    "contract_evidence",
+    "symbol_density",
+    "source_size_ratio",
+)
 GRAMMARS = {".g4": "antlr", ".peg": "peg", ".peggy": "peg", ".pest": "pest", ".lark": "lark", ".ebnf": "ebnf", ".bnf": "bnf", ".y": "bison", ".yy": "bison", ".lex": "lex", ".l": "lex"}
 MANIFESTS = {"pyproject.toml": "python", "setup.py": "python", "requirements.txt": "python-deps", "package.json": "node", "tsconfig.json": "typescript", "Cargo.toml": "rust", "go.mod": "go", "CMakeLists.txt": "cmake", "Makefile": "make", "meson.build": "meson", "build.gradle": "gradle", "pom.xml": "maven", "composer.json": "php", "Gemfile": "ruby", "Package.swift": "swift", "mix.exs": "elixir", "pubspec.yaml": "dart", "BUILD.bazel": "bazel", "flake.nix": "nix", "Dockerfile": "container"}
 TEST_DIRS = {"test", "tests", "spec", "specs", "fixtures", "conformance", "integration"}
@@ -102,11 +148,70 @@ class FileAnalysis:
     is_test: bool
     uast: tuple[UASTNode, ...] = ()
 
+    def neural_feature_vector(self) -> list[float]:
+        """Return a stable, bounded feature vector for an optional local advisor.
+
+        These are structural observations, not language probabilities.  The
+        vector is safe to use as model input only after the caller selects and
+        validates a model trained for this exact feature order.
+        """
+        line_count = max(1, self.lines)
+
+        def density(node_kind: str) -> float:
+            count = max(0, int(self.node_counts.get(node_kind, 0)))
+            return round(min(1.0, (count * 4.0) / line_count), 6)
+
+        evidence = {item.feature: item.count for item in self.evidence}
+
+        def observed(feature: str) -> float:
+            return 1.0 if evidence.get(feature, 0) > 0 else 0.0
+
+        parser_flags = {
+            "python-ast": 1.0,
+            "tree-sitter": 1.0,
+            "structural-lexer": 1.0,
+        }
+        values = [
+            1.0 if self.language else 0.0,
+            1.0 if self.parser == "python-ast" else 0.0,
+            1.0 if self.parser == "tree-sitter" else 0.0,
+            1.0 if self.parser == "structural-lexer" else 0.0,
+            0.0 if self.parser in parser_flags else 1.0,
+            1.0 if self.opaque_regions else 0.0,
+            1.0 if self.is_test else 0.0,
+            density("FunctionDecl"),
+            density("TypeDecl"),
+            density("BindingDecl"),
+            density("ImportDecl"),
+            round(min(1.0, ((self.node_counts.get("Branch", 0) + self.node_counts.get("PatternMatch", 0)) * 4.0) / line_count), 6),
+            density("Loop"),
+            density("Call"),
+            observed("async_await"),
+            observed("ownership_borrowing"),
+            observed("algebraic_types"),
+            observed("error_values"),
+            observed("pipeline_composition"),
+            observed("resource_scopes"),
+            observed("effects_io"),
+            observed("memory_management"),
+            observed("metaprogramming"),
+            observed("contracts"),
+            round(min(1.0, (len(self.symbols) * 4.0) / line_count), 6),
+            round(min(1.0, max(0, self.bytes) / DEFAULT_FILE_BYTES), 6),
+        ]
+        return values
+
     def to_dict(self, include_uast: bool = False) -> dict[str, Any]:
         result = {"path": self.path, "language": self.language, "sha256": self.sha256, "bytes": self.bytes,
                   "lines": self.lines, "parser": self.parser, "node_counts": self.node_counts,
                   "symbols": list(self.symbols), "opaque_regions": list(self.opaque_regions),
-                  "evidence": [item.to_dict() for item in self.evidence], "is_test": self.is_test}
+                  "evidence": [item.to_dict() for item in self.evidence], "is_test": self.is_test,
+                  "neural_features": {
+                      "schema": NEURAL_FEATURE_SCHEMA,
+                      "feature_order": list(NEURAL_FEATURE_ORDER),
+                      "values": self.neural_feature_vector(),
+                      "policy": "advisory_model_input_only",
+                  }}
         if include_uast:
             result["uast"] = [item.to_dict() for item in self.uast]
         return result
