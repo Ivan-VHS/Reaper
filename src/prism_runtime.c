@@ -170,6 +170,16 @@ reaper_prism_status_t reaper_prism_execute_v1(
     }
 
     for (size_t i = 0U; i < plan->ordered_capability_count; ++i) {
+        const reaper_prism_capability_v1_t *capability =
+            find_capability(vtoraya, plan->ordered_capabilities[i]);
+        if (capability != NULL && capability->fallback != NULL &&
+            (osnova->step_buffer == NULL || osnova->step_capacity == 0U ||
+             osnova->step_capacity > REAPER_PRISM_MAX_CHECKPOINT_BYTES)) {
+            return finish(result, REAPER_PRISM_INVALID_ARGUMENT);
+        }
+    }
+
+    for (size_t i = 0U; i < plan->ordered_capability_count; ++i) {
         const char *id = plan->ordered_capabilities[i];
         if (!valid_identifier(id)) {
             return finish(result, REAPER_PRISM_INVALID_IDENTIFIER);
@@ -194,9 +204,26 @@ reaper_prism_status_t reaper_prism_execute_v1(
         const char *id = plan->ordered_capabilities[i];
         const reaper_prism_capability_v1_t *capability = find_capability(vtoraya, id);
         uint32_t used_fallback = 0U;
-        int step_status = capability->apply(context, capability->user_data);
+        size_t step_snapshot_length = 0U;
+        int step_status;
 
+        if (capability->fallback != NULL &&
+            (osnova->capture(context, osnova->step_buffer,
+                             osnova->step_capacity, &step_snapshot_length) != 0 ||
+             step_snapshot_length > osnova->step_capacity)) {
+            result->failed_step_index = i;
+            return rollback(osnova, context, snapshot_length, result,
+                            REAPER_PRISM_CHECKPOINT_FAILED);
+        }
+
+        step_status = capability->apply(context, capability->user_data);
         if (step_status != 0 && capability->fallback != NULL) {
+            if (osnova->restore(context, osnova->step_buffer,
+                                step_snapshot_length) != 0) {
+                result->failed_step_index = i;
+                return rollback(osnova, context, snapshot_length, result,
+                                REAPER_PRISM_ROLLBACK_FAILED);
+            }
             used_fallback = 1U;
             step_status = capability->fallback(context, capability->user_data);
         }
