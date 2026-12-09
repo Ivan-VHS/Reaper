@@ -44,6 +44,60 @@ int main(void) {
         assert(reaper_rv32_assemble(&branch, 1u, NULL, 0u, &object) == REAPER_BACKEND_OK);
         assert((object.words[0] & UINT32_C(0x7F)) == UINT32_C(0x63));
     }
+    {
+        const ReaperRv32Instruction extra[] = {
+            {REAPER_RV32_SLTIU, 1u, 2u, 0u, 7, 0u},
+            {REAPER_RV32_SLLI, 3u, 4u, 0u, 5, 0u},
+            {REAPER_RV32_SRLI, 3u, 4u, 0u, 5, 0u},
+            {REAPER_RV32_SRAI, 3u, 4u, 0u, 5, 0u},
+            {REAPER_RV32_SLTU, 6u, 5u, 4u, 0, 0u},
+            {REAPER_RV32_SLL, 6u, 5u, 4u, 0, 0u},
+            {REAPER_RV32_SRL, 6u, 5u, 4u, 0, 0u},
+            {REAPER_RV32_SRA, 6u, 5u, 4u, 0, 0u},
+            {REAPER_RV32_LB, 1u, 2u, 0u, 1, 0u},
+            {REAPER_RV32_LH, 1u, 2u, 0u, 1, 0u},
+            {REAPER_RV32_LBU, 1u, 2u, 0u, 1, 0u},
+            {REAPER_RV32_LHU, 1u, 2u, 0u, 1, 0u},
+            {REAPER_RV32_SB, 0u, 2u, 3u, 4, 0u},
+            {REAPER_RV32_SH, 0u, 2u, 3u, 4, 0u},
+            {REAPER_RV32_BLT, 0u, 1u, 2u, 8, 0u},
+            {REAPER_RV32_BGE, 0u, 1u, 2u, 8, 0u},
+            {REAPER_RV32_BLTU, 0u, 1u, 2u, 8, 0u},
+            {REAPER_RV32_BGEU, 0u, 1u, 2u, 8, 0u},
+            {REAPER_RV32_FENCE, 0u, 0u, 0u, 0x33, 0u},
+            {REAPER_RV32_ECALL, 0u, 0u, 0u, 0, 0u},
+            {REAPER_RV32_EBREAK, 0u, 0u, 0u, 0, 0u}
+        };
+        const uint32_t expected[] = {
+            UINT32_C(0x00713093), UINT32_C(0x00521193), UINT32_C(0x00525193),
+            UINT32_C(0x40525193), UINT32_C(0x0042B333), UINT32_C(0x00429333),
+            UINT32_C(0x0042D333), UINT32_C(0x4042D333), UINT32_C(0x00110083),
+            UINT32_C(0x00111083), UINT32_C(0x00114083), UINT32_C(0x00115083),
+            UINT32_C(0x003100A3), UINT32_C(0x003110A3), UINT32_C(0x0020C463),
+            UINT32_C(0x0020D463), UINT32_C(0x0020E463), UINT32_C(0x0020F463),
+            UINT32_C(0x0330000F), UINT32_C(0x00000073), UINT32_C(0x00100073)
+        };
+        size_t index;
+        assert(reaper_rv32_assemble(extra, sizeof(extra) / sizeof(extra[0]),
+                                    NULL, 0u, &object) == REAPER_BACKEND_OK);
+        assert(object.word_count == sizeof(expected) / sizeof(expected[0]));
+        for (index = 0u; index < object.word_count; ++index)
+            assert(object.words[index] == expected[index]);
+    }
+    {
+        const ReaperRv32Instruction invalid_shift = {
+            REAPER_RV32_SLLI, 1u, 2u, 0u, 32, 0u
+        };
+        assert(reaper_rv32_assemble(&invalid_shift, 1u, NULL, 0u, &object) ==
+               REAPER_BACKEND_RELOCATION_RANGE);
+    }
+    {
+        const ReaperRv32Instruction invalid_fence = {
+            REAPER_RV32_FENCE, 1u, 0u, 0u, 0, 0u
+        };
+        assert(reaper_rv32_assemble(&invalid_fence, 1u, NULL, 0u, &object) ==
+               REAPER_BACKEND_INVALID_ARGUMENT);
+    }
     puts("RV32I assembler backend tests passed");
     return 0;
 }
