@@ -405,12 +405,30 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
  add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
 
+ set(REAPER_NATIVE_X64_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-x86-64-fixtures")
+ file(MAKE_DIRECTORY "${REAPER_NATIVE_X64_FIXTURE_DIR}")
  add_executable(reaper-native-x86-64-backend-tests
   tests/test_native_x86_64_backend.c
  )
  target_link_libraries(reaper-native-x86-64-backend-tests PRIVATE reaper_native_x86_64_backend)
+ target_compile_definitions(reaper-native-x86-64-backend-tests PRIVATE
+  REAPER_NATIVE_X64_FIXTURE_DIR="${REAPER_NATIVE_X64_FIXTURE_DIR}"
+ )
  reaper_enable_native_test_assertions(reaper-native-x86-64-backend-tests)
  add_test(NAME native-x86-64-typed-ir-elf64 COMMAND reaper-native-x86-64-backend-tests)
+
+ find_package(Python3 COMPONENTS Interpreter QUIET)
+ if(UNIX AND NOT APPLE AND Python3_Interpreter_FOUND)
+  add_test(NAME native-x86-64-generated-code-execution
+   COMMAND ${Python3_EXECUTABLE}
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_x86_64_backend.py"
+    "${CMAKE_C_COMPILER}"
+    "${REAPER_NATIVE_X64_FIXTURE_DIR}"
+  )
+  set_tests_properties(native-x86-64-generated-code-execution PROPERTIES
+   DEPENDS native-x86-64-typed-ir-elf64
+  )
+ endif()
 
  add_executable(reaper-typed-ir-backend-tests
   tests/test_typed_ir_backend.c
