@@ -433,6 +433,14 @@
       "simulate",
       "execute"
     ],
+    "external_process_execution_requires": [
+      "explicit_toolchain_selection",
+      "installed_runtime_resolved",
+      "executable_identity_verified",
+      "qualified_isolated_supervisor",
+      "explicit_consent",
+      "resource_budget_valid"
+    ],
     "foreign_execution_requires": [
       "adapter_verified",
       "runtime_resolved",
@@ -440,7 +448,7 @@
       "capabilities_granted",
       "resource_budget_valid"
     ],
-    "unknown_language": "register_as_unclassified_data_and_do_not_execute",
+    "unknown_language": "register_as_unclassified_for_integration_allow_explicit_external_process_with_qualified_supervisor",
     "package_import": "metadata_and_sources_only_no_execution",
     "network": "disabled_by_default",
     "native_loading": "signed_or_explicitly_trusted_adapter_only",
