@@ -16,11 +16,12 @@ This milestone deliberately does **not** implement tensor allocation, tokenizati
 
 ### Training sample
 
-`rvoid.training-sample.v1` records opaque input/target handles, source kind, provenance, input and target SHA-256 values, consent, redaction, human-review state, label state, split, sample weight and creation time.
+`rvoid.training-sample.v1` records opaque input/target handles, source kind, provenance, input and target SHA-256 values, consent plus a consent-evidence reference, redaction plus a redaction-evidence reference, human-review state plus a review-evidence reference, label state, split, sample weight and creation time.
 
-- `user_feedback` is rejected without explicit consent and a redaction declaration.
-- Every source must carry a redaction declaration before it can enter a learning dataset.
-- `synthetic_verified` is rejected unless it has been human-reviewed and approved.
+- `user_feedback` is rejected without explicit consent and a non-empty consent-evidence reference.
+- Every source must carry a redaction declaration and a non-empty redaction-evidence reference before it can enter a learning dataset.
+- Any sample marked human-reviewed must carry a review-evidence reference; `synthetic_verified` is rejected unless it has been human-reviewed and has that reference.
+- The references are opaque host handles, not proof by themselves. The trusted host must resolve and authenticate the consent, redaction and review records before admission.
 - Labels in the train and validation partitions must be `approved` before admission.
 - The host must verify the digest against the bytes it reads. Reaper validates the declared digest shape only; a 64-character string is not cryptographic evidence.
 - The contract stores opaque handles, not raw prompts, targets, personal data, API keys or media bytes.
@@ -47,9 +48,9 @@ A candidate is only marked `candidate_ready` when:
 4. validation loss improves by at least the policy threshold;
 5. validation accuracy does not regress;
 6. the safety regression count is zero; and
-7. an authorized human explicitly approves the candidate.
+7. an authorized human explicitly approves the candidate and supplies a non-empty approval-evidence reference.
 
-The result explicitly requires an atomic backup, canary and rollback path. It does not update active weights. Before any future promotion, a trusted host must also verify that the report's baseline digest is the currently active artifact, verify candidate and tokenizer hashes/signatures, confirm model/data/license provenance, run independent safety and quality suites, back up the active artifact, canary the candidate, monitor it and retain immediate rollback.
+The result carries the approval-evidence and candidate-artifact references, and explicitly requires an atomic backup, canary and rollback path. It does not update active weights. The boolean approval field without a reference is rejected. The trusted host must authenticate the approval record and verify that the approver is authorized for this model and release. Before any future promotion, a trusted host must also verify that the report's baseline digest is the currently active artifact, verify candidate and tokenizer hashes/signatures, confirm model/data/license provenance, run independent safety and quality suites, back up the active artifact, canary the candidate, monitor it and retain immediate rollback.
 
 ## C17 Q16.16 arithmetic
 
