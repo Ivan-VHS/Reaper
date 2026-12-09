@@ -73,6 +73,9 @@ craft _route_valid(route) {
     when not _optional_text(route[3], 512) or not _optional_text(route[4], 128) {
         yield false
     }
+    when route[1] != "normal" and not _text(route[3], 512) {
+        yield false
+    }
     when route[1] == "normal" {
         yield route[2] == "allowed" and route[4] == ""
     }
@@ -121,6 +124,9 @@ craft _jurisdiction_valid(jurisdiction) {
     }
     when not _text(jurisdiction[1], 128) {
         yield false
+    }
+    when size(jurisdiction[2]) == 0 {
+        yield jurisdiction[1] == "general"
     }
     yield _unique_text(jurisdiction[2], DISCOURSE_MAX_TOPICS, 128)
 }
