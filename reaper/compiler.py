@@ -274,14 +274,15 @@ class TypeChecker:
         elif node.kind == "index":
             collection_type = self._infer(children[0])
             index_type = self._infer(children[1])
-            if index_type not in {"Any", "Integer"}:
-                self._error(node, "index-type", "sequence indexes must be whole numbers")
-            if collection_type.startswith("List["):
-                result = collection_type[5:-1]
-            elif collection_type == "Map":
+            if collection_type == "Map":
                 if index_type not in {"Any", "Text"}:
                     self._error(node, "index-type", "map indexes must be text")
                 result = "Any"
+            else:
+                if index_type not in {"Any", "Integer"}:
+                    self._error(node, "index-type", "sequence indexes must be whole numbers")
+                if collection_type.startswith("List["):
+                    result = collection_type[5:-1]
             elif collection_type == "Text":
                 result = "Text"
             elif collection_type == "Any":
