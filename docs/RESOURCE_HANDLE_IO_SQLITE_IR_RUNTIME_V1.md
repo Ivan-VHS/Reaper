@@ -297,7 +297,7 @@ Acceptance: WAV metadata and PCM16 blocks are imported into SQLite inside one tr
 The native C17 resource registry is now an executable, bounded runtime primitive:
 
 - Registry creation allocates a fixed-capacity slot table and borrow-lease table once. Registration, validation, borrow and release use those preallocated tables.
-- Public handle tokens contain a 1-based opaque slot ID, never a payload address. A process-wide 64-bit generation distinguishes reused slots and separate registries; generation exhaustion fails closed.
+- Public handle tokens contain a 1-based opaque slot ID, never a payload address. A runtime-instance-wide 64-bit generation distinguishes reused slots and registry objects linked to the same runtime instance; generation exhaustion fails closed. Handles must not be transferred between separately linked copies of the runtime.
 - Every access validates registry membership, generation, nominal resource tag and required rights. Cached handle flags are advisory only.
 - Shared borrows may coexist. An exclusive borrow conflicts with every other borrow. Every lease has a unique single-use ID, so copied or repeated lease-end calls are rejected.
 - Release is exactly-once, rejects live borrows, marks the slot closing before invoking the host destructor outside the registry lock, and only then makes the slot reusable.
