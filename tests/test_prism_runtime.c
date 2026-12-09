@@ -178,7 +178,7 @@ static void test_failed_step_restores_osnova_checkpoint(void) {
         (uint32_t)sizeof(result), REAPER_PRISM_RUNTIME_ABI_VERSION,
         REAPER_PRISM_INVALID_ARGUMENT, 0U, SIZE_MAX, 0U, 0U
     };
-    initialize_plan(&plan, &osnova, &vtoraya, ordered, 1U, checkpoint,
+    initialize_plan(&plan, &osnova, &vtoraya, ordered, 2U, checkpoint,
                     sizeof checkpoint, step_checkpoint, sizeof step_checkpoint, capabilities, 2U);
 
     assert(reaper_prism_execute_v1(&plan, &fixture, &result) ==
@@ -228,7 +228,7 @@ static void test_limits_and_required_trace_callback_are_enforced(void) {
     uint8_t step_checkpoint[sizeof(int)];
     reaper_prism_capability_v1_t capabilities[] = {
         {(uint32_t)sizeof(reaper_prism_capability_v1_t), 1U,
-         "increment", add_one, NULL, NULL}
+         "increment", add_one, add_one, NULL}
     };
     const char *ordered[] = {"increment"};
     reaper_prism_osnova_v1_t osnova;
