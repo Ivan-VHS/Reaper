@@ -259,6 +259,10 @@ def _collect(module: SemanticIR) -> tuple[_Visit, ...]:
             )
         if not isinstance(node, IRNode):
             raise LanguageFunctionAnalysisError("semantic IR child must be an IRNode")
+        if type(node) not in (IRVar, IRLiteral, IRIntrinsic, IRList, IRIndex, IRCall):
+            raise LanguageFunctionAnalysisError(
+                f"unsupported semantic IR node class: {type(node).__name__}"
+            )
         if type(node.node_id) is not int or node.node_id <= 0:
             raise LanguageFunctionAnalysisError(
                 "semantic IR node ids must be positive integers"
