@@ -197,6 +197,10 @@ def create_bundle(root: Path, output: Path) -> tuple[Path, str]:
     checksum_path = output.with_name(output.name + ".sha256")
     if output.exists() or checksum_path.exists():
         raise SovereignError("bundle or checksum already exists; refusing to overwrite")
+    if run_git(root, ["rev-parse", "--is-shallow-repository"]) == "true":
+        raise SovereignError("cannot create a full bundle from a shallow clone; fetch complete history first")
+    if run_git(root, ["status", "--porcelain", "--untracked-files=all"]):
+        raise SovereignError("cannot create a complete bundle from a dirty working tree; commit or move untracked work first")
     output.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
     os.close(fd)
