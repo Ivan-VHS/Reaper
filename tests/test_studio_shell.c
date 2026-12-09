@@ -94,6 +94,63 @@ static void test_adaptive_layout_boundaries(void) {
     assert(reaper_studio_layout_for_viewport(20000u, 1000u, &layout) == 0);
 }
 
+
+
+static void test_native_formatter_preserves_string_tokens(void) {
+    const char source[] =
+        "export craft main() {\n"
+        "when true {\n"
+        "emit \"brace } {\";\n"
+        "}\n"
+        "}";
+    const char expected[] =
+        "export craft main() {\n"
+        "    when true {\n"
+        "        emit \"brace } {\";\n"
+        "    }\n"
+        "}\n";
+    char output[256];
+    size_t required = 0u;
+    size_t written = 0u;
+    ReaperStudioFormatError error;
+    assert(reaper_studio_format_source(source, sizeof source - 1u, 4u,
+        NULL, 0u, &required, &error) == 1);
+    assert(required == sizeof expected - 1u);
+    assert(reaper_studio_format_source(source, sizeof source - 1u, 4u,
+        output, sizeof output, &written, &error) == 1);
+    assert(written == required);
+    assert(strcmp(output, expected) == 0);
+}
+
+static void test_native_formatter_rejects_bad_input_without_writing(void) {
+    const char invalid_source[] = "emit \"unterminated";
+    char output[8] = "keep";
+    size_t written = 0u;
+    ReaperStudioFormatError error;
+    assert(reaper_studio_format_source(invalid_source,
+        sizeof invalid_source - 1u, 4u, output, sizeof output,
+        &written, &error) == 0);
+    assert(strcmp(output, "keep") == 0);
+    assert(error.line > 0u);
+    assert(error.message[0] != '\0');
+}
+
+static void test_native_formatter_capacity_and_bounds(void) {
+    const char source[] = "make value := 1";
+    char too_small[2] = {'X', 'Y'};
+    size_t written = 0u;
+    ReaperStudioFormatError error;
+    assert(reaper_studio_format_source(source, sizeof source - 1u, 4u,
+        too_small, sizeof too_small, &written, &error) == 0);
+    assert(too_small[0] == 'X' && too_small[1] == 'Y');
+    assert(error.required_bytes > sizeof too_small);
+    assert(reaper_studio_format_source(source, sizeof source - 1u, 0u,
+        too_small, sizeof too_small, &written, &error) == 0);
+    assert(reaper_studio_format_source(source, sizeof source - 1u, 9u,
+        too_small, sizeof too_small, &written, &error) == 0);
+}
+
+
 int main(void) {
     test_editor_commands_are_scoped();
     test_mutating_commands_require_confirmation();
@@ -101,6 +158,9 @@ int main(void) {
     test_command_catalog_and_search();
     test_worker_revision_gate();
     test_adaptive_layout_boundaries();
+    test_native_formatter_preserves_string_tokens();
+    test_native_formatter_rejects_bad_input_without_writing();
+    test_native_formatter_capacity_and_bounds();
     puts("native-studio-shell-contract=OK");
     return 0;
 }
