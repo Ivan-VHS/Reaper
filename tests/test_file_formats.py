@@ -64,6 +64,7 @@ class FileFormatRegistryTests(unittest.TestCase):
             'emit file_kind("project.json")\n'
             'emit file_is_generated("generated/client.pb.go")\n'
             'emit file_is_secret("release/signing.pem")\n'
+            'emit file_is_test("tests/test_runtime.py")\n'
         )
         Interpreter(output=output.append).run(source)
         self.assertEqual(output, ["native-c17", "data", "True", "True", "True"])
