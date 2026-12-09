@@ -149,7 +149,7 @@ def _make_triad_palette(dominant: str, structure: str, cta: str) -> dict[str, st
         "blue": cta, "blue_hover": _hex_mix(cta, "#FFFFFF" if dark else "#000000", 0.08),
         "on_blue": _contrast_ink(cta), "red": danger,
         "red_hover": _hex_mix(danger, "#FFFFFF" if dark else "#000000", 0.08),
-        "on_red": _contrast_ink(danger), "border": _hex_mix(dominant, structure, 0.28),
+        "on_red": _contrast_ink(danger), "border": _hex_mix(dominant, structure, 0.16),
         "focus": cta, "selection": _hex_mix(dominant, cta, 0.25),
         "selection_fg": _contrast_ink(_hex_mix(dominant, cta, 0.25)),
         "disabled": _hex_mix(fg, dominant, 0.30),
@@ -164,7 +164,7 @@ def _make_triad_palette(dominant: str, structure: str, cta: str) -> dict[str, st
         "accent": cta, "accent_hover": _hex_mix(cta, "#FFFFFF" if dark else "#000000", 0.08),
         "danger": danger, "editor": surface, "editor_text": surface_fg,
         "log": surface, "log_text": surface_fg, "glass": surface,
-        "glass_elevated": elevated, "glass_border": _hex_mix(dominant, structure, 0.28),
+        "glass_elevated": elevated, "glass_border": _hex_mix(dominant, structure, 0.16),
         "gold_glint": cta, "progress_track": elevated, "progress_fill": cta,
         "dominant": dominant, "structure": structure, "cta": cta,
     }
