@@ -58,6 +58,8 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Verification and governance
 
+- [Ivan-VHS ecosystem architecture v1](IVAN_VHS_ECOSYSTEM_ARCHITECTURE_V1.md) — eight-repository ownership, module boundaries, contract exchange, compatibility, CI and documentation standards.
+
 - [Architecture Decision Records](adr/README.md) — accepted changes to ownership and public contracts.
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) — staged native compiler/runtime work.
 - [Documentation information architecture](INFORMATION_ARCHITECTURE.md) — complete subject map.
