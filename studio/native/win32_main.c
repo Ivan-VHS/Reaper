@@ -394,6 +394,54 @@ static void add_project_tree_children(HTREEITEM parent,
     FindClose(search);
 }
 
+
+static void open_project_folder(void) {
+    IFileOpenDialog *dialog = NULL;
+    IShellItem *item = NULL;
+    PWSTR selected_path = NULL;
+    FILEOPENDIALOGOPTIONS options = 0u;
+    HRESULT result;
+
+    result = CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER,
+                              &IID_IFileOpenDialog, (void **)&dialog);
+    if (FAILED(result) || dialog == NULL) {
+        MessageBoxW(g_studio.window, L"The native folder picker could not be created.",
+                    L"Open project folder", MB_ICONERROR);
+        return;
+    }
+    result = dialog->lpVtbl->GetOptions(dialog, &options);
+    if (SUCCEEDED(result)) {
+        options |= FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
+        result = dialog->lpVtbl->SetOptions(dialog, options);
+    }
+    if (SUCCEEDED(result))
+        result = dialog->lpVtbl->SetTitle(dialog, L"Open Reaper project folder");
+    if (SUCCEEDED(result)) result = dialog->lpVtbl->Show(dialog, g_studio.window);
+    if (SUCCEEDED(result)) result = dialog->lpVtbl->GetResult(dialog, &item);
+    if (SUCCEEDED(result) && item != NULL)
+        result = item->lpVtbl->GetDisplayName(item, SIGDN_FILESYSPATH, &selected_path);
+
+    if (SUCCEEDED(result) && selected_path != NULL) {
+        const size_t path_length = wcslen(selected_path);
+        if (path_length == 0u || path_length >= APP_MAX_PATH) {
+            MessageBoxW(g_studio.window, L"The selected project folder path is too long.",
+                        L"Open project folder", MB_ICONWARNING);
+        } else {
+            memcpy(g_studio.project_root, selected_path,
+                   (path_length + 1u) * sizeof *selected_path);
+            refresh_project_tree();
+            set_status(L"Project folder indexed - depth 4 / at most 2000 entries");
+        }
+    } else if (result != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+        MessageBoxW(g_studio.window, L"The selected project folder could not be resolved.",
+                    L"Open project folder", MB_ICONERROR);
+    }
+
+    if (selected_path != NULL) CoTaskMemFree(selected_path);
+    if (item != NULL) (void)item->lpVtbl->Release(item);
+    (void)dialog->lpVtbl->Release(dialog);
+}
+
 static void refresh_project_tree(void) {
     wchar_t root_path[APP_MAX_PATH];
     wchar_t root_label[MAX_PATH];
