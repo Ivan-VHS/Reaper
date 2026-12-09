@@ -9,7 +9,7 @@ The root [README](../README.md) describes the language, current implementation m
 
 ## Domain workflow profiles
 
-- [Akira World IR v1](AKIRA_WORLD_IR_V1_RU.md) — continuity-aware Story IR for the manga and film, with provenance, timeline, entities, psychic phenomena and adaptation boundaries.
+- [Akira World IR v1](AKIRA_WORLD_IR_V1_RU.md) — Reaper-domain policy, C17 JSON loader/verifier, stable-ID lookup API, CLI validator and continuity-aware Story IR for the manga and film.
 
 - [Digital Necropolis domain contract v2](DIGITAL_NECROPOLIS_DOMAIN_V2.md) — typed workflows for post-mortem digital estate, consent directives, archive provenance, derived persona manifests, scoped agent capabilities and erasure/revocation.
 
