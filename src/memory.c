@@ -41,6 +41,32 @@ static int pointer_range_valid(const void *pointer, size_t extent)
     return (uintmax_t)extent <= (uintmax_t)(UINTPTR_MAX - base);
 }
 
+static int ranges_overlap(
+    const void *left,
+    size_t left_size,
+    const void *right,
+    size_t right_size)
+{
+    uintptr_t left_begin;
+    uintptr_t right_begin;
+    uintptr_t left_end;
+    uintptr_t right_end;
+
+    if (left_size == 0u || right_size == 0u) {
+        return 0;
+    }
+    if (!pointer_range_valid(left, left_size) ||
+        !pointer_range_valid(right, right_size)) {
+        return 1;
+    }
+
+    left_begin = (uintptr_t)left;
+    right_begin = (uintptr_t)right;
+    left_end = left_begin + (uintptr_t)left_size;
+    right_end = right_begin + (uintptr_t)right_size;
+    return left_begin < right_end && right_begin < left_end;
+}
+
 static int arena_valid(const ReaperArena *arena)
 {
     if (arena == NULL || arena->state != REAPER_ARENA_STATE ||
@@ -275,7 +301,7 @@ ReaperMemoryStatus reaper_memory_view_read(
         return REAPER_MEMORY_OVERFLOW;
     }
 
-    memcpy(out, (const unsigned char *)view->data + offset, view->element_size);
+    memmove(out, (const unsigned char *)view->data + offset, view->element_size);
     return REAPER_MEMORY_OK;
 }
 
@@ -305,7 +331,7 @@ ReaperMemoryStatus reaper_memory_view_write(
         return REAPER_MEMORY_OVERFLOW;
     }
 
-    memcpy((unsigned char *)view->data + offset, value, view->element_size);
+    memmove((unsigned char *)view->data + offset, value, view->element_size);
     return REAPER_MEMORY_OK;
 }
 
@@ -319,6 +345,9 @@ ReaperMemoryStatus reaper_arena_init(
     }
     if (!pointer_range_valid(storage, capacity)) {
         return REAPER_MEMORY_OVERFLOW;
+    }
+    if (ranges_overlap(arena, sizeof(*arena), storage, capacity)) {
+        return REAPER_MEMORY_INVALID_ARGUMENT;
     }
 
     memset(arena, 0, sizeof(*arena));
@@ -359,6 +388,10 @@ ReaperMemoryStatus reaper_arena_create(
     if (!pointer_range_valid(storage, capacity)) {
         chosen.deallocate(chosen.user_data, storage);
         return REAPER_MEMORY_OVERFLOW;
+    }
+    if (ranges_overlap(arena, sizeof(*arena), storage, capacity)) {
+        chosen.deallocate(chosen.user_data, storage);
+        return REAPER_MEMORY_INVALID_ARGUMENT;
     }
 
     memset(arena, 0, sizeof(*arena));
