@@ -156,6 +156,37 @@ static void test_causal_cycle(const char *json)
     free(first);
 }
 
+static void test_unknown_fields_and_duplicate_references(const char *json)
+{
+    size_t length = 0u;
+    char *unknown_root = replace_once(
+        json,
+        "\"schema\": \"reaper.akira-world-ir/v1\"",
+        "\"unexpected_root_field\": true,\n  \"schema\": \"reaper.akira-world-ir/v1\"",
+        &length
+    );
+    expect_failure(unknown_root, length, REAPER_AKIRA_WORLD_SCHEMA_ERROR);
+    free(unknown_root);
+
+    char *unknown_record = replace_once(
+        json,
+        "\"title\": \"Начало исследований психического потенциала детей\"",
+        "\"unknown_event_property\": true,\n      \"title\": \"Начало исследований психического потенциала детей\"",
+        &length
+    );
+    expect_failure(unknown_record, length, REAPER_AKIRA_WORLD_SCHEMA_ERROR);
+    free(unknown_record);
+
+    char *duplicate_reference = replace_once(
+        json,
+        "\"ability_ids\": [\n        \"psychokinesis\",\n        \"energy_release\"",
+        "\"ability_ids\": [\n        \"psychokinesis\",\n        \"psychokinesis\"",
+        &length
+    );
+    expect_failure(duplicate_reference, length, REAPER_AKIRA_WORLD_REFERENCE_ERROR);
+    free(duplicate_reference);
+}
+
 static void test_wrong_schema_and_invalid_json(const char *json, size_t length)
 {
     size_t changed_length = 0u;
@@ -184,6 +215,7 @@ int main(void)
     test_invalid_calendar_date(json);
     test_non_predecessor_event_reference(json);
     test_causal_cycle(json);
+    test_unknown_fields_and_duplicate_references(json);
     test_wrong_schema_and_invalid_json(json, length);
 
     free(json);
