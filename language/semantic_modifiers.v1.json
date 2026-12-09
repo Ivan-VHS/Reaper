@@ -1,0 +1,484 @@
+{
+  "schema": "reaper.semantic-modifiers.v1",
+  "status": "specified-only",
+  "canonical_case": "lowercase_ascii",
+  "syntax": "prefix modifier(s) immediately before a supported declaration",
+  "normalization": {
+    "Setting Off": "setting_off",
+    "Taking Leave": "taking_leave"
+  },
+  "composition": {
+    "duplicates": "error",
+    "unknown_modifier": "error when used in modifier-prefix position",
+    "order": "source order is retained for diagnostics; semantic application uses canonical phase order",
+    "implicit_capabilities": false,
+    "implicit_effects": false,
+    "conflict_rule": "reject combinations whose required/forbidden effects, lifecycle states or target constraints cannot be satisfied together"
+  },
+  "modifiers": [
+    {
+      "name": "holy",
+      "family": "sanctity",
+      "contract": "purity",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The callable must be observationally pure: it cannot mutate external state or perform I/O, process, clock, network or host effects.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "sacred",
+      "family": "sanctity",
+      "contract": "sealed",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The declaration is sealed: it cannot be replaced or overridden outside its defining module/type contract.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "godly",
+      "family": "sanctity",
+      "contract": "deterministic",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "Equal explicit inputs and equal explicit context must produce equal results and effect traces.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "heavenly",
+      "family": "sanctity",
+      "contract": "non_blocking",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The callable and its methods may not perform blocking operations; waits must use an admitted cooperative scheduler.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "celestial",
+      "family": "sanctity",
+      "contract": "parallel_safe",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "Concurrent invocations must be race-free and may not rely on unsynchronized mutable shared state.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "sublime",
+      "family": "sanctity",
+      "contract": "optimization_candidate",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The compiler may optimize or specialize the callable only when equivalence and effect preservation are proven.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "spiritual",
+      "family": "sanctity",
+      "contract": "explicit_context",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "Required execution context must be passed explicitly; ambient context lookup is forbidden.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "supernatural",
+      "family": "sanctity",
+      "contract": "host_adapter_boundary",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "External behavior is available only through a registered host adapter and its granted capabilities.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "transcendent",
+      "family": "sanctity",
+      "contract": "target_independent",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The declaration must not depend on target-specific intrinsics, layouts or ABI assumptions.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "godlike",
+      "family": "sanctity",
+      "contract": "reentrant",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "Nested or recursive invocation must not corrupt invocation-local state or depend on a single active call.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "deific",
+      "family": "sanctity",
+      "contract": "const_evaluable",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The callable is eligible for compile-time evaluation only when all inputs and reachable operations are compile-time safe.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "hallowed",
+      "family": "sanctity",
+      "contract": "abi_stable",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "An exported signature and externally visible layout are versioned and cannot change within the declared compatibility window.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "blessed",
+      "family": "sanctity",
+      "contract": "contracts_verified",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "Declared preconditions, postconditions and invariants must be checked by the semantic verifier.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "consecrated",
+      "family": "sanctity",
+      "contract": "capability_limited",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The declaration may use only its explicit, statically granted effect/capability set.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "saintly",
+      "family": "sanctity",
+      "contract": "total",
+      "targets": [
+        "function"
+      ],
+      "meaning": "Every valid input must yield a declared result; failure must be represented in the result type rather than escaping as an unmodelled trap.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "numinous",
+      "family": "sanctity",
+      "contract": "traceable",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "Calls, lifecycle transitions and failures must emit structured, source-correlated trace events.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "beatific",
+      "family": "sanctity",
+      "contract": "idempotent",
+      "targets": [
+        "function"
+      ],
+      "meaning": "Repeating an invocation with the same explicit inputs must not compound externally observable effects.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "ethereal",
+      "family": "sanctity",
+      "contract": "allocation_free",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The callable must not allocate from a managed or host heap on its execution path.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "exalted",
+      "family": "sanctity",
+      "contract": "inline_candidate",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The compiler may inline the callable when the target, code-size budget and semantic checks allow it; this is not a promise of inlining.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "angelic",
+      "family": "sanctity",
+      "contract": "failure_atomic",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "A failed operation must not expose partially committed state; changes must commit atomically or be rolled back.",
+      "status": "specified",
+      "execution_stage": "semantic-verification-or-lowering"
+    },
+    {
+      "name": "leaving",
+      "family": "departure",
+      "contract": "once",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The callable is single-use. Its invocation capability is consumed atomically before the body begins; subsequent calls fail deterministically.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "exit",
+      "family": "departure",
+      "contract": "process_exit",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The callable requests process termination through the explicit process.exit capability; it never grants that capability by itself.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "farewell",
+      "family": "departure",
+      "contract": "graceful_close",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The declaration provides an orderly close protocol: stop admission, flush required state, run close hooks and report close status.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "divergence",
+      "family": "departure",
+      "contract": "noreturn",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The callable must not return normally. The verifier rejects any reachable normal-return path.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "withdrawal",
+      "family": "departure",
+      "contract": "cancellable",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The operation accepts an explicit cancellation context and defines a cancellation-safe terminal result.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "retreat",
+      "family": "departure",
+      "contract": "rollback_on_failure",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The operation executes inside a transaction boundary and restores the pre-operation state if the operation fails.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "disembarkation",
+      "family": "departure",
+      "contract": "detach_child_task",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The operation detaches a child task from its structured parent only after an explicit supervisor/ownership policy is supplied.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "evacuation",
+      "family": "departure",
+      "contract": "drain_before_close",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The declaration drains admitted work and owned queues/resources before its close transition completes.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "relocation",
+      "family": "departure",
+      "contract": "transfer_ownership",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The operation transfers exclusive ownership to a named destination scope; the source handle becomes unusable after transfer.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "removal",
+      "family": "departure",
+      "contract": "dispose_owned_resource",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The operation explicitly disposes an owned resource and records a terminal disposed state; repeated disposal is diagnosed or safely idempotent by contract.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "exitance",
+      "family": "departure",
+      "contract": "unwind_scope",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The operation leaves the current function/scope through the language unwinder, running registered cleanup actions exactly once.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "separation",
+      "family": "departure",
+      "contract": "detach_borrow",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The operation ends a borrow/attachment relationship and invalidates views whose lifetime depended on that relationship.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "parting",
+      "family": "departure",
+      "contract": "split_ownership",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The operation splits one owned aggregate into disjoint ownership handles with verifier-checked non-overlap.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "journey",
+      "family": "departure",
+      "contract": "async_callable",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The callable is asynchronous and returns a typed task/future handle rather than blocking the caller.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "displacement",
+      "family": "departure",
+      "contract": "move_storage_region",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The operation moves a value between declared storage regions without silently cloning or extending its lifetime.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "migration",
+      "family": "departure",
+      "contract": "schema_migration",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The operation performs a versioned data/type migration with explicit source and destination schemas and failure handling.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "emigration",
+      "family": "departure",
+      "contract": "module_unload",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The operation unloads a module only after active calls, owned resources and exported references have reached a verified quiescent state.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "outbound",
+      "family": "departure",
+      "contract": "outbound_message",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The callable sends a typed message through an explicitly supplied channel/port and reports delivery or failure.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "setting_off",
+      "family": "departure",
+      "contract": "spawn_task",
+      "targets": [
+        "function"
+      ],
+      "meaning": "The callable starts a task on an explicitly supplied scheduler/supervisor and returns its task handle.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    },
+    {
+      "name": "taking_leave",
+      "family": "departure",
+      "contract": "defer_scope_exit",
+      "targets": [
+        "function",
+        "class"
+      ],
+      "meaning": "The declaration registers a cleanup action to run on every normal or exceptional scope exit, exactly once.",
+      "status": "specified",
+      "execution_stage": "lifecycle-and-control-flow-lowering"
+    }
+  ]
+}
