@@ -84,6 +84,18 @@ class ImprovementReviewTests(unittest.TestCase):
         self.assertEqual(report["verdict"], "review_required")
         self.assertEqual(report["summary"]["warnings"], 1)
 
+    def test_malformed_enum_values_fail_closed_without_exception(self):
+        for field_path in (("reasoning", "confidence"), ("cost", "complexity"), ("compatibility", "status")):
+            proposal = self.valid()
+            proposal[field_path[0]][field_path[1]] = []
+            self.assertEqual(review_proposal(proposal)["verdict"], "blocked")
+
+    def test_unknown_contract_fields_are_rejected(self):
+        proposal = self.valid()
+        proposal["unreviewed_extension"] = True
+        codes = {item["code"] for item in review_proposal(proposal)["findings"]}
+        self.assertIn("RPR-IMP-0000", codes)
+
     def test_review_does_not_mutate_input(self):
         proposal = self.valid()
         before = copy.deepcopy(proposal)
