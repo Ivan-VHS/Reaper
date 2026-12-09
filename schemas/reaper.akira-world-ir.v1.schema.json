@@ -285,7 +285,8 @@
         "name",
         "kind",
         "scope",
-        "summary"
+        "summary",
+        "continuity_ids"
       ],
       "properties": {
         "id": {
@@ -324,7 +325,8 @@
         "scope",
         "role",
         "methods",
-        "conflict"
+        "conflict",
+        "character_ids"
       ],
       "properties": {
         "id": {
@@ -361,7 +363,9 @@
         "starting_state",
         "motivation",
         "arc",
-        "ability_ids"
+        "ability_ids",
+        "faction_ids",
+        "relationship_ids"
       ],
       "properties": {
         "id": {
