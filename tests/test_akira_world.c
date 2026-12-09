@@ -146,6 +146,9 @@ static void test_wrong_schema_and_invalid_json(const char *json, size_t length)
     free(wrong_schema);
 
     expect_failure("{\"schema\":", 10u, REAPER_AKIRA_WORLD_JSON_ERROR);
+    const char *duplicate_key_json = "{\"schema\":\"a\",\"schema\":\"b\"}";
+    expect_failure(duplicate_key_json, strlen(duplicate_key_json),
+                   REAPER_AKIRA_WORLD_JSON_ERROR);
     (void)length;
 }
 
