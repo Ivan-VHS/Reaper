@@ -78,7 +78,7 @@ The fixture verifies reference tree-walk and VM behavior only. It does not prove
 ## Remaining system-level gaps
 
 1. Reaper OS-target type/effect/ownership checking at every privileged boundary.
-2. A versioned service-call IR and DAK provider ABI distinct from DABI64 user-entry/call-frame ABI.
+2. A versioned service-call IR and Duck platform-provider ABI (legacy DAK namespace), distinct from the DABI64 user-entry/call-frame ABI.
 3. Complete typed CFG, freestanding object emission, relocation, linker and debug metadata for the Duck target.
 4. Verified boot protocol, ELF loader, process/address-space manager, syscall dispatcher and kernel IPC.
 5. Memory manager, scheduler, VFS, network, power and device-management implementations in Duck native code.
