@@ -8,7 +8,7 @@ make train_sample := learning["training_sample"](
     "curated", "source:curated-001",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "1111111111111111111111111111111111111111111111111111111111111111",
-    false, true, true, "approved", "train", 1000, 1796774400000
+    false, "", true, "redaction:curated-001", true, "review:curated-001", "approved", "train", 1000, 1796774400000
 )
 
 make validation_sample := learning["training_sample"](
@@ -16,7 +16,7 @@ make validation_sample := learning["training_sample"](
     "curated", "source:curated-002",
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "2222222222222222222222222222222222222222222222222222222222222222",
-    false, true, true, "approved", "validation", 1000, 1796774400001
+    false, "", true, "redaction:curated-002", true, "review:curated-002", "approved", "validation", 1000, 1796774400001
 )
 
 make test_sample := learning["training_sample"](
@@ -24,7 +24,7 @@ make test_sample := learning["training_sample"](
     "user_feedback", "source:feedback-001",
     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "3333333333333333333333333333333333333333333333333333333333333333",
-    true, true, true, "approved", "test", 750, 1796774400002
+    true, "consent:feedback-001", true, "redaction:feedback-001", true, "review:feedback-001", "approved", "test", 750, 1796774400002
 )
 
 make samples := [train_sample, validation_sample, test_sample]
@@ -55,7 +55,7 @@ make no_consent := learning["training_sample"](
     "user_feedback", "source:feedback-no-consent",
     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
     "4444444444444444444444444444444444444444444444444444444444444444",
-    false, true, true, "approved", "train", 1000, 1796774400004
+    false, "", true, "redaction:no-consent", true, "review:no-consent", "approved", "train", 1000, 1796774400004
 )
 assert(learning["validate_training_sample"](no_consent) != "", "feedback without explicit consent must fail")
 
@@ -64,7 +64,7 @@ make unredacted_sample := learning["training_sample"](
     "curated", "source:curated-unredacted",
     "1212121212121212121212121212121212121212121212121212121212121212",
     "1313131313131313131313131313131313131313131313131313131313131313",
-    false, false, true, "approved", "train", 1000, 1796774400005
+    false, "", false, "", true, "review:unredacted", "approved", "train", 1000, 1796774400005
 )
 assert(learning["validate_training_sample"](unredacted_sample) != "", "unredacted data must fail closed")
 
@@ -73,7 +73,7 @@ make unreviewed_synthetic := learning["training_sample"](
     "synthetic_verified", "source:synthetic-generator-v1",
     "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     "5555555555555555555555555555555555555555555555555555555555555555",
-    false, true, false, "approved", "train", 800, 1796774400006
+    false, "", true, "redaction:synthetic", false, "", "approved", "train", 800, 1796774400006
 )
 assert(learning["validate_training_sample"](unreviewed_synthetic) != "", "synthetic target without human review must fail")
 
@@ -89,7 +89,7 @@ make pending_train := learning["training_sample"](
     "curated", "source:curated-pending",
     "abababababababababababababababababababababababababababababababab",
     "5656565656565656565656565656565656565656565656565656565656565656",
-    false, true, true, "pending", "train", 1000, 1796774400008
+    false, "", true, "redaction:pending", true, "review:pending", "pending", "train", 1000, 1796774400008
 )
 make pending_dataset := learning["training_dataset"](
     "dataset-pending-v1", [pending_train, validation_sample, test_sample],
@@ -107,7 +107,7 @@ make reviewed_synthetic := learning["training_sample"](
     "synthetic_verified", "source:synthetic-generator-v1",
     "abababababababababababababababababababababababababababababababab",
     "6767676767676767676767676767676767676767676767676767676767676767",
-    false, true, true, "approved", "train", 800, 1796774400010
+    false, "", true, "redaction:synthetic-reviewed", true, "review:synthetic-reviewed", "approved", "train", 800, 1796774400010
 )
 make synthetic_dataset := learning["training_dataset"](
     "dataset-synthetic-v1", [reviewed_synthetic, validation_sample, test_sample],
@@ -121,18 +121,18 @@ make valid_evaluation := learning["learning_evaluation"](
     "8888888888888888888888888888888888888888888888888888888888888888",
     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     1, 5000, 7000, 910000, 900000, 0, true,
-    "artifact:rvoid/candidate-fixture-v1"
+    "approval:board-001", "artifact:rvoid/candidate-fixture-v1"
 )
 make candidate_result := learning["candidate_admit"](dataset, policy, valid_evaluation)
 assert(candidate_result[0] == "candidate_ready", "candidate meeting validation, safety and human-approval gates may proceed to host canary")
-assert(candidate_result[5] == "atomic_backup_canary_and_rollback_required", "candidate admission must not mutate active weights")
+assert(candidate_result[6] == "atomic_backup_canary_and_rollback_required", "candidate admission must not mutate active weights")
 
 make regressed_loss := learning["learning_evaluation"](
     "7777777777777777777777777777777777777777777777777777777777777777",
     "8888888888888888888888888888888888888888888888888888888888888888",
     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     1, 7100, 7000, 910000, 900000, 0, true,
-    "artifact:rvoid/candidate-regressed-loss"
+    "approval:board-002", "artifact:rvoid/candidate-regressed-loss"
 )
 assert(learning["candidate_admit"](dataset, policy, regressed_loss)[0] == "deny", "higher validation loss must block candidate admission")
 
@@ -141,7 +141,7 @@ make safety_regression := learning["learning_evaluation"](
     "8888888888888888888888888888888888888888888888888888888888888888",
     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     1, 5000, 7000, 910000, 900000, 1, true,
-    "artifact:rvoid/candidate-safety-regression"
+    "approval:board-003", "artifact:rvoid/candidate-safety-regression"
 )
 assert(learning["candidate_admit"](dataset, policy, safety_regression)[0] == "deny", "any safety regression must block candidate admission")
 
@@ -150,8 +150,17 @@ make unapproved_candidate := learning["learning_evaluation"](
     "8888888888888888888888888888888888888888888888888888888888888888",
     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     1, 5000, 7000, 910000, 900000, 0, false,
-    "artifact:rvoid/candidate-unapproved"
+    "", "artifact:rvoid/candidate-unapproved"
 )
 assert(learning["candidate_admit"](dataset, policy, unapproved_candidate)[0] == "deny", "candidate requires explicit human approval")
+
+make no_approval_evidence := learning["learning_evaluation"](
+    "4444444444444444444444444444444444444444444444444444444444444444",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000, 0, true,
+    "", "artifact:rvoid/candidate-without-approval-ref"
+)
+assert(learning["validate_learning_evaluation"](no_approval_evidence) != "", "approval boolean without evidence reference must fail")
 
 emit "REAPER_RVOID_LEARNING:PASS"
