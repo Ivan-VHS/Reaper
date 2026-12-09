@@ -2,6 +2,8 @@
 
 ## Executable implementation
 
+- [Polyglot Runtime Bridge v1](POLYGLOT_RUNTIME_BRIDGE_V1.md) — bounded C17 adapter registry, versioned cross-language dispatch, explicit capabilities and host authorization.
+
 - [Executable LCO and Digital Estate policy v1](EXECUTABLE_LCO_DN_POLICY_V1.md) — native Reaper workflow contracts plus fail-closed Python policy evaluation.
 
 
