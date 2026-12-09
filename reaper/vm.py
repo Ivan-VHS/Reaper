@@ -143,7 +143,11 @@ class VirtualMachine:
                 stack.append(environment.get(instruction.argument))
             elif name == "DEFINE":
                 value = stack.pop()
-                variable, mutable = instruction.argument
+                variable, mutable = instruction.argument[:2]
+                declared_type = instruction.argument[2] if len(instruction.argument) > 2 else None
+                value = self.interpreter._coerce_declared_value(
+                    variable, declared_type, value, token
+                )
                 environment.define(variable, self.interpreter.memory.track(value), mutable)
             elif name == "DEFINE_REGISTER":
                 value = stack.pop()
