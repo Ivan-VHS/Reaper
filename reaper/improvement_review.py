@@ -57,7 +57,7 @@ def _path(value: Any) -> bool:
 
 
 def _shape(value: Any, required: set[str]) -> bool:
-    return isinstance(value, dict) and required.issubset(value)
+    return isinstance(value, dict) and set(value) == required
 
 
 def review_proposal(proposal: Mapping[str, Any]) -> dict[str, Any]:
@@ -71,6 +71,9 @@ def review_proposal(proposal: Mapping[str, Any]) -> dict[str, Any]:
 
     # WHITE: observable problem, expected behavior, exact evidence and bounded scope.
     w = "white.semantic-precision"
+    allowed_fields = {"schema", "proposal_id", "title", "problem", "expected_behavior", "evidence", "scope", "reasoning", "cost", "compatibility", "verification", "provenance", "rollback"}
+    if set(proposal) != allowed_fields:
+        add(w, "RPR-IMP-0000", "block", "proposal fields must match the versioned contract exactly")
     if proposal.get("schema") != PROPOSAL_SCHEMA: add(w, "RPR-IMP-0001", "block", "unsupported proposal schema")
     if not isinstance(proposal.get("proposal_id"), str) or not _ID.fullmatch(proposal.get("proposal_id", "")): add(w, "RPR-IMP-0002", "block", "proposal_id must be a stable lowercase ID")
     if not _text(proposal.get("title")) or len(proposal.get("title", "")) > 160: add(w, "RPR-IMP-0003", "block", "title must contain 1–160 characters")
@@ -113,7 +116,7 @@ def review_proposal(proposal: Mapping[str, Any]) -> dict[str, Any]:
         if not _text(reasoning.get("hypothesis")): add(r, "RPR-IMP-0102", "block", "reasoning.hypothesis is required")
         if not _strings(reasoning.get("alternatives"), 1, 16): add(r, "RPR-IMP-0103", "block", "at least one alternative is required")
         if not _strings(reasoning.get("counter_evidence"), 1, 16): add(r, "RPR-IMP-0104", "block", "counter-evidence or a disconfirming condition is required")
-        if reasoning.get("confidence") not in {"low", "medium", "high"}: add(r, "RPR-IMP-0105", "block", "confidence must be low, medium or high")
+        if not isinstance(reasoning.get("confidence"), str) or reasoning.get("confidence") not in {"low", "medium", "high"}: add(r, "RPR-IMP-0105", "block", "confidence must be low, medium or high")
         elif reasoning["confidence"] == "high" and (not isinstance(evidence, list) or len(evidence) < 2): add(r, "RPR-IMP-0106", "block", "high confidence requires at least two evidence records")
 
     # BLACK: complexity and performance claims pay a measurable cost.
@@ -122,7 +125,7 @@ def review_proposal(proposal: Mapping[str, Any]) -> dict[str, Any]:
     if not _shape(cost, {"complexity", "rationale", "performance_claim", "benchmark"}):
         add(b, "RPR-IMP-0201", "block", "cost must declare complexity, rationale and benchmark policy")
     else:
-        if cost.get("complexity") not in {"lower", "same", "higher", "unknown"}: add(b, "RPR-IMP-0202", "block", "complexity must be lower, same, higher or unknown")
+        if not isinstance(cost.get("complexity"), str) or cost.get("complexity") not in {"lower", "same", "higher", "unknown"}: add(b, "RPR-IMP-0202", "block", "complexity must be lower, same, higher or unknown")
         if not _text(cost.get("rationale")): add(b, "RPR-IMP-0203", "block", "cost rationale is required")
         if not isinstance(cost.get("performance_claim"), bool): add(b, "RPR-IMP-0204", "block", "performance_claim must be boolean")
         benchmark = cost.get("benchmark")
@@ -159,7 +162,7 @@ def review_proposal(proposal: Mapping[str, Any]) -> dict[str, Any]:
     compatibility = proposal.get("compatibility")
     if not _shape(compatibility, {"status", "interfaces", "notes"}): add(p, "RPR-IMP-0310", "block", "compatibility must declare status, interfaces and notes")
     else:
-        if compatibility.get("status") not in {"unchanged", "versioned"}: add(p, "RPR-IMP-0311", "block", "compatibility status must be unchanged or versioned")
+        if not isinstance(compatibility.get("status"), str) or compatibility.get("status") not in {"unchanged", "versioned"}: add(p, "RPR-IMP-0311", "block", "compatibility status must be unchanged or versioned")
         if not _strings(compatibility.get("interfaces"), 0, 64): add(p, "RPR-IMP-0312", "block", "compatibility.interfaces must be a unique list")
         if compatibility.get("status") == "versioned" and not compatibility.get("interfaces"): add(p, "RPR-IMP-0313", "block", "versioned changes must name interfaces")
         if not _text(compatibility.get("notes")): add(p, "RPR-IMP-0314", "block", "compatibility notes are required")
@@ -216,7 +219,8 @@ def verify_proposal_against_root(proposal: Mapping[str, Any], root: str | Path) 
     if expected != actual: findings.append(f"base commit mismatch: proposal={expected!r}, checkout={actual}")
     records = provenance.get("source_digests", []) if isinstance(provenance, dict) else []
     checked = total = 0
-    if not isinstance(records, list): records = []
+    if not isinstance(records, list) or len(records) > MAX_FILES:
+        return {"status": "blocked", "base_commit": actual, "files_checked": 0, "findings": ["source digest record count exceeds the verification budget"]}
     for record in records:
         if not isinstance(record, dict) or not _path(record.get("path")) or not isinstance(record.get("sha256"), str) or not _SHA256.fullmatch(record.get("sha256", "")):
             findings.append("invalid source digest record"); continue
