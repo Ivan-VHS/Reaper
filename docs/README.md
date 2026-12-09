@@ -2,6 +2,9 @@
 
 ## Executable implementation
 
+- [Four-Lens Improvement Guard v1](NEURO_IMPROVEMENT_GUARD_V1.md) — evidence-backed proposal review, uncertainty/counter-evidence, cost budgets, source provenance and human-review-only promotion.
+
+
 - [Executable LCO and Digital Estate policy v1](EXECUTABLE_LCO_DN_POLICY_V1.md) — native Reaper workflow contracts plus fail-closed Python policy evaluation.
 
 
