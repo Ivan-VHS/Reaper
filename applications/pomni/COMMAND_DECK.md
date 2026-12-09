@@ -14,7 +14,7 @@
 
 ## Capability Index
 
-- remaining_effort(estimate, spent) — calculates non-negative remaining effort.
+- remaining_effort(estimate, spent) — returns zero for a non-positive estimate or when spent reaches/exceeds the estimate; otherwise returns estimate minus spent.
 - progress_percent(completed, total) — clamps progress to 0–100 and handles non-positive totals.
 - task_state(is_complete, is_archived) — resolves archived/complete/open state.
 - priority_weight(priority) — maps known priority labels to a deterministic weight.
