@@ -50,19 +50,39 @@
 
 Общие элементы помечены shared; отдельные события и локации получают manga или film. При дальнейшем расширении нельзя автоматически переносить детали одной версии в другую.
 
-## 5. Требования к будущему импортеру и IR lowering
+## 5. Реализованный runtime и проверки
 
-Импортер должен проверять:
+Добавлен bounded native runtime для загрузки и проверки JSON:
 
-1. уникальность всех ID и наличие каждой ссылки на персонажа, место, фракцию, феномен и событие;
-2. допустимость scope и отсутствие смешивания независимых continuity;
-3. отсутствие циклов в причинном графе событий;
-4. монотонность order и сохранение точности временных якорей;
-5. происхождение каждого спорного утверждения и разделение факта/интерпретации;
-6. детерминированное сериализованное представление.
+- include/reaper/akira_world.h — публичный C17 API.
+- src/akira_world.c — загрузчик, индексы стабильных ID, доменная проверка и lookup API.
+- tools/akira_world_check.c — CLI-команда reaper-akira-check.
+- tests/test_akira_world.c — положительные, отрицательные и malformed-input тесты.
+- domains/akira/contract.rpr — Reaper-native функции проверки идентичности схемы, ссылок и порядка событий.
+- domains/akira/conformance.rpr — conformance-сценарии, выполняемые tree-walk и VM.
 
-Для последующего lowering потребуются типизированные агрегаты, текстовые константы, SourceMap/Span и проверка ссылочной целостности. До появления producer/verifier/backend для этого формата он остаётся статическим доменным IR и не считается исполняемым кодом Reaper.
+Native reader использует существующий HARW strict JSON parser. Он проверяет:
 
-## 6. Следующий технический этап
+1. типы ключевых полей и обязательные коллекции;
+2. уникальность ID внутри каждой коллекции;
+3. ссылки continuity, characters, factions, phenomena, places, relationships и events;
+4. допустимые enum-значения и календарную корректность exact_date;
+5. возрастающий порядок timeline и то, что причина предшествует следствию;
+6. ацикличность графа причинности;
+7. endpoints типизированных relationship-ребер.
 
-Отдельным этапом могут быть добавлены parser/importer JSON → Story IR, семантический verifier ссылок и циклов, затем проекция Story IR → Canonical Typed IR. Каждый этап должен иметь positive/negative/boundary fixtures и отдельную проверку совместимости. Текущая версия не объявляет эти механизмы реализованными.
+Загрузка создаёт принадлежащий объекту HARW document. Строки, возвращённые character/event lookup, являются borrowed views и действительны до reaper_akira_world_free().
+
+Запуск после сборки:
+
+~~~sh
+reaper-akira-check domains/akira/world.v1.json
+~~~
+
+Проверка Reaper policy входит в scripts/verify-all.sh и запускается через reference tree-walk и VM.
+
+## 6. Граница compiler IR
+
+Story IR остаётся доменной моделью, а не заменой reaper.ir.v1 или Canonical Typed IR v1. Loader возвращает проверенный объект предметной области, но не генерирует compiler IR, opcodes или машинный код. Поддержка JSON-импорта не означает поддержку новых JSON-литералов в языке, общего JSON module loader, native AOT lowering или world simulation.
+
+Следующий самостоятельный этап — адаптер Story IR → Canonical Typed IR. Он должен сохранять continuity scope, provenance, stable IDs, точность временных значений и ссылочную целостность, а строки и агрегаты переносить только через отдельно проверенные representation contracts.
