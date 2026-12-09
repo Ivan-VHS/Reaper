@@ -135,6 +135,12 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
                  +------ diagnostics ------+
 ~~~
 
+## AETHER-2X power policy
+
+The native C17 AETHER module adds a versioned telemetry ABI shared with Pytyliki, validation, deterministic power-profile policy and a capability-gated adapter for hints to the current application only. It does not implement privileged register writes or a hypervisor.
+
+See [AETHER-2X power policy ABI](docs/AETHER_2X_POWER_CONTROL.md).
+
 ## Documentation and contribution
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)

@@ -183,6 +183,16 @@ else()
     endforeach()
 endif()
 
+# AETHER-2X policy ABI is deliberately separate from privileged platform drivers.
+add_library(reaper_aether_power STATIC src/aether_power.c)
+target_include_directories(reaper_aether_power PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_aether_power PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_aether_power PRIVATE /W4)
+else()
+    target_compile_options(reaper_aether_power PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
@@ -192,6 +202,7 @@ add_library(reaper_core STATIC
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_aether_power)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -486,6 +497,11 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-processor-control-tests tests/test_processor_control.c)
  target_link_libraries(reaper-processor-control-tests PRIVATE reaper_core)
  add_test(NAME native-processor-control COMMAND reaper-processor-control-tests)
+
+ add_executable(reaper-aether-power-tests tests/test_aether_power.c)
+ target_link_libraries(reaper-aether-power-tests PRIVATE reaper_aether_power)
+ reaper_enable_native_test_assertions(reaper-aether-power-tests)
+ add_test(NAME native-aether-power-policy COMMAND reaper-aether-power-tests)
 if(MSVC)
     target_compile_options(reaper-processor-control-tests PRIVATE /UNDEBUG)
 else()
