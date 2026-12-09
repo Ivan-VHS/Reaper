@@ -120,6 +120,15 @@ make test
 
 Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
 
+## NOO TAH JavaScript runtime
+
+NOO TAH runs JavaScript through the installed Node.js runtime and can use npm/npx when their CLI modules are available. Process actions accept an optional bounded `--timeout SECONDS` (0.1–86400) through the `run`, `check`, `eval`, `repl`, `npm`, `npx`, `install` and `inspect` commands. The default remains unlimited for compatibility with long-running servers and interactive sessions; choose an explicit timeout for bounded scripts and package tasks.
+
+~~~sh
+python -m reaper.noo_tah run --timeout 30 scripts/check.mjs
+python -m reaper.noo_tah npm --timeout 300 ci
+~~~
+
 ## Compiler data flow
 
 ~~~text
