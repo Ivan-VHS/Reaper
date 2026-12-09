@@ -149,3 +149,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
+
+## Shared visual system
+
+This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.

@@ -1,0 +1,38 @@
+/* IVHS Triad 22 — shared cross-platform CSS tokens. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ivhs-page: #050505;
+  --ivhs-surface: #141414;
+  --ivhs-surface-raised: #1F1F1F;
+  --ivhs-surface-active: #2E2E2E;
+  --ivhs-text: #FFFFFF;
+  --ivhs-text-secondary: #F5EED6;
+  --ivhs-text-muted: #D4D4D4;
+  --ivhs-border: #4A4A4A;
+  --ivhs-accent: #FFE600;
+  --ivhs-accent-hover: #E09F00;
+  --ivhs-signal: #F7FF00;
+  --ivhs-warning: #FFC400;
+  --ivhs-warning-text: #0A0A0A;
+  --ivhs-selection: #2E2E2E;
+  --ivhs-focus: #F7FF00;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --ivhs-page: #FCFBF7;
+  --ivhs-surface: #FFFFFF;
+  --ivhs-surface-raised: #F2F2F0;
+  --ivhs-surface-active: #FFF9B0;
+  --ivhs-text: #0A0A0A;
+  --ivhs-text-secondary: #2E2E2E;
+  --ivhs-text-muted: #4A4A4A;
+  --ivhs-border: #D4D4D4;
+  --ivhs-accent: #FFE600;
+  --ivhs-accent-hover: #E09F00;
+  --ivhs-signal: #F7FF00;
+  --ivhs-warning: #FFC400;
+  --ivhs-warning-text: #0A0A0A;
+  --ivhs-selection: #FFF9B0;
+  --ivhs-focus: #0A0A0A;
+}
