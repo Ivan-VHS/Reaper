@@ -43,6 +43,26 @@ static int valid_identifier(const char *value) {
     return length != 0U;
 }
 
+static int buffers_overlap(
+    const uint8_t *left,
+    size_t left_length,
+    const uint8_t *right,
+    size_t right_length
+) {
+    const uintptr_t left_start = (uintptr_t)left;
+    const uintptr_t right_start = (uintptr_t)right;
+    uintptr_t left_end;
+    uintptr_t right_end;
+
+    if (left_length > (size_t)(UINTPTR_MAX - left_start) ||
+        right_length > (size_t)(UINTPTR_MAX - right_start)) {
+        return 1;
+    }
+    left_end = left_start + (uintptr_t)left_length;
+    right_end = right_start + (uintptr_t)right_length;
+    return left_start < right_end && right_start < left_end;
+}
+
 static const reaper_prism_capability_v1_t *find_capability(
     const reaper_prism_vtoraya_v1_t *vtoraya,
     const char *id
@@ -175,6 +195,13 @@ reaper_prism_status_t reaper_prism_execute_v1(
         if (capability != NULL && capability->fallback != NULL &&
             (osnova->step_buffer == NULL || osnova->step_capacity == 0U ||
              osnova->step_capacity > REAPER_PRISM_MAX_CHECKPOINT_BYTES)) {
+            return finish(result, REAPER_PRISM_INVALID_ARGUMENT);
+        }
+        if (capability != NULL && capability->fallback != NULL &&
+            buffers_overlap(osnova->checkpoint_buffer,
+                            osnova->checkpoint_capacity,
+                            osnova->step_buffer,
+                            osnova->step_capacity)) {
             return finish(result, REAPER_PRISM_INVALID_ARGUMENT);
         }
     }
