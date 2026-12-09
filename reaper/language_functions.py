@@ -274,6 +274,12 @@ def _collect(module: SemanticIR) -> tuple[_Visit, ...]:
             raise LanguageFunctionAnalysisError(
                 "node origin primary span must match its source span"
             )
+        if not isinstance(node.origin.related, tuple) or any(
+            not isinstance(span, SourceSpan) for span in node.origin.related
+        ):
+            raise LanguageFunctionAnalysisError(
+                "node origin related spans must be an immutable tuple of SourceSpan values"
+            )
 
         children = _children(node)
         visits.append(_Visit(node, depth, len(children)))
@@ -296,6 +302,7 @@ def _fingerprint(visits: tuple[_Visit, ...]) -> str:
             "depth": visit.depth,
             "kind": type(node).__name__,
             "children": visit.child_count,
+            "inferred_type": node.inferred_type,
         }
         if isinstance(node, IRVar):
             row["name"] = node.name
@@ -672,7 +679,12 @@ def compare_language_functions(
         raise TypeError("expected two LanguageFunctionReport values")
     if left.schema != LANGUAGE_FUNCTIONS_SCHEMA or right.schema != LANGUAGE_FUNCTIONS_SCHEMA:
         raise LanguageFunctionAnalysisError("unsupported language-function report schema")
-    if left.version != LANGUAGE_FUNCTIONS_VERSION or right.version != LANGUAGE_FUNCTIONS_VERSION:
+    if (
+        type(left.version) is not int
+        or type(right.version) is not int
+        or left.version != LANGUAGE_FUNCTIONS_VERSION
+        or right.version != LANGUAGE_FUNCTIONS_VERSION
+    ):
         raise LanguageFunctionAnalysisError("unsupported language-function report version")
 
     categories: list[LanguageCategoryDifference] = []
