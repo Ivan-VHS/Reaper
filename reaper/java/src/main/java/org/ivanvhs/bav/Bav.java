@@ -63,6 +63,7 @@ import javax.tools.ToolProvider;
 public final class Bav {
     private static final String VERSION = "1.1.0";
     private static final int MAX_FILES = 5_000;
+    private static final int MAX_DIRECTORIES = 5_000;
     private static final int MAX_FINDINGS = 10_000;
     private static final long MAX_FILE_BYTES = 2L * 1024L * 1024L;
     private static final long MAX_TOTAL_BYTES = 50L * 1024L * 1024L;
@@ -174,10 +175,14 @@ public final class Bav {
         List<Finding> findings = new ArrayList<>();
         Map<String, String> normalizedPaths = new HashMap<>();
         long[] totalBytes = {0L};
+        int[] directoryCount = {0};
 
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
-            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                if (!dir.equals(root) && ++directoryCount[0] > MAX_DIRECTORIES) {
+                    throw new IOException("workspace exceeds the BAV Java directory-count limit");
+                }
                 if (!dir.equals(root) && EXCLUDED_DIRECTORIES.contains(dir.getFileName().toString())) {
                     return FileVisitResult.SKIP_SUBTREE;
                 }
