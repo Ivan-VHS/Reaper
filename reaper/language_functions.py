@@ -20,6 +20,9 @@ from .semantic_ir import (
     IRLiteral,
     IRNode,
     IRTypeCheckResult,
+    IRVar,
+    NodeOrigin,
+    SEMANTIC_IR_VERSION,
     SemanticIR,
     analyze_expression_source,
     verify_semantic_ir,
@@ -232,7 +235,7 @@ def _children(node: IRNode) -> tuple[IRNode, ...]:
 def _collect(module: SemanticIR) -> tuple[_Visit, ...]:
     if not isinstance(module, SemanticIR):
         raise TypeError("expected a SemanticIR module")
-    if module.version != LANGUAGE_FUNCTIONS_VERSION:
+    if type(module.version) is not int or module.version != SEMANTIC_IR_VERSION:
         raise LanguageFunctionAnalysisError(
             f"unsupported SemanticIR version: {module.version}"
         )
@@ -265,6 +268,8 @@ def _collect(module: SemanticIR) -> tuple[_Visit, ...]:
             )
         if not isinstance(node.span, SourceSpan):
             raise LanguageFunctionAnalysisError("every semantic node needs a SourceSpan")
+        if not isinstance(node.origin, NodeOrigin):
+            raise LanguageFunctionAnalysisError("every semantic node needs a NodeOrigin")
         if node.origin.primary != node.span:
             raise LanguageFunctionAnalysisError(
                 "node origin primary span must match its source span"
