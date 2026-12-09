@@ -1,4 +1,4 @@
-# Duck OS project quality policy v1.
+# DAK project quality policy v1.
 # Reaper reference-policy layer only. It does not claim kernel enforcement.
 # The C17/C11 cores validate implementation-specific numerical boundaries;
 # this module defines the shared human-facing and product-facing policy.
