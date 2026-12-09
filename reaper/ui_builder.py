@@ -240,6 +240,13 @@ def _node_to_value(node: Node, depth: int = 0) -> Any:
     children = node.children or []
     if node.kind == "literal":
         return node.value
+    if node.kind == "unary":
+        if node.value not in {"-", "MINUS"} or len(children) != 1:
+            raise UIBuilderError("only negative numeric unary values are supported in UI literals")
+        operand = _node_to_value(children[0], depth + 1)
+        if isinstance(operand, bool) or not isinstance(operand, (int, float)):
+            raise UIBuilderError("negative UI literal values must be numeric")
+        return -operand
     if node.kind == "list":
         return [_node_to_value(child, depth + 1) for child in children]
     if node.kind == "map":
