@@ -73,6 +73,7 @@ sealed
 | `prism(name, osnova, vtoraya, facets?)` | Create an ordered Prism; both anchors are mandatory |
 | `bind_secondary(prism, name, function)` | Return a Prism with one additional capability |
 | `saturate(target, prism)` | Apply selected capabilities in order; return a sealed or rolled-back view |
+| `project_slice(entity, selector, prism)` | Select bounded map keys or a sequence range, preserve selector lineage, then saturate the slice |
 | `refract(target, prism, facets?)` | Produce detached, ordered facet projections |
 | `synthesize(fragments, prism)` | Build a bounded result; optional `score` and `format` capabilities are read from Vtoraya |
 | `guard_step(step, state, prism, fallback?)` | Run one protected capability and optionally a Vtoraya fallback |
@@ -87,6 +88,7 @@ sealed
 Supported fields:
 
 - `invariants`: unique list from `non_destructive`, `deterministic_order`, `traceable_steps`, `preserve_type`, and `preserve_map_keys`.
+  `non_destructive` and `deterministic_order` are mandatory; trace records are always emitted by the reference runtime.
 - `max_steps`: positive integer no larger than the interpreter step limit or the Prism hard limit of 256.
 - `checkpoint`: currently `"before_apply"`.
 - `on_error`: `"rollback"` (default) or `"raise"`.
