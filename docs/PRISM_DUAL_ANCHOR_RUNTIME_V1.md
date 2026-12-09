@@ -95,6 +95,15 @@ Supported fields:
 
 Unknown configuration keys, invariant names, capability names, duplicate facets and invalid functions fail closed. Vtoraya must contain at least one callable. Meta-capabilities named `score` and `format` are not implicitly inserted into the ordinary facet list.
 
+### Slice selector contract
+
+For map values, `project_slice` accepts either a list of exact keys or
+`{ keys: ["name", "score"] }`; missing or duplicate keys are rejected.
+For lists, tuples and text, pass `{ start: 0, stop: n }` using a half-open
+range with `0 <= start <= stop <= size`. The returned `lineage` records the
+source value kind and normalized selector. It does not invent a persistent
+identity for otherwise anonymous Reaper values.
+
 ### Result and recovery contract
 
 `saturate` returns a versioned map with `kind`, `prism`, `status`, `value`, `baseline`, `completed_steps`, `failed_capability`, `error`, and `ledger`.
