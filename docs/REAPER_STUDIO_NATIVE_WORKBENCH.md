@@ -25,6 +25,12 @@ The workbench is a native Tk window linked to the active Reaper Studio editor. I
 | Standalone HTML | Writes an escaped, read-only HTML source viewer | It does not compile or run a Reaper application |
 | Build / release | Creates a bounded ZIP containing source files and a SHA-256 manifest | Source archive only; not a native executable or compiled application bundle |
 
+## Native UI Builder
+
+The separate **UI Builder** action in the Native Workbench opens a Tk-native component editor backed by the versioned `reaper-studio-ui/v1` JSON document. It provides a component catalog, stable-ID layer tree, add/remove/reorder operations, a property inspector, native interactive preview controls, RU/UK/EN labels, Desktop/Tablet/Mobile widths, light/dark preview, zoom, grid, form-state validation and a measured preview-refresh duration.
+
+The document schema remains separate from `.rpr` source. The builder does not claim that `screen`, `canvas.layout`, `input.text`, `slider.number`, `select.list`, `switch.toggle` or `quality.check` are accepted Reaper-language constructs. Form submission validates and updates a local draft; it does not call an imaginary API. UI documents are bounded to 512 KiB and 250 components, component IDs are unique, component types are allow-listed, and symlinked source documents are rejected.
+
 ## Deliberate non-porting of prototype-only behavior
 
 The supplied HTML contains an AudioProfile demonstration with hard-coded profile values, a fake `/api/profiles` endpoint, manually switchable Online/Offline/500 states, a simulated sync queue, canned UX routes, and hard-coded 60 FPS / accessibility results. These do not represent Reaper language services or an available server/runtime contract. The native workbench therefore shows local workspace state instead of claiming cloud sync, derives flow from the parsed source instead of simulating routes, and reports only measured parser/type/theme results.
