@@ -30,7 +30,7 @@ make score := martial["guardian_score"](90, 80, 70, 60, 50, 40, 30, 20)
 emit score
 ```
 
-The module exports the generic `martial_guardian_weighted_score` function and these twenty profile functions:
+The module exports the generic `martial_score` function and these twenty profile functions:
 
 | Function | Profile focus |
 |---|---|
@@ -59,7 +59,7 @@ The ASCII identifiers `shou`, `shouwangzhe` and `shouwei` represent the three Ch
 
 ## Native C17 companion API
 
-`include/reaper/martial_guardian.h` exposes the same twenty profile presets for C17 hosts. The C function returns an explicit status code and writes the score only after successful validation. Invalid pointers and profile IDs are rejected; metric values above 100 return `REAPER_MARTIAL_GUARDIAN_METRIC_OUT_OF_RANGE`.
+`include/reaper/martial_guardian.h` exposes the same twenty profile presets for C17 hosts. The C function returns an explicit status code and writes the score only after successful validation. Invalid pointers and profile IDs are rejected; metric values above 100 return `REAPER_MARTIAL_METRIC_OUT_OF_RANGE`.
 
 The C17 API is a host-side companion. It is not an implicit FFI binding to the Reaper module. The Reaper source is independently compiled through the native AOT path by the regression test; the generated executable does not embed or require the Python reference runtime.
 
