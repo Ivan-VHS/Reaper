@@ -41,6 +41,14 @@ jobs:
           PY
       - name: Run Beelzebul regression tests
         run: python3 -m unittest discover -s tests -p "test_beelzebul.py" -v
+
+      - name: Run shared Beelzebul core regression and privacy tests
+        run: python3 -m unittest discover -s security/beelzebul -p "test_scanner.py" -v
+
+      - name: Verify shared Beelzebul federation parity
+        env:
+          FEDERATION_REF: ${{ github.head_ref || github.ref_name }}
+        run: python3 security/beelzebul/federation.py --root . --ref "$FEDERATION_REF" --strict
       - name: Compile Java Guard and run its self-test
         run: |
           set -euo pipefail
