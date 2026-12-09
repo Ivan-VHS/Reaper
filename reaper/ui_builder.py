@@ -108,19 +108,22 @@ def _validate_component(node: UIComponent, seen: set[str], depth: int, count: li
             if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 96:
                 raise UIBuilderError(f"{node.id}.{key} must be an integer between 0 and 96")
         tone = node.props.get("tone", "surface")
-        if tone not in _TONES:
+        if not isinstance(tone, str) or tone not in _TONES:
             raise UIBuilderError(f"{node.id}.tone must be one of {sorted(_TONES)}")
     if node.type in {"text", "button", "input", "checkbox", "slider"}:
         label = node.props.get("text", "")
         if not isinstance(label, str) or len(label) > 256:
             raise UIBuilderError(f"{node.id}.text must be text no longer than 256 characters")
     if node.type == "text":
-        if node.props.get("size", "body") not in _TEXT_SIZES:
+        text_size = node.props.get("size", "body")
+        text_tone = node.props.get("tone", "default")
+        if not isinstance(text_size, str) or text_size not in _TEXT_SIZES:
             raise UIBuilderError(f"{node.id}.size must be one of {sorted(_TEXT_SIZES)}")
-        if node.props.get("tone", "default") not in _TONES:
+        if not isinstance(text_tone, str) or text_tone not in _TONES:
             raise UIBuilderError(f"{node.id}.tone must be one of {sorted(_TONES)}")
     if node.type == "button":
-        if node.props.get("variant", "primary") not in _BUTTON_VARIANTS:
+        variant = node.props.get("variant", "primary")
+        if not isinstance(variant, str) or variant not in _BUTTON_VARIANTS:
             raise UIBuilderError(f"{node.id}.variant must be one of {sorted(_BUTTON_VARIANTS)}")
         if type(node.props.get("disabled", False)) is not bool:
             raise UIBuilderError(f"{node.id}.disabled must be boolean")
@@ -158,6 +161,8 @@ def validate_design(design: UIDesign) -> None:
         raise UIBuilderError(f"unsupported UI design version: {design.version!r}")
     if not isinstance(design.name, str) or not design.name.strip() or len(design.name) > 80:
         raise UIBuilderError("screen name must contain 1–80 characters")
+    if not isinstance(design.root, UIComponent):
+        raise UIBuilderError("the screen root must be a UIComponent")
     if design.root.type not in CONTAINER_TYPES:
         raise UIBuilderError("the screen root must be a column, row or card")
     _validate_component(design.root, set(), 1, [0])
