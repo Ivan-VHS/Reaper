@@ -71,11 +71,13 @@ static void arena_parse_failure_rolls_back(void)
     ReaperArenaStats after;
     ReaperAst ast;
     ReaperParseError error;
+    void *reserved = NULL;
 
     assert(reaper_arena_init(&arena, storage.bytes, sizeof(storage.bytes)) ==
            REAPER_MEMORY_OK);
-    assert(reaper_arena_alloc(&arena, 8u, 8u, &(void *){0}) ==
+    assert(reaper_arena_alloc(&arena, 8u, 8u, &reserved) ==
            REAPER_MEMORY_OK);
+    assert(reserved != NULL);
     assert(reaper_arena_mark(&arena, &before) == REAPER_MEMORY_OK);
     assert(!parse_in_arena("1 + )", &arena, &ast, &error));
     assert(ast.items == NULL && ast.length == 0u);
