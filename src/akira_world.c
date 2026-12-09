@@ -284,6 +284,20 @@ static int collect_ids(
     return 1;
 }
 
+static int validate_section_fields(
+    const ReaperHarwValue *document,
+    const AkiraIdIndex *records,
+    const char *const *allowed,
+    size_t allowed_count,
+    ReaperAkiraWorldError *error)
+{
+    for (size_t i = 0u; i < records->count; ++i) {
+        if (!validate_object_fields(document, records->nodes[i],
+                                    allowed, allowed_count, error)) return 0;
+    }
+    return 1;
+}
+
 static int validate_string_array(
     const ReaperHarwValue *document,
     uint32_t object_index,
@@ -899,6 +913,41 @@ int reaper_akira_world_validate_document(
         !collect_ids(document, root, "themes", 0u, &themes, error) ||
         !collect_ids(document, root, "adaptation_notes", 0u, &adaptation_notes, error) ||
         !collect_ids(document, root, "open_questions", 0u, &open_questions, error)) return 0;
+
+    static const char *const source_fields[] = {"id", "kind", "description", "locator"};
+    static const char *const continuity_fields[] = {"id", "medium", "label", "scope_note"};
+    static const char *const place_fields[] = {"id", "name", "kind", "scope", "summary", "continuity_ids"};
+    static const char *const faction_fields[] = {"id", "name", "scope", "role", "methods", "conflict", "character_ids"};
+    static const char *const character_fields[] = {
+        "id", "name", "scope", "narrative_role", "starting_state", "motivation",
+        "arc", "ability_ids", "faction_ids", "relationship_ids"
+    };
+    static const char *const phenomenon_fields[] = {
+        "id", "name", "category", "scope", "manifestations", "cost",
+        "failure_mode", "known_bearer_ids"
+    };
+    static const char *const event_fields[] = {
+        "id", "order", "scope", "kind", "title", "time", "summary",
+        "cause_event_ids", "actor_ids", "place_id", "phenomenon_ids"
+    };
+    static const char *const relationship_fields[] = {
+        "id", "from_kind", "from_id", "relation", "to_kind", "to_id", "scope", "description"
+    };
+    static const char *const theme_fields[] = {"id", "name", "statement", "evidence_event_ids"};
+    static const char *const adaptation_fields[] = {"id", "medium", "focus", "difference"};
+    static const char *const question_fields[] = {"id", "question", "handling"};
+
+    if (!validate_section_fields(document, &sources, source_fields, 4u, error) ||
+        !validate_section_fields(document, &continuities, continuity_fields, 4u, error) ||
+        !validate_section_fields(document, &places, place_fields, 6u, error) ||
+        !validate_section_fields(document, &factions, faction_fields, 7u, error) ||
+        !validate_section_fields(document, &characters, character_fields, 10u, error) ||
+        !validate_section_fields(document, &phenomena, phenomenon_fields, 8u, error) ||
+        !validate_section_fields(document, &events, event_fields, 11u, error) ||
+        !validate_section_fields(document, &relationships, relationship_fields, 8u, error) ||
+        !validate_section_fields(document, &themes, theme_fields, 4u, error) ||
+        !validate_section_fields(document, &adaptation_notes, adaptation_fields, 4u, error) ||
+        !validate_section_fields(document, &open_questions, question_fields, 3u, error)) return 0;
 
     if (!validate_sources(document, &sources, error) ||
         !validate_continuities(document, root, &continuities, error) ||
