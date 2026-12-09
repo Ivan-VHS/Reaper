@@ -315,6 +315,7 @@ class NativeStudioWorkbench:
         toolbar.pack(fill="x", pady=(0, 7))
         for label, command in (
             ("Синхр. AST", self.refresh),
+            ("UI Builder", self.open_ui_builder),
             ("Проверить", self.check_source),
             ("Формат", self.format_source),
             ("Сохранить", self.save_source),
@@ -478,6 +479,24 @@ class NativeStudioWorkbench:
 
         self.status_var = tk.StringVar(value="Готово")
         ttk.Label(root, textvariable=self.status_var, anchor="w").pack(fill="x", pady=(6, 0))
+
+    def open_ui_builder(self) -> None:
+        """Open or focus the separate native component-tree builder."""
+        existing = getattr(self, "_ui_builder", None)
+        if existing is not None:
+            try:
+                if existing.window.winfo_exists():
+                    existing.window.deiconify()
+                    existing.window.lift()
+                    return
+            except self.tk.TclError:
+                self._ui_builder = None
+        try:
+            from .studio_ui_builder import NativeUIBuilder
+
+            self._ui_builder = NativeUIBuilder(self.window)
+        except (ImportError, self.tk.TclError, OSError, ValueError) as error:
+            self.messagebox.showerror("Reaper Studio UI Builder", str(error), parent=self.window)
 
     def _source(self) -> tuple[str, str]:
         return self.app._source(), self.app._source_name()
