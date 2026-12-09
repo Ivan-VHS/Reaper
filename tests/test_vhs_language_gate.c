@@ -64,11 +64,11 @@ int main(void)
         "{\"schema\":\"vhs.task-language-plan.v1\",\"task_id\":\"polyglot-test\","
         "\"repository\":\"Ivan-VHS/Reaper\",\"task_kind\":\"code\","
         "\"primary_workstream\":\"language-engineering\",\"primary_language\":\"reaper\","
-        "\"selected_languages\":[\"c\",\"reaper\",\"yni\",\"ocaml\",\"erlang\",\"webassembly\"],"
+        "\"selected_languages\":[\"c\",\"reaper\",\"yni\",\"ocaml\",\"erlang\",\"webassembly\",\"cpp20\"],"
         "\"rationale\":\"Reaper owns source policy; C anchors the validator and declared DSLs are checked.\"}";
     assert(run_case(polyglot, languages,
                     "tools/gate.c\nlanguage/federation.yni\nsrc/reader.ml\nsrc/reader.mli\n"
-                    "src/beam.erl\nsrc/beam.hrl\nsrc/instructions.wat\nsrc/instructions.wast\n",
+                    "src/beam.erl\nsrc/beam.hrl\nsrc/instructions.wat\nsrc/instructions.wast\nsrc/common.hxx\n",
                     "Ivan-VHS/Reaper") == 0);
     assert(run_case(good, languages, "tools/gate.c\nlanguage/federation.yni\n",
                     "Ivan-VHS/Reaper") != 0);
@@ -77,6 +77,14 @@ int main(void)
     assert(run_case(good, languages, "docs/demo.c\npolicy/compiler.rpr\n",
                     "Ivan-VHS/Reaper") != 0);
     assert(run_case(good, languages, "generated/demo.c\npolicy/compiler.rpr\n",
+                    "Ivan-VHS/Reaper") != 0);
+    assert(run_case(good, languages, "fixtures/demo.c\npolicy/compiler.rpr\n",
+                    "Ivan-VHS/Reaper") != 0);
+    assert(run_case(good, languages, "vendor/demo.c\npolicy/compiler.rpr\n",
+                    "Ivan-VHS/Reaper") != 0);
+    assert(run_case(good, languages, "third_party/demo.c\npolicy/compiler.rpr\n",
+                    "Ivan-VHS/Reaper") != 0);
+    assert(run_case(good, languages, ".github/demo.c\npolicy/compiler.rpr\n",
                     "Ivan-VHS/Reaper") != 0);
     assert(run_case(polyglot, languages, "tools/gate.c\nsrc/reader.ml\n",
                     "Ivan-VHS/Reaper") != 0);
