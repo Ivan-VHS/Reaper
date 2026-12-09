@@ -459,7 +459,7 @@ def analyze_language_functions(module: SemanticIR) -> LanguageFunctionReport:
     muhanica = _profile(
         "muhanica",
         "Муханика",
-        "Зигзагообразность обхода структуры: смены глубины и типов узлов.",
+        "Зигзагообразность обхода AST/IR: смены глубины и типов узлов.",
         {
             "depth_turns": depth_turns,
             "node_kind_switches": kind_switches,
