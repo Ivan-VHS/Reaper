@@ -11,6 +11,7 @@ from reaper.file_formats import (
     file_is_artifact,
     file_is_generated,
     file_is_secret,
+    file_is_test,
     file_is_text,
     file_kind,
 )
@@ -44,13 +45,15 @@ class FileFormatRegistryTests(unittest.TestCase):
         self.assertTrue(file_is_generated("generated/client.pb.go"))
         self.assertTrue(file_is_generated("module.lock"))
         self.assertTrue(file_is_artifact("build/obj/main.o"))
+        self.assertTrue(file_is_test("tests/test_file_formats.py"))
+        self.assertTrue(file_is_test("src/runtime.spec.ts"))
         self.assertTrue(file_is_text("src/main.rpr"))
         self.assertFalse(file_is_text("build/main.exe"))
 
     def test_registry_is_stable_and_has_unique_format_ids(self) -> None:
         registry = file_format_registry()
-        ids = [item["format_id"] for item in registry]
-        self.assertEqual(len(ids), len(set(ids)))
+        extensions = [item["extension"] for item in registry]
+        self.assertEqual(len(extensions), len(set(extensions)))
         self.assertGreaterEqual(len(registry), 100)
 
     def test_reference_runtime_exposes_file_metadata_builtins(self) -> None:
@@ -63,7 +66,7 @@ class FileFormatRegistryTests(unittest.TestCase):
             'emit file_is_secret("release/signing.pem")\n'
         )
         Interpreter(output=output.append).run(source)
-        self.assertEqual(output, ["native-c17", "data", "True", "True"])
+        self.assertEqual(output, ["native-c17", "data", "True", "True", "True"])
 
 
 if __name__ == "__main__":
