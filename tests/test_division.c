@@ -72,7 +72,7 @@ int main(void) {
 
     assert(reaper_partition_plan_init(SIZE_MAX, 4U, &plan) == 0);
     assert(reaper_partition_plan_range(&plan, 3U, &offset, &count) == 0);
-    assert(offset <= SIZE_MAX && count <= SIZE_MAX - offset);
+    assert(count <= SIZE_MAX - offset);
 
     assert(reaper_recommend_partition_count(10000U, 16U, 256U, &recommended) == 0);
     assert(recommended == 16U);
