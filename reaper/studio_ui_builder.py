@@ -119,6 +119,10 @@ def validate_ui_document(document: Any) -> dict[str, Any]:
         if isinstance(height, bool) or not isinstance(height, (int, float)) or not 1 <= height <= 512:
             raise ValueError(f"{identifier}: min_height must be between 1 and 512")
         widget["min_height"] = int(height)
+        width = widget.get("min_width", 44)
+        if isinstance(width, bool) or not isinstance(width, (int, float)) or not 1 <= width <= 512:
+            raise ValueError(f"{identifier}: min_width must be between 1 and 512")
+        widget["min_width"] = int(width)
         if kind == "slider.number":
             low, high = widget.get("min", 0), widget.get("max", 100)
             if isinstance(low, bool) or isinstance(high, bool) or not isinstance(low, (int, float)) or not isinstance(high, (int, float)) or low >= high:
@@ -144,6 +148,7 @@ def add_ui_component(document: dict[str, Any], component_type: str) -> dict[str,
         "label": {"ru": component_type, "uk": component_type, "en": component_type},
         "bind": "",
         "min_height": 48,
+        "min_width": 44,
         "variant": "default",
     }
     occupied = {item["id"] for item in normalized["widgets"]}
@@ -329,7 +334,8 @@ class NativeUIBuilder:
             ("bind", "Data binding"), ("placeholder_ru", "Placeholder · RU"),
             ("placeholder_uk", "Placeholder · UK"), ("placeholder_en", "Placeholder · EN"),
             ("minimum", "Slider minimum"), ("maximum", "Slider maximum"),
-            ("min_height", "Minimum height (px)"), ("variant", "Variant"),
+            ("min_height", "Minimum height (px)"), ("min_width", "Minimum width (px)"),
+            ("variant", "Variant"),
         )
         self.property_frame = property_frame
         for key, label in fields:
@@ -457,6 +463,7 @@ class NativeUIBuilder:
                 widget["min"] = float(self._property_vars["minimum"].get())
                 widget["max"] = float(self._property_vars["maximum"].get())
             widget["min_height"] = int(self._property_vars["min_height"].get())
+            widget["min_width"] = int(self._property_vars["min_width"].get())
             widget["variant"] = self._property_vars["variant"].get().strip()[:40]
             self.document = validate_ui_document(self.document)
         except (ValueError, TypeError) as error:
@@ -641,8 +648,8 @@ class NativeUIBuilder:
         font = ("Segoe UI", 10)
         for item in self.document["widgets"]:
             identifier = item["id"]
-            if item.get("min_height", 44) < 44:
-                messages.append(f"WARNING {identifier}: minimum hit area < 44 px")
+            if item.get("min_height", 44) < 44 or item.get("min_width", 44) < 44:
+                messages.append(f"WARNING {identifier}: minimum touch target is below 44 × 44 px")
             label = self._locale_text(item.get("label", {}))
             measured = tk.font.Font(self.window, font=font).measure(label)
             if measured > available:
