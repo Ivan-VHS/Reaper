@@ -34,7 +34,7 @@ A view records a pointer, element count, element size, stride, accessible byte e
 4. the numeric pointer range does not wrap the address space;
 5. only declared flags are present.
 
-Slicing uses checked element counts and byte offsets. Reads and writes use `memcpy`, so backing storage does not need natural alignment. Writes to read-only views are rejected.
+Slicing uses checked element counts and byte offsets. Reads and writes use `memmove`, so backing storage does not need natural alignment and overlapping source/destination ranges are handled safely. Writes to read-only views are rejected.
 
 A view cannot prove that an arbitrary pointer refers to mapped, live memory. The caller must provide a valid backing object for the full claimed extent and keep it alive for the entire view lifetime.
 
@@ -58,7 +58,7 @@ All fallible operations return a stable `ReaperMemoryStatus`. Output pointers ar
 
 ## Verification scope
 
-The native C test target covers aligned allocations, capacity exhaustion, zero-size and invalid-alignment requests, zero-capacity arenas, mark ownership, stale epochs, rewind clearing, secure reset/destroy, custom allocator failure/lifecycle, typed strided views, slicing, read-only writes, malformed flags, invalid types, and integer/address-overflow boundaries.
+The native C test targets cover aligned allocations, capacity exhaustion, zero-size and invalid-alignment requests, zero-capacity arenas, mark ownership, stale epochs, rewind clearing, secure reset/destroy, custom allocator failure/lifecycle, typed strided views, slicing, read-only writes, malformed flags, invalid types, integer/address-overflow boundaries, heap-versus-arena parser parity, parse-failure rollback, and arena-capacity rollback.
 
 ## Adoption boundary
 
