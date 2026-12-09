@@ -14,6 +14,7 @@ const char *reaper_processor_backend_status_name(ReaperProcessorBackendStatus st
     case REAPER_BACKEND_STEP_LIMIT: return "step-limit";
     case REAPER_BACKEND_OUTPUT_TOO_SMALL: return "output-too-small";
     case REAPER_BACKEND_INVALID_NET: return "invalid-net";
+    case REAPER_BACKEND_SYNTAX_ERROR: return "syntax-error";
     }
     return "unknown";
 }
