@@ -112,8 +112,8 @@ def remote_parts(remote: str) -> tuple[str, str, str]:
 def validate_mirror_target(origin: str, target: str, expected_repository: str) -> str:
     origin_host, origin_slug, _ = remote_parts(origin)
     target_host, target_slug, target_scheme = remote_parts(target)
-    if target_scheme in {"http", "git"}:
-        raise SovereignError("mirror target must use HTTPS or SSH, not plaintext transport")
+    if target_scheme not in {"https", "ssh", "scp"}:
+        raise SovereignError("mirror target must use HTTPS or SSH, not plaintext/local transport")
     if target_slug.casefold() != expected_repository.casefold():
         raise SovereignError("mirror target owner/repository does not match this repository")
     if target_host == origin_host:
@@ -164,7 +164,9 @@ def audit(root: Path) -> dict:
     if top != root.resolve():
         raise SovereignError("tool location does not match the Git working-tree root")
     origin = run_git(root, ["remote", "get-url", manifest["primary_remote"]])
-    origin_host, origin_slug, _ = remote_parts(origin)
+    origin_host, origin_slug, origin_scheme = remote_parts(origin)
+    if origin_scheme not in {"https", "ssh", "scp"}:
+        raise SovereignError("Git origin must use HTTPS or SSH transport")
     if origin_slug.casefold() != manifest["repository"].casefold():
         raise SovereignError("Git origin identity does not match the sovereign manifest")
     if origin_host != manifest["primary_host"].lower():
