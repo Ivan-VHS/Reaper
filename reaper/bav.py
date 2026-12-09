@@ -136,7 +136,7 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
     }
     return {
         "schema": "bav.security.report.v1",
-        "scanner": {"name": "BAV — Beelzebul Antivirus for Reaper", "version": "1.0.0"},
+        "scanner": {"name": "BAV — Beelzebul Antivirus for Reaper", "version": "1.1.0"},
         "repository": str(root),
         "verdict": verdict,
         "risk_score": risk_score,
@@ -153,13 +153,13 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
                 "verdict": java_guard.get("verdict", "unknown"),
                 "risk_score": java_guard.get("risk_score", 0),
                 "findings_count": java_guard.get("findings_count", len(java_guard.get("findings", []))),
-                "rules_total": java_guard.get("policy", {}).get("rules_total", 8),
+                "rules_total": java_guard.get("policy", {}).get("rules_total", 9),
             },
         },
         "policy": {
             "canonical": "security/beelzebul.v1.json",
             "beelzebul_rules": beelzebul.get("policy", {}).get("rules_total", 66),
-            "java_guard_rules": java_guard.get("policy", {}).get("rules_total", 8),
+            "java_guard_rules": java_guard.get("policy", {}).get("rules_total", 9),
             "secret_values_in_reports": False,
         },
         "scan": scan,
