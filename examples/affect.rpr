@@ -1,0 +1,91 @@
+# AFFECT v1 executable acceptance example.
+# Run: python -m reaper examples/affect.rpr
+
+import "../frameworks/affect/core.rpr" as affect
+
+make base_result := affect["state"]("baseline", 0.20, 0.30, 0.10, 0.35, 0.70)
+assert(base_result[0] == "ok", "AFF state construction failed")
+make base := base_result[1]
+assert(base[0] == affect["STATE_SCHEMA"], "AFF state schema mismatch")
+
+make modifier_result := affect["modifier"]("soften-and-focus", -0.25, 0.20, 0.30, 0.40, -0.20)
+assert(modifier_result[0] == "ok", "AFF modifier construction failed")
+make modifier := modifier_result[1]
+
+make adjusted_result := affect["apply_modifier"](base, modifier, 0.50)
+assert(adjusted_result[0] == "ok", "AFF modifier application failed")
+make adjusted := adjusted_result[1]
+assert(adjusted[2] == 0.075, "AFF valence modifier mismatch")
+assert(adjusted[3] == 0.40, "AFF arousal modifier mismatch")
+assert(adjusted[4] == 0.25, "AFF dominance modifier mismatch")
+assert(adjusted[5] == 0.55, "AFF intensity modifier mismatch")
+assert(adjusted[6] == 0.60, "AFF sensitivity modifier mismatch")
+
+make regulated_result := affect["regulate"](base, 0.10, 0.90, 0.50)
+assert(regulated_result[0] == "ok", "AFF regulation failed")
+assert(regulated_result[1][3] == 0.20, "AFF arousal regulation mismatch")
+assert(regulated_result[1][5] == 0.625, "AFF intensity regulation mismatch")
+
+make tuned_result := affect["tune_sensitivity"](base, 0.20, 0.50)
+assert(tuned_result[0] == "ok", "AFF sensitivity tuning failed")
+assert(tuned_result[1][6] == 0.45, "AFF sensitivity tuning mismatch")
+
+make target_result := affect["state"]("uplifted-target", 0.80, 0.85, 0.60, 0.80, 0.90)
+assert(target_result[0] == "ok", "AFF target state construction failed")
+make target := target_result[1]
+
+make transition_result := affect["transition"](base, target, 0.50)
+assert(transition_result[0] == "ok", "AFF transition failed")
+make middle := transition_result[1]
+assert(middle[2] == 0.50, "AFF transition valence mismatch")
+assert(middle[3] == 0.575, "AFF transition arousal mismatch")
+
+make blend_result := affect["blend_states"](base, target, 0.50)
+assert(blend_result[0] == "ok", "AFF state blending failed")
+assert(blend_result[1] == middle, "AFF blend and transition must agree")
+
+make stimulus := [-0.80, 0.60, 0.90]
+make response_result := affect["respond"](base, stimulus)
+assert(response_result[0] == "ok", "AFF stimulus response failed")
+assert(response_result[1][2] < base[2], "AFF negative stimulus did not lower valence")
+assert(response_result[1][3] > base[3], "AFF positive arousal stimulus did not raise arousal")
+
+make tone_result := affect["classify_tone"](target)
+assert(tone_result[0] == "ok", "AFF tone classification failed")
+assert(tone_result[1] == "uplifted", "AFF tone classification mismatch")
+
+make expression_result := affect["expression_profile"](target)
+assert(expression_result[0] == "ok", "AFF expression profile failed")
+assert(expression_result[1][0] == affect["EXPRESSION_SCHEMA"], "AFF expression schema mismatch")
+assert(expression_result[1][1] == "uplifted", "AFF expression tone mismatch")
+assert(expression_result[1][2] == "brisk", "AFF expression pace mismatch")
+assert(expression_result[1][3] == "strong", "AFF expression emphasis mismatch")
+assert(expression_result[1][4] == "direct", "AFF expression stance mismatch")
+assert(expression_result[1][5] == "warm", "AFF expression warmth mismatch")
+assert(expression_result[1][6] == "attentive", "AFF expression attention mismatch")
+
+make delta_result := affect["compare_states"](base, target)
+assert(delta_result[0] == "ok", "AFF state comparison failed")
+assert(delta_result[1][0] == affect["DELTA_SCHEMA"], "AFF delta schema mismatch")
+assert(delta_result[1][6] > 0.0 and delta_result[1][6] <= 1.0, "AFF normalized distance out of range")
+
+make clamped_modifier := affect["modifier"]("upper-bound", 2.0, 1.0, 2.0, 1.0, 1.0)
+assert(clamped_modifier[0] == "ok", "AFF boundary modifier should be valid")
+make clamped_result := affect["apply_modifier"](target, clamped_modifier[1], 1.0)
+assert(clamped_result[0] == "ok", "AFF boundary modifier application failed")
+assert(clamped_result[1][2] == 1.0 and clamped_result[1][3] == 1.0, "AFF upper clamping failed")
+assert(clamped_result[1][4] == 1.0 and clamped_result[1][5] == 1.0, "AFF upper clamping failed")
+assert(clamped_result[1][6] == 1.0, "AFF sensitivity clamping failed")
+
+make bad_state := affect["state"]("invalid", 1.20, 0.30, 0.10, 0.35, 0.70)
+assert(bad_state[0] == "err" and bad_state[1][1] == "AFF-E005", "AFF invalid valence must fail")
+make bad_modifier := affect["modifier"]("invalid", 0.0, 1.20, 0.0, 0.0, 0.0)
+assert(bad_modifier[0] == "err" and bad_modifier[1][1] == "AFF-E025", "AFF invalid modifier must fail")
+make bad_strength := affect["apply_modifier"](base, modifier, 1.50)
+assert(bad_strength[0] == "err" and bad_strength[1][1] == "AFF-E030", "AFF invalid strength must fail")
+make bad_stimulus := affect["respond"](base, [0.0, 0.0, 1.50])
+assert(bad_stimulus[0] == "err" and bad_stimulus[1][1] == "AFF-E074", "AFF invalid stimulus must fail")
+make bad_transition := affect["transition"](base, target, 1.50)
+assert(bad_transition[0] == "err" and bad_transition[1][1] == "AFF-E060", "AFF invalid transition must fail")
+
+emit "AFFECT_OK"
