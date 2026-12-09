@@ -26,7 +26,7 @@ assert(martial["guardian_score"](0, 0, 0, 0, 0, 0, 0, 0) == 0, "zero metrics mus
 assert(martial["guardian_score"](100, 100, 100, 100, 100, 100, 100, 100) == 100, "maximum metrics must produce one hundred")
 assert(martial["guardian_score"](101, 80, 70, 60, 50, 40, 30, 20) == -1, "out-of-range metrics must be rejected")
 assert(martial["guardian_score"](90.5, 80, 70, 60, 50, 40, 30, 20) == -1, "fractional metrics must be rejected")
-assert(martial["martial_guardian_weighted_score"](90, 80, 70, 60, 50, 40, 30, 20, 16.5, 14, 12, 16, 10, 8, 4, 19.5) == -1, "fractional weights must be rejected")
-assert(martial["martial_guardian_weighted_score"](90, 80, 70, 60, 50, 40, 30, 20, 16, 14, 12, 16, 10, 8, 4, 21) == -1, "weights that do not total one hundred must be rejected")
+assert(martial["martial_score"](90, 80, 70, 60, 50, 40, 30, 20, 16.5, 14, 12, 16, 10, 8, 4, 19.5) == -1, "fractional weights must be rejected")
+assert(martial["martial_score"](90, 80, 70, 60, 50, 40, 30, 20, 16, 14, 12, 16, 10, 8, 4, 21) == -1, "weights that do not total one hundred must be rejected")
 
-emit "REAPER_MARTIAL_GUARDIAN_V1:PASS"
+emit "REAPER_MARTIAL_V1:PASS"
