@@ -19,6 +19,8 @@ identity agree with the committed manifest. It reports whether the checkout is
 shallow and whether the working tree is clean. It does not print remote URLs or
 credentials.
 
+Bundle creation refuses shallow clones and dirty working trees; fetch complete history and commit or move untracked work before creating a full offline snapshot.
+
 ## Create an offline backup
 
 A Git bundle contains the repository's reachable refs and objects and can be
