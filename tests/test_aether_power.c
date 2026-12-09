@@ -83,6 +83,15 @@ static void test_policy_decisions(void) {
     assert(reaper_aether_policy_evaluate(&telemetry, &context, &decision) ==
            REAPER_AETHER_OK);
     assert(decision.profile == REAPER_AETHER_PROFILE_QUIET);
+    assert(decision.tier == REAPER_AETHER_TIER_BACKGROUND_ACTIVE);
+
+    context.flags = REAPER_AETHER_CONTEXT_AUDIO_ACTIVE;
+    assert(reaper_aether_policy_evaluate(&telemetry, &context, &decision) ==
+           REAPER_AETHER_OK);
+    assert(decision.profile == REAPER_AETHER_PROFILE_QUIET);
+    assert(decision.tier == REAPER_AETHER_TIER_INTERACTIVE);
+    assert(decision.wake_window_ms == 16U);
+    assert((decision.flags & REAPER_AETHER_DECISION_BATCH_BACKGROUND) == 0U);
 }
 
 static void test_adapter_is_current_process_only(void) {
