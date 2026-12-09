@@ -452,6 +452,7 @@ static void open_source_file(void) {
     update_window_title();
     refresh_project_tree();
     update_inspector();
+    schedule_syntax_highlight();
     set_status(L"Opened source - Reaper .rpr / UTF-8");
 }
 
@@ -748,6 +749,188 @@ static void start_engine(int check_only) {
     CloseHandle(thread);
 }
 
+
+#define ID_SYNTAX_HIGHLIGHT_TIMER 3001u
+#define STUDIO_HIGHLIGHT_MAX_BYTES (256u * 1024u)
+
+static void apply_syntax_format(LONG start, LONG end, COLORREF color,
+                                DWORD effects) {
+    CHARFORMAT2W format;
+    if (start < 0 || end <= start) return;
+    ZeroMemory(&format, sizeof format);
+    format.cbSize = sizeof format;
+    format.dwMask = CFM_COLOR | CFM_BOLD | CFM_ITALIC;
+    format.dwEffects = effects;
+    format.crTextColor = color;
+    SendMessageW(g_studio.editor, EM_SETSEL, (WPARAM)start, (LPARAM)end);
+    SendMessageW(g_studio.editor, EM_SETCHARFORMAT, SCF_SELECTION,
+                 (LPARAM)&format);
+}
+
+static int build_utf8_utf16_offsets(const char *source, size_t source_bytes,
+                                    size_t *offsets) {
+    size_t byte_index = 0u;
+    size_t wide_index = 0u;
+    if (source == NULL || offsets == NULL) return 0;
+    while (byte_index < source_bytes) {
+        const unsigned char lead = (unsigned char)source[byte_index];
+        size_t width;
+        size_t units;
+        if (lead < 0x80u) {
+            width = 1u;
+            units = 1u;
+        } else if (lead >= 0xC2u && lead <= 0xDFu) {
+            width = 2u;
+            units = 1u;
+        } else if (lead >= 0xE0u && lead <= 0xEFu) {
+            width = 3u;
+            units = 1u;
+        } else if (lead >= 0xF0u && lead <= 0xF4u) {
+            width = 4u;
+            units = 2u;
+        } else {
+            return 0;
+        }
+        if (width > source_bytes - byte_index) return 0;
+        for (size_t byte = 0u; byte < width; ++byte)
+            offsets[byte_index + byte] = wide_index;
+        byte_index += width;
+        if (wide_index > SIZE_MAX - units) return 0;
+        wide_index += units;
+        offsets[byte_index] = wide_index;
+    }
+    offsets[source_bytes] = wide_index;
+    return 1;
+}
+
+static void highlight_comment_gaps(const char *source,
+                                   const ReaperTokenArray *tokens,
+                                   const size_t *offsets,
+                                   size_t source_bytes) {
+    size_t cursor = 0u;
+    for (size_t index = 0u; index <= tokens->length; ++index) {
+        const size_t gap_end = index < tokens->length
+            ? tokens->items[index].byte_start : source_bytes;
+        if (gap_end > source_bytes || gap_end < cursor) return;
+        for (size_t byte = cursor; byte < gap_end; ++byte) {
+            if (source[byte] == '#') {
+                size_t end = byte;
+                while (end < source_bytes && source[end] != '\n') ++end;
+                if (offsets[byte] <= (size_t)LONG_MAX &&
+                    offsets[end] <= (size_t)LONG_MAX) {
+                    apply_syntax_format((LONG)offsets[byte], (LONG)offsets[end],
+                                        RGB(133, 133, 133), CFE_ITALIC);
+                }
+                byte = end;
+            }
+        }
+        if (index < tokens->length) {
+            const ReaperToken *token = &tokens->items[index];
+            if (token->byte_end < cursor || token->byte_end > source_bytes) return;
+            cursor = token->byte_end;
+        }
+    }
+}
+
+static void highlight_source_tokens(void) {
+    int text_length;
+    wchar_t *wide_source = NULL;
+    char *source = NULL;
+    size_t source_bytes = 0u;
+    size_t *offsets = NULL;
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+    CHARRANGE selection;
+    CHARFORMAT2W normal;
+    const LONG maximum_selection = LONG_MAX;
+
+    if (g_studio.editor == NULL) return;
+    text_length = GetWindowTextLengthW(g_studio.editor);
+    if (text_length < 0 || (unsigned int)text_length > STUDIO_HIGHLIGHT_MAX_BYTES) {
+        return;
+    }
+    wide_source = (wchar_t *)malloc(((size_t)text_length + 1u) * sizeof *wide_source);
+    if (wide_source == NULL) return;
+    GetWindowTextW(g_studio.editor, wide_source, text_length + 1);
+    if (!wide_to_utf8(wide_source, (size_t)text_length, &source, &source_bytes) ||
+        source_bytes > STUDIO_HIGHLIGHT_MAX_BYTES ||
+        source_bytes > (SIZE_MAX / sizeof *offsets) - 1u) {
+        free(source);
+        free(wide_source);
+        return;
+    }
+    offsets = (size_t *)malloc((source_bytes + 1u) * sizeof *offsets);
+    if (offsets == NULL || !build_utf8_utf16_offsets(source, source_bytes, offsets)) {
+        free(offsets);
+        free(source);
+        free(wide_source);
+        return;
+    }
+    if (!reaper_lex(source, &tokens, &error)) {
+        free(offsets);
+        free(source);
+        free(wide_source);
+        reaper_tokens_free(&tokens);
+        return;
+    }
+
+    SendMessageW(g_studio.editor, EM_EXGETSEL, 0, (LPARAM)&selection);
+    ZeroMemory(&normal, sizeof normal);
+    normal.cbSize = sizeof normal;
+    normal.dwMask = CFM_COLOR | CFM_BOLD | CFM_ITALIC;
+    normal.dwEffects = 0u;
+    normal.crTextColor = COLOR_TEXT;
+    SendMessageW(g_studio.editor, EM_SETSEL, 0, -1);
+    SendMessageW(g_studio.editor, EM_SETCHARFORMAT, SCF_SELECTION,
+                 (LPARAM)&normal);
+
+    for (size_t index = 0u; index < tokens.length; ++index) {
+        const ReaperToken *token = &tokens.items[index];
+        COLORREF color = COLOR_TEXT;
+        DWORD effects = 0u;
+        if (token->byte_start > source_bytes || token->byte_end > source_bytes ||
+            token->byte_end < token->byte_start) continue;
+        switch (token->kind) {
+            case REAPER_TOK_KEYWORD:
+                color = COLOR_ACCENT;
+                effects = CFE_BOLD;
+                break;
+            case REAPER_TOK_STRING:
+                color = RGB(250, 229, 143);
+                break;
+            case REAPER_TOK_NUMBER:
+                color = RGB(255, 196, 92);
+                break;
+            case REAPER_TOK_CATALOG_OPERATOR:
+                color = RGB(255, 215, 0);
+                effects = CFE_BOLD;
+                break;
+            case REAPER_TOK_OPERATOR:
+                color = RGB(212, 212, 212);
+                break;
+            default:
+                continue;
+        }
+        if (offsets[token->byte_start] <= (size_t)maximum_selection &&
+            offsets[token->byte_end] <= (size_t)maximum_selection) {
+            apply_syntax_format((LONG)offsets[token->byte_start],
+                                (LONG)offsets[token->byte_end],
+                                color, effects);
+        }
+    }
+    highlight_comment_gaps(source, &tokens, offsets, source_bytes);
+    SendMessageW(g_studio.editor, EM_EXSETSEL, 0, (LPARAM)&selection);
+    free(offsets);
+    free(source);
+    free(wide_source);
+    reaper_tokens_free(&tokens);
+}
+
+static void schedule_syntax_highlight(void) {
+    if (g_studio.window != NULL)
+        (void)SetTimer(g_studio.window, ID_SYNTAX_HIGHLIGHT_TIMER, 180u, NULL);
+}
+
 static void mark_editor_changed(void) {
     if (g_studio.loading) return;
     if (SendMessageW(g_studio.editor, EM_GETMODIFY, 0, 0) != 0) {
@@ -755,6 +938,7 @@ static void mark_editor_changed(void) {
         ++g_studio.revision;
         update_window_title();
         update_inspector();
+        schedule_syntax_highlight();
         set_status(L"Modified - not saved");
     }
 }
@@ -945,6 +1129,7 @@ static void handle_command(HWND window, int command_id) {
                 update_window_title();
                 refresh_project_tree();
                 update_inspector();
+                schedule_syntax_highlight();
                 set_status(L"New source buffer - Reaper .rpr");
             }
             break;
@@ -1003,6 +1188,13 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message,
         case WM_SIZE:
             layout_children(window);
             return 0;
+        case WM_TIMER:
+            if (wparam == ID_SYNTAX_HIGHLIGHT_TIMER) {
+                KillTimer(window, ID_SYNTAX_HIGHLIGHT_TIMER);
+                highlight_source_tokens();
+                return 0;
+            }
+            break;
         case WM_COMMAND:
             if (HIWORD(wparam) == EN_CHANGE && LOWORD(wparam) == ID_EDITOR) {
                 mark_editor_changed();
