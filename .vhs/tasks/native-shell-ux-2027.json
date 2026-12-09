@@ -6,7 +6,8 @@
   "primary_workstream": "domain-integration-engineering",
   "primary_language": "python",
   "selected_languages": [
-    "python"
+    "python",
+    "c"
   ],
-  "rationale": "Existing Reaper Studio Tk editor shell and its regression tests only; no runtime or language semantics changed."
+  "rationale": "The existing Tk Studio shell remains the primary changed surface; its shared C17 UI-extent library gains a meaningful 44-unit minimum-target resolver with regression vectors as the required native implementation anchor."
 }
