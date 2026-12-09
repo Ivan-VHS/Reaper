@@ -41,6 +41,11 @@ int main(void) {
     assert(reaper_partition_plan_init(2U, 5U, &plan) == 0);
     assert(reaper_partition_plan_range(&plan, 4U, &offset, &count) == 0);
     assert(offset == 2U && count == 0U);
+    assert(reaper_partition_plan_init(SIZE_MAX, 3U, &plan) == 0);
+    assert(reaper_partition_plan_range(&plan, 2U, &offset, &count) == 0);
+    assert(offset <= SIZE_MAX - count);
+    assert(offset + count == SIZE_MAX);
+
     assert(reaper_partition_plan_init(1U, 0U, &plan) != 0);
     assert(reaper_partition_plan_range(&plan, 5U, &offset, &count) != 0);
 
