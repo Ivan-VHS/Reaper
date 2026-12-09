@@ -54,6 +54,11 @@ Supplementary Java checks:
 | `BAV-J-006` | Weak digest and unauthenticated/weak cipher selection | High review |
 | `BAV-J-007` | SQL statement construction with string concatenation | High review |
 | `BAV-J-008` | Path integrity, unsafe archive-entry resolution and source-format anomalies | High review |
+| `BAV-J-009` | Oversized text inputs or files that change during inspection; explicitly marks incomplete coverage | Medium review |
+
+The Java Guard now uses a bounded compound-eye scan loop. The directory walk builds a capped panoramic path inventory, then independent file inspectors run through a fixed worker pool with a bounded queue and caller-runs backpressure. CI, security-policy and dependency-control files enter the fast lane first; all findings are still sorted by path, line and rule before reporting. Reads reject symbolic-link substitution at the final path component, compare file identity/size/mtime around inspection and mark unstable or oversized text as incomplete instead of quietly treating it as clean.
+
+The broader BAV pipeline retains the temporal/diff sensor in Beelzebul's `--base-ref` change-correlation checks. The Reaper adapter then performs deterministic evidence superposition: duplicate observations are collapsed without losing their component origin, blocked verdicts take precedence, and component risk scores are not added together. The resulting loop is intentionally read-only; no project code is executed and no file is modified.
 
 These are conservative static heuristics, not proofs of exploitability. A finding requires human review where the rule says `review`; it is not silently promoted to a critical verdict.
 
