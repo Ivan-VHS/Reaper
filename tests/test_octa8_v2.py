@@ -95,6 +95,8 @@ class Octa8V2Tests(unittest.TestCase):
             {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "boolean", "value": 1}},
             {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "datetime", "value": "2026-12-09T10:00:00"}},
             {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "uuid", "value": "not-a-uuid"}},
+            {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "date", "value": "20261209"}},
+            {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "datetime", "value": "2026-12-09T10:00:00+00:00"}},
         ]
         for item in invalid:
             self.assertFalse(octa8_v2_validate(item))
