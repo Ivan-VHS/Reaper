@@ -714,6 +714,7 @@
       "required": [
         "id",
         "name",
+        "entry_block",
         "parameters",
         "result_type",
         "calling_convention",
@@ -780,6 +781,10 @@
           "items": {
             "$ref": "#/$defs/block"
           }
+        },
+        "entry_block": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
