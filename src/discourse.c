@@ -217,14 +217,14 @@ ReaperDiscourseStatus reaper_discourse_validate(
     if (!required_text_valid(envelope->message_id, envelope->message_id_bytes, 64u)) {
         return fail(
             error, REAPER_DISCOURSE_INVALID_IDENTITY, "message_id",
-            "message id must be non-empty and at most 64 UTF-8 bytes"
+            "message id must be non-empty and at most 64 Unicode characters"
         );
     }
     if (!required_text_valid(envelope->core, envelope->core_bytes, 4096u) ||
         !required_text_valid(envelope->body, envelope->body_bytes, 4096u)) {
         return fail(
             error, REAPER_DISCOURSE_INVALID_TEXT, "body",
-            "core and current body must be non-empty and at most 4096 UTF-8 bytes"
+            "core and current body must be non-empty and at most 4096 Unicode characters"
         );
     }
 
