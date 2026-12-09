@@ -321,8 +321,20 @@ class NativeUIBuilder:
         ttk.Button(layer_buttons, text="Удалить", command=self.delete_selected).pack(side="right")
 
         ttk.Label(center, text="NATIVE PREVIEW CANVAS").pack(anchor="w", pady=(0, 5))
-        self.preview_canvas = tk.Canvas(center, highlightthickness=1, highlightbackground="#778899")
-        self.preview_canvas.pack(fill="both", expand=True)
+        preview_area = ttk.Frame(center)
+        preview_area.pack(fill="both", expand=True)
+        self.preview_canvas = tk.Canvas(preview_area, highlightthickness=1, highlightbackground="#778899")
+        horizontal_scroll = ttk.Scrollbar(preview_area, orient="horizontal", command=self.preview_canvas.xview)
+        vertical_scroll = ttk.Scrollbar(preview_area, orient="vertical", command=self.preview_canvas.yview)
+        self.preview_canvas.configure(
+            xscrollcommand=horizontal_scroll.set,
+            yscrollcommand=vertical_scroll.set,
+        )
+        self.preview_canvas.grid(row=0, column=0, sticky="nsew")
+        vertical_scroll.grid(row=0, column=1, sticky="ns")
+        horizontal_scroll.grid(row=1, column=0, sticky="ew")
+        preview_area.grid_rowconfigure(0, weight=1)
+        preview_area.grid_columnconfigure(0, weight=1)
         self.preview_canvas.bind("<Configure>", lambda _event: self._draw_grid())
         self.preview_canvas.bind("<Control-MouseWheel>", self._zoom_wheel)
 
