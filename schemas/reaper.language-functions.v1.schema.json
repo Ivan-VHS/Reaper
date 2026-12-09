@@ -193,7 +193,7 @@
           }
         },
         "exact_symbol_comparison": {
-          "const": false
+          "const": true
         },
         "symbol_limit": {
           "type": "integer",
