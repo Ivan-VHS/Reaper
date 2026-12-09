@@ -464,6 +464,9 @@ static int parse_instruction(ReaperRv32SourceContext *context, char *mnemonic,
         instruction.rd = first_reg;
         instruction.rs1 = second_reg;
         instruction.rs2 = third_reg;
+    } else if (same_text(mnemonic, "fence.i")) {
+        if (count != 0u) goto invalid_operands;
+        instruction.opcode = REAPER_RV32_FENCE_I;
     } else if (same_text(mnemonic, "fence")) {
         if (count == 0u) {
             immediate = 0;
