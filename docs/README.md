@@ -15,6 +15,7 @@ The root [README](../README.md) describes the language, current implementation m
 
 - [Life Continuity Observatory domain contract v1](LIFE_CONTINUITY_DOMAIN_V1.md) — read-only typed workflow profile for synchronized climate, thermal, water, sensor and biological research observations; no new language syntax or device-control effects are implied.
 - [RVoid — Hymn to the Silicon Void](../domains/rvoid/README.md) — Reaper-native AI assistant architecture, deterministic model routing and the staged Transformer implementation roadmap.
+- [RVoid Learning Governance v1](../domains/rvoid/docs/LEARNING_GOVERNANCE_V1.md) — dataset consent/redaction and split admission, candidate evaluation gates and checked Q16.16 numeric boundary; no trainer is claimed.
 
 ## Language authority
 
