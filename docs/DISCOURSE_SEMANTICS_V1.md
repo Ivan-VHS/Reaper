@@ -79,7 +79,7 @@ Modes:
 - suspensive: a failed condition yields deferred.
 - deflect: a failed condition yields deflected and requires an explicit alternate route.
 
-When permitted is true, the state is allowed. The condition must be Bool; the reason is required. An alternate route is retained only for a deflection. The route descriptor is [ROUTE_V1, mode, state, reason, alternate_route].
+When permitted is true, the state is allowed. The condition must be Bool; the reason must be non-empty. An alternate route is retained only for a deflection. The route descriptor is [ROUTE_V1, mode, state, reason, alternate_route].
 
 ### 4.3 amendment_walk
 
@@ -99,7 +99,7 @@ Stores 1..16 unique principles of at most 512 characters each. Principles remain
 
 Signature: jurisdictioner(input, domain, allowed_topics).
 
-The domain is required. The allowed topic list contains 1..64 unique strings of at most 128 characters. scope_check(input, topic) returns a tagged check result. An unconfigured default general jurisdiction permits any non-empty topic; an explicit jurisdiction admits only listed topics.
+The domain is required. An explicit jurisdiction must contain 1..64 unique allowed-topic strings of at most 128 characters. An empty topic list is reserved for the default `general` domain only. `scope_check(input, topic)` returns a tagged check result. The default general jurisdiction permits any non-empty topic; an explicit jurisdiction admits only listed topics.
 
 The operation expresses a program-level scope boundary. It does not claim statutory authority or decide a real legal question.
 
@@ -144,7 +144,7 @@ All transformations are pure: they construct a new list and do not mutate the ca
 | RPR-DISC-0301..0305 | Invalid veto mode, condition, reason or deflection target |
 | RPR-DISC-0401..0405 | Invalid patch list, stale patch or invalid replacement |
 | RPR-DISC-0501 | Invalid preamble |
-| RPR-DISC-0601..0602 | Invalid jurisdiction |
+| RPR-DISC-0601..0602 | Invalid jurisdiction or empty explicit scope |
 | RPR-DISC-0610 | Invalid scope-check topic |
 | RPR-DISC-0701..0702 | Invalid local landing data or budget |
 | RPR-DISC-0710 | No active local landing to advance |
