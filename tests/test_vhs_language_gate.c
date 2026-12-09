@@ -25,14 +25,14 @@ static void assert_path_language(const char *path, const char *language)
     (void)snprintf(accepted_plan, sizeof(accepted_plan),
         "{\"schema\":\"vhs.task-language-plan.v1\",\"task_id\":\"language-map-test\","
         "\"repository\":\"Ivan-VHS/Reaper\",\"task_kind\":\"code\","
-        "\"primary_workstream\":\"language-engineering\",\"primary_language\":\"reaper\","
+        "\"primary_workstream\":\"language-engineering\",\"primary_language\":\"c\","
         "\"selected_languages\":[\"c\",\"%s\"],"
         "\"rationale\":\"Reaper owns semantics; C implements the tested native anchor.\"}",
         language);
     (void)snprintf(missing_plan, sizeof(missing_plan),
         "{\"schema\":\"vhs.task-language-plan.v1\",\"task_id\":\"language-map-test\","
         "\"repository\":\"Ivan-VHS/Reaper\",\"task_kind\":\"code\","
-        "\"primary_workstream\":\"language-engineering\",\"primary_language\":\"reaper\","
+        "\"primary_workstream\":\"language-engineering\",\"primary_language\":\"c\","
         "\"selected_languages\":[\"c\"],"
         "\"rationale\":\"Reaper owns semantics; C implements the tested native anchor.\"}");
     (void)snprintf(changed, sizeof(changed), "src/vhs_language_gate.c\n%s\n", path);
