@@ -26,7 +26,7 @@ Use [engineering governance v1](docs/ENGINEERING_GOVERNANCE_V1.md) for the full 
 3. Do not describe a reserved token, registry entry or roadmap item as executable until parsing, runtime behavior and relevant tests all exist.
 4. Keep diagnostic codes stable. Add a new code instead of repurposing an old one, and update `docs/errors/DIAGNOSTICS.md`.
 5. Keep FFI disabled unless a user explicitly opts in.
-6. Apply [Ivan-VHS Code Style](docs/IVAN_VHS_CODE_STYLE.md), [Reaper Psychoporter 666](docs/PSYCHOPORTER_666.md) and the shared [Psychoporter profile](https://github.com/Ivan-VHS/DAK/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md). Preserve actual Reaper syntax, C/C++ idioms and the owning subsystem's formatter.
+6. Apply [Ivan-VHS Code Style](docs/IVAN_VHS_CODE_STYLE.md), [Reaper Psychoporter 666](https://github.com/Ivan-VHS/DAK/blob/main/projects/reaper/docs/PSYCHOPORTER_666.md) and the shared [Psychoporter profile](https://github.com/Ivan-VHS/DAK/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md). Preserve actual Reaper syntax, C/C++ idioms and the owning subsystem's formatter.
 7. Cite only Constitution rules that materially apply. Keep CURRENT, TARGET and HOST requirements distinct.
 
 ## Documentation changes are part of implementation
