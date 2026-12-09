@@ -1,0 +1,36 @@
+# Reaper UI/UX Builder — logical geometry and responsive layout planning.
+import "core.rpr" as core
+export craft uiux_breakpoint(width) {
+    when not core["uiux_number_between"](width, 0, 100000) { yield ["ERR", "invalid viewport width"] }
+    when width <= 820 { yield ["OK", "narrow"] }
+    when width <= 1280 { yield ["OK", "medium"] }
+    yield ["OK", "wide"]
+}
+export craft uiux_snap(value, grid_size) {
+    when not core["uiux_number_between"](value, 0, 100000) or not core["uiux_number_between"](grid_size, 1, 256) { yield ["ERR", "invalid snap input"] }
+    make steps := value / grid_size + 0.5
+    yield ["OK", (steps - steps % 1) * grid_size]
+}
+export craft uiux_rect_overflow(x, y, width, height, viewport_width, viewport_height) {
+    when not core["uiux_number_between"](x, 0, 100000) or not core["uiux_number_between"](y, 0, 100000) { yield ["ERR", "invalid rectangle origin"] }
+    when not core["uiux_number_between"](width, 1, 100000) or not core["uiux_number_between"](height, 1, 100000) { yield ["ERR", "invalid rectangle extent"] }
+    when not core["uiux_number_between"](viewport_width, 1, 100000) or not core["uiux_number_between"](viewport_height, 1, 100000) { yield ["ERR", "invalid viewport extent"] }
+    yield ["OK", [x + width > viewport_width, y + height > viewport_height]]
+}
+export craft uiux_layout_plan(document, viewport_width, viewport_height, zoom, grid_size) {
+    when not core["uiux_document_valid"](document) { yield ["ERR", "cannot layout an invalid project"] }
+    when not core["uiux_integer_between"](viewport_width, 320, 8192) or not core["uiux_integer_between"](viewport_height, 240, 8192) { yield ["ERR", "viewport is outside supported bounds"] }
+    when not core["uiux_number_between"](zoom, 0.25, 4) or not core["uiux_number_between"](grid_size, 1, 256) { yield ["ERR", "invalid zoom or grid size"] }
+    make breakpoint := uiux_breakpoint(viewport_width)
+    vary placements := []
+    vary overflow_count := 0
+    each node in document[6] {
+        when node[0] != "root" {
+            make overflow := uiux_rect_overflow(node[4], node[5], node[6], node[7], viewport_width, viewport_height)
+            when overflow[0] != "OK" { yield ["ERR", "failed to resolve component bounds"] }
+            when overflow[1][0] or overflow[1][1] { change overflow_count := overflow_count + 1 }
+            change placements := push(placements, [node[0], node[4] * zoom, node[5] * zoom, node[6] * zoom, node[7] * zoom, overflow[1][0], overflow[1][1]])
+        }
+    }
+    yield ["OK", [breakpoint[1], zoom, grid_size, placements, overflow_count, size(document[6]) - 1]]
+}

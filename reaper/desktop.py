@@ -33,6 +33,7 @@ from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
+from reaper.ui_ux_builder import UIUXBuilderWindow
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
@@ -170,6 +171,7 @@ class ReaperStudio(tk.Tk):
 
         product_menu = tk.Menu(menu, tearoff=False)
         product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
+        product_menu.add_command(label="UI/UX Builder…", command=self.show_uiux_builder)
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
         research_menu = tk.Menu(menu, tearoff=False)
@@ -236,6 +238,7 @@ class ReaperStudio(tk.Tk):
             ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
+            ("UI/UX Builder", self.show_uiux_builder),
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
         ]
@@ -378,6 +381,17 @@ class ReaperStudio(tk.Tk):
         window.grab_set()
         window.update_idletasks()
         window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
+
+    def show_uiux_builder(self) -> None:
+        """Open the Reaper-authored visual UI/UX project builder."""
+        try:
+            UIUXBuilderWindow(self)
+        except Exception as error:
+            messagebox.showerror(
+                "Reaper UI/UX Builder",
+                f"The builder could not be opened: {error}",
+                parent=self,
+            )
 
     def show_plugins(self) -> None:
         """Manage and run built-in plugins provided by the REAPER host."""
