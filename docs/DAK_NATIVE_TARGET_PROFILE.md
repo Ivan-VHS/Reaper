@@ -84,7 +84,7 @@ The native target pipeline must eventually produce a documented object format ac
 
 The compiler must support a freestanding profile with no implicit Python runtime, hosted filesystem, environment lookup, dynamic loader or process dependency. Runtime profiles are separate: hosted CLI, native user application, freestanding boot stage, kernel module, driver module, embedded firmware and simulator. Unsupported operations fail during analysis rather than silently linking to hosted helpers.
 
-## 8. Initial DAK target profile
+## 8. Initial Duck target profile
 
 The initial target should be one explicit x86_64 emulator-backed profile. The ADR must decide boot protocol, object format, calling convention, stack alignment, register preservation, data layout, relocation types, linker, page size, interrupt entry ABI, atomic baseline and supported CPU extensions. No second architecture is added before the first profile reaches repeatable emulator boot and ABI tests.
 
@@ -153,7 +153,7 @@ The Duck integration must not follow mutable Reaper main. A pin update is a revi
 
 ## 15. Acceptance gates
 
-**Gate R0 — Language baseline.** Grammar/edition, token aliases, AST and diagnostic codes are versioned; every DAK Reaper module parses deterministically.
+**Gate R0 — Language baseline.** Grammar/edition, token aliases, AST and diagnostic codes are versioned; every Duck Reaper module parses deterministically.
 
 **Gate R1 — Semantic parity.** Tree-walk and VM results, output, errors, resource accounting and side effects match for the supported corpus.
 
@@ -181,7 +181,7 @@ Deprecated runtime APIs remain available during a measured transition window. Re
 
 ## 17. Independence requirements
 
-DAK may contribute system use cases and request compiler features, but Reaper's public language design remains general. The compiler must not embed DAK-specific policy into generic type rules. Duck-specific intrinsics are delivered by the selected target profile and SDK package. Other targets can supply different providers under the same language-level effect contract.
+Duck may contribute system use cases and request compiler features, but Reaper's public language design remains general. The compiler must not embed Duck-specific policy into generic type rules. Duck-specific intrinsics are delivered by the selected target profile and SDK package. Other targets can supply different providers under the same language-level effect contract.
 
 Reaper CI remains runnable without the DAK repository source. Duck's build uses a pinned Reaper release and does not depend on Reaper's working directory, developer environment or mutable branch. No source is copied between the two repositories where a versioned API or package can serve as the boundary.
 
