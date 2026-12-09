@@ -2,8 +2,12 @@
 
 #include "reaper/command_palette.h"
 #include "reaper/ui_extent.h"
+#include "reaper/lexer.h"
 
 #include <limits.h>
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
 
 static const ReaperStudioCommand STUDIO_COMMANDS[] = {
     {"project.list", "List projects", "project files workspace", REAPER_STUDIO_PAGE_PROJECTS, REAPER_STUDIO_ACTION_LIST, REAPER_STUDIO_CAP_PROJECT_READ, 0},
@@ -191,4 +195,219 @@ int reaper_studio_layout_for_viewport(unsigned int width, unsigned int height,
     if (layout->output_height < 112u) layout->output_height = 112u;
     if (layout->output_height > 240u) layout->output_height = 240u;
     return 1;
+}
+
+
+static void format_error_set(ReaperStudioFormatError *error,
+                             size_t line, size_t column,
+                             size_t required_bytes, const char *message) {
+    if (error == NULL) return;
+    error->line = line;
+    error->column = column;
+    error->required_bytes = required_bytes;
+    (void)snprintf(error->message, sizeof error->message, "%s",
+                   message != NULL ? message : "formatting failed");
+}
+
+static int format_ascii_space(unsigned char value) {
+    return value == (unsigned char)' ' || value == (unsigned char)'\t' ||
+           value == (unsigned char)'\r' || value == (unsigned char)'\v' ||
+           value == (unsigned char)'\f';
+}
+
+static int format_pass(const char *source, size_t source_size,
+                       const ReaperTokenArray *tokens,
+                       unsigned int indent_width, char *output,
+                       size_t output_capacity, size_t *output_size,
+                       ReaperStudioFormatError *error) {
+    size_t position = 0u;
+    size_t token_index = 0u;
+    size_t written = 0u;
+    size_t line = 1u;
+    unsigned int depth = 0u;
+    const int count_only = output == NULL;
+
+    while (position < source_size) {
+        size_t line_end = position;
+        size_t content_start;
+        size_t content_end;
+        size_t line_token_end = token_index;
+        size_t closing_count = 0u;
+        size_t indentation;
+        size_t content_length;
+        size_t required;
+        unsigned int line_depth;
+
+        while (line_end < source_size && source[line_end] != '\n') ++line_end;
+        content_start = position;
+        content_end = line_end;
+        while (content_start < content_end &&
+               format_ascii_space((unsigned char)source[content_start])) ++content_start;
+        while (content_end > content_start &&
+               format_ascii_space((unsigned char)source[content_end - 1u])) --content_end;
+
+        while (line_token_end < tokens->length &&
+               tokens->items[line_token_end].line == line) {
+            const ReaperToken *token = &tokens->items[line_token_end];
+            if (token->kind != REAPER_TOK_STRING && token->text != NULL &&
+                token->text[0] == '}' && token->text[1] == '\0') {
+                ++closing_count;
+            }
+            ++line_token_end;
+        }
+
+        line_depth = depth;
+        if (closing_count >= (size_t)line_depth) line_depth = 0u;
+        else line_depth -= (unsigned int)closing_count;
+
+        if (content_start < content_end) {
+            if ((size_t)line_depth > SIZE_MAX / (size_t)indent_width) {
+                format_error_set(error, line, 1u, 0u, "indentation size overflow");
+                return 0;
+            }
+            indentation = (size_t)line_depth * (size_t)indent_width;
+            content_length = content_end - content_start;
+            if (written > SIZE_MAX - indentation ||
+                written + indentation > SIZE_MAX - content_length - 1u) {
+                format_error_set(error, line, 1u, 0u, "formatted source size overflow");
+                return 0;
+            }
+            required = indentation + content_length;
+            if (!count_only) {
+                if (required > output_capacity - (written < output_capacity ? written : output_capacity) ||
+                    output_capacity == 0u || written + required >= output_capacity) {
+                    format_error_set(error, line, 1u, written + required + 2u,
+                                     "output buffer is too small");
+                    return 0;
+                }
+                memset(output + written, ' ', indentation);
+                written += indentation;
+                memcpy(output + written, source + content_start, content_length);
+                written += content_length;
+            } else {
+                written += required;
+            }
+        }
+
+        if (line_end < source_size) {
+            if (written >= SIZE_MAX - 1u) {
+                format_error_set(error, line, 1u, 0u, "formatted source size overflow");
+                return 0;
+            }
+            if (!count_only) {
+                if (written + 1u >= output_capacity) {
+                    format_error_set(error, line, 1u, written + 2u,
+                                     "output buffer is too small");
+                    return 0;
+                }
+                output[written] = '\n';
+            }
+            ++written;
+        } else {
+            /* Match the reference formatter: a non-empty document ends in one newline. */
+            if (written >= SIZE_MAX - 1u) {
+                format_error_set(error, line, 1u, 0u, "formatted source size overflow");
+                return 0;
+            }
+            if (!count_only) {
+                if (written + 1u >= output_capacity) {
+                    format_error_set(error, line, 1u, written + 2u,
+                                     "output buffer is too small");
+                    return 0;
+                }
+                output[written] = '\n';
+            }
+            ++written;
+        }
+
+        while (token_index < line_token_end) {
+            const ReaperToken *token = &tokens->items[token_index];
+            if (token->kind != REAPER_TOK_STRING && token->text != NULL) {
+                if (token->text[0] == '{' && token->text[1] == '\0') {
+                    if (depth >= REAPER_STUDIO_FORMAT_MAX_NESTING) {
+                        format_error_set(error, line, token->column, 0u,
+                                         "block nesting exceeds the native formatter limit");
+                        return 0;
+                    }
+                    ++depth;
+                } else if (token->text[0] == '}' && token->text[1] == '\0') {
+                    if (depth > 0u) --depth;
+                }
+            }
+            ++token_index;
+        }
+
+        position = line_end < source_size ? line_end + 1u : line_end;
+        ++line;
+    }
+
+    if (!count_only) {
+        if (written >= output_capacity) {
+            format_error_set(error, line, 1u, written + 1u,
+                             "output buffer is too small");
+            return 0;
+        }
+        output[written] = '\0';
+    }
+    *output_size = written;
+    format_error_set(error, 0u, 0u, written + 1u, "");
+    return 1;
+}
+
+int reaper_studio_format_source(const char *source, size_t source_size,
+                                unsigned int indent_width, char *output,
+                                size_t output_capacity, size_t *output_size,
+                                ReaperStudioFormatError *error) {
+    ReaperTokenArray tokens = {0};
+    ReaperLexError lex_error = {{0}, 0u, 0u};
+    size_t measured_size = 0u;
+    int result = 0;
+
+    if (output_size == NULL || source == NULL ||
+        (output == NULL && output_capacity != 0u) ||
+        (output != NULL && output_capacity == 0u)) {
+        format_error_set(error, 0u, 0u, 0u, "invalid formatter arguments");
+        return 0;
+    }
+    *output_size = 0u;
+    if (indent_width < 1u || indent_width > 8u) {
+        format_error_set(error, 0u, 0u, 0u, "indent width must be between 1 and 8");
+        return 0;
+    }
+    if (source_size > REAPER_STUDIO_FORMAT_SOURCE_MAX) {
+        format_error_set(error, 0u, 0u, 0u, "source exceeds the 2 MiB native formatter limit");
+        return 0;
+    }
+    if (memchr(source, '\0', source_size) != NULL || source[source_size] != '\0') {
+        format_error_set(error, 0u, 0u, 0u, "source must be NUL-terminated UTF-8 text without embedded NUL bytes");
+        return 0;
+    }
+    if (!reaper_lex(source, &tokens, &lex_error)) {
+        format_error_set(error, lex_error.line, lex_error.column, 0u,
+                         lex_error.message);
+        reaper_tokens_free(&tokens);
+        return 0;
+    }
+
+    if (!format_pass(source, source_size, &tokens, indent_width, NULL, 0u,
+                     &measured_size, error)) {
+        reaper_tokens_free(&tokens);
+        return 0;
+    }
+    if (output == NULL) {
+        *output_size = measured_size;
+        format_error_set(error, 0u, 0u, measured_size + 1u, "");
+        reaper_tokens_free(&tokens);
+        return 1;
+    }
+    if (measured_size >= output_capacity) {
+        format_error_set(error, 0u, 0u, measured_size + 1u,
+                         "output buffer is too small");
+        reaper_tokens_free(&tokens);
+        return 0;
+    }
+    result = format_pass(source, source_size, &tokens, indent_width, output,
+                         output_capacity, output_size, error);
+    reaper_tokens_free(&tokens);
+    return result;
 }
