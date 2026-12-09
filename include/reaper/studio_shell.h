@@ -107,6 +107,7 @@ typedef enum {
 } ReaperStudioLayoutMode;
 
 #define REAPER_STUDIO_FORMAT_SOURCE_MAX (2u * 1024u * 1024u)
+#define REAPER_STUDIO_FORMAT_OUTPUT_MAX (16u * 1024u * 1024u)
 #define REAPER_STUDIO_FORMAT_MAX_NESTING 128u
 
 typedef struct {
