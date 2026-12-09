@@ -932,9 +932,24 @@ static void format_source(void) {
     free(source_wide);
 }
 
+static void stop_engine(void) {
+    if (!g_studio.running || g_studio.runtime_cancel_event == NULL) {
+        set_status(L"No active Reaper runtime process");
+        return;
+    }
+    if (SetEvent(g_studio.runtime_cancel_event)) {
+        set_status(L"Stopping the Reaper runtime...");
+        append_output_wide(L"\r\n> Stop requested by the user\r\n");
+        EnableWindow(g_studio.stop_button, FALSE);
+    } else {
+        set_status(L"Unable to signal runtime cancellation");
+    }
+}
+
 static void start_engine(int check_only) {
     EngineWork *work;
     HANDLE thread;
+    HANDLE cancel_event;
     if (g_studio.running) {
         set_status(L"The Reaper runtime is already active");
         return;
@@ -957,30 +972,43 @@ static void start_engine(int check_only) {
         set_status(L"Unable to allocate the runtime worker context");
         return;
     }
+    cancel_event = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (cancel_event == NULL) {
+        free(work);
+        set_status(L"Unable to create runtime cancellation event");
+        return;
+    }
     work->window = g_studio.window;
     work->check_only = check_only;
     work->revision = g_studio.revision;
+    work->cancel_event = cancel_event;
     wcsncpy(work->file_path, g_studio.current_file, APP_MAX_PATH - 1u);
     work->file_path[APP_MAX_PATH - 1u] = L'\0';
+    g_studio.runtime_cancel_event = cancel_event;
     g_studio.running = 1;
     EnableWindow(g_studio.check_button, FALSE);
     EnableWindow(g_studio.run_button, FALSE);
+    EnableWindow(g_studio.stop_button, TRUE);
     append_output_wide(check_only
-        ? L"\r\n> Reaper reference runtime - syntax check\r\n"
+        ? L"\r\n> Reaper reference runtime - static check\r\n"
         : L"\r\n> Reaper reference runtime - VM execution\r\n");
     set_status(check_only ? L"Checking with the reference runtime..." :
                             L"Running on the reference VM...");
     thread = CreateThread(NULL, 0u, run_engine_worker, work, 0u, NULL);
     if (thread == NULL) {
         g_studio.running = 0;
+        g_studio.runtime_cancel_event = NULL;
+        CloseHandle(cancel_event);
         EnableWindow(g_studio.check_button, TRUE);
         EnableWindow(g_studio.run_button, TRUE);
+        EnableWindow(g_studio.stop_button, FALSE);
         free(work);
         set_status(L"Unable to start the runtime worker thread");
         return;
     }
-    CloseHandle(thread);
+    g_studio.runtime_thread = thread;
 }
+
 
 
 #define ID_SYNTAX_HIGHLIGHT_TIMER 3001u
