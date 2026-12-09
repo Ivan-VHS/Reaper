@@ -40,3 +40,10 @@ This is the native transaction engine and host ABI contract, not a shipped opera
 The native test host is an in-memory fake used to exercise the transaction state machine. It is not security evidence for a real filesystem, Git implementation or sandbox.
 
 No self-approval, protection bypass, test weakening or fabricated benchmark claims are permitted.
+
+
+## Cross-repository AutoForge registration
+
+The eight-repository target map is maintained in [`federation/autoforge-ecosystem.v1.json`](../federation/autoforge-ecosystem.v1.json), with schemas in `schemas/vhs.autoforge-*.schema.json`. Every target repository has a local `.vhs/autoforge.v1.json` binding. The registry records local ownership constraints and existing CI verification workflows; it does not grant write access.
+
+Current operational status is **observe/propose only**. The native apply contract remains unavailable for real repositories until a concrete host adapter implements and verifies its required capabilities. Direct writes to protected `main`, force-pushes, branch-protection bypass, self-approval and automatic merge are prohibited. The supported promotion boundary is a reviewed topic-branch pull request.
