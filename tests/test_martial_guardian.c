@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 
 static const uint8_t expected_scores[REAPER_MARTIAL_GUARDIAN_PROFILE_COUNT] = {
     57u, 53u, 52u, 58u, 59u, 60u, 59u, 55u, 58u, 57u,
@@ -34,9 +35,8 @@ static void verifies_all_profiles(void)
                REAPER_MARTIAL_GUARDIAN_OK);
         assert(score == expected_scores[profile_index]);
         assert(reaper_martial_guardian_profile_name_v1(profile) != NULL);
-        assert(reaper_martial_guardian_profile_name_v1(profile) ==
-               expected_names[profile_index] ||
-               expected_names[profile_index][0] != '\0');
+        assert(strcmp(reaper_martial_guardian_profile_name_v1(profile),
+                      expected_names[profile_index]) == 0);
     }
 }
 
