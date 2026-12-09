@@ -34,6 +34,18 @@ From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`,
 
 `|>` and `~>` are not pipeline aliases. `->` is not a pipeline operator. C17 lexer/parser recognition of additional spellings does not make those spellings part of the reference language.
 
+## Dual-anchor Prism runtime v1
+
+The reference runtime exposes the bounded two-anchor Prism API through ordinary
+built-ins: `osnova(...)`, `vtoraya(...)`, `prism(...)`, `saturate(...)`,
+`project_slice(...)`, `refract(...)`, `synthesize(...)`, `guard_step(...)`, and the binding,
+composition, inspection and rollback helpers. Both anchors are mandatory;
+secondary capabilities are explicit Reaper callables. The API is available
+through the common interpreter call path for tree-walk and VM execution. This
+does not add Prism grammar productions or imply native `.rpr` compiler
+lowering. See [Prism Dual-Anchor Runtime v1](docs/PRISM_DUAL_ANCHOR_RUNTIME_V1.md)
+and [the executable example](examples/prism_dual_anchor.rpr).
+
 ## Backend structural markers — specified
 
 The design contract defines three context-sensitive backend markers: `-` binds a function declaration to a backend target, `:` introduces a typed aggregate/cluster, and `--` prefixes a class-composition stack. Their exact contracts are in [Backend Structural Markers v1](docs/BACKEND_STRUCTURAL_MARKERS_V1.md).
