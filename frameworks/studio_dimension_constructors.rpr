@@ -48,33 +48,33 @@ export craft studio_dc_blueprint(id, component, label, values, constraints, host
     yield ["OK", [STUDIO_DIMENSION_CONSTRUCTOR_SCHEMA, id, component, label, values, constraints, "policy_ready", host_requirement]]
 }
 
-export craft studio_dimension_constructor_catalog() {
+export craft studio_ui_catalog() {
     yield [
-        ["range", "Range User Interface Constructor", "range_user_interface_constructor"],
-        ["extent", "Extent Graphical Interface Creator", "extent_graphical_interface_creator"],
-        ["stretch", "Stretch Visual Interface Developer", "stretch_visual_interface_developer"],
-        ["duration", "Duration Human-Computer Interface Maker", "duration_human_computer_interface_maker"],
-        ["interval", "Interval Interaction Layer Architect", "interval_interaction_layer_architect"],
-        ["scope", "Scope Control Panel Assembler", "scope_control_panel_assembler"],
-        ["reach", "Reach Dashboard Generator", "reach_dashboard_generator"],
-        ["breadth", "Breadth Frontend Designer", "breadth_frontend_designer"],
-        ["width", "Width Presentation Layer Fabricator", "width_presentation_layer_fabricator"],
-        ["distance", "Distance Visual Framework Producer", "distance_visual_framework_producer"],
-        ["expanse", "Expanse Interaction System Manufacturer", "expanse_interaction_system_manufacturer"],
-        ["length", "Length Display Interface Engineer", "length_display_interface_engineer"],
-        ["coverage", "Coverage Operating Interface Craftsman", "coverage_operating_interface_craftsman"],
-        ["spread", "Spread Navigation System Implementer", "spread_navigation_system_implementer"],
-        ["scale", "Scale Command Interface Formulator", "scale_command_interface_formulator"],
-        ["amplitude", "Amplitude Interface Layer Configurator", "amplitude_interface_layer_configurator"],
-        ["sweep", "Sweep User Experience Layer Composer", "sweep_user_experience_layer_composer"],
-        ["expansion", "Expansion Visual Environment Constructor", "expansion_visual_environment_constructor"],
-        ["traverse", "Traverse Interaction Framework Integrator", "traverse_interaction_framework_integrator"],
-        ["extension", "Extension Application Interface System Architect", "extension_application_interface_system_architect"]
+        ["range", "Range User Interface Constructor", "ui_range"],
+        ["extent", "Extent Graphical Interface Creator", "ui_extent"],
+        ["stretch", "Stretch Visual Interface Developer", "ui_stretch"],
+        ["duration", "Duration Human-Computer Interface Maker", "ui_duration"],
+        ["interval", "Interval Interaction Layer Architect", "ui_interval"],
+        ["scope", "Scope Control Panel Assembler", "ui_scope"],
+        ["reach", "Reach Dashboard Generator", "ui_reach"],
+        ["breadth", "Breadth Frontend Designer", "ui_breadth"],
+        ["width", "Width Presentation Layer Fabricator", "ui_width"],
+        ["distance", "Distance Visual Framework Producer", "ui_distance"],
+        ["expanse", "Expanse Interaction System Manufacturer", "ui_expanse"],
+        ["length", "Length Display Interface Engineer", "ui_length"],
+        ["coverage", "Coverage Operating Interface Craftsman", "ui_coverage"],
+        ["spread", "Spread Navigation System Implementer", "ui_spread"],
+        ["scale", "Scale Command Interface Formulator", "ui_scale"],
+        ["amplitude", "Amplitude Interface Layer Configurator", "ui_amplitude"],
+        ["sweep", "Sweep User Experience Layer Composer", "ui_sweep"],
+        ["expansion", "Expansion Visual Environment Constructor", "ui_expand"],
+        ["traverse", "Traverse Interaction Framework Integrator", "ui_traverse"],
+        ["extension", "Extension Application Interface System Architect", "ui_extension"]
     ]
 }
-export craft studio_dimension_constructor_contract_valid() {
+export craft studio_ui_contract_valid() {
     when STUDIO_DIMENSION_CONSTRUCTOR_VERSION != 1 { yield false }
-    make catalog := studio_dimension_constructor_catalog()
+    make catalog := studio_ui_catalog()
     when size(catalog) != 20 { yield false }
     vary ids := []
     vary names := []
@@ -86,14 +86,14 @@ export craft studio_dimension_constructor_contract_valid() {
     }
     yield studio_dc_unique(ids) and studio_dc_unique(names)
 }
-export craft studio_dimension_constructor_report() {
+export craft studio_ui_report() {
     yield [STUDIO_DIMENSION_CONSTRUCTOR_SCHEMA, STUDIO_DIMENSION_CONSTRUCTOR_VERSION,
-        size(studio_dimension_constructor_catalog()), "semantic_blueprints_only",
+        size(studio_ui_catalog()), "semantic_blueprints_only",
         "native_rendering_and_input_host_required"]
 }
 
 # 01 Range — bounded numeric control; the host owns the actual input widget.
-export craft range_user_interface_constructor(id, label, minimum, maximum, value, step) {
+export craft ui_range(id, label, minimum, maximum, value, step) {
     when not studio_dc_number_between(minimum, -1000000000, 1000000000) or not studio_dc_number_between(maximum, minimum, 1000000000) { yield ["ERR", "invalid range bounds"] }
     when not studio_dc_number_between(value, -1000000000, 1000000000) or not studio_dc_number_between(step, 0.000001, 1000000000) { yield ["ERR", "invalid range value or step"] }
     yield studio_dc_blueprint(id, "range_control", label,
@@ -102,7 +102,7 @@ export craft range_user_interface_constructor(id, label, minimum, maximum, value
         "native_range_widget_required")
 }
 # 02 Extent — preferred width/height clamped to declared min/max.
-export craft extent_graphical_interface_creator(id, label, width, height, min_width, min_height, max_width, max_height) {
+export craft ui_extent(id, label, width, height, min_width, min_height, max_width, max_height) {
     when not studio_dc_number_between(min_width, 0, 100000) or not studio_dc_number_between(min_height, 0, 100000) or not studio_dc_number_between(max_width, min_width, 100000) or not studio_dc_number_between(max_height, min_height, 100000) { yield ["ERR", "invalid extent bounds"] }
     when not studio_dc_number_between(width, 0, 100000) or not studio_dc_number_between(height, 0, 100000) { yield ["ERR", "invalid preferred extent"] }
     yield studio_dc_blueprint(id, "extent_container", label,
@@ -111,13 +111,13 @@ export craft extent_graphical_interface_creator(id, label, width, height, min_wi
         "native_layout_host_required")
 }
 # 03 Stretch — explicit flex factors and basis; no intrinsic measurement is fabricated.
-export craft stretch_visual_interface_developer(id, label, grow, shrink, basis) {
+export craft ui_stretch(id, label, grow, shrink, basis) {
     when not studio_dc_number_between(grow, 0, 100) or not studio_dc_number_between(shrink, 0, 100) or not studio_dc_number_between(basis, 0, 100000) { yield ["ERR", "invalid stretch factors"] }
     yield studio_dc_blueprint(id, "flex_item", label, [grow, shrink, basis],
         ["grow_0_to_100", "shrink_0_to_100", "basis_logical_pixels"], "native_layout_host_required")
 }
 # 04 Duration — Reduce Motion wins; Eco Visuals caps retained movement at 80 ms.
-export craft duration_human_computer_interface_maker(id, label, duration_ms, reduce_motion, eco_visuals) {
+export craft ui_duration(id, label, duration_ms, reduce_motion, eco_visuals) {
     when not studio_dc_integer_between(duration_ms, 0, 5000) or kind(reduce_motion) != "boolean" or kind(eco_visuals) != "boolean" { yield ["ERR", "invalid duration or motion preference"] }
     vary effective := duration_ms
     when reduce_motion { change effective := 0 }
@@ -126,13 +126,13 @@ export craft duration_human_computer_interface_maker(id, label, duration_ms, red
         ["presentation_only", "no_implicit_timer", "reduced_motion_wins"], "native_motion_scheduler_required")
 }
 # 05 Interval — ordered endpoints and a strictly positive increment.
-export craft interval_interaction_layer_architect(id, label, start_value, end_value, step) {
+export craft ui_interval(id, label, start_value, end_value, step) {
     when not studio_dc_number_between(start_value, -1000000000, 1000000000) or not studio_dc_number_between(end_value, start_value, 1000000000) or not studio_dc_number_between(step, 0.000001, 1000000000) { yield ["ERR", "invalid interval endpoints or step"] }
     yield studio_dc_blueprint(id, "interval_selector", label, [start_value, end_value, step],
         ["closed_interval", "ordered_endpoints", "positive_step"], "native_interval_widget_required")
 }
 # 06 Scope — missing capabilities disable actions; construction never dispatches them.
-export craft scope_control_panel_assembler(id, label, scope_id, actions, granted_capabilities) {
+export craft ui_scope(id, label, scope_id, actions, granted_capabilities) {
     when not studio_dc_text_valid(scope_id) or kind(actions) != "list" or size(actions) > 32 or not studio_dc_unique_text(granted_capabilities, 64) { yield ["ERR", "invalid scope or capability collection"] }
     vary seen := []
     vary resolved := []
@@ -146,7 +146,7 @@ export craft scope_control_panel_assembler(id, label, scope_id, actions, granted
         ["unknown_capabilities_deny", "no_construction_side_effect", "exact_scope"], "capability_aware_host_dispatch_required")
 }
 # 07 Reach — enabled controls alone receive deterministic keyboard focus order.
-export craft reach_dashboard_generator(id, label, items) {
+export craft ui_reach(id, label, items) {
     when kind(items) != "list" or size(items) < 1 or size(items) > 32 { yield ["ERR", "dashboard requires 1 to 32 entries"] }
     vary seen := []
     vary focus_order := 0
@@ -166,14 +166,14 @@ export craft reach_dashboard_generator(id, label, items) {
         ["keyboard_reachable", "disabled_items_not_focusable", "accessible_names_required"], "native_navigation_host_required")
 }
 # 08 Breadth — reuse the Studio 820/1280 logical-pixel breakpoints.
-export craft breadth_frontend_designer(id, label, viewport_width) {
+export craft ui_breadth(id, label, viewport_width) {
     when not studio_dc_number_between(viewport_width, 0, 100000) { yield ["ERR", "invalid viewport width"] }
     when viewport_width <= 820 { yield studio_dc_blueprint(id, "responsive_frontend", label, [viewport_width, "narrow", 1, "inspector_tab_or_sheet"], ["primary_surface_first", "no_essential_clipping"], "native_breakpoint_host_required") }
     when viewport_width <= 1280 { yield studio_dc_blueprint(id, "responsive_frontend", label, [viewport_width, "medium", 2, "reduced_sidebar"], ["primary_surface_preserved", "inspector_reachable"], "native_breakpoint_host_required") }
     yield studio_dc_blueprint(id, "responsive_frontend", label, [viewport_width, "wide", 3, "dual_work_sections"], ["editor_first", "inspector_visible"], "native_breakpoint_host_required")
 }
 # 09 Width — report insufficient space instead of silent clipping.
-export craft width_presentation_layer_fabricator(id, label, minimum, preferred, maximum, available) {
+export craft ui_width(id, label, minimum, preferred, maximum, available) {
     when not studio_dc_number_between(minimum, 0, 100000) or not studio_dc_number_between(preferred, 0, 100000) or not studio_dc_number_between(maximum, minimum, 100000) or not studio_dc_number_between(available, 0, 100000) { yield ["ERR", "invalid width constraints"] }
     make target := studio_dc_clamp(preferred, minimum, maximum)
     vary resolved := target
@@ -182,25 +182,25 @@ export craft width_presentation_layer_fabricator(id, label, minimum, preferred, 
         ["min_preferred_max", "overflow_explicit", "no_silent_clipping"], "native_layout_host_required")
 }
 # 10 Distance — bounded density scaling in logical pixels.
-export craft distance_visual_framework_producer(id, label, distance, density_scale) {
+export craft ui_distance(id, label, distance, density_scale) {
     when not studio_dc_number_between(distance, 0, 4096) or not studio_dc_number_between(density_scale, 0.25, 4) { yield ["ERR", "invalid distance or density scale"] }
     yield studio_dc_blueprint(id, "proximity_scale", label, [distance, density_scale, distance * density_scale],
         ["logical_pixels", "bounded_density", "semantic_grouping_separate"], "native_spacing_host_required")
 }
 # 11 Expanse — viewport overflow is explicit and independently reported per axis.
-export craft expanse_interaction_system_manufacturer(id, label, viewport_width, viewport_height, content_width, content_height) {
+export craft ui_expanse(id, label, viewport_width, viewport_height, content_width, content_height) {
     when not studio_dc_number_between(viewport_width, 1, 100000) or not studio_dc_number_between(viewport_height, 1, 100000) or not studio_dc_number_between(content_width, 0, 1000000) or not studio_dc_number_between(content_height, 0, 1000000) { yield ["ERR", "invalid viewport/content extent"] }
     yield studio_dc_blueprint(id, "viewport_workspace", label, [viewport_width, viewport_height, content_width, content_height, content_width > viewport_width, content_height > viewport_height],
         ["horizontal_overflow_explicit", "vertical_overflow_explicit", "scroll_state_host_owned"], "native_scroll_host_required")
 }
 # 12 Length — define visible capacity and explicit overflow behavior without copying payload.
-export craft length_display_interface_engineer(id, label, content_length, visible_length, overflow_policy) {
+export craft ui_length(id, label, content_length, visible_length, overflow_policy) {
     when not studio_dc_integer_between(content_length, 0, 1000000) or not studio_dc_integer_between(visible_length, 1, 1000000) or not contains(["ellipsis", "scroll", "wrap"], overflow_policy) { yield ["ERR", "invalid text capacity or overflow policy"] }
     yield studio_dc_blueprint(id, "bounded_content_display", label, [content_length, visible_length, content_length > visible_length, overflow_policy],
         ["source_text_not_copied", "explicit_overflow_policy", "bounded_measurement"], "native_text_host_required")
 }
 # 13 Coverage — progress derives only from explicit determinate counters.
-export craft coverage_operating_interface_craftsman(id, label, completed, total) {
+export craft ui_coverage(id, label, completed, total) {
     when not studio_dc_integer_between(completed, 0, 1000000) or not studio_dc_integer_between(total, 1, 1000000) or completed > total { yield ["ERR", "invalid progress counters"] }
     vary state := "in_progress"
     when completed == 0 { change state := "empty" }
@@ -209,7 +209,7 @@ export craft coverage_operating_interface_craftsman(id, label, completed, total)
         ["determinate_only", "value_text_required", "no_synthetic_completion"], "native_progress_host_required")
 }
 # 14 Spread — deterministic row-major grid plan.
-export craft spread_navigation_system_implementer(id, label, item_count, minimum_item_width, gap, available_width, allow_wrap) {
+export craft ui_spread(id, label, item_count, minimum_item_width, gap, available_width, allow_wrap) {
     when not studio_dc_integer_between(item_count, 1, 128) or not studio_dc_number_between(minimum_item_width, 1, 4096) or not studio_dc_number_between(gap, 0, 256) or not studio_dc_number_between(available_width, 1, 100000) or kind(allow_wrap) != "boolean" { yield ["ERR", "invalid navigation spread constraints"] }
     vary columns := 1
     when allow_wrap {
@@ -224,19 +224,19 @@ export craft spread_navigation_system_implementer(id, label, item_count, minimum
         ["stable_item_order", "wrap_policy_explicit", "keyboard_order_preserved"], "native_grid_host_required")
 }
 # 15 Scale — zoom value is bounded by the declared domain.
-export craft scale_command_interface_formulator(id, label, current_scale, delta, minimum_scale, maximum_scale) {
+export craft ui_scale(id, label, current_scale, delta, minimum_scale, maximum_scale) {
     when not studio_dc_number_between(minimum_scale, 0.1, 8) or not studio_dc_number_between(maximum_scale, minimum_scale, 8) or not studio_dc_number_between(current_scale, minimum_scale, maximum_scale) or not studio_dc_number_between(delta, -8, 8) { yield ["ERR", "invalid scale command bounds"] }
     yield studio_dc_blueprint(id, "zoom_command", label, [current_scale, delta, studio_dc_clamp(current_scale + delta, minimum_scale, maximum_scale), minimum_scale, maximum_scale],
         ["bounded_zoom", "logical_geometry_preserved", "host_applies_transform"], "native_transform_host_required")
 }
 # 16 Amplitude — normalized emphasis intensity, not an arbitrary color.
-export craft amplitude_interface_layer_configurator(id, label, amplitude, base_intensity) {
+export craft ui_amplitude(id, label, amplitude, base_intensity) {
     when not studio_dc_number_between(amplitude, 0, 1) or not studio_dc_number_between(base_intensity, 0, 1) { yield ["ERR", "intensity must be normalized"] }
     yield studio_dc_blueprint(id, "emphasis_layer", label, [amplitude, base_intensity, base_intensity + amplitude * (1 - base_intensity)],
         ["normalized_intensity", "semantic_token_mapping", "no_color_only_status"], "native_style_host_required")
 }
 # 17 Sweep — progress is explicit; reduced motion disables nonessential animation.
-export craft sweep_user_experience_layer_composer(id, label, progress, duration_ms, reduce_motion) {
+export craft ui_sweep(id, label, progress, duration_ms, reduce_motion) {
     when not studio_dc_number_between(progress, 0, 1) or not studio_dc_integer_between(duration_ms, 0, 5000) or kind(reduce_motion) != "boolean" { yield ["ERR", "invalid sweep progress/timing"] }
     vary effective := duration_ms
     when reduce_motion { change effective := 0 }
@@ -246,7 +246,7 @@ export craft sweep_user_experience_layer_composer(id, label, progress, duration_
         ["accessible_progress_value", "reduced_motion_wins", "no_animation_side_effect"], "native_motion_host_required")
 }
 # 18 Expansion — explicit disclosure state and extents.
-export craft expansion_visual_environment_constructor(id, label, expanded, collapsed_extent, expanded_extent) {
+export craft ui_expand(id, label, expanded, collapsed_extent, expanded_extent) {
     when kind(expanded) != "boolean" or not studio_dc_number_between(collapsed_extent, 0, 100000) or not studio_dc_number_between(expanded_extent, collapsed_extent, 100000) { yield ["ERR", "invalid expansion state or extent"] }
     vary extent := collapsed_extent
     vary action := "Expand"
@@ -258,7 +258,7 @@ export craft expansion_visual_environment_constructor(id, label, expanded, colla
         ["state_explicit", "visibility_host_owned", "keyboard_toggle_required"], "native_disclosure_host_required")
 }
 # 19 Traverse — stable focus order and a reachable initial target.
-export craft traverse_interaction_framework_integrator(id, label, focusable_ids, initial_focus_id) {
+export craft ui_traverse(id, label, focusable_ids, initial_focus_id) {
     when not studio_dc_unique_text(focusable_ids, 64) or size(focusable_ids) < 1 or not studio_dc_text_valid(initial_focus_id) { yield ["ERR", "invalid focus traversal list"] }
     when not contains(focusable_ids, initial_focus_id) { yield ["ERR", "initial focus target is unreachable"] }
     vary index := 0
@@ -271,7 +271,7 @@ export craft traverse_interaction_framework_integrator(id, label, focusable_ids,
         ["unique_targets", "stable_order", "escape_restores_invoking_focus"], "native_focus_host_required")
 }
 # 20 Extension — least-privilege manifest; registration and code execution remain host-gated.
-export craft extension_application_interface_system_architect(id, label, extension_id, requested_capabilities, granted_capabilities, actions) {
+export craft ui_extension(id, label, extension_id, requested_capabilities, granted_capabilities, actions) {
     when not studio_dc_text_valid(extension_id) or not studio_dc_unique_text(requested_capabilities, 32) or not studio_dc_unique_text(granted_capabilities, 32) or kind(actions) != "list" or size(actions) > 32 { yield ["ERR", "invalid extension manifest"] }
     each capability in requested_capabilities {
         when not contains(granted_capabilities, capability) { yield ["ERR", "extension capability is not granted"] }
