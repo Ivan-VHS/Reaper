@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/ecosystem-domain-map.v1.schema.json",
+  "title": "Reaper Cross-Repository Ecosystem Domain Map v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "snapshot_date",
+    "repository_scope",
+    "language",
+    "integration_model",
+    "effect_vocabulary",
+    "shared_type_families",
+    "repositories",
+    "promotion_gates",
+    "non_goals"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.ecosystem-domain-map.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "snapshot_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "repository_scope": {
+      "const": "Ivan-VHS"
+    },
+    "language": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "source_extension",
+        "canonical_specification",
+        "machine_contract",
+        "flow_operator",
+        "policy",
+        "keyword_extension_policy"
+      ],
+      "properties": {
+        "name": {
+          "const": "Reaper"
+        },
+        "source_extension": {
+          "const": ".rpr"
+        },
+        "canonical_specification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "machine_contract": {
+          "type": "string",
+          "minLength": 1
+        },
+        "flow_operator": {
+          "const": "::"
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 20
+        },
+        "keyword_extension_policy": {
+          "type": "string",
+          "minLength": 10
+        }
+      }
+    },
+    "integration_model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "module_namespace_prefix",
+        "module_resolution_status",
+        "foreign_source_policy",
+        "maturity_values"
+      ],
+      "properties": {
+        "kind": {
+          "const": "canonical_language_with_typed_domain_adapters"
+        },
+        "module_namespace_prefix": {
+          "const": "std"
+        },
+        "module_resolution_status": {
+          "type": "string",
+          "minLength": 20
+        },
+        "foreign_source_policy": {
+          "type": "string",
+          "minLength": 20
+        },
+        "maturity_values": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "implemented",
+              "partial",
+              "contract-only",
+              "planned"
+            ]
+          },
+          "minItems": 4,
+          "uniqueItems": true
+        }
+      }
+    },
+    "effect_vocabulary": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "shared_type_families": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "purpose",
+          "maturity",
+          "contract_note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maturity": {
+            "enum": [
+              "implemented",
+              "partial",
+              "contract-only",
+              "planned"
+            ]
+          },
+          "contract_note": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository",
+          "role",
+          "source_languages",
+          "namespaces",
+          "adapter_maturity",
+          "source_anchors",
+          "capabilities"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 10
+          },
+          "source_languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "namespaces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^std\\.[a-z0-9.]+$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "adapter_maturity": {
+            "enum": [
+              "implemented",
+              "partial",
+              "contract-only",
+              "planned"
+            ]
+          },
+          "source_anchors": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "capabilities": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "maturity",
+                "effects",
+                "contract"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.]+$"
+                },
+                "maturity": {
+                  "enum": [
+                    "implemented",
+                    "partial",
+                    "contract-only",
+                    "planned"
+                  ]
+                },
+                "effects": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "uniqueItems": true
+                },
+                "contract": {
+                  "type": "string",
+                  "minLength": 10
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "promotion_gates": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 10
+      },
+      "minItems": 5
+    },
+    "non_goals": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 10
+      },
+      "minItems": 5
+    }
+  }
+}
