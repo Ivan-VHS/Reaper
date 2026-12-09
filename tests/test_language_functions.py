@@ -126,7 +126,7 @@ class LanguageFunctionTests(unittest.TestCase):
         by_id = {item.id: item for item in difference.categories}
         self.assertFalse(by_id["delocator"].same)
         self.assertFalse(by_id["functionalator"].same)
-        self.assertIn("named:clamp/1/pipe=1", by_id["functionalator"].removed)
+        self.assertIn("named:clamp/2/pipe=1", by_id["functionalator"].removed)
         self.assertIn("named:clamp/2/pipe=0", by_id["functionalator"].added)
         self.assertEqual(
             by_id["conversioner"].metrics["pipe_lowering_count"]["delta"],
