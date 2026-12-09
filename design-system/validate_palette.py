@@ -63,7 +63,7 @@ def main() -> int:
             pairs = (
                 ("text", "page"), ("text", "surface"),
                 ("textSecondary", "surface"), ("textMuted", "page"),
-                ("warningText", "warning"), ("text", "accent"),
+                ("warningText", "warning"), ("warningText", "accent"),
             )
             for foreground, background in pairs:
                 try:
