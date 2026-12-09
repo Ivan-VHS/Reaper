@@ -15,6 +15,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  native-c17-federation-contract:
+    name: C17 BAV federated verdict contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configure native C17 contracts
+        run: cmake -S . -B build -DREAPER_BUILD_TESTS=ON
+      - name: Build the BAV federation validator and regression tests
+        run: cmake --build build --target reaper-bav-federation-tests --parallel 2
+      - name: Verify verdict precedence and incomplete-evidence behavior
+        run: ctest --test-dir build --output-on-failure -R native-bav-federation-verdict-contract
   scan:
     name: Beelzebul 66-rule scan
     runs-on: ubuntu-24.04
@@ -32,12 +44,15 @@ jobs:
           policy = json.loads(Path("security/beelzebul.v1.json").read_text(encoding="utf-8"))
           schema = json.loads(Path("schemas/beelzebul.security.v1.schema.json").read_text(encoding="utf-8"))
           report_schema = json.loads(Path("schemas/bav.security.report.v1.schema.json").read_text(encoding="utf-8"))
+          federated_schema = json.loads(Path("schemas/bav.federated.security.report.v2.schema.json").read_text(encoding="utf-8"))
           packaged_policy = json.loads(Path("reaper/security/beelzebul.v1.json").read_text(encoding="utf-8"))
           assert policy == packaged_policy, "packaged BAV policy mirror drifted from the canonical repository policy"
           assert policy["schema"] == "beelzebul.security.v1"
           assert policy["rule_count"] == len(policy["rules"]) == 66
           assert schema["properties"]["rules"]["maxItems"] == 66
           assert report_schema["properties"]["schema"]["const"] == "bav.security.report.v1"
+          assert federated_schema["properties"]["schema"]["const"] == "bav.federated.security.report.v2"
+          assert "dak_endpoint" in federated_schema["properties"]["components"]["required"]
           PY
       - name: Run Beelzebul regression tests
         run: python3 -m unittest discover -s tests -p "test_beelzebul.py" -v
@@ -52,6 +67,8 @@ jobs:
             -cp "$RUNNER_TEMP/bav-classes" org.ivanvhs.bav.BavSelfTest
       - name: Run Reaper BAV adapter regression tests
         run: python3 -m unittest discover -s tests -p "test_bav.py" -v
+      - name: Run DAK endpoint federation and provenance regression tests
+        run: python3 -m unittest discover -s tests -p "test_bav_federation.py" -v
       - name: Run object-capability authority tests
         run: python3 -m unittest discover -s tests -p "test_capabilities.py" -v
       - name: Run capability-enforced plugin host tests
@@ -61,6 +78,8 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/bav-wheel"
           python3 -m pip wheel --no-deps --no-build-isolation . --wheel-dir "$RUNNER_TEMP/bav-wheel"
+          python3 -m pip install --no-deps --no-build-isolation .
+          reaper-bav --help
           python3 - <<'PY'
           import glob
           import os
@@ -73,6 +92,9 @@ jobs:
                   "reaper/java/src/main/java/org/ivanvhs/bav/Bav.java",
                   "reaper/security/beelzebul.py",
                   "reaper/security/beelzebul.v1.json",
+              "reaper/bav.py",
+              "reaper/java/src/main/java/org/ivanvhs/bav/Bav.java",
+              "reaper/security/beelzebul.py",
               )
               names = set(wheel.namelist())
               for source in required:
