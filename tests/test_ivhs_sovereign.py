@@ -1,4 +1,3 @@
-import json
 import subprocess
 import tempfile
 import unittest
@@ -95,16 +94,10 @@ class BundleTests(unittest.TestCase):
 
 
 class ManifestTests(unittest.TestCase):
-    def test_repository_manifests_are_well_formed(self):
-        for repository in (
-            "Pytyliki", "Reaper", "OPlague", "VentuSample",
-            "DAK", "Kaskad", "Ynifed", "MEMENTO",
-        ):
-            with self.subTest(repository=repository):
-                manifest_path = Path(__file__).resolve().parents[1] / ".ivhs" / "sovereign.json"
-                manifest = load_manifest(manifest_path.parents[1])
-                self.assertEqual(manifest["repository"], f"Ivan-VHS/{repository}")
-                break
+    def test_local_manifest_matches_local_repository(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = load_manifest(root)
+        self.assertEqual(manifest["repository"], f"Ivan-VHS/{root.name}")
 
 
 if __name__ == "__main__":
