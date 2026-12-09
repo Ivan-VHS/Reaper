@@ -187,7 +187,7 @@ public final class Bav {
                 if (paths.size() >= MAX_FILES) {
                     throw new IOException("workspace exceeds the BAV Java file-count limit");
                 }
-                String relative = root.relativize(file).toString().replace('\\\\', '/');
+                String relative = root.relativize(file).toString().replace('\\', '/');
                 paths.add(new FileEntry(file, relative, attrs.isSymbolicLink(),
                         attrs.isRegularFile(), attrs.size()));
                 return FileVisitResult.CONTINUE;
@@ -324,7 +324,7 @@ public final class Bav {
     }
 
     private static boolean isPriorityPath(String relative) {
-        String path = relative.replace('\\\\', '/').toLowerCase(Locale.ROOT);
+        String path = relative.replace('\\', '/').toLowerCase(Locale.ROOT);
         String name = path.substring(path.lastIndexOf('/') + 1);
         return path.startsWith(".github/workflows/")
                 || path.startsWith(".gitlab/ci/")
