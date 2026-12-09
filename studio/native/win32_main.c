@@ -67,6 +67,7 @@ static HBRUSH g_elevated_brush;
 static HFONT g_ui_font;
 static HFONT g_editor_font;
 static HMODULE g_richedit_module;
+static int g_com_initialized;
 
 typedef struct {
     HWND window;
@@ -1536,7 +1537,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
         }
     }
     g_instance = instance;
-    (void)CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    g_com_initialized = SUCCEEDED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED));
     ZeroMemory(&common_controls, sizeof common_controls);
     common_controls.dwSize = sizeof common_controls;
     common_controls.dwICC = ICC_TREEVIEW_CLASSES | ICC_STANDARD_CLASSES;
@@ -1545,6 +1546,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
     if (g_richedit_module == NULL) {
         MessageBoxW(NULL, L"Windows Rich Edit (Msftedit.dll) is required.",
                     APP_TITLE, MB_ICONERROR);
+        if (g_com_initialized) CoUninitialize();
         return 1;
     }
     g_background_brush = CreateSolidBrush(COLOR_BG);
@@ -1603,6 +1605,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
     if (g_panel_brush != NULL) DeleteObject(g_panel_brush);
     if (g_elevated_brush != NULL) DeleteObject(g_elevated_brush);
     if (g_richedit_module != NULL) FreeLibrary(g_richedit_module);
-    CoUninitialize();
+    if (g_com_initialized) CoUninitialize();
     return (int)message.wParam;
 }
