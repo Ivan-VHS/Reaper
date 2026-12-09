@@ -47,6 +47,7 @@ def load_manifest(root: Path) -> dict:
         "primary_remote": str,
         "primary_host": str,
         "mirror_remote_env": str,
+        "mirror_host_env": str,
         "mirror_mode": str,
         "backup_format": str,
     }
@@ -64,6 +65,8 @@ def load_manifest(root: Path) -> dict:
         raise SovereignError("primary_host must be a valid DNS hostname")
     if manifest["mirror_remote_env"] != "IVHS_MIRROR_URL":
         raise SovereignError("mirror_remote_env must be IVHS_MIRROR_URL")
+    if manifest["mirror_host_env"] != "IVHS_MIRROR_HOST":
+        raise SovereignError("mirror_host_env must be IVHS_MIRROR_HOST")
     if manifest["mirror_mode"] != "git-mirror":
         raise SovereignError("unsupported mirror mode")
     if manifest["backup_format"] != "git-bundle":
@@ -109,11 +112,15 @@ def remote_parts(remote: str) -> tuple[str, str, str]:
     return host or ("local" if scheme == "file" else "unknown"), slug, scheme
 
 
-def validate_mirror_target(origin: str, target: str, expected_repository: str) -> str:
+def validate_mirror_target(
+    origin: str, target: str, expected_repository: str, expected_host: str
+) -> str:
     origin_host, origin_slug, _ = remote_parts(origin)
     target_host, target_slug, target_scheme = remote_parts(target)
     if target_scheme not in {"https", "ssh", "scp"}:
         raise SovereignError("mirror target must use HTTPS or SSH, not plaintext/local transport")
+    if not expected_host or target_host != expected_host.strip().lower():
+        raise SovereignError("mirror target host does not match IVHS_MIRROR_HOST")
     if target_slug.casefold() != expected_repository.casefold():
         raise SovereignError("mirror target owner/repository does not match this repository")
     if target_host == origin_host:
@@ -217,7 +224,10 @@ def create_bundle(root: Path, output: Path) -> tuple[Path, str]:
 def mirror(root: Path, manifest: dict, target: str, apply: bool,
            confirmation: str | None, allow_deletions: bool) -> dict:
     origin = run_git(root, ["remote", "get-url", manifest["primary_remote"]])
-    target_host = validate_mirror_target(origin, target, manifest["repository"])
+    expected_host = os.environ.get(manifest["mirror_host_env"], "")
+    if not expected_host:
+        raise SovereignError(f"set {manifest['mirror_host_env']} to the approved internal Git hostname")
+    target_host = validate_mirror_target(origin, target, manifest["repository"], expected_host)
     require_mirror_confirmation(apply, confirmation, allow_deletions, manifest["repository"])
     arguments = ["push", "--mirror"]
     if not apply:
