@@ -79,6 +79,9 @@ typedef struct {
     size_t max_steps;
     uint8_t *checkpoint_buffer;
     size_t checkpoint_capacity;
+    /* Required when any selected capability has a fallback. */
+    uint8_t *step_buffer;
+    size_t step_capacity;
     reaper_prism_capture_fn capture;
     reaper_prism_restore_fn restore;
     reaper_prism_verify_fn verify;
