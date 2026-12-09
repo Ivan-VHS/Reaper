@@ -343,8 +343,8 @@ def upsert_ui_source(source: str, design: UIDesign, filename: str = "<memory>") 
     if len(matches) > 1:
         raise UIBuilderError("source contains more than one top-level 'make ui' declaration")
     if not matches:
-        prefix = source.rstrip()
-        return (prefix + "\n\n" if prefix else "") + declaration + "\n"
+        separator = "\n" if source.endswith("\n") else "\n\n" if source else ""
+        return source + separator + declaration + "\n"
     statement = matches[0]
     if statement.token.span is None or statement.end_token is None or statement.end_token.span is None:
         raise UIBuilderError("parser did not provide a complete source range for 'make ui'")
