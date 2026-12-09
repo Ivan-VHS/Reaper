@@ -1,9 +1,113 @@
 #include "reaper/lexer.h"
-#include "reaper/parser.h"
+#include "reaper/ast.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 static int parse(const char *s,ReaperAst *a,ReaperParseError *e){ReaperTokenArray t={0};ReaperLexError le={{0},0,0};assert(reaper_lex(s,&t,&le));int ok=reaper_parse_expression(&t,a,e);reaper_tokens_free(&t);return ok;}
+static int parse_in_arena(
+    const char *source,
+    ReaperArena *arena,
+    ReaperAst *ast,
+    ReaperParseError *error)
+{
+    ReaperTokenArray tokens = {0};
+    ReaperLexError lex_error = {{0}, 0u, 0u};
+    int result;
+
+    assert(reaper_lex(source, &tokens, &lex_error));
+    result = reaper_parse_expression_in_arena(&tokens, arena, ast, error);
+    reaper_tokens_free(&tokens);
+    return result;
+}
+
+static void arena_backed_parse_test(void)
+{
+    static const char source[] =
+        "1 + 2 * 3 + 4 * 5 + 6 * 7 + 8 * 9 + 10 * 11 + 12 * 13";
+    union {
+        max_align_t alignment;
+        unsigned char bytes[4096];
+    } storage;
+    ReaperArena arena;
+    ReaperAst ordinary;
+    ReaperAst borrowed;
+    ReaperParseError error;
+
+    assert(reaper_arena_init(&arena, storage.bytes, sizeof(storage.bytes)) ==
+           REAPER_MEMORY_OK);
+    assert(parse(source, &ordinary, &error));
+    assert(parse_in_arena(source, &arena, &borrowed, &error));
+    assert(ordinary.length == borrowed.length);
+    assert(ordinary.root == borrowed.root);
+    assert(ordinary.source_bytes == borrowed.source_bytes);
+
+    for (size_t index = 0u; index < ordinary.length; ++index) {
+        const ReaperAstNode *left = &ordinary.items[index];
+        const ReaperAstNode *right = &borrowed.items[index];
+
+        assert(left->kind == right->kind);
+        assert(left->left == right->left);
+        assert(left->right == right->right);
+        assert(strcmp(left->text, right->text) == 0);
+        assert(left->line == right->line);
+        assert(left->column == right->column);
+        assert(left->byte_start == right->byte_start);
+        assert(left->byte_end == right->byte_end);
+    }
+
+    reaper_ast_free(&ordinary);
+    /* borrowed is arena-owned: intentionally do not call reaper_ast_free. */
+    assert(reaper_arena_destroy(&arena) == REAPER_MEMORY_OK);
+}
+
+static void arena_parse_failure_rolls_back(void)
+{
+    union {
+        max_align_t alignment;
+        unsigned char bytes[4096];
+    } storage;
+    ReaperArena arena;
+    ReaperArenaMark before;
+    ReaperArenaStats after;
+    ReaperAst ast;
+    ReaperParseError error;
+
+    assert(reaper_arena_init(&arena, storage.bytes, sizeof(storage.bytes)) ==
+           REAPER_MEMORY_OK);
+    assert(reaper_arena_alloc(&arena, 8u, 8u, &(void *){0}) ==
+           REAPER_MEMORY_OK);
+    assert(reaper_arena_mark(&arena, &before) == REAPER_MEMORY_OK);
+    assert(!parse_in_arena("1 + )", &arena, &ast, &error));
+    assert(ast.items == NULL && ast.length == 0u);
+    assert(reaper_arena_get_stats(&arena, &after) == REAPER_MEMORY_OK);
+    assert(after.used == before.used);
+    assert(after.allocation_count == before.allocation_count);
+    assert(reaper_arena_destroy(&arena) == REAPER_MEMORY_OK);
+}
+
+static void arena_capacity_failure_rolls_back(void)
+{
+    union {
+        max_align_t alignment;
+        unsigned char bytes[4096];
+    } storage;
+    const size_t capacity = sizeof(ReaperAstNode) * 16u + 1u;
+    ReaperArena arena;
+    ReaperArenaStats stats;
+    ReaperAst ast;
+    ReaperParseError error;
+
+    assert(capacity <= sizeof(storage.bytes));
+    assert(reaper_arena_init(&arena, storage.bytes, capacity) ==
+           REAPER_MEMORY_OK);
+    assert(!parse_in_arena("1 + 2", &arena, &ast, &error));
+    assert(ast.items == NULL && ast.length == 0u);
+    assert(reaper_arena_get_stats(&arena, &stats) == REAPER_MEMORY_OK);
+    assert(stats.used == 0u);
+    assert(stats.allocation_count == 0u);
+    assert(reaper_arena_destroy(&arena) == REAPER_MEMORY_OK);
+}
+
 static void precedence_test(void){ReaperAst a;ReaperParseError e;assert(parse("1 + 2 * 3",&a,&e));assert(a.length==5);assert(!strcmp(a.items[a.root].text,"+"));assert(!strcmp(a.items[a.items[a.root].right].text,"*"));reaper_ast_free(&a);}
 static void power_test(void){ReaperAst a;ReaperParseError e;assert(parse("2 ** 3 ** 4",&a,&e));assert(!strcmp(a.items[a.root].text,"**"));assert(!strcmp(a.items[a.items[a.root].right].text,"**"));reaper_ast_free(&a);}
 static void bridge_test(void){ReaperAst a;ReaperParseError e;assert(parse("значение :: обработать ?? 7",&a,&e));assert(a.items[a.root].kind==REAPER_AST_BINARY);assert(!strcmp(a.items[a.root].text,"::"));reaper_ast_free(&a);}
@@ -76,4 +180,4 @@ static void json_test(void){
  assert(strstr(b,"\"source_bytes\":"));assert(strstr(b,"\"byte_start\":"));assert(strstr(b,"\"byte_end\":"));
  fclose(f);reaper_ast_free(&a);
 }
-int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_boundary_test();byte_span_test();json_test();puts("native parser tests: 10 groups passed");return 0;}
+int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();arena_backed_parse_test();arena_parse_failure_rolls_back();arena_capacity_failure_rolls_back();byte_span_test();json_test();puts("native parser tests: 10 groups passed");return 0;}
