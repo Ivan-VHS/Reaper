@@ -29,6 +29,7 @@
 #define ID_FILE_EXIT 1004
 #define ID_EDIT_UNDO 1101
 #define ID_EDIT_REDO 1102
+#define ID_EDIT_FORMAT 1103
 #define ID_RUN_CHECK 1201
 #define ID_RUN_START 1202
 
@@ -36,6 +37,7 @@
 #define ID_BUTTON_SAVE 2002
 #define ID_BUTTON_CHECK 2003
 #define ID_BUTTON_RUN 2004
+#define ID_BUTTON_FORMAT 2005
 #define ID_PROJECT_TREE 2101
 #define ID_EDITOR 2102
 #define ID_OUTPUT 2103
@@ -69,6 +71,7 @@ typedef struct {
     HWND save_button;
     HWND check_button;
     HWND run_button;
+    HWND format_button;
     wchar_t current_file[APP_MAX_PATH];
     uint64_t revision;
     int dirty;
@@ -515,7 +518,7 @@ static DWORD WINAPI run_engine_worker(LPVOID parameter) {
         int command_length;
         if (work->check_only) {
             command_length = swprintf(command_line, sizeof command_line / sizeof command_line[0],
-                L"\"%ls\" -m reaper --check --syntax-only \"%ls\"",
+                L"\"%ls\" -m reaper --check \"%ls\"",
                 python, work->file_path);
         } else {
             command_length = swprintf(command_line, sizeof command_line / sizeof command_line[0],
@@ -586,6 +589,115 @@ finished:
     return 0u;
 }
 
+
+static void format_source(void) {
+    int text_length;
+    wchar_t *source_wide = NULL;
+    wchar_t *formatted_wide = NULL;
+    size_t wide_output_length = 0u;
+    size_t source_bytes = 0u;
+    size_t formatted_bytes = 0u;
+    char *source_utf8 = NULL;
+    char *formatted_utf8 = NULL;
+    ReaperStudioFormatError error;
+
+    text_length = GetWindowTextLengthW(g_studio.editor);
+    if (text_length < 0) {
+        set_status(L"Unable to read the editor buffer");
+        return;
+    }
+    if ((size_t)text_length > REAPER_STUDIO_FORMAT_SOURCE_MAX) {
+        MessageBoxW(g_studio.window,
+            L"The source exceeds the native formatter's 2 MiB UTF-16 character limit.",
+            L"Format rejected", MB_ICONWARNING);
+        return;
+    }
+    source_wide = (wchar_t *)malloc(((size_t)text_length + 1u) * sizeof *source_wide);
+    if (source_wide == NULL) {
+        set_status(L"Unable to allocate source formatting buffer");
+        return;
+    }
+    GetWindowTextW(g_studio.editor, source_wide, text_length + 1);
+
+    if (!wide_to_utf8(source_wide, (size_t)text_length, &source_utf8, &source_bytes) ||
+        source_bytes > REAPER_STUDIO_FORMAT_SOURCE_MAX) {
+        free(source_wide);
+        free(source_utf8);
+        MessageBoxW(g_studio.window,
+            L"The source cannot be encoded within the native formatter's 2 MiB UTF-8 input limit.",
+            L"Format rejected", MB_ICONWARNING);
+        return;
+    }
+
+    if (!reaper_studio_format_source(source_utf8, source_bytes, 4u, NULL, 0u,
+                                     &formatted_bytes, &error)) {
+        wchar_t *error_wide = NULL;
+        size_t error_wide_length = 0u;
+        wchar_t message[512];
+        (void)utf8_to_wide(error.message, strlen(error.message),
+                           &error_wide, &error_wide_length);
+        swprintf(message, sizeof message / sizeof message[0],
+                 L"Formatting failed at line %llu, column %llu:\r\n%ls",
+                 (unsigned long long)error.line,
+                 (unsigned long long)error.column,
+                 error_wide != NULL ? error_wide : L"Unknown formatter error");
+        MessageBoxW(g_studio.window, message, L"Format failed", MB_ICONERROR);
+        free(error_wide);
+        free(source_wide);
+        free(source_utf8);
+        return;
+    }
+
+    if (formatted_bytes > REAPER_STUDIO_FORMAT_OUTPUT_MAX) {
+        free(source_wide);
+        free(source_utf8);
+        set_status(L"Formatted source exceeds the 16 MiB output limit");
+        return;
+    }
+    formatted_utf8 = (char *)malloc(formatted_bytes + 1u);
+    if (formatted_utf8 == NULL) {
+        free(source_wide);
+        free(source_utf8);
+        set_status(L"Unable to allocate formatted source output");
+        return;
+    }
+    if (!reaper_studio_format_source(source_utf8, source_bytes, 4u,
+                                     formatted_utf8, formatted_bytes + 1u,
+                                     &formatted_bytes, &error) ||
+        !utf8_to_wide(formatted_utf8, formatted_bytes,
+                      &formatted_wide, &wide_output_length)) {
+        MessageBoxW(g_studio.window,
+            L"The native formatter could not produce a valid output buffer.",
+            L"Format failed", MB_ICONERROR);
+        free(formatted_wide);
+        free(formatted_utf8);
+        free(source_utf8);
+        free(source_wide);
+        return;
+    }
+
+    if (wcscmp(source_wide, formatted_wide) != 0) {
+        g_studio.loading = 1;
+        SendMessageW(g_studio.editor, EM_SETSEL, 0, -1);
+        SendMessageW(g_studio.editor, EM_REPLACESEL, TRUE, (LPARAM)formatted_wide);
+        g_studio.loading = 0;
+        g_studio.dirty = 1;
+        ++g_studio.revision;
+        SendMessageW(g_studio.editor, EM_SETMODIFY, TRUE, 0);
+        update_window_title();
+        update_inspector();
+        set_status(L"Formatted with native C17 lexer - unsaved changes");
+        append_output_wide(L"Source formatted with the native Reaper tokenizer.\r\n");
+    } else {
+        set_status(L"Source already matches native formatting");
+    }
+
+    free(formatted_wide);
+    free(formatted_utf8);
+    free(source_utf8);
+    free(source_wide);
+}
+
 static void start_engine(int check_only) {
     EngineWork *work;
     HANDLE thread;
@@ -596,6 +708,9 @@ static void start_engine(int check_only) {
     if (g_studio.current_file[0] == L'\0' || g_studio.dirty) {
         if (!save_source_file()) return;
     }
+    if (!check_only && MessageBoxW(g_studio.window,
+            L"Run the saved source with the Reaper VM reference runtime?",
+            L"Confirm program execution", MB_ICONQUESTION | MB_YESNO) != IDYES) return;
     if (reaper_studio_command_decide(REAPER_STUDIO_PAGE_EDITOR,
             check_only ? REAPER_STUDIO_ACTION_CHECK : REAPER_STUDIO_ACTION_RUN,
             REAPER_STUDIO_SCOPE_SESSION, REAPER_STUDIO_CAP_SOURCE_EDIT,
@@ -724,6 +839,7 @@ static void layout_children(HWND window) {
     MoveWindow(g_studio.save_button, 92, 9, 74, 30, TRUE);
     MoveWindow(g_studio.check_button, 174, 9, 82, 30, TRUE);
     MoveWindow(g_studio.run_button, 264, 9, 74, 30, TRUE);
+    MoveWindow(g_studio.format_button, 346, 9, 84, 30, TRUE);
 }
 
 static HMENU create_main_menu(void) {
@@ -740,6 +856,7 @@ static HMENU create_main_menu(void) {
     AppendMenuW(file_menu, MF_STRING, ID_FILE_EXIT, L"Exit");
     AppendMenuW(edit_menu, MF_STRING, ID_EDIT_UNDO, L"Undo\tCtrl+Z");
     AppendMenuW(edit_menu, MF_STRING, ID_EDIT_REDO, L"Redo\tCtrl+Y");
+    AppendMenuW(edit_menu, MF_STRING, ID_EDIT_FORMAT, L"Format source\tCtrl+Shift+F");
     AppendMenuW(run_menu, MF_STRING, ID_RUN_CHECK, L"Check source\tShift+F5");
     AppendMenuW(run_menu, MF_STRING, ID_RUN_START, L"Run source\tF5");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)file_menu, L"File");
@@ -784,10 +901,13 @@ static void create_controls(HWND window) {
     g_studio.run_button = CreateWindowExW(0, L"BUTTON", L"Run",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         264, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_RUN, g_instance, NULL);
+    g_studio.format_button = CreateWindowExW(0, L"BUTTON", L"Format",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        346, 9, 84, 30, window, (HMENU)(INT_PTR)ID_BUTTON_FORMAT, g_instance, NULL);
     if (g_ui_font != NULL) {
         HWND controls[] = {g_studio.project_tree, g_studio.inspector, g_studio.status,
                            g_studio.open_button, g_studio.save_button,
-                           g_studio.check_button, g_studio.run_button};
+                           g_studio.check_button, g_studio.run_button, g_studio.format_button};
         size_t index;
         for (index = 0u; index < sizeof controls / sizeof controls[0]; ++index)
             SendMessageW(controls[index], WM_SETFONT, (WPARAM)g_ui_font, TRUE);
@@ -861,6 +981,10 @@ static void handle_command(HWND window, int command_id) {
         case ID_RUN_START:
         case ID_BUTTON_RUN:
             start_engine(0);
+            break;
+        case ID_EDIT_FORMAT:
+        case ID_BUTTON_FORMAT:
+            format_source();
             break;
         default:
             break;
@@ -1011,6 +1135,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
             {FVIRTKEY | FCONTROL | FSHIFT, 'S', ID_FILE_SAVE_AS},
             {FVIRTKEY | FCONTROL, 'Z', ID_EDIT_UNDO},
             {FVIRTKEY | FCONTROL, 'Y', ID_EDIT_REDO},
+            {FVIRTKEY | FCONTROL | FSHIFT, 'F', ID_EDIT_FORMAT},
             {FVIRTKEY, VK_F5, ID_RUN_START},
             {FVIRTKEY | FSHIFT, VK_F5, ID_RUN_CHECK}
         };
