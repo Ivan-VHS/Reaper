@@ -7,7 +7,7 @@ from typing import Any
 
 from .errors import ParseError
 from .lexer import Token, tokenize
-from .source import SourceSpan
+from .source import SourceSpan, Span
 from .source_profile import localize_parse_message, span_for_token
 
 
@@ -23,11 +23,12 @@ class Node:
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
     end_token: Token | None = field(default=None, repr=False, compare=False)
+    span: SourceSpan | None = field(default=None, repr=False, compare=False)
+    start_token: Token | None = field(default=None, repr=False, compare=False)
 
-    @property
-    def span(self) -> SourceSpan | None:
-        """Return the originating token span when the lexer supplies one."""
-        return getattr(self.token, "span", None)
+    def __post_init__(self) -> None:
+        if self.span is None:
+            self.span = getattr(self.token, "span", None)
 
 
 _PRECEDENCE = {
@@ -568,6 +569,8 @@ class Parser:
                 expression = self._expression()
                 closing = self._consume(")", "expected ')' after expression")
                 expression.span = Span.cover(token.span, expression.span, closing.span)
+                expression.start_token = token
+                expression.end_token = closing
                 return expression
 
             if token.kind in {"TRUE", "FALSE"}:
@@ -587,31 +590,33 @@ class Parser:
             token = self._previous()
             items: list[Node] = []
             self._skip_newlines()
-
             if not self._check("]"):
                 while True:
-                    key = self._advance()
-                    if key.kind not in {"IDENT", "STRING"}:
-                        raise self._error(key, "map keys must be names or text literals")
-                    self._consume(":", "expected ':' after map key")
-                    value = self._expression()
-                    entries.append(Node("map_entry", key, value=key.value, children=[value]))
+                    items.append(self._expression())
                     self._skip_newlines()
-
                     if not self._match(","):
                         break
-
                     self._skip_newlines()
+            closing = self._consume("]", "expected ']' after list")
+            return Node(
+                "list",
+                token,
+                children=items,
+                end_token=closing,
+                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+            )
 
-            self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items)
         if self._match("{"):
             token = self._previous()
             entries: list[Node] = []
             self._skip_newlines()
             if not self._check("}"):
                 while True:
-                    key = self._expression()
+                    if self._check("IDENT") or self._check("STRING"):
+                        key_token = self._advance()
+                        key = Node("literal", key_token, value=key_token.value)
+                    else:
+                        key = self._expression()
                     self._consume(":", "expected ':' between dictionary key and value")
                     value = self._expression()
                     entries.extend((key, value))
@@ -619,11 +624,15 @@ class Parser:
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-            closing = self._consume("]", "expected ']' after list")
+            closing = self._consume("}", "expected '}' after map")
             return Node(
-                "list", token, children=items,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+                "map",
+                token,
+                children=entries,
+                end_token=closing,
+                span=Span.cover(token.span, *(item.span for item in entries), closing.span),
             )
+
         raise self._error(self._peek(), "expected an expression")
 
     def _statement_end(self) -> None:

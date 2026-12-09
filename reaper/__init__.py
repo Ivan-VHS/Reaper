@@ -98,6 +98,11 @@ from .embedded import (
     embedded_targets,
     embedded_toolchain,
 )
+from .functionalitet import (
+    FUNCTIONALITET_SCHEMA, FunctionalitetError, FunctionalitetKind,
+    FunctionalitetRegistry, FunctionalitetSpec, build_functionalitet,
+    functionalitet_kinds, normalize_functionalitet_kind,
+)
 from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
@@ -138,6 +143,9 @@ __all__ = [
     "embedded_toolchain", "embedded_inspect", "embedded_build_plan", "SyntaxProfile",
     "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
     "register_syntax_profile", "resolve_syntax_profile",
+    "FUNCTIONALITET_SCHEMA", "FunctionalitetError", "FunctionalitetKind",
+    "FunctionalitetRegistry", "FunctionalitetSpec", "build_functionalitet",
+    "functionalitet_kinds", "normalize_functionalitet_kind",
     "CLifeError", "CLifeSnapshot", "FaultType", "AwakeningBranch",
     "FaultEvent", "RuntimeState", "save_snapshot", "load_snapshot",
     "restore_snapshot", "branch_awakening", "handle_fault", "transition_steps",

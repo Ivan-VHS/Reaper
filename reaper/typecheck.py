@@ -57,6 +57,11 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ffi_close": (1, 1), "pytyliki_open": (1, 1),
     "maza_status": (1, 1), "maza_links": (0, 0),
     "maza_refresh": (1, 1), "maza_detach": (1, 1),
+    "functionalitet": (1, 1), "functionalitet_register": (1, 1),
+    "functionalitet_enable": (1, 1), "functionalitet_disable": (1, 1),
+    "functionalitet_get": (1, 1), "functionalitet_list": (0, 0),
+    "functionalitet_supports": (2, 2), "functionalitet_extend": (2, 2),
+    "functionalitet_kinds": (0, 0),
 }
 
 BUILTIN_RETURN: dict[str, str] = {
@@ -83,6 +88,11 @@ BUILTIN_RETURN: dict[str, str] = {
     "ffi_bind": "Function", "ffi_close": "Nothing", "pytyliki_open": "Bridge",
     "maza_status": "Map", "maza_links": "List[Any]",
     "maza_refresh": "Map", "maza_detach": "Bool",
+    "functionalitet": "Map", "functionalitet_register": "Bool",
+    "functionalitet_enable": "Bool", "functionalitet_disable": "Bool",
+    "functionalitet_get": "Optional[Map]", "functionalitet_list": "List[Map]",
+    "functionalitet_supports": "Bool", "functionalitet_extend": "Map",
+    "functionalitet_kinds": "List[Map]",
 }
 
 
@@ -362,6 +372,19 @@ class TypeChecker:
             return binding.type_name if binding else ANY
         if node.kind == "list":
             return f"List[{self._unify_all([self._expression(item) for item in children])}]"
+        if node.kind == "map":
+            if len(children) % 2:
+                self._report(node, "RPR-T0022", "map literal must contain key/value pairs")
+                return "Map"
+            for offset in range(0, len(children), 2):
+                key_type = self._expression(children[offset])
+                self._expression(children[offset + 1])
+                if key_type not in {"Text", "Int", "Float", "Bool", ANY}:
+                    self._report(
+                        children[offset], "RPR-T0023",
+                        f"map key must be a hashable scalar, got {key_type}",
+                    )
+            return "Map"
         if node.kind == "index":
             collection_type = self._expression(children[0])
             index_type = self._expression(children[1])
@@ -710,6 +733,37 @@ class TypeChecker:
             for value_type in types[:2]:
                 if value_type not in {"Int", ANY}:
                     self._report(node, "RPR-T0009", f"{name}() expects Int arguments, got {value_type}")
+
+        if name in {"functionalitet", "functionalitet_register"}:
+            if types[0] not in {"Map", ANY}:
+                self._report(
+                    node, "RPR-T0020",
+                    f"{name}() expects a functionalitet descriptor Map, got {types[0]}",
+                )
+        if name in {"functionalitet_enable", "functionalitet_disable", "functionalitet_get"}:
+            if types[0] not in {"Text", ANY}:
+                self._report(
+                    node, "RPR-T0021",
+                    f"{name}() expects a functionalitet name as Text, got {types[0]}",
+                )
+        if name == "functionalitet_supports":
+            for value_type in types[:2]:
+                if value_type not in {"Text", ANY}:
+                    self._report(
+                        node, "RPR-T0021",
+                        f"functionalitet_supports() expects Text arguments, got {value_type}",
+                    )
+        if name == "functionalitet_extend":
+            if types[0] not in {"Text", ANY}:
+                self._report(
+                    node, "RPR-T0021",
+                    f"functionalitet_extend() base name must be Text, got {types[0]}",
+                )
+            if types[1] not in {"Map", ANY}:
+                self._report(
+                    node, "RPR-T0020",
+                    f"functionalitet_extend() patch must be a Map, got {types[1]}",
+                )
 
         if name in {"duck_has", "duck_supports"} and len(types) > 1:
             if types[1] not in {"Text", ANY}:

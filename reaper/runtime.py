@@ -40,6 +40,7 @@ from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
+from .functionalitet import FunctionalitetRegistry, build_functionalitet, functionalitet_kinds
 
 
 def _is_register_number(value: Any) -> bool:
@@ -238,6 +239,9 @@ class Interpreter:
         self.resources = ResourceManager(max_open=max_open_resources)
         self.module_loader = ModuleLoader(self)
         self.maza = MazaManager(self, maza_poll_interval_ms)
+        self.functionalitet = FunctionalitetRegistry(
+            max_entries=min(max_collection_items, 4_096)
+        )
         self.debugger = debugger
         self.consent_authority = consent_authority
         self.capsules = (
@@ -753,6 +757,18 @@ class Interpreter:
         register("maza_links", self.maza.links, 0, 0)
         register("maza_refresh", self.maza.refresh, 1, 1)
         register("maza_detach", self.maza.detach, 1, 1)
+
+        # Functionalitet is a declarative capability model. Registering or enabling
+        # descriptors never executes host code or mutates the parser/compiler.
+        register("functionalitet", build_functionalitet, 1, 1)
+        register("functionalitet_register", self.functionalitet.register, 1, 1)
+        register("functionalitet_enable", self.functionalitet.enable, 1, 1)
+        register("functionalitet_disable", self.functionalitet.disable, 1, 1)
+        register("functionalitet_get", self.functionalitet.get, 1, 1)
+        register("functionalitet_list", self.functionalitet.list, 0, 0)
+        register("functionalitet_supports", self.functionalitet.supports, 2, 2)
+        register("functionalitet_extend", self.functionalitet.extend, 2, 2)
+        register("functionalitet_kinds", functionalitet_kinds, 0, 0)
 
         def sequence(value: Any) -> Any:
             if not isinstance(value, (list, tuple, str, range)):

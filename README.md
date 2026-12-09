@@ -21,6 +21,7 @@ The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags 
 - **Contracts:** supported constructs express preconditions, postconditions and state invariants.
 - **Effects:** I/O, state changes and privileged operations have explicit boundaries.
 - **Diagnostics:** stable diagnostic codes and source locations serve CLI and editor workflows.
+- **Functionalitet:** versioned, declarative language-capability descriptors with validated parameters, dependency activation, inheritance and capability introspection.
 - **Execution:** the Python reference runtime is the behavioral reference for the supported language slice.
 - **KA profile:** Ukrainian keywords and Unicode identifiers map to the same canonical semantics.
 

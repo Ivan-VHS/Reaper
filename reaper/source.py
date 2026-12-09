@@ -38,6 +38,29 @@ class SourceSpan:
         if self.end_line == self.line and self.end_column < self.column:
             raise ValueError("source span end column precedes its start column")
 
+    @classmethod
+    def cover(cls, *spans: "SourceSpan | None") -> "SourceSpan | None":
+        """Return the smallest source range covering all supplied spans."""
+        valid = [span for span in spans if span is not None]
+        if not valid:
+            return None
+        source_id = valid[0].source_id
+        if any(span.source_id != source_id for span in valid):
+            raise ValueError("cannot combine source spans from different files")
+        first = min(valid, key=lambda span: (span.start, span.byte_start))
+        last = max(valid, key=lambda span: (span.end, span.byte_end))
+        return cls(
+            start=first.start,
+            end=last.end,
+            line=first.line,
+            column=first.column,
+            end_line=last.end_line,
+            end_column=last.end_column,
+            byte_start=first.byte_start,
+            byte_end=last.byte_end,
+            source_id=source_id,
+        )
+
     @property
     def length_bytes(self) -> int:
         return self.byte_end - self.byte_start
