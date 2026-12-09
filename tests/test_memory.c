@@ -67,6 +67,8 @@ static void test_arena_bounds_and_alignment(void)
     assert(stats.peak_used >= 16u);
     assert(reaper_arena_destroy(&arena) == REAPER_MEMORY_OK);
 
+    assert(reaper_arena_init(&arena, &arena, sizeof(arena)) ==
+           REAPER_MEMORY_INVALID_ARGUMENT);
     assert(reaper_arena_init(&arena, NULL, 0u) == REAPER_MEMORY_OK);
     assert(reaper_arena_alloc(&arena, 1u, 1u, &first) ==
            REAPER_MEMORY_CAPACITY_EXCEEDED);
@@ -230,6 +232,25 @@ static void test_invalid_view_ranges(void)
     ) == REAPER_MEMORY_OVERFLOW);
 }
 
+static void test_overlapping_view_copies(void)
+{
+    unsigned char bytes[16];
+    ReaperMemoryView view;
+
+    for (size_t index = 0u; index < sizeof(bytes); ++index) {
+        bytes[index] = (unsigned char)index;
+    }
+    assert(reaper_memory_view_init(
+        &view, bytes, 2u, REAPER_MEMORY_TYPE_U64, 8u, sizeof(bytes), 0u
+    ) == REAPER_MEMORY_OK);
+    assert(reaper_memory_view_read(&view, 0u, bytes + 1u, 8u) ==
+           REAPER_MEMORY_OK);
+    assert(bytes[1] == 0u && bytes[2] == 1u && bytes[8] == 7u);
+    assert(reaper_memory_view_write(&view, 1u, bytes + 1u, 8u) ==
+           REAPER_MEMORY_OK);
+    assert(bytes[8] == 0u && bytes[15] == 7u);
+}
+
 int main(void)
 {
     assert(strcmp(reaper_memory_status_string(REAPER_MEMORY_OK), "success") == 0);
@@ -243,6 +264,7 @@ int main(void)
     test_allocator_failure_and_ownership();
     test_typed_strided_views();
     test_invalid_view_ranges();
+    test_overlapping_view_copies();
     puts("Reaper memory kernel tests passed");
     return 0;
 }
