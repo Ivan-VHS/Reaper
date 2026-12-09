@@ -83,7 +83,7 @@ from .memory import HeapLimitError, MemoryManager, RegionError
 from .resources import ResourceHandle, ResourceManager
 from .file_formats import (
     FileFormat, classify_file, file_backend, file_format, file_format_registry,
-    file_is_artifact, file_is_generated, file_is_secret, file_is_text, file_kind,
+    file_is_artifact, file_is_generated, file_is_secret, file_is_test, file_is_text, file_kind,
 )
 from .ffi import CAbiLibrary, FfiError, NativeFunction, PytylikiBridge
 from .debugger import DebugSnapshot, DebuggerStopped, RuntimeDebugger
