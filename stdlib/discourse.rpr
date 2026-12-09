@@ -122,7 +122,7 @@ craft _jurisdiction_valid(jurisdiction) {
     when kind(jurisdiction) != "list" or size(jurisdiction) != 3 or jurisdiction[0] != "JURISDICTION_V1" {
         yield false
     }
-    when not _text(jurisdiction[1], 128) {
+    when not _text(jurisdiction[1], 128) or kind(jurisdiction[2]) != "list" {
         yield false
     }
     when size(jurisdiction[2]) == 0 {
