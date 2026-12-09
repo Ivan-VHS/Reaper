@@ -22,6 +22,27 @@ export craft validate_feature_vector(features) {
     yield ""
 }
 
+craft validate_candidate_ids(candidate_ids) {
+    when kind(candidate_ids) != "list" or size(candidate_ids) < 2 or size(candidate_ids) > MAX_CANDIDATES {
+        yield "VHS-NLA-CANDIDATES-0001: candidate count must be in 2..64"
+    }
+    vary index := 0
+    loop while index < size(candidate_ids) {
+        when kind(candidate_ids[index]) != "text" or size(candidate_ids[index]) == 0 {
+            yield "VHS-NLA-CANDIDATES-0002: candidate IDs must be non-empty text"
+        }
+        vary other := index + 1
+        loop while other < size(candidate_ids) {
+            when candidate_ids[index] == candidate_ids[other] {
+                yield "VHS-NLA-CANDIDATES-0003: duplicate candidate IDs are forbidden"
+            }
+            change other := other + 1
+        }
+        change index := index + 1
+    }
+    yield ""
+}
+
 export craft score_profiles(contract, model, features, candidate_ids, minimum_score, minimum_margin) {
     make contract_error := neural["validate_contract"](contract)
     when contract_error != "" {
@@ -38,8 +59,9 @@ export craft score_profiles(contract, model, features, candidate_ids, minimum_sc
     when model[1][0] != FEATURE_COUNT {
         yield ["ERR", "VHS-NLA-MODEL-0001: model input width does not match feature schema v1"]
     }
-    when kind(candidate_ids) != "list" or size(candidate_ids) < 2 or size(candidate_ids) > MAX_CANDIDATES {
-        yield ["ERR", "VHS-NLA-CANDIDATES-0001: candidate count must be in 2..64"]
+    make candidates_error := validate_candidate_ids(candidate_ids)
+    when candidates_error != "" {
+        yield ["ERR", candidates_error]
     }
     when model[1][size(model[1]) - 1] != size(candidate_ids) {
         yield ["ERR", "VHS-NLA-MODEL-0002: output width must match candidate order"]
@@ -53,21 +75,6 @@ export craft score_profiles(contract, model, features, candidate_ids, minimum_sc
     }
     when not neural["valid_number"](minimum_margin) or minimum_margin < 0 or minimum_margin > 2000000 {
         yield ["ERR", "VHS-NLA-THRESHOLD-0002: score margin must be in 0..2000000"]
-    }
-
-    vary index := 0
-    loop while index < size(candidate_ids) {
-        when kind(candidate_ids[index]) != "text" or size(candidate_ids[index]) == 0 {
-            yield ["ERR", "VHS-NLA-CANDIDATES-0002: candidate IDs must be non-empty text"]
-        }
-        vary other := index + 1
-        loop while other < size(candidate_ids) {
-            when candidate_ids[index] == candidate_ids[other] {
-                yield ["ERR", "VHS-NLA-CANDIDATES-0003: duplicate candidate IDs are forbidden"]
-            }
-            change other := other + 1
-        }
-        change index := index + 1
     }
 
     make prediction := neural["predict"](model, features)
@@ -156,3 +163,70 @@ export craft corroborate_profile(suggestion, extension_profile, manifest_profile
     yield ["REVIEW", candidate, suggestion[2], suggestion[3], suggestion[4],
            "corroborated_by_independent_signals", "execution_not_authorized"]
 }
+
+export craft train_profile_model(contract, model, training_set, candidate_ids, epochs) {
+    make contract_error := neural["validate_contract"](contract)
+    when contract_error != "" {
+        yield ["ERR", contract_error]
+    }
+    when contract[5] != "offline_batch" {
+        yield ["ERR", "VHS-NLA-TRAIN-0001: profile training requires offline_batch mode"]
+    }
+    make model_error := neural["validate_network"](model)
+    when model_error != "" {
+        yield ["ERR", model_error]
+    }
+    make candidates_error := validate_candidate_ids(candidate_ids)
+    when candidates_error != "" {
+        yield ["ERR", candidates_error]
+    }
+    when model[1][0] != FEATURE_COUNT or model[1][size(model[1]) - 1] != size(candidate_ids) {
+        yield ["ERR", "VHS-NLA-TRAIN-0002: model dimensions do not match the feature and candidate schemas"]
+    }
+    when kind(training_set) != "list" or size(training_set) < 1 or size(training_set) > 1024 {
+        yield ["ERR", "VHS-NLA-TRAIN-0003: training set must contain 1..1024 samples"]
+    }
+    when kind(epochs) != "number" or epochs % 1 != 0 or epochs < 1 or epochs > 1000 {
+        yield ["ERR", "VHS-NLA-TRAIN-0004: epoch count must be in 1..1000"]
+    }
+    when size(training_set) > contract[8] or size(training_set) * epochs > contract[9] {
+        yield ["ERR", "VHS-NLA-TRAIN-0005: requested samples or steps exceed the neural contract"]
+    }
+
+    vary sample_index := 0
+    loop while sample_index < size(training_set) {
+        make sample := training_set[sample_index]
+        when kind(sample) != "list" or size(sample) != 2 {
+            yield ["ERR", "VHS-NLA-TRAIN-0006: each sample must contain features and one-hot target"]
+        }
+        make feature_error := validate_feature_vector(sample[0])
+        when feature_error != "" {
+            yield ["ERR", feature_error]
+        }
+        make target_error := neural["validate_vector"](sample[1], size(candidate_ids), "language target")
+        when target_error != "" {
+            yield ["ERR", target_error]
+        }
+        vary target_total := 0
+        vary target_index := 0
+        loop while target_index < size(sample[1]) {
+            when sample[1][target_index] != 0 and sample[1][target_index] != 1 {
+                yield ["ERR", "VHS-NLA-TRAIN-0007: targets must use one-hot values"]
+            }
+            change target_total := target_total + sample[1][target_index]
+            change target_index := target_index + 1
+        }
+        when target_total != 1 {
+            yield ["ERR", "VHS-NLA-TRAIN-0008: each target must select exactly one candidate"]
+        }
+        change sample_index := sample_index + 1
+    }
+
+    make trained := neural["train_batch"](model, training_set, epochs)
+    when trained[0] != "OK" {
+        yield ["ERR", trained[1]]
+    }
+    yield ["OK", trained[1], trained[2], "local_offline_training",
+           "holdout_and_conformance_validation_required"]
+}
+
