@@ -183,13 +183,13 @@ class PrismRuntimeTests(unittest.TestCase):
             ('make b := osnova({ invariants: ["invented"] })', "unsupported osnova invariant"),
             ('make s := vtoraya({ nope: 3 })', "expected a Reaper function"),
             (
-                'craft one(x) { yield x }\\nmake b := osnova({ max_steps: 1 })\\n'
-                'make s := vtoraya({ one: one })\\nmake p := prism("too_many", b, s, ["one", "one"])',
+                'craft one(x) { yield x }\nmake b := osnova({ max_steps: 1 })\n'
+                'make s := vtoraya({ one: one })\nmake p := prism("too_many", b, s, ["one", "one"])',
                 "must not contain duplicates",
             ),
             (
-                'craft one(x) { yield x }\\nmake b := osnova({ max_steps: 1 })\\n'
-                'make s := vtoraya({ one: one })\\nmake p := prism("too_many", b, s, ["one", "missing"])',
+                'craft one(x) { yield x }\nmake b := osnova({ max_steps: 1 })\n'
+                'make s := vtoraya({ one: one })\nmake p := prism("too_many", b, s, ["one", "missing"])',
                 "unknown vtoraya facet",
             ),
         )
