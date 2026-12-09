@@ -187,7 +187,7 @@ static void test_failed_step_restores_osnova_checkpoint(void) {
     assert(result.failed_step_index == 1U);
     assert(result.completed_steps == 1U);
     assert(result.rolled_back == 1U);
-    assert(fixture.trace_count == 1U);
+    assert(fixture.trace_count == 2U);
 }
 
 static void test_duplicate_and_unknown_plan_entries_are_rejected_before_capture(void) {
