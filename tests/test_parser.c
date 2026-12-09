@@ -78,12 +78,16 @@ static void arena_parse_failure_rolls_back(void)
     assert(reaper_arena_alloc(&arena, 8u, 8u, &reserved) ==
            REAPER_MEMORY_OK);
     assert(reserved != NULL);
+    memset(reserved, 0xA5, 8u);
     assert(reaper_arena_mark(&arena, &before) == REAPER_MEMORY_OK);
     assert(!parse_in_arena("1 + )", &arena, &ast, &error));
     assert(ast.items == NULL && ast.length == 0u);
     assert(reaper_arena_get_stats(&arena, &after) == REAPER_MEMORY_OK);
     assert(after.used == before.used);
     assert(after.allocation_count == before.allocation_count);
+    for (size_t index = 0u; index < 8u; ++index) {
+        assert(((const unsigned char *)reserved)[index] == 0xA5u);
+    }
     assert(reaper_arena_destroy(&arena) == REAPER_MEMORY_OK);
 }
 
@@ -108,6 +112,17 @@ static void arena_capacity_failure_rolls_back(void)
     assert(stats.used == 0u);
     assert(stats.allocation_count == 0u);
     assert(reaper_arena_destroy(&arena) == REAPER_MEMORY_OK);
+}
+
+static void arena_parse_rejects_uninitialized_arena(void)
+{
+    ReaperArena arena = {0};
+    ReaperAst ast;
+    ReaperParseError error;
+
+    assert(!parse_in_arena("1 + 2", &arena, &ast, &error));
+    assert(ast.items == NULL && ast.length == 0u);
+    assert(strstr(error.message, "invalid arena state") != NULL);
 }
 
 static void precedence_test(void){ReaperAst a;ReaperParseError e;assert(parse("1 + 2 * 3",&a,&e));assert(a.length==5);assert(!strcmp(a.items[a.root].text,"+"));assert(!strcmp(a.items[a.items[a.root].right].text,"*"));reaper_ast_free(&a);}
@@ -182,4 +197,4 @@ static void json_test(void){
  assert(strstr(b,"\"source_bytes\":"));assert(strstr(b,"\"byte_start\":"));assert(strstr(b,"\"byte_end\":"));
  fclose(f);reaper_ast_free(&a);
 }
-int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();arena_backed_parse_test();arena_parse_failure_rolls_back();arena_capacity_failure_rolls_back();byte_span_test();json_test();puts("native parser tests: 10 groups passed");return 0;}
+int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();most_boolean_operator_test();trailing_test();paren_test();nesting_limit_test();arena_backed_parse_test();arena_parse_failure_rolls_back();arena_capacity_failure_rolls_back();arena_parse_rejects_uninitialized_arena();byte_span_test();json_test();puts("native parser tests: 15 groups passed");return 0;}
