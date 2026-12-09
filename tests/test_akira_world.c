@@ -122,6 +122,19 @@ static void test_invalid_calendar_date(const char *json)
     free(broken);
 }
 
+static void test_non_predecessor_event_reference(const char *json)
+{
+    size_t length = 0u;
+    char *broken = replace_once(
+        json,
+        "\\"cause_event_ids\\": [],\\n      \\"actor_ids\\": [\\n        \\"akira\\"",
+        "\\"cause_event_ids\\": [\\n        \\"akira_stadium_confrontation\\"\\n      ],\\n      \\"actor_ids\\": [\\n        \\"akira\\"",
+        &length
+    );
+    expect_failure(broken, length, REAPER_AKIRA_WORLD_TIME_ERROR);
+    free(broken);
+}
+
 static void test_wrong_schema_and_invalid_json(const char *json, size_t length)
 {
     size_t changed_length = 0u;
@@ -145,6 +158,7 @@ int main(void)
     test_duplicate_character_id(json);
     test_unknown_character_reference(json);
     test_invalid_calendar_date(json);
+    test_non_predecessor_event_reference(json);
     test_wrong_schema_and_invalid_json(json, length);
 
     free(json);
