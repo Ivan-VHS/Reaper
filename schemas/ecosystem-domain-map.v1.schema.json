@@ -243,8 +243,21 @@
                 "effects": {
                   "type": "array",
                   "items": {
-                    "type": "string",
-                    "minLength": 1
+                    "enum": [
+                      "pure",
+                      "filesystem.read",
+                      "filesystem.write",
+                      "database.local",
+                      "clock.read",
+                      "process.spawn",
+                      "network.client",
+                      "ffi.load",
+                      "hardware.read",
+                      "hardware.write",
+                      "crypto.verify",
+                      "audio.offline",
+                      "audio.realtime"
+                    ]
                   },
                   "uniqueItems": true
                 },
