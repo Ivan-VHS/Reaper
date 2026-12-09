@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ivan-vhs.github.io/reaper/schemas/bav.federated.security.report.v2.schema.json",
+  "title": "BAV federated Reaper repository and DAK endpoint report v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "scanner",
+    "repository",
+    "verdict",
+    "risk_score",
+    "findings_count",
+    "findings",
+    "components",
+    "policy",
+    "scan"
+  ],
+  "properties": {
+    "schema": { "const": "bav.federated.security.report.v2" },
+    "scanner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "repository": { "type": "string", "minLength": 1 },
+    "verdict": { "enum": ["blocked", "review", "clear", "unknown"] },
+    "risk_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "findings_count": { "type": "integer", "minimum": 0, "maximum": 200000 },
+    "findings": {
+      "type": "array",
+      "maxItems": 200000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_id", "severity", "enforcement", "path", "line",
+          "message", "remediation", "component"
+        ],
+        "properties": {
+          "rule_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+          "enforcement": { "enum": ["block", "review", "governance", "observe"] },
+          "path": { "type": "string", "maxLength": 4096 },
+          "line": { "type": ["integer", "null"], "minimum": 1 },
+          "message": { "type": "string", "maxLength": 16384 },
+          "remediation": { "type": "string", "maxLength": 16384 },
+          "component": { "enum": ["beelzebul", "java_guard", "dak_endpoint"] },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "file_size": { "type": "integer", "minimum": 0, "maximum": 1125899906842624 }
+        }
+      }
+    },
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["beelzebul", "java_guard", "dak_endpoint"],
+      "properties": {
+        "beelzebul": { "$ref": "#/$defs/repository_component" },
+        "java_guard": { "$ref": "#/$defs/repository_component" },
+        "dak_endpoint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict", "risk_score", "findings_count", "rules_total",
+            "files_scanned", "bytes_scanned", "skipped", "failures",
+            "cancelled", "complete", "report_schema", "report_sha256",
+            "kernel_enforcement", "on_access_interception"
+          ],
+          "properties": {
+            "verdict": { "enum": ["review", "clear", "unknown"] },
+            "risk_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "findings_count": { "type": "integer", "minimum": 0, "maximum": 100000 },
+            "rules_total": { "type": "integer", "const": 0 },
+            "files_scanned": { "type": "integer", "minimum": 0, "maximum": 100000 },
+            "bytes_scanned": { "type": "integer", "minimum": 0, "maximum": 1125899906842624 },
+            "skipped": { "type": "integer", "minimum": 0, "maximum": 100000 },
+            "failures": { "type": "integer", "minimum": 0, "maximum": 100000 },
+            "cancelled": { "type": "boolean" },
+            "complete": { "type": "boolean" },
+            "report_schema": { "const": "beelzebub.scan-report.v1" },
+            "report_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "kernel_enforcement": { "const": false },
+            "on_access_interception": { "const": false }
+          }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical", "beelzebul_rules", "java_guard_rules",
+        "secret_values_in_reports", "endpoint_scanner",
+        "endpoint_report_schema", "endpoint_report_sha256"
+      ],
+      "properties": {
+        "canonical": { "type": "string" },
+        "beelzebul_rules": { "type": "integer", "minimum": 0 },
+        "java_guard_rules": { "type": "integer", "minimum": 0 },
+        "secret_values_in_reports": { "const": false },
+        "endpoint_scanner": { "const": "DAK Beelzebub AV" },
+        "endpoint_report_schema": { "const": "beelzebub.scan-report.v1" },
+        "endpoint_report_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root", "tracked_paths", "text_files_scanned", "bytes_scanned",
+        "read_only", "project_code_executed"
+      ],
+      "properties": {
+        "root": { "type": "string" },
+        "tracked_paths": { "type": "integer", "minimum": 0 },
+        "text_files_scanned": { "type": "integer", "minimum": 0 },
+        "bytes_scanned": { "type": "integer", "minimum": 0 },
+        "read_only": { "const": true },
+        "project_code_executed": { "const": false }
+      }
+    }
+  },
+  "$defs": {
+    "repository_component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verdict", "risk_score", "findings_count", "rules_total"],
+      "properties": {
+        "verdict": { "enum": ["blocked", "review", "clear", "unknown"] },
+        "risk_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "findings_count": { "type": "integer", "minimum": 0 },
+        "rules_total": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
