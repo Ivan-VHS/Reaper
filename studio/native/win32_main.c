@@ -300,28 +300,139 @@ static int choose_source_file(wchar_t *path, size_t capacity, int save_dialog) {
     return 1;
 }
 
-static void refresh_project_tree(void) {
+static int project_entry_is_ignored(const WIN32_FIND_DATAW *entry) {
+    const wchar_t *name;
+    if (entry == NULL) return 1;
+    if ((entry->dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN |
+         FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_REPARSE_POINT)) != 0u) return 1;
+    name = entry->cFileName;
+    if (wcscmp(name, L".") == 0 || wcscmp(name, L"..") == 0) return 1;
+    if ((entry->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0u &&
+        (_wcsicmp(name, L".git") == 0 || _wcsicmp(name, L".venv") == 0 ||
+         _wcsicmp(name, L"venv") == 0 || _wcsicmp(name, L"node_modules") == 0 ||
+         _wcsicmp(name, L"__pycache__") == 0 || _wcsicmp(name, L"build") == 0 ||
+         _wcsicmp(name, L"dist") == 0 || _wcsicmp(name, L".pytest_cache") == 0 ||
+         _wcsicmp(name, L".mypy_cache") == 0)) return 1;
+    return 0;
+}
+
+static HTREEITEM insert_project_tree_item(HTREEITEM parent,
+                                           const wchar_t *label,
+                                           const wchar_t *path) {
     TVINSERTSTRUCTW item;
-    wchar_t root_label[] = L"PROJECT";
-    wchar_t file_label[APP_MAX_PATH];
+    wchar_t *stored_path = NULL;
+    size_t length;
+    if (label == NULL || path == NULL) return NULL;
+    length = wcslen(path);
+    if (length >= APP_MAX_PATH || length > (SIZE_MAX / sizeof *stored_path) - 1u)
+        return NULL;
+    stored_path = (wchar_t *)malloc((length + 1u) * sizeof *stored_path);
+    if (stored_path == NULL) return NULL;
+    memcpy(stored_path, path, (length + 1u) * sizeof *stored_path);
+    ZeroMemory(&item, sizeof item);
+    item.hParent = parent;
+    item.hInsertAfter = TVI_SORT;
+    item.item.mask = TVIF_TEXT | TVIF_PARAM;
+    item.item.pszText = (LPWSTR)label;
+    item.item.lParam = (LPARAM)stored_path;
+    {
+        HTREEITEM inserted = TreeView_InsertItem(g_studio.project_tree, &item);
+        if (inserted == NULL) free(stored_path);
+        return inserted;
+    }
+}
+
+static void add_project_tree_children(HTREEITEM parent,
+                                      const wchar_t *folder,
+                                      unsigned int depth,
+                                      size_t *remaining) {
+    WIN32_FIND_DATAW entry;
+    HANDLE search;
+    wchar_t pattern[APP_MAX_PATH];
+    int pattern_length;
+    if (parent == NULL || folder == NULL || remaining == NULL ||
+        *remaining == 0u || depth >= PROJECT_TREE_MAX_DEPTH) return;
+    pattern_length = swprintf(pattern, APP_MAX_PATH, L"%ls\\*", folder);
+    if (pattern_length < 0 || (size_t)pattern_length >= APP_MAX_PATH) return;
+    search = FindFirstFileW(pattern, &entry);
+    if (search == INVALID_HANDLE_VALUE) return;
+    do {
+        wchar_t full_path[APP_MAX_PATH];
+        wchar_t display_name[MAX_PATH + 8u];
+        size_t folder_length;
+        size_t name_length;
+        size_t separator;
+        int path_length;
+        int is_directory;
+        HTREEITEM child;
+        if (*remaining == 0u) break;
+        if (project_entry_is_ignored(&entry)) continue;
+        folder_length = wcslen(folder);
+        name_length = wcslen(entry.cFileName);
+        separator = folder_length > 0u &&
+            folder[folder_length - 1u] != L'\\' ? 1u : 0u;
+        if (folder_length + separator + name_length + 1u > APP_MAX_PATH) continue;
+        path_length = swprintf(full_path, APP_MAX_PATH, L"%ls%ls%ls",
+            folder, separator != 0u ? L"\\" : L"", entry.cFileName);
+        if (path_length < 0 || (size_t)path_length >= APP_MAX_PATH) continue;
+        is_directory = (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0u;
+        if (is_directory) {
+            (void)swprintf(display_name, sizeof display_name / sizeof display_name[0],
+                           L"▸ %ls", entry.cFileName);
+        } else {
+            wcsncpy(display_name, entry.cFileName,
+                    sizeof display_name / sizeof display_name[0] - 1u);
+            display_name[sizeof display_name / sizeof display_name[0] - 1u] = L'\0';
+        }
+        child = insert_project_tree_item(parent, display_name, full_path);
+        if (child == NULL) continue;
+        --(*remaining);
+        if (is_directory)
+            add_project_tree_children(child, full_path, depth + 1u, remaining);
+    } while (FindNextFileW(search, &entry));
+    FindClose(search);
+}
+
+static void refresh_project_tree(void) {
+    wchar_t root_path[APP_MAX_PATH];
+    wchar_t root_label[MAX_PATH];
+    const wchar_t *leaf;
     HTREEITEM root_item;
-    const wchar_t *file_name;
+    size_t remaining = PROJECT_TREE_ENTRY_LIMIT - 1u;
     if (g_studio.project_tree == NULL) return;
     TreeView_DeleteAllItems(g_studio.project_tree);
-    ZeroMemory(&item, sizeof item);
-    item.hParent = TVI_ROOT;
-    item.hInsertAfter = TVI_LAST;
-    item.item.mask = TVIF_TEXT;
-    item.item.pszText = root_label;
-    root_item = TreeView_InsertItem(g_studio.project_tree, &item);
-    if (g_studio.current_file[0] == L'\0') return;
-    file_name = wcsrchr(g_studio.current_file, L'\\');
-    file_name = file_name != NULL ? file_name + 1 : g_studio.current_file;
-    wcsncpy(file_label, file_name, APP_MAX_PATH - 1u);
-    file_label[APP_MAX_PATH - 1u] = L'\0';
-    item.hParent = root_item;
-    item.item.pszText = file_label;
-    (void)TreeView_InsertItem(g_studio.project_tree, &item);
+    root_path[0] = L'\0';
+    if (g_studio.project_root[0] != L'\0') {
+        wcsncpy(root_path, g_studio.project_root, APP_MAX_PATH - 1u);
+        root_path[APP_MAX_PATH - 1u] = L'\0';
+    } else if (g_studio.current_file[0] != L'\0') {
+        wcsncpy(root_path, g_studio.current_file, APP_MAX_PATH - 1u);
+        root_path[APP_MAX_PATH - 1u] = L'\0';
+        leaf = wcsrchr(root_path, L'\\');
+        if (leaf != NULL && leaf != root_path) {
+            root_path[(size_t)(leaf - root_path)] = L'\0';
+            wcsncpy(g_studio.project_root, root_path, APP_MAX_PATH - 1u);
+            g_studio.project_root[APP_MAX_PATH - 1u] = L'\0';
+        } else {
+            root_path[0] = L'\0';
+        }
+    }
+    if (root_path[0] == L'\0') {
+        wcscpy(root_label, L"PROJECT");
+        root_item = TreeView_InsertItem(g_studio.project_tree,
+            &(TVINSERTSTRUCTW){.hParent = TVI_ROOT, .hInsertAfter = TVI_LAST,
+                .item = {.mask = TVIF_TEXT, .pszText = root_label}});
+        (void)root_item;
+        return;
+    }
+    leaf = wcsrchr(root_path, L'\\');
+    leaf = leaf != NULL ? leaf + 1 : root_path;
+    if (*leaf == L'\0') leaf = root_path;
+    wcsncpy(root_label, leaf, MAX_PATH - 1u);
+    root_label[MAX_PATH - 1u] = L'\0';
+    root_item = insert_project_tree_item(TVI_ROOT, root_label, root_path);
+    if (root_item == NULL) return;
+    add_project_tree_children(root_item, root_path, 0u, &remaining);
     TreeView_Expand(g_studio.project_tree, root_item, TVE_EXPAND);
 }
 
