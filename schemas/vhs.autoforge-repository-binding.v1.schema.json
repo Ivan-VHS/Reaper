@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/vhs.autoforge-repository-binding.v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/vhs.autoforge-repository-binding.v1.schema.json",
   "title": "VHS AutoForge Repository Binding v1",
   "type": "object",
   "additionalProperties": false,
