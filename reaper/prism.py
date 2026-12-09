@@ -108,6 +108,8 @@ class PrismRuntime:
             raise PrismContractError("vtoraya expects a map of named Reaper functions")
         if len(capabilities) > self._max_collection_items:
             raise PrismContractError("vtoraya capability limit exceeded")
+        if not capabilities:
+            raise PrismContractError("vtoraya must provide at least one capability")
 
         normalized: list[tuple[str, Any]] = []
         for name, function in capabilities.items():
