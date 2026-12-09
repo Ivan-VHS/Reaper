@@ -36,25 +36,16 @@ class RemoteIdentityTests(unittest.TestCase):
         with self.assertRaises(SovereignError):
             remote_parts("https://user:secret@git.internal.example/Ivan-VHS/Reaper.git")
 
-    def test_mirror_must_be_internal_and_match_repository(self):
+    def test_mirror_must_match_internal_host_and_repository(self):
         self.assertEqual(
             validate_mirror_target(
                 "https://github.com/Ivan-VHS/Reaper.git",
                 "ssh://git@git.internal.example/Ivan-VHS/Reaper.git",
                 "Ivan-VHS/Reaper",
-            "git.internal.example",
+                "git.internal.example",
             ),
             "git.internal.example",
         )
-
-    def test_public_github_is_not_a_mirror_target(self):
-        with self.assertRaises(SovereignError):
-            validate_mirror_target(
-                "https://github.com/Ivan-VHS/Reaper.git",
-                "https://github.com/Ivan-VHS/Reaper.git",
-                "Ivan-VHS/Reaper",
-            "git.internal.example",
-            )
 
     def test_mirror_host_must_match_manifest(self):
         with self.assertRaisesRegex(SovereignError, "IVHS_MIRROR_HOST"):
@@ -65,7 +56,16 @@ class RemoteIdentityTests(unittest.TestCase):
                 "git.internal.example",
             )
 
-    def test_plaintext_mirror_transports_are_rejected(self):
+    def test_public_github_is_not_a_mirror_target(self):
+        with self.assertRaises(SovereignError):
+            validate_mirror_target(
+                "https://github.com/Ivan-VHS/Reaper.git",
+                "https://github.com/Ivan-VHS/Reaper.git",
+                "Ivan-VHS/Reaper",
+                "git.internal.example",
+            )
+
+    def test_plaintext_and_local_mirror_transports_are_rejected(self):
         for target in (
             "http://git.internal.example/Ivan-VHS/Reaper.git",
             "git://git.internal.example/Ivan-VHS/Reaper.git",
@@ -77,7 +77,7 @@ class RemoteIdentityTests(unittest.TestCase):
                         "https://github.com/Ivan-VHS/Reaper.git",
                         target,
                         "Ivan-VHS/Reaper",
-                    "git.internal.example",
+                        "git.internal.example",
                     )
 
     def test_owner_repository_mismatch_is_rejected(self):
@@ -86,7 +86,7 @@ class RemoteIdentityTests(unittest.TestCase):
                 "https://github.com/Ivan-VHS/Reaper.git",
                 "ssh://git@git.internal.example/other/Reaper.git",
                 "Ivan-VHS/Reaper",
-            "git.internal.example",
+                "git.internal.example",
             )
 
     def test_mirror_write_requires_two_explicit_guards(self):
@@ -125,6 +125,7 @@ class ManifestTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         manifest = load_manifest(root)
         self.assertEqual(manifest["repository"], f"Ivan-VHS/{root.name}")
+        self.assertEqual(manifest["mirror_host_env"], "IVHS_MIRROR_HOST")
 
 
 if __name__ == "__main__":
