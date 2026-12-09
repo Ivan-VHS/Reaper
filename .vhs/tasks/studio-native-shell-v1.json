@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "studio-native-shell-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c",
+    "reaper",
+    "python"
+  ],
+  "rationale": "C17 owns the native shell contract and Win32 host; Reaper keeps Studio policy while Python provides verified reference-runtime integration."
+}
