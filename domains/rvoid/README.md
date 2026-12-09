@@ -2,8 +2,8 @@
 
 **Project:** RVoid  
 **Language:** Reaper (.rpr)  
-**Initial milestone:** Control Plane v1  
-**Status:** Contract and deterministic routing prototype; no generative model weights or inference adapter are shipped by this milestone.
+**Initial milestone:** Control Plane + Transformer Contract v1  
+**Status:** Reaper-native routing and architecture contracts; no generative model weights, tensor runtime or inference adapter are shipped by this milestone.
 
 RVoid is planned as an original multilingual, multimodal assistant and model family. The target product experience combines conversational assistance, reasoning, coding, document work, image/audio/video understanding, retrieval, and explicitly granted tools. Its identity is its own model, contracts, memory policy, evaluation system and deployment lifecycle—not a renamed chat window.
 
@@ -11,7 +11,9 @@ The source text supplies the product metaphor: a digital monastery whose chants 
 
 ## What exists in this first slice
 
-The Reaper module at `stdlib/rvoid_core.rpr` provides:
+The Reaper modules provide two executable contract layers:
+
+**Routing core — `stdlib/rvoid_core.rpr`**
 
 - versioned provider, request and response records;
 - validation for model identifiers, capabilities, modalities, token budgets, privacy mode and lifecycle;
@@ -20,7 +22,16 @@ The Reaper module at `stdlib/rvoid_core.rpr` provides:
 - rejection of unbound adapters, unavailable capabilities, over-budget requests and ungranted tool calls;
 - response-envelope validation against the selected route and the original request.
 
-The route planner returns `host_adapter_required`. It does not call an LLM, download weights, tokenize text, open a network connection, execute tools, or claim that a provider is installed. The fixture uses synthetic provider records to test routing decisions.
+**Transformer model contract — `stdlib/rvoid_model.rpr`**
+
+- a versioned decoder-only Transformer descriptor;
+- explicit vocabulary, context, hidden, layer, query-head, KV-head and SwiGLU dimensions;
+- fixed v1 architecture profile: RMSNorm + RoPE + grouped-query attention + SwiGLU;
+- deterministic parameter-count estimation, including tied/untied embeddings;
+- artifact/tokenizer identity and lifecycle validation;
+- inference admission only for a bound model whose input and output fit its context window.
+
+The route planner returns `host_adapter_required`. The model contract calculates metadata; it does not allocate tensors. Neither module calls an LLM, loads weights, downloads artifacts, tokenizes text, opens a network connection, executes tools or claims a provider is installed. The fixtures use synthetic descriptors to test contract behavior.
 
 ## Architecture: the Hymn becomes a system
 
@@ -97,7 +108,7 @@ RVoid should grow into its own decoder-only Transformer family with separately v
 - **RVoid Audio:** speech recognition and speech generation;
 - **RVoid Omni:** unified multimodal model once the data, architecture and compute justify it.
 
-The architecture should reserve support for subword tokenization, RoPE or another versioned positional scheme, RMSNorm, grouped-query attention, SwiGLU, KV cache, continuous batching, constrained decoding, tool-call decoding and quantized weights. Each mechanism must be implemented and benchmarked before being marked available.
+The v1 architecture contract fixes RMSNorm, RoPE, grouped-query attention (GQA) and SwiGLU. It declares vocabulary size, context window, hidden width, layer count, query/KV heads, feed-forward width, storage precision, quantization, tokenizer identity and artifact provenance. The parameter estimator is a reproducible metadata calculation; the trusted loader must still verify actual checkpoint tensors and SHA-256 digests.
 
 Reaper owns model descriptors, task policy, prompt/context contracts, routing, safety decisions and conformance logic. Dense tensor kernels, optimized attention, GPU execution, tokenizer throughput and high-volume serving require a separately verified native backend/host ABI. The existing Reaper Neural Systems v1 module implements bounded dense-network inference and SGD; it is not a Transformer or an LLM.
 
@@ -138,13 +149,14 @@ Feature parity is a product target, not a claim that RVoid already matches the q
 
 | Milestone | Deliverable | Exit condition |
 |---|---|---|
-| 0.1 | Reaper request contracts and router | Conformance fixture passes in reference runtime and VM |
-| 0.2 | Host adapter ABI and local inference adapter | Real model loaded; prompt/response, cancellation, limits and failure tests pass |
-| 0.3 | Tokenizer, embeddings and Hymnal retrieval | Golden tokenization, retrieval and citation precision/recall tests pass |
-| 0.4 | RVoid Transformer inference | Reference tensor tests, native differential tests and memory/performance benchmarks pass |
-| 0.5 | Training pipeline | Reproducible data manifests, tokenizer training, pretraining checkpoints and loss/eval reports |
-| 0.6 | SFT and preference alignment | Held-out task, safety, multilingual and code benchmarks improve without regression |
-| 0.7 | Multimodal and tool runtime | Independent modality suites, tool authorization and end-to-end safety tests pass |
+| 0.1 | Reaper request contracts and router | Routing fixture passes in reference runtime and VM |
+| 0.2 | Transformer architecture contract | Dimensions, parameter estimate, artifact binding and admission fixtures pass |
+| 0.3 | Host adapter ABI and local inference adapter | Real model loaded; prompt/response, cancellation, limits and failure tests pass |
+| 0.4 | Tokenizer, embeddings and Hymnal retrieval | Golden tokenization, retrieval and citation precision/recall tests pass |
+| 0.5 | RVoid Transformer inference | Reference tensor tests, native differential tests and memory/performance benchmarks pass |
+| 0.6 | Training pipeline | Reproducible data manifests, tokenizer training, pretraining checkpoints and loss/eval reports |
+| 0.7 | SFT and preference alignment | Held-out task, safety, multilingual and code benchmarks improve without regression |
+| 0.8 | Multimodal and tool runtime | Independent modality suites, tool authorization and end-to-end safety tests pass |
 | 1.0 | Production RVoid release | Signed artifacts, published model card, license/data provenance, service SLOs and rollback drill |
 
 ## Verification
@@ -155,8 +167,12 @@ Run from the Reaper repository root:
 python -m reaper --check domains/rvoid/examples/rvoid_core.rpr
 python -m reaper domains/rvoid/examples/rvoid_core.rpr
 python -m reaper --engine vm domains/rvoid/examples/rvoid_core.rpr
+
+python -m reaper --check domains/rvoid/examples/rvoid_model.rpr
+python -m reaper domains/rvoid/examples/rvoid_model.rpr
+python -m reaper --engine vm domains/rvoid/examples/rvoid_model.rpr
 ```
 
-Expected fixture marker: `REAPER_RVOID_CORE:PASS`.
+Expected markers: `REAPER_RVOID_CORE:PASS` and `REAPER_RVOID_TRANSFORMER:PASS`.
 
-A passing fixture proves the Reaper contract and routing policy only. It does not prove a model can generate text or that a provider is running.
+Passing fixtures proves the Reaper contracts and deterministic policy calculations only. They do not prove a model can generate text or that a provider is running.
