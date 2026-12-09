@@ -20,15 +20,15 @@
 | # | Stage / outcome | Dependency and acceptance evidence | Risk / contingency | Confidence | Status |
 |---:|---|---|---|---|---|
 | 1 | Confirm semantic ownership and runtime integration point | Read repository policies, runtime, syntax, test and CMake ownership | Avoid a second grammar; use shared builtin dispatch | High | Verified |
-| 2 | Define the two-anchor runtime contract | Explicit supported invariants, capabilities, ordering, limits, rollback and return shape | Reject underspecified/unknown options rather than silently ignoring them | High | Ready |
-| 3 | Implement Reaper reference-runtime Prism engine | `osnova`, `vtoraya`, `prism`, bounded `saturate`, safe snapshots and lineage ledger | Keep source values detached from mutable working copies | High | Predicted |
-| 4 | Bind Prism API into tree-walk and VM built-ins | Both engines execute the same Reaper program with the same result | No parser or bytecode opcode fork | High | Predicted |
-| 5 | Implement the native C17 bounded executor | Public ABI, caller-owned checkpoint buffer, deterministic plan, fallback, verify and rollback callbacks | No heap allocation; explicit callback and buffer ownership | Medium | Predicted |
-| 6 | Add positive, negative, boundary and replay tests | Reaper tests for both engines; C tests for plan validation, fallback, failure and rollback | Keep resource limits small and deterministic | High | Predicted |
-| 7 | Integrate C target and CTest registration | New static target linked through `reaper_core`; native test discovered by CTest | Preserve declared C17 and warning policy | High | Predicted |
-| 8 | Add canonical documentation and executable examples | Document the exact supported slice and non-goals; example runs in tests | Do not claim parser syntax, typed IR or native `.rpr` lowering | High | Predicted |
-| 9 | Run verification and review the full diff | Python Prism suite, relevant existing runtime suite, C17 compile/test where environment permits | GitHub connector cannot itself execute builds; use local checkout or CI evidence | Medium | Predicted |
-| 10 | Commit the focused branch and open a reviewable PR | Exact changed paths, commits, check results and limitations recorded | Never merge or bypass required checks | High | Predicted |
+| 2 | Define the two-anchor runtime contract | Explicit supported invariants, capabilities, ordering, limits, rollback and return shape | Reject underspecified/unknown options rather than silently ignoring them | High | Implemented |
+| 3 | Implement Reaper reference-runtime Prism engine | `reaper/prism.py`: both anchors, saturation, slice projection, refract, synthesis, guards, weave/compose, inspect/diff/rollback | Keep source values detached from mutable working copies; external side effects are outside rollback | High | Implemented |
+| 4 | Bind Prism API into tree-walk and VM built-ins | `reaper/runtime.py` registers the API in the shared `Interpreter._call` builtin path; regression cases target tree-walk and VM | No parser or bytecode opcode fork | High | Integrated; execution pending |
+| 5 | Implement the native C17 bounded executor | `include/reaper/prism_runtime.h` and `src/prism_runtime.c`: bounded ABI, caller-owned baseline/step checkpoints, non-overlap validation, fallback, trace, verify and rollback | No heap allocation; callback failure and rollback failure are distinct statuses | Medium | Implemented; build pending |
+| 6 | Add positive, negative, boundary and replay tests | `tests/test_prism_runtime.py`, `tests/test_prism_example.py`, and `tests/test_prism_runtime.c` cover both engines, invariants, bounds, lineage, fallback and transaction rollback | Checks have been authored but not executed in this environment | High | Authored; execution pending |
+| 7 | Integrate C target and CTest registration | `reaper_prism_runtime` is linked through `reaper_core`; native CTest and two focused Python tests are registered | Preserve declared C17 and warning policy | High | Integrated; build pending |
+| 8 | Add canonical documentation and executable examples | `docs/PRISM_DUAL_ANCHOR_RUNTIME_V1.md`, `LANGUAGE.md`, and `examples/prism_dual_anchor.rpr` describe and exercise the supported API | Do not claim parser syntax, typed IR or native `.rpr` lowering | High | Implemented |
+| 9 | Run verification and review the full diff | Focused Python suites and native CTest must pass; inspect compiler warnings and complete branch diff | Local clone was blocked by unavailable DNS; use PR Actions as the execution gate | Medium | Blocked pending CI |
+| 10 | Commit the focused branch and open a reviewable PR | Task manifest, forecast, runtime, C17 ABI, tests, CMake, docs and example are on the feature branch | Keep PR in draft until CI evidence is available; do not merge or bypass required checks | High | In progress |
 
 ## Acceptance invariants
 
@@ -44,3 +44,10 @@
 ## Scope boundary
 
 This increment does not add new grammar tokens, source-level `anchor` blocks, a complete effect/type system for capabilities, automatic external plugin loading, asynchronous scheduling, native compiler lowering, or unrestricted rollback of external side effects. Such effects remain excluded unless represented by explicit bounded callbacks and caller-provided compensation.
+
+## Implementation checkpoint
+
+- **Implemented:** reference-runtime anchors and Prism operations, source-value snapshots and bounds, project-slice lineage, C17 native executor, CMake/CTest wiring, task manifest, docs and executable example.
+- **Authored, not yet verified:** Python tree-walk/VM tests and C17 native tests. No successful test command has been observed in this environment.
+- **Blocked:** local repository checkout and builds; `git clone` failed because this execution environment could not resolve `github.com`. Pull-request CI is the next verification route.
+- **Not implemented by design:** Prism grammar syntax, a full static effect/type system, host-side-effect compensation, automatic DAG scheduling and native `.rpr` compiler lowering.
