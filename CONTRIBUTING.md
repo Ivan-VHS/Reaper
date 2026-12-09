@@ -26,10 +26,12 @@ Use [engineering governance v1](docs/ENGINEERING_GOVERNANCE_V1.md) for the full 
 3. Do not describe a reserved token, registry entry or roadmap item as executable until parsing, runtime behavior and relevant tests all exist.
 4. Keep diagnostic codes stable. Add a new code instead of repurposing an old one, and update `docs/errors/DIAGNOSTICS.md`.
 5. Keep FFI disabled unless a user explicitly opts in.
-6. Apply [Ivan-VHS Code Style](docs/IVAN_VHS_CODE_STYLE.md), [Reaper Psychoporter 666](docs/PSYCHOPORTER_666.md) and the shared [Psychoporter profile](https://github.com/Ivan-VHS/DAK/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md). Preserve actual Reaper syntax, C/C++ idioms and the owning subsystem's formatter.
+6. Apply [Ivan-VHS Code Style](docs/IVAN_VHS_CODE_STYLE.md), [Reaper Psychoporter 666](https://github.com/Ivan-VHS/DAK/blob/main/projects/reaper/docs/PSYCHOPORTER_666.md) and the shared [Psychoporter profile](https://github.com/Ivan-VHS/DAK/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md). Preserve actual Reaper syntax, C/C++ idioms and the owning subsystem's formatter.
 7. Cite only Constitution rules that materially apply. Keep CURRENT, TARGET and HOST requirements distinct.
 
 ## Documentation changes are part of implementation
+
+Follow [the documentation compression and integrity standard](docs/DOCUMENTATION_COMPRESSION_STANDARD.md). Preserve language semantics, diagnostics, ABI/IR contracts, effects, resource limits and maturity evidence while removing repetition.
 
 Update documentation in the same pull request whenever behavior, grammar, flags, configuration, schemas, public interfaces, build commands, diagnostics, platform support or operational procedures change.
 
@@ -63,7 +65,7 @@ Add or update an ADR when changing semantic authority, compiler-stage ownership,
 
 ## Psychoporter 666 review gate
 
-Use [Psychoporter 666](docs/PSYCHOPORTER_666.md) as Reaper's normative code-style and engineering doctrine.
+Use [Psychoporter 666](https://github.com/Ivan-VHS/DAK/blob/main/projects/reaper/docs/PSYCHOPORTER_666.md) as Reaper's normative code-style and engineering doctrine.
 
 For each change:
 
