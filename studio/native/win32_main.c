@@ -586,6 +586,16 @@ static int save_source_file(void) {
     }
     wcsncpy(g_studio.current_file, target, APP_MAX_PATH - 1u);
     g_studio.current_file[APP_MAX_PATH - 1u] = L'\0';
+    if (g_studio.project_root[0] == L'\0') {
+        const wchar_t *slash;
+        wcsncpy(g_studio.project_root, g_studio.current_file, APP_MAX_PATH - 1u);
+        g_studio.project_root[APP_MAX_PATH - 1u] = L'\0';
+        slash = wcsrchr(g_studio.project_root, L'\\');
+        if (slash != NULL && slash != g_studio.project_root)
+            g_studio.project_root[(size_t)(slash - g_studio.project_root)] = L'\0';
+        else
+            g_studio.project_root[0] = L'\0';
+    }
     g_studio.dirty = 0;
     SendMessageW(g_studio.editor, EM_SETMODIFY, FALSE, 0);
     update_window_title();
@@ -595,13 +605,11 @@ static int save_source_file(void) {
     return 1;
 }
 
-static void open_source_file(void) {
-    wchar_t path[APP_MAX_PATH];
+static void load_source_path(const wchar_t *path) {
     wchar_t *text = NULL;
     size_t text_length = 0u;
     DWORD error;
-    if (!confirm_discard_changes()) return;
-    if (!choose_source_file(path, APP_MAX_PATH, 0)) return;
+    if (path == NULL || path[0] == L'\0') return;
     if (!read_source_file(path, &text, &text_length)) {
         error = GetLastError();
         if (error == ERROR_NO_UNICODE_TRANSLATION)
@@ -619,6 +627,16 @@ static void open_source_file(void) {
     free(text);
     wcsncpy(g_studio.current_file, path, APP_MAX_PATH - 1u);
     g_studio.current_file[APP_MAX_PATH - 1u] = L'\0';
+    if (g_studio.project_root[0] == L'\0') {
+        const wchar_t *slash;
+        wcsncpy(g_studio.project_root, g_studio.current_file, APP_MAX_PATH - 1u);
+        g_studio.project_root[APP_MAX_PATH - 1u] = L'\0';
+        slash = wcsrchr(g_studio.project_root, L'\\');
+        if (slash != NULL && slash != g_studio.project_root)
+            g_studio.project_root[(size_t)(slash - g_studio.project_root)] = L'\0';
+        else
+            g_studio.project_root[0] = L'\0';
+    }
     g_studio.dirty = 0;
     ++g_studio.revision;
     SendMessageW(g_studio.editor, EM_SETMODIFY, FALSE, 0);
@@ -627,6 +645,13 @@ static void open_source_file(void) {
     update_inspector();
     schedule_syntax_highlight();
     set_status(L"Opened source - Reaper .rpr / UTF-8");
+}
+
+static void open_source_file(void) {
+    wchar_t path[APP_MAX_PATH];
+    if (!confirm_discard_changes()) return;
+    if (!choose_source_file(path, APP_MAX_PATH, 0)) return;
+    load_source_path(path);
 }
 
 static void append_result_bytes(EngineResult *result, const char *data, size_t length) {
