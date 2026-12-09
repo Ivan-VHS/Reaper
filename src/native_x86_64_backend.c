@@ -117,12 +117,6 @@ static int emit_binary_opcode(NativeCode *code, ReaperTypedIrOpcode opcode) {
     static const uint8_t add_i64[] = {0x48u, 0x01u, 0xC8u};
     static const uint8_t sub_i64[] = {0x48u, 0x29u, 0xC8u};
     static const uint8_t mul_i64[] = {0x48u, 0x0Fu, 0xAFu, 0xC1u};
-    static const uint8_t mul_u32[] = {0x48u, 0xF7u, 0xE1u}; /* mul rcx */
-    static const uint8_t cmp_rax_rcx[] = {0x48u, 0x39u, 0xC8u};
-    static const uint8_t test_rcx[] = {0x48u, 0x85u, 0xC9u};
-    static const uint8_t test_rdx[] = {0x48u, 0x85u, 0xD2u};
-    static const uint8_t xor_edx[] = {0x31u, 0xD2u};
-    static const uint8_t div_ecx[] = {0xF7u, 0xF1u};
 
     switch (opcode) {
     case REAPER_TIR_OP_ADD_I64:
@@ -131,19 +125,7 @@ static int emit_binary_opcode(NativeCode *code, ReaperTypedIrOpcode opcode) {
         return emit_instruction(code, sub_i64, sizeof sub_i64);
     case REAPER_TIR_OP_MUL_I64:
         return emit_instruction(code, mul_i64, sizeof mul_i64);
-    case REAPER_TIR_OP_ADD_U32:
-        return 0; /* emitted with an explicit unsigned range check */
-    case REAPER_TIR_OP_SUB_U32:
-        return emit_instruction(code, sub_i64, sizeof sub_i64);
-    case REAPER_TIR_OP_MUL_U32:
-        return emit_instruction(code, mul_u32, sizeof mul_u32);
-    case REAPER_TIR_OP_DIV_U32:
-        return emit_instruction(code, test_rcx, sizeof test_rcx) &&
-               emit_instruction(code, xor_edx, sizeof xor_edx) &&
-               emit_instruction(code, div_ecx, sizeof div_ecx);
     default:
-        (void)cmp_rax_rcx;
-        (void)test_rdx;
         return 0;
     }
 }
@@ -389,12 +371,13 @@ ReaperNativeX64Status reaper_backend_x86_64_sysv_elf64_emit(
     size_t return_index;
     size_t stack_bytes;
 
+    ReaperNativeX64Error local_error = {0};
+
+    if (error == NULL) error = &local_error;
     if (report != NULL) memset(report, 0, sizeof *report);
-    if (error != NULL) {
-        error->status = REAPER_NATIVE_X64_OK;
-        error->item_index = 0u;
-        error->message[0] = '\0';
-    }
+    error->status = REAPER_NATIVE_X64_OK;
+    error->item_index = 0u;
+    error->message[0] = '\0';
     if (output == NULL || module == NULL) {
         return reject(error, REAPER_NATIVE_X64_INVALID_ARGUMENT, 0u,
                       "Typed IR module and output buffer are required");
@@ -415,7 +398,7 @@ ReaperNativeX64Status reaper_backend_x86_64_sysv_elf64_emit(
                       "Canonical Typed IR v1 verification failed");
     }
     if (!module_shape_supported(module, error)) {
-        return error != NULL ? error->status : REAPER_NATIVE_X64_UNSUPPORTED_SHAPE;
+        return error->status;
     }
     if (module->value_count > NATIVE_X64_MAX_VALUES ||
         module->value_count > (SIZE_MAX - 128u) / 48u) {
