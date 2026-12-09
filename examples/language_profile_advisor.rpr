@@ -37,6 +37,22 @@ make contract_result := neural["make_contract"](
 )
 assert(contract_result[0] == "OK", "local inference contract must be created")
 
+make training_contract := neural["make_contract"](
+    profiles[0], classifier, "offline_batch", 2, 100
+)
+assert(training_contract[0] == "OK", "bounded local training contract must be created")
+make training_set := [
+    [feature_values, [1.0, 0.0, 0.0]],
+    [feature_values, [1.0, 0.0, 0.0]]
+]
+make trained := advisor["train_profile_model"](
+    training_contract[1], classifier, training_set, ["rust", "python", "go"], 2
+)
+assert(trained[0] == "OK", "validated offline profile training must complete")
+assert(size(trained[2]) == 2, "training must return one deterministic loss per epoch")
+assert(trained[3] == "local_offline_training",
+       "training must remain local and offline")
+
 make suggestion := advisor["score_profiles"](
     contract_result[1],
     classifier,
@@ -124,6 +140,16 @@ make duplicate_candidates := advisor["score_profiles"](
 )
 assert(duplicate_candidates[0] == "ERR",
        "duplicate candidate identities must be rejected")
+
+make bad_training_targets := advisor["train_profile_model"](
+    training_contract[1],
+    classifier,
+    [[feature_values, [1.0, 1.0, 0.0]]],
+    ["rust", "python", "go"],
+    1
+)
+assert(bad_training_targets[0] == "ERR",
+       "training labels must be one-hot and match the candidate order")
 
 make non_inference_contract := neural["make_contract"](
     profiles[0], classifier, "offline_batch", 1, 100
