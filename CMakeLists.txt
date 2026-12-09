@@ -196,6 +196,23 @@ if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
+# Bounded native reader and semantic verifier for the Akira Story IR domain.
+add_library(reaper_akira_world STATIC src/akira_world.c)
+target_include_directories(reaper_akira_world PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_akira_world PUBLIC reaper_core)
+if(MSVC)
+    target_compile_options(reaper_akira_world PRIVATE /W4)
+else()
+    target_compile_options(reaper_akira_world PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+add_executable(reaper-akira-check tools/akira_world_check.c)
+target_link_libraries(reaper-akira-check PRIVATE reaper_akira_world)
+if(MSVC)
+    target_compile_options(reaper-akira-check PRIVATE /W4)
+else()
+    target_compile_options(reaper-akira-check PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # The static core is also linked into the optional shared ABI bridge.
 set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -377,6 +394,17 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-capability-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-capability-tests)
  add_test(NAME native-capabilities COMMAND reaper-capability-tests)
+ add_executable(reaper-akira-world-tests tests/test_akira_world.c)
+ target_link_libraries(reaper-akira-world-tests PRIVATE reaper_akira_world)
+ target_compile_definitions(reaper-akira-world-tests PRIVATE
+  REAPER_AKIRA_WORLD_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/domains/akira/world.v1.json"
+ )
+ reaper_enable_native_test_assertions(reaper-akira-world-tests)
+ add_test(NAME native-akira-world-ir COMMAND reaper-akira-world-tests)
+ add_test(NAME native-akira-world-cli
+  COMMAND reaper-akira-check ${CMAKE_CURRENT_SOURCE_DIR}/domains/akira/world.v1.json
+ )
+
  add_executable(reaper-typed-ir-tests tests/test_typed_ir.c)
  target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir_backend)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
@@ -607,9 +635,9 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 endif()
 
-install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
+install(TARGETS reaper-c reaper-godra reaper-harw reaper-akira-check vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
-install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
+install(TARGETS reaper_typed_ir_backend reaper_akira_world ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
@@ -620,4 +648,4 @@ install(TARGETS reaper_ffi_shared
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/akira_world.h DESTINATION include/reaper)
