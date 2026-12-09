@@ -2,8 +2,8 @@
 
 **Contract:** `reaper.memory/v1`  
 **ABI constant:** `REAPER_MEMORY_ABI_VERSION == 1`  
-**Implementation:** native C17 leaf library (`reaper_memory`)  
-**Status:** implemented and independently testable; compiler allocation migration is a separate acceptance step.
+**Implementation:** native C17 leaf library (`reaper_memory`) plus an opt-in arena-backed native expression parser  
+**Status:** source and CTest coverage added on PR #748; CI verification is pending. Compiler-wide allocation migration remains a separate acceptance step.
 
 ## Ownership
 
@@ -37,6 +37,20 @@ A view records a pointer, element count, element size, stride, accessible byte e
 Slicing uses checked element counts and byte offsets. Reads and writes use `memcpy`, so backing storage does not need natural alignment. Writes to read-only views are rejected.
 
 A view cannot prove that an arbitrary pointer refers to mapped, live memory. The caller must provide a valid backing object for the full claimed extent and keep it alive for the entire view lifetime.
+
+## Native parser consumer
+
+The native parser exposes `reaper_parse_expression_in_arena` as an opt-in consumer. The existing `reaper_parse_expression` API and heap ownership contract are unchanged.
+
+For the arena path:
+
+- The AST node table and each node's copied text are allocated from the supplied arena.
+- Node-table growth allocates a larger table inside the arena and copies the live nodes. Superseded tables remain reserved until the arena is reset or destroyed; this trades bounded peak space for simple, predictable ownership.
+- The resulting `ReaperAst` is a borrowed view into the arena. Do not pass it to `reaper_ast_free`. Keep the arena alive and do not rewind/reuse storage that contains the AST while it is in use.
+- If parsing fails after allocating any nodes, the parser rewinds to its entry mark. Allocations that existed before the parse call are preserved.
+- Heap-backed and arena-backed parsing are expected to produce identical node kinds, links, text, source byte spans, line and column values.
+
+This is the first actual native consumer of `reaper_memory`; it is deliberately opt-in. The parser does not silently change allocator policy for existing callers.
 
 ## Failure and mutation guarantees
 
