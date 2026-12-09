@@ -22,7 +22,7 @@ The arena is a bounded allocation region, not a garbage collector or a general-p
 - Normal reset invalidates all marks and allocations but retains the high-water statistic. Secure reset wipes the high-water range before invalidating it.
 - Destroy releases only arena-owned backing storage. The secure destroy variant wipes the high-water range first. Caller-owned storage is never freed.
 
-The API is not internally synchronized. A mutable arena must be confined to one thread or externally synchronized. Pointers returned by the arena become invalid after rewind past their allocation, reset, or destroy.
+The API is not internally synchronized. A mutable arena must be confined to one thread or externally synchronized. Do not copy or move a live arena object, reinitialize it without first destroying it, or place its backing storage over the arena control structure. Pointers returned by the arena become invalid after rewind past their allocation, reset, or destroy.
 
 ## Typed view contract
 
