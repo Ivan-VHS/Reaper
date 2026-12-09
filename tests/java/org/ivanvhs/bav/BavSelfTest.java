@@ -58,6 +58,11 @@ public final class BavSelfTest {
             Files.writeString(safe, safeSource, StandardCharsets.UTF_8);
 
             Map<String, Object> report = Bav.scan(root);
+            @SuppressWarnings("unchecked")
+            Map<String, Object> policy = (Map<String, Object>) report.get("policy");
+            if (!Integer.valueOf(14).equals(policy.get("rules_total"))) {
+                throw new AssertionError("Java Guard must publish the complete 14-rule policy count");
+            }
             assertRule(report, "BAV-J-002");
             assertRule(report, "BAV-J-003");
             assertRule(report, "BAV-J-006");
