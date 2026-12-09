@@ -1532,6 +1532,7 @@ class Interpreter:
         register("prism", self._prism_runtime.prism, 3, 4)
         register("bind_secondary", self._prism_runtime.bind_secondary, 3, 3)
         register("saturate", self._prism_runtime.saturate, 2, 2)
+        register("project_slice", self._prism_runtime.project_slice, 3, 3)
         register("refract", self._prism_runtime.refract, 2, 3)
         register("synthesize", self._prism_runtime.synthesize, 2, 2)
         register("guard_step", self._prism_runtime.guard_step, 3, 4)
