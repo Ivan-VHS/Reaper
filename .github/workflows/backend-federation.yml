@@ -8,6 +8,11 @@ on:
       - "schemas/backend-federation.v1.schema.json"
       - "schemas/backend-binding.v1.schema.json"
       - "docs/REAPER_BACKEND_FEDERATION_V1.md"
+      - "federation/autoforge-ecosystem.v1.json"
+      - "schemas/vhs.autoforge-ecosystem.v1.schema.json"
+      - "schemas/vhs.autoforge-repository-binding.v1.schema.json"
+      - ".vhs/autoforge.v1.json"
+      - "docs/REAPER_AUTONOMOUS_EVOLUTION.md"
       - ".github/workflows/backend-federation.yml"
   push:
     branches: [main, "feat/**"]
@@ -36,6 +41,51 @@ jobs:
           python -m json.tool .architecture/backend-federation.v1.json > /dev/null
           python -m json.tool schemas/backend-federation.v1.schema.json > /dev/null
           python -m json.tool schemas/backend-binding.v1.schema.json > /dev/null
+      - name: Validate AutoForge ecosystem registry and Reaper binding
+        run: |
+          python -m pip install "jsonschema>=4.23,<5"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+
+          root = Path(".")
+          registry_schema = json.loads((root / "schemas/vhs.autoforge-ecosystem.v1.schema.json").read_text(encoding="utf-8"))
+          binding_schema = json.loads((root / "schemas/vhs.autoforge-repository-binding.v1.schema.json").read_text(encoding="utf-8"))
+          registry = json.loads((root / "federation/autoforge-ecosystem.v1.json").read_text(encoding="utf-8"))
+          binding = json.loads((root / ".vhs/autoforge.v1.json").read_text(encoding="utf-8"))
+
+          Draft202012Validator.check_schema(registry_schema)
+          Draft202012Validator.check_schema(binding_schema)
+          Draft202012Validator(registry_schema).validate(registry)
+          Draft202012Validator(binding_schema).validate(binding)
+
+          expected = {
+              "reaper": "Ivan-VHS/Reaper",
+              "pytyliki": "Ivan-VHS/Pytyliki",
+              "oplague": "Ivan-VHS/OPlague",
+              "ventusample": "Ivan-VHS/VentuSample",
+              "dak": "Ivan-VHS/DAK",
+              "kaskad": "Ivan-VHS/Kaskad",
+              "ynifed": "Ivan-VHS/Ynifed",
+              "memento": "Ivan-VHS/MEMENTO",
+          }
+          actual = {item["id"]: item["repository"] for item in registry["repositories"]}
+          if len(registry["repositories"]) != len(expected) or actual != expected:
+              raise SystemExit(f"AutoForge repository registry mismatch: {actual!r}")
+          if binding["repository"] != "Ivan-VHS/Reaper" or binding["profile_id"] != "reaper":
+              raise SystemExit("Reaper-local AutoForge binding does not identify this repository")
+          for item in registry["repositories"]:
+              if item["binding_path"] != ".vhs/autoforge.v1.json":
+                  raise SystemExit(f"Unexpected binding path for {item['id']}")
+              if not item["verification_workflows"]:
+                  raise SystemExit(f"No verification workflow registered for {item['id']}")
+          if registry["engine"]["apply_enabled"] is not False:
+              raise SystemExit("AutoForge apply must remain disabled until the host adapter exists")
+          if registry["branch_policy"]["direct_push_main"] or registry["branch_policy"]["force_push"] or registry["branch_policy"]["protection_bypass"]:
+              raise SystemExit("Unsafe protected-branch policy detected")
+          print("AUTOForge_ECOSYSTEM_V1:PASS (8 repositories; observe/propose only; apply blocked)")
+          PY
       - name: Check Reaper federation registry
         run: python -m reaper --check backend/federation.v1.rpr
       - name: Execute Reaper federation conformance fixture
