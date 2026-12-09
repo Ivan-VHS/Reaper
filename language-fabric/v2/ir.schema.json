@@ -1,0 +1,843 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v2/ir.schema.json",
+  "title": "VHS-IR v2 — Unified Executable IR",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "module_id",
+    "origin",
+    "source_maps",
+    "target_profile",
+    "runtime_profile",
+    "budget",
+    "types",
+    "functions",
+    "entry_points",
+    "capabilities"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.ir.v2"
+    },
+    "version": {
+      "const": "2.0.0"
+    },
+    "module_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "origin": {
+      "$ref": "#/$defs/origin"
+    },
+    "source_maps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source_map"
+      }
+    },
+    "target_profile": {
+      "$ref": "#/$defs/target_profile"
+    },
+    "runtime_profile": {
+      "$ref": "#/$defs/runtime_profile"
+    },
+    "budget": {
+      "$ref": "#/$defs/budget"
+    },
+    "types": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/type"
+      }
+    },
+    "functions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/function"
+      }
+    },
+    "entry_points": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+      }
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/import"
+      }
+    },
+    "exports": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/export"
+      }
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/extension"
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "language_id",
+        "language_version",
+        "source_digest",
+        "adapter_id",
+        "adapter_version"
+      ],
+      "properties": {
+        "language_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "language_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "adapter_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adapter_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "toolchain_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "toolchain_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "source_map": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_digest",
+        "byte_length",
+        "encoding",
+        "segments"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "byte_length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "encoding": {
+          "const": "utf8-byte-half-open-v1"
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "generated_start_byte",
+              "generated_end_byte",
+              "original_start_byte",
+              "original_end_byte"
+            ],
+            "properties": {
+              "generated_start_byte": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "generated_end_byte": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "original_start_byte": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "original_end_byte": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "transform_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "target_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "triple",
+        "abi",
+        "calling_convention",
+        "pointer_width",
+        "endianness",
+        "features"
+      ],
+      "properties": {
+        "triple": {
+          "type": "string",
+          "minLength": 1
+        },
+        "abi": {
+          "type": "string",
+          "minLength": 1
+        },
+        "calling_convention": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pointer_width": {
+          "enum": [
+            16,
+            32,
+            64,
+            128
+          ]
+        },
+        "endianness": {
+          "enum": [
+            "little",
+            "big"
+          ]
+        },
+        "data_layout": {
+          "type": "string"
+        },
+        "features": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "runtime_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "execution_model",
+        "memory_models",
+        "exception_model",
+        "concurrency_model"
+      ],
+      "properties": {
+        "execution_model": {
+          "enum": [
+            "reference-vm",
+            "native-aot",
+            "jit",
+            "wasm",
+            "host-bridge"
+          ]
+        },
+        "memory_models": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "value",
+              "affine",
+              "borrow-checked",
+              "arc",
+              "tracing-gc",
+              "region",
+              "manual",
+              "opaque-foreign"
+            ]
+          }
+        },
+        "exception_model": {
+          "enum": [
+            "result",
+            "unwind",
+            "trap",
+            "none",
+            "mixed"
+          ]
+        },
+        "concurrency_model": {
+          "enum": [
+            "single-threaded",
+            "threads",
+            "tasks",
+            "actors",
+            "channels",
+            "mixed"
+          ]
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_bytes",
+        "memory_bytes",
+        "steps",
+        "recursion_depth",
+        "wall_time_ms",
+        "output_bytes",
+        "open_handles"
+      ],
+      "properties": {
+        "source_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recursion_depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wall_time_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "output_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "open_handles": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "arguments",
+        "qualifiers",
+        "ownership_model"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "unit",
+            "boolean",
+            "integer",
+            "float",
+            "decimal",
+            "text",
+            "bytes",
+            "tuple",
+            "record",
+            "enum",
+            "array",
+            "slice",
+            "vector",
+            "option",
+            "result",
+            "reference",
+            "pointer",
+            "function",
+            "closure",
+            "trait_object",
+            "dynamic",
+            "task",
+            "actor",
+            "channel",
+            "sql_row",
+            "sql_relation",
+            "audio_buffer",
+            "opaque"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "qualifiers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "ownership_model": {
+          "enum": [
+            "value",
+            "affine",
+            "borrow-checked",
+            "arc",
+            "tracing-gc",
+            "region",
+            "manual",
+            "opaque-foreign"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "signed": {
+          "type": "boolean"
+        },
+        "alignment": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "layout_id": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type_id"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type_id": {
+                "type": "string"
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type_id",
+        "ownership"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ownership": {
+          "enum": [
+            "trivial",
+            "owned",
+            "borrowed",
+            "shared",
+            "weak",
+            "raw",
+            "target-defined"
+          ]
+        },
+        "region_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attributes": {
+          "type": "object"
+        }
+      }
+    },
+    "instruction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "opcode",
+        "result",
+        "operands",
+        "effects",
+        "source_span"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "opcode": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+        },
+        "result": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/value"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "effects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "memory_token_in": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "memory_token_out": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attrs": {
+          "type": "object"
+        },
+        "source_span": {
+          "$ref": "#/$defs/source_span"
+        }
+      }
+    },
+    "source_span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "start_byte",
+        "end_byte"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generated_from": {
+          "type": "string"
+        }
+      }
+    },
+    "terminator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "operands",
+        "successors",
+        "effects",
+        "source_span"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "return",
+            "branch",
+            "conditional_branch",
+            "switch",
+            "invoke",
+            "throw",
+            "resume",
+            "suspend",
+            "tail_call",
+            "unreachable"
+          ]
+        },
+        "operands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "successors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "block_id",
+              "arguments"
+            ],
+            "properties": {
+              "block_id": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "effects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "source_span": {
+          "$ref": "#/$defs/source_span"
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "parameters",
+        "instructions",
+        "terminator"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "instructions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/instruction"
+          }
+        },
+        "terminator": {
+          "$ref": "#/$defs/terminator"
+        }
+      }
+    },
+    "function": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "parameters",
+        "result_type",
+        "calling_convention",
+        "effects",
+        "memory_model",
+        "blocks"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "visibility": {
+          "enum": [
+            "private",
+            "module",
+            "public",
+            "external"
+          ]
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "result_type": {
+          "type": "string"
+        },
+        "calling_convention": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "memory_model": {
+          "enum": [
+            "value",
+            "affine",
+            "borrow-checked",
+            "arc",
+            "tracing-gc",
+            "region",
+            "manual",
+            "mixed",
+            "opaque-foreign"
+          ]
+        },
+        "attributes": {
+          "type": "object"
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        }
+      }
+    },
+    "import": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module_id",
+        "symbol",
+        "signature_id",
+        "effects"
+      ],
+      "properties": {
+        "module_id": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "signature_id": {
+          "type": "string"
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "export": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "symbol",
+        "function_id"
+      ],
+      "properties": {
+        "symbol": {
+          "type": "string"
+        },
+        "function_id": {
+          "type": "string"
+        }
+      }
+    },
+    "extension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "namespace",
+        "version",
+        "contract_digest"
+      ],
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_-]*)+$"
+        },
+        "version": {
+          "type": "string"
+        },
+        "contract_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
+  }
+}
