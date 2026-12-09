@@ -40,6 +40,7 @@ public final class BavSelfTest {
                             SSLContext.getInstance("TLSv1.1");
                             new ScriptEngineManager().getEngineByName("javascript").eval(value);
                             context.lookup(value);
+                            Class.forName(value);
                             System.loadLibrary("untrusted");
                         }
                     }
