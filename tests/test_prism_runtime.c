@@ -166,9 +166,11 @@ static void test_failed_step_restores_osnova_checkpoint(void) {
     uint8_t step_checkpoint[sizeof(int)];
     reaper_prism_capability_v1_t capabilities[] = {
         {(uint32_t)sizeof(reaper_prism_capability_v1_t), 1U,
+         "increment", add_one, NULL, NULL},
+        {(uint32_t)sizeof(reaper_prism_capability_v1_t), 1U,
          "fail", fail_without_fallback, NULL, NULL}
     };
-    const char *ordered[] = {"fail"};
+    const char *ordered[] = {"increment", "fail"};
     reaper_prism_osnova_v1_t osnova;
     reaper_prism_vtoraya_v1_t vtoraya;
     reaper_prism_plan_v1_t plan;
@@ -177,13 +179,13 @@ static void test_failed_step_restores_osnova_checkpoint(void) {
         REAPER_PRISM_INVALID_ARGUMENT, 0U, SIZE_MAX, 0U, 0U
     };
     initialize_plan(&plan, &osnova, &vtoraya, ordered, 1U, checkpoint,
-                    sizeof checkpoint, step_checkpoint, sizeof step_checkpoint, capabilities, 1U);
+                    sizeof checkpoint, step_checkpoint, sizeof step_checkpoint, capabilities, 2U);
 
     assert(reaper_prism_execute_v1(&plan, &fixture, &result) ==
            REAPER_PRISM_STEP_FAILED);
     assert(fixture.value == 25);
-    assert(result.failed_step_index == 0U);
-    assert(result.completed_steps == 0U);
+    assert(result.failed_step_index == 1U);
+    assert(result.completed_steps == 1U);
     assert(result.rolled_back == 1U);
     assert(fixture.trace_count == 1U);
 }
@@ -244,6 +246,19 @@ static void test_limits_and_required_trace_callback_are_enforced(void) {
            REAPER_PRISM_LIMIT_EXCEEDED);
 
     osnova.max_steps = REAPER_PRISM_MAX_STEPS;
+    osnova.trace = trace_step;
+    osnova.step_buffer = NULL;
+    osnova.step_capacity = 0U;
+    assert(reaper_prism_execute_v1(&plan, &fixture, &result) ==
+           REAPER_PRISM_INVALID_ARGUMENT);
+
+    osnova.step_buffer = step_checkpoint;
+    osnova.step_capacity = sizeof step_checkpoint;
+    osnova.checkpoint_buffer = step_checkpoint;
+    assert(reaper_prism_execute_v1(&plan, &fixture, &result) ==
+           REAPER_PRISM_INVALID_ARGUMENT);
+    osnova.checkpoint_buffer = checkpoint;
+
     osnova.trace = NULL;
     assert(reaper_prism_execute_v1(&plan, &fixture, &result) ==
            REAPER_PRISM_TRACE_REQUIRED);
