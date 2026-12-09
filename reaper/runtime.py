@@ -1516,6 +1516,26 @@ class Interpreter:
         register("octa8_assert_kind", _octa8.octa8_assert_kind, 2, 2)
         register("octa8_map", octa8_map_language, 2, 2)
 
+        from . import octa8_v2 as _octa8_v2
+
+        def octa8_v2_map_language(envelope: Any, function: Any) -> dict[str, Any]:
+            callback(function)
+            return _octa8_v2.octa8_v2_map(
+                envelope,
+                lambda value: self._call(function, [value], Token("BUILTIN", "octa8_v2_map", 1, 1)),
+            )
+
+        register("octa8_v2_pack", _octa8_v2.octa8_v2_pack, 1, 2)
+        register("octa8_v2_validate", _octa8_v2.octa8_v2_validate, 1, 1)
+        register("octa8_v2_unpack", _octa8_v2.octa8_v2_unpack, 1, 1)
+        register("octa8_v2_digest", _octa8_v2.octa8_v2_digest, 1, 1)
+        register("octa8_v2_map", octa8_v2_map_language, 2, 2)
+        register("octa8_v2_to_json", _octa8_v2.octa8_v2_to_json, 1, 1)
+        register("octa8_v2_from_json", _octa8_v2.octa8_v2_from_json, 1, 2)
+        register("octa8_typed", _octa8_v2.octa8_typed, 2, 4)
+        register("octa8_annotate", _octa8_v2.octa8_annotate, 2, 3)
+        register("octa8_ref", _octa8_v2.octa8_ref, 1, 1)
+
     @staticmethod
     def _require_pytyliki(value: Any) -> PytylikiBridge:
         if not isinstance(value, PytylikiBridge):
