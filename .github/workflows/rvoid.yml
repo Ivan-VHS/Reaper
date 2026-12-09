@@ -1,0 +1,48 @@
+name: RVoid Core
+
+on:
+  pull_request:
+    paths:
+      - "domains/rvoid/**"
+      - ".github/workflows/rvoid.yml"
+      - "reaper/**"
+  push:
+    branches: [main]
+    paths:
+      - "domains/rvoid/**"
+      - ".github/workflows/rvoid.yml"
+      - "reaper/**"
+
+permissions:
+  contents: read
+
+jobs:
+  rvoid-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Reaper reference runtime
+        run: python -m pip install -e .
+      - name: Check routing source
+        run: python -m reaper --check domains/rvoid/examples/rvoid_core.rpr
+      - name: Run routing fixture on tree-walk
+        run: |
+          python -m reaper domains/rvoid/examples/rvoid_core.rpr | tee rvoid-core-treewalk.txt
+          grep -qx "REAPER_RVOID_CORE:PASS" rvoid-core-treewalk.txt
+      - name: Run routing fixture on VM
+        run: |
+          python -m reaper --engine vm domains/rvoid/examples/rvoid_core.rpr | tee rvoid-core-vm.txt
+          grep -qx "REAPER_RVOID_CORE:PASS" rvoid-core-vm.txt
+      - name: Check Transformer descriptor source
+        run: python -m reaper --check domains/rvoid/examples/rvoid_model.rpr
+      - name: Run Transformer fixture on tree-walk
+        run: |
+          python -m reaper domains/rvoid/examples/rvoid_model.rpr | tee rvoid-model-treewalk.txt
+          grep -qx "REAPER_RVOID_TRANSFORMER:PASS" rvoid-model-treewalk.txt
+      - name: Run Transformer fixture on VM
+        run: |
+          python -m reaper --engine vm domains/rvoid/examples/rvoid_model.rpr | tee rvoid-model-vm.txt
+          grep -qx "REAPER_RVOID_TRANSFORMER:PASS" rvoid-model-vm.txt
