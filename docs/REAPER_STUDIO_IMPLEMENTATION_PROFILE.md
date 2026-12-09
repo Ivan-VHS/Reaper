@@ -61,10 +61,11 @@ The branch adds or strengthens the following usable foundations:
 | Integrated Git workflow | deferred | must use existing safe patch pipeline and explicit review |
 | Plugin SDK and AI actions | deferred | requires permission model, sandbox and auditable proposals |
 | DAP interoperability | implemented baseline | RuntimeDebugger bridge: launch, line breakpoints, statement stepping, stack and locals; no eval/step-out |
+| AST-backed visual UI Builder | implemented v1 baseline | `reaper/ui_builder.py`, `tests/test_ui_builder.py`; Reaper-native `make ui` declaration, bounded model validation, canvas preview and source-range-preserving update; not a runtime renderer |
 
 CODEX-66 is a metadata catalogue with implemented, partial, planned and unsupported states; it does not turn roadmap entries into features. The editor now exposes local LanguageService completion, current-document definition lookup, lexical references and current-document rename. It does not provide cross-file type inference, AST-safe refactoring or cloud AI.
 
-The existing editor is a single-document workbench. Multi-tab sessions, cross-file semantic intelligence, integrated Git review and plugin execution are not claimed as complete.
+The existing editor is a single-document workbench. The AST-backed visual UI Builder now provides a bounded v1 design model, layer tree, canvas preview and source-buffer synchronization for `make ui` declarations; it does not yet provide a production layout/runtime engine, live data binding, route/state graphs or automated accessibility/localization analysis. Multi-tab sessions, cross-file semantic intelligence, integrated Git review and plugin execution are not claimed as complete.
 
 ## 4. Architecture boundaries
 
