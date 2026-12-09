@@ -68,6 +68,13 @@ static int emit_mov_eax_imm32(NativeCode *code, uint32_t value) {
     return emit_instruction(code, bytes, sizeof bytes);
 }
 
+static int emit_mov_ecx_imm32(NativeCode *code, uint32_t value) {
+    uint8_t bytes[5] = {0xB9u, 0u, 0u, 0u, 0u};
+    for (unsigned i = 0u; i < 4u; ++i)
+        bytes[1u + i] = (uint8_t)(value >> (i * 8u));
+    return emit_instruction(code, bytes, sizeof bytes);
+}
+
 static int stack_displacement(size_t value_index, int32_t *displacement) {
     if (displacement == NULL || value_index >= (size_t)INT32_MAX / 8u)
         return 0;
@@ -77,28 +84,28 @@ static int stack_displacement(size_t value_index, int32_t *displacement) {
 
 static int emit_slot_instruction(
     NativeCode *code,
+    uint8_t opcode,
     uint8_t modrm,
     size_t value_index
 ) {
     int32_t displacement = 0;
-    uint8_t bytes[7] = {0x48u, 0x8Bu, modrm, 0u, 0u, 0u, 0u};
+    uint8_t bytes[7] = {0x48u, opcode, modrm, 0u, 0u, 0u, 0u};
     if (!stack_displacement(value_index, &displacement)) return 0;
-    if (modrm == 0x85u) bytes[1] = 0x89u;
     for (unsigned i = 0u; i < 4u; ++i)
         bytes[3u + i] = (uint8_t)((uint32_t)displacement >> (i * 8u));
     return emit_instruction(code, bytes, sizeof bytes);
 }
 
 static int emit_load_rax(NativeCode *code, size_t value_index) {
-    return emit_slot_instruction(code, 0x85u, value_index);
+    return emit_slot_instruction(code, 0x8Bu, 0x85u, value_index);
 }
 
 static int emit_load_rcx(NativeCode *code, size_t value_index) {
-    return emit_slot_instruction(code, 0x8Du, value_index);
+    return emit_slot_instruction(code, 0x8Bu, 0x8Du, value_index);
 }
 
 static int emit_store_rax(NativeCode *code, size_t value_index) {
-    return emit_slot_instruction(code, 0x85u, value_index);
+    return emit_slot_instruction(code, 0x89u, 0x85u, value_index);
 }
 
 static int emit_store_result_pointer(NativeCode *code) {
@@ -125,8 +132,7 @@ static int emit_binary_opcode(NativeCode *code, ReaperTypedIrOpcode opcode) {
     case REAPER_TIR_OP_MUL_I64:
         return emit_instruction(code, mul_i64, sizeof mul_i64);
     case REAPER_TIR_OP_ADD_U32:
-        return emit_instruction(code, add_i64, sizeof add_i64) &&
-               emit_mov_eax_imm32(code, 0u) == 0; /* unreachable: guarded below */
+        return 0; /* emitted with an explicit unsigned range check */
     case REAPER_TIR_OP_SUB_U32:
         return emit_instruction(code, sub_i64, sizeof sub_i64);
     case REAPER_TIR_OP_MUL_U32:
@@ -326,7 +332,7 @@ static int emit_value(
             static const uint8_t add[] = {0x48u, 0x01u, 0xC8u};
             static const uint8_t cmp[] = {0x48u, 0x39u, 0xC8u};
             if (!emit_instruction(code, add, sizeof add) ||
-                !emit_mov_eax_imm32(code, UINT32_MAX) ||
+                !emit_mov_ecx_imm32(code, UINT32_MAX) ||
                 !emit_instruction(code, cmp, sizeof cmp) ||
                 !emit_branch_to_failure(code, 0x87u)) return 0; /* JA */
         } else if (value->opcode == REAPER_TIR_OP_SUB_U32) {
@@ -342,7 +348,7 @@ static int emit_value(
             if (!emit_instruction(code, mul, sizeof mul) ||
                 !emit_instruction(code, test_high, sizeof test_high) ||
                 !emit_branch_to_failure(code, 0x85u) ||
-                !emit_mov_eax_imm32(code, UINT32_MAX) ||
+                !emit_mov_ecx_imm32(code, UINT32_MAX) ||
                 !emit_instruction(code, cmp, sizeof cmp) ||
                 !emit_branch_to_failure(code, 0x87u)) return 0;
         } else {
