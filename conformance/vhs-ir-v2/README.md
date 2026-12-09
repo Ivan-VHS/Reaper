@@ -1,17 +1,28 @@
 # VHS-IR v2 conformance seed
 
-This directory starts the v2 conformance corpus. The first fixture is
+This directory contains the first v2 format and execution fixtures. The module is
 [`add_i64.vhsir.json`](../../language-fabric/v2/examples/add_i64.vhsir.json)
-with its source in
+with its Reaper source in
 [`add_i64.rpr`](../../language-fabric/v2/examples/add_i64.rpr).
 
-The fixture demonstrates:
-- source and adapter identity with a SHA-256 source digest;
-- UTF-8 byte source spans;
-- typed fixed-width integer values;
-- an explicit checked-add opcode and `panic` effect;
-- a function/block/terminator structure and declared execution budget.
+Run the initial Reaper reference verifier/VM tests from the repository root:
 
-**Evidence boundary:** this is a format and mapping fixture, not proof that the v2 verifier, interpreter, native backend or this exact program has executed. Add execution status only after both the Reaper verifier/runtime and Pytyliki native verifier accept the module and differential tests pass.
+```sh
+python -m unittest -v tests.test_vhs_ir_v2
+```
 
-Required next fixtures: branch with block arguments, loop/back-edge dominance, Result/throw/unwind cleanup, ownership move/borrow, memory-token ordering, async cancellation, actor mailbox ordering, SQL transaction rollback, audio offline graph, denied host capability, malformed source-map bounds and budget exhaustion.
+The implemented profile verifies module/source identity, UTF-8 byte spans,
+integer/boolean types, declared effects, unique SSA identities, definition order,
+cross-block dominance, typed block arguments, CFG reachability and a closed
+opcode subset. The bounded VM executes checked-add and branch/block-argument
+fixtures and enforces step/wall-time budgets and supervisor-granted capabilities.
+
+**Evidence boundary:** the checked-add fixture is executable by the initial
+Reaper reference-VM subset. This is not evidence of a source-to-v2 compiler
+producer, Pytyliki C11 v2 verifier, native backend, or cross-language parity.
+
+Required next fixtures and implementation gates: source-compiler producer,
+branch/loop lowering, function calls, Result/throw/unwind cleanup, ownership
+move/borrow, memory-token ordering, async cancellation, actor mailbox ordering,
+SQL transaction rollback, audio offline graph, native verifier parity, denied
+host capabilities, malformed source-map bounds and budget exhaustion.
