@@ -606,21 +606,24 @@ ReaperProcessorBackendStatus reaper_rv32_assemble_source(
     ReaperRv32AssemblerDiagnostic *diagnostic) {
     ReaperRv32SourceContext context;
     ReaperRv32Object assembled;
+    ReaperRv32AssemblerDiagnostic local_diagnostic;
+    ReaperRv32AssemblerDiagnostic *effective_diagnostic =
+        diagnostic != NULL ? diagnostic : &local_diagnostic;
     size_t offset = 0u;
     size_t line_number = 1u;
     size_t index;
-    if (diagnostic != NULL) memset(diagnostic, 0, sizeof(*diagnostic));
+    memset(effective_diagnostic, 0, sizeof(*effective_diagnostic));
     if (source == NULL || output == NULL) return REAPER_BACKEND_INVALID_ARGUMENT;
     if (source_size > REAPER_RV32_ASM_MAX_SOURCE_BYTES) {
         memset(&context, 0, sizeof(context));
-        context.diagnostic = diagnostic;
+        context.diagnostic = effective_diagnostic;
         set_diagnostic(&context, REAPER_BACKEND_LIMIT_EXCEEDED, 1u, 1u,
                        "RASM-E014", "source exceeds the 64 KiB byte limit");
         return REAPER_BACKEND_LIMIT_EXCEEDED;
     }
     if (memchr(source, '\0', source_size) != NULL) {
         memset(&context, 0, sizeof(context));
-        context.diagnostic = diagnostic;
+        context.diagnostic = effective_diagnostic;
         set_diagnostic(&context, REAPER_BACKEND_SYNTAX_ERROR, 1u, 1u,
                        "RASM-E015", "source contains an embedded NUL byte");
         return REAPER_BACKEND_SYNTAX_ERROR;
@@ -645,7 +648,7 @@ ReaperProcessorBackendStatus reaper_rv32_assemble_source(
         line[length] = '\0';
         if (length > 0u && line[length - 1u] == '\r') line[length - 1u] = '\0';
         if (!process_line(&context, line, line_number)) {
-            return diagnostic != NULL ? diagnostic->status : REAPER_BACKEND_SYNTAX_ERROR;
+            return effective_diagnostic->status;
         }
         offset += length;
         if (offset < source_size && source[offset] == '\n') ++offset;
