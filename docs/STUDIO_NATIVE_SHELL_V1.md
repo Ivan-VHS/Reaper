@@ -20,6 +20,7 @@ The application is not an HTML wrapper and does not load the supplied browser pr
 | Responsive layout | Wide, medium and narrow pane plans; inspector and project tree collapse at smaller widths | Shared C17 breakpoint logic and tests |
 | Source files | Open .rpr/.most, validate UTF-8, cap source at 16 MiB, save using a flushed temporary file and replace operation | Windows native filesystem APIs |
 | Editor | Native Rich Edit control with text selection, keyboard input, undo and redo | Edit history is provided by Rich Edit, not simulated |
+| Syntax highlighting | Reaper C lexer colors keywords, strings, numbers, operators and line comments; UTF-8 byte spans are mapped to UTF-16 Rich Edit ranges | Debounced, 180 ms refresh and 256 KiB source budget; larger files remain plain-text rather than blocking the UI |
 | Formatter | Native C17 formatter uses the Reaper lexer, preserves token text/order, normalizes line indentation and trailing whitespace, protects strings from brace interpretation | Input capped at 2 MiB, output capped at 16 MiB, nesting capped at 128; output is replaceable as one Rich Edit undo unit |
 | Syntax check | Launches python -m reaper --check <file> for parsing and static type analysis, then streams child stdout/stderr into the output panel | Uses the installed Reaper reference runtime |
 | Run | Launches python -m reaper --engine vm <file> and streams actual VM output and exit status | Uses the installed Reaper reference runtime |
