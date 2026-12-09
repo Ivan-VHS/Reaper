@@ -23,11 +23,33 @@ class Node:
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
     end_token: Token | None = field(default=None, repr=False, compare=False)
+    span: SourceSpan | None = field(default=None, repr=False, compare=False)
 
-    @property
-    def span(self) -> SourceSpan | None:
-        """Return the originating token span when the lexer supplies one."""
-        return getattr(self.token, "span", None)
+    def __post_init__(self) -> None:
+        if self.span is None:
+            self.span = getattr(self.token, "span", None)
+
+
+def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
+    """Return a half-open source span covering the supplied source locations."""
+    present = [span for span in spans if span is not None]
+    if not present:
+        return None
+    first = present[0]
+    last = present[-1]
+    if any(span.source_id != first.source_id for span in present):
+        return first
+    return SourceSpan(
+        start=first.start,
+        end=last.end,
+        line=first.line,
+        column=first.column,
+        end_line=last.end_line,
+        end_column=last.end_column,
+        byte_start=first.byte_start,
+        byte_end=last.byte_end,
+        source_id=first.source_id,
+    )
 
 
 _PRECEDENCE = {
@@ -498,7 +520,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    span=Span.cover(left.span, token.span, closing.span),
+                    span=_cover_spans(left.span, token.span, closing.span),
                 )
                 continue
 
@@ -542,7 +564,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            span=Span.cover(callee.span, token.span, closing.span),
+            span=_cover_spans(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
@@ -567,7 +589,7 @@ class Parser:
             if token.kind == "(":
                 expression = self._expression()
                 closing = self._consume(")", "expected ')' after expression")
-                expression.span = Span.cover(token.span, expression.span, closing.span)
+                expression.span = _cover_spans(token.span, expression.span, closing.span)
                 return expression
 
             if token.kind in {"TRUE", "FALSE"}:
@@ -587,42 +609,47 @@ class Parser:
             token = self._previous()
             items: list[Node] = []
             self._skip_newlines()
-
             if not self._check("]"):
                 while True:
-                    key = self._advance()
-                    if key.kind not in {"IDENT", "STRING"}:
-                        raise self._error(key, "map keys must be names or text literals")
-                    self._consume(":", "expected ':' after map key")
-                    value = self._expression()
-                    entries.append(Node("map_entry", key, value=key.value, children=[value]))
+                    items.append(self._expression())
                     self._skip_newlines()
-
                     if not self._match(","):
                         break
-
                     self._skip_newlines()
+            closing = self._consume("]", "expected ']' after list")
+            return Node(
+                "list", token, children=items, end_token=closing,
+                span=_cover_spans(token.span, *(item.span for item in items), closing.span),
+            )
 
-            self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items)
         if self._match("{"):
             token = self._previous()
             entries: list[Node] = []
             self._skip_newlines()
             if not self._check("}"):
                 while True:
-                    key = self._expression()
-                    self._consume(":", "expected ':' between dictionary key and value")
+                    if self._match("["):
+                        key_open = self._previous()
+                        key = self._expression()
+                        key_close = self._consume("]", "expected ']' after computed map key")
+                        key.span = _cover_spans(key_open.span, key.span, key_close.span)
+                        key.end_token = key_close
+                    elif self._check("IDENT"):
+                        key_token = self._advance()
+                        key = Node("literal", key_token, value=key_token.value)
+                    else:
+                        key = self._expression()
+                    self._consume(":", "expected ':' between map key and value")
                     value = self._expression()
                     entries.extend((key, value))
                     self._skip_newlines()
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-            closing = self._consume("]", "expected ']' after list")
+            closing = self._consume("}", "expected '}' after map")
             return Node(
-                "list", token, children=items,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+                "map", token, children=entries, end_token=closing,
+                span=_cover_spans(token.span, *(item.span for item in entries), closing.span),
             )
         raise self._error(self._peek(), "expected an expression")
 

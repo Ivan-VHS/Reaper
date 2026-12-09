@@ -34,6 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.ui_builder import ReaperUIBuilder
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -142,6 +143,18 @@ class ReaperStudio(tk.Tk):
         edit_menu.add_command(label="Повторить", command=lambda: self.editor.edit_redo(), accelerator="Ctrl+Y")
         menu.add_cascade(label="Правка", menu=edit_menu)
 
+        builder_menu = tk.Menu(menu, tearoff=False)
+        builder_menu.add_command(
+            label="Открыть визуальный UI Builder…",
+            command=self.open_ui_builder,
+            accelerator="Ctrl+Shift+B",
+        )
+        builder_menu.add_command(
+            label="Инспекция AST",
+            command=self.inspect_ast,
+        )
+        menu.add_cascade(label="UI/UX Builder", menu=builder_menu)
+
         run_menu = tk.Menu(menu, tearoff=False)
         run_menu.add_command(label="Проверить синтаксис и типы", command=self.check_source, accelerator="Shift+F5")
         run_menu.add_command(label="Инспекция AST", command=self.inspect_ast, accelerator="Ctrl+Shift+A")
@@ -224,6 +237,7 @@ class ReaperStudio(tk.Tk):
             ("Открыть файл", self.open_file),
             ("Открыть папку проекта", self.open_folder),
             ("Сохранить файл", self.save_file),
+            ("UI/UX Builder · визуальный редактор экранов", self.open_ui_builder),
             ("Проверить исходный код", self.check_source),
             ("Инспекция AST", self.inspect_ast),
             ("Запустить программу", self.run_source),
@@ -409,7 +423,8 @@ class ReaperStudio(tk.Tk):
         bar.pack(fill="x")
         for label, command in (
             ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace),
+            ("Сохранить", self.save_file), ("UI Builder", self.open_ui_builder),
         ):
             ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
@@ -568,6 +583,7 @@ class ReaperStudio(tk.Tk):
             "<Control-f>": self.find_text, "<Control-g>": self.goto_line,
             "<F5>": self.run_source, "<Shift-F5>": self.check_source,
             "<Control-Shift-a>": self.inspect_ast,
+            "<Control-Shift-b>": self.open_ui_builder,
             "<F9>": self.toggle_breakpoint,
             "<Control-plus>": lambda: self.adjust_editor_font(1),
             "<Control-equal>": lambda: self.adjust_editor_font(1),
@@ -877,6 +893,50 @@ class ReaperStudio(tk.Tk):
                 ),
             )
         return errors
+
+    def open_ui_builder(self) -> None:
+        """Open the AST-backed visual UI editor for the current Reaper buffer."""
+        existing = getattr(self, "_ui_builder", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                pass
+
+        try:
+            self._ui_builder = ReaperUIBuilder(
+                self,
+                source_provider=self._source,
+                source_setter=self._replace_source_from_builder,
+                source_name_provider=self._source_name,
+            )
+        except Exception as error:
+            messagebox.showerror(
+                "Reaper UI Builder",
+                f"Не удалось открыть визуальный редактор: {error}",
+                parent=self,
+            )
+            return
+        self.status.set("UI Builder открыт · AST-backed .rpr design")
+
+    def _replace_source_from_builder(self, source: str) -> None:
+        """Apply a validated Builder edit to the canonical source buffer."""
+        if not isinstance(source, str):
+            raise TypeError("Builder source must be text")
+        if source == self._source():
+            return
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", source)
+        self.editor.edit_modified(False)
+        self._dirty = True
+        self._refresh_title()
+        self._schedule_highlight()
+        self._redraw_line_numbers()
+        self._update_cursor_status()
+        self.status.set("UI Builder → Reaper source synchronized · Ctrl+S to save")
 
     def inspect_ast(self) -> None:
         """Render a bounded, read-only snapshot of the current Reaper syntax tree."""

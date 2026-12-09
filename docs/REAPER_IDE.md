@@ -78,6 +78,14 @@ LSP advertises only implemented handlers. Document edits use UTF-16 positions an
 - A capability is shipped only when its handler and regression tests exist.
 
 
+## Reaper Studio visual UI Builder
+
+Reaper Studio includes an AST-backed visual Builder for declarative screen descriptions stored in an ordinary `.rpr` file. Open it from **UI/UX Builder** or press **Ctrl+Shift+B**. Its component tree, canvas selection, basic property inspector and add/reorder/delete actions edit a top-level `make ui := { ... }` declaration; a validated edit updates only that source range in the editor buffer. The main IDE remains responsible for saving the file.
+
+The v1 model and schema are documented in [REAPER_UI_BUILDER_V1.md](REAPER_UI_BUILDER_V1.md). The Builder currently supports containers, text, buttons, inputs, checkboxes, sliders and spacers. The preview offers nominal desktop/tablet/mobile widths but is a Tk canvas approximation, not a production layout engine. Code-to-canvas refresh is explicit rather than live. UI controls are design data and do not yet execute application actions.
+
+ReaperUXFlow, ReaperDataUI and ReaperQualityForge are not represented as implemented services: route graphs, runtime data binding/offline simulation, automated contrast/touch/localization analysis and native rendering remain separate workstreams. The Builder must continue to report those gaps rather than presenting visual controls as working features.
+
 ## Systems and hardware workspace roadmap
 
 Reaper Studio is being reoriented around firmware and systems projects. The existing editor, command palette, LSP and DAP remain the current desktop foundation. A Systems / Hardware menu and command-palette action now show the bundled MCU profiles and the exact hardware-access boundary; the deeper hardware panels below remain roadmap capabilities unless explicitly marked otherwise.
