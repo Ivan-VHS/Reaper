@@ -1,0 +1,541 @@
+{
+  "schema": "reaper.ecosystem-domain-map.v1",
+  "version": "1.0.0",
+  "snapshot_date": "2026-12-09",
+  "repository_scope": "Ivan-VHS",
+  "language": {
+    "name": "Reaper",
+    "source_extension": ".rpr",
+    "canonical_specification": "docs/LANGUAGE_CANON.md",
+    "machine_contract": "language/language-canon.v1.json",
+    "flow_operator": "::",
+    "policy": "one canonical grammar and semantic core; domain features are typed modules and adapters, not new keyword dialects",
+    "keyword_extension_policy": "no new keywords are promoted by this registry"
+  },
+  "integration_model": {
+    "kind": "canonical_language_with_typed_domain_adapters",
+    "module_namespace_prefix": "std",
+    "module_resolution_status": "proposed namespaces are contract identifiers; they are not automatically importable runtime modules",
+    "foreign_source_policy": "preserve owner repository, source language, licensing, ABI and execution model; use a versioned adapter and canonical Reaper values",
+    "maturity_values": [
+      "implemented",
+      "partial",
+      "contract-only",
+      "planned"
+    ]
+  },
+  "effect_vocabulary": [
+    "pure",
+    "filesystem.read",
+    "filesystem.write",
+    "database.local",
+    "clock.read",
+    "process.spawn",
+    "network.client",
+    "ffi.load",
+    "hardware.read",
+    "hardware.write",
+    "crypto.verify",
+    "audio.offline",
+    "audio.realtime"
+  ],
+  "shared_type_families": [
+    {
+      "id": "Core.Result",
+      "purpose": "explicit success or failure without exception-shaped cross-ABI assumptions",
+      "maturity": "implemented",
+      "contract_note": "align adapters with the existing Reaper result/error model"
+    },
+    {
+      "id": "Core.Resource",
+      "purpose": "scoped ownership for files, buffers, handles and native resources",
+      "maturity": "partial",
+      "contract_note": "resource lifetime and release behavior must be explicit at each FFI boundary"
+    },
+    {
+      "id": "Core.Evidence",
+      "purpose": "source-attributed, versioned evidence with bounded payload and provenance",
+      "maturity": "partial",
+      "contract_note": "a hash proves byte identity, not signer trust or a security verdict"
+    },
+    {
+      "id": "Core.Measurement",
+      "purpose": "unit-bearing numeric observations with source, host and configuration provenance",
+      "maturity": "contract-only",
+      "contract_note": "never collapse measured values, estimates, simulations and proofs into one status"
+    },
+    {
+      "id": "Core.Identity",
+      "purpose": "stable logical IDs distinct from pointers, process handles and physical addresses",
+      "maturity": "partial",
+      "contract_note": "runtime handles remain owner/generation/bounds checked and are not durable IDs"
+    }
+  ],
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "role": "canonical language, compiler/runtime contracts, application policy and orchestration",
+      "source_languages": [
+        "Reaper",
+        "C17",
+        "Python"
+      ],
+      "namespaces": [
+        "std.core",
+        "std.compiler",
+        "std.application"
+      ],
+      "adapter_maturity": "partial",
+      "source_anchors": [
+        "docs/LANGUAGE_CANON.md",
+        "language/language-canon.v1.json",
+        "reaper/",
+        "src/",
+        "include/",
+        "tests/"
+      ],
+      "capabilities": [
+        {
+          "id": "language.frontend",
+          "maturity": "implemented",
+          "effects": [
+            "pure"
+          ],
+          "contract": "reference lexer, parser and canonical language profile"
+        },
+        {
+          "id": "language.reference_runtime",
+          "maturity": "implemented",
+          "effects": [
+            "pure",
+            "filesystem.read",
+            "filesystem.write",
+            "clock.read",
+            "ffi.load"
+          ],
+          "contract": "runtime effects remain opt-in and bounded by host/runtime policy"
+        },
+        {
+          "id": "compiler.native_c17_slice",
+          "maturity": "partial",
+          "effects": [
+            "pure"
+          ],
+          "contract": "verified subset emits host C17; it is not yet a general native machine-code backend"
+        },
+        {
+          "id": "compiler.system_intrinsics",
+          "maturity": "partial",
+          "effects": [
+            "pure"
+          ],
+          "contract": "catalogue and resolver do not imply every intrinsic has executable lowering"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "bounded native mechanisms, processor diagnostics, measurements and ABI evidence",
+      "source_languages": [
+        "C11",
+        "Reaper"
+      ],
+      "namespaces": [
+        "std.hardware",
+        "std.native"
+      ],
+      "adapter_maturity": "partial",
+      "source_anchors": [
+        "README.md",
+        "src/",
+        "contracts/",
+        "iron/",
+        "robotics/"
+      ],
+      "capabilities": [
+        {
+          "id": "hardware.processor_profile",
+          "maturity": "contract-only",
+          "effects": [
+            "hardware.read"
+          ],
+          "contract": "read-only identity, topology, memory and reported ISA facts"
+        },
+        {
+          "id": "hardware.bounded_measurement",
+          "maturity": "contract-only",
+          "effects": [
+            "hardware.read"
+          ],
+          "contract": "bounded CPU, memory and numerical workloads with recorded host/run metadata"
+        },
+        {
+          "id": "native.checked_vector_math",
+          "maturity": "partial",
+          "effects": [
+            "ffi.load"
+          ],
+          "contract": "existing Reaper Pytyliki ABI v1 bridge exposes norm, dot, distance and orthogonality via an explicit absolute library path"
+        },
+        {
+          "id": "hardware.control",
+          "maturity": "planned",
+          "effects": [
+            "hardware.write"
+          ],
+          "contract": "no clock, voltage, affinity, MMIO, DMA or device mutation is implied; require separate approval, target adapter and tests"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "role": "operating-system, boot, kernel, process, memory, VFS, device and host integration",
+      "source_languages": [
+        "C",
+        "C++",
+        "Reaper",
+        "Python",
+        "JavaScript"
+      ],
+      "namespaces": [
+        "std.system",
+        "std.process",
+        "std.device"
+      ],
+      "adapter_maturity": "partial",
+      "source_anchors": [
+        "README.md",
+        "kernel/",
+        "native/",
+        "runtime/",
+        "services/",
+        "apps/"
+      ],
+      "capabilities": [
+        {
+          "id": "system.hardware_snapshot_audit",
+          "maturity": "partial",
+          "effects": [
+            "pure"
+          ],
+          "contract": "existing Reaper DAK bridge validates read-only dak.hardware-inventory.v1 snapshots and produces a bounded report"
+        },
+        {
+          "id": "system.kernel_contracts",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "DAK .rpr kernel policy files are source contracts; their presence does not prove native kernel enforcement"
+        },
+        {
+          "id": "system.boot_kernel_services",
+          "maturity": "planned",
+          "effects": [
+            "process.spawn",
+            "filesystem.read",
+            "filesystem.write",
+            "hardware.read",
+            "hardware.write"
+          ],
+          "contract": "requires a pinned DAK ABI, target qualification, privilege boundary and boot-path evidence"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "offline audio generation, DSP, musical timebase, sample processing and production workflows",
+      "source_languages": [
+        "C11",
+        "C++20",
+        "Python",
+        "Reaper"
+      ],
+      "namespaces": [
+        "std.audio",
+        "std.music"
+      ],
+      "adapter_maturity": "contract-only",
+      "source_anchors": [
+        "README.md",
+        "src/",
+        "native_dsp/",
+        "integrations/",
+        "vocabulary/",
+        "examples/"
+      ],
+      "capabilities": [
+        {
+          "id": "audio.generate",
+          "maturity": "contract-only",
+          "effects": [
+            "audio.offline"
+          ],
+          "contract": "seeded and bounded sample/loop/variation generation"
+        },
+        {
+          "id": "audio.process",
+          "maturity": "contract-only",
+          "effects": [
+            "audio.offline"
+          ],
+          "contract": "offline slicing, resampling, filters, saturation, compression and routing"
+        },
+        {
+          "id": "audio.analyze_export",
+          "maturity": "contract-only",
+          "effects": [
+            "audio.offline",
+            "filesystem.write"
+          ],
+          "contract": "loudness/peak/RMS analysis and deterministic PCM/WAV pack export"
+        },
+        {
+          "id": "music.timebase",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "960 ticks per quarter note, variable tempo and meter contract; not proof of a complete arrangement UI"
+        },
+        {
+          "id": "audio.realtime_engine",
+          "maturity": "planned",
+          "effects": [
+            "audio.realtime"
+          ],
+          "contract": "must not be inferred from offline DSP; requires real-time-safe allocation, locking, callback and xrun tests"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "role": "read-only device inventory, driver/package inspection and source-attributed evidence",
+      "source_languages": [
+        "Rust",
+        "Python",
+        "Reaper"
+      ],
+      "namespaces": [
+        "std.inspect",
+        "std.security.inspect"
+      ],
+      "adapter_maturity": "contract-only",
+      "source_anchors": [
+        "README.md",
+        "src/",
+        "crates/",
+        "oplague/",
+        "oplag/",
+        "security/",
+        "apps/"
+      ],
+      "capabilities": [
+        {
+          "id": "inspect.device_inventory",
+          "maturity": "contract-only",
+          "effects": [
+            "hardware.read"
+          ],
+          "contract": "host inventory is read-only and platform-specific where documented"
+        },
+        {
+          "id": "inspect.package_metadata",
+          "maturity": "contract-only",
+          "effects": [
+            "filesystem.read",
+            "crypto.verify"
+          ],
+          "contract": "bounded INF/ZIP/UDRV metadata and signature inspection; never execute imported payloads"
+        },
+        {
+          "id": "inspect.compatibility_candidates",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "normalized hardware-ID matches are candidates for manual review, not compatibility certification"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "exact finite K3 arithmetic, mathematical definitions, research claims and computational evidence",
+      "source_languages": [
+        "Python",
+        "C",
+        "Reaper"
+      ],
+      "namespaces": [
+        "std.math.k3",
+        "std.math.exact"
+      ],
+      "adapter_maturity": "contract-only",
+      "source_anchors": [
+        "README.md",
+        "src/",
+        "formal/",
+        "research/",
+        "native/",
+        "book/"
+      ],
+      "capabilities": [
+        {
+          "id": "math.k3.parse_format",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "finite base-1000 positional representation with canonical groups and preserved zeros"
+        },
+        {
+          "id": "math.k3.arithmetic",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "exact finite integer arithmetic and comparison"
+        },
+        {
+          "id": "math.exact_rational",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "exact rational finite-measure operations; no implicit floating-point approximation"
+        },
+        {
+          "id": "math.proof_evidence",
+          "maturity": "contract-only",
+          "effects": [
+            "pure",
+            "filesystem.read"
+          ],
+          "contract": "distinguish formal proof, verified derivation, finite computation and conjecture"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Ynifed",
+      "role": "engineering decision archive, typed repository graph and contract-proof prototype",
+      "source_languages": [
+        "C11",
+        "Python",
+        "YNI",
+        "YNF"
+      ],
+      "namespaces": [
+        "std.repository",
+        "std.decision",
+        "std.contract"
+      ],
+      "adapter_maturity": "contract-only",
+      "source_anchors": [
+        "README.md",
+        "language/",
+        "src/",
+        "native/",
+        "integrations/",
+        "examples/"
+      ],
+      "capabilities": [
+        {
+          "id": "repository.graph",
+          "maturity": "contract-only",
+          "effects": [
+            "pure",
+            "filesystem.read"
+          ],
+          "contract": "YNI validates bounded identities and typed graph relations; it does not fetch or mutate remote repositories"
+        },
+        {
+          "id": "decision.archive",
+          "maturity": "contract-only",
+          "effects": [
+            "database.local",
+            "filesystem.read",
+            "filesystem.write"
+          ],
+          "contract": "SQLite-backed decisions, revisions and append-only hash-chain integrity; hash chain is not a digital signature"
+        },
+        {
+          "id": "contract.proof",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "supported .ynf contract checking is a prototype with optional SMT integration, not a general proof guarantee"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/MEMENTO",
+      "role": "local-first typed task, memo, alert and workspace lifecycle records (RIFT)",
+      "source_languages": [
+        "C11",
+        "C++17",
+        "Python",
+        "RIFT"
+      ],
+      "namespaces": [
+        "std.records.rift",
+        "std.workspace"
+      ],
+      "adapter_maturity": "contract-only",
+      "source_anchors": [
+        "README.md",
+        "native/",
+        "rift/",
+        "apps/",
+        "tests/"
+      ],
+      "capabilities": [
+        {
+          "id": "rift.sticker",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "typed task/memo/alert records with bounded fields and schema versions"
+        },
+        {
+          "id": "rift.workspace_state",
+          "maturity": "contract-only",
+          "effects": [
+            "database.local",
+            "filesystem.read",
+            "filesystem.write"
+          ],
+          "contract": "local snapshots, bounded history, graph links, revisions and explicit lifecycle transitions"
+        },
+        {
+          "id": "rift.notifications",
+          "maturity": "contract-only",
+          "effects": [
+            "clock.read"
+          ],
+          "contract": "deterministic notification projection; scheduling and delivery require a separate host effect adapter"
+        }
+      ]
+    }
+  ],
+  "promotion_gates": [
+    "one canonical owner and reviewed source revision for each domain implementation",
+    "versioned module contract and schema with explicit compatibility policy",
+    "typed Reaper values and canonical AST/IR mapping; no foreign runtime object leakage",
+    "declared effects, capability grants, ownership, bounds, error model and resource cleanup",
+    "pinned and qualified ABI/FFI adapter with source maps and stable diagnostics",
+    "positive, negative, malformed-input, boundary and deterministic replay tests",
+    "reference-runtime and native-backend parity evidence for every claimed compiled feature",
+    "license and third-party notices review before copying or vendoring implementation source",
+    "documentation maturity labels must match checked-in source and test evidence"
+  ],
+  "non_goals": [
+    "do not create a new keyword for every repository feature",
+    "do not merge OPL, OPLAG, YNI, YNF or RIFT grammars into Reaper by renaming their tokens",
+    "do not copy entire repositories or duplicate source ownership",
+    "do not claim every proposed std namespace is importable before its module resolver and adapter exist",
+    "do not turn read-only inventory into device mutation, driver installation or privileged execution",
+    "do not infer real-time audio, native machine-code output, kernel enforcement or mathematical proof from catalogs and design documents"
+  ]
+}
