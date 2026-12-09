@@ -29,7 +29,7 @@ Most functions return a map with ok=true on success or ok=false plus a stable er
 | veg_nutrient_balance_kg_ha | Applied minus removed N, P and K | kg nutrient/ha; may be negative |
 | veg_fertilizer_intensity_kg_ha | Fertilizer product mass per hectare | kg product/ha; composition not inferred |
 | veg_soil_organic_matter_delta_pp | Change in soil organic matter concentration | percentage points, not relative percent |
-| veg_crop_rotation_allowed | Rotation policy gate | Caller supplies previous and restricted plant-family lists |
+| veg_crop_rotation_allowed | Rotation policy gate | Caller supplies previous and restricted plant-family text lists |
 | veg_cover_crop_biomass_kg_ha | Cover-crop biomass per sampled hectare | kg/ha |
 | veg_compost_recovery_bps | Compost dry-matter output / input | basis points; same dry-matter basis |
 | veg_residue_recovery_bps | Recovered residue / total residue | basis points |

@@ -31,6 +31,7 @@ make rotation_ok := veg["veg_crop_rotation_allowed"](["brassica"], "legume", [])
 make rotation_blocked := veg["veg_crop_rotation_allowed"](["brassica", "solanaceae"], "brassica", [])
 assert(rotation_ok.ok and rotation_ok.allowed, "rotation permits family outside declared window")
 assert(rotation_blocked.ok and not rotation_blocked.allowed, "rotation blocks repeated family")
+assert(not veg["veg_crop_rotation_allowed"]([12], "legume", []).ok, "non-text rotation family rejected")
 
 make cover := veg["veg_cover_crop_biomass_kg_ha"](800, 0.5)
 assert(cover.ok and cover.value == 1600, "cover crop biomass")

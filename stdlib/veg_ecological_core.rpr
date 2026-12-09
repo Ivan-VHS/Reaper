@@ -67,12 +67,18 @@ export craft veg_irrigation_efficiency_bps(beneficial_water_l, applied_water_l) 
 export craft veg_nutrient_balance_kg_ha(applied_npk, removed_npk, cultivated_area_ha) {
     when not veg_nutrient_record_valid(applied_npk) or not veg_nutrient_record_valid(removed_npk) { yield veg_failure("invalid_npk_record") }
     when not veg_measure_valid(cultivated_area_ha) or cultivated_area_ha == 0 { yield veg_failure("invalid_cultivated_area_ha") }
+    make n_balance := (applied_npk.n_kg - removed_npk.n_kg) / cultivated_area_ha
+    make p_balance := (applied_npk.p_kg - removed_npk.p_kg) / cultivated_area_ha
+    make k_balance := (applied_npk.k_kg - removed_npk.k_kg) / cultivated_area_ha
+    when not is_finite(n_balance) or not is_finite(p_balance) or not is_finite(k_balance) {
+        yield veg_failure("nutrient_balance_overflow")
+    }
     yield {
         ok: true,
         unit: "kg nutrient/ha",
-        n_kg_ha: (applied_npk.n_kg - removed_npk.n_kg) / cultivated_area_ha,
-        p_kg_ha: (applied_npk.p_kg - removed_npk.p_kg) / cultivated_area_ha,
-        k_kg_ha: (applied_npk.k_kg - removed_npk.k_kg) / cultivated_area_ha
+        n_kg_ha: n_balance,
+        p_kg_ha: p_balance,
+        k_kg_ha: k_balance
     }
 }
 
@@ -93,6 +99,12 @@ export craft veg_soil_organic_matter_delta_pp(before_pct, after_pct) {
 export craft veg_crop_rotation_allowed(previous_families, proposed_family, restricted_families) {
     when kind(previous_families) != "list" or kind(restricted_families) != "list" { yield veg_failure("invalid_rotation_policy_lists") }
     when not veg_text_valid(proposed_family) { yield veg_failure("invalid_crop_family") }
+    each family in previous_families {
+        when not veg_text_valid(family) { yield veg_failure("invalid_previous_crop_family") }
+    }
+    each family in restricted_families {
+        when not veg_text_valid(family) { yield veg_failure("invalid_restricted_crop_family") }
+    }
     yield {
         ok: true,
         allowed: not contains(previous_families, proposed_family) and not contains(restricted_families, proposed_family),
