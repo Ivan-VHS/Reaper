@@ -36,6 +36,7 @@ if(WIN32)
         shell32
         gdi32
         user32
+        uuid
     )
     target_compile_definitions(reaper-studio-native PRIVATE
         UNICODE
