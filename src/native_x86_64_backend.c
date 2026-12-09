@@ -424,7 +424,7 @@ ReaperNativeX64Status reaper_backend_x86_64_sysv_elf64_emit(
     }
 
     stack_bytes = (module->value_count * 8u + 15u) & ~(size_t)15u;
-    if (stack_bytes > INT32_MAX) {
+    if (stack_bytes > (size_t)INT32_MAX) {
         free(code.data);
         free(code.branch_displacements);
         return reject(error, REAPER_NATIVE_X64_CAPACITY_ERROR, 0u,
