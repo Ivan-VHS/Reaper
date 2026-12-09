@@ -10,7 +10,7 @@ import stat
 import sys
 import tempfile
 
-from .formatter import format_document
+from .formatter import MAX_SOURCE_CHARS, format_document
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -73,7 +73,18 @@ def main(argv: list[str] | None = None) -> int:
         if not stat.S_ISREG(metadata.st_mode):
             print("reaper fmt: source must be a regular file", file=sys.stderr)
             return 2
-        source = path.read_text(encoding="utf-8")
+        max_input_bytes = MAX_SOURCE_CHARS * 4
+        if metadata.st_size > max_input_bytes:
+            raise ValueError(
+                f"source exceeds the bounded {max_input_bytes}-byte UTF-8 input limit"
+            )
+        with path.open("rb") as stream:
+            raw_source = stream.read(max_input_bytes + 1)
+        if len(raw_source) > max_input_bytes:
+            raise ValueError(
+                f"source exceeds the bounded {max_input_bytes}-byte UTF-8 input limit"
+            )
+        source = raw_source.decode("utf-8")
         formatted = format_document(source, indent_width=arguments.indent_width)
     except (OSError, UnicodeError, ValueError) as error:
         print(f"reaper fmt: {error}", file=sys.stderr)
