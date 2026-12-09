@@ -142,6 +142,7 @@ def _make_triad_palette(dominant: str, structure: str, cta: str) -> dict[str, st
     fg = _contrast_ink(dominant)
     surface_fg = _contrast_ink(surface)
     danger = "#FF7B7B" if dark else "#A52A2A"
+    focus = cta if contrast_ratio(cta, dominant) >= 3.0 else _hex_mix(cta, "#000000", 0.20)
     return {
         "bg": dominant, "surface": surface, "elevated": elevated,
         "fg": fg, "secondary": _hex_mix(fg, dominant, 0.12),
@@ -150,7 +151,7 @@ def _make_triad_palette(dominant: str, structure: str, cta: str) -> dict[str, st
         "on_blue": _contrast_ink(cta), "red": danger,
         "red_hover": _hex_mix(danger, "#FFFFFF" if dark else "#000000", 0.08),
         "on_red": _contrast_ink(danger), "border": _hex_mix(dominant, structure, 0.16),
-        "focus": cta, "selection": _hex_mix(dominant, cta, 0.25),
+        "focus": focus, "selection": _hex_mix(dominant, cta, 0.25),
         "selection_fg": _contrast_ink(_hex_mix(dominant, cta, 0.25)),
         "disabled": _hex_mix(fg, dominant, 0.30),
         "success": "#6EDAA3" if dark else "#176B43",
