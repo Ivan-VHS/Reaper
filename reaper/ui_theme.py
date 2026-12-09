@@ -91,10 +91,95 @@ def contrast_ratio(foreground: str, background: str) -> float:
     return (first + 0.05) / (second + 0.05)
 
 
+
+# Natural 3x3 triads. The second color is composited at 10% for native glass
+# surfaces; CTA remains a dedicated 10% accent, never a general body color.
+NATURAL_TRIADS: dict[str, tuple[str, str, str]] = {
+    "triad-1-volcanic-amber": ("#0A0B0E", "#F4F5F7", "#FFB800"),
+    "triad-2-fjord-copper": ("#0D1B2A", "#E0E6ED", "#FF6B35"),
+    "triad-3-pine-saffron": ("#11221B", "#F7F5EE", "#F2A900"),
+    "triad-4-alpine-cobalt": ("#F8FAFC", "#0F172A", "#0066FF"),
+    "triad-5-dune-terracotta": ("#FAF6F0", "#231F20", "#D94E34"),
+    "triad-6-eucalyptus-coral": ("#EEF4F2", "#16262E", "#FF4F5E"),
+    "triad-7-ocean-bioluminescence": ("#06121E", "#E6F4F1", "#00E5A8"),
+    "triad-8-fig-nectar": ("#1B1026", "#F9F6F2", "#F5B700"),
+    "triad-9-basalt-moss": ("#0C0F0D", "#F2F4F3", "#A3E635"),
+}
+
+
+def _hex_mix(first: str, second: str, amount: float) -> str:
+    left = tuple(int(first[index:index + 2], 16) for index in (1, 3, 5))
+    right = tuple(int(second[index:index + 2], 16) for index in (1, 3, 5))
+    channels = tuple(round(a + (b - a) * amount) for a, b in zip(left, right))
+    return "#" + "".join(f"{channel:02X}" for channel in channels)
+
+
+def _relative_luminance(value: str) -> float:
+    raw = value.lstrip("#")
+    if len(raw) != 6:
+        raise ValueError(f"Expected #RRGGBB color, got {value!r}")
+    channels = [int(raw[index:index + 2], 16) / 255 for index in (0, 2, 4)]
+    linear = [
+        channel / 12.92 if channel <= 0.04045
+        else ((channel + 0.055) / 1.055) ** 2.4
+        for channel in channels
+    ]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast_ink(background: str) -> str:
+    return (
+        "#000000"
+        if contrast_ratio("#000000", background) >= contrast_ratio("#FFFFFF", background)
+        else "#FFFFFF"
+    )
+
+
+def _make_triad_palette(dominant: str, structure: str, cta: str) -> dict[str, str]:
+    dark = _relative_luminance(dominant) < 0.18
+    surface = _hex_mix(dominant, structure, 0.10)
+    elevated = _hex_mix(dominant, structure, 0.16)
+    fg = _contrast_ink(dominant)
+    surface_fg = _contrast_ink(surface)
+    danger = "#FF7B7B" if dark else "#A52A2A"
+    return {
+        "bg": dominant, "surface": surface, "elevated": elevated,
+        "fg": fg, "secondary": _hex_mix(fg, dominant, 0.12),
+        "muted": _hex_mix(fg, dominant, 0.30), "heading": fg,
+        "blue": cta, "blue_hover": _hex_mix(cta, "#FFFFFF" if dark else "#000000", 0.08),
+        "on_blue": _contrast_ink(cta), "red": danger,
+        "red_hover": _hex_mix(danger, "#FFFFFF" if dark else "#000000", 0.08),
+        "on_red": _contrast_ink(danger), "border": _hex_mix(dominant, structure, 0.28),
+        "focus": cta, "selection": _hex_mix(dominant, cta, 0.25),
+        "selection_fg": _contrast_ink(_hex_mix(dominant, cta, 0.25)),
+        "disabled": _hex_mix(fg, dominant, 0.30),
+        "success": "#6EDAA3" if dark else "#176B43",
+        "warning": "#FFD166" if dark else "#835500",
+        "error": danger, "info": "#79B8FF" if dark else "#1658A5",
+        "brand": cta, "brand_hover": _hex_mix(cta, "#FFFFFF" if dark else "#000000", 0.08),
+        "on_brand": _contrast_ink(cta),
+        "brand_secondary": "#79B8FF" if dark else "#1658A5",
+        "on_brand_secondary": _contrast_ink("#79B8FF" if dark else "#1658A5"),
+        "page": dominant, "surface_alt": elevated, "text": fg,
+        "accent": cta, "accent_hover": _hex_mix(cta, "#FFFFFF" if dark else "#000000", 0.08),
+        "danger": danger, "editor": surface, "editor_text": surface_fg,
+        "log": surface, "log_text": surface_fg, "glass": surface,
+        "glass_elevated": elevated, "glass_border": _hex_mix(dominant, structure, 0.28),
+        "gold_glint": cta, "progress_track": elevated, "progress_fill": cta,
+        "dominant": dominant, "structure": structure, "cta": cta,
+    }
+
+
+PALETTES.update({
+    name: _make_triad_palette(*colors)
+    for name, colors in NATURAL_TRIADS.items()
+})
+
+
 def _install_semantic_status_tokens() -> None:
     """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
     for theme_name, palette in PALETTES.items():
-        dark = theme_name in {"dark", "night", "mora"}
+        dark = _relative_luminance(palette["bg"]) < 0.18
         palette.update({
             "success": "#2EAD68" if dark else "#187A45",
             "warning": "#FFD700" if dark else "#8A5A00",
@@ -175,9 +260,9 @@ def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
         theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "mora"
+        return theme if theme in PALETTES else "triad-1-volcanic-amber"
     except (OSError, ValueError, TypeError):
-        return "mora"
+        return "triad-1-volcanic-amber"
 
 
 def _save_theme(app_key: str, theme: str) -> None:
@@ -226,7 +311,7 @@ def palette_for(mode: str = "system", *, system_dark: bool | None = None) -> dic
     if requested == "system":
         requested = "dark" if (_system_dark() if system_dark is None else system_dark) else "light"
     if requested not in PALETTES:
-        raise ValueError("Theme must be 'system', 'light', 'dark', 'dawn', 'sunset' or 'night'")
+        raise ValueError("Unknown theme. Choose system, a legacy theme, or triad-1 through triad-9.")
     result = dict(PALETTES[requested])
     issues = palette_contrast_issues(result)
     if issues:
@@ -365,10 +450,10 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    order = ("mora", "dawn", "sunset", "night")
-    if current in {"light", "dark"}:
-        current = "night" if current == "dark" else "dawn"
-    next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
+    order = tuple(NATURAL_TRIADS)
+    if current not in order:
+        current = order[0]
+    next_mode = order[(order.index(current) + 1) % len(order)]
     return apply_theme(root, app_key, next_mode)
 
 
