@@ -774,30 +774,65 @@ static DWORD WINAPI run_engine_worker(LPVOID parameter) {
     write_pipe = NULL;
     CloseHandle(input_handle);
     input_handle = INVALID_HANDLE_VALUE;
-    for (;;) {
-        DWORD available = 0u;
-        DWORD wait_result;
-        if (work->cancel_event != NULL &&
-            WaitForSingleObject(work->cancel_event, 0u) == WAIT_OBJECT_0) {
-            result->cancelled = 1;
-            (void)TerminateProcess(process.hProcess, ERROR_CANCELLED);
-        }
-        if (!PeekNamedPipe(read_pipe, NULL, 0u, NULL, &available, NULL)) break;
-        if (available > 0u) {
-            DWORD bytes_read = 0u;
-            const DWORD request = available > (DWORD)sizeof chunk
-                ? (DWORD)sizeof chunk : available;
-            if (!ReadFile(read_pipe, chunk, request, &bytes_read, NULL) ||
-                bytes_read == 0u) break;
-            append_result_bytes(result, chunk, (size_t)bytes_read);
-            continue;
-        }
-        wait_result = WaitForSingleObject(process.hProcess, 50u);
-        if (wait_result == WAIT_OBJECT_0) break;
-        if (wait_result == WAIT_FAILED) {
-            error_code = GetLastError();
-            (void)TerminateProcess(process.hProcess, ERROR_GEN_FAILURE);
-            break;
+    {
+        int pipe_open = 1;
+        for (;;) {
+            DWORD available = 0u;
+            DWORD wait_result;
+            if (work->cancel_event != NULL &&
+                WaitForSingleObject(work->cancel_event, 0u) == WAIT_OBJECT_0) {
+                result->cancelled = 1;
+                (void)TerminateProcess(process.hProcess, ERROR_CANCELLED);
+            }
+            if (pipe_open) {
+                if (!PeekNamedPipe(read_pipe, NULL, 0u, NULL, &available, NULL)) {
+                    const DWORD pipe_error = GetLastError();
+                    if (pipe_error == ERROR_BROKEN_PIPE) {
+                        CloseHandle(read_pipe);
+                        read_pipe = NULL;
+                        pipe_open = 0;
+                    } else {
+                        error_code = pipe_error;
+                        (void)TerminateProcess(process.hProcess, ERROR_GEN_FAILURE);
+                        CloseHandle(read_pipe);
+                        read_pipe = NULL;
+                        pipe_open = 0;
+                    }
+                } else if (available > 0u) {
+                    DWORD bytes_read = 0u;
+                    const DWORD request = available > (DWORD)sizeof chunk
+                        ? (DWORD)sizeof chunk : available;
+                    if (!ReadFile(read_pipe, chunk, request, &bytes_read, NULL)) {
+                        const DWORD pipe_error = GetLastError();
+                        if (pipe_error == ERROR_BROKEN_PIPE) {
+                            CloseHandle(read_pipe);
+                            read_pipe = NULL;
+                            pipe_open = 0;
+                        } else {
+                            error_code = pipe_error;
+                            (void)TerminateProcess(process.hProcess, ERROR_GEN_FAILURE);
+                            CloseHandle(read_pipe);
+                            read_pipe = NULL;
+                            pipe_open = 0;
+                        }
+                    } else if (bytes_read == 0u) {
+                        CloseHandle(read_pipe);
+                        read_pipe = NULL;
+                        pipe_open = 0;
+                    } else {
+                        append_result_bytes(result, chunk, (size_t)bytes_read);
+                        continue;
+                    }
+                }
+            }
+            wait_result = WaitForSingleObject(process.hProcess, 50u);
+            if (wait_result == WAIT_OBJECT_0) break;
+            if (wait_result == WAIT_FAILED) {
+                error_code = GetLastError();
+                (void)TerminateProcess(process.hProcess, ERROR_GEN_FAILURE);
+                (void)WaitForSingleObject(process.hProcess, INFINITE);
+                break;
+            }
         }
     }
     (void)WaitForSingleObject(process.hProcess, INFINITE);
@@ -814,7 +849,7 @@ finished:
     if (error_code != ERROR_SUCCESS) {
         char message[160];
         int written = snprintf(message, sizeof message,
-            "Unable to start the Reaper reference runtime (Win32 error %lu).\r\n",
+            "Reaper runtime setup or output-pipe failure (Win32 error %lu).\r\n",
             (unsigned long)error_code);
         if (written > 0) append_result_bytes(result, message, (size_t)written);
         result->exit_code = 1u;
