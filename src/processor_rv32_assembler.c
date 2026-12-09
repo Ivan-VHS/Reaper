@@ -14,7 +14,11 @@ static ReaperProcessorBackendStatus encode_instruction(
     if (instruction->symbol_id != 0u &&
         instruction->opcode != REAPER_RV32_JAL &&
         instruction->opcode != REAPER_RV32_BEQ &&
-        instruction->opcode != REAPER_RV32_BNE)
+        instruction->opcode != REAPER_RV32_BNE &&
+        instruction->opcode != REAPER_RV32_BLT &&
+        instruction->opcode != REAPER_RV32_BGE &&
+        instruction->opcode != REAPER_RV32_BLTU &&
+        instruction->opcode != REAPER_RV32_BGEU)
         return REAPER_BACKEND_INVALID_ARGUMENT;
     switch (instruction->opcode) {
     case REAPER_RV32_NOP:
