@@ -88,3 +88,8 @@ The Forgejo host deployment, runner registration and internal action mirror
 are provisioned separately under \`DAK/ops/sovereign-git\`. This repository's
 workflow is ready for that service; it does not claim that a server or runner
 has already been deployed.
+
+
+The destination hostname is pinned separately by `IVHS_MIRROR_HOST`. Set it
+to exactly match the hostname in `IVHS_MIRROR_URL`; the mirror command refuses
+a host mismatch and refuses plaintext or local-file transports.
