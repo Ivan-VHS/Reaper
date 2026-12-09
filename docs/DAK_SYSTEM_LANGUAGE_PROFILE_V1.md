@@ -1,14 +1,14 @@
-# Reaper DAK System Language Profile v1
+# Reaper Duck System Language Profile v1
 
 **Contract:** `reaper.dak-system-profile/v1`  
 **Status:** proposed system-language profile; grammar and compiler support are not yet shipped  
 **Owner:** Reaper  
-**Target:** DAK kernel policy, system services, process contracts, security, storage, networking, graphics, audio admission and application orchestration  
+**Target:** Duck kernel policy, system services, process contracts, security, storage, networking, graphics, audio admission and application orchestration  
 **Compatibility:** extends the direction of Semantic Core v1 without silently changing it
 
 ## 1. Purpose and authority
 
-Reaper is the authoritative language for expressing what DAK is allowed to do, why an operation is admitted, which invariants must hold, and how system components coordinate. It must express system policy at a level that can be statically checked and lowered into verified IR.
+Reaper is the authoritative language for expressing what Duck is allowed to do, why an operation is admitted, which invariants must hold, and how system components coordinate. It must express system policy at a level that can be statically checked and lowered into verified IR.
 
 Reaper does not directly manipulate page tables, interrupt controllers, device registers, DMA engines, physical memory or privileged CPU state. Those mechanisms belong to the Pytyliki native boundary. A successful Reaper policy result is a necessary admission decision, never proof that the native mechanism has safely completed the operation.
 
@@ -25,7 +25,7 @@ The profile is additive. The existing Semantic Core v1 remains authoritative for
 7. **Fail closed.** Missing, stale, malformed or unsupported evidence cannot become an allow decision.
 8. **Evidence before status.** A feature is implemented only when source, tests, native behavior and target evidence demonstrate it.
 
-## 3. DAK execution profiles
+## 3. Duck execution profiles
 
 A module declares exactly one primary execution profile. Imported modules may expose narrower effects but may not widen the caller's authority.
 
@@ -40,7 +40,7 @@ A module declares exactly one primary execution profile. Imported modules may ex
 
 The profile is a semantic constraint, not a promise that the runtime or backend already supports every row.
 
-## 4. Type system required for DAK
+## 4. Type system required for Duck
 
 ### 4.1 Fixed-width and dimensional values
 
@@ -135,7 +135,7 @@ The exact syntax is not frozen. The semantic requirement is that effects and bud
 
 ## 6. Contracts and invariants
 
-A DAK contract has:
+A Duck contract has:
 
 - preconditions over validated inputs and capability rights;
 - postconditions over the returned state or decision;
@@ -212,7 +212,7 @@ The future Reaper-to-Pytyliki execution interface must be separately versioned. 
 
 The bridge must define fixed widths, alignment, byte order, version negotiation, ownership, lifetime, error mapping and maximum request size. C structure layout is not a cross-process wire format.
 
-## 10. Illustrative DAK policy surface
+## 10. Illustrative Duck policy surface
 
 The following is a design sketch, not executable v1 syntax:
 
@@ -241,9 +241,9 @@ policy scheduler.admission.v1 {
 
 Its native counterpart is responsible for validating the actual process, mapping and scheduler state again at the mechanism boundary.
 
-## 11. DAK subsystem ownership
+## 11. Duck subsystem ownership
 
-| DAK subsystem | Reaper responsibility | Native responsibility |
+| Duck subsystem | Reaper responsibility | Native responsibility |
 |---|---|---|
 | Boot | Validate boot phases and handoff policy | Entry, stack, descriptor tables and early physical memory |
 | Memory | Mapping intent, permissions and allocation policy | Frame allocator, page tables, TLB and fault path |
@@ -280,12 +280,12 @@ The default policy is strict rejection of unsupported constructs. No silent fall
 
 ## 14. Current status
 
-This document specifies the DAK-oriented Reaper profile. It does not claim that the complete type/effect system, ownership analysis, target ABI or privileged DAK runtime is currently implemented. Existing Reaper policy contracts remain reference decisions until native enforcement exists.
+This document specifies the Duck-oriented Reaper profile. It does not claim that the complete type/effect system, ownership analysis, target ABI or privileged Duck runtime is currently implemented. Existing Reaper policy contracts remain reference decisions until native enforcement exists.
 
 
 
 
-## 15. Proposed DAK profile grammar
+## 15. Proposed Duck profile grammar
 
 This grammar is an extension proposal, not part of the currently accepted Reaper grammar or Semantic Core v1. It must receive a separate grammar/profile version before implementation.
 
@@ -335,7 +335,7 @@ Required grammar rules:
 - Unknown policy fields, effects and target features are rejected unless an explicit extension namespace is declared.
 - Source spans are preserved for every declaration and expression.
 
-## 16. DAK build graph and bootstrap semantics
+## 16. Duck build graph and bootstrap semantics
 
 The Reaper build profile describes what is built and which contracts must hold. It does not execute host shell strings or become a privileged linker.
 
@@ -362,7 +362,7 @@ The bootstrap chain must be explicit:
 2. native Pytyliki bootstrap target;
 3. Reaper frontend and verifier for the supported source subset;
 4. verified Reaper IR and native backend;
-5. reproducible DAK kernel/service artifacts;
+5. reproducible Duck kernel/service artifacts;
 6. image assembly, digest/provenance recording and QEMU boot verification.
 
 Self-hosting is a later evidence milestone, not a synonym for a source compiler written in Reaper. It requires a reproducible stage-0/stage-1 comparison and semantic conformance across the bootstrap boundary.
