@@ -9,7 +9,7 @@ import copy
 import json
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, font as tkfont, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 from time import perf_counter
 from typing import Any
@@ -319,7 +319,7 @@ class NativeUIBuilder:
         self.preview_canvas = tk.Canvas(center, highlightthickness=1, highlightbackground="#778899")
         self.preview_canvas.pack(fill="both", expand=True)
         self.preview_canvas.bind("<Configure>", lambda _event: self._draw_grid())
-        self.preview_canvas.bind_all("<Control-MouseWheel>", self._zoom_wheel, add="+")
+        self.preview_canvas.bind("<Control-MouseWheel>", self._zoom_wheel)
 
         ttk.Label(right, text="COMPONENT INSPECTOR").pack(anchor="w", pady=(0, 5))
         property_frame = ttk.Frame(right)
@@ -478,6 +478,13 @@ class NativeUIBuilder:
     def refresh_preview(self) -> None:
         started = perf_counter()
         self.preview_canvas.delete("preview")
+        previous = getattr(self, "_preview_shell", None)
+        if previous is not None:
+            try:
+                previous.destroy()
+            except tk.TclError:
+                pass
+            self._preview_shell = None
         self._preview_vars.clear()
         theme = self.preview_theme.get()
         if theme == "light":
@@ -495,6 +502,7 @@ class NativeUIBuilder:
         shell.pack_propagate(False)
         screen = tk.Frame(shell, background=colors["bg"], padx=int(18 * zoom), pady=int(18 * zoom))
         screen.pack(fill="both", expand=True)
+        self._preview_shell = shell
         self.preview_canvas.create_window((25, 20), window=shell, anchor="nw", tags="preview")
 
         header = tk.Frame(screen, background=colors["bg"])
@@ -511,10 +519,11 @@ class NativeUIBuilder:
             block.pack(fill="x", pady=(0, int(8 * zoom)))
             block.bind("<Button-1>", lambda event, identifier=item["id"]: self._select_preview(identifier))
             label = self._locale_text(item["label"])
-            title = tk.Label(block, text=label, anchor="w", background=colors["card"],
-                             foreground=colors["fg"], font=("Segoe UI", max(8, int(10 * zoom))))
-            title.pack(fill="x")
-            title.bind("<Button-1>", lambda event, identifier=item["id"]: self._select_preview(identifier))
+            if item["type"] != "switch.toggle":
+                title = tk.Label(block, text=label, anchor="w", background=colors["card"],
+                                 foreground=colors["fg"], font=("Segoe UI", max(8, int(10 * zoom))))
+                title.pack(fill="x")
+                title.bind("<Button-1>", lambda event, identifier=item["id"]: self._select_preview(identifier))
             if item["type"] == "status.badge":
                 tk.Label(block, text="● Local state", anchor="w", background=colors["card"],
                          foreground=colors["accent"]).pack(anchor="w", pady=(5, 0))
@@ -539,7 +548,9 @@ class NativeUIBuilder:
                                  highlightthickness=0, command=lambda _value: self._capture_form())
                 scale.pack(fill="x", pady=(3, 0))
             elif item["type"] == "select.list":
-                variable = tk.StringVar(value=str(self.form_data.get("presetId", "warm_analog")))
+                preset_id = str(self.form_data.get("presetId", "warm_analog"))
+                preset_name = dict(PRESETS).get(preset_id, preset_id)
+                variable = tk.StringVar(value=f"{preset_id} — {preset_name}")
                 self._preview_vars[item["id"]] = variable
                 combo = ttk.Combobox(block, textvariable=variable,
                                      values=tuple(f"{key} — {name}" for key, name in PRESETS),
