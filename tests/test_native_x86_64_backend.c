@@ -159,12 +159,20 @@ static void test_unsupported_and_malformed_inputs_fail_closed(void) {
     i64_values[2].lhs = 0u;
 
     module = make_i64_module();
-    i64_functions[0].parameter_count = 1u;
-    assert(reaper_backend_x86_64_sysv_elf64_emit(
-        &module, &output, NULL, &error
-    ) == REAPER_NATIVE_X64_UNSUPPORTED_SHAPE);
-    assert(output.data == NULL && output.size == 0u);
-    i64_functions[0].parameter_count = 0u;
+    {
+        static const ReaperTypedIrParameter parameters[] = {
+            {9u, "input", 1u, 3u}
+        };
+        module.parameters = parameters;
+        module.parameter_count = 1u;
+        i64_functions[0].parameter_count = 1u;
+        assert(reaper_typed_ir_verify(&module, NULL));
+        assert(reaper_backend_x86_64_sysv_elf64_emit(
+            &module, &output, NULL, &error
+        ) == REAPER_NATIVE_X64_UNSUPPORTED_SHAPE);
+        assert(output.data == NULL && output.size == 0u);
+        i64_functions[0].parameter_count = 0u;
+    }
 }
 
 int main(void) {
