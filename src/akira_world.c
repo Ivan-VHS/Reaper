@@ -308,7 +308,8 @@ static int validate_string_array(
     const uint32_t array_index = object_field(document, object_index, field_name);
     const ReaperHarwValueNode *array = node_at(document, array_index);
     if (array == NULL || array->kind != REAPER_HARW_VALUE_ARRAY ||
-        (require_item && array->child_count == 0u)) {
+        (require_item && array->child_count == 0u) ||
+        array->child_count > REAPER_AKIRA_WORLD_MAX_RECORDS) {
         akira_error(error, REAPER_AKIRA_WORLD_SCHEMA_ERROR, object_index,
                     "required string array is missing, empty or has the wrong JSON type");
         return 0;
@@ -346,7 +347,8 @@ static int validate_reference_array(
 {
     const uint32_t array_index = object_field(document, object_index, field_name);
     const ReaperHarwValueNode *array = node_at(document, array_index);
-    if (array == NULL || array->kind != REAPER_HARW_VALUE_ARRAY || target == NULL) {
+    if (array == NULL || array->kind != REAPER_HARW_VALUE_ARRAY ||
+        target == NULL || array->child_count > target->count) {
         akira_error(error, REAPER_AKIRA_WORLD_SCHEMA_ERROR, object_index,
                     "reference field must be an array");
         return 0;
@@ -816,9 +818,20 @@ static int validate_work_and_policy(
     uint32_t root,
     ReaperAkiraWorldError *error)
 {
+    static const char *const work_fields[] = {
+        "id", "title", "creator", "media", "manga_publication", "film_release_year"
+    };
+    static const char *const publication_fields[] = {"start_year", "end_year"};
+    static const char *const policy_fields[] = {
+        "separation", "unknown_date_policy", "interpretation_policy", "power_model"
+    };
     const uint32_t work = object_field(document, root, "work");
     const uint32_t publication = object_field(document, work, "manga_publication");
+    const uint32_t policy = object_field(document, root, "canon_policy");
     uint32_t start_year = 0u;
+    if (!validate_object_fields(document, work, work_fields, 6u, error) ||
+        !validate_object_fields(document, publication, publication_fields, 2u, error) ||
+        !validate_object_fields(document, policy, policy_fields, 4u, error)) return 0;
     uint32_t end_year = 0u;
     uint32_t film_year = 0u;
     if (!string_is(document, object_field(document, work, "id"), "akira") ||
@@ -833,7 +846,6 @@ static int validate_work_and_policy(
         return 0;
     }
 
-    const uint32_t policy = object_field(document, root, "canon_policy");
     if (!string_is(document, object_field(document, policy, "separation"),
                    "manga_and_film_are_distinct_continuities") ||
         !string_is(document, object_field(document, policy, "unknown_date_policy"),
