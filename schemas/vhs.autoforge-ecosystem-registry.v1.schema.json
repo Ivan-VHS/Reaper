@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/vhs.autoforge-ecosystem-registry.v1.schema.json",
+  "title": "VHS AutoForge Ecosystem Registry v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "engine",
+    "execution_policy",
+    "repositories"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.autoforge.ecosystem-registry.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "classification",
+        "runtime_status",
+        "apply_status",
+        "native_apply_contract"
+      ],
+      "properties": {
+        "id": {
+          "const": "plaguecore-v1"
+        },
+        "classification": {
+          "const": "registry_identifier_only"
+        },
+        "runtime_status": {
+          "enum": [
+            "unverified",
+            "verified"
+          ]
+        },
+        "apply_status": {
+          "enum": [
+            "blocked_without_host_adapter",
+            "ready_with_verified_adapter"
+          ]
+        },
+        "native_apply_contract": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "execution_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_mode",
+        "enabled_modes",
+        "apply_status",
+        "source_mutation_enabled",
+        "write_target",
+        "promotion",
+        "merge_authority"
+      ],
+      "properties": {
+        "default_mode": {
+          "const": "observe"
+        },
+        "enabled_modes": {
+          "const": [
+            "observe",
+            "propose"
+          ]
+        },
+        "apply_status": {
+          "const": "blocked_without_host_adapter"
+        },
+        "source_mutation_enabled": {
+          "const": false
+        },
+        "write_target": {
+          "const": "topic_branch_only"
+        },
+        "promotion": {
+          "const": "pull_request"
+        },
+        "merge_authority": {
+          "const": "human_maintainer"
+        }
+      }
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "repository",
+          "profile_path",
+          "primary_workstream",
+          "role",
+          "default_mode",
+          "enabled_modes",
+          "apply_status",
+          "source_mutation_enabled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+          },
+          "profile_path": {
+            "const": ".vhs/autoforge.v1.json"
+          },
+          "primary_workstream": {
+            "enum": [
+              "language-engineering",
+              "hardware-native-engineering",
+              "domain-integration-engineering"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "minLength": 10
+          },
+          "default_mode": {
+            "const": "observe"
+          },
+          "enabled_modes": {
+            "const": [
+              "observe",
+              "propose"
+            ]
+          },
+          "apply_status": {
+            "const": "blocked_without_host_adapter"
+          },
+          "source_mutation_enabled": {
+            "const": false
+          }
+        }
+      }
+    }
+  }
+}
