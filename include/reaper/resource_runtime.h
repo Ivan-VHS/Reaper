@@ -4,11 +4,9 @@
 /*
  * Reaper Resource Runtime ABI v1.
  *
- * This header defines the stable C17 data layout and enum values for the
- * resource-runtime contract. It deliberately does not declare runtime
- * functions until the Alpha implementation is linked into a supported
- * target. A handle's ptr field is opaque and must never be dereferenced by
- * generated application code.
+ * The handle layout is a stable language/host boundary. ptr is an opaque
+ * registry slot token, not a dereferenceable process address. Every payload
+ * access requires a generation/type/rights check and a live borrow lease.
  */
 
 #include <stddef.h>
@@ -23,6 +21,8 @@ extern "C" {
 #define REAPER_RESOURCE_PATH_MAX_UTF8 4096U
 #define REAPER_RESOURCE_WINDOWS_MAX_PATH_UTF16 260U
 #define REAPER_RESOURCE_IO_BLOCK_MAX ((size_t)1048576U)
+#define REAPER_RESOURCE_REGISTRY_MAX_CAPACITY 65536U
+#define REAPER_RESOURCE_REGISTRY_MAX_BORROWS 1048576U
 
 typedef enum reaper_resource_type_tag {
     REAPER_RESOURCE_IO_FILE = 1,
@@ -41,16 +41,29 @@ typedef enum reaper_resource_handle_flag {
     REAPER_RESOURCE_HANDLE_ASYNC_PENDING = UINT32_C(1) << 5
 } reaper_resource_handle_flag_t;
 
+typedef enum reaper_resource_right {
+    REAPER_RESOURCE_RIGHT_READ = UINT32_C(1) << 0,
+    REAPER_RESOURCE_RIGHT_WRITE = UINT32_C(1) << 1,
+    REAPER_RESOURCE_RIGHT_METADATA = UINT32_C(1) << 2,
+    REAPER_RESOURCE_RIGHT_MAP = UINT32_C(1) << 3,
+    REAPER_RESOURCE_RIGHT_DATABASE = UINT32_C(1) << 4,
+    REAPER_RESOURCE_RIGHT_CANCEL = UINT32_C(1) << 5
+} reaper_resource_right_t;
+
+#define REAPER_RESOURCE_RIGHT_KNOWN_MASK ((uint32_t)((UINT32_C(1) << 6) - UINT32_C(1)))
+
+typedef enum reaper_resource_borrow_mode {
+    REAPER_RESOURCE_BORROW_SHARED = 1,
+    REAPER_RESOURCE_BORROW_EXCLUSIVE = 2
+} reaper_resource_borrow_mode_t;
+
 /*
- * Layout contract:
- *   generation: non-zero registry generation; never wraps.
- *   ptr: opaque payload; never a language-visible pointer.
- *   type_tag: stable nominal resource identity.
- *   flags: cached state only; registry state is authoritative.
+ * generation is a non-zero process-wide registry generation and never wraps.
+ * ptr is an opaque 1-based registry slot token, never a payload pointer.
+ * flags are an advisory state snapshot; the registry remains authoritative.
  *
- * Registry lookup and generation validation are mandatory before payload
- * access. Copying this C struct does not copy ownership: source-language
- * Handle<T> values are linear and can only be moved or borrowed.
+ * Copying this C struct does not copy ownership. A release invalidates every
+ * copy of the same handle. Source-level Handle<T> values remain linear.
  */
 typedef struct reaper_handle {
     uint64_t generation;
@@ -90,7 +103,7 @@ typedef enum reaper_sys_error {
 
 typedef struct reaper_resource_error {
     reaper_sys_error_t code;
-    int64_t native_code; /* Diagnostic only; never a language-level magic number. */
+    int64_t native_code;
     uint64_t bytes_transferred;
 } reaper_resource_error_t;
 
@@ -121,6 +134,90 @@ typedef enum reaper_mapping_flag {
     REAPER_MAPPING_READ = UINT32_C(1) << 0,
     REAPER_MAPPING_WRITE = UINT32_C(1) << 1
 } reaper_mapping_flag_t;
+
+typedef struct reaper_resource_registry reaper_resource_registry_t;
+
+typedef struct reaper_resource_borrow {
+    uint64_t lease_id;
+    uint64_t generation;
+    uintptr_t slot_token;
+    uint32_t mode;
+    uint32_t reserved;
+} reaper_resource_borrow_t;
+
+typedef void (*reaper_resource_destroy_fn)(
+    void *context,
+    uint32_t type_tag,
+    void *payload
+);
+
+typedef struct reaper_resource_registry_config {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    size_t capacity;
+    size_t max_borrows;
+    void *destroy_context;
+    reaper_resource_destroy_fn destroy;
+} reaper_resource_registry_config_t;
+
+/*
+ * Registry creation performs the only registry-owned allocations. Resource
+ * registration and borrow/check operations use preallocated bounded tables.
+ * The caller must externally synchronize registry destruction against all
+ * concurrent API calls. Normal registry operations are thread-safe.
+ */
+reaper_sys_error_t reaper_resource_registry_create(
+    const reaper_resource_registry_config_t *config,
+    reaper_resource_registry_t **out_registry,
+    reaper_resource_error_t *error
+);
+
+reaper_sys_error_t reaper_resource_registry_destroy(
+    reaper_resource_registry_t *registry,
+    reaper_resource_error_t *error
+);
+
+reaper_sys_error_t reaper_resource_register(
+    reaper_resource_registry_t *registry,
+    reaper_resource_type_tag_t type_tag,
+    uint32_t rights,
+    void *payload,
+    reaper_handle_t *out_handle,
+    reaper_resource_error_t *error
+);
+
+reaper_sys_error_t reaper_resource_handle_check(
+    reaper_resource_registry_t *registry,
+    const reaper_handle_t *handle,
+    reaper_resource_type_tag_t expected_type,
+    uint32_t required_rights,
+    reaper_resource_error_t *error
+);
+
+reaper_sys_error_t reaper_resource_borrow_begin(
+    reaper_resource_registry_t *registry,
+    const reaper_handle_t *handle,
+    reaper_resource_type_tag_t expected_type,
+    uint32_t required_rights,
+    reaper_resource_borrow_mode_t mode,
+    reaper_resource_borrow_t *out_borrow,
+    void **out_payload,
+    reaper_resource_error_t *error
+);
+
+reaper_sys_error_t reaper_resource_borrow_end(
+    reaper_resource_registry_t *registry,
+    reaper_resource_borrow_t *borrow,
+    reaper_resource_error_t *error
+);
+
+reaper_sys_error_t reaper_resource_release(
+    reaper_resource_registry_t *registry,
+    const reaper_handle_t *handle,
+    reaper_resource_error_t *error
+);
+
+size_t reaper_resource_registry_live_count(reaper_resource_registry_t *registry);
 
 #ifdef __cplusplus
 static_assert(offsetof(reaper_handle_t, generation) == 0U, "handle generation ABI offset");
