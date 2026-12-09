@@ -108,6 +108,20 @@ static void language_profile_flags_are_checked(void) {
     module.granted_capabilities = REAPER_TIR_V2_CAP_FFI;
     assert(reaper_typed_ir_v2_verify(&module, &error));
 
+    function_contracts[0].flags = REAPER_TIR_V2_FUNCTION_ACTOR;
+    function_contracts[0].declared_effects = REAPER_TIR_V2_EFFECT_MESSAGE;
+    function_contracts[0].required_capabilities = REAPER_TIR_V2_CAP_MESSAGE;
+    module.permitted_effects = REAPER_TIR_V2_EFFECT_MESSAGE;
+    module.granted_capabilities = REAPER_TIR_V2_CAP_MESSAGE;
+    assert(reaper_typed_ir_v2_verify(&module, &error));
+
+    function_contracts[0].flags = REAPER_TIR_V2_FUNCTION_UNSAFE;
+    function_contracts[0].declared_effects = REAPER_TIR_V2_EFFECT_UNSAFE;
+    function_contracts[0].required_capabilities = REAPER_TIR_V2_CAP_UNSAFE;
+    module.permitted_effects = REAPER_TIR_V2_EFFECT_UNSAFE;
+    module.granted_capabilities = REAPER_TIR_V2_CAP_UNSAFE;
+    assert(reaper_typed_ir_v2_verify(&module, &error));
+
     function_contracts[0].flags = REAPER_TIR_V2_FUNCTION_NO_PANIC;
     function_contracts[0].declared_effects = REAPER_TIR_V2_EFFECT_PANIC;
     function_contracts[0].required_capabilities = REAPER_TIR_V2_CAP_PANIC;
