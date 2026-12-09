@@ -39,6 +39,17 @@ APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
 EDITOR_FONT_MAX = 24
 
+# Keep the everyday toolbar small; less frequent commands remain available in
+# the keyboard-accessible More menu and the Ctrl+K command palette.
+PRIMARY_TOOLBAR_ACTIONS = (
+    "new_file", "open_file", "save_file", "check_source", "run_source", "debug_source",
+)
+MORE_TOOLBAR_ACTIONS = (
+    "open_folder", "open_kaskad_workspace", "inspect_ast", "run_node_source",
+    "check_node_source", "run_node_debug", "stop_node_source",
+    "toggle_breakpoint", "toggle_ui_theme",
+)
+
 
 def bounded_editor_font_size(current: int, delta: int) -> int:
     """Keep editor zoom predictable across high-DPI displays."""
@@ -87,7 +98,9 @@ class ReaperStudio(tk.Tk):
         self._motion.fade_in()
         self._bind_shortcuts()
         self.bind_all("<Control-k>", self._command_palette_shortcut, add="+")
+        self.bind_all("<Control-Shift-P>", self._command_palette_shortcut, add="+")
         self.editor.bind("<Control-k>", self._command_palette_shortcut, add="+")
+        self.editor.bind("<Control-Shift-P>", self._command_palette_shortcut, add="+")
         self._insert_starter()
         self.after(50, self._drain_run_queue)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -108,7 +121,8 @@ class ReaperStudio(tk.Tk):
             "Segoe UI Semibold",
         )
         style.configure("PaneTitle.TLabel", font=(heading_font, 12))
-        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
+        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3, focuscolor="#FFE600")
+        style.configure("Toolbar.TMenubutton", padding=(12, 9), focusthickness=3, focuscolor="#FFE600")
 
     def _build_brand_strip(self) -> None:
         """Paint the shared white-blue-red identity without changing editor layout."""
@@ -407,22 +421,37 @@ class ReaperStudio(tk.Tk):
     def _build_toolbar(self) -> None:
         bar = ttk.Frame(self, padding=(10, 8))
         bar.pack(fill="x")
-        for label, command in (
-            ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
-        ):
-            ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
-        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
-        ttk.Button(bar, text="Проверить", command=self.check_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="AST", command=self.inspect_ast, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="▶ Запустить", command=self.run_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Run", command=self.run_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Check", command=self.check_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Debug", command=lambda: self.run_node_source(inspect=True), style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Stop", command=self.stop_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Отладка", command=self.debug_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Точка останова", command=self.toggle_breakpoint, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Атмосфера", command=self.toggle_ui_theme, style="Toolbar.TButton").pack(side="left", padx=3)
+        commands = {
+            "new_file": ("Создать", self.new_file),
+            "open_file": ("Открыть", self.open_file),
+            "save_file": ("Сохранить", self.save_file),
+            "check_source": ("Проверить", self.check_source),
+            "run_source": ("▶ Запустить", self.run_source),
+            "debug_source": ("Отладка", self.debug_source),
+            "open_folder": ("Папка", self.open_folder),
+            "open_kaskad_workspace": ("Kaskad", self.open_kaskad_workspace),
+            "inspect_ast": ("AST", self.inspect_ast),
+            "run_node_source": ("JS Run", self.run_node_source),
+            "check_node_source": ("JS Check", self.check_node_source),
+            "run_node_debug": ("JS Debug", lambda: self.run_node_source(inspect=True)),
+            "stop_node_source": ("JS Stop", self.stop_node_source),
+            "toggle_breakpoint": ("Точка останова", self.toggle_breakpoint),
+            "toggle_ui_theme": ("Атмосфера", self.toggle_ui_theme),
+        }
+        for action_id in PRIMARY_TOOLBAR_ACTIONS:
+            label, command = commands[action_id]
+            ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(
+                side="left", padx=(0, 4)
+            )
+
+        more = ttk.Menubutton(bar, text="Ещё", style="Toolbar.TMenubutton")
+        more_menu = tk.Menu(more, tearoff=False)
+        for action_id in MORE_TOOLBAR_ACTIONS:
+            label, command = commands[action_id]
+            more_menu.add_command(label=label, command=command)
+        more.configure(menu=more_menu)
+        more.pack(side="left", padx=(2, 6))
+
         self.file_label = tk.StringVar(value="Untitled.rpr")
         ttk.Label(bar, textvariable=self.file_label, style="Muted.TLabel").pack(side="right", padx=8)
 
