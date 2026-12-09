@@ -94,4 +94,4 @@ cmake --build build --target reaper-native-x86-64-backend-tests --parallel
 ctest --test-dir build -R "native-x86-64-(typed-ir-elf64|generated-code-execution)" --output-on-failure
 ~~~
 
-A passing object-generation test does not establish linker compatibility, executable loading, native source-language coverage, DAK ABI compatibility or full backend parity. Those require separate end-to-end tests.
+A passing focused run establishes hosted linking and execution only for the four tested scalar fixtures. It does not establish general linker compatibility, executable loading for other runtime profiles, native source-language coverage, DAK ABI compatibility or full backend parity. Those require separate end-to-end tests.
