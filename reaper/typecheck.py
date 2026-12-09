@@ -57,6 +57,7 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ffi_close": (1, 1), "pytyliki_open": (1, 1),
     "maza_status": (1, 1), "maza_links": (0, 0),
     "maza_refresh": (1, 1), "maza_detach": (1, 1),
+    "Ok": (1, 1), "Err": (1, 1), "Some": (1, 1), "None": (0, 0),
 }
 
 BUILTIN_RETURN: dict[str, str] = {
@@ -555,13 +556,13 @@ class TypeChecker:
             self._check_builtin_arguments(node, name, argument_types)
             self._check_builtin_effect(node, name)
 
-            if name == "ok":
+            if name in {"ok", "Ok"}:
                 return f"Result<{argument_types[0] if argument_types else ANY}, Any>"
-            if name == "err":
+            if name in {"err", "Err"}:
                 return f"Result<Any, {argument_types[0] if argument_types else ANY}>"
-            if name == "some":
+            if name in {"some", "Some"}:
                 return f"Option<{argument_types[0] if argument_types else ANY}>"
-            if name == "none":
+            if name in {"none", "None"}:
                 return "Option[Any]"
             if name in {"result_is_ok", "result_is_err", "option_is_some", "option_is_none"}:
                 return "Bool"
