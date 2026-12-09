@@ -332,6 +332,13 @@ def _infer(value: Any) -> tuple[str, Any, dict[str, Any]]:
     raise Octa8V2Error(f"unsupported OCTA-8 v2 value type: {type(value).__name__}")
 
 
+def _set_member_key(node: dict[str, Any]) -> str:
+    # Metadata and node IDs describe a scalar; they do not make an equal value
+    # a distinct set member.
+    identity = {key: node[key] for key in ("kind", "type", "value") if key in node}
+    return json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
 def _encode(value: Any, depth: int, budget: list[int], stack: set[int]) -> dict[str, Any]:
     if depth > MAX_DEPTH:
         raise Octa8V2Error("OCTA-8 v2 nesting depth limit exceeded")
@@ -385,7 +392,7 @@ def _encode(value: Any, depth: int, budget: list[int], stack: set[int]) -> dict[
                 if kind == "set":
                     if any(item["kind"] in ("sequence", "record", "set") for item in values):
                         raise Octa8V2Error("set members must be scalar values")
-                    keys = [json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False) for item in values]
+                    keys = [_set_member_key(item) for item in values]
                     if len(set(keys)) != len(keys):
                         raise Octa8V2Error("set values must be unique")
                     values = [item for _, item in sorted(zip(keys, values), key=lambda pair: pair[0])]
@@ -547,7 +554,7 @@ def _validate_node(node: Any, depth: int, budget: list[int], ids: set[str]) -> N
         for child in value:
             _validate_node(child, depth + 1, budget, ids)
             if kind == "set":
-                keys.append(json.dumps(child, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False))
+                keys.append(_set_member_key(child))
         if kind == "set" and (len(keys) != len(set(keys)) or keys != sorted(keys)):
             raise Octa8V2Error("set values must be unique and canonically sorted")
     elif kind == "record":
