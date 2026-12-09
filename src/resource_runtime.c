@@ -40,8 +40,8 @@ struct reaper_resource_registry {
     reaper_resource_destroy_fn destroy;
 };
 
-static _Atomic uint64_t NEXT_GENERATION = ATOMIC_VAR_INIT(UINT64_C(1));
-static _Atomic uint64_t NEXT_LEASE_ID = ATOMIC_VAR_INIT(UINT64_C(1));
+static _Atomic uint64_t NEXT_GENERATION = UINT64_C(1);
+static _Atomic uint64_t NEXT_LEASE_ID = UINT64_C(1);
 
 static void set_error(reaper_resource_error_t *error, reaper_sys_error_t code) {
     if (error == NULL) return;
