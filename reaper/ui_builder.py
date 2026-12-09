@@ -424,6 +424,12 @@ class ReaperUIBuilder(tk.Toplevel):
         self.gap_var = tk.StringVar(value="8")
         self.padding_var = tk.StringVar(value="12")
         self.style_var = tk.StringVar(value="default")
+        self.placeholder_var = tk.StringVar()
+        self.minimum_var = tk.StringVar(value="0")
+        self.maximum_var = tk.StringVar(value="100")
+        self.value_var = tk.StringVar(value="50")
+        self.checked_var = tk.BooleanVar(value=False)
+        self.disabled_var = tk.BooleanVar(value=False)
         self.status_var = tk.StringVar(value="AST-backed design · изменения синхронизируются с редактором")
         self.title("Reaper Studio // UI Builder")
         self.geometry("1320x780")
@@ -497,9 +503,15 @@ class ReaperUIBuilder(tk.Toplevel):
         ttk.Label(right, text="ИНСПЕКТОР СВОЙСТВ", style="PaneTitle.TLabel").pack(anchor="w", pady=(0, 8))
         self._field(right, "Component ID", self.id_var)
         self._field(right, "Текст / подпись", self.text_var)
+        self._field(right, "Placeholder", self.placeholder_var)
         self._field(right, "Gap", self.gap_var)
         self._field(right, "Padding", self.padding_var)
-        ttk.Label(right, text="Вариант / тон").pack(anchor="w", pady=(8, 2))
+        self._field(right, "Minimum", self.minimum_var)
+        self._field(right, "Maximum", self.maximum_var)
+        self._field(right, "Value / Size", self.value_var)
+        ttk.Checkbutton(right, text="Checked", variable=self.checked_var).pack(anchor="w", pady=(4, 0))
+        ttk.Checkbutton(right, text="Disabled", variable=self.disabled_var).pack(anchor="w", pady=(2, 0))
+        ttk.Label(right, text="Размер / вариант / тон").pack(anchor="w", pady=(8, 2))
         self.style_box = ttk.Combobox(
             right, textvariable=self.style_var, state="readonly",
             values=("default", "muted", "accent", "surface", "raised",
@@ -560,8 +572,25 @@ class ReaperUIBuilder(tk.Toplevel):
         self.text_var.set(str(node.props.get("text", "")))
         self.gap_var.set(str(node.props.get("gap", 8)))
         self.padding_var.set(str(node.props.get("padding", 12)))
-        style = node.props.get("variant", node.props.get("tone", "default"))
+        self.placeholder_var.set(str(node.props.get("placeholder", "")))
+        self.minimum_var.set(str(node.props.get("minimum", 0)))
+        self.maximum_var.set(str(node.props.get("maximum", 100)))
+        self.value_var.set(str(node.props.get("value", node.props.get("size", 16))))
+        self.checked_var.set(bool(node.props.get("checked", False)))
+        self.disabled_var.set(bool(node.props.get("disabled", False)))
+        style = node.props.get("variant", node.props.get("tone", node.props.get("size", "default")))
         self.style_var.set(str(style))
+
+    @staticmethod
+    def _parse_number(value: str) -> int | float:
+        text = value.strip()
+        try:
+            return int(text)
+        except ValueError:
+            number = float(text)
+            if not math.isfinite(number):
+                raise ValueError("number must be finite")
+            return number
 
     def _apply_properties(self) -> None:
         node = self._selected_node()
@@ -576,9 +605,33 @@ class ReaperUIBuilder(tk.Toplevel):
             except ValueError:
                 messagebox.showerror("UI Builder", "Gap и Padding должны быть целыми числами.", parent=self)
                 return
-            props["tone"] = self.style_var.get() if self.style_var.get() in _TONES else "surface"
+            tone = self.style_var.get()
+            props["tone"] = tone if tone in _TONES else "surface"
+        elif node.type == "text":
+            props["size"] = self.style_var.get() if self.style_var.get() in _TEXT_SIZES else "body"
+            props["tone"] = self.style_var.get() if self.style_var.get() in _TONES else "default"
         elif node.type == "button":
             props["variant"] = self.style_var.get() if self.style_var.get() in _BUTTON_VARIANTS else "primary"
+            props["disabled"] = self.disabled_var.get()
+        elif node.type == "input":
+            props["placeholder"] = self.placeholder_var.get()
+            props["disabled"] = self.disabled_var.get()
+        elif node.type == "checkbox":
+            props["checked"] = self.checked_var.get()
+        elif node.type == "slider":
+            try:
+                props["minimum"] = self._parse_number(self.minimum_var.get())
+                props["maximum"] = self._parse_number(self.maximum_var.get())
+                props["value"] = self._parse_number(self.value_var.get())
+            except ValueError:
+                messagebox.showerror("UI Builder", "Minimum, Maximum и Value должны быть числами.", parent=self)
+                return
+        elif node.type == "spacer":
+            try:
+                props["size"] = int(self.value_var.get())
+            except ValueError:
+                messagebox.showerror("UI Builder", "Размер Spacer должен быть целым числом.", parent=self)
+                return
         try:
             candidate = replace(node, id=new_id, props=props)
             updated = UIDesign(self.design.name, _replace_node(self.design.root, node.id, candidate))
