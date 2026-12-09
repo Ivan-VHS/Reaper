@@ -51,6 +51,16 @@ class BAVMergeTests(unittest.TestCase):
         self.assertTrue(merged["scan"]["read_only"])
         self.assertFalse(merged["scan"]["project_code_executed"])
 
+    def test_unknown_component_cannot_produce_clear_verdict(self) -> None:
+        merged = merge_reports(
+            {"verdict": "clear", "risk_score": 0, "findings": [],
+             "policy": {"rules_total": 66}, "scan": {}},
+            {"verdict": "unknown", "risk_score": 0, "findings": [],
+             "policy": {"rules_total": 14}, "scan": {}},
+            self.root,
+        )
+        self.assertEqual(merged["verdict"], "review")
+
 
 if __name__ == "__main__":
     unittest.main()
