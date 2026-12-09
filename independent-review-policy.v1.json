@@ -18,13 +18,17 @@
       "reaper/",
       "security/",
       ".github/workflows/",
-      ".github/scripts/"
+      ".github/scripts/",
+      "governance/"
     ],
     "exact_paths": [
       "LANGUAGE.md",
       "project-contract.json",
       "independent-review-policy.v1.json",
-      "schemas/independent-review-policy.v1.schema.json"
+      "schemas/independent-review-policy.v1.schema.json",
+      "governance/approval-policy.v1.json",
+      "schemas/approval-budget-language-policy.v1.schema.json",
+      "docs/APPROVAL_BUDGET_LANGUAGE_POLICY_V1.md"
     ]
   }
 }
