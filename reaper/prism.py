@@ -105,7 +105,7 @@ class PrismRuntime:
             raise PrismContractError("osnova checkpoint currently supports only 'before_apply'")
 
         on_error = config.get("on_error", "rollback")
-        if on_error not in {"rollback", "raise"}:
+        if not isinstance(on_error, str) or on_error not in {"rollback", "raise"}:
             raise PrismContractError("osnova on_error must be 'rollback' or 'raise'")
 
         return OsnovaAnchor(tuple(invariants), max_steps, checkpoint, on_error)
@@ -120,7 +120,7 @@ class PrismRuntime:
 
         normalized: list[tuple[str, Any]] = []
         for name, function in capabilities.items():
-            if not isinstance(name, str) or not _IDENTIFIER.fullmatch(name):
+            if not self._valid_identifier(name):
                 raise PrismContractError("vtoraya capability names must be Reaper identifiers")
             self._require_callable(function)
             normalized.append((name, function))
@@ -133,7 +133,7 @@ class PrismRuntime:
         vtoraya: Any,
         facets: Any = None,
     ) -> Prism:
-        if not isinstance(name, str) or not _IDENTIFIER.fullmatch(name):
+        if not self._valid_identifier(name):
             raise PrismContractError("prism name must be a Reaper identifier")
         if not isinstance(osnova, OsnovaAnchor):
             raise PrismContractError("prism requires an explicit osnova(...) anchor")
@@ -159,7 +159,7 @@ class PrismRuntime:
 
     def bind_secondary(self, prism: Any, name: Any, function: Any) -> Prism:
         current = self._require_prism(prism)
-        if not isinstance(name, str) or not _IDENTIFIER.fullmatch(name):
+        if not self._valid_identifier(name):
             raise PrismContractError("secondary capability name must be a Reaper identifier")
         self._require_callable(function)
         capabilities = dict(current.vtoraya.capabilities)
@@ -433,7 +433,7 @@ class PrismRuntime:
         if len(facets) > max_steps:
             raise PrismContractError("composed facets exceed the combined osnova step limit")
         name = first.name + "_" + second.name
-        if len(name) > 128 or not _IDENTIFIER.fullmatch(name):
+        if not self._valid_identifier(name):
             raise PrismContractError("composed prism name is too long or invalid")
         return Prism(
             name,
@@ -688,6 +688,10 @@ class PrismRuntime:
         unknown = sorted(set(value) - allowed)
         if unknown:
             raise PrismContractError(label + " contains unknown option(s): " + ", ".join(unknown))
+
+    @staticmethod
+    def _valid_identifier(value: Any) -> bool:
+        return isinstance(value, str) and len(value) <= 128 and _IDENTIFIER.fullmatch(value) is not None
 
     @staticmethod
     def _require_prism(value: Any) -> Prism:
