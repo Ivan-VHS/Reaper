@@ -7,6 +7,7 @@
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
 | Engine Foundry | twenty Reaper engine profile operations, bounded caller-owned registry, lifecycle gates and cooperative reference dispatch | reference-runtime partial; native/privileged backends pending |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
+| File format registry | suffix/basename metadata, Reaper builtins, C17 lookup ABI | implemented metadata slice; parser/tool adapters and full native source lowering pending |
 | Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
 | Allocation | partition/split, distribute, weighted allocation | implemented |
