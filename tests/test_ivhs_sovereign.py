@@ -119,6 +119,10 @@ class BundleTests(unittest.TestCase):
             with self.assertRaises(SovereignError):
                 create_bundle(root, output)
 
+            (root / "uncommitted.txt").write_text("not committed\\n", encoding="utf-8")
+            with self.assertRaisesRegex(SovereignError, "dirty working tree"):
+                create_bundle(root, Path(directory) / "dirty.bundle")
+
 
 class ManifestTests(unittest.TestCase):
     def test_local_manifest_matches_local_repository(self):
