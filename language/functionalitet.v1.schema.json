@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ivan-vhs.github.io/Reaper/language/functionalitet.v1.schema.json",
+  "title": "Reaper Functionalitet Descriptor v1",
+  "description": "Validated declarative language capability descriptor.",
+  "type": "object",
+  "required": [
+    "name",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "reaper.functionalitet/v1"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+    },
+    "kind": {
+      "$ref": "#/$defs/kind"
+    },
+    "category": {
+      "$ref": "#/$defs/kind"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?$",
+      "default": "1.0.0"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "requires": {
+      "type": "array",
+      "maxItems": 1024,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+      }
+    },
+    "provides": {
+      "type": "array",
+      "maxItems": 1024,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "maxProperties": 1024
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "$defs": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "language_extension",
+        "capability_modifier",
+        "functionality_extender",
+        "language_mechanism",
+        "syntax_extension",
+        "semantic_extension",
+        "language_model_extension",
+        "language_system_modifier",
+        "expressive_extension",
+        "language_operator",
+        "language_construct",
+        "functional_extension",
+        "type_system_extension",
+        "grammar_extension",
+        "language_transformation",
+        "language_adapter",
+        "semantic_modifier",
+        "compiler_capability_extension",
+        "language_core_extension",
+        "language_capability_overlay"
+      ]
+    }
+  }
+}
