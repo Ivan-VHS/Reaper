@@ -1,0 +1,12 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "native-shell-ux-2027",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "python",
+  "selected_languages": [
+    "python"
+  ],
+  "rationale": "Existing Reaper Studio Tk editor shell and its regression tests only; no runtime or language semantics changed."
+}
