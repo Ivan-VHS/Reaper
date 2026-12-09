@@ -270,21 +270,22 @@ export craft vetograph(input, mode, permitted, reason, alternate_route) {
     }
 
     vary state := "allowed"
+    vary selected_alternate := alternate_route
     when not permitted {
         when mode == "preliminary" { change state := "vetoed" }
         when mode == "suspensive" { change state := "deferred" }
         when mode == "deflect" { change state := "deflected" }
     }
-    when state == "deflected" and not _text(alternate_route, 128) {
+    when state == "deflected" and not _text(selected_alternate, 128) {
         yield _failure("RPR-DISC-0305", "deflection requires an explicit alternate route")
     }
     when state != "deflected" {
-        change alternate_route := ""
+        change selected_alternate := ""
     }
     make value := accepted[1]
     yield _success([
         value[0], value[1], value[2], value[3], value[4], value[5],
-        ["ROUTE_V1", mode, state, reason, alternate_route],
+        ["ROUTE_V1", mode, state, reason, selected_alternate],
         value[7], value[8], value[9], value[10], value[11]
     ])
 }
