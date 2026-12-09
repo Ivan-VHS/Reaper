@@ -239,6 +239,8 @@ ReaperDiscourseStatus reaper_discourse_validate(
     }
 
     if (!optional_text_valid(envelope->route_reason, envelope->route_reason_bytes, 512u) ||
+        (envelope->route_mode != REAPER_DISCOURSE_ROUTE_NORMAL &&
+         envelope->route_reason_bytes == 0u) ||
         !optional_text_valid(envelope->alternate_route, envelope->alternate_route_bytes, 128u) ||
         !route_is_consistent(envelope)) {
         return fail(
@@ -250,7 +252,15 @@ ReaperDiscourseStatus reaper_discourse_validate(
     if (!required_text_valid(envelope->jurisdiction, envelope->jurisdiction_bytes, 128u)) {
         return fail(
             error, REAPER_DISCOURSE_INVALID_TEXT, "jurisdiction",
-            "jurisdiction domain must be non-empty and at most 128 UTF-8 bytes"
+            "jurisdiction domain must be non-empty and at most 128 Unicode characters"
+        );
+    }
+    if (envelope->allowed_topic_count == 0u &&
+        !(envelope->jurisdiction_bytes == sizeof "general" - 1u &&
+          memcmp(envelope->jurisdiction, "general", sizeof "general" - 1u) == 0)) {
+        return fail(
+            error, REAPER_DISCOURSE_INVALID_JURISDICTION, "jurisdiction",
+            "an empty topic set is valid only for the default general domain"
         );
     }
 
