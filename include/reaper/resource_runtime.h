@@ -58,7 +58,7 @@ typedef enum reaper_resource_borrow_mode {
 } reaper_resource_borrow_mode_t;
 
 /*
- * generation is a non-zero process-wide registry generation and never wraps.
+ * generation is a non-zero monotonic token unique within the loaded runtime instance and never wraps.
  * ptr is an opaque 1-based registry slot token, never a payload pointer.
  * flags are an advisory state snapshot; the registry remains authoritative.
  *
