@@ -161,6 +161,11 @@ static ReaperProcessorBackendStatus encode_instruction(
             return REAPER_BACKEND_INVALID_ARGUMENT;
         *word = UINT32_C(0x00100073);
         return REAPER_BACKEND_OK;
+    case REAPER_RV32_FENCE_I:
+        if (rd != 0u || rs1 != 0u || rs2 != 0u || imm != 0)
+            return REAPER_BACKEND_INVALID_ARGUMENT;
+        *word = reaper_encode_i(0x0Fu, 1u, 0u, 0u, 0);
+        return REAPER_BACKEND_OK;
     case REAPER_RV32_JAL:
         if (instruction->symbol_id != 0u) {
             *word = reaper_encode_j(rd, 0);
