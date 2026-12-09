@@ -13,8 +13,10 @@
 | Audit/governance | explicit grants, HMAC scope, TTL/revocation | reference runtime |
 | Rivet composition | Reaper-native catalogue, dependency closure, deterministic ordering, profile/capability/conflict checks and permission inventory | partial; planning only, no project source emission or package backend |
 | Studio | Windows editor/debugger, command palette, MCU profile and hardware-boundary overview | desktop app; no live device inspector |
+| Studio Adaptive Experience v1 | 25 Reaper-native policy contracts for ephemeral/context UI, intent previews, semantic/spatial state, agent transparency, multimodal gating, privacy, snapshots, eco budgets and WAL-gated rollback | reference-runtime policy implemented; native renderer, sensors, device transport, durable store and rollback executor remain host-adapter work |
 | CODEX-66 | searchable 66-item native feature catalogue with JSON export and maturity labels | implemented metadata/UI; feature statuses remain evidence-based |
 | Native C17 | lexer, expression Pratt parser, owned AST, checked integer IR v2 with i8/u8/i16/u16/i32/u32/u64 scalar descriptors, constant folding, limited AOT lowering and operand-valued lazy `and`/`or` for matching scalar integer/boolean types | partial |
+| Native Store intrinsics v1 | Twelve bounded host operations, StoreHost ABI, payload, handle and transaction contract | specification only; no native source lowering or SQLite adapter |
 | VOLT//15 native backend | fifteen C17 handlers, immutable registry, versioned context/result ABI, intrinsic-gated dispatch, bounded JSON/HTML serializers | native backend slice; source-language lowering not yet implemented |
 | Programming Code Engine | PCE-001…PCE-020 capability registry, shared compiler-stage vocabulary and cross-repo ownership map | registry implemented; compiler/backend parity remains partial; no general machine-code backend |
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |

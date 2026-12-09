@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-The federation joins the backend responsibilities of Reaper, Pytyliki, DAK/DuckOS, OPlague, VentuSample and Kaskad without merging their domains or turning each repository into a network service.
+The federation joins the backend responsibilities of Reaper, Pytyliki, DAK/DAK, OPlague, VentuSample and Kaskad without merging their domains or turning each repository into a network service.
 
 Reaper owns canonical typed domain contracts, effect and capability admission, backend selection, DABI64 dispatch policy, stable diagnostics and deterministic orchestration. Projects retain ownership of their own domain state and target-specific mechanisms.
 
@@ -21,7 +21,7 @@ The registry is not evidence that every listed capability is complete. Each bind
 |---|---|---|
 | Reaper | Compiler/runtime backend, typed IR, effect and capability checks, intrinsic planning, dispatch, ABI and diagnostics | Canonical contract owner |
 | Pytyliki | C11 native mechanisms, bounded memory, numeric/native kernels, target and device-facing primitives | Delegated native provider through explicit ABI contracts |
-| DAK / DuckOS | Kernel and user-space services, IPC, supervisor, VFS, storage journal, service capabilities | OS service consumer; Reaper defines user-facing contracts, Pytyliki owns delegated low-level mechanisms |
+| DAK / DAK | Kernel and user-space services, IPC, supervisor, VFS, storage journal, service capabilities | OS service consumer; Reaper defines user-facing contracts, Pytyliki owns delegated low-level mechanisms |
 | OPlague | Read-only device/package inspection, evidence, local transactions and reversible profiles | Local domain adapter and verified native Reaper FFI consumer |
 | VentuSample | Offline DSP, graph/render contracts, preset storage and local processing | Audio-domain adapter; Pytyliki may provide verified native kernels |
 | Kaskad | Mathematical records, exact computation support, finite verification and reproducible evidence reports | Optional research-support adapter; no change to mathematical semantics or proof status |

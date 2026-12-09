@@ -34,6 +34,12 @@ From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`,
 
 `|>` and `~>` are not pipeline aliases. `->` is not a pipeline operator. C17 lexer/parser recognition of additional spellings does not make those spellings part of the reference language.
 
+## Backend structural markers — specified
+
+The design contract defines three context-sensitive backend markers: `-` binds a function declaration to a backend target, `:` introduces a typed aggregate/cluster, and `--` prefixes a class-composition stack. Their exact contracts are in [Backend Structural Markers v1](docs/BACKEND_STRUCTURAL_MARKERS_V1.md).
+
+**These forms are design-only and are not accepted by the current parser.** Existing subtraction, type annotations, map separators, collection literals and `::` flow semantics remain unchanged until a versioned grammar and backend conformance release promotes the feature.
+
 ## МОСТ
 
 The alias registry contains 54 exact Russian mappings: 21 runtime-supported aliases and 33 lexically reserved aliases. Reserved aliases do not imply parser or runtime support. No stemming, inflection guessing or synonym resolution is performed. See [МОСТ implementation status](docs/MOST_IMPLEMENTATION_STATUS.md) and [alias registry](language/most_keyword_aliases.json).

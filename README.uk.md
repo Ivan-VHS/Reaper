@@ -1,76 +1,128 @@
-# Reaper — потокова системна мова
+# Reaper
 
-**Роби виконання явним. Закріплюй ефекти контрактами. Перевіряй семантику, перш ніж довіряти backend.**
+**Мова програмування з потоковою композицією, семантичним ядром і багаторівневим toolchain.**
 
-Reaper — потокова системна мова з власним вихідним синтаксисом (`.rpr`), семантикою, діагностикою та інструментами розробника. Її основа — типізовані операції, явні ефекти, інваріанти й контрольоване виконання, а не маскування скрипту хост-мовою під нову мову.
+Reaper призначений для опису послідовних перетворень даних, типізованих контрактів і явних меж ефектів. Основний формат вихідного коду — .rpr. Український профіль KA використовує .ka та ті самі канонічні семантичні правила.
 
-Визначення мови закріплено в Semantic Core і conformance-корпусі. Прототипи компілятора, довідкові інструменти та редакторські поверхні є шляхами реалізації; жоден із них окремо не визначає мову.
+[![CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
+[![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
 
-[Збирання та перевірка](#збирання-та-перевірка) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Можливості мови](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Архітектура](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [Покажчик документації](docs/README.md)
+## Модель мови
 
-## Контракт мови
+- **Потокова композиція:** оператор :: задає порядок перетворень.
+- **Контракти:** підтримувані конструкції описують передумови, післяумови та інваріанти стану.
+- **Ефекти:** введення-виведення, зміни стану й привілейовані операції мають явні межі.
+- **Діагностика:** стабільні коди та координати джерела використовуються CLI й редакторними інструментами.
+- **Виконання:** Python reference runtime визначає еталонну поведінку підтримуваної мовної частини.
+- **KA:** українські ключові слова й Unicode-ідентифікатори відображаються на канонічну семантику.
 
-Reaper розглядає програму як типізований потік, операції, переходи стану й ефекти якого можна досліджувати та перевіряти. Основні елементи:
+Приклад:
 
-- **Потокова композиція.** Pipeline робить рух даних і порядок стадій явними.
-- **Типізована семантика.** Semantic Core визначає підтримувані форми вихідної мови та їхнє значення незалежно від реалізації.
-- **Контракти й інваріанти.** Передумови, післяумови та перевірки інваріантів є частиною поведінки програми, а не неформальними коментарями.
-- **Явні ефекти та межі.** Стан, введення-виведення та привілейовані операції потребують визначеного власника й оголошеного контракту.
-- **Діагностика з прив’язкою до джерела.** Помилки зберігають координати та структуровану ідентичність.
-- **Conformance перед заявами про паритет.** Backend сумісний лише для випадків, покритих корпусом перевірок.
+~~~rpr
+craft double(value) {
+    yield value * 2
+}
 
-## Інструментарій і поточна зрілість
+make values := [1, 2, 3, 4, 5]
+make doubled := values :: map(double)
+emit doubled
+~~~
 
-| Поверхня | Поточний статус | Межа |
+Підтримка конструкції залежить від конкретного backend. Парсинг в одному інструменті не означає, що інший backend уміє її виконувати.
+
+## Стан реалізації
+
+| Поверхня | Призначення | Межа зрілості |
 |---|---|---|
-| Вихідна мова, lexer/parser, семантичні контракти та діагностика | **IMPLEMENTED** | Нормативний підтримуваний зріз задано Semantic Core і conformance-даними |
-| CLI, REPL, основа Windows Studio, LSP і DAP | **PARTIAL / AVAILABLE** | Інструменти розробника існують; повноту функцій відстежено окремо |
-| Нативний шлях компілятора/runtime C17 | **PARTIAL** | Обмежені компоненти й прототипи; повної еквівалентності та підтвердженого паритету ще немає |
-| Bytecode VM і типізований IR pipeline | **IN PROGRESS** | Виконуваними гарантіями є лише документовані й перевірені стадії |
-| Привілейовані апаратні сервіси та backend для цільових платформ | **NOT COMPLETE** | Прототип, manifest або декларація політики не є свідченням виконання на обладнанні |
-| Каркаси застосунків Jora та продуктові каталоги | **PARTIAL / SPECIFICATION** | Наявність каркаса чи каталогу не означає готовий до встановлення редактор |
+| Lexer, parser і semantic checks | Frontend підтримуваної частини | Визначається семантичними тестами й conformance corpus |
+| Python runtime | Еталонна семантика виконання | Основний behavioral reference |
+| CLI і REPL | Перевірка, запуск і звіти | Python package entry points |
+| Reaper Studio | Tk desktop IDE для .rpr і .ka | Наявність IDE не означає паритет backend |
+| LSP і DAP | Редакторні протоколи | Можливості обліковуються окремо |
+| Native C17 compiler | Перевірений IR і обмежений lowering | Часткова реалізація без повного паритету мови, ABI та runtime |
+| VOLT//15 backend | Native subset з обмеженими intrinsics | Не є універсальним native backend |
 
-У репозиторії збережено legacy/reference execution path для сумісності та bootstrap-роботи. Він не є нормативним визначенням мови або авторитетним виробничим runtime. Виробнича семантика визначається власними специфікаціями Reaper і conformance-свідченнями; нативна реалізація має довести паритет тестами.
+Успішне native-збирання підтверджує лише реально зібрані targets і перевірені випадки. Воно не доводить повну сумісність із .rpr або паритет із Python reference runtime.
 
-## Збирання та перевірка
+## Вимоги та встановлення
 
-Використовуйте об’єднану точку входу перевірки репозиторію:
+- Python 3.10+ для пакета й reference runtime.
+- CMake 3.16+ і компілятор C17 для native targets.
+- Git.
 
-```sh
+Встановлення з кореня репозиторію:
+
+~~~sh
+python -m pip install -e .
+~~~
+
+Перевірка без виконання:
+
+~~~sh
+python -m reaper --check examples/flow.rpr
+~~~
+
+Запуск через reference runtime:
+
+~~~sh
+python -m reaper examples/flow.rpr
+~~~
+
+Запуск Reaper Studio:
+
+~~~sh
+reaper-studio
+~~~
+
+Або безпосередньо з checkout:
+
+~~~sh
+python reaper_desktop.py
+~~~
+
+## Перевірка репозиторію
+
+~~~sh
 make verify-all
-```
+~~~
 
-Вона запускає налаштовані reference/compatibility-перевірки та нативний набір CTest. Для перевірки контракту мови почніть із [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) та відповідного [conformance corpus](conformance/README.md). Успішний тест підтверджує лише перевірені випадки, але не сертифікує неперевірені backend чи привілейовані ефекти.
+Основна точка входу перевірки — [scripts/verify-all.sh](scripts/verify-all.sh). Перелік перевірок визначається її виводом і CI workflow поточного commit.
 
-## Reaper Studio та інтерфейс розробника
+Makefile також надає стандартні цілі:
 
-У репозиторії збережено знімок Reaper Studio. Термінальний і toolchain-візуали є додатковими preview; вони не означають завершення всіх стадій компілятора чи backend.
+~~~sh
+make build
+make test
+~~~
 
-![Знімок інтерфейсу Reaper Studio](assets/screenshots/reaper-studio.png)
+## Основні параметри CLI
 
-![Візуальний preview термінала Reaper](assets/reaper-terminal-preview.svg)
-
-![Візуальний preview toolchain Reaper](assets/reaper-toolchain-preview.svg)
-
-## Мапа архітектури
-
-| Область | Нормативний документ |
+| Команда або опція | Призначення |
 |---|---|
-| Вихідний синтаксис, типи й семантика | [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) |
-| Підтримувані функції та обмеження | [Матриця можливостей](docs/FEATURES.md) |
-| Еталонні випадки й очікувана поведінка | [Conformance corpus](conformance/README.md) |
-| Відповідальність стадій компілятора/runtime | [Архітектура](docs/ARCHITECTURE.md) |
-| Свідчення виконання та stage traces | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
-| Середовище розробки Windows | [Studio / IDE](docs/REAPER_IDE.md) |
-| Архітектурні рішення | [ADR](docs/adr/README.md) |
+| python -m reaper FILE.rpr | Виконання через reference runtime |
+| --check / --lint | Парсинг і статичний аналіз без виконання |
+| --syntax-only | Лише lexer і parser |
+| --engine treewalk / --engine vm | Вибір reference execution engine |
+| --json | Структурований результат і діагностика |
+| --profile | Час і кількість кроків інтерпретатора |
+| --steps N, --items N, --text-length N | Обмеження ресурсів reference runtime |
+| --emit-c PATH | Генерація підтримуваної частини C17 |
+| --native PATH | Збирання підтримуваного native subset |
+| --capsule-root PATH | Локальне сховище Capsule |
 
-## Інженерні межі
+Повний список: python -m reaper --help. Завантаження native FFI вмикається явно через --allow-native-ffi; підключайте лише довірені бібліотеки.
 
-- Семантика Reaper не визначається Python-, C17- або JavaScript-реалізацією.
-- Підтримка нативного backend обмежена перевіреною підмножиною; повний паритет мови не можна заявляти без conformance-свідчень.
-- DABI64, процесорні сервіси й апаратні операції потребують окремих версіонованих контрактів, реалізації та перевірки на цільовій платформі.
-- Пропозиції, маніфести, каталоги й дорожні карти описують задуману структуру, але не доводять постачання функції.
+## Архітектура та документація
 
-Перед зміною синтаксису, семантики, IR, runtime чи backend прочитайте [CONTRIBUTING.md](CONTRIBUTING.md). Про вразливості повідомляйте згідно з [SECURITY.md](SECURITY.md). Reaper поширюється за [Apache-2.0](LICENSE).
+- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Матриця функцій](docs/FEATURES.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [Архітектура](docs/ARCHITECTURE.md)
+- [Conformance corpus](conformance/README.md)
+- [Профіль KA](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
+- [Reaper Studio](docs/REAPER_IDE.md)
+- [Індекс документації](docs/README.md)
+- [Участь](CONTRIBUTING.md) · [Безпека](SECURITY.md)
 
-**Явна семантика. Контрольоване виконання. Версіоновані контракти. Жодних заяв без свідчень.**
+Під час змін зберігайте контракти синтаксису, семантики, IR, runtime і backend. Ліцензія: [Apache-2.0](LICENSE).

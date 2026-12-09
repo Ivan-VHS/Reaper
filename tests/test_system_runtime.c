@@ -223,8 +223,8 @@ static void test_container_and_vm_policy_validation(void) {
 
 static void test_cross_target_validation(void) {
     ReaperSystemError error = {0};
-    assert(reaper_system_target_validate("x86_64-unknown-duckos",
-        "clang-native", "duckos-sysroot", &error) == REAPER_SYSTEM_OK);
+    assert(reaper_system_target_validate("x86_64-unknown-dak",
+        "clang-native", "dak-sysroot", &error) == REAPER_SYSTEM_OK);
     assert(reaper_system_target_validate("e2k-unknown-linux-gnu",
         "e2k-elf", "e2k-sysroot", &error) == REAPER_SYSTEM_OK);
     assert(reaper_system_target_validate("../../bin/cc",

@@ -1,0 +1,39 @@
+name: Wild Infrastructure domain contracts
+
+on:
+  pull_request:
+    paths:
+      - "domains/wild_infrastructure/**"
+      - "docs/engineering/next10/wild-infrastructure.md"
+      - ".github/workflows/wild-infrastructure.yml"
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "domains/wild_infrastructure/**"
+      - "docs/engineering/next10/wild-infrastructure.md"
+      - ".github/workflows/wild-infrastructure.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reaper-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Wild Infrastructure contracts
+        run: |
+          set -euo pipefail
+          python -m reaper --check domains/wild_infrastructure/contract.rpr
+          python -m reaper --check domains/wild_infrastructure/conformance.rpr
+      - name: Execute conformance vectors
+        run: |
+          set -euo pipefail
+          python -m reaper domains/wild_infrastructure/conformance.rpr | tee wild-infrastructure.txt
+          grep -qx "WILD_INFRASTRUCTURE_REAPER:PASS" wild-infrastructure.txt
+          python -m reaper --engine vm domains/wild_infrastructure/conformance.rpr | tee wild-infrastructure-vm.txt
+          grep -qx "WILD_INFRASTRUCTURE_REAPER:PASS" wild-infrastructure-vm.txt

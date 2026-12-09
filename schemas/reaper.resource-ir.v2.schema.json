@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:reaper:resource-ir:v2",
+  "title": "Reaper Resource-aware Typed IR v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "source_map_id", "types", "resources", "effects", "functions", "blocks", "instructions", "cleanup_scopes"],
+  "properties": {
+    "schema": { "const": "reaper.resource-ir.v2" },
+    "version": { "const": 2 },
+    "source_map_id": { "type": "string", "minLength": 1 },
+    "types": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "name", "arguments", "ownership", "mutable"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "kind": { "enum": ["primitive", "handle", "borrow", "path", "stream", "future", "result", "struct"] },
+          "name": { "type": "string", "minLength": 1 },
+          "arguments": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+          "ownership": { "enum": ["copy", "linear", "borrowed", "shared"] },
+          "mutable": { "type": "boolean" },
+          "region_id": { "type": ["integer", "null"], "minimum": 0 }
+        }
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type_tag", "type_id", "rights", "release_opcode"],
+        "properties": {
+          "type_tag": { "enum": ["IO_FILE", "DB_CONN", "DB_STMT", "MEMORY_REGION", "IO_FUTURE"] },
+          "type_id": { "type": "integer", "minimum": 0 },
+          "rights": { "type": "array", "uniqueItems": true, "items": { "enum": ["READ", "WRITE", "SEEK", "MAP_READ", "MAP_WRITE", "DB_READ", "DB_WRITE", "DB_SCHEMA"] } },
+          "release_opcode": { "const": "HANDLE_RELEASE" }
+        }
+      }
+    },
+    "effects": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+    "functions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "entry_block", "effects"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "name": { "type": "string", "minLength": 1 },
+          "entry_block": { "type": "integer", "minimum": 0 },
+          "effects": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }
+        }
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "function_id", "instruction_ids", "terminator"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "function_id": { "type": "integer", "minimum": 0 },
+          "instruction_ids": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+          "terminator": { "enum": ["RETURN", "JUMP", "BRANCH", "UNREACHABLE"] }
+        }
+      }
+    },
+    "instructions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "block_id", "opcode", "result_type_id", "operands", "effects", "source_span_id", "memory_token_in", "memory_token_out", "cleanup_scope_id"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "block_id": { "type": "integer", "minimum": 0 },
+          "opcode": { "enum": ["HANDLE_ACQUIRE", "HANDLE_RELEASE", "HANDLE_CHECK", "PATH_VALIDATE", "STREAM_READ_BLOCKING", "STREAM_WRITE_BLOCKING", "STREAM_READ_ASYNC", "STREAM_WRITE_ASYNC", "MAP_REGION", "DB_PREPARE", "DB_BIND", "DB_STEP", "DB_FINALIZE", "TX_BEGIN", "TX_COMMIT", "TX_ROLLBACK"] },
+          "result_type_id": { "type": ["integer", "null"], "minimum": 0 },
+          "operands": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+          "effects": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+          "source_span_id": { "type": "integer", "minimum": 0 },
+          "memory_token_in": { "type": ["integer", "null"], "minimum": 0 },
+          "memory_token_out": { "type": ["integer", "null"], "minimum": 0 },
+          "cleanup_scope_id": { "type": ["integer", "null"], "minimum": 0 },
+          "resource_type_tag": { "enum": ["IO_FILE", "DB_CONN", "DB_STMT", "MEMORY_REGION", "IO_FUTURE"] }
+        }
+      }
+    },
+    "cleanup_scopes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "parent_id", "actions"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "parent_id": { "type": ["integer", "null"], "minimum": 0 },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "resource_value_id", "normal_exit", "abnormal_exit"],
+              "properties": {
+                "kind": { "enum": ["RELEASE", "COMMIT_OR_ROLLBACK", "FINALIZE", "UNMAP", "CANCEL_AND_DRAIN"] },
+                "resource_value_id": { "type": "integer", "minimum": 0 },
+                "normal_exit": { "type": "string" },
+                "abnormal_exit": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

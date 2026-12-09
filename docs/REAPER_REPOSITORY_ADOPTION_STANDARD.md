@@ -17,7 +17,7 @@
 | Repository | Reaper role | Boundary that must remain explicit |
 |---|---|---|
 | **Reaper** | Authoritative language, Python reference runtime, Studio/LSP/DAP, canonical IR and limited native C17 expression/AOT slices | Native C17 coverage is partial; Python remains authoritative outside proven subsets |
-| **DuckOS** | User-space source checker and separate-process Studio launcher; `.rpr` policy/contract programs | No implicit shell, kernel privilege, driver loading or inherited device access |
+| **DAK** | User-space source checker and separate-process Studio launcher; `.rpr` policy/contract programs | No implicit shell, kernel privilege, driver loading or inherited device access |
 | **Pytyliki** | CI-only Reaper policy checks for bounded reference-profile invariants | C11 processor core and C ABI remain the application runtime; Reaper is not a required runtime dependency |
 | **OPlague** | Optional native C17 integer-expression ABI for a validated ordinal aggregation | Explicit trusted absolute library path; no driver writes, device control or compatibility verdicts |
 | **VentuSample** | Optional native C17 integer-expression ABI for deterministic control/preset calculations | Offline control only; never in the real-time DSP path or arbitrary plugin loading |
@@ -29,7 +29,7 @@
 3. Prefer a process boundary for CLI/Studio integration. Use a fixed argument vector, `shell=False`, explicit working directory, bounded timeout and bounded captured output.
 4. Use the C ABI only when its version is checked and the operator selects the exact library path. Do not search `PATH`, the current directory or implicit plugin locations.
 5. Validate source files with Reaper's own checker. Do not reimplement the grammar in each specialist application.
-6. Keep domain-specific engines native to their repositories: processor inspection stays in Pytyliki, read-only device/package analysis stays in OPlague, audio rendering/DSP stays in VentuSample, and OS orchestration stays in DuckOS.
+6. Keep domain-specific engines native to their repositories: processor inspection stays in Pytyliki, read-only device/package analysis stays in OPlague, audio rendering/DSP stays in VentuSample, and OS orchestration stays in DAK.
 7. Test both success and failure paths: invalid source, unsupported syntax, overflow, resource limits, missing runtime, ABI mismatch, invalid path and timeout.
 8. Pin cross-repository source dependencies to immutable commit SHAs in CI and submodule records. Update those pins deliberately with a reviewed change.
 9. Report capabilities as implemented, partial, experimental or planned. Never infer implementation from a design document, token catalogue, feature registry or screenshot.

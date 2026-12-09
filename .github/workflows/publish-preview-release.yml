@@ -1,0 +1,48 @@
+name: Publish source preview release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-preview-release.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish source-only GitHub prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create tagged source release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: preview-2026-12-04
+          RELEASE_TITLE: "Reaper — Source Preview 2026-12-04"
+          RELEASE_DESCRIPTION: "Source-only preview of Reaper. Native C17 strict domain records have landed in main, but the release does not claim full three-backend parity."
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release tag already exists: $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+          notes_file="$(mktemp)"
+          trap 'rm -f "$notes_file"' EXIT
+          {
+            printf '%s\n\n' "$RELEASE_DESCRIPTION"
+            printf '%s\n' "Release type: prerelease; source-only snapshot."
+            printf 'Source commit: %s\n' "$GITHUB_SHA"
+            printf 'Repository: %s\n' "$GITHUB_REPOSITORY"
+            printf '\n%s\n' "GitHub provides ZIP and TAR.GZ source archives for this tag."
+            printf '%s\n' "No current-commit binary installer is included in this release."
+            printf '%s\n' "This preview is for inspection and testing, not a stable production release."
+          } > "$notes_file"
+
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$RELEASE_TITLE" \
+            --notes-file "$notes_file" \
+            --prerelease

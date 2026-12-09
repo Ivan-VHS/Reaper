@@ -27,11 +27,15 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertIn("reaper-flow", profiles)
         self.assertIn("most-ru", profiles)
         self.assertIn("most-uk", profiles)
+        self.assertIn("ka", profiles)
         self.assertIn("classic", profiles)
         self.assertEqual(resolve_syntax_profile(filename="main.most").profile_id, "most-ru")
         self.assertEqual(resolve_syntax_profile(filename="main.rclass").profile_id, "classic")
         self.assertEqual(resolve_syntax_profile(filename="main.rflow").profile_id, "reaper-flow")
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").profile_id, "most-uk")
+        self.assertEqual(resolve_syntax_profile(filename="main.ka").profile_id, "ka")
+        self.assertEqual(resolve_syntax_profile(filename="main.ka").locale, "uk")
+        self.assertTrue(resolve_syntax_profile(filename="main.ka").unicode_identifiers)
 
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
@@ -71,6 +75,26 @@ class SyntaxProfileTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, str(entry))
             self.assertEqual(output, ["21"])
 
+    def test_ka_ukrainian_aliases_and_unicode_identifiers_execute(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "main.ka"
+            source = (
+                "нехай число := 21\n"
+                "функція подвоїти(значення) { повернути значення * 2 }\n"
+                "вивести подвоїти(число)\n"
+            )
+            entry.write_text(source, encoding="utf-8")
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, str(entry))
+            self.assertEqual(output, ["42"])
+
+        from reaper.lexer import tokenize
+        tokens = tokenize("нехай сума := 7", "sample.ka")
+        self.assertEqual(tokens[0].kind, "MAKE")
+        self.assertEqual(tokens[0].locale, "uk")
+        self.assertEqual(tokens[1].kind, "IDENT")
+        self.assertEqual(tokens[1].value, "сума")
+
     def test_classic_frontend_can_import_a_russian_most_module(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -97,6 +121,11 @@ class SyntaxProfileTests(unittest.TestCase):
 
         spans = highlight_spans("нехай value := 1", "file:///project/main.most-uk")
         self.assertEqual(spans[0].kind, "keyword")
+        ka_spans = highlight_spans("нехай сума := 1", "file:///project/main.ka")
+        self.assertEqual(ka_spans[0].kind, "keyword")
+        service.open("file:///project/main.ka", "}")
+        ka_diagnostics = service.analyze("file:///project/main.ka").diagnostics
+        self.assertEqual(ka_diagnostics[0].message, "неочікуваний закривальний роздільник")
 
     def test_duplicate_extensions_are_rejected(self) -> None:
         with self.assertRaises(SyntaxProfileError):

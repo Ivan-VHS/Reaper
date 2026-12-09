@@ -28,7 +28,7 @@
 - Golden IR, diagnostics, spans, source maps, module graphs and deterministic replay remain equivalent where compatibility is required.
 - Positive, negative, malformed-input, boundary and resource-limit cases cover each moved responsibility.
 - Native ABI changes have explicit version/size validation and compatibility evidence.
-- Reaper-native code and tests remain the target for new language/runtime behavior; Pytyliki is used for native mechanisms. Do not add Python test scaffolding for Duck/Reaper product behavior.
+- Reaper-native code and tests remain the target for new language/runtime behavior; Pytyliki is used for native mechanisms. Do not add Python test scaffolding for DAK/Reaper product behavior.
 - CI results are tied to the exact PR head; unexecuted checks remain unverified.
 
 Keep compiler-stage boundaries even when the internal implementation becomes denser.

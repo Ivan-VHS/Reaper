@@ -1285,8 +1285,8 @@ export make TS_DIAGNOSTIC_SCHEMA := "reaper.ras-diagnostic.v1"
 
 export craft processor_subsystem_matrix() {
     yield [
-        ["ap-smp", "AP startup and SMP admission", "reaper-policy-implemented", "duckos-kernel-adapter-required", "init-sipi-admission"],
-        ["apic-ipi-timer", "APIC routing, IPI delivery and timer preemption", "reaper-policy-implemented", "duckos-kernel-adapter-required", "route-and-reschedule-plan"],
+        ["ap-smp", "AP startup and SMP admission", "reaper-policy-implemented", "dak-kernel-adapter-required", "init-sipi-admission"],
+        ["apic-ipi-timer", "APIC routing, IPI delivery and timer preemption", "reaper-policy-implemented", "dak-kernel-adapter-required", "route-and-reschedule-plan"],
         ["mca-msr", "MCA event handling and MSR reads", "reaper-policy-implemented", "privileged-x86-adapter-required", "allowlisted-read-only-msr"],
         ["page-recovery", "OS page quarantine and verified replacement", "reaper-policy-implemented", "memory-manager-adapter-required", "transactional-page-recovery"],
         ["linux-edac-mce", "Linux EDAC/MCE event provider", "provider-contract-implemented", "linux-provider-not-attached", "sysfs-tracefs-event-query"],
@@ -1311,7 +1311,7 @@ export craft processor_adapter_valid(adapter) {
     each index in [1, 2, 3, 4, 5] {
         when kind(adapter[index]) != "text" or size(adapter[index]) == 0 { yield false }
     }
-    when not contains(["duckos", "linux", "windows", "macos", "any"], adapter[3]) { yield false }
+    when not contains(["dak", "linux", "windows", "macos", "any"], adapter[3]) { yield false }
     when not contains(["c", "assembly", "rust", "swift", "typescript", "reaper"], adapter[4]) { yield false }
     when not contains(["read-only", "kernel-read", "kernel-control", "user-control"], adapter[6]) { yield false }
     when kind(adapter[7]) != "boolean" or kind(adapter[8]) != "list" { yield false }
@@ -1370,7 +1370,7 @@ export craft ap_startup_readiness(ap, bsp_online, expected_generation) {
 export craft ap_startup_admission(ap, bsp_online, expected_generation, adapter) {
     make readiness := ap_startup_readiness(ap, bsp_online, expected_generation)
     when readiness != "ready-for-kernel-init-sipi" { yield readiness }
-    yield processor_adapter_admits(adapter, "ap-smp", "duckos", "ap-start", "kernel-control")
+    yield processor_adapter_admits(adapter, "ap-smp", "dak", "ap-start", "kernel-control")
 }
 
 export craft ap_startup_transition(ap, next_phase) {
@@ -1474,7 +1474,7 @@ export craft apic_ipi_decision(route, source_online, destination_online, current
     when not source_online or not destination_online { yield "reject-offline-ipi-endpoint" }
     when route[7] != current_generation { yield "reject-stale-topology-generation" }
     when route[6] { yield "reject-masked-ipi-route" }
-    yield processor_adapter_admits(adapter, "apic-ipi-timer", "duckos", "ipi-send", "kernel-control")
+    yield processor_adapter_admits(adapter, "apic-ipi-timer", "dak", "ipi-send", "kernel-control")
 }
 
 export craft timer_profile_valid(timer) {
@@ -1502,7 +1502,7 @@ export craft timer_preemption_decision(timer, elapsed_ticks, remaining_quantum, 
 export craft timer_preemption_admission(timer, elapsed_ticks, remaining_quantum, interrupts_enabled, reschedule_pending, adapter) {
     make decision := timer_preemption_decision(timer, elapsed_ticks, remaining_quantum, interrupts_enabled, reschedule_pending)
     when decision != "request-reschedule-through-kernel-ipi-adapter" { yield decision }
-    yield processor_adapter_admits(adapter, "apic-ipi-timer", "duckos", "timer-preempt", "kernel-control")
+    yield processor_adapter_admits(adapter, "apic-ipi-timer", "dak", "timer-preempt", "kernel-control")
 }
 
 export craft mca_msr_allowlisted(msr, bank_count) {
@@ -1517,7 +1517,7 @@ export craft mca_msr_read_admission(msr, bank_count, cpuid_mca, adapter) {
     when not mca_msr_allowlisted(msr, bank_count) { yield "reject-msr-not-allowlisted" }
     when not processor_adapter_valid(adapter) { yield "reject-adapter-schema" }
     when adapter[2] != "mca-msr" and adapter[2] != "processor-control" { yield "reject-adapter-subsystem" }
-    when adapter[3] != "duckos" and adapter[3] != "any" { yield "reject-platform-mismatch" }
+    when adapter[3] != "dak" and adapter[3] != "any" { yield "reject-platform-mismatch" }
     when adapter[6] != "kernel-read" { yield "reject-msr-read-requires-kernel-privilege" }
     when not adapter[7] { yield "adapter-not-attached" }
     when not contains(adapter[8], "msr-read") { yield "reject-msr-read-not-declared" }
@@ -1553,7 +1553,7 @@ export craft mca_handler_decision(event, page_recovery_supported) {
 export craft mca_handler_admission(event, page_recovery_supported, adapter) {
     make decision := mca_handler_decision(event, page_recovery_supported)
     when decision == "reject-invalid-mca-record" or decision == "ignore-invalid-mca-status" { yield decision }
-    yield processor_adapter_admits(adapter, "mca-msr", "duckos", "msr-read", "kernel-read")
+    yield processor_adapter_admits(adapter, "mca-msr", "dak", "msr-read", "kernel-read")
 }
 
 export craft page_recovery_plan_valid(plan) {
@@ -1584,7 +1584,7 @@ export craft page_recovery_decision(plan, event, rollback_ready) {
 export craft page_recovery_admission(plan, event, rollback_ready, adapter) {
     make decision := page_recovery_decision(plan, event, rollback_ready)
     when decision != "admit-transactional-page-quarantine-and-replacement" { yield decision }
-    yield processor_adapter_admits(adapter, "page-recovery", "duckos", "page-replace", "kernel-control")
+    yield processor_adapter_admits(adapter, "page-recovery", "dak", "page-replace", "kernel-control")
 }
 
 export craft linux_edac_provider_descriptor() {

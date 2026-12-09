@@ -49,7 +49,7 @@ _DOMAIN_OWNERS = {
     "visual": "reaper+external-engines",
     "audio": "ventusample",
     "motion": "reaper+external-engines",
-    "foundry": "reaper+duckos",
+    "foundry": "reaper+dak",
 }
 
 # Only these task-level adapters have executable code in the current Content

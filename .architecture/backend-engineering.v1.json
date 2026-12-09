@@ -98,18 +98,26 @@
       "id": "memory-resource-lifecycle",
       "title": "Memory ownership and resource lifetime",
       "status": "partial",
-      "assessment": "The runtime includes explicit memory and execution-budget components with focused regression coverage.",
+      "assessment": "The Python runtime has bounded memory and execution-budget components. The native C17 resource successor now defines a versioned linear-handle/ownership contract and ABI layout tests; it is still contract-only and does not yet enforce source-level ownership or operate on OS resources.",
       "evidence": [
         "reaper/memory.py",
         "reaper/budget.py",
-        "docs/FEATURES.md"
+        "docs/FEATURES.md",
+        "docs/RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md",
+        "include/reaper/resource_runtime.h",
+        "contracts/resource-runtime.v1.json"
       ],
       "verification": [
         "tests/test_extended_runtime.py",
-        "tests/test_budget.py"
+        "tests/test_budget.py",
+        "tests/test_resource_runtime_abi.c",
+        "tests/test_resource_runtime_contract.py"
       ],
       "limitations": [
-        "These controls do not establish native ownership checking, a general allocator, or cross-process memory isolation."
+        "The new handle header and schemas specify ABI layout and invariants only; there is no implemented native registry, acquire/check/release operation or resource-aware HIR/MIR producer/verifier yet.",
+        "The current resource ledger and execution-lifetime framework are planning/metadata validators, not runtime ownership enforcement.",
+        "No native File I/O adapter, SQLite amalgamation, SQL typechecker, mmap backend or guaranteed cleanup lowering is implemented by this contract increment.",
+        "No general allocator or cross-process memory isolation is established."
       ]
     },
     {

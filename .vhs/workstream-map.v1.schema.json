@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/.vhs/workstream-map.v1.schema.json",
+  "title": "VHS Repository Workstream Map v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "authority",
+    "repository",
+    "primary_workstream",
+    "language_surfaces",
+    "workstreams",
+    "hardware_intent_route",
+    "guardrails"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.repository-workstream-map.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "authority": {
+      "type": "string",
+      "format": "uri"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+    },
+    "primary_workstream": {
+      "enum": [
+        "language-engineering",
+        "hardware-native-engineering",
+        "domain-integration-engineering"
+      ]
+    },
+    "language_surfaces": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "artifact",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "artifact": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "workstreams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "language-engineering",
+        "hardware-native-engineering",
+        "domain-integration-engineering"
+      ],
+      "properties": {
+        "language-engineering": {
+          "$ref": "#/$defs/workstream"
+        },
+        "hardware-native-engineering": {
+          "$ref": "#/$defs/workstream"
+        },
+        "domain-integration-engineering": {
+          "$ref": "#/$defs/workstream"
+        }
+      }
+    },
+    "hardware_intent_route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_primary_repository",
+        "default_primary_language",
+        "local_role",
+        "handoff_conditions"
+      ],
+      "properties": {
+        "default_primary_repository": {
+          "const": "Ivan-VHS/Pytyliki"
+        },
+        "default_primary_language": {
+          "const": "pytyliki"
+        },
+        "local_role": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 300
+        },
+        "handoff_conditions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    },
+    "guardrails": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string",
+        "minLength": 5
+      }
+    }
+  },
+  "$defs": {
+    "workstream": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "owner",
+        "scope",
+        "path_anchors",
+        "delegates"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "primary",
+            "supporting",
+            "shared",
+            "not-applicable"
+          ]
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "scope": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        },
+        "path_anchors": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "delegates": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        }
+      }
+    }
+  }
+}

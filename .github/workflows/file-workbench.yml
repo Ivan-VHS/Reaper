@@ -1,0 +1,35 @@
+name: Reaper file workbench contract
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "domains/file_workbench/**"
+      - ".github/workflows/file-workbench.yml"
+  pull_request:
+    paths:
+      - "domains/file_workbench/**"
+      - ".github/workflows/file-workbench.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Validate file workbench policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check Reaper contract
+        run: python -m reaper --check domains/file_workbench/conformance.rpr
+      - name: Execute Reaper contract
+        run: |
+          python -m reaper domains/file_workbench/conformance.rpr | tee file-workbench.txt
+          grep -qx "REAPER_FILE_WORKBENCH_CONTRACT:PASS" file-workbench.txt

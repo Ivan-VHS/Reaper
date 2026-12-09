@@ -64,3 +64,9 @@ These are known limits, not implied guarantees. A self-contained, typed, source-
 - Preserve AST/IR fixtures and compare VM/native output, errors, ordering and observable side effects for every supported feature.
 
 The full status and next implementation gates are tracked in [the Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md).
+
+## Versioned resource successor
+
+Do not append resource ownership fields or filesystem/database opcodes to the v1 array schema. The additive successor is `reaper.resource-ir.v2`, with typed resource descriptors, explicit effects, memory/effect tokens and cleanup scopes. It is an architecture contract until a producer, verifier and native consumer are implemented.
+
+See [Resource Handles, File I/O and SQLite Runtime v1](RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md) and [the machine schema](../schemas/reaper.resource-ir.v2.schema.json).

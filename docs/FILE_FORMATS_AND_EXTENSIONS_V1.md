@@ -24,10 +24,10 @@ One suffix cannot identify two unrelated formats. The source also contains a one
 
 | Suffix | Owner | Meaning | Current status |
 |---|---|---|---|
-| .bav | DuckOS BAV Security | Signed declarative BAV detection-policy bundle | External DuckOS contract; not parsed by Reaper |
+| .bav | DAK BAV Security | Signed declarative BAV detection-policy bundle | External DAK contract; not parsed by Reaper |
 | .bufspec | Reaper | Buffer Allocation & Validation specification | Specified; parser not implemented |
 
-Reaper already uses the policy identifier duckos.bav.defense-context.v1 and the file security/defense-context.v1.tsv. The policy identifier is a namespace, not a file extension. The TSV is a descriptive context vocabulary, not a malware-signature list.
+Reaper already uses the policy identifier DAK.bav.defense-context.v1 and the file security/defense-context.v1.tsv. The policy identifier is a namespace, not a file extension. The TSV is a descriptive context vocabulary, not a malware-signature list.
 
 The context taxonomy MUST remain informational. A topic match cannot increase malware confidence, create a malicious verdict, block a build or execution, quarantine/delete a file or revoke a capability.
 
@@ -189,7 +189,7 @@ Every conflict must have a stable diagnostic code, primary Span, related spans a
 
 ## 5. Implementation sequence
 
-1. **F0 — Namespace and registry:** reserve .bav for DuckOS BAV, rename the buffer format to .bufspec and validate the planning registry.
+1. **F0 — Namespace and registry:** reserve .bav for DAK BAV, rename the buffer format to .bufspec and validate the planning registry.
 2. **F1 — Shared contract foundations:** define primitive types, version negotiation, units, integer widths, error codes, source spans and deterministic serialization.
 3. **F2 — .bufspec:** implement bounded buffer arithmetic and compile-time checks before any stream graph depends on it.
 4. **F3 — .tpr:** implement topology parsing, typed edges, finite queues and deterministic cycle/type diagnostics.
@@ -217,4 +217,4 @@ A format remains Planned until parser, validator, fixtures and the actual owning
 
 ## 7. Related BAV boundary
 
-The BAV security bundle is specified by DuckOS, not Reaper. Reaper's Beelzebul repository scanner and defense-context TSV remain separate tools/data contracts. They cannot be treated as an endpoint antivirus engine or as malware signatures. See [Defensive security doctrine and BAV context taxonomy](DEFENSIVE_SECURITY_DOCTRINE.md).
+The BAV security bundle is specified by DAK, not Reaper. Reaper's Beelzebul repository scanner and defense-context TSV remain separate tools/data contracts. They cannot be treated as an endpoint antivirus engine or as malware signatures. See [Defensive security doctrine and BAV context taxonomy](DEFENSIVE_SECURITY_DOCTRINE.md).
