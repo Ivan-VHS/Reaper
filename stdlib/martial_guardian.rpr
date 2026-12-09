@@ -38,6 +38,13 @@ export craft martial_guardian_weighted_score(
         yield -1
     }
 
+    when stance_weight % 1 != 0 or balance_weight % 1 != 0 or
+         timing_weight % 1 != 0 or control_weight % 1 != 0 or
+         awareness_weight % 1 != 0 or mobility_weight % 1 != 0 or
+         weapon_weight % 1 != 0 or discipline_weight % 1 != 0 {
+        yield -1
+    }
+
     when stance_weight + balance_weight + timing_weight + control_weight +
          awareness_weight + mobility_weight + weapon_weight + discipline_weight != 100 {
         yield -1
