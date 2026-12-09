@@ -556,7 +556,7 @@ class ReaperStudio(tk.Tk):
         self._redraw_line_numbers()
 
     def reset_editor_font(self) -> None:
-        self._editor_font_size = 22
+        self._editor_font_size = 11
         self._editor_font.configure(size=self._editor_font_size)
         self.status.set("Размер текста редактора сброшен: 11 pt")
         self._redraw_line_numbers()
