@@ -73,6 +73,12 @@ class Octa8V2Tests(unittest.TestCase):
         self.assertEqual(octa8_v2_unpack(first)["roles"], Octa8Set(("reader", "writer")))
         with self.assertRaises(Octa8V2Error):
             octa8_v2_pack(octa8_typed("set", [1, 1]))
+        annotated_duplicates = [
+            octa8_annotate("same", {"source": "left"}, "left"),
+            octa8_annotate("same", {"source": "right"}, "right"),
+        ]
+        with self.assertRaises(Octa8V2Error):
+            octa8_v2_pack(octa8_typed("set", annotated_duplicates))
 
     def test_json_sidecar_round_trip_preserves_types_annotations_and_ids(self):
         envelope = octa8_v2_pack({
