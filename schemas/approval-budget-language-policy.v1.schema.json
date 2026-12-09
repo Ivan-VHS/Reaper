@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Ivan-VHS/shared-governance/blob/main/schemas/approval-budget-language-policy.v1.schema.json",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/approval-budget-language-policy.v1.schema.json",
   "title": "Ivan-VHS Repository Approval, Amount and Language Policy v1",
   "type": "object",
   "additionalProperties": false,
