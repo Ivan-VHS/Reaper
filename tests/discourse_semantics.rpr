@@ -66,6 +66,14 @@ make invalid_deflection := original :: discourse["vetograph"]("deflect", false, 
 assert(not discourse["result_ok"](invalid_deflection), "deflection without target is rejected")
 assert(discourse["result_error"](invalid_deflection)[0] == "RPR-DISC-0305", "deflection diagnostic is stable")
 
+make missing_route_reason := original :: discourse["vetograph"]("preliminary", false, "", "")
+assert(not discourse["result_ok"](missing_route_reason), "veto without a reason is rejected")
+assert(discourse["result_error"](missing_route_reason)[0] == "RPR-DISC-0303", "route reason diagnostic is stable")
+
+make empty_explicit_scope := original :: discourse["jurisdictioner"]("language policy", [])
+assert(not discourse["result_ok"](empty_explicit_scope), "explicit empty jurisdiction is rejected")
+assert(discourse["result_error"](empty_explicit_scope)[0] == "RPR-DISC-0602", "closed scope diagnostic is stable")
+
 make stale_patch := original :: discourse["amendment_walk"]([
     ["AMEND_V1", "not the current text", "A replacement", "Stale expected value."]
 ])
