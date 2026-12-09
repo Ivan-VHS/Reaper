@@ -114,6 +114,7 @@ The public ABI is `include/reaper/prism_runtime.h`; the implementation is `src/p
 - Vtoraya owns caller-managed capability descriptors and callback data.
 - No allocation, callback ownership transfer, or hidden buffer retention occurs.
 - Checkpoint memory is caller-owned. The initial transaction checkpoint and per-step fallback checkpoint are separate buffers; the latter is required whenever a selected capability has a fallback.
+- The two checkpoint extents must not overlap. The executor rejects aliased/overlapping buffers before running any capability.
 - A failed callback restores the per-step checkpoint before fallback. If fallback or verification fails, the original Osnova checkpoint is restored.
 - The C API is a native executor contract. It is not yet a lowering path from `.rpr` Prism expressions into native machine code.
 
