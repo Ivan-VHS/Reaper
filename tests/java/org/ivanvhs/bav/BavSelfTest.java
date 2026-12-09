@@ -27,7 +27,7 @@ public final class BavSelfTest {
 
             Path workflow = root.resolve(".github/workflows/ci.yml");
             Files.createDirectories(workflow.getParent());
-            Files.writeString(workflow, "name: guarded\\n", StandardCharsets.UTF_8);
+            Files.writeString(workflow, "name: guarded\n", StandardCharsets.UTF_8);
 
             Map<String, Object> report = Bav.scan(root);
             if (!"review".equals(report.get("verdict"))) {
@@ -83,7 +83,7 @@ public final class BavSelfTest {
 
             Path outside = Files.createTempFile(root.getParent(), "bav-outside-", ".txt");
             String outsideSecret = "ghp_" + "B".repeat(30);
-            Files.writeString(outside, "token = \\"" + outsideSecret + "\\"\\n", StandardCharsets.UTF_8);
+            Files.writeString(outside, "token = \"" + outsideSecret + "\"\n", StandardCharsets.UTF_8);
             Path link = root.resolve("outside-link.txt");
             try {
                 Files.createSymbolicLink(link, outside);
