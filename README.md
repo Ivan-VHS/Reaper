@@ -141,3 +141,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
+
+## Sovereign repository operations
+
+See [Sovereign repository operations](.ivhs/README.md) for origin auditing, verified offline Git bundles, guarded internal mirroring, and Forgejo migration procedures.

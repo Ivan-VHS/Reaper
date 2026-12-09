@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "primary_remote": "origin",
+  "primary_host": "github.com",
+  "mirror_remote_env": "IVHS_MIRROR_URL",
+  "mirror_mode": "git-mirror",
+  "mirror_write_requires_exact_repository_confirmation": true,
+  "mirror_write_requires_destination_deletion_acknowledgement": true,
+  "backup_format": "git-bundle",
+  "checksum": "sha256",
+  "internal_ci": {
+    "provider": "Forgejo Actions",
+    "runner_label": "ubuntu-latest",
+    "runner_scope": "repository",
+    "runner_mode": "ephemeral",
+    "actions_source": "internal-mirror"
+  },
+  "mirror_host_env": "IVHS_MIRROR_HOST"
+}
