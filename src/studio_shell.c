@@ -394,6 +394,12 @@ int reaper_studio_format_source(const char *source, size_t source_size,
         reaper_tokens_free(&tokens);
         return 0;
     }
+    if (measured_size > REAPER_STUDIO_FORMAT_OUTPUT_MAX) {
+        format_error_set(error, 0u, 0u, 0u,
+                         "formatted source exceeds the 16 MiB native output limit");
+        reaper_tokens_free(&tokens);
+        return 0;
+    }
     if (output == NULL) {
         *output_size = measured_size;
         format_error_set(error, 0u, 0u, measured_size + 1u, "");
