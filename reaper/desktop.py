@@ -127,6 +127,7 @@ class ReaperStudio(tk.Tk):
         file_menu.add_command(label="Создать", command=self.new_file, accelerator="Ctrl+N")
         file_menu.add_command(label="Открыть…", command=self.open_file, accelerator="Ctrl+O")
         file_menu.add_command(label="Открыть папку проекта…", command=self.open_folder)
+        file_menu.add_separator()
         file_menu.add_command(label="Сохранить", command=self.save_file, accelerator="Ctrl+S")
         file_menu.add_command(label="Сохранить как…", command=self.save_as, accelerator="Ctrl+Shift+S")
         file_menu.add_separator()
@@ -134,69 +135,16 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="Файл", menu=file_menu)
 
         edit_menu = tk.Menu(menu, tearoff=False)
-        edit_menu.add_command(label="Найти…", command=self.find_text, accelerator="Ctrl+F")
-        edit_menu.add_command(label="Перейти к строке…", command=self.goto_line, accelerator="Ctrl+G")
-        edit_menu.add_command(label="Палитра команд…", command=self.show_command_palette, accelerator="Ctrl+K")
-        edit_menu.add_separator()
-        edit_menu.add_command(label="Выделить всё", command=lambda: self.editor.tag_add("sel", "1.0", "end-1c"))
         edit_menu.add_command(label="Отменить", command=lambda: self.editor.edit_undo(), accelerator="Ctrl+Z")
         edit_menu.add_command(label="Повторить", command=lambda: self.editor.edit_redo(), accelerator="Ctrl+Y")
-        menu.add_cascade(label="Изменить", menu=edit_menu)
-
-        profile_menu = tk.Menu(menu, tearoff=False)
-        profile_menu.add_command(label="Профили MCU…", command=self.embedded_show_targets)
-        profile_menu.add_command(label="Проверить профиль текущего проекта…", command=self.embedded_inspect_project)
-        profile_menu.add_separator()
-        profile_menu.add_command(label="План встроенной C-сборки…", command=self.embedded_build)
-        menu.add_cascade(label="Профиль", menu=profile_menu)
-
-        settings_menu = tk.Menu(menu, tearoff=False)
-        for mode, label in (
-            ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
-            ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
-        ):
-            settings_menu.add_radiobutton(
-                label=label,
-                variable=self._theme_mode,
-                value=mode,
-                command=self.apply_visual_theme,
-            )
-        settings_menu.add_separator()
-        settings_menu.add_command(label="Настройки движения…", command=self.show_motion_settings)
-        settings_menu.add_command(label="Переключить тему", command=self.toggle_ui_theme)
-        menu.add_cascade(label="Настройки", menu=settings_menu)
-
-        run_menu = tk.Menu(menu, tearoff=False)
-        run_menu.add_command(label="Проверить синтаксис и типы", command=self.check_source, accelerator="Shift+F5")
-        run_menu.add_command(label="Инспекция AST", command=self.inspect_ast, accelerator="Ctrl+Shift+A")
-        run_menu.add_command(label="Запустить", command=self.run_source, accelerator="F5")
-        run_menu.add_command(label="Отладка с первого шага", command=self.debug_source)
-        run_menu.add_command(label="Точка останова", command=self.toggle_breakpoint, accelerator="F9")
-        run_menu.add_command(label="Продолжить", command=self.continue_debug)
-        run_menu.add_command(label="Шаг", command=self.step_debug)
-        run_menu.add_command(label="Остановить отладку", command=self.stop_debug)
-        run_menu.add_command(label="Очистить вывод", command=self.clear_output)
-        menu.add_cascade(label="Выполнение", menu=run_menu)
-
-        node_menu = tk.Menu(menu, tearoff=False)
-        node_menu.add_command(label="Run JavaScript (NOO TAH)", command=self.run_node_source)
-        node_menu.add_command(label="Check JavaScript", command=self.check_node_source)
-        node_menu.add_command(label="Debug JavaScript (Node Inspector)", command=lambda: self.run_node_source(inspect=True))
-        node_menu.add_command(label="Run npm command…", command=self.run_noo_tah_npm)
-        node_menu.add_command(label="Node.js Runtime Diagnostics", command=self.noo_tah_doctor)
-        node_menu.add_command(label="Stop Node.js Process", command=self.stop_node_source)
-        menu.add_cascade(label="NOO TAH / Node.js", menu=node_menu)
-
-        product_menu = tk.Menu(menu, tearoff=False)
-        product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
-        menu.add_cascade(label="Внутренние продукты", menu=product_menu)
-
-        research_menu = tk.Menu(menu, tearoff=False)
-        research_menu.add_command(
-            label="Открыть Kaskad Research Workbench…",
-            command=self.open_kaskad_workspace,
+        edit_menu.add_separator()
+        edit_menu.add_command(label="Найти…", command=self.find_text, accelerator="Ctrl+F")
+        edit_menu.add_command(label="Перейти к строке…", command=self.goto_line, accelerator="Ctrl+G")
+        edit_menu.add_command(
+            label="Выделить всё",
+            command=lambda: self.editor.tag_add("sel", "1.0", "end-1c"),
         )
-        menu.add_cascade(label="Математические исследования", menu=research_menu)
+        menu.add_cascade(label="Изменить", menu=edit_menu)
 
         view_menu = tk.Menu(menu, tearoff=False)
         view_menu.add_command(
@@ -209,8 +157,126 @@ class ReaperStudio(tk.Tk):
             command=lambda: self.adjust_editor_font(-1),
             accelerator="Ctrl+-",
         )
-        view_menu.add_command(label="Сбросить размер текста", command=self.reset_editor_font, accelerator="Ctrl+0")
-        menu.add_cascade(label="Вид", menu=view_menu)
+        view_menu.add_command(
+            label="Сбросить размер текста",
+            command=self.reset_editor_font,
+            accelerator="Ctrl+0",
+        )
+        menu.add_cascade(label="Вид и навигация", menu=view_menu)
+
+        profile_menu = tk.Menu(menu, tearoff=False)
+        profile_menu.add_command(label="Профили MCU…", command=self.embedded_show_targets)
+        profile_menu.add_command(
+            label="Проверить профиль текущего проекта…",
+            command=self.embedded_inspect_project,
+        )
+        menu.add_cascade(label="Профиль и окружения", menu=profile_menu)
+
+        object_menu = tk.Menu(menu, tearoff=False)
+        object_menu.add_command(
+            label="Параметры встроенной сборки…",
+            command=self.embedded_inspect_project,
+        )
+        object_menu.add_command(
+            label="План C-сборки для текущего проекта…",
+            command=self.embedded_build,
+        )
+        menu.add_cascade(label="Параметры объекта", menu=object_menu)
+
+        node_menu = tk.Menu(menu, tearoff=False)
+        node_menu.add_command(label="Запустить JavaScript", command=self.run_node_source)
+        node_menu.add_command(label="Проверить JavaScript", command=self.check_node_source)
+        node_menu.add_command(
+            label="Отладка JavaScript (Node Inspector)",
+            command=lambda: self.run_node_source(inspect=True),
+        )
+        node_menu.add_command(label="Запустить npm-команду…", command=self.run_noo_tah_npm)
+        node_menu.add_command(label="Остановить процесс Node.js", command=self.stop_node_source)
+
+        process_menu = tk.Menu(menu, tearoff=False)
+        process_menu.add_command(label="Запустить", command=self.run_source, accelerator="F5")
+        process_menu.add_command(label="Отладка с первого шага", command=self.debug_source)
+        process_menu.add_command(label="Точка останова", command=self.toggle_breakpoint, accelerator="F9")
+        process_menu.add_command(label="Продолжить", command=self.continue_debug)
+        process_menu.add_command(label="Шаг", command=self.step_debug)
+        process_menu.add_command(label="Остановить отладку", command=self.stop_debug)
+        process_menu.add_separator()
+        process_menu.add_command(
+            label="Собрать встроенный проект…",
+            command=self.embedded_build,
+        )
+        process_menu.add_cascade(label="Среда NOO TAH / Node.js", menu=node_menu)
+        menu.add_cascade(label="Процесс и выполнение", menu=process_menu)
+
+        diagnostics_menu = tk.Menu(menu, tearoff=False)
+        diagnostics_menu.add_command(
+            label="Проверить синтаксис и типы",
+            command=self.check_source,
+            accelerator="Shift+F5",
+        )
+        diagnostics_menu.add_command(
+            label="Инспекция AST",
+            command=self.inspect_ast,
+            accelerator="Ctrl+Shift+A",
+        )
+        diagnostics_menu.add_command(
+            label="Диагностика среды Node.js",
+            command=self.noo_tah_doctor,
+        )
+        diagnostics_menu.add_separator()
+        diagnostics_menu.add_command(label="Очистить вывод", command=self.clear_output)
+        menu.add_cascade(label="Диагностика и анализ", menu=diagnostics_menu)
+
+        tools_menu = tk.Menu(menu, tearoff=False)
+        tools_menu.add_command(
+            label="Палитра команд…",
+            command=self.show_command_palette,
+            accelerator="Ctrl+K",
+        )
+        tools_menu.add_command(
+            label="Открыть Kaskad Research Workbench…",
+            command=self.open_kaskad_workspace,
+        )
+        menu.add_cascade(label="Инструменты и автоматизация", menu=tools_menu)
+
+        extensions_menu = tk.Menu(menu, tearoff=False)
+        extensions_menu.add_command(
+            label="Показать зарегистрированные плагины…",
+            command=self.show_plugins,
+        )
+        menu.add_cascade(label="Расширения и ресурсы", menu=extensions_menu)
+
+        settings_menu = tk.Menu(menu, tearoff=False)
+        for mode, label in (
+            ("system", "Системная"),
+            ("light", "Светлая"),
+            ("dark", "Тёмная"),
+            ("dawn", "Рассвет"),
+            ("sunset", "Закат"),
+            ("night", "Ночь"),
+        ):
+            settings_menu.add_radiobutton(
+                label=label,
+                variable=self._theme_mode,
+                value=mode,
+                command=self.apply_visual_theme,
+            )
+        settings_menu.add_separator()
+        settings_menu.add_command(label="Настройки движения…", command=self.show_motion_settings)
+        settings_menu.add_command(label="Переключить тему", command=self.toggle_ui_theme)
+        menu.add_cascade(label="Настройка", menu=settings_menu)
+
+        help_menu = tk.Menu(menu, tearoff=False)
+        help_menu.add_command(
+            label="О Reaper Studio",
+            command=lambda: messagebox.showinfo(
+                "Reaper Studio",
+                "Среда разработки Reaper: редактор, анализ AST, выполнение, отладка и встроенные профили C.",
+                parent=self,
+            ),
+        )
+        menu.add_cascade(label="Справка и система", menu=help_menu)
+
         self.configure(menu=menu)
 
     def _command_palette_shortcut(self, _event: tk.Event | None = None) -> str:
