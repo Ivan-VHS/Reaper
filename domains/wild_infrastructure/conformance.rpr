@@ -1,0 +1,39 @@
+import "contract.rpr" as wild
+
+make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make valid_event := [
+    wild.WILD_EVENT_SCHEMA,
+    "event-0001",
+    "material.observed",
+    1,
+    1796428800000,
+    "oxide-guard",
+    "component-001",
+    "medium",
+    "corr-0001",
+    "idem-0001",
+    4096
+]
+make invalid_event_type := [
+    wild.WILD_EVENT_SCHEMA, "event-0002", "driver.install", 1, 1796428800000,
+    "oxide-guard", "component-001", "high", "corr-0002", "idem-0002", 100
+]
+make oversized_event := [
+    wild.WILD_EVENT_SCHEMA, "event-0003", "material.observed", 1, 1796428800000,
+    "oxide-guard", "component-001", "high", "corr-0003", "idem-0003", 65537
+]
+
+assert(wild["wild_digest_valid"](digest), "valid SHA-256 accepted")
+assert(not wild["wild_digest_valid"]("not-a-digest"), "malformed digest rejected")
+assert(wild["wild_event_valid"](valid_event), "well-formed domain event accepted")
+assert(not wild["wild_event_valid"](invalid_event_type), "unknown event type rejected")
+assert(not wild["wild_event_valid"](oversized_event), "oversized event payload rejected")
+assert(wild["wild_idempotency_decision"]("idem-0001", ["idem-0001"]) == "duplicate", "duplicate operation key detected")
+assert(wild["wild_idempotency_decision"]("idem-0002", ["idem-0001"]) == "accept-once", "new operation key admitted")
+assert(wild["wild_capsule_transition_allowed"]("operational", "degraded"), "operational degradation allowed")
+assert(not wild["wild_capsule_transition_allowed"]("retired", "operational"), "retired capsule cannot be reactivated")
+assert(wild["wild_action_admission"]("inspect", "wild_infrastructure", false) == "admit-read-only", "read-only inspection admitted")
+assert(wild["wild_action_admission"]("schedule_maintenance", "wild_infrastructure", false) == "deny-confirmation", "maintenance requires confirmation")
+assert(wild["wild_action_admission"]("firmware.flash", "wild_infrastructure", true) == "deny-unknown-or-physical-action", "physical action is outside domain workflow")
+
+emit "WILD_INFRASTRUCTURE_REAPER:PASS"

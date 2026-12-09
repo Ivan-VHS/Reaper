@@ -1,0 +1,29 @@
+name: C + GitHub Language Gate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: c-github-language-gate-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  c-language-policy:
+    name: Validate C anchor and selected source languages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out pull request and base history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Enforce C implementation and language selection
+        uses: ./.github/actions/c-github-language-gate
+        env:
+          GH_TOKEN: ${{ github.token }}

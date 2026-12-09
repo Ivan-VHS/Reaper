@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 from datetime import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from . import algebra
@@ -211,14 +211,19 @@ class Interpreter:
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
         maza_poll_interval_ms: int = 1_000,
+        capsule_root: str | None = None,
+        max_capsule_bytes: int = 8 * 1024 * 1024,
+        max_capsule_snapshots: int = 16,
     ) -> None:
         if (
             max_steps < 1
             or max_call_depth < 1
             or max_collection_items < 1
             or max_text_length < 1
+            or max_capsule_bytes < 256
+            or max_capsule_snapshots < 2
         ):
-            raise ValueError("execution limits must be positive")
+            raise ValueError("execution and capsule limits must be positive and within their minimum bounds")
         self.output = output
         self.max_steps = max_steps
         self.max_call_depth = max_call_depth

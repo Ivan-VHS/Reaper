@@ -1,27 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
-<defs><linearGradient id="top" x1="0" x2="1"><stop stop-color="#173a70"/><stop offset="1" stop-color="#285f9d"/></linearGradient><filter id="shadow"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#173252" flood-opacity=".13"/></filter></defs>
-<rect width="1600" height="1000" fill="#f2f6fb"/><rect x="34" y="28" width="1532" height="944" rx="28" fill="#fff" filter="url(#shadow)"/>
-<path d="M62 28h1476a28 28 0 0 1 28 28v120H34V56a28 28 0 0 1 28-28" fill="url(#top)"/>
-<text x="78" y="84" fill="#fff" font-family="Segoe UI,Arial" font-size="28" font-weight="700">REAPER / LANGUAGE TOOLCHAIN</text><text x="80" y="121" fill="#d9e8fb" font-family="Segoe UI,Arial" font-size="16">Interpreter · portable compiler front end · bounded host runtime foundations</text>
-<rect x="34" y="176" width="1532" height="5" fill="#bd3343"/>
-<g font-family="Segoe UI,Arial">
-<rect x="76" y="215" width="1448" height="440" rx="17" fill="#10263f"/>
-<rect x="76" y="215" width="1448" height="56" rx="17" fill="#1a3554"/><circle cx="108" cy="243" r="8" fill="#bd5260"/><circle cx="136" cy="243" r="8" fill="#d8a24a"/><circle cx="164" cy="243" r="8" fill="#56a982"/>
-<text x="204" y="249" font-size="15" fill="#d4e4f6" font-weight="600">DEVELOPER TERMINAL / ILLUSTRATIVE OUTPUT</text>
-<text x="112" y="317" font-size="20" fill="#8fc3ff">$ reaperc examples/flow.rpr --optimize</text>
-<text x="112" y="363" font-size="17" fill="#e6f0fb">{"format": "quarry-ir", "format_version": 1,</text>
-<text x="112" y="398" font-size="17" fill="#e6f0fb"> "source_digest": "sha256:…",</text>
-<text x="112" y="433" font-size="17" fill="#e6f0fb"> "ir_digest": "sha256:…",</text>
-<text x="112" y="468" font-size="17" fill="#e6f0fb"> "diagnostics": [],</text>
-<text x="112" y="503" font-size="17" fill="#e6f0fb"> "optimization": {"folded_expressions": 1}}</text>
-<text x="112" y="564" font-size="17" fill="#a3c4e5">IR is portable, source-mapped and verified — no machine code is emitted.</text>
-<text x="112" y="611" font-size="16" fill="#e6edf7">Reaper 0.1 · Python 3.10+ · no third-party runtime dependencies</text>
-<text x="78" y="715" font-size="20" fill="#1d3a5d" font-weight="700">TOOLCHAIN FLOW</text>
-<g stroke="#7e9cbb" stroke-width="3" fill="none"><path d="M320 792h42m-10-10 10 10-10 10"/><path d="M684 792h42m-10-10 10 10-10 10"/><path d="M1048 792h42m-10-10 10 10-10 10"/></g>
-<g><rect x="78" y="751" width="242" height="83" rx="13" fill="#eff5fc" stroke="#cbdced"/><text x="199" y="785" text-anchor="middle" font-size="19" fill="#1e4778" font-weight="700">.rpr SOURCE</text><text x="199" y="810" text-anchor="middle" font-size="13" fill="#617a95">Lexer + parser</text>
-<rect x="362" y="751" width="322" height="83" rx="13" fill="#eaf2fc" stroke="#c5d8ee"/><text x="523" y="785" text-anchor="middle" font-size="19" fill="#1e4778" font-weight="700">COMPILER FRONT END</text><text x="523" y="810" text-anchor="middle" font-size="13" fill="#617a95">Static checks · safe folding</text>
-<rect x="726" y="751" width="322" height="83" rx="13" fill="#eaf2fc" stroke="#c5d8ee"/><text x="887" y="785" text-anchor="middle" font-size="19" fill="#1e4778" font-weight="700">QUARRY IR</text><text x="887" y="810" text-anchor="middle" font-size="13" fill="#617a95">Deterministic · source-mapped</text>
-<rect x="1090" y="751" width="432" height="83" rx="13" fill="#fff4f4" stroke="#edcfd3"/><text x="1306" y="785" text-anchor="middle" font-size="19" fill="#9f3441" font-weight="700">IR VERIFIER</text><text x="1306" y="810" text-anchor="middle" font-size="13" fill="#8b6870">Native backend: not implemented</text></g>
-<rect x="78" y="866" width="1444" height="62" rx="12" fill="#f2f6fc"/><text x="108" y="904" font-size="15" fill="#526984">Host APIs: resources · channels/actors · capabilities · snapshots · routing · profiling · interop · health policy</text>
-<text x="1515" y="957" text-anchor="end" font-size="12" fill="#7b8da4">ILLUSTRATIVE PREVIEW · NOT A LIVE TERMINAL CAPTURE · OUTPUT VALUES ARE MOCK DATA</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 1440 720" role="img" aria-labelledby="title desc">
+<title id="title">Reaper toolchain and evidence flow</title>
+<desc id="desc">A five-stage process from source input through parsing, typed semantics and bounded execution to reproducible evidence.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0B1015"/><stop offset="1" stop-color="#17222B"/></linearGradient><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#82C9DB" stroke-opacity=".06"/></pattern></defs>
+<rect width="1440" height="720" fill="url(#bg)"/><rect width="1440" height="720" fill="url(#grid)"/>
+<text x="72" y="78" font-family="Segoe UI,Arial" font-size="34" font-weight="750" fill="#F3F5F7">FROM SOURCE TO VERIFIED EXECUTION</text>
+<text x="74" y="116" font-family="ui-monospace,monospace" font-size="14" letter-spacing="2" fill="#B9E46D">REAPER TOOLCHAIN / CONFORMANCE-FIRST</text>
+<g transform="translate(72 218)" font-family="Segoe UI,Arial">
+ <g><rect width="220" height="218" fill="#18232D" stroke="#536575"/><path d="M0 0h220v8H0Z" fill="#B9E46D"/><text x="24" y="54" fill="#B9E46D" font-size="13" font-family="ui-monospace,monospace">01 / INPUT</text><text x="24" y="98" fill="#F3F5F7" font-size="25" font-weight="700">Source</text><text x="24" y="138" fill="#AAB6C2" font-size="16">Keyboard-first</text><text x="24" y="164" fill="#AAB6C2" font-size="16">syntax and files</text></g>
+ <g transform="translate(260 0)"><rect width="220" height="218" fill="#18232D" stroke="#536575"/><path d="M0 0h220v8H0Z" fill="#9290FF"/><text x="24" y="54" fill="#9290FF" font-size="13" font-family="ui-monospace,monospace">02 / PARSE</text><text x="24" y="98" fill="#F3F5F7" font-size="25" font-weight="700">Structure</text><text x="24" y="138" fill="#AAB6C2" font-size="16">Syntax tree and</text><text x="24" y="164" fill="#AAB6C2" font-size="16">diagnostic ranges</text></g>
+ <g transform="translate(520 0)"><rect width="220" height="218" fill="#18232D" stroke="#536575"/><path d="M0 0h220v8H0Z" fill="#B9E46D"/><text x="24" y="54" fill="#B9E46D" font-size="13" font-family="ui-monospace,monospace">03 / VERIFY</text><text x="24" y="98" fill="#F3F5F7" font-size="25" font-weight="700">Semantics</text><text x="24" y="138" fill="#AAB6C2" font-size="16">Types, effects and</text><text x="24" y="164" fill="#AAB6C2" font-size="16">invariant contracts</text></g>
+ <g transform="translate(780 0)"><rect width="220" height="218" fill="#18232D" stroke="#536575"/><path d="M0 0h220v8H0Z" fill="#82C9DB"/><text x="24" y="54" fill="#82C9DB" font-size="13" font-family="ui-monospace,monospace">04 / RUN</text><text x="24" y="98" fill="#F3F5F7" font-size="25" font-weight="700">Execution</text><text x="24" y="138" fill="#AAB6C2" font-size="16">Bounded target and</text><text x="24" y="164" fill="#AAB6C2" font-size="16">capability boundary</text></g>
+ <g transform="translate(1040 0)"><rect width="220" height="218" fill="#18232D" stroke="#536575"/><path d="M0 0h220v8H0Z" fill="#76C79F"/><text x="24" y="54" fill="#76C79F" font-size="13" font-family="ui-monospace,monospace">05 / EVIDENCE</text><text x="24" y="98" fill="#F3F5F7" font-size="25" font-weight="700">Trace</text><text x="24" y="138" fill="#AAB6C2" font-size="16">Fixture, result and</text><text x="24" y="164" fill="#AAB6C2" font-size="16">version provenance</text></g>
+ <g fill="none" stroke="#D1F59B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M228 110h30m-9-9 9 9-9 9M488 110h30m-9-9 9 9-9 9M748 110h30m-9-9 9 9-9 9M1008 110h30m-9-9 9 9-9 9"/></g>
+</g>
+<rect x="72" y="508" width="1296" height="118" fill="#101820" stroke="#344453"/>
+<text x="102" y="552" fill="#AAB6C2" font-family="ui-monospace,monospace" font-size="14">INVARIANT</text>
+<text x="102" y="592" fill="#F3F5F7" font-family="Segoe UI,Arial" font-size="22" font-weight="650">A successful parse is not proof of runtime compatibility; every claim is bounded by evidence.</text>
+<text x="1368" y="680" fill="#7A92A8" font-family="ui-monospace,monospace" font-size="11" text-anchor="end">VISUAL PROFILE 1993—2026</text>
+</svg>

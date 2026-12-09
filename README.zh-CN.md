@@ -1,76 +1,128 @@
-# Reaper — 面向流的系统语言
+# Reaper
 
-**让执行过程显式化。为每种 effect 定义契约。在信任 backend 之前先验证语义。**
+**具有数据流组合、语义核心和多层工具链的编程语言。**
 
-Reaper 是一种面向流的系统语言，拥有自己的源代码语法（`.rpr`）、语言语义、诊断系统和开发工具。它围绕类型化操作、显式 effect、不变量和可检查执行来设计，而不是把宿主语言脚本包装成一门新语言。
+Reaper 用于表达有序数据转换、类型化契约和显式副作用边界。主要源文件扩展名为 .rpr。乌克兰语 KA 源代码配置使用 .ka，并共享相同的规范语义。
 
-语言定义由 Semantic Core 和 conformance 测试语料确定。编译器原型、参考工具和编辑器界面都只是实现路径；任何单一实现都不能独立定义这门语言。
+[![CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
+[![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
 
-[构建与验证](#构建与验证) · [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [语言功能](docs/FEATURES.md) · [Conformance 测试语料](conformance/README.md) · [架构](docs/ARCHITECTURE.md) · [Studio / IDE](docs/REAPER_IDE.md) · [文档索引](docs/README.md)
+## 语言模型
 
-## 语言契约
+- **数据流组合：** :: 运算符明确表达转换顺序。
+- **契约：** 支持的语法可表达前置条件、后置条件和状态不变量。
+- **副作用：** I/O、状态变更和特权操作具有明确边界。
+- **诊断：** 稳定诊断代码与源码位置供 CLI 和编辑器工具使用。
+- **执行：** Python reference runtime 是当前受支持语言子集的行为参考。
+- **KA 配置：** 乌克兰语关键字和 Unicode 标识符映射到规范语义。
 
-Reaper 将程序视为一个类型化流程，其操作、状态转换和 effect 都可以检查和验证。核心设计包括：
+示例：
 
-- **流式组合。** Pipeline 明确表达数据流动与阶段顺序。
-- **类型化语义。** Semantic Core 独立于具体实现定义受支持的源代码形式及其含义。
-- **契约与不变量。** 前置条件、后置条件和不变量检查属于程序行为，而不是非正式注释。
-- **显式 effect 与边界。** 状态、I/O 和特权操作都需要明确的所有权和声明式契约。
-- **源码定位诊断。** 错误保留源码位置和结构化诊断标识。
-- **先做 conformance，再声明 parity。** Backend 只对测试语料实际覆盖的行为具备兼容性。
+~~~rpr
+craft double(value) {
+    yield value * 2
+}
 
-## 工具链与当前成熟度
+make values := [1, 2, 3, 4, 5]
+make doubled := values :: map(double)
+emit doubled
+~~~
 
-| 层面 | 当前状态 | 边界 |
+某项语法能否执行取决于具体 backend。在一个工具中能够解析，并不意味着其他 backend 已实现该功能。
+
+## 实现状态
+
+| 部分 | 当前用途 | 成熟度边界 |
 |---|---|---|
-| 源语言、lexer/parser、语义契约和诊断 | **IMPLEMENTED** | 规范支持范围由 Semantic Core 和 conformance 数据定义 |
-| CLI、REPL、Windows Studio 基础、LSP 和 DAP | **PARTIAL / AVAILABLE** | 开发工具已存在；功能覆盖单独跟踪 |
-| 原生 C17 编译器/runtime 路径 | **PARTIAL** | 有界组件与原型；尚未达到功能等价或完整 parity 验证 |
-| Bytecode VM 与类型化 IR 流程 | **IN PROGRESS** | 只有已文档化且通过验证的阶段才构成可执行保证 |
-| 特权硬件服务和目标平台 backend | **NOT COMPLETE** | 原型、manifest 或策略声明不等于硬件执行证据 |
-| Jora 应用脚手架与产品目录 | **PARTIAL / SPECIFICATION** | 脚手架和目录不意味着编辑器已完整可安装 |
+| Lexer、parser 和语义检查 | 受支持语言子集的 frontend | 以语义测试和 conformance corpus 为准 |
+| Python runtime | 参考执行语义 | 主要行为基准 |
+| CLI 和 REPL | 检查、运行和报告 | Python package entry points |
+| Reaper Studio | 用于 .rpr 和 .ka 的 Tk 桌面 IDE | IDE 可用不代表 backend 功能等价 |
+| LSP 和 DAP | 编辑器协议服务 | 各项能力单独跟踪 |
+| Native C17 compiler | 已检查 IR 和有限 lowering | 部分实现，不代表完整语言、ABI 或 runtime 等价 |
+| VOLT//15 backend | 受 intrinsic 限制的 native 子集 | 不是通用 native backend |
 
-仓库中保留了用于兼容和 bootstrap 的 legacy/reference 执行路径。它不是规范语言定义，也不是生产 runtime 的权威来源。生产语义由 Reaper 自身规范和 conformance 证据决定；原生实现必须通过测试证明 parity。
+Native 构建成功仅证明该次构建和测试覆盖的目标与用例，不代表完整 .rpr 兼容性或与 Python reference runtime 等价。
 
-## 构建与验证
+## 要求与安装
 
-使用仓库提供的统一验证入口：
+- Python 3.10+：包和 reference runtime。
+- CMake 3.16+ 与 C17 编译器：native targets。
+- Git。
 
-```sh
+在仓库根目录安装：
+
+~~~sh
+python -m pip install -e .
+~~~
+
+只检查源码，不执行：
+
+~~~sh
+python -m reaper --check examples/flow.rpr
+~~~
+
+通过 reference runtime 运行：
+
+~~~sh
+python -m reaper examples/flow.rpr
+~~~
+
+启动 Reaper Studio：
+
+~~~sh
+reaper-studio
+~~~
+
+也可以从当前 checkout 启动：
+
+~~~sh
+python reaper_desktop.py
+~~~
+
+## 仓库验证
+
+~~~sh
 make verify-all
-```
+~~~
 
-该命令运行配置的 reference/compatibility 检查和原生 CTest 测试。验证语言契约时，请从 [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) 和相关 [conformance 测试语料](conformance/README.md) 开始。测试通过只证明被测试的行为，不代表未测试的 backend 或特权 effect 已获得认证。
+仓库级验证入口为 [scripts/verify-all.sh](scripts/verify-all.sh)。当前 commit 实际执行的检查以脚本输出和 CI workflow 为准。
 
-## Reaper Studio 与开发者界面
+Makefile 还提供：
 
-仓库包含 Reaper Studio 的实际界面截图。终端与 toolchain 图示仅作为补充预览，并不表示所有编译阶段或 backend 均已完成。
+~~~sh
+make build
+make test
+~~~
 
-![Reaper Studio UI 截图](assets/screenshots/reaper-studio.png)
+## CLI 选项
 
-![Reaper 终端预览](assets/reaper-terminal-preview.svg)
-
-![Reaper toolchain 预览](assets/reaper-toolchain-preview.svg)
-
-## 架构导航
-
-| 主题 | 规范入口 |
+| 命令或选项 | 用途 |
 |---|---|
-| 源语法、类型和语义 | [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) |
-| 支持的功能与限制 | [功能矩阵](docs/FEATURES.md) |
-| 测试用例与预期行为 | [Conformance 测试语料](conformance/README.md) |
-| 编译器/runtime 阶段职责 | [架构](docs/ARCHITECTURE.md) |
-| 执行证据与阶段追踪 | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
-| Windows 开发环境 | [Studio / IDE](docs/REAPER_IDE.md) |
-| 架构决策 | [ADR](docs/adr/README.md) |
+| python -m reaper FILE.rpr | 使用 reference runtime 执行 |
+| --check / --lint | 解析与静态分析，不执行源码 |
+| --syntax-only | 仅 lexer 和 parser 检查 |
+| --engine treewalk / --engine vm | 选择参考执行引擎 |
+| --json | 输出结构化结果和诊断 |
+| --profile | 输出耗时和解释器步骤 |
+| --steps N、--items N、--text-length N | 设置 reference runtime 资源上限 |
+| --emit-c PATH | 输出受支持的 C17 子集 |
+| --native PATH | 编译受支持的 native 子集 |
+| --capsule-root PATH | 启用本地 Capsule 快照 |
 
-## 工程边界
+完整选项请运行 python -m reaper --help。Native FFI 必须通过 --allow-native-ffi 显式启用，并且只应加载可信库。
 
-- Reaper 语义不由 Python、C17 或 JavaScript 参考实现定义。
-- 原生 backend 仅支持经过验证的子集；没有 conformance 证据时不得宣称完整语言 parity。
-- DABI64、处理器服务和硬件操作需要独立的版本化契约、实现及目标平台验证。
-- 提案、manifest、目录和路线图描述预期结构，不构成功能已交付的证明。
+## 架构与文档
 
-修改语法、语义、IR、runtime 或 backend 前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全漏洞请通过 [SECURITY.md](SECURITY.md) 报告。Reaper 采用 [Apache-2.0 License](LICENSE)。
+- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [功能矩阵](docs/FEATURES.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [架构](docs/ARCHITECTURE.md)
+- [Conformance corpus](conformance/README.md)
+- [KA 源代码配置](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
+- [Reaper Studio 指南](docs/REAPER_IDE.md)
+- [文档索引](docs/README.md)
+- [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md)
 
-**显式语义。可检查执行。版本化契约。没有证据，不作声明。**
+修改语言时请维护语法、语义、IR、runtime 和 backend 契约。许可证：[Apache-2.0](LICENSE)。

@@ -11,7 +11,7 @@ This standard turns recurring engineering preferences into rules that can be rev
 
 The working character is **собранная ясность**: independent thinking, deliberate architecture, natural code, exact boundaries and evidence of working behavior.
 
-The [Reaper Psychoporter 666 Code](PSYCHOPORTER_666.md) is the language-specific constitution. The shared [Psychoporter Code Style](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md) adds reader-centred cognitive ergonomics across the ecosystem. The Constitution distinguishes current syntax, target capabilities and host/platform responsibilities; it does not promote unimplemented features.
+The [Reaper Psychoporter 666 Code](PSYCHOPORTER_666.md) is the language-specific constitution. The shared [Psychoporter Code Style](https://github.com/Ivan-VHS/DAK/blob/main/docs/PSYCHOPORTER_CODE_STYLE.md) adds reader-centred cognitive ergonomics across the ecosystem. The Constitution distinguishes current syntax, target capabilities and host/platform responsibilities; it does not promote unimplemented features.
 
 The short rule is:
 
@@ -132,7 +132,7 @@ Do not perform a repository-wide formatting sweep as a side effect of a targeted
 - A language feature is not native merely because it works in the reference runtime.
 - Keep source spans, diagnostic identity, IR invariants and ABI assumptions explicit.
 - Do not invent or demonstrate unsupported syntax as if it compiles. Proposed syntax must be labelled as proposed.
-- For DuckOS-targeted code, prefer Reaper as the implementation language when the required compiler/backend capability exists. Until then, use only the narrow, documented platform bridge and do not claim the Reaper-native part is delivered.
+- For DAK-targeted code, prefer Reaper as the implementation language when the required compiler/backend capability exists. Until then, use only the narrow, documented platform bridge and do not claim the Reaper-native part is delivered.
 
 ## 10. Review and delivery
 

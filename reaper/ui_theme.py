@@ -14,28 +14,31 @@ from typing import Iterator
 THEME_ENV = "REAPER_UI_THEME"
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
-        "bg": "#F5F3FA", "surface": "#FFFFFF", "elevated": "#ECE9F5",
-        "fg": "#211F31", "secondary": "#4E4B63", "muted": "#66627A",
-        "heading": "#5B43B5", "blue": "#5B43B5", "blue_hover": "#49359D", "on_blue": "#FFFFFF",
-        "red": "#A91F49", "red_hover": "#84193A", "on_red": "#FFFFFF",
-        "border": "#D6D0E7", "focus": "#006F68",
-        "selection": "#E6E0F7", "selection_fg": "#211F31", "disabled": "#77738B",
+        "bg": "#F1F5F7", "surface": "#EDF4F7", "elevated": "#E4EDF1",
+        "fg": "#122D3C", "secondary": "#365666", "muted": "#526F7D",
+        "heading": "#286783", "blue": "#5B43B5", "blue_hover": "#1F536A", "on_blue": "#FFFFFF",
+        "red": "#A44847", "red_hover": "#8F3A3A", "on_red": "#FFFFFF",
+        "border": "#BFCDD3", "focus": "#875B24",
+        "selection": "#D8E7ED", "selection_fg": "#122D3C", "disabled": "#6A7B83",
     },
     "dark": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6",
-        "heading": "#FFFFFF", "blue": "#70A5FF", "blue_hover": "#8AB6FF", "on_blue": "#071A2D",
-        "red": "#FF7B86", "red_hover": "#FF9AA2", "on_red": "#071A2D",
-        "border": "#3A3A3A", "focus": "#8AB6FF",
-        "selection": "#244F82", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
+        "bg": "#081B29", "surface": "#102B3D", "elevated": "#17384B",
+        "fg": "#FFFFFF", "secondary": "#C6D5DE", "muted": "#A1B6C1",
+        "heading": "#FFFFFF", "blue": "#7EB9D1", "blue_hover": "#9ACBE0", "on_blue": "#08202C",
+        "red": "#FF9A90", "red_hover": "#FFC0B6", "on_red": "#071A2D",
+        "border": "#3F6172", "focus": "#8AB6FF",
+        "selection": "#254A5E", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6",
     },
     "mora": {
-        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
-        "fg": "#FFFFFF", "secondary": "#D8D8D8", "muted": "#A3A3A3",
-        "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE36E", "on_blue": "#070707",
-        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#070707",
-        "border": "#343434", "focus": "#FFD700",
-        "selection": "#3B3000", "selection_fg": "#FFFFFF", "disabled": "#858585",
+        "bg": "#050505", "surface": "#141414", "elevated": "#1F1F1F",
+        "fg": "#FFFFFF", "secondary": "#F5EED6", "muted": "#D4D4D4",
+        "heading": "#FFFFFF", "blue": "#FFE600", "blue_hover": "#E09F00", "on_blue": "#0A0A0A",
+        "red": "#FFC400", "red_hover": "#E09F00", "on_red": "#0A0A0A",
+        "border": "#4A4A4A", "focus": "#F7FF00",
+        "selection": "#2E2E2E", "selection_fg": "#FFFFFF", "disabled": "#737373",
+        "glass": "#141414", "glass_elevated": "#1F1F1F",
+        "glass_border": "#4A4A4A", "gold_glint": "#FFE600",
+        "progress_track": "#2E2E2E", "progress_fill": "#FFE600",
     },
 }
 
@@ -89,32 +92,37 @@ def contrast_ratio(foreground: str, background: str) -> float:
 
 
 def _install_semantic_status_tokens() -> None:
-    """Add distinct status roles while preserving Reaper's blue/red interaction identity."""
+    """Apply the canonical 22-color system to every persisted theme name."""
     for theme_name, palette in PALETTES.items():
-        dark = theme_name in {"dark", "night", "mora"}
-        palette.update({
-            "success": "#2EAD68" if dark else "#187A45",
-            "warning": "#FFD700" if dark else "#8A5A00",
-            "error": "#FF6B72" if dark else "#B5122D",
-            "info": "#6CA8FF" if dark else "#0039A6",
-        })
-        if theme_name == "mora":
+        light = theme_name in {"light", "dawn", "sunset"}
+        if light:
             palette.update({
-                "success": "#6EDAA3", "warning": "#FFD700",
-                "error": "#FF7777", "info": "#79B8FF",
-                "brand": "#FFD700", "brand_hover": "#FFE36E",
-                "on_brand": "#070707", "brand_secondary": "#79B8FF",
-                "on_brand_secondary": "#070707",
+                "bg": "#FCFBF7", "surface": "#FFFFFF", "elevated": "#F2F2F0",
+                "fg": "#0A0A0A", "secondary": "#2E2E2E", "muted": "#4A4A4A",
+                "heading": "#0A0A0A", "blue": "#FFE600", "blue_hover": "#E09F00", "on_blue": "#0A0A0A",
+                "red": "#FFC400", "red_hover": "#E09F00", "on_red": "#0A0A0A",
+                "border": "#D4D4D4", "focus": "#0A0A0A",
+                "selection": "#FFF9B0", "selection_fg": "#0A0A0A", "disabled": "#4A4A4A",
+                "glass": "#FFFFFF", "glass_elevated": "#F2F2F0", "glass_border": "#D4D4D4",
+                "gold_glint": "#A66A00", "progress_track": "#E5E3DC", "progress_fill": "#FFE600",
+                "success": "#4A4A4A", "warning": "#0A0A0A", "error": "#0A0A0A", "info": "#2E2E2E",
+                "brand": "#FFE600", "brand_hover": "#E09F00", "on_brand": "#0A0A0A",
+                "brand_secondary": "#CCA000", "on_brand_secondary": "#0A0A0A",
             })
-            continue
-
-        palette.update({
-            "brand": "#A78BFA" if dark else "#5B43B5",
-            "brand_hover": "#C1AEFF" if dark else "#49359D",
-            "on_brand": "#1D1730" if dark else "#FFFFFF",
-            "brand_secondary": "#38D4B7" if dark else "#006F68",
-            "on_brand_secondary": "#09231F" if dark else "#FFFFFF",
-        })
+        else:
+            palette.update({
+                "bg": "#050505", "surface": "#141414", "elevated": "#1F1F1F",
+                "fg": "#FFFFFF", "secondary": "#F5EED6", "muted": "#D4D4D4",
+                "heading": "#FFFFFF", "blue": "#FFE600", "blue_hover": "#E09F00", "on_blue": "#0A0A0A",
+                "red": "#FFC400", "red_hover": "#E09F00", "on_red": "#0A0A0A",
+                "border": "#4A4A4A", "focus": "#F7FF00",
+                "selection": "#2E2E2E", "selection_fg": "#FFFFFF", "disabled": "#737373",
+                "glass": "#141414", "glass_elevated": "#1F1F1F", "glass_border": "#4A4A4A",
+                "gold_glint": "#FFE600", "progress_track": "#2E2E2E", "progress_fill": "#FFE600",
+                "success": "#CCA000", "warning": "#FFC400", "error": "#A66A00", "info": "#F5EED6",
+                "brand": "#FFE600", "brand_hover": "#E09F00", "on_brand": "#0A0A0A",
+                "brand_secondary": "#CCA000", "on_brand_secondary": "#0A0A0A",
+            })
 
 
 def palette_contrast_issues(palette: dict[str, str]) -> list[str]:
@@ -273,7 +281,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     root._dak_palette = dict(palette)  # type: ignore[attr-defined]
     try:
         root.configure(background=palette["bg"])
-        root.option_add("*Font", ("Segoe UI", 10))
+        root.option_add("*Font", ("Segoe UI", 50))
         for key, value in {
             "*Text.background": palette["surface"], "*Text.foreground": palette["fg"],
             "*Text.insertBackground": palette["fg"], "*Text.selectBackground": palette["selection"],
@@ -292,12 +300,12 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
             style.theme_use("clam")
     except tk.TclError:
         pass
-    style.configure(".", font=("Segoe UI", 10), background=palette["bg"], foreground=palette["fg"])
+    style.configure(".", font=("Segoe UI", 50), background=palette["bg"], foreground=palette["fg"])
     style.configure("TFrame", background=palette["bg"])
     style.configure("Pane.TFrame", background=palette["surface"])
     style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
-    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 18, "bold"))
-    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 11, "bold"), padding=(4, 5))
+    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 90, "bold"))
+    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 55, "bold"), padding=(4, 5))
     style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"])
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
@@ -343,10 +351,10 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
         foreground=palette["fg"], rowheight=42, bordercolor=palette["border"], relief="flat",
     )
-    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 10, "bold"), padding=(9, 9))
+    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 50, "bold"), padding=(9, 9))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
     style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
-    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 10, "bold"))
+    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 25, "bold"))
     style.configure("TSeparator", background=palette["border"])
     style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["elevated"])
     _paint_native_widgets(root, palette)

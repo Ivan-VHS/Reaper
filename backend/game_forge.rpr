@@ -1,0 +1,269 @@
+# Reaper Game Forge v1.
+# Reaper owns game-domain contracts and deterministic policy validation.
+# Native execution, graphics/audio devices, durable storage, networking and process
+# creation remain explicit Pytyliki or trusted platform-host responsibilities.
+
+export make GAME_FORGE_SCHEMA := "reaper.game-forge/v1"
+export make GAME_FORGE_VERSION := 1
+export make GAME_FORGE_COUNT := 24
+export make GAME_FORGE_STATES := [
+    "reference_policy",
+    "partial",
+    "specified",
+    "delegated"
+]
+
+export craft game_forge_catalog() {
+    yield [
+        ["RPR-GF-001", "game.world.identity", "Seeded world identity", "world", "reaper", "reaper", "specified",
+         "Stable world/session identity and independently derived deterministic random streams; no ambient entropy.",
+         [], ["game.seed.read", "game.random.derive"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-002", "game.entity.lifecycle", "Bounded entity lifecycle", "entity", "reaper", "reaper", "specified",
+         "Bounded entity creation and destruction with generation-qualified handles; stale handles must fail closed.",
+         ["game.world.identity"], ["game.entity.allocate", "game.entity.release"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-003", "game.component.storage", "Typed component storage", "storage", "reaper", "pytyliki", "specified",
+         "Stable component IDs, validated layouts, explicit alignment and bounded storage; layout is not inferred from an unchecked mask.",
+         ["game.entity.lifecycle"], ["memory.arena", "memory.lifetime"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-004", "game.simulation.fixed_tick", "Fixed-step simulation clock", "simulation", "reaper", "reaper", "specified",
+         "Integer tick identity and bounded simulation budget; presentation cadence is independent from authoritative simulation time.",
+         ["game.world.identity"], ["time.monotonic.read"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-005", "game.input.timeline", "Ordered input timeline", "input", "reaper", "platform-host", "specified",
+         "Timestamped input is normalized, bounded and deterministically ordered before it is admitted to a simulation tick.",
+         ["game.simulation.fixed_tick"], ["input.read"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-006", "game.physics.world", "Physics world contract", "physics", "reaper", "pytyliki", "delegated",
+         "Physics stepping, collision bounds and numeric determinism are versioned; target kernels must pass the same fixtures.",
+         ["game.simulation.fixed_tick", "game.entity.lifecycle", "game.component.storage"], ["physics.step"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-007", "game.ai.scheduler", "Budgeted AI scheduler", "ai", "reaper", "pytyliki", "specified",
+         "Agent work is bounded by deterministic instruction/work quotas, not wall-clock timing alone.",
+         ["game.simulation.fixed_tick", "game.entity.lifecycle"], ["ai.schedule"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-008", "game.render.commands", "Render command stream", "render", "reaper", "pytyliki", "delegated",
+         "Reaper describes validated render intent; resource resolution, GPU submission and presentation belong to a qualified host/backend.",
+         ["game.entity.lifecycle", "game.component.storage", "game.resource.lifecycle"], ["render.submit"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-009", "game.audio.graph", "Audio graph and mixer", "audio", "reaper", "pytyliki", "delegated",
+         "Audio graph descriptions are bounded and deterministic; device callbacks and real-time scheduling remain native mechanisms.",
+         ["game.world.identity", "game.resource.lifecycle"], ["audio.submit"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-010", "game.resource.lifecycle", "Game resource lifecycle", "resource", "reaper", "platform-host", "specified",
+         "Assets use generation-qualified handles, explicit ownership, bounded caches and host-authorized file access.",
+         ["game.world.identity"], ["resource.read"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-011", "game.persistence.snapshot", "Transactional save snapshots", "persistence", "reaper", "platform-host", "delegated",
+         "Versioned snapshots require schema migration, integrity checks and durable commit ordering before state publication.",
+         ["game.world.identity", "game.entity.lifecycle", "game.component.storage", "game.resource.lifecycle"], ["storage.read", "storage.write", "storage.sync"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-012", "game.replay.journal", "Deterministic replay journal", "replay", "reaper", "reaper", "specified",
+         "Replay records declared nondeterministic inputs, stable tick order and versioned state identity within explicit size limits.",
+         ["game.simulation.fixed_tick", "game.input.timeline"], ["trace.record", "trace.replay"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-013", "game.network.session", "Authenticated network session", "network", "reaper", "platform-host", "delegated",
+         "Peer identity, authenticated payloads, session binding, sequence windows and quotas are required; non-cryptographic hashes are not signatures.",
+         ["game.simulation.fixed_tick", "game.input.timeline"], ["network.read", "network.write"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-014", "game.script.sandbox", "Capability-scoped game scripting", "scripting", "reaper", "reaper", "specified",
+         "Scripts execute only in a bounded VM with explicit fuel, memory ceilings and host-issued capabilities.",
+         ["game.entity.lifecycle", "game.resource.lifecycle"], ["script.execute"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-015", "game.procgen.rules", "Seeded procedural generation", "generation", "reaper", "reaper", "specified",
+         "Generation rules use explicit seeds, stable rule order, bounded expansion and reproducible outputs.",
+         ["game.world.identity"], ["game.random.derive"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-016", "game.navigation.mesh", "Navigation mesh queries", "navigation", "reaper", "pytyliki", "delegated",
+         "Navigation data is validated and bounded; path queries declare cost ceilings and deterministic tie-breaking.",
+         ["game.entity.lifecycle", "game.component.storage"], ["navigation.query"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-017", "game.animation.graph", "Animation graph evaluation", "animation", "reaper", "pytyliki", "specified",
+         "Animation transitions are evaluated against simulation ticks with explicit graph and clip limits.",
+         ["game.simulation.fixed_tick", "game.entity.lifecycle"], ["animation.evaluate"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-018", "game.ui.presentation", "Game UI presentation", "presentation", "reaper", "platform-host", "delegated",
+         "Reaper validates UI state and intent; rendering, input devices, accessibility services and presentation are host-owned.",
+         ["game.resource.lifecycle"], ["ui.present"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-019", "game.mod.package", "Mod package admission", "modding", "reaper", "platform-host", "specified",
+         "Mod manifests declare provenance, version, resource limits and requested capabilities; signature checks precede admission.",
+         ["game.script.sandbox", "game.resource.lifecycle"], ["mod.verify", "mod.load"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-020", "game.telemetry.metrics", "Bounded game telemetry", "telemetry", "reaper", "reaper", "specified",
+         "Metrics are bounded, timestamped and privacy-scoped; telemetry cannot change authoritative simulation state.",
+         ["game.simulation.fixed_tick"], ["telemetry.emit"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-021", "game.progression.achievements", "Progression and achievements", "progression", "reaper", "reaper", "specified",
+         "Achievement rules are versioned, idempotent and derived from verified game events and durable progression state.",
+         ["game.replay.journal", "game.persistence.snapshot"], ["progression.write"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-022", "game.leaderboard.client", "Leaderboard client contract", "network", "reaper", "platform-host", "delegated",
+         "Submission is authenticated, replay-resistant and server-authoritative; local scores are untrusted input.",
+         ["game.network.session", "game.persistence.snapshot"], ["network.write"], ["docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-GF-023", "game.performance.policy", "Read-only performance tuning", "performance", "reaper", "reaper", "reference_policy",
+         "Recommendations may classify validated telemetry but never apply clocks, power, process priority or device settings.",
+         ["game.simulation.fixed_tick", "game.telemetry.metrics"], ["telemetry.read"], ["reaper/apps/game_tuner.py", "examples/applications/game_tuner.rpr", "tests/test_application_examples.py"]],
+        ["RPR-GF-024", "game.launch.task", "External game launch descriptor", "launch", "reaper", "platform-host", "partial",
+         "Reaper validates argv, working directory and an allowlisted environment; only a trusted host may create the process.",
+         ["game.resource.lifecycle"], ["process.describe"], ["reaper/game_launch_contract.py", "tests/test_game_launch_contract.py", "docs/GAME_LAUNCH_TASK_CONTRACT.md"]]
+    ]
+}
+
+export craft game_forge_find_in(rows, key) {
+    when kind(rows) != "list" { yield nothing }
+    each row in rows {
+        when kind(row) == "list" and size(row) == 11 {
+            when row[0] == key or row[1] == key {
+                yield row
+            }
+        }
+    }
+    yield nothing
+}
+
+export craft game_forge_dependency_order(rows) {
+    when kind(rows) != "list" { yield [] }
+
+    vary pending := []
+    each row in rows {
+        when kind(row) == "list" and size(row) == 11 {
+            change pending := push(pending, row[1])
+        }
+    }
+
+    vary ordered := []
+    loop while size(pending) > 0 {
+        vary remaining := []
+        vary progressed := false
+
+        each module_name in pending {
+            make row := game_forge_find_in(rows, module_name)
+            vary ready := row != nothing
+
+            when row != nothing {
+                when kind(row[8]) == "list" {
+                    each dependency in row[8] {
+                        when not contains(ordered, dependency) {
+                            change ready := false
+                        }
+                    }
+                } otherwise {
+                    change ready := false
+                }
+            }
+
+            when ready {
+                when not contains(ordered, module_name) {
+                    change ordered := push(ordered, module_name)
+                    change progressed := true
+                }
+            } otherwise {
+                change remaining := push(remaining, module_name)
+            }
+        }
+
+        when not progressed { yield [] }
+        change pending := remaining
+    }
+
+    yield ordered
+}
+
+export craft game_forge_validate_catalog(rows) {
+    when kind(rows) != "list" or size(rows) == 0 {
+        yield false
+    }
+
+    vary ids := []
+    vary modules := []
+    vary valid := true
+
+    each row in rows {
+        when kind(row) != "list" {
+            change valid := false
+        } otherwise {
+            when size(row) != 11 {
+                change valid := false
+            } otherwise {
+                when kind(row[0]) != "text" or size(row[0]) == 0 { change valid := false }
+                when kind(row[1]) != "text" or size(row[1]) == 0 { change valid := false }
+                when kind(row[2]) != "text" or size(row[2]) == 0 { change valid := false }
+                when not contains(["world", "entity", "storage", "simulation", "input", "physics", "ai", "render", "audio", "resource", "persistence", "replay", "network", "scripting", "generation", "navigation", "animation", "presentation", "modding", "telemetry", "progression", "performance", "launch"], row[3]) { change valid := false }
+                when row[4] != "reaper" { change valid := false }
+                when not contains(["reaper", "pytyliki", "platform-host"], row[5]) { change valid := false }
+                when not contains(GAME_FORGE_STATES, row[6]) { change valid := false }
+                when kind(row[7]) != "text" or size(row[7]) == 0 { change valid := false }
+                when kind(row[8]) != "list" or kind(row[9]) != "list" or kind(row[10]) != "list" { change valid := false }
+
+                change ids := push(ids, row[0])
+                change modules := push(modules, row[1])
+
+                when kind(row[8]) == "list" {
+                    when size(unique(row[8])) != size(row[8]) { change valid := false }
+                    each dependency in row[8] {
+                        when kind(dependency) != "text" or size(dependency) == 0 or dependency == row[1] {
+                            change valid := false
+                        }
+                    }
+                }
+
+                when kind(row[9]) == "list" {
+                    when size(row[9]) == 0 or size(unique(row[9])) != size(row[9]) { change valid := false }
+                    each effect in row[9] {
+                        when kind(effect) != "text" or size(effect) == 0 { change valid := false }
+                    }
+                }
+
+                when kind(row[10]) == "list" {
+                    when size(row[10]) == 0 or size(unique(row[10])) != size(row[10]) { change valid := false }
+                    each evidence in row[10] {
+                        when kind(evidence) != "text" or size(evidence) == 0 { change valid := false }
+                    }
+                }
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) or size(unique(modules)) != size(modules) {
+        change valid := false
+    }
+
+    each row in rows {
+        when kind(row) == "list" and size(row) == 11 and kind(row[8]) == "list" {
+            each dependency in row[8] {
+                when game_forge_find_in(rows, dependency) == nothing {
+                    change valid := false
+                }
+            }
+        }
+    }
+
+    when valid {
+        when size(game_forge_dependency_order(rows)) != size(rows) {
+            change valid := false
+        }
+    }
+
+    yield valid
+}
+
+export craft game_forge_validate() {
+    yield size(game_forge_catalog()) == GAME_FORGE_COUNT and
+        game_forge_validate_catalog(game_forge_catalog())
+}
+
+export craft game_forge_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft game_forge_profile_valid(tick_rate_hz, entity_capacity, component_capacity, input_event_capacity, packet_capacity_bytes) {
+    yield game_forge_integer_between(tick_rate_hz, 1, 1000) and
+        game_forge_integer_between(entity_capacity, 1, 1048576) and
+        game_forge_integer_between(component_capacity, 1, 65536) and
+        game_forge_integer_between(input_event_capacity, 1, 65536) and
+        game_forge_integer_between(packet_capacity_bytes, 1, 1048576)
+}
+
+export craft game_forge_tick_budget_valid(tick_rate_hz, simulation_budget_us) {
+    when not game_forge_integer_between(tick_rate_hz, 1, 1000) {
+        yield false
+    }
+    when not game_forge_integer_between(simulation_budget_us, 1, 1000000) {
+        yield false
+    }
+    yield simulation_budget_us <= (1000000 // tick_rate_hz)
+}
+
+export craft game_forge_sequence_accept(previous_sequence, next_sequence) {
+    when not game_forge_integer_between(previous_sequence, 0, 9007199254740991) {
+        yield false
+    }
+    when not game_forge_integer_between(next_sequence, 0, 9007199254740991) {
+        yield false
+    }
+    yield next_sequence > previous_sequence
+}

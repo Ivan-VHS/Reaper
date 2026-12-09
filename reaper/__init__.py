@@ -47,12 +47,28 @@ from .result import (
 )
 from .evolution import EvolutionEngine, EvolutionReport
 from .clife import (
-    CLifeError, CheckpointReport, CheckpointVerification, ReflashPlan, ReflashResult,
-    RepositoryNetwork, apply_reflash_plan, create_checkpoint, plan_reflash,
-    restore_checkpoint, verify_checkpoint,
+    AwakeningBranch,
+    CLifeError,
+    FaultEvent,
+    FaultType,
+    RuntimeState,
+    Snapshot as CLifeSnapshot,
+    branch_awakening,
+    handle_fault,
+    load_snapshot,
+    restore_snapshot,
+    save_snapshot,
+    transition_steps,
+)
+from .transactions import (
+    RuntimeTransaction,
+    Snapshot,
+    TransactionConflict,
+    TransactionError,
+    TransactionLimitError,
 )
 from .runtime import Interpreter, run
-from .ir import CanonicalIR, IRVerificationError, lower as lower_to_ir
+from .ir import CanonicalIR, IRVerificationError, SourceMapEntry, lower as lower_to_ir
 from .source import LineIndex, SourceSpan, Span, format_source_diagnostic
 from .semantic_ir import (
     FunctionSignature, IRCall, IRDiagnostic, IRIndex, IRIntrinsic, IRList,
@@ -74,7 +90,14 @@ from .token_catalog import (
     token_is_reserved,
 )
 from .thesis import ThesisLedger, ThesisLedgerError
-from .embedded import EmbeddedError, McuProfile, RegisterBank, build_project as build_embedded_project, init_project as init_embedded_project
+from .embedded import (
+    EmbeddedTarget,
+    embedded_build_plan,
+    embedded_inspect,
+    embedded_profile,
+    embedded_targets,
+    embedded_toolchain,
+)
 from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
@@ -100,7 +123,7 @@ __all__ = [
     "decompose_sequence", "distribute_weighted", "divide_fraction",
     "euclidean_divmod", "factor_pairs", "recombine", "run", "split_evenly",
     "TOKEN_CATALOG_SIZE", "token_catalog", "token_info", "token_is_reserved",
-    "CanonicalIR", "IRVerificationError", "lower_to_ir", "BytecodeProgram",
+    "CanonicalIR", "IRVerificationError", "SourceMapEntry", "lower_to_ir", "BytecodeProgram",
     "SourceSpan", "Span", "LineIndex", "format_source_diagnostic",
     "SemanticIR", "SemanticIRVerificationError", "IRNode", "IRVar", "IRLiteral",
     "IRIntrinsic", "IRList", "IRIndex", "IRCall", "NodeOrigin", "FunctionSignature",
@@ -111,10 +134,14 @@ __all__ = [
     "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
     "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
     "PytylikiBridge", "FfiError", "RuntimeDebugger", "DebugSnapshot",
-    "DebuggerStopped", "EmbeddedError", "McuProfile", "RegisterBank",
-    "build_embedded_project", "init_embedded_project", "SyntaxProfile",
+    "DebuggerStopped", "EmbeddedTarget", "embedded_targets", "embedded_profile",
+    "embedded_toolchain", "embedded_inspect", "embedded_build_plan", "SyntaxProfile",
     "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
-    "register_syntax_profile", "resolve_syntax_profile", "__version__",
+    "register_syntax_profile", "resolve_syntax_profile",
+    "CLifeError", "CLifeSnapshot", "FaultType", "AwakeningBranch",
+    "FaultEvent", "RuntimeState", "save_snapshot", "load_snapshot",
+    "restore_snapshot", "branch_awakening", "handle_fault", "transition_steps",
+    "__version__",
 ]
 
 

@@ -38,6 +38,10 @@ A repository cannot silently select a third language for new general product log
 | VentuSample | Project, preset, genre and offline-render orchestration | Native DSP and bounded numerical kernels | Existing C++20 DSP remains an explicit domain-owned surface until parity-gated migration |
 | Kaskad | Mathematical and symbolic semantics, research workflow and record contracts | Exact bounded computation and independent verification substrate | Mathematical notation, proofs and research claims remain authoritative source material |
 
+The four-language compiler federation remains independent: Reaper, VENTU, Pytyliki and OPLAG keep their own grammars and maturity gates. **Ynifed is a supporting decision-context repository, not a fifth executable language**; Reaper owns its source-level workflow contracts while Ynifed owns durable snapshots and the documented host-I/O adapter.
+
+Cross-repository task selection is governed by the [VHS Language Work Router v1](LANGUAGE_WORK_ROUTER_V1.md) and its machine-readable registry (`.vhs/language-work-router.v1.json`). It divides work into Language Engineering, Hardware & Native Engineering, and Domain & Integration Engineering without relocating or merging language implementations. A broad request to “улучшить железо” defaults to Pytyliki for native implementation; DAK remains the OS target where kernel/boot/device integration is required, and OPlague remains an inspection-only evidence workbench.
+
 Kaskad's notation is not rewritten as code. VentuSample's current C++20 DSP is not deleted or disguised as Pytyliki. DAK hardware operations remain behind Pytyliki and OS capability boundaries. OPlague stays read-only by default.
 
 ## 4. What VHS Foundry does

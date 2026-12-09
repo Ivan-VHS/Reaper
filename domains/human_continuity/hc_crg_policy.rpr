@@ -1,0 +1,114 @@
+# HC-CRG policy core v1.
+# Governance validation only. It does not control biological hardware,
+# prescribe preservation media, initiate cooling/rewarming, or authorize care.
+
+export make HC_CRG_POLICY_SCHEMA := "ivan-vhs.hc-crg.participation.v1"
+export make HC_CRG_METHODS := [
+    "cellular_biobank",
+    "gamete_embryo_biobank",
+    "tissue_research",
+    "organ_preservation_research",
+    "whole_body_cryonics_speculative",
+    "other_research"
+]
+export make HC_CRG_MATURITY := [
+    "established_for_specific_material",
+    "experimental",
+    "speculative",
+    "not_assessed"
+]
+export make HC_CRG_STATES := [
+    "proposed",
+    "consent_pending",
+    "consented",
+    "research_review",
+    "stored",
+    "monitoring",
+    "incident_hold",
+    "withdrawal_review",
+    "recovery_feasibility_review",
+    "recovery_research_approved",
+    "recovery_study_recorded",
+    "follow_up_documented",
+    "closed"
+]
+
+craft _hc_text(value) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= 128
+}
+
+craft _hc_method_maturity_valid(method, maturity) {
+    when not contains(HC_CRG_METHODS, method) { yield false }
+    when not contains(HC_CRG_MATURITY, maturity) { yield false }
+    when method == "whole_body_cryonics_speculative" {
+        yield maturity == "speculative"
+    }
+    when method == "organ_preservation_research" {
+        yield maturity == "experimental" or maturity == "not_assessed"
+    }
+    yield true
+}
+
+# Canonical positional record:
+# [pseudonymous participant ref, consent, method, evidence maturity,
+#  lifecycle state, independent review passed, recovery scope, evidence ref]
+export craft hc_record_valid(record) {
+    when kind(record) != "list" or size(record) != 8 { yield false }
+    when not _hc_text(record[0]) or not _hc_text(record[7]) { yield false }
+    when not contains(["pending", "granted", "withdrawn"], record[1]) { yield false }
+    when not _hc_method_maturity_valid(record[2], record[3]) { yield false }
+    when not contains(HC_CRG_STATES, record[4]) { yield false }
+    when kind(record[5]) != "boolean" { yield false }
+    when not contains(["none", "feasibility_research_only"], record[6]) { yield false }
+    when record[6] == "feasibility_research_only" and record[1] != "granted" {
+        yield false
+    }
+    when record[4] == "recovery_research_approved" {
+        when record[1] != "granted" or not record[5] or record[7] == "" {
+            yield false
+        }
+        when record[6] != "feasibility_research_only" { yield false }
+    }
+    yield true
+}
+
+# This state machine is a governance ledger, not a biological procedure.
+# Unsupported transitions (including thaw/rewarm/revive commands) fail closed.
+export craft hc_transition_valid(current, next, consent, independent_review, evidence_verified) {
+    when not contains(HC_CRG_STATES, current) or not contains(HC_CRG_STATES, next) {
+        yield false
+    }
+    when current == "proposed" and next == "consent_pending" { yield true }
+    when current == "consent_pending" and (next == "consented" or next == "closed") {
+        yield consent == "granted" or next == "closed"
+    }
+    when current == "consented" and (next == "research_review" or next == "withdrawal_review" or next == "closed") {
+        yield true
+    }
+    when current == "research_review" and (next == "stored" or next == "incident_hold" or next == "withdrawal_review" or next == "closed") {
+        yield true
+    }
+    when (current == "stored" or current == "monitoring") and
+         (next == "monitoring" or next == "stored" or next == "incident_hold" or next == "withdrawal_review") {
+        yield true
+    }
+    when (current == "stored" or current == "monitoring") and next == "recovery_feasibility_review" {
+        yield consent == "granted"
+    }
+    when current == "incident_hold" and (next == "monitoring" or next == "withdrawal_review" or next == "closed") {
+        yield true
+    }
+    when current == "withdrawal_review" and next == "closed" { yield true }
+    when current == "recovery_feasibility_review" and next == "stored" { yield true }
+    when current == "recovery_feasibility_review" and next == "recovery_research_approved" {
+        yield consent == "granted" and independent_review and evidence_verified
+    }
+    when current == "recovery_research_approved" and next == "recovery_study_recorded" {
+        yield consent == "granted" and independent_review and evidence_verified
+    }
+    when current == "recovery_study_recorded" and (next == "follow_up_documented" or next == "closed") {
+        yield true
+    }
+    when current == "follow_up_documented" and next == "closed" { yield true }
+    yield false
+}

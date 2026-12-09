@@ -157,7 +157,7 @@ The Apple Swift contract accepts a versioned OS-diagnostics record and maps its 
 
 | Subsystem | Reaper implementation | Native platform status |
 |---|---|---|
-| Real AP startup and SMP | Startup state machine, BSP readiness, topology generation and admission contracts | INIT/SIPI/AP trampoline and live SMP still require DuckOS kernel work |
+| Real AP startup and SMP | Startup state machine, BSP readiness, topology generation and admission contracts | INIT/SIPI/AP trampoline and live SMP still require DAK kernel work |
 | APIC, IPI and timer preemption | Route, vector, endpoint, mask, quantum and adapter-authority policies | APIC MMIO, interrupt entry, IPI delivery and context switch are not invoked by Reaper |
 | Kernel MCA handler and MCA MSR | Event normalizer, context-corrupt policy, MCG_CAP-bounded read allowlist | RDMSR and #MC handler require privileged x86 kernel code |
 | Automatic OS page recovery | Poison evidence, resource-scope matching, pin/refcount, verified-copy and rollback gates | Page offlining, replacement, reverse-map update and TLB shootdown require memory-manager code |

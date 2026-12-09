@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  genreflow-bootstrap:
     name: Verify (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -103,6 +103,14 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
+      - name: Validate Semantic Vocabulary Engine v1 example
+        run: python -m reaper --check examples/semantic_vocabulary.rpr
+      - name: Run Semantic Vocabulary Engine v1 on Tree-walk and VM
+        run: |
+          python -m reaper examples/semantic_vocabulary.rpr | tee semantic-vocabulary-treewalk.txt
+          grep -qx "REAPER_SEMANTIC_VOCABULARY_V1:PASS" semantic-vocabulary-treewalk.txt
+          python -m reaper --engine vm examples/semantic_vocabulary.rpr | tee semantic-vocabulary-vm.txt
+          grep -qx "REAPER_SEMANTIC_VOCABULARY_V1:PASS" semantic-vocabulary-vm.txt
       - name: Validate federated audit program
         run: python -m reaper --check examples/device_audit.rpr
       - name: Validate Reaper Typed Registry example
@@ -115,6 +123,12 @@ jobs:
         run: |
           python -m reaper examples/framework_registry.rpr | tee framework-registry.txt
           grep -qx "REAPER_FRAMEWORK_REGISTRY_V1:PASS" framework-registry.txt
+      - name: Validate and execute Banka framework family
+        run: |
+          python -m reaper --check examples/banka_frameworks_smoke.rpr
+          python -m reaper examples/banka_frameworks_smoke.rpr | tee banka-frameworks.txt
+          grep -qx "BANKA_DOMAIN_FRAMEWORKS_V1:PASS" banka-frameworks.txt
+          python -m unittest tests.test_banka_frameworks -v
       - name: Validate Neural Systems v1 example
         run: python -m reaper --check examples/neural_systems.rpr
       - name: Run Neural Systems v1 conformance fixtures
@@ -146,6 +160,15 @@ jobs:
         run: |
           python -m reaper examples/device_audit.rpr
           python -c "import json; report=json.load(open('device-audit-report.json', encoding='utf-8')); assert report['schema'] == 'reaper.oplage-comparison.v1'; assert report['mode'] == 'read_only'"
+
+      - name: Validate SaaS Common v1 and all Reaper application integrations
+        run: |
+          python -m reaper --check tests/saas_common_v1.rpr
+          python -m reaper tests/saas_common_v1.rpr | tee saas-common.txt
+          grep -qx "SAAS_COMMON_V1:PASS" saas-common.txt
+          python -m reaper --check tests/saas_application_integration.rpr
+          python -m reaper tests/saas_application_integration.rpr | tee saas-apps.txt
+          grep -qx "SAAS_APPLICATION_INTEGRATION:PASS" saas-apps.txt
 
       - name: Validate and execute Reaper Studio experience-shell contracts
         run: |

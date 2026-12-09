@@ -1,3 +1,4 @@
+import "../../stdlib/saas_common.rpr" as saas
 # LoLo — local communication and consent-aware queue rules.
 export craft message_state(is_sent, is_draft) {
     when is_sent { yield "SENT" } otherwise {
@@ -29,4 +30,12 @@ export craft attachment_decision(is_local, user_approved, size_allowed) {
             when user_approved { yield "READY_FOR_TRANSFER_ADAPTER" } otherwise { yield "USER_APPROVAL_REQUIRED" }
         } otherwise { yield "ATTACHMENT_LIMIT_EXCEEDED" }
     } otherwise { yield "LOCAL_SOURCE_REQUIRED" }
+}
+
+# SaaS Common v1 bridge: safe message preview and local outbound rate policy.
+export craft saas_safe_message_preview(raw_text) {
+    yield saas["sanitize_text"](raw_text)
+}
+export craft saas_outbound_rate_check(bucket, now_epoch, max_requests, window_sec) {
+    yield saas["check_rate_limit"](bucket, now_epoch, max_requests, window_sec)
 }

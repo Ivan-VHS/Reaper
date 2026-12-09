@@ -1,7 +1,7 @@
 {
   "name": "reaper-most-language",
-  "displayName": "REAPER / MOST / GENREFLOW Language Support",
-  "description": "Syntax highlighting and editor configuration for MOST, Reaper and GENREFLOW source files.",
+  "displayName": "Reaper / KA / MOST / GENREFLOW",
+  "description": "Підсвічування та підтримка українського KA, Reaper, MOST і GENREFLOW.",
   "version": "0.1.0",
   "publisher": "reaper-project",
   "engines": {
@@ -35,6 +35,17 @@
           ".gen"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "ka",
+        "aliases": [
+          "KA",
+          "Код українською"
+        ],
+        "extensions": [
+          ".ka"
+        ],
+        "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
@@ -47,6 +58,11 @@
         "language": "genreflow",
         "scopeName": "source.genreflow",
         "path": "./syntaxes/genreflow.tmLanguage.json"
+      },
+      {
+        "language": "ka",
+        "scopeName": "source.ka",
+        "path": "./syntaxes/ka.tmLanguage.json"
       }
     ]
   }

@@ -10,7 +10,7 @@ Reaper Studio joins the Mora workspace as the programming and language-tooling a
 - Theme hand-off: MORA_THEME_MODE=dark or light.
 - Local execution only; Mora does not add an HTTP service or remote execution path.
 
-The canonical manifest schema and host behavior are documented in [DuckOS](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/MORA_DESKTOP.md).
+The canonical manifest schema and host behavior are documented in [DAK](https://github.com/Ivan-VHS/DAK/blob/main/docs/MORA_DESKTOP.md).
 
 ## Shared visual language
 

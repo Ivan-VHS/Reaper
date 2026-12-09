@@ -1,3 +1,4 @@
+import "../../stdlib/saas_common.rpr" as saas
 # PePe — digital-asset classification from caller-supplied metadata.
 export craft classify_extension(extension) {
     when extension == ".png" { yield "IMAGE" } otherwise {
@@ -33,4 +34,14 @@ export craft asset_action(is_read_only, is_duplicate, is_supported, user_approve
             } otherwise { yield "UNSUPPORTED_FORMAT" }
         }
     }
+}
+
+# SaaS Common v1 bridge: metadata-only asset search and public-field projection.
+export craft saas_asset_search_page(records, query, page, page_size) {
+    make active := saas["filter_active_records"](records)
+    make matched := saas["search_records_by_query"](active, "name", query)
+    yield saas["paginate_items"](matched, page, page_size)
+}
+export craft saas_public_asset_projection(record, allowed_fields) {
+    yield saas["pick_public_fields"](record, allowed_fields)
 }

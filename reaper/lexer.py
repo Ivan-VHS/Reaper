@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+
 
 from .errors import LexError
 from .source import SourceSpan
+from .source_profile import (
+    localize_lex_message,
+    prepare_source,
+    span_from_offsets,
+)
+from .glyphs import ALPHABET as GLYPH_ALPHABET, match_glyph
 from .token_catalog import token_is_reserved
-from .syntax_profiles import REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES, resolve_syntax_profile
+from .syntax_profiles import (
+    MOST_UK_KEYWORD_ALIASES,
+    REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES,
+    resolve_syntax_profile,
+)
 
 
 MAX_SOURCE_CHARS = 4_000_000
@@ -57,6 +68,16 @@ class Token:
     line: int
     column: int
     span: SourceSpan | None = field(default=None, compare=False)
+    syntax_mode: str = "classic"
+    locale: str = "en"
+
+    @property
+    def start(self) -> int | None:
+        return None if self.span is None else self.span.start
+
+    @property
+    def end(self) -> int | None:
+        return None if self.span is None else self.span.end
 
 
 class Lexer:
@@ -64,11 +85,16 @@ class Lexer:
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
     _ONE_CHAR = set("+-*/%<>(){}[],;")
+    _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
-        self.source = source
+        self.original_source = source
         self.filename = filename
         self.profile = resolve_syntax_profile(syntax, filename)
+        self.prepared = prepare_source(
+            source, filename, default_locale=self.profile.locale
+        )
+        self.source = self.prepared.text
         self.index = 0
         self.byte_index = 0
         self.line = 1
@@ -118,19 +144,16 @@ class Lexer:
                 self._token("NEWLINE", "\n")
             elif char == "#":
                 self._skip_comment()
-            elif (glyph := match_glyph(self.source, self.index)) is not None:
-                start_line, start_column = self.line, self.column
-                for _ in glyph:
-                    self._advance()
-                self.tokens.append(Token("GLYPH", glyph, start_line, start_column))
+            elif char in self._GLYPH_CHARS:
+                self._glyph_operator()
             elif char == '"':
                 self._string()
             elif char.isascii() and char.isdigit():
                 self._number()
-            elif char.isascii() and (char.isalpha() or char == "_"):
+            elif (char.isascii() and (char.isalpha() or char == "_")) or (
+                self.profile.unicode_identifiers and char.isalpha()
+            ):
                 self._identifier()
-            elif char in self._GLYPH_CHARS:
-                self._glyph_operator()
             else:
                 self._operator_or_punctuation()
         eof_span = self._span(self.index, self.byte_index, self.line, self.column)
@@ -182,6 +205,37 @@ class Lexer:
         self.tokens.append(
             replace(token, syntax_mode=mode, locale=locale)
         )
+        delimiter_openers = {"(", "[", "{"}
+        delimiter_closers = {")": "(", "]": "[", "}": "{"}
+        if token.kind in delimiter_openers:
+            self._delimiter_stack.append(token.kind)
+        elif token.kind in delimiter_closers:
+            if self._delimiter_stack and self._delimiter_stack[-1] == delimiter_closers[token.kind]:
+                self._delimiter_stack.pop()
+
+    def _emit_token(
+        self, kind: str, value: str, line: int, column: int, byte_start: int
+    ) -> None:
+        start = self.index - len(value)
+        self._append_token(Token(
+            kind, value, line, column,
+            self._span(start, byte_start, line, column),
+        ))
+
+    def _triplet_is_balanced_delimiters(self, value: str) -> bool:
+        """Return false if this lexeme would consume a delimiter opened earlier."""
+        openers = {"(": ")", "[": "]", "{": "}"}
+        closers = {")": "(", "]": "[", "}": "{"}
+        stack = list(self._delimiter_stack)
+        base_depth = len(stack)
+        for char in value:
+            if char in openers:
+                stack.append(char)
+            elif char in closers and stack and stack[-1] == closers[char]:
+                if len(stack) <= base_depth:
+                    return False
+                stack.pop()
+        return True
 
     def _profile_at(self, offset: int) -> tuple[str, str]:
         if self.prepared is None:
@@ -239,7 +293,7 @@ class Lexer:
                 value.append(char)
         if self._at_end():
             self._raise_lex_error(
-                "unterminated string literal", start_offset, start_offset + 1
+                "unterminated string literal", start, start + 1
             )
         self._advance()
         self._append_token(Token(
@@ -265,7 +319,11 @@ class Lexer:
     def _identifier(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
-        while self._peek().isalnum() or self._peek() == "_":
+        while (
+            self._peek() == "_"
+            or (self._peek().isascii() and self._peek().isalnum())
+            or (self.profile.unicode_identifiers and self._peek().isalnum())
+        ):
             self._advance()
         if self.index - start > MAX_IDENTIFIER_CHARS:
             raise LexError(
@@ -273,12 +331,30 @@ class Lexer:
                 f"the {MAX_IDENTIFIER_CHARS}-character limit"
             )
         value = self.source[start:self.index]
-        canonical = self.profile.keyword_aliases.get(value)
+        _mode, locale = self._profile_at(start)
+        aliases = self.profile.keyword_aliases
+        if locale == "uk" and self.profile.locale != "uk":
+            aliases = MOST_UK_KEYWORD_ALIASES
+        canonical = aliases.get(value)
         kind = canonical.upper() if canonical is not None else (
             value.upper() if value in KEYWORDS else "IDENT"
         )
         self._append_token(Token(
             kind, value, start_line, start_column,
+            self._span(start, byte_start, start_line, start_column),
+        ))
+
+    def _glyph_operator(self) -> None:
+        glyph = match_glyph(self.source, self.index)
+        if glyph is None or not self._triplet_is_balanced_delimiters(glyph):
+            self._operator_or_punctuation()
+            return
+        start_line, start_column = self.line, self.column
+        start, byte_start = self.index, self.byte_index
+        for _ in glyph:
+            self._advance()
+        self._append_token(Token(
+            "GLYPH", glyph, start_line, start_column,
             self._span(start, byte_start, start_line, start_column),
         ))
 
@@ -288,7 +364,7 @@ class Lexer:
         triplet = self.source[self.index:self.index + 3]
         # A catalogue lexeme must not swallow adjacent delimiters that close
         # a currently open list, call, or block (for example, []] or ]]]).
-        if token_is_reserved(triplet) and not self._triplet_is_balanced_delimiters(triplet):
+        if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
             for _ in range(3):
                 self._advance()
             self._append_token(Token(
@@ -310,9 +386,10 @@ class Lexer:
             self._advance()
             kind = "PIPE" if is_line_step else "::"
             value = pair if is_line_step else "::"
-            self._append_token(
-                Token(kind, value, start_line, start_column, start, self.index)
-            )
+            self._append_token(Token(
+                kind, value, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
             return
 
         if pair in self._TWO_CHAR:

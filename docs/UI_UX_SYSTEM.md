@@ -66,9 +66,9 @@ These tests cover the four-axis root, exactly two levels, type/granularity adapt
 
 ## Shared visual contract
 
-The authoritative light/dark semantic values are defined in [ANATIDAE_DESKTOP_DESIGN_SYSTEM.md](ANATIDAE_DESKTOP_DESIGN_SYSTEM.md). This document does not define a competing palette. Editor, output, variables, call stack, menus, selection and focus use the same white-blue-red semantic roles while preserving code-specific typography and syntax readability.
+The shared [Ivan-VHS Technical Atlas Visual System](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) defines semantic colors, spacing, technical labels, opaque surfaces, callout geometry and accessibility rules. Reaper's adapter remains editor-first: source text is dominant, while diagnostics, output, variables and call stack remain secondary but immediately reachable. The legacy Mora atmospheric preset remains available as an optional compatibility choice; it is not the default visual grammar.
 
-The Anatidae vocabulary maps to a calm editor-first surface, directional command grouping and quiet state feedback. It does not add mascots, whimsical labels or decorative motion.
+The interface standard is presentation-only. It does not define the language, alter parser/compiler/runtime semantics or change execution permissions.
 
 ## Related repositories
 
@@ -84,7 +84,7 @@ The Anatidae vocabulary maps to a calm editor-first surface, directional command
 
 ## Stage 0.5 — Product Experience
 
-The lifecycle vocabulary is defined by the [Product Stage Naming Standard](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/STAGE_NAMING_STANDARD.md). The shared interaction and accessibility foundation is [Duck UI/UX Foundation — Stage 0.1](https://github.com/Ivan-VHS/DuckOS/blob/main/docs/UI_UX_STAGE_0_1.md); Reaper's toolkit-specific implementation notes are in [Reaper UI/UX Profile — Stage 0.5](UI_UX_PROFILE_STAGE_0_5.md). Theme palettes now expose semantic Success/Warning/Error/Info roles and are rejected when required WCAG AA text pairs fall below 4.5:1. Automated checks cover every supported palette. Full keyboard walkthrough, 200% scaling and long-session ergonomics remain release-level manual checks.
+The lifecycle vocabulary is defined by the [Product Stage Naming Standard](https://github.com/Ivan-VHS/DAK/blob/main/docs/STAGE_NAMING_STANDARD.md). The shared interaction and accessibility foundation is [DAK UI/UX Foundation — Stage 0.1](https://github.com/Ivan-VHS/DAK/blob/main/docs/UI_UX_STAGE_0_1.md); Reaper's toolkit-specific implementation notes are in [Reaper UI/UX Profile — Stage 0.5](UI_UX_PROFILE_STAGE_0_5.md). Theme palettes now expose semantic Success/Warning/Error/Info roles and are rejected when required WCAG AA text pairs fall below 4.5:1. Automated checks cover every supported palette. Full keyboard walkthrough, 200% scaling and long-session ergonomics remain release-level manual checks.
 
 ## UI/UX 2026 convergence
 

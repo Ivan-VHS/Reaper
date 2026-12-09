@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .errors import ParseError
 from .lexer import Token, tokenize
 from .source import SourceSpan
+from .source_profile import localize_parse_message, span_for_token
+
+
+MAX_BLOCK_DEPTH = 128
+MAX_EXPRESSION_DEPTH = 128
 
 
 @dataclass(slots=True)
@@ -17,6 +22,7 @@ class Node:
     value: Any = None
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
+    end_token: Token | None = field(default=None, repr=False, compare=False)
 
     @property
     def span(self) -> SourceSpan | None:

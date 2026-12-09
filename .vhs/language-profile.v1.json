@@ -9,12 +9,12 @@
     "existing_domain_languages": [],
     "bootstrap_compatibility_languages": [
       "python",
-      "c17",
       "javascript",
       "typescript",
       "bash"
     ],
-    "new_general_product_logic": "reaper"
+    "new_general_product_logic": "reaper",
+    "implementation_anchor_language": "c"
   },
   "execution_policy": {
     "default_mode": "inspect",
@@ -32,5 +32,22 @@
   "routing": {
     "language_semantics_compiler_ir_applications": "reaper",
     "native_abi_and_bounded_host_mechanisms": "pytyliki"
+  },
+  "implementation_anchor_policy": {
+    "rule": "Every task that changes executable source includes a meaningful C implementation file and regression tests.",
+    "c_standard": "Preserve this repository's declared C17 standard.",
+    "primary_language": "Keep Reaper as the canonical general-purpose and policy language; Pytyliki owns bounded native mechanisms.",
+    "additional_languages": "Select supporting languages only from the actual task boundary and verified repository profile.",
+    "non_code_exemptions": [
+      "documentation",
+      "schemas",
+      "configuration",
+      "static-data-only"
+    ],
+    "task_manifest": ".vhs/tasks/<task-id>.json"
+  },
+  "github_language_inventory": {
+    "endpoint": "https://api.github.com/repos/Ivan-VHS/Reaper/languages",
+    "semantics": "GitHub Linguist language byte counts on the repository default branch; inventory only, not ownership or runtime evidence."
   }
 }

@@ -1,0 +1,93 @@
+# Life Continuity Observatory + Crystalline Pact workflow contract v1
+# Reaper validates workflow state and policy; native providers do bounded computation.
+
+export make LCO_WORKFLOW_SCHEMA := "reaper.life-continuity-workflow/v1"
+export make LCO_ALLOWED_DOMAINS := [
+    "climate", "thermal", "water", "phase_transition", "material_integrity",
+    "low_light", "infrared", "environmental_acoustics", "cell_growth",
+    "organism_population", "ecological_population", "cryogenic_equipment"
+]
+export make LCO_ALLOWED_MEASUREMENT_KINDS := [
+    "measured", "derived", "forecast", "experimental", "hypothesis",
+    "unknown", "not_applicable"
+]
+export make LCO_QUALITY_STATES := ["valid", "qualified", "invalid", "stale", "unknown"]
+export make LCO_SASV_STATES := ["PASS", "FAIL", "INDETERMINATE"]
+export make LCO_SASV_SCOPE := "research_sample_qualification_only"
+
+export make LCO_PIPELINE_STAGES := [
+    "ingest",
+    "schema_validate",
+    "synchronize_event_time",
+    "evaluate_sample_quality",
+    "human_review",
+    "audit_and_export"
+]
+export make LCO_ALLOWED_ACTIONS := [
+    "observation.ingest",
+    "observation.query",
+    "sasv.assess",
+    "evidence.export",
+    "human.review",
+    "dashboard.read",
+    "alert.acknowledge"
+]
+export make LCO_FORBIDDEN_ACTIONS := [
+    "sensor.write",
+    "cryogenic.control",
+    "medical.triage",
+    "human.enroll",
+    "persona.spawn",
+    "device.control"
+]
+
+export craft lco_domain_valid(domain) {
+    yield contains(LCO_ALLOWED_DOMAINS, domain)
+}
+
+export craft lco_measurement_valid(kind, quality) {
+    yield contains(LCO_ALLOWED_MEASUREMENT_KINDS, kind) and
+        contains(LCO_QUALITY_STATES, quality)
+}
+
+export craft lco_sasv_verdict_valid(status, scope, required_complete, calibration_valid,
+                                    synchronized, out_of_range) {
+    yield scope == LCO_SASV_SCOPE and contains(LCO_SASV_STATES, status) and (
+        (status == "PASS" and required_complete and calibration_valid and synchronized and not out_of_range) or
+        (status == "FAIL" and out_of_range) or
+        (status == "INDETERMINATE" and (not required_complete or not calibration_valid or not synchronized))
+    )
+}
+
+export craft lco_pipeline_valid(stages) {
+    yield stages == LCO_PIPELINE_STAGES
+}
+
+export craft lco_action_valid(action) {
+    yield contains(LCO_ALLOWED_ACTIONS, action) and
+        not contains(LCO_FORBIDDEN_ACTIONS, action)
+}
+
+export craft lco_alert_requires_review(quality, freshness, confidence) {
+    yield quality != "valid" or freshness != "fresh" or confidence != "verified"
+}
+
+assert(lco_domain_valid("water"), "water is a supported research domain")
+assert(not lco_domain_valid("human_identity"), "identity is not an LCO observation domain")
+assert(lco_measurement_valid("forecast", "qualified"), "forecast and qualified states are distinct")
+assert(not lco_measurement_valid("measured", "healthy"), "unsupported quality labels must fail")
+assert(lco_sasv_verdict_valid("PASS", LCO_SASV_SCOPE, true, true, true, false),
+       "PASS requires complete synchronized calibrated sample evidence")
+assert(not lco_sasv_verdict_valid("PASS", LCO_SASV_SCOPE, false, true, true, false),
+       "missing required assays cannot PASS")
+assert(lco_sasv_verdict_valid("FAIL", LCO_SASV_SCOPE, true, true, true, true),
+       "FAIL is a declared protocol-range result only")
+assert(lco_sasv_verdict_valid("INDETERMINATE", LCO_SASV_SCOPE, false, true, true, false),
+       "incomplete evidence is indeterminate")
+assert(lco_pipeline_valid(LCO_PIPELINE_STAGES), "LCO stages must remain ordered")
+assert(not lco_pipeline_valid(["ingest", "human_enroll", "export"]), "enrollment is not a workflow stage")
+assert(lco_action_valid("dashboard.read"), "dashboard reads are allowed")
+assert(not lco_action_valid("cryogenic.control"), "LCO never controls cryogenic equipment")
+assert(lco_alert_requires_review("unknown", "stale", "unverified"),
+       "unknown or stale telemetry must be reviewed rather than shown as healthy")
+emit "REAPER_LCO_CP_WORKFLOW_V1:PASS"

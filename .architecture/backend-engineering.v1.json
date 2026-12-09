@@ -20,18 +20,31 @@
       "id": "boundaries-contracts",
       "title": "Module boundaries and versioned contracts",
       "status": "partial",
-      "assessment": "The language modules, runtime APIs and transactional snapshot contract define explicit component boundaries; cross-file semantic and ABI guarantees remain staged.",
+      "assessment": "The language modules, runtime APIs and transactional snapshot contract define explicit component boundaries. A separately buildable native C17 backend library consumes verified Canonical Typed IR v1 for bounded i64 and u32 scalar subsets, including checked u32 arithmetic; broader cross-file semantic, CFG and ABI guarantees remain staged.",
       "evidence": [
         "reaper/modules.py",
         "docs/ARCHITECTURE.md",
-        "docs/TRANSACTIONAL_RUNTIME.md"
+        "docs/TRANSACTIONAL_RUNTIME.md",
+        "include/reaper/backend.h",
+        "src/typed_ir_backend.c",
+        "src/typed_ir.c",
+        "CMakeLists.txt",
+        "tests/test_typed_ir_u32_backend.c",
+        "tests/fixtures/host_typed_ir_u32_backend_fixture.c"
       ],
       "verification": [
         "tests/test_language.py",
-        "tests/test_transactions.py"
+        "tests/test_transactions.py",
+        "tests/test_typed_ir.c",
+        "tests/test_typed_ir_backend.c",
+        ".github/workflows/typed-ir-host-c17-backend.yml",
+        "tests/test_typed_ir_u32_backend.c"
       ],
       "limitations": [
-        "Module and host APIs are not a claim of a fully native compiler/runtime or stable external ABI."
+        "The Python reference runtime remains the compatibility implementation; the C17 Typed IR emitter still supports only one parameter-free function and one basic block. It supports i64 CONST/ADD/SUB/MUL/COPY and u32 CONST/ADD/SUB/MUL/DIV/COPY operations.",
+        "The u32 test harness transports its result through an int64_t output carrier; this is not a public Reaper function ABI or source-level u32 compiler path.",
+        "The emitter produces C17 source only. Machine code, object emission, linking, loading, complete CFG handling and final target ABI lowering are not established.",
+        "The repository-wide native C build currently has independent pre-existing compiler errors outside this typed-IR target; the focused workflow qualifies the typed-IR targets only."
       ]
     },
     {
@@ -85,18 +98,26 @@
       "id": "memory-resource-lifecycle",
       "title": "Memory ownership and resource lifetime",
       "status": "partial",
-      "assessment": "The runtime includes explicit memory and execution-budget components with focused regression coverage.",
+      "assessment": "The Python runtime has bounded memory and execution-budget components. The native C17 resource successor now defines a versioned linear-handle/ownership contract and ABI layout tests; it is still contract-only and does not yet enforce source-level ownership or operate on OS resources.",
       "evidence": [
         "reaper/memory.py",
         "reaper/budget.py",
-        "docs/FEATURES.md"
+        "docs/FEATURES.md",
+        "docs/RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md",
+        "include/reaper/resource_runtime.h",
+        "contracts/resource-runtime.v1.json"
       ],
       "verification": [
         "tests/test_extended_runtime.py",
-        "tests/test_budget.py"
+        "tests/test_budget.py",
+        "tests/test_resource_runtime_abi.c",
+        "tests/test_resource_runtime_contract.py"
       ],
       "limitations": [
-        "These controls do not establish native ownership checking, a general allocator, or cross-process memory isolation."
+        "The new handle header and schemas specify ABI layout and invariants only; there is no implemented native registry, acquire/check/release operation or resource-aware HIR/MIR producer/verifier yet.",
+        "The current resource ledger and execution-lifetime framework are planning/metadata validators, not runtime ownership enforcement.",
+        "No native File I/O adapter, SQLite amalgamation, SQL typechecker, mmap backend or guaranteed cleanup lowering is implemented by this contract increment.",
+        "No general allocator or cross-process memory isolation is established."
       ]
     },
     {

@@ -158,7 +158,7 @@ assert(ap_transition[0] and ap_transition[1][4] == "startup-sent", "AP state mac
 assert(core["ap_startup_readiness"](ap_ready, true, 7) == "ready-for-kernel-init-sipi", "AP admission requires all per-CPU startup resources")
 assert(core["ap_startup_readiness"](ap_ready, false, 7) == "reject-bsp-not-online", "AP startup is blocked until BSP is online")
 assert(core["ap_startup_readiness"](ap_ready, true, 8) == "reject-stale-topology-generation", "stale topology generation is rejected")
-make ap_control_adapter := ["reaper.processor-adapter.v1", "duckos-ap-start", "ap-smp", "duckos", "assembly", "dabi64-v1", "kernel-control", true, ["ap-start"]]
+make ap_control_adapter := ["reaper.processor-adapter.v1", "dak-ap-start", "ap-smp", "dak", "assembly", "dabi64-v1", "kernel-control", true, ["ap-start"]]
 assert(core["ap_startup_admission"](ap_ready, true, 7, ap_control_adapter) == "admit-request-to-native-adapter", "AP startup request is admitted only through a privileged native adapter")
 make smp_topology := ["reaper.processor-control.v1", "boot-1", 7, 0, [1, 2], [0], 8]
 make ap_online := ap_online_ack[1]
@@ -167,7 +167,7 @@ assert(smp_admit[0] and contains(smp_admit[1][5], 1), "verified AP handshake upd
 assert(smp_admit[1][2] == 8, "AP admission increments topology generation")
 
 make apic_route := ["reaper.apic-route.v1", 0, 1, 64, "reschedule", "edge", false, 7]
-make ipi_adapter := ["reaper.processor-adapter.v1", "duckos-apic", "apic-ipi-timer", "duckos", "assembly", "x86-apic-v1", "kernel-control", true, ["ipi-send", "timer-preempt", "timer-arm"]]
+make ipi_adapter := ["reaper.processor-adapter.v1", "dak-apic", "apic-ipi-timer", "dak", "assembly", "x86-apic-v1", "kernel-control", true, ["ipi-send", "timer-preempt", "timer-arm"]]
 assert(core["apic_ipi_decision"](apic_route, true, true, 7, ipi_adapter) == "admit-request-to-native-adapter", "IPI route is capability-gated")
 assert(core["apic_ipi_decision"](apic_route, true, false, 7, ipi_adapter) == "reject-offline-ipi-endpoint", "IPI cannot target offline CPU")
 make timer := ["reaper.timer-profile.v1", "tsc-deadline", 2400000000, 1000, true, "oneshot", "lapic-0"]
@@ -175,7 +175,7 @@ assert(core["timer_preemption_decision"](timer, 1000, 1000, true, false) == "req
 assert(core["timer_preemption_decision"](timer, 1000, 1000, false, false) == "defer-tick-until-interrupts-enabled", "preemption defers while interrupts are disabled")
 assert(core["timer_preemption_admission"](timer, 1000, 1000, true, false, ipi_adapter) == "admit-request-to-native-adapter", "timer request needs kernel control adapter")
 
-make mca_adapter := ["reaper.processor-adapter.v1", "duckos-mca-msr", "mca-msr", "duckos", "assembly", "x86-msr-read-v1", "kernel-read", true, ["msr-read"]]
+make mca_adapter := ["reaper.processor-adapter.v1", "dak-mca-msr", "mca-msr", "dak", "assembly", "x86-msr-read-v1", "kernel-read", true, ["msr-read"]]
 assert(core["mca_msr_read_admission"](377, 4, true, mca_adapter) == "admit-allowlisted-msr-read", "IA32_MCG_CAP is an allowlisted read")
 assert(core["mca_msr_read_admission"](16, 4, true, mca_adapter) == "reject-msr-not-allowlisted", "arbitrary MSR reads are rejected")
 assert(core["mca_msr_read_admission"](377, 4, false, mca_adapter) == "reject-mca-not-advertised", "MCA reads require CPUID capability")
@@ -188,7 +188,7 @@ assert(core["mca_handler_decision"](mca_corrupt, true) == "safe-stop-context-cor
 make poisoned_page := ["reaper.page-recovery.v1", "page-17", 65536, "poisoned", false, true, 0, "page-18", true, 7, 9000]
 assert(core["page_recovery_decision"](poisoned_page, mca_event, true) == "admit-transactional-page-quarantine-and-replacement", "verified page replacement can be admitted transactionally")
 assert(core["page_recovery_decision"](["reaper.page-recovery.v1", "page-17", 65536, "poisoned", true, true, 0, "page-18", true, 7, 9000], mca_event, true) == "defer-pinned-or-referenced-page", "pinned pages cannot be offlined")
-make memory_adapter := ["reaper.processor-adapter.v1", "duckos-memory-manager", "page-recovery", "duckos", "c", "duckos-memory-recovery-v1", "kernel-control", true, ["page-quarantine", "page-replace"]]
+make memory_adapter := ["reaper.processor-adapter.v1", "dak-memory-manager", "page-recovery", "dak", "c", "dak-memory-recovery-v1", "kernel-control", true, ["page-quarantine", "page-replace"]]
 assert(core["page_recovery_admission"](poisoned_page, mca_event, true, memory_adapter) == "admit-request-to-native-adapter", "page replacement is owned by the kernel memory manager")
 
 assert(core["mca_msr_read_admission"](1040, 4, true, mca_adapter) == "reject-msr-not-allowlisted", "MCA reads cannot exceed the discovered bank count")

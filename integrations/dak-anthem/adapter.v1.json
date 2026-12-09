@@ -1,0 +1,26 @@
+{
+  "id": "reaper.policy",
+  "contract": "dak-anthem.mobile.v1",
+  "capability": "reaper.policy.evaluate",
+  "version": 1,
+  "adapter_kind": "host-policy-boundary",
+  "source_of_truth": "Reaper Semantic Core and typed effect contracts",
+  "execution": "reference runtime unless target backend conformance evidence is attached",
+  "input": {
+    "type": "policy-request",
+    "max_bytes": 16384
+  },
+  "output": {
+    "type": "policy-result",
+    "must_include": [
+      "contract_version",
+      "decision",
+      "evidence"
+    ]
+  },
+  "deny": [
+    "arbitrary source execution from mobile request",
+    "untrusted host calls",
+    "privileged syscall implied by policy result"
+  ]
+}

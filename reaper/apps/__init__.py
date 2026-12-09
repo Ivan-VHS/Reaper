@@ -7,7 +7,11 @@ from typing import Any, Callable
 
 from . import (
     api_gateway,
+    application_forge,
+    workspace_apply,
+    workspace_verify,
     bf_vm,
+    content_foundry,
     dag_runner,
     driver_manifest,
     game_tuner,
@@ -32,6 +36,9 @@ _HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "game_tuner": game_tuner.run,
     "table_cleaner": table_cleaner.run,
     "api_gateway": api_gateway.run,
+    "application_forge": application_forge.run,
+    "workspace_apply": workspace_apply.run,
+    "workspace_verify": workspace_verify.run,
     "secret_patrol": secret_patrol.run,
     "latency_probe": latency_probe.run,
     "dag_runner": dag_runner.run,
@@ -42,6 +49,7 @@ _HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "text_shield": text_shield.run,
     "physics_bench": physics_bench.run,
     "bf_vm": bf_vm.run,
+    "content_foundry": content_foundry.run,
 }
 _CATALOG = {item["id"]: item for item in _MANIFEST["applications"]}
 

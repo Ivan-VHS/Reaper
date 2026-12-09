@@ -64,7 +64,7 @@ ctest --test-dir build --output-on-failure
 - Lowering of \`each\` into iterator begin/next and per-item drop.
 - UTF-8 validation policy and language-level string indexing semantics.
 - Descriptor table ownership and automatic close at process exit.
-- Native ELF writer/linker/loader, process entry dispatch and DuckOS kernel execution.
+- Native ELF writer/linker/loader, process entry dispatch and DAK kernel execution.
 - Full C17 parity with the Python reference runtime.
 
 Ivan-VHS is the project author/developer. Existing upstream contributors and third-party rights must remain attributed in their respective files.

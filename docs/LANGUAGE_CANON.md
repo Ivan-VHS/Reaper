@@ -95,6 +95,12 @@ Prefix `not` and unary `-` are part of the reference expression grammar. The can
 
 This table describes the reference grammar. Native frontend support is a separate implementation-maturity question and MUST be tested against the same fixtures.
 
+### 3.4 Backend structural markers — specified extension
+
+Reaper defines a versioned design contract for three context-sensitive backend markers: `-` binds a function declaration to an explicit backend implementation target, `:` introduces a typed aggregate/cluster layout, and `--` prefixes a statically resolved class-composition stack. Their detailed grammar, AST/IR responsibilities, compatibility rules and backend gates are specified in [Backend Structural Markers v1](BACKEND_STRUCTURAL_MARKERS_V1.md).
+
+**Maturity:** specified only. The implemented grammar profile v1 does not accept these productions, and no runtime or native-backend support is claimed. Existing subtraction/unary negation, type annotations, generic bounds, map separators, collection literals and the canonical `::` flow operator retain their current meanings. Adoption requires a versioned profile and complete lexer/parser, typed-IR, diagnostics and backend conformance evidence.
+
 ## 4. One semantic core, not competing dialects
 
 Reaper has one semantic core:
@@ -144,7 +150,7 @@ Every backend implements the same language contract; no backend owns a separate 
 - The Python reference lexer/parser/runtime is the current compatibility baseline for the broad `.rpr` surface.
 - The bytecode VM is an execution path over the reference semantic/IR model and MUST remain behaviorally aligned with the reference interpreter.
 - The native C17 lexer/parser currently covers a narrower expression/AST slice. It is not a complete Reaper frontend.
-- The native C17 AOT path supports a bounded scalar subset and emits C17 for a host compiler. It is not full native parity, a freestanding DuckOS compiler, a complete linker/loader or a self-hosting compiler.
+- The native C17 AOT path supports a bounded scalar subset and emits C17 for a host compiler. It is not full native parity, a freestanding DAK compiler, a complete linker/loader or a self-hosting compiler.
 - QCS is a separate validation frontend, not a second spelling of Reaper.
 
 The native C17 lexer/parser currently recognizes some operator spellings that are not in the reference grammar (including `??`, `&&`, `||`, `+%` and `+|`). Recognition by a lexer or a partial parser does not promote a spelling into Reaper. Such tokens MUST remain reserved/non-canonical until the reference grammar, semantics, diagnostics, IR, runtime and conformance tests are updated together.

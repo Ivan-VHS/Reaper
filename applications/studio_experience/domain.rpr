@@ -1,7 +1,10 @@
+import "../../stdlib/saas_common.rpr" as saas
 # Reaper Studio Experience application domain.
 import "../../frameworks/studio_experience.rpr" as design
 import "../../frameworks/studio_evolution.rpr" as evolution
 import "../../frameworks/studio_view_model.rpr" as view
+import "../../frameworks/studio_adaptive_experience.rpr" as adaptive
+import "../../frameworks/studio_dimension_constructors.rpr" as dimensions
 
 export craft product_count() {
     yield size(design["studio_product_profiles"]())
@@ -15,8 +18,39 @@ export craft evolution_stage_count() {
     yield size(evolution["studio_evolution_stages"]())
 }
 
+export craft adaptive_feature_count() {
+    yield size(adaptive["studio_adaptive_feature_catalog"]())
+}
+
+export craft adaptive_contract_valid() {
+    yield adaptive["studio_adaptive_contract_valid"]()
+}
+
+export craft adaptive_feature_catalog() {
+    yield adaptive["studio_adaptive_feature_catalog"]()
+}
+
+export craft dimension_constructor_count() {
+    yield size(dimensions["studio_dimension_constructor_catalog"]())
+}
+
+export craft dimension_constructor_catalog() {
+    yield dimensions["studio_dimension_constructor_catalog"]()
+}
+
+export craft dimension_constructor_report() {
+    yield dimensions["studio_dimension_constructor_report"]()
+}
+
+export craft dimension_constructor_contract_valid() {
+    yield dimensions["studio_dimension_constructor_contract_valid"]()
+}
+
 export craft contract_valid() {
-    yield design["studio_contract_valid"]() and view["studio_view_model_contract_valid"]()
+    yield design["studio_contract_valid"]()
+        and view["studio_view_model_contract_valid"]()
+        and adaptive_contract_valid()
+        and dimension_constructor_contract_valid()
 }
 
 export craft view_model_valid(product_id) {
@@ -36,10 +70,77 @@ export craft experience_report() {
         ["spacing_scale", design["studio_spacing_scale"]()],
         ["host_boundaries", size(design["studio_host_boundaries"]())],
         ["semantic_view_nodes", view["studio_view_model_node_count"]("reaper")],
+        ["adaptive_feature_contracts", adaptive_feature_count()],
+        ["dimension_constructor_count", dimension_constructor_count()],
+        ["dimension_constructor_contract", "valid"],
+        ["adaptive_contract", "valid"],
         ["contract", "valid"],
         ["native_rendering", "host_adapter_required"],
         ["source_evolution", "review_gated"]
     ]
+}
+
+
+# Dimension-oriented interface constructors (semantic blueprints; native host renders).
+export craft range_user_interface_constructor(id, label, minimum, maximum, value, step) {
+    yield dimensions["range_user_interface_constructor"](id, label, minimum, maximum, value, step)
+}
+export craft extent_graphical_interface_creator(id, label, width, height, min_width, min_height, max_width, max_height) {
+    yield dimensions["extent_graphical_interface_creator"](id, label, width, height, min_width, min_height, max_width, max_height)
+}
+export craft stretch_visual_interface_developer(id, label, grow, shrink, basis) {
+    yield dimensions["stretch_visual_interface_developer"](id, label, grow, shrink, basis)
+}
+export craft duration_human_computer_interface_maker(id, label, duration_ms, reduce_motion, eco_visuals) {
+    yield dimensions["duration_human_computer_interface_maker"](id, label, duration_ms, reduce_motion, eco_visuals)
+}
+export craft interval_interaction_layer_architect(id, label, start_value, end_value, step) {
+    yield dimensions["interval_interaction_layer_architect"](id, label, start_value, end_value, step)
+}
+export craft scope_control_panel_assembler(id, label, scope_id, actions, granted_capabilities) {
+    yield dimensions["scope_control_panel_assembler"](id, label, scope_id, actions, granted_capabilities)
+}
+export craft reach_dashboard_generator(id, label, items) {
+    yield dimensions["reach_dashboard_generator"](id, label, items)
+}
+export craft breadth_frontend_designer(id, label, viewport_width) {
+    yield dimensions["breadth_frontend_designer"](id, label, viewport_width)
+}
+export craft width_presentation_layer_fabricator(id, label, minimum, preferred, maximum, available) {
+    yield dimensions["width_presentation_layer_fabricator"](id, label, minimum, preferred, maximum, available)
+}
+export craft distance_visual_framework_producer(id, label, distance, density_scale) {
+    yield dimensions["distance_visual_framework_producer"](id, label, distance, density_scale)
+}
+export craft expanse_interaction_system_manufacturer(id, label, viewport_width, viewport_height, content_width, content_height) {
+    yield dimensions["expanse_interaction_system_manufacturer"](id, label, viewport_width, viewport_height, content_width, content_height)
+}
+export craft length_display_interface_engineer(id, label, content_length, visible_length, overflow_policy) {
+    yield dimensions["length_display_interface_engineer"](id, label, content_length, visible_length, overflow_policy)
+}
+export craft coverage_operating_interface_craftsman(id, label, completed, total) {
+    yield dimensions["coverage_operating_interface_craftsman"](id, label, completed, total)
+}
+export craft spread_navigation_system_implementer(id, label, item_count, minimum_item_width, gap, available_width, allow_wrap) {
+    yield dimensions["spread_navigation_system_implementer"](id, label, item_count, minimum_item_width, gap, available_width, allow_wrap)
+}
+export craft scale_command_interface_formulator(id, label, current_scale, delta, minimum_scale, maximum_scale) {
+    yield dimensions["scale_command_interface_formulator"](id, label, current_scale, delta, minimum_scale, maximum_scale)
+}
+export craft amplitude_interface_layer_configurator(id, label, amplitude, base_intensity) {
+    yield dimensions["amplitude_interface_layer_configurator"](id, label, amplitude, base_intensity)
+}
+export craft sweep_user_experience_layer_composer(id, label, progress, duration_ms, reduce_motion) {
+    yield dimensions["sweep_user_experience_layer_composer"](id, label, progress, duration_ms, reduce_motion)
+}
+export craft expansion_visual_environment_constructor(id, label, expanded, collapsed_extent, expanded_extent) {
+    yield dimensions["expansion_visual_environment_constructor"](id, label, expanded, collapsed_extent, expanded_extent)
+}
+export craft traverse_interaction_framework_integrator(id, label, focusable_ids, initial_focus_id) {
+    yield dimensions["traverse_interaction_framework_integrator"](id, label, focusable_ids, initial_focus_id)
+}
+export craft extension_application_interface_system_architect(id, label, extension_id, requested_capabilities, granted_capabilities, actions) {
+    yield dimensions["extension_application_interface_system_architect"](id, label, extension_id, requested_capabilities, granted_capabilities, actions)
 }
 
 export craft product_report(product_id) {
@@ -69,4 +170,12 @@ export craft promotion_check(verification_passed, review_approved, rollback_avai
         test_evidence_ref,
         reviewer_ref
     )
+}
+
+# SaaS Common v1 bridge: tenant-gated experience flags and structured audit data.
+export craft saas_experience_feature_enabled(flag_config, tenant_id, plan) {
+    yield saas["is_feature_enabled"](flag_config, tenant_id, plan)
+}
+export craft saas_experience_audit(actor_id, tenant_id, action_name, target_kind, target_id, now_epoch) {
+    yield saas["build_audit_entry"](actor_id, tenant_id, action_name, target_kind, target_id, now_epoch)
 }

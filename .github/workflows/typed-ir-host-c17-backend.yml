@@ -1,0 +1,47 @@
+name: Typed IR host C17 backend
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "include/reaper/backend.h"
+      - "include/reaper/typed_ir.h"
+      - "src/typed_ir.c"
+      - "src/typed_ir_backend.c"
+      - "tests/test_typed_ir.c"
+      - "tests/test_typed_ir_backend.c"
+      - "tests/fixtures/host_typed_ir_backend_fixture.c"
+      - "tests/test_typed_ir_u32_backend.c"
+      - "tests/fixtures/host_typed_ir_u32_backend_fixture.c"
+      - "CMakeLists.txt"
+      - ".github/workflows/typed-ir-host-c17-backend.yml"
+  pull_request:
+    paths:
+      - "include/reaper/backend.h"
+      - "include/reaper/typed_ir.h"
+      - "src/typed_ir.c"
+      - "src/typed_ir_backend.c"
+      - "tests/test_typed_ir.c"
+      - "tests/test_typed_ir_backend.c"
+      - "tests/fixtures/host_typed_ir_backend_fixture.c"
+      - "tests/test_typed_ir_u32_backend.c"
+      - "tests/fixtures/host_typed_ir_u32_backend_fixture.c"
+      - "CMakeLists.txt"
+      - ".github/workflows/typed-ir-host-c17-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  typed-ir-host-c17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure isolated typed backend targets
+        run: cmake -S . -B build -DREAPER_BUILD_TESTS=ON
+      - name: Build the Typed IR verifier and C17 backend tests
+        run: cmake --build build --target reaper-typed-ir-tests reaper-typed-ir-backend-tests reaper-typed-ir-u32-backend-tests --parallel 2
+      - name: Run Typed IR and generated C17 execution tests
+        run: ctest --test-dir build --output-on-failure -R "^native-typed-ir(-u32)?(-c17-backend)?$"

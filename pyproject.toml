@@ -31,6 +31,7 @@ classifiers = [
 ]
 
 [project.scripts]
+reaper-compatibility = "reaper.compatibility:main"
 reaper = "reaper.cli:main"
 reaper-os = "reaper.os_toolchain:main"
 reaper-lsp = "reaper.lsp:serve"
@@ -48,9 +49,10 @@ kontexa = "kontexa.server:main"
 reaper-studio = "reaper.desktop:main"
 
 [tool.setuptools]
-packages = ["reaper", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
+packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "kontexa"]
 [tool.setuptools.package-data]
 "reaper" = ["systems_architectures.json", "systems_languages.json", "token_catalog.json", "atomic_quantum_catalogue.v1.json", "mathematical_research.v1.json"]
+"reaper.apps" = ["manifest.json", "offline_content_catalog.v1.json"]
 "reaper.kora" = ["manifest.json"]
 "reaper.harvest_bundle" = ["chunk-*.b64"]
 "kontexa" = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]
