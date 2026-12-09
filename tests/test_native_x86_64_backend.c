@@ -83,7 +83,7 @@ static void test_direct_typed_ir_to_elf_object(void) {
     assert(report.version == REAPER_NATIVE_X64_BACKEND_VERSION);
     assert(report.value_count == 3u);
     assert(report.stack_slot_count == 3u);
-    assert(report.checked_failure_edges == 1u);
+    assert(report.checked_failure_edges == 2u); /* null result + signed overflow */
     assert(report.machine_code_bytes > 0u);
     assert(report.object_bytes == first.size);
     assert(strcmp(report.target_triple, "x86_64-unknown-linux-gnu") == 0);
@@ -136,7 +136,7 @@ static void test_unsigned_typed_operations_emit_checked_code(void) {
         &module, &object, &report, &error
     ) == REAPER_NATIVE_X64_OK);
     assert(report.value_count == 5u);
-    assert(report.checked_failure_edges >= 2u); /* multiply overflow + divide by zero */
+    assert(report.checked_failure_edges >= 4u); /* null result + multiply overflow + divide by zero */
     assert_elf64_relocatable(&object);
     reaper_elf64_buffer_destroy(&object);
 }
