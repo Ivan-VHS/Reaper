@@ -21,7 +21,7 @@ static char *read_fixture(size_t *out_length)
     char *bytes = (char *)malloc((size_t)file_length + 1u);
     assert(bytes != NULL);
     assert(fread(bytes, 1u, (size_t)file_length, input) == (size_t)file_length);
-    bytes[file_length] = '\0';
+    bytes[(size_t)file_length] = '\0';
     assert(fclose(input) == 0);
     *out_length = (size_t)file_length;
     return bytes;
