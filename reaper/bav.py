@@ -105,7 +105,9 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
     component_verdicts = {beelzebul.get("verdict"), java_guard.get("verdict")}
     if "blocked" in component_verdicts:
         verdict = "blocked"
-    elif "review" in component_verdicts or findings:
+    elif "review" in component_verdicts or findings or component_verdicts != {"clear"}:
+        # A clear verdict requires positive confirmation from every mandatory engine.
+        # Missing, unknown, or malformed component status must never become a clean scan.
         verdict = "review"
     else:
         verdict = "clear"
@@ -136,7 +138,7 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
     }
     return {
         "schema": "bav.security.report.v1",
-        "scanner": {"name": "BAV — Beelzebul Antivirus for Reaper", "version": "1.0.0"},
+        "scanner": {"name": "BAV — Beelzebul Antivirus for Reaper", "version": "1.1.0"},
         "repository": str(root),
         "verdict": verdict,
         "risk_score": risk_score,
