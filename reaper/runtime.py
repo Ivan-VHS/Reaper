@@ -326,6 +326,23 @@ class Interpreter:
             )
         self.maza.poll()
 
+    def _coerce_declared_value(
+        self, name: str, declared_type: str | None, value: Any, token: Token
+    ) -> Any:
+        if declared_type is None:
+            return value
+        if not is_fixed_integer_type(declared_type):
+            raise self._error(token, f"unsupported fixed-width integer type '{declared_type}'")
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise self._error(
+                token,
+                f"declaration '{name}' requires {declared_type}, got {self._kind(value)}",
+            )
+        try:
+            return FixedInteger(value, declared_type)
+        except ValueError as error:
+            raise self._error(token, str(error)) from error
+
     def _check_collection_size(self, values: Any, token: Token) -> Any:
         try:
             size = len(values)
@@ -377,19 +394,10 @@ class Interpreter:
                 raise self._error(node.token, f"cannot export undefined local name '{name}'")
             environment.exports.add(name)
         elif node.kind == "declare":
-            name, mutable = node.value
+            name, mutable = node.value[:2]
+            declared_type = node.value[2] if len(node.value) > 2 else None
             value = self._evaluate(children[0], environment)
-            declared_type = (node.metadata or {}).get("declared_type")
-            if declared_type is not None and is_fixed_integer_type(declared_type):
-                if isinstance(value, bool) or not isinstance(value, int):
-                    raise self._error(
-                        node.token,
-                        f"declaration '{name}' requires {declared_type}, got {self._kind(value)}",
-                    )
-                try:
-                    value = FixedInteger(value, declared_type)
-                except ValueError as error:
-                    raise self._error(node.token, str(error)) from error
+            value = self._coerce_declared_value(name, declared_type, value, node.token)
             environment.define(name, self.memory.track(value), mutable)
         elif node.kind == "register":
             value = self._evaluate(children[0], environment)
