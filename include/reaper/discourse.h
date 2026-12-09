@@ -86,6 +86,7 @@ typedef struct {
 
     ReaperDiscourseRouteMode route_mode;
     ReaperDiscourseRouteState route_state;
+    /* Required for preliminary, suspensive and deflect modes; optional for normal. */
     const char *route_reason;
     size_t route_reason_bytes;
     const char *alternate_route;
@@ -93,6 +94,7 @@ typedef struct {
 
     const char *jurisdiction;
     size_t jurisdiction_bytes;
+    /* Zero is valid only for the default "general" jurisdiction. */
     size_t allowed_topic_count;
 
     const char *landing_target;
