@@ -238,6 +238,11 @@ export craft valid_prism(prism) {
     when not ("exclude" in prism) or not valid_pattern_list(prism["exclude"], 64, true) {
         yield false
     }
+    each excluded_pattern in prism["exclude"] {
+        when contains(prism["include"], excluded_pattern) {
+            yield false
+        }
+    }
     when not ("saturators" in prism) or not valid_identifier_list(prism["saturators"], MAX_FUNCTIONS, false) {
         yield false
     }
@@ -436,7 +441,8 @@ export craft base_transition_allowed(current_state, next_state) {
 }
 
 export craft base_history_valid(run) {
-    when kind(run) != "map" or not ("history" in run) or kind(run["history"]) != "list" {
+    when kind(run) != "map" or not ("history" in run) or
+         not ("state" in run) or kind(run["history"]) != "list" {
         yield false
     }
     when size(run["history"]) == 0 or size(run["history"]) > 11 or run["history"][0] != "INIT" {
