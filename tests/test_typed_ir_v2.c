@@ -66,8 +66,6 @@ static void effects_require_module_policy_and_capabilities(void) {
     function_contracts[0].required_capabilities = REAPER_TIR_V2_CAP_FS_READ;
     module.permitted_effects = REAPER_TIR_V2_EFFECT_FS_READ;
     module.granted_capabilities = REAPER_TIR_V2_CAP_FS_READ;
-    value_contracts[0].observed_effects = REAPER_TIR_V2_EFFECT_FS_READ;
-    value_contracts[0].required_capabilities = REAPER_TIR_V2_CAP_FS_READ;
     assert(reaper_typed_ir_v2_verify(&module, &error));
 
     module.granted_capabilities = 0u;
