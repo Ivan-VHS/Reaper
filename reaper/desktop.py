@@ -18,10 +18,10 @@ from tkinter.scrolledtext import ScrolledText
 
 from reaper.noo_tah import Runtime as NooTahRuntime
 from reaper.embedded import (
-    EmbeddedError,
-    build_project as embedded_build_project,
-    init_project as embedded_init_project,
-    inspect_project as embedded_inspect_project,
+    embedded_build_plan,
+    embedded_inspect,
+    embedded_targets,
+    embedded_toolchain,
 )
 from reaper.errors import ReaperError
 from reaper.parser import parse
@@ -32,12 +32,12 @@ from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
-from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences, fade_in_window
+from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
-EDITOR_FONT_MIN = 18
-EDITOR_FONT_MAX = 48
+EDITOR_FONT_MIN = 9
+EDITOR_FONT_MAX = 24
 
 
 def bounded_editor_font_size(current: int, delta: int) -> int:
@@ -59,7 +59,7 @@ class ReaperStudio(tk.Tk):
         self.geometry("1320x860")
         self.minsize(920, 640)
         self._theme_name = apply_theme(self, "reaper-studio")
-        self._editor_font_size = 22
+        self._editor_font_size = 11
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
         self.plugin_manager = PluginManager()
         self._theme_mode = tk.StringVar(value=self._theme_name)
@@ -107,7 +107,7 @@ class ReaperStudio(tk.Tk):
             (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
             "Segoe UI Semibold",
         )
-        style.configure("PaneTitle.TLabel", font=(heading_font, 24))
+        style.configure("PaneTitle.TLabel", font=(heading_font, 12))
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
@@ -163,13 +163,13 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="NOO TAH / Node.js", menu=node_menu)
 
         embedded_menu = tk.Menu(menu, tearoff=False)
-        embedded_menu.add_command(label="Создать проект встроенной C…", command=self.embedded_new_project)
-        embedded_menu.add_command(label="Проверить профиль микроконтроллера…", command=self.embedded_inspect_project)
-        embedded_menu.add_command(label="Собрать прошивку…", command=self.embedded_build)
+        embedded_menu.add_command(label="Показать профили MCU…", command=self.embedded_show_targets)
+        embedded_menu.add_command(label="Инспекция исходника C…", command=self.embedded_inspect_project)
+        embedded_menu.add_command(label="Сформировать план компиляции…", command=self.embedded_build)
         menu.add_cascade(label="Встроенная C", menu=embedded_menu)
 
         product_menu = tk.Menu(menu, tearoff=False)
-        product_menu.add_command(label="Обзор внутренних продуктов…", command=self.show_internal_products)
+        product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
         research_menu = tk.Menu(menu, tearoff=False)
@@ -231,9 +231,9 @@ class ReaperStudio(tk.Tk):
             ("Увеличить текст редактора", lambda: self.adjust_editor_font(1)),
             ("Уменьшить текст редактора", lambda: self.adjust_editor_font(-1)),
             ("Сбросить размер текста", self.reset_editor_font),
-            ("Системный язык и MMIO", self.show_hardware_overview),
+            ("Профили встроенной C", self.embedded_show_targets),
             ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
-            ("Создать embedded-проект", self.embedded_new_project),
+            ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
             ("Настройки движения", self.show_motion_settings),
@@ -462,13 +462,12 @@ class ReaperStudio(tk.Tk):
         self.editor.tag_configure("keyword", foreground="#7c3aed")
         self.editor.tag_configure("string", foreground="#0f766e")
         self.editor.tag_configure("number", foreground="#b45309")
-        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 20, "italic"))
+        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 10, "italic"))
         self.editor.bind("<<Modified>>", self._on_modified)
         self.editor.bind("<KeyRelease>", self._on_editor_key)
         self.editor.bind("<MouseWheel>", self._redraw_line_numbers)
         self.editor.bind("<ButtonRelease-1>", self._update_cursor_status)
         self.editor.bind("<Configure>", self._redraw_line_numbers)
-        self.editor.bind("<Control-space>", self._completion_shortcut)
         self.editor.bind("<Control-plus>", lambda _event: (self.adjust_editor_font(1), "break")[1])
         self.editor.bind("<Control-equal>", lambda _event: (self.adjust_editor_font(1), "break")[1])
         self.editor.bind("<Control-minus>", lambda _event: (self.adjust_editor_font(-1), "break")[1])
@@ -492,7 +491,7 @@ class ReaperStudio(tk.Tk):
         tabs.add(stack_page, text="Стек вызовов")
         tabs.add(types_page, text="Типы / Диагностика")
         self.output_tabs = tabs
-        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 18), state="disabled")
+        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 10), state="disabled")
         self.output.pack(fill="both", expand=True)
         self.type_view = ttk.Treeview(
             types_page,
@@ -522,7 +521,7 @@ class ReaperStudio(tk.Tk):
         self.variables_view.column("#0", width=220, stretch=True)
         self.variables_view.column("value", width=520, stretch=True)
         self.variables_view.pack(fill="both", expand=True)
-        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 20))
+        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 10))
         self.stack_view.pack(fill="both", expand=True)
 
     def _build_statusbar(self) -> None:
@@ -532,6 +531,16 @@ class ReaperStudio(tk.Tk):
         bar.pack(fill="x")
         ttk.Label(bar, textvariable=self.status, anchor="w").pack(side="left", fill="x", expand=True)
         ttk.Label(bar, textvariable=self.cursor_status, anchor="e").pack(side="right")
+
+    def _insert_starter(self) -> None:
+        """Populate the editor with the checked-in starter sample."""
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", STARTER)
+        self.editor.edit_modified(False)
+        self._dirty = False
+        self._refresh_title()
+        self._schedule_highlight()
+        self._update_cursor_status()
 
     def _editor_zoom_wheel(self, event: tk.Event) -> str:
         if getattr(event, "delta", 0) == 0:
@@ -547,7 +556,7 @@ class ReaperStudio(tk.Tk):
         self._redraw_line_numbers()
 
     def reset_editor_font(self) -> None:
-        self._editor_font_size = 22
+        self._editor_font_size = 11
         self._editor_font.configure(size=self._editor_font_size)
         self.status.set("Размер текста редактора сброшен: 11 pt")
         self._redraw_line_numbers()
@@ -559,9 +568,7 @@ class ReaperStudio(tk.Tk):
             "<Control-f>": self.find_text, "<Control-g>": self.goto_line,
             "<F5>": self.run_source, "<Shift-F5>": self.check_source,
             "<Control-Shift-a>": self.inspect_ast,
-            "<F9>": self.toggle_breakpoint, "<F12>": self.go_to_definition,
-            "<Control-Shift-R>": self.rename_symbol,
-            "<Control-Alt-k>": self.show_codex66,
+            "<F9>": self.toggle_breakpoint,
             "<Control-plus>": lambda: self.adjust_editor_font(1),
             "<Control-equal>": lambda: self.adjust_editor_font(1),
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
@@ -1292,67 +1299,81 @@ class ReaperStudio(tk.Tk):
             pass
         self._redraw_line_numbers()
 
-    def embedded_new_project(self) -> None:
-        directory = filedialog.askdirectory(parent=self, title="Создать проект встроенной C")
-        if not directory:
-            return
-        try:
-            root = embedded_init_project(directory)
-        except (EmbeddedError, OSError, ValueError) as error:
-            messagebox.showerror("Проект встроенной C", str(error), parent=self)
-            return
-        self._append_output(f"EMBEDDED: создан проект {root}")
-        self._append_output("Проверьте embedded.json и linker.ld по документации конкретного MCU.")
+    def embedded_show_targets(self) -> None:
+        """List the bounded C profiles implemented by the embedded reference module."""
+        for profile in embedded_targets():
+            toolchain = embedded_toolchain(profile["id"])
+            availability = toolchain["executable"] or "not found on PATH"
+            self._append_output(
+                f"{profile['id']} | {profile['architecture']} | {profile['abi']} | "
+                f"{profile['word_bits']} bit | compiler: {availability}"
+            )
 
     def embedded_inspect_project(self) -> None:
-        directory = filedialog.askdirectory(parent=self, title="Выбрать проект встроенной C")
-        if not directory:
+        """Inspect one C source file with bounded lexical heuristics; never compile it."""
+        filename = filedialog.askopenfilename(
+            parent=self,
+            title="Инспекция исходника C",
+            filetypes=(("C source", "*.c *.h"), ("All files", "*.*")),
+        )
+        if not filename:
             return
         try:
-            report = embedded_inspect_project(directory)
-        except (EmbeddedError, OSError, ValueError) as error:
-            messagebox.showerror("Профиль встроенной C", str(error), parent=self)
+            source = Path(filename).read_text(encoding="utf-8")
+            report = embedded_inspect(source)
+        except (OSError, UnicodeError, ValueError, TypeError) as error:
+            messagebox.showerror("Инспекция исходника C", str(error), parent=self)
             return
-        profile = report["profile"]
         self._append_output(
-            f"MCU: {profile['id']} | {profile['architecture']} | {profile['clock_hz']} Hz | "
-            f"toolchain {'найден' if report['toolchain'] else 'не найден'}"
-        )
-        self._append_output(
-            f"FLASH: {profile['flash']['size']} bytes | SRAM: {profile['sram']['size']} bytes | "
-            f"stack reserve: {profile['stack_bytes']} bytes"
+            f"EMBEDDED SOURCE: {filename}\n"
+            f"bytes={report['source_bytes']} lines={report['line_count']} "
+            f"includes={report['include_count']}\n"
+            f"heap_calls={report['heap_calls']} blocking_calls={report['blocking_calls']} "
+            f"register_markers={report['register_markers']} host_io_calls={report['host_io_calls']}\n"
+            f"warnings={', '.join(report['warnings']) or 'none'}\n"
+            "LEXICAL ADVISORY ONLY — source was not compiled or executed."
         )
 
     def embedded_build(self) -> None:
-        directory = filedialog.askdirectory(parent=self, title="Выбрать проект встроенной C для сборки")
-        if not directory:
-            return
-        self._append_output(f"EMBEDDED: сборка {directory}…")
-        def worker() -> None:
-            try:
-                result = embedded_build_project(directory)
-            except Exception as error:
-                self._run_queue.put(("embedded-error", str(error)))
-            else:
-                self._run_queue.put(("embedded", result))
-        threading.Thread(target=worker, name="reaper-embedded-build", daemon=True).start()
-
-    def _finish_embedded_build(self, result: dict[str, object] | None, error: str | None) -> None:
-        if error:
-            self._append_output(f"EMBEDDED BUILD FAILED: {error}")
-            self.status.set("Сборка встроенного проекта завершилась с ошибкой")
-            return
-        if result is None:
-            return
-        self._append_output(f"EMBEDDED BUILD: {'OVER BUDGET' if result['over_budget'] else 'success'}")
-        for kind, path in result["artifacts"].items():
-            self._append_output(f"{kind}: {path}")
-        budget = result["budget"]
-        self._append_output(
-            f"FLASH: {budget['flash_used']}/{budget['flash_total']} bytes ({budget['flash_percent']}%) | "
-            f"SRAM incl. stack: {budget['sram_used_with_stack']}/{budget['sram_total']} bytes ({budget['sram_percent']}%)"
+        """Create an argv-style build plan without starting a compiler process."""
+        target = simpledialog.askstring(
+            "Профиль встроенной C",
+            "Идентификатор target (например, native-c11):",
+            initialvalue="native-c11",
+            parent=self,
         )
-        self.status.set("Сборка встроенного проекта завершена" if not result["over_budget"] else "Образ превышает заданный объём памяти")
+        if not target:
+            return
+        source = filedialog.askopenfilename(
+            parent=self,
+            title="Исходный файл C",
+            filetypes=(("C source", "*.c"), ("All files", "*.*")),
+        )
+        if not source:
+            return
+        output = filedialog.asksaveasfilename(
+            parent=self,
+            title="Путь выходного файла (план)",
+            initialfile="firmware.elf",
+            defaultextension=".elf",
+        )
+        if not output:
+            return
+        try:
+            plan = embedded_build_plan(target, source, output)
+        except (OSError, ValueError, TypeError) as error:
+            messagebox.showerror("План компиляции C", str(error), parent=self)
+            return
+        command = subprocess.list2cmdline(plan["command"])
+        self._append_output(
+            f"EMBEDDED BUILD PLAN: {plan['target']}\n"
+            f"compiler={plan['compiler']} available={plan['compiler_available']}\n"
+            f"command={command}\n"
+            f"shell={plan['shell']} executed={plan['executed']} "
+            f"deployment={plan['deployment']}\n"
+            f"{plan['note']}"
+        )
+        self.status.set("План компиляции сформирован; компилятор не запускался")
 
     def _on_close(self) -> None:
         if not self._confirm_discard():

@@ -103,6 +103,14 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
+      - name: Validate Semantic Vocabulary Engine v1 example
+        run: python -m reaper --check examples/semantic_vocabulary.rpr
+      - name: Run Semantic Vocabulary Engine v1 on Tree-walk and VM
+        run: |
+          python -m reaper examples/semantic_vocabulary.rpr | tee semantic-vocabulary-treewalk.txt
+          grep -qx "REAPER_SEMANTIC_VOCABULARY_V1:PASS" semantic-vocabulary-treewalk.txt
+          python -m reaper --engine vm examples/semantic_vocabulary.rpr | tee semantic-vocabulary-vm.txt
+          grep -qx "REAPER_SEMANTIC_VOCABULARY_V1:PASS" semantic-vocabulary-vm.txt
       - name: Validate federated audit program
         run: python -m reaper --check examples/device_audit.rpr
       - name: Validate Reaper Typed Registry example

@@ -64,7 +64,7 @@ The current federation files do not yet describe one consistent six-repository g
 - Reaper, Pytyliki, OPlague and VentuSample carry OCTA-8 profiles whose base mesh contains four projects.
 - DAK's `federation/integration-graph.v1.json` lists DAK as the host but only four peer projects, and its repository pin list does not include Kaskad.
 - The mirrored OCTA-8 files disagree on the maturity of the VentuSample-to-Reaper pack path. This design marks it `specified_only` until a Reaper-side consumer is demonstrated.
-- Existing DAK contracts still contain the legacy `DuckOS` / `duckos.*` namespace. The DAK-to-Reaper inventory edge remains `partial` until the canonical DAK namespace is propagated with compatibility evidence.
+- Existing DAK contracts still contain the legacy `DAK` / `dak.*` namespace. The DAK-to-Reaper inventory edge remains `partial` until the canonical DAK namespace is propagated with compatibility evidence.
 - Kaskad's project contract explicitly limits cross-repository relationships to mathematics. Its proposed Reaper relationship is therefore an exchange of mathematical artifacts only—not a software, build, runtime or hardware dependency.
 
 These differences must be resolved through focused, reviewable changes. This contract does not silently rewrite the historical manifests or claim that their consumers have already migrated.

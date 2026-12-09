@@ -83,6 +83,8 @@ The object request requires explicit target identity, matching format, architect
 
 **Status: planned.** The `object_write_elf64`, `object_write_pe32_plus`, `link_executable` and `load_executable` entrypoints intentionally return stable diagnostics instead of placeholder bytes or unsafe execution. ELF headers/sections/symbols/relocations, PE/COFF sections and relocations, symbol resolution, relocation application, executable serialization, import resolution, memory mapping and entrypoint transfer do not yet exist.
 
+**Separate host-AOT capability:** the checked C17 AOT subset can produce a Windows x64 PE32+ console executable through an installed MinGW-w64 C compiler/linker (`reaper build source.rpr --target windows-x64 -o app.exe`). The external toolchain owns COFF/PE output and linking; the Reaper-native `object_write_pe32_plus` entrypoint remains planned. The AOT target verifies the PE signature, AMD64 machine, PE32+ optional header and executable-image structure before publishing the file. This does not imply a direct Reaper PE writer or a general Windows machine-code backend.
+
 ## 6. Real target-runtime checks
 
 Workflow: `.github/workflows/typed-compiler-pipeline.yml`.

@@ -69,9 +69,9 @@ The Java context module has a dependency-free self-test for all three categories
 ```sh
 mkdir -p build/bav-context
 javac --release 17 -d build/bav-context \
-  bav/java/duckos/bav/context/ContextClassifier.java \
-  bav/java/duckos/bav/context/ContextClassifierSelfTest.java
-java -ea -cp build/bav-context duckos.bav.context.ContextClassifierSelfTest \
+  bav/java/dak/bav/context/ContextClassifier.java \
+  bav/java/dak/bav/context/ContextClassifierSelfTest.java
+java -ea -cp build/bav-context dak.bav.context.ContextClassifierSelfTest \
   security/defense-context.v1.tsv
 ```
 

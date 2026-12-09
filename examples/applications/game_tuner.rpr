@@ -1,5 +1,5 @@
 # Hardware sample: [cpu_load_pct, gpu_load_pct, gpu_temp_c, vram_free_mb, frame_ms].
-# Produces a tuning decision. Applying it requires a trusted Duck/host adapter.
+# Produces a tuning decision. Applying it requires a trusted DAK/host adapter.
 craft compute_profile(sample) {
     when size(sample) != 5 {
         yield ["error", "invalid_hardware_sample"]
