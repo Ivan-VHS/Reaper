@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema": "vhs.autoforge.ecosystem-registry.v1",
+  "version": 1,
+  "engine": {
+    "id": "plaguecore-v1",
+    "classification": "registry_identifier_only",
+    "runtime_status": "unverified",
+    "apply_status": "blocked_without_host_adapter",
+    "native_apply_contract": "docs/REAPER_AUTONOMOUS_EVOLUTION.md"
+  },
+  "execution_policy": {
+    "default_mode": "observe",
+    "enabled_modes": [
+      "observe",
+      "propose"
+    ],
+    "apply_status": "blocked_without_host_adapter",
+    "source_mutation_enabled": false,
+    "write_target": "topic_branch_only",
+    "promotion": "pull_request",
+    "merge_authority": "human_maintainer"
+  },
+  "repositories": [
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "profile_path": ".vhs/autoforge.v1.json",
+      "primary_workstream": "language-engineering",
+      "role": "Language semantics, compiler, runtime, toolchain policy and cross-repository orchestration.",
+      "default_mode": "observe",
+      "enabled_modes": [
+        "observe",
+        "propose"
+      ],
+      "apply_status": "blocked_without_host_adapter",
+      "source_mutation_enabled": false
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "profile_path": ".vhs/autoforge.v1.json",
+      "primary_workstream": "hardware-native-engineering",
+      "role": "Bounded native mechanisms, processor and ISA inspection, memory and compute services, and C ABI contracts.",
+      "default_mode": "observe",
+      "enabled_modes": [
+        "observe",
+        "propose"
+      ],
+      "apply_status": "blocked_without_host_adapter",
+      "source_mutation_enabled": false
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "profile_path": ".vhs/autoforge.v1.json",
+      "primary_workstream": "domain-integration-engineering",
+      "role": "Read-only device and driver-package inspection, provenance-preserving evidence and bounded parsers.",
+      "default_mode": "observe",
+      "enabled_modes": [
+        "observe",
+        "propose"
+      ],
+      "apply_status": "blocked_without_host_adapter",
+      "source_mutation_enabled": false
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "profile_path": ".vhs/autoforge.v1.json",
+      "primary_workstream": "domain-integration-engineering",
+      "role": "Audio and DSP product ownership, deterministic render contracts and format-safe audio processing.",
+      "default_mode": "observe",
+      "enabled_modes": [
+        "observe",
+        "propose"
+      ],
+      "apply_status": "blocked_without_host_adapter",
+      "source_mutation_enabled": false
+    },
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "profile_path": ".vhs/autoforge.v1.json",
+      "primary_workstream": "hardware-native-engineering",
+      "role": "Operating system, kernel, boot, user-space services, desktop and capability enforcement.",
+      "default_mode": "observe",
+      "enabled_modes": [
+        "observe",
+        "propose"
+      ],
+      "apply_status": "blocked_without_host_adapter",
+      "source_mutation_enabled": false
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "profile_path": ".vhs/autoforge.v1.json",
+      "primary_workstream": "domain-integration-engineering",
+      "role": "Mathematical research corpus, exact computational evidence, claims, proofs and reproducible experiments.",
+      "default_mode": "observe",
+      "enabled_modes": [
+        "observe",
+        "propose"
+      ],
+      "apply_status": "blocked_without_host_adapter",
+      "source_mutation_enabled": false
+    },
+    {
+      "id": "ynifed",
+      "repository": "Ivan-VHS/Ynifed",
+      "profile_path": ".vhs/autoforge.v1.json",
+      "primary_workstream": "domain-integration-engineering",
+      "role": "Decision-context archive, typed federation manifests, temporal graph and durable provenance.",
+      "default_mode": "observe",
+      "enabled_modes": [
+        "observe",
+        "propose"
+      ],
+      "apply_status": "blocked_without_host_adapter",
+      "source_mutation_enabled": false
+    },
+    {
+      "id": "memento",
+      "repository": "Ivan-VHS/MEMENTO",
+      "profile_path": ".vhs/autoforge.v1.json",
+      "primary_workstream": "domain-integration-engineering",
+      "role": "Local-first attention workspace, RIFT contracts, lifecycle, persistence, undo and local outbox semantics.",
+      "default_mode": "observe",
+      "enabled_modes": [
+        "observe",
+        "propose"
+      ],
+      "apply_status": "blocked_without_host_adapter",
+      "source_mutation_enabled": false
+    }
+  ]
+}
