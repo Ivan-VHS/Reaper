@@ -138,7 +138,7 @@ fn transform(items: Vec<i32>) -> Option<i32> {
         }
         for filename in fixture_languages:
             (source_dir / filename).write_text(
-                "module Sample\\nfn process(value) { return value }\\n",
+                "module Sample\nfn process(value) { return value }\n",
                 encoding="utf-8",
             )
 
