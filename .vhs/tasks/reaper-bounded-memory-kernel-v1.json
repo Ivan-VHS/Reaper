@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-bounded-memory-kernel-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": ["c", "cmake", "markdown", "json"],
+  "rationale": "Add a bounded native C17 memory kernel to Reaper using verified Pytyliki design lessons without breaking existing AST and runtime ownership."
+}
