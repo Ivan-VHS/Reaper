@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/vhs.autoforge-ecosystem.v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/vhs.autoforge-ecosystem.v1.schema.json",
   "title": "VHS AutoForge Ecosystem Registry v1",
   "type": "object",
   "additionalProperties": false,
