@@ -15,8 +15,18 @@ from reaper.bav import (
 
 
 def repository_report(*, verdict: str = "clear", risk: int = 0) -> dict:
+    findings = []
+    if verdict == "blocked":
+        findings.append({
+            "rule_id": "TEST-BLOCK",
+            "severity": "critical",
+            "enforcement": "block",
+            "path": "src/blocked.py",
+            "line": 1,
+            "message": "blocked by test fixture",
+        })
     return merge_reports(
-        {"verdict": verdict, "risk_score": risk, "findings": [],
+        {"verdict": verdict, "risk_score": risk, "findings": findings,
          "policy": {"rules_total": 66}, "scan": {}},
         {"verdict": "clear", "risk_score": 0, "findings": [],
          "policy": {"rules_total": 8}, "scan": {}},
