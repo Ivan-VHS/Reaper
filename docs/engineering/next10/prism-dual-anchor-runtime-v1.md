@@ -27,8 +27,8 @@
 | 6 | Add positive, negative, boundary and replay tests | `tests/test_prism_runtime.py`, `tests/test_prism_example.py`, and `tests/test_prism_runtime.c` cover both engines, invariants, bounds, lineage, fallback and transaction rollback | Checks have been authored but not executed in this environment | High | Authored; execution pending |
 | 7 | Integrate C target and CTest registration | `reaper_prism_runtime` is linked through `reaper_core`; native CTest and two focused Python tests are registered | Preserve declared C17 and warning policy | High | Integrated; build pending |
 | 8 | Add canonical documentation and executable examples | `docs/PRISM_DUAL_ANCHOR_RUNTIME_V1.md`, `LANGUAGE.md`, and `examples/prism_dual_anchor.rpr` describe and exercise the supported API | Do not claim parser syntax, typed IR or native `.rpr` lowering | High | Implemented |
-| 9 | Run verification and review the full diff | Focused Python suites and native CTest must pass; inspect compiler warnings and complete branch diff | Local clone was blocked by unavailable DNS; use PR Actions as the execution gate | Medium | Blocked pending CI |
-| 10 | Commit the focused branch and open a reviewable PR | Task manifest, forecast, runtime, C17 ABI, tests, CMake, docs and example are on the feature branch | Keep PR in draft until CI evidence is available; do not merge or bypass required checks | High | In progress |
+| 9 | Run verification and review the full diff | Focused Python suites, C17 native tests and language gate are registered on PR head `69fd487aa3af98c656b70b1feda3a23f1114880e` | Local clone was blocked by unavailable DNS; Actions are queued and have not produced test results yet | Medium | CI queued; result pending |
+| 10 | Commit the focused branch and open a reviewable PR | Draft PR [#733](https://github.com/Ivan-VHS/Reaper/pull/733) contains the task manifest, forecast, runtime, C17 ABI, tests, CMake, docs and example | Keep PR in draft until CI evidence is available; do not merge or bypass required checks | High | Draft PR opened |
 
 ## Acceptance invariants
 
@@ -48,6 +48,7 @@ This increment does not add new grammar tokens, source-level `anchor` blocks, a 
 ## Implementation checkpoint
 
 - **Implemented:** reference-runtime anchors and Prism operations, source-value snapshots and bounds, project-slice lineage, C17 native executor, CMake/CTest wiring, task manifest, docs and executable example.
-- **Authored, not yet verified:** Python tree-walk/VM tests and C17 native tests. No successful test command has been observed in this environment.
-- **Blocked:** local repository checkout and builds; `git clone` failed because this execution environment could not resolve `github.com`. Pull-request CI is the next verification route.
+- **Authored, not yet verified:** Python tree-walk/VM tests and C17 native tests. No successful test command has been observed yet.
+- **Blocked locally:** repository checkout and builds; `git clone` failed because this execution environment could not resolve `github.com`.
+- **CI state:** on PR head `69fd487aa3af98c656b70b1feda3a23f1114880e`, Reaper CI, Native C, C + GitHub Language Gate, repository quality and related policy workflows are queued. No pass/fail conclusions are available yet.
 - **Not implemented by design:** Prism grammar syntax, a full static effect/type system, host-side-effect compensation, automatic DAG scheduling and native `.rpr` compiler lowering.
