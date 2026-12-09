@@ -20,7 +20,7 @@ This milestone deliberately does **not** implement tensor allocation, tokenizati
 
 - `user_feedback` is rejected without explicit consent and a non-empty consent-evidence reference.
 - Every source must carry a redaction declaration and a non-empty redaction-evidence reference before it can enter a learning dataset.
-- Any sample marked human-reviewed must carry a review-evidence reference; `synthetic_verified` is rejected unless it has been human-reviewed and has that reference.
+- Any sample marked human-reviewed must carry a review-evidence reference; `synthetic_verified` is rejected unless it has been human-reviewed and has that reference. Synthetic samples are disabled by default in **all** splits, not only the optimizer's training partition.
 - The references are opaque host handles, not proof by themselves. The trusted host must resolve and authenticate the consent, redaction and review records before admission.
 - Labels in the train and validation partitions must be `approved` before admission.
 - The host must verify the digest against the bytes it reads. Reaper validates the declared digest shape only; a 64-character string is not cryptographic evidence.
@@ -50,7 +50,7 @@ A candidate is only marked `candidate_ready` when:
 6. the safety regression count is zero; and
 7. an authorized human explicitly approves the candidate and supplies a non-empty approval-evidence reference.
 
-The result carries the approval-evidence and candidate-artifact references, and explicitly requires an atomic backup, canary and rollback path. It does not update active weights. The boolean approval field without a reference is rejected. The trusted host must authenticate the approval record and verify that the approver is authorized for this model and release. Before any future promotion, a trusted host must also verify that the report's baseline digest is the currently active artifact, verify candidate and tokenizer hashes/signatures, confirm model/data/license provenance, run independent safety and quality suites, back up the active artifact, canary the candidate, monitor it and retain immediate rollback.
+The evaluation record contains separate sample counts, loss and accuracy for the complete validation and sealed test partitions. The candidate must improve validation loss by the configured threshold, preserve validation accuracy, and not regress either test loss or test accuracy. The test partition must be complete and must never be fed to optimizer batches. The result carries the approval-evidence and candidate-artifact references, and explicitly requires an atomic backup, canary and rollback path. It does not update active weights. The boolean approval field without a reference is rejected. The trusted host must authenticate the approval record and verify that the approver is authorized for this model and release. Before any future promotion, a trusted host must also verify that the report's baseline digest is the currently active artifact, verify candidate and tokenizer hashes/signatures, confirm model/data/license provenance, run independent safety and quality suites, back up the active artifact, canary the candidate, monitor it and retain immediate rollback.
 
 ## C17 Q16.16 arithmetic
 
