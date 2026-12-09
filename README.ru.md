@@ -1,76 +1,128 @@
-# Reaper — потоковый системный язык и среда разработки
+# Reaper
 
-Reaper — потоковый системный язык с собственным синтаксисом .rpr, Semantic Core, парсером, диагностикой и Reaper Studio. Он предназначен для инженеров, которым нужны явное движение данных, типизированные операции, объявленные эффекты и проверяемое поведение компилятора.
+**Язык программирования с потоковой композицией, семантическим ядром и многоуровневым toolchain.**
 
-## Контракт языка
+Reaper предназначен для описания последовательных преобразований данных, типизированных контрактов и явных границ эффектов. Основной формат исходников — .rpr. Украинский профиль KA использует расширение .ka и те же канонические семантические правила.
 
-Программа Reaper — типизированный поток, этапы, значения, переходы состояния и эффекты которого доступны для проверки. Нормативные правила задаёт Semantic Core и корпус соответствия, а не отдельная реализация.
+[![CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
+[![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
 
-- Оператор :: делает явными порядок этапов и передачу данных.
-- Типизированная семантика определяет поддерживаемые конструкции независимо от runtime.
-- Предусловия, постусловия и инварианты являются частью поведения программы.
-- Операции ввода-вывода, состояния и привилегированных действий требуют явных контрактов.
-- Диагностика имеет стабильную идентичность и координаты исходного кода.
-- Совместимость backend подтверждается только теми случаями, которые прошли conformance-тесты.
+## Модель языка
 
-## Инструментарий и текущая зрелость
+- **Потоковая композиция:** оператор :: задаёт порядок преобразований.
+- **Контракты:** поддерживаемые конструкции описывают предусловия, постусловия и инварианты состояния.
+- **Эффекты:** ввод-вывод, изменение состояния и привилегированные операции имеют явные границы.
+- **Диагностика:** стабильные коды и координаты исходника используются CLI и редакторными инструментами.
+- **Исполнение:** Python reference runtime задаёт эталонное поведение поддерживаемого подмножества.
+- **KA:** украинские ключевые слова и Unicode-идентификаторы отображаются на каноническую семантику.
 
-| Поверхность | Текущая граница |
-|---|---|
-| Lexer, parser, семантические контракты и диагностика | Реализованный поддерживаемый срез, определённый Semantic Core |
-| CLI, REPL, Reaper Studio, LSP и DAP | Доступные инструменты; покрытие функций отслеживается отдельно |
-| Bytecode VM и typed IR | В работе; гарантиями являются только проверенные этапы |
-| Native C17 compiler/runtime | Частичный срез компилятора; не полная поддержка языка, object, ABI или runtime |
-| VOLT//15 native backend | Реализованная подмножина с intrinsic-gated runtime ABI |
-| Аппаратные службы и целевые backend | Не завершены; спецификации не доказывают выполнение на оборудовании |
+Пример:
 
-## Сборка и проверка
+~~~rpr
+craft double(value) {
+    yield value * 2
+}
 
-**Требования:** Python 3.10+, CMake, компилятор с поддержкой C17 и Git.
+make values := [1, 2, 3, 4, 5]
+make doubled := values :: map(double)
+emit doubled
+~~~
 
-Установите пакет в editable-режиме и запустите Reaper Studio:
+Поддержка конструкции зависит от конкретного backend. Наличие парсинга в одном инструменте не означает, что другой backend умеет её выполнять.
 
-    python -m pip install -e .
-    reaper-studio
+## Состояние реализации
 
-Запустите стандартный сценарий проверки:
+| Поверхность | Назначение | Граница зрелости |
+|---|---|---|
+| Lexer, parser и semantic checks | Frontend поддерживаемого подмножества | Определяется семантическими тестами и conformance corpus |
+| Python runtime | Эталонная семантика исполнения | Основной behavioral reference |
+| CLI и REPL | Проверка, запуск и отчёты | Python package entry points |
+| Reaper Studio | Tk desktop IDE для .rpr и .ka | Наличие IDE не означает паритет backend |
+| LSP и DAP | Редакторные протоколы | Возможности учитываются отдельно |
+| Native C17 compiler | Проверенный IR и ограниченный lowering | Частичная реализация без полного паритета языка, ABI и runtime |
+| VOLT//15 backend | Native subset с ограниченными intrinsics | Не является универсальным native backend |
+
+Успешная native-сборка подтверждает только реально собранные targets и проверенные случаи. Она не доказывает полную совместимость с .rpr или паритет с Python reference runtime.
+
+## Требования и установка
+
+- Python 3.10+ для пакета и reference runtime.
+- CMake 3.16+ и компилятор C17 для native targets.
+- Git.
+
+Установка из корня репозитория:
+
+~~~sh
+python -m pip install -e .
+~~~
+
+Проверка без исполнения:
+
+~~~sh
+python -m reaper --check examples/flow.rpr
+~~~
+
+Запуск через reference runtime:
+
+~~~sh
+python -m reaper examples/flow.rpr
+~~~
+
+Запуск Reaper Studio:
+
+~~~sh
+reaper-studio
+~~~
+
+Либо напрямую из checkout:
+
+~~~sh
+python reaper_desktop.py
+~~~
+
+## Проверка репозитория
 
 ~~~sh
 make verify-all
 ~~~
 
-Пример языка находится в [examples/flow.rpr](examples/flow.rpr). Он демонстрирует объявления craft, yield, make, композицию через :: и явную итерацию.
+Основная точка входа проверки — [scripts/verify-all.sh](scripts/verify-all.sh). Конкретный перечень проверок определяется её выводом и CI workflow текущего commit.
 
-Текущие CI и live-capture проверки недавно сообщали об ошибках. Команда выше является стандартной точкой входа, а не утверждением, что mainline сейчас проходит все проверки.
+Makefile также предоставляет стандартные цели:
 
-## Reaper Studio и интерфейс разработчика
+~~~sh
+make build
+make test
+~~~
 
-Reaper Studio предоставляет редакторскую среду для файлов, семантической инспекции, диагностики, сборки, тестирования, отладки и терминала. Векторное изображение показывает предполагаемую структуру, а сохранённый снимок Windows — реальную предыдущую сессию.
+## Основные параметры CLI
 
-Наличие Studio не означает завершение каждого этапа компилятора. Доступность UI, поддержка синтаксиса, паритет backend и привилегированные эффекты имеют отдельные статусы.
+| Команда или опция | Назначение |
+|---|---|
+| python -m reaper FILE.rpr | Исполнение через reference runtime |
+| --check / --lint | Парсинг и статический анализ без исполнения |
+| --syntax-only | Только lexer и parser |
+| --engine treewalk / --engine vm | Выбор reference execution engine |
+| --json | Структурированный результат и диагностика |
+| --profile | Время и число шагов интерпретатора |
+| --steps N, --items N, --text-length N | Ограничения ресурсов reference runtime |
+| --emit-c PATH | Генерация поддерживаемого подмножества C17 |
+| --native PATH | Сборка поддерживаемого native subset |
+| --capsule-root PATH | Локальное хранилище Capsule |
 
-## Карта архитектуры
+Полный список: python -m reaper --help. Загрузка native FFI включается явно через --allow-native-ffi; подключайте только доверенные библиотеки.
 
-    .rpr source
-       │
-       ▼
-    Lexer → Parser → Semantic Core → Typed IR
-                                  ├─ Reference execution
-                                  ├─ Bytecode VM
-                                  └─ Native C17 subset
-                                       │
-                                       ▼
-                             target-specific evidence
+## Архитектура и документация
 
-Нормативная семантика принадлежит Semantic Core. Python reference runtime — путь совместимости и bootstrap, а не определение языка или авторитет production runtime.
+- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Матрица функций](docs/FEATURES.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [Архитектура](docs/ARCHITECTURE.md)
+- [Conformance corpus](conformance/README.md)
+- [Профиль KA](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
+- [Reaper Studio](docs/REAPER_IDE.md)
+- [Индекс документации](docs/README.md)
+- [Участие](CONTRIBUTING.md) · [Безопасность](SECURITY.md)
 
-## Инженерные границы
-
-- Успешный тест подтверждает только проверенные конструкции, входы и backend.
-- Сборка C17 не означает полной поддержки .rpr, object/ABI совместимости или выполнения в операционной системе.
-- DABI64 и процессорные операции требуют отдельных контрактов и проверок для целевой платформы.
-- Предложения, каталоги и дорожные карты не являются доказательством готовности функции.
-
-См. [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md), [матрицу возможностей](docs/FEATURES.md), [корпус соответствия](conformance/README.md), [pipeline компилятора](docs/COMPILER_PIPELINE_V1.md) и [руководство Studio](docs/REAPER_IDE.md).
-
-Перед изменением синтаксиса, семантики, IR, runtime или backend прочитайте [CONTRIBUTING.md](CONTRIBUTING.md). Об уязвимостях сообщайте через [SECURITY.md](SECURITY.md). Лицензия Reaper — [Apache-2.0](LICENSE).
+При изменениях сохраняйте контракты синтаксиса, семантики, IR, runtime и backend. Лицензия: [Apache-2.0](LICENSE).
