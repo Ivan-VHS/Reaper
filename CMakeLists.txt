@@ -125,6 +125,15 @@ endif()
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# C17 cross-repository BAV verdict policy shared by native Reaper hosts.
+add_library(reaper_bav_federation STATIC src/bav_federation.c)
+target_include_directories(reaper_bav_federation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_bav_federation PRIVATE /W4)
+else()
+    target_compile_options(reaper_bav_federation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Strict, statically typed C17 representations for fixed domain contracts.
 add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
 target_include_directories(reaper_strict_types_v1 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -286,6 +295,11 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+ add_executable(reaper-bav-federation-tests tests/test_bav_federation.c)
+ target_link_libraries(reaper-bav-federation-tests PRIVATE reaper_bav_federation)
+ reaper_enable_native_test_assertions(reaper-bav-federation-tests)
+ add_test(NAME native-bav-federation-verdict-contract COMMAND reaper-bav-federation-tests)
+
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-resource-runtime-abi-tests)
