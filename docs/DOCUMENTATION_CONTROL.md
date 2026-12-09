@@ -124,3 +124,19 @@ These checks are wired into repository CI. They do not verify external-link avai
 - [ ] Record breaking changes, compatibility effects, migration steps and rollback behavior.
 - [ ] Preserve license, author and third-party notices.
 - [ ] Do not claim CI, benchmarks, audits or stable releases without artifacts for the relevant revision.
+
+## Compression without semantic loss
+
+Follow [Documentation Compression and Integrity Standard](DOCUMENTATION_COMPRESSION_STANDARD.md). Remove repeated wording and navigation noise only after mapping the facts in the original page. Preserve exact identifiers, syntax, defaults, units, limits, prerequisites, ordering, side effects, error behavior, rollback, safety boundaries and evidence qualifiers. Keep one canonical definition per topic; summaries and indexes link to the owner page.
+
+For every documentation change:
+- [ ] Check claims against the owning source, build configuration, schema, test or CI evidence.
+- [ ] Retain all unique inputs, outputs, edge cases, warnings, failure paths and recovery instructions.
+- [ ] Keep implemented, partial, specified, planned, simulated and verified states distinct.
+- [ ] Check commands, relative paths, anchors, examples, locale parity and the complete diff.
+- [ ] Update the topic hub and documentation index when a page is added, renamed or removed.
+
+
+### Repository-specific details that must not be compressed away
+
+Preserve accepted grammar and semantic-core rules, stable diagnostic codes, AST/IR/ABI contracts, runtime/backend maturity, effects, ownership, quotas and platform/toolchain boundaries.
