@@ -98,6 +98,61 @@ int main(void) {
         assert(reaper_rv32_assemble(&invalid_fence, 1u, NULL, 0u, &object) ==
                REAPER_BACKEND_INVALID_ARGUMENT);
     }
+    {
+        static const char source[] =
+            ".text\n"
+            ".globl _start\n"
+            "_start:\n"
+            "    li a0, 42\n"
+            "    li a7, 93\n"
+            "    ecall\n"
+            "loop:\n"
+            "    addi t0, t0, 1\n"
+            "    bne t0, a0, loop\n"
+            "    ret\n";
+        ReaperRv32AssemblerDiagnostic diagnostic;
+        assert(reaper_rv32_assemble_source(source, sizeof(source) - 1u,
+                                           &object, &diagnostic) == REAPER_BACKEND_OK);
+        assert(diagnostic.status == REAPER_BACKEND_OK);
+        assert(object.word_count == 6u);
+        assert(object.symbol_count == 2u);
+        assert(object.relocation_count == 1u);
+        assert(object.words[0] == UINT32_C(0x02A00513));
+        assert(object.words[1] == UINT32_C(0x05D00893));
+        assert(object.words[2] == UINT32_C(0x00000073));
+        assert(object.words[3] == UINT32_C(0x00128293));
+        assert(object.words[4] == UINT32_C(0x00A29063));
+        assert(object.words[5] == UINT32_C(0x00008067));
+    }
+    {
+        static const char source[] = "li t0, 0x12345678\n";
+        ReaperRv32AssemblerDiagnostic diagnostic;
+        assert(reaper_rv32_assemble_source(source, sizeof(source) - 1u,
+                                           &object, &diagnostic) == REAPER_BACKEND_OK);
+        assert(object.word_count == 2u);
+    }
+    {
+        static const char source[] = "bne x1, x2, missing_label\n";
+        ReaperRv32AssemblerDiagnostic diagnostic;
+        assert(reaper_rv32_assemble_source(source, sizeof(source) - 1u,
+                                           &object, &diagnostic) ==
+               REAPER_BACKEND_UNRESOLVED_SYMBOL);
+        assert(strcmp(diagnostic.code, "RASM-E018") == 0);
+    }
+    {
+        static const char source[] = "duplicate:\naddi x0, x0, 0\nduplicate:\n";
+        ReaperRv32AssemblerDiagnostic diagnostic;
+        assert(reaper_rv32_assemble_source(source, sizeof(source) - 1u,
+                                           &object, &diagnostic) ==
+               REAPER_BACKEND_DUPLICATE_SYMBOL);
+    }
+    {
+        static const char source[] = ".data\n";
+        ReaperRv32AssemblerDiagnostic diagnostic;
+        assert(reaper_rv32_assemble_source(source, sizeof(source) - 1u,
+                                           &object, &diagnostic) ==
+               REAPER_BACKEND_SYNTAX_ERROR);
+    }
     puts("RV32I assembler backend tests passed");
     return 0;
 }
