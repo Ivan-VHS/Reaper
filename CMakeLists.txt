@@ -196,6 +196,27 @@ if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
+# Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
+add_library(reaper_native_backend STATIC
+    src/program_parser.c
+    src/hir.c
+    src/mir.c
+    src/lir.c
+    src/codegen_dak_lir.c
+)
+target_include_directories(reaper_native_backend PUBLIC
+    \${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(reaper_native_backend PUBLIC reaper_core)
+set_target_properties(reaper_native_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_native_backend PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_backend PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
+endif()
+
 # The static core is also linked into the optional shared ABI bridge.
 set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -263,7 +284,7 @@ else()
  endforeach()
 endif()
 add_executable(reaper-c src/main.c)
-target_link_libraries(reaper-c PRIVATE reaper_core)
+target_link_libraries(reaper-c PRIVATE reaper_native_backend)
 add_executable(reaper-godra src/godra_cli.c)
 target_link_libraries(reaper-godra PRIVATE reaper_core)
 add_executable(reaper-harw src/harw_cli.c)
@@ -320,6 +341,47 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
+
+ add_executable(reaper-program-parser-tests tests/test_program_parser.c)
+ target_link_libraries(reaper-program-parser-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-program-parser-tests)
+ add_test(NAME native-program-parser COMMAND reaper-program-parser-tests)
+
+ add_executable(reaper-hir-tests tests/test_hir.c)
+ target_link_libraries(reaper-hir-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-hir-tests)
+ add_test(NAME native-hir-semantics COMMAND reaper-hir-tests)
+
+ add_executable(reaper-mir-tests tests/test_mir.c)
+ target_link_libraries(reaper-mir-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-mir-tests)
+ add_test(NAME native-mir-cfg COMMAND reaper-mir-tests)
+
+ add_executable(reaper-lir-tests tests/test_lir.c)
+ target_link_libraries(reaper-lir-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-lir-tests)
+ add_test(NAME native-lir-lowering COMMAND reaper-lir-tests)
+
+ add_executable(reaper-dabi64-lir-tests tests/test_codegen_dak_lir.c)
+ target_link_libraries(reaper-dabi64-lir-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-dabi64-lir-tests)
+ add_test(NAME native-dabi64-lir-codegen COMMAND reaper-dabi64-lir-tests)
+
+ if(UNIX AND NOT APPLE AND
+     CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+  if(Python3_Interpreter_FOUND)
+   add_test(NAME native-dabi64-program-link-smoke
+    COMMAND \${Python3_EXECUTABLE}
+      \${CMAKE_CURRENT_SOURCE_DIR}/tests/native_dabi64_lir_smoke.py
+      --compiler $<TARGET_FILE:reaper-c>
+      --cc \${CMAKE_C_COMPILER}
+      --source \${CMAKE_CURRENT_SOURCE_DIR}/examples/native/program.rpr
+      --test-include \${CMAKE_CURRENT_SOURCE_DIR}/tests
+   )
+   set_tests_properties(native-dabi64-program-link-smoke PROPERTIES TIMEOUT 120)
+  endif()
+ endif()
 
  add_executable(reaper-harw-tests tests/test_harw.c)
  target_link_libraries(reaper-harw-tests PRIVATE reaper_core)
