@@ -25,6 +25,7 @@ from reaper.embedded import (
 )
 from reaper.errors import ReaperError
 from reaper.parser import parse
+from reaper.formatter import format_document
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
 from reaper.plugins import PluginError, PluginManager
@@ -135,6 +136,7 @@ class ReaperStudio(tk.Tk):
         edit_menu = tk.Menu(menu, tearoff=False)
         edit_menu.add_command(label="Найти…", command=self.find_text, accelerator="Ctrl+F")
         edit_menu.add_command(label="Перейти к строке…", command=self.goto_line, accelerator="Ctrl+G")
+        edit_menu.add_command(label="Форматировать Reaper-код", command=self.format_source, accelerator="Ctrl+Shift+I")
         edit_menu.add_command(label="Палитра команд…", command=self.show_command_palette, accelerator="Ctrl+K")
         edit_menu.add_separator()
         edit_menu.add_command(label="Выделить всё", command=lambda: self.editor.tag_add("sel", "1.0", "end-1c"))
@@ -566,6 +568,7 @@ class ReaperStudio(tk.Tk):
             "<Control-n>": self.new_file, "<Control-o>": self.open_file,
             "<Control-s>": self.save_file, "<Control-Shift-S>": self.save_as,
             "<Control-f>": self.find_text, "<Control-g>": self.goto_line,
+            "<Control-Shift-I>": self.format_source,
             "<F5>": self.run_source, "<Shift-F5>": self.check_source,
             "<Control-Shift-a>": self.inspect_ast,
             "<F9>": self.toggle_breakpoint,
@@ -707,6 +710,48 @@ class ReaperStudio(tk.Tk):
         self._refresh_title()
         self.status.set(f"Открыт: {path}")
         self._schedule_highlight()
+
+    def format_source(self) -> None:
+        """Format the active Reaper source through the canonical bounded formatter."""
+        if self.current_file is not None and self.current_file.suffix.lower() != ".rpr":
+            messagebox.showinfo(
+                "Форматирование Reaper",
+                "Встроенный formatter предназначен только для канонических файлов .rpr.",
+                parent=self,
+            )
+            return
+
+        source = self.editor.get("1.0", "end-1c")
+        try:
+            formatted = format_document(source)
+        except (TypeError, ValueError) as error:
+            messagebox.showerror(
+                "Не удалось форматировать Reaper-код", str(error), parent=self
+            )
+            return
+
+        if formatted == source:
+            self.status.set("Форматирование: изменений нет")
+            return
+
+        cursor = self.editor.index("insert")
+        line_text, column_text = cursor.split(".", 1)
+        line = max(1, int(line_text))
+        column = max(0, int(column_text))
+
+        self.editor.edit_separator()
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", formatted)
+        self.editor.mark_set("insert", f"{line}.{column}")
+        self.editor.see("insert")
+        self.editor.edit_separator()
+        self.editor.edit_modified(False)
+        self._dirty = True
+        self._refresh_title()
+        self._redraw_line_numbers()
+        self._schedule_highlight()
+        self._update_cursor_status()
+        self.status.set("Reaper-код отформатирован · изменения не сохранены")
 
     def save_file(self) -> bool:
         return self.save_as() if self.current_file is None else self._write_file(self.current_file)
@@ -989,6 +1034,7 @@ class ReaperStudio(tk.Tk):
                     self.status.set("Ошибка выполнения")
                 elif kind == "done":
                     self._running = False
+                    self._node_process = None
                     self.status.set(str(payload))
                 elif kind == "node-error":
                     self._running = False

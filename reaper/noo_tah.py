@@ -1,6 +1,6 @@
 """NOO TAH: cross-platform Node.js integration for Reaper."""
 from __future__ import annotations
-import argparse, json, os, shutil, subprocess, sys
+import argparse, json, math, os, shutil, subprocess, sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Mapping, Sequence
@@ -42,14 +42,16 @@ class Runtime:
             errors="replace", capture_output=capture, timeout=timeout, check=False)
 
     def npm_command(self, args: Sequence[str], *, cwd: Path | None = None,
+                    timeout: float | None = None,
                     capture: bool = True) -> subprocess.CompletedProcess[str]:
         if not self.npm_cli: raise RuntimeError("npm-cli.js not found; set NOO_TAH_NPM_CLI.")
-        return self.command([self.npm_cli,*args],cwd=cwd,capture=capture)
+        return self.command([self.npm_cli,*args],cwd=cwd,timeout=timeout,capture=capture)
 
     def npx_command(self, args: Sequence[str], *, cwd: Path | None = None,
+                    timeout: float | None = None,
                     capture: bool = True) -> subprocess.CompletedProcess[str]:
         if not self.npx_cli: raise RuntimeError("npx-cli.js not found; set NOO_TAH_NPX_CLI.")
-        return self.command([self.npx_cli,*args],cwd=cwd,capture=capture)
+        return self.command([self.npx_cli,*args],cwd=cwd,timeout=timeout,capture=capture)
 
     def versions(self) -> dict[str,str | None]:
         def value(expr: str) -> str | None:
@@ -81,19 +83,39 @@ def report(result: subprocess.CompletedProcess[str]) -> int:
     if result.stderr: print(result.stderr,file=sys.stderr,end="" if result.stderr.endswith("\n") else "\n")
     return result.returncode
 
+def positive_timeout(value: str) -> float:
+    try:
+        seconds = float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("timeout must be a number of seconds") from error
+    if not math.isfinite(seconds) or seconds < 0.1 or seconds > 86400.0:
+        raise argparse.ArgumentTypeError("timeout must be between 0.1 and 86400 seconds")
+    return seconds
+
+
+def add_timeout_option(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--timeout",
+        type=positive_timeout,
+        default=None,
+        metavar="SECONDS",
+        help="terminate this Node.js process after the given duration (0.1–86400 seconds)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     p=argparse.ArgumentParser(prog="reaper-noo-tah",description="Node.js runtime and ecosystem for Reaper")
     p.add_argument("--node",help="Explicit Node.js executable")
     s=p.add_subparsers(dest="action",required=True)
     s.add_parser("version"); s.add_parser("doctor")
-    x=s.add_parser("run"); x.add_argument("file"); x.add_argument("args",nargs=argparse.REMAINDER)
-    x=s.add_parser("check"); x.add_argument("file")
-    x=s.add_parser("eval"); x.add_argument("source")
-    x=s.add_parser("repl"); x.add_argument("args",nargs=argparse.REMAINDER)
-    x=s.add_parser("npm"); x.add_argument("args",nargs=argparse.REMAINDER)
-    x=s.add_parser("npx"); x.add_argument("args",nargs=argparse.REMAINDER)
-    x=s.add_parser("install"); x.add_argument("--cwd",default="."); x.add_argument("--ci",action="store_true")
-    x=s.add_parser("inspect"); x.add_argument("file"); x.add_argument("--host",default="127.0.0.1"); x.add_argument("--port",default="9229"); x.add_argument("--brk",action="store_true"); x.add_argument("args",nargs=argparse.REMAINDER)
+    x=s.add_parser("run"); add_timeout_option(x); x.add_argument("file"); x.add_argument("args",nargs=argparse.REMAINDER)
+    x=s.add_parser("check"); add_timeout_option(x); x.add_argument("file")
+    x=s.add_parser("eval"); add_timeout_option(x); x.add_argument("source")
+    x=s.add_parser("repl"); add_timeout_option(x); x.add_argument("args",nargs=argparse.REMAINDER)
+    x=s.add_parser("npm"); add_timeout_option(x); x.add_argument("args",nargs=argparse.REMAINDER)
+    x=s.add_parser("npx"); add_timeout_option(x); x.add_argument("args",nargs=argparse.REMAINDER)
+    x=s.add_parser("install"); add_timeout_option(x); x.add_argument("--cwd",default="."); x.add_argument("--ci",action="store_true")
+    x=s.add_parser("inspect"); add_timeout_option(x); x.add_argument("file"); x.add_argument("--host",default="127.0.0.1"); x.add_argument("--port",default="9229"); x.add_argument("--brk",action="store_true"); x.add_argument("args",nargs=argparse.REMAINDER)
     x=s.add_parser("project"); x.add_argument("--cwd",default=".")
     return p
 
@@ -105,16 +127,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         if a.action=="doctor":
             result=rt.doctor(); print(json.dumps(result,indent=2))
             return 0 if all(v["ok"] for v in result["capabilities"].values()) else 1
-        if a.action=="run": return report(rt.command([a.file,*a.args],capture=False))
-        if a.action=="check": return report(rt.command(["--check",a.file],capture=False))
-        if a.action=="eval": return report(rt.command(["-e",a.source],capture=False))
-        if a.action=="repl": return report(rt.command(a.args,capture=False))
-        if a.action=="npm": return report(rt.npm_command(a.args or ["--help"],capture=False))
-        if a.action=="npx": return report(rt.npx_command(a.args,capture=False))
-        if a.action=="install": return report(rt.npm_command(["ci"] if a.ci else ["install"],cwd=Path(a.cwd).resolve(),capture=False))
+        if a.action=="run": return report(rt.command([a.file,*a.args],timeout=a.timeout,capture=False))
+        if a.action=="check": return report(rt.command(["--check",a.file],timeout=a.timeout,capture=False))
+        if a.action=="eval": return report(rt.command(["-e",a.source],timeout=a.timeout,capture=False))
+        if a.action=="repl": return report(rt.command(a.args,timeout=a.timeout,capture=False))
+        if a.action=="npm": return report(rt.npm_command(a.args or ["--help"],timeout=a.timeout,capture=False))
+        if a.action=="npx": return report(rt.npx_command(a.args,timeout=a.timeout,capture=False))
+        if a.action=="install": return report(rt.npm_command(["ci"] if a.ci else ["install"],cwd=Path(a.cwd).resolve(),timeout=a.timeout,capture=False))
         if a.action=="inspect":
             flag="--inspect-brk" if a.brk else "--inspect"
-            return report(rt.command([f"{flag}={a.host}:{a.port}",a.file,*a.args],capture=False))
+            return report(rt.command([f"{flag}={a.host}:{a.port}",a.file,*a.args],timeout=a.timeout,capture=False))
         if a.action=="project":
             root=Path(a.cwd).resolve(); file=root/"package.json"
             if not file.is_file(): raise RuntimeError(f"No package.json found in {root}")
