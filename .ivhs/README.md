@@ -27,15 +27,18 @@ A Git bundle contains the repository's reachable refs and objects and can be
 stored without a running Git server:
 
 ```sh
-mkdir -p backups
-python3 tools/ivhs_sovereign.py bundle --output "backups/$(basename "$PWD").bundle"
-sha256sum --check "backups/$(basename "$PWD").bundle.sha256"
-git bundle verify "backups/$(basename "$PWD").bundle"
+BACKUP_DIR="${IVHS_BACKUP_DIR:-$HOME/ivhs-backups}/$(basename "$PWD")"
+mkdir -p "$BACKUP_DIR"
+python3 tools/ivhs_sovereign.py bundle --output "$BACKUP_DIR/$(basename "$PWD").bundle"
+sha256sum --check "$BACKUP_DIR/$(basename "$PWD").bundle.sha256"
+git bundle verify "$BACKUP_DIR/$(basename "$PWD").bundle"
 ```
 
-Keep backups on a separate encrypted medium, restrict access to them, and test
-restoration on a disposable clone. The bundle and checksum do not include
-external package registries, CI secrets, runner credentials or service data.
+Set `IVHS_BACKUP_DIR` to a directory on separate encrypted storage (the default
+is `$HOME/ivhs-backups`). Keep access restricted and test restoration on a
+disposable clone. Git bundles contain committed Git objects and refs only; they
+do not include uncommitted work, Git LFS payloads, external package registries,
+CI secrets, runner credentials, issues/PR metadata or service data.
 
 ## Mirror to the internal Git host
 
