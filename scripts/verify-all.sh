@@ -134,6 +134,12 @@ verify_examples() {
   done
 
   "$PYTHON" -m reaper --check "$ROOT/federation/ivan-vhs-six-repo.v1.rpr"
+  "$PYTHON" -m reaper --check "$ROOT/domains/akira/conformance.rpr"
+
+  "$PYTHON" -m reaper "$ROOT/domains/akira/conformance.rpr" | tee akira-world-treewalk.out
+  grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-treewalk.out
+  "$PYTHON" -m reaper --engine vm "$ROOT/domains/akira/conformance.rpr" | tee akira-world-vm.out
+  grep -qx 'AKIRA_WORLD_POLICY_V1:PASS' akira-world-vm.out
 
   "$PYTHON" -m reaper "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-treewalk.out
   grep -qx 'REAPER_SEMANTIC_VOCABULARY_V1:PASS' semantic-vocabulary-treewalk.out
