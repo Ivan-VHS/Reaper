@@ -14,6 +14,58 @@ _DEFINITIONS = {
     "RPR-E0101": {"code":"RPR-E0101","severity":"error","title":"Execution budget exceeded","summary":"The program exceeded a configured instruction or resource limit.","causes":"An unexpectedly large workload, a non-terminating loop, or a limit that is too low for the intended input.","help":"Reduce the input or simplify the loop. Increase the specific budget only after reviewing the resource cost."},
     "RPR-E0110": {"code":"RPR-E0110","severity":"error","title":"MAZA foundation operation failed","summary":"A live foundation could not be attached, resolved, refreshed or detached safely.","causes":"The local source is missing, invalid, exceeds a boundary, conflicts with an alias, or fails while being refreshed.","help":"Check the .rpr source path and export contract. A failed refresh preserves the last known-good namespace; inspect maza_status() and repair the source before retrying."},
     "RPR-W0001": {"code":"RPR-W0001","severity":"warning","title":"Incomplete delimiter","summary":"The document contains an opening delimiter without a matching closer.","causes":"The user may still be typing, or the closing delimiter may have been omitted.","help":"Add the matching closing delimiter. This warning is intentionally non-fatal while editing an incomplete document."},
+
+}
+
+_UKRAINIAN_TEXT = {
+    "RPR-E0000": (
+        "Не класифікована помилка Reaper",
+        "Reaper зупинився через помилку, для якої ще не визначено точнішу категорію.",
+        "Для нового типу помилки може бракувати окремого запису в каталозі.",
+        "Перегляньте початкове повідомлення та додайте відсутню категорію до реєстру діагностик.",
+    ),
+    "RPR-E0001": (
+        "Неприпустимий символ або токен",
+        "Лексер знайшов символ або токен, якого немає в поточній граматиці Reaper.",
+        "Можлива описка, непідтримуваний символ або незавершений рядковий літерал.",
+        "Перевірте виділений символ, закрийте рядкові літерали та використовуйте оператори, підтримані цією версією Reaper.",
+    ),
+    "RPR-E0013": (
+        "Неправильний синтаксис Reaper",
+        "Послідовність токенів не утворює оператора чи виразу, дозволеного парсером.",
+        "Можливо, пропущено роздільник, неправильно записано оголошення або використано непідтримувану конструкцію.",
+        "Перевірте вказаний токен і вираз перед ним. Додайте потрібний роздільник або перенесення рядка чи скористайтеся синтаксисом поточної граматики.",
+    ),
+    "RPR-E0014": (
+        "Неочікуваний закривальний роздільник",
+        "Закривальна дужка не має відповідної відкривальної дужки в цій позиції.",
+        "Зайва закривальна дужка або раніше відкриту дужку закрито в неправильному порядку.",
+        "Зіставте закривальну дужку з останньою сумісною відкривальною; приберіть зайву або виправте вкладеність.",
+    ),
+    "RPR-E0100": (
+        "Операцію виконання відхилено",
+        "Інтерпретатор відхилив операцію під час обчислення програми.",
+        "Неприпустимі типи операндів, ділення на нуль, відсутнє значення або порушений контракт виконання.",
+        "Перевірте операцію та її вхідні значення. Явно обробляйте відсутні або неприпустимі дані перед повторною спробою.",
+    ),
+    "RPR-E0101": (
+        "Перевищено бюджет виконання",
+        "Програма перевищила встановлений ліміт інструкцій або ресурсів.",
+        "Надто великий обсяг даних, нескінченний цикл або замалий ліміт для заданого входу.",
+        "Зменште обсяг вхідних даних або спростіть цикл. Збільшуйте конкретний ліміт лише після оцінки витрат ресурсів.",
+    ),
+    "RPR-E0110": (
+        "Не вдалося виконати операцію MAZA",
+        "Не вдалося безпечно під'єднати, знайти, оновити або від'єднати основу MAZA.",
+        "Локальне джерело відсутнє, некоректне, перевищує межі, конфліктує з псевдонімом або не оновлюється.",
+        "Перевірте шлях до джерела .rpr та контракт експорту. Після невдалого оновлення зберігається останній справний простір імен; перевірте maza_status() і виправте джерело.",
+    ),
+    "RPR-W0001": (
+        "Незавершена дужка",
+        "У документі є відкривальна дужка без відповідної закривальної.",
+        "Користувач іще вводить код або закривальну дужку пропущено.",
+        "Додайте відповідну закривальну дужку. Під час редагування неповного документа це попередження не блокує роботу.",
+    ),
 }
 _LOCATION = re.compile(r"^(?P<file>.+?):(?P<line>[0-9]+):(?P<column>[0-9]+):\s*(?P<message>.*)$")
 
@@ -34,16 +86,40 @@ class StructuredDiagnostic:
         return asdict(self)
 
 
-def explain_diagnostic(code: str) -> dict[str, str] | None:
-    definition = _DEFINITIONS.get(code.strip().upper()) if isinstance(code, str) else None
-    return dict(definition) if definition else None
+def _localized_definition(code: str, locale: str) -> dict[str, str] | None:
+    definition = _DEFINITIONS.get(code)
+    if definition is None:
+        return None
+    result = dict(definition)
+    if locale == "uk":
+        text = _UKRAINIAN_TEXT.get(code)
+        if text is not None:
+            result.update(zip(("title", "summary", "causes", "help"), text))
+    return result
 
 
-def diagnostic_definitions() -> tuple[dict[str, str], ...]:
-    return tuple(dict(item) for item in _DEFINITIONS.values())
+def explain_diagnostic(code: str, locale: str = "en") -> dict[str, str] | None:
+    normalized = code.strip().upper() if isinstance(code, str) else ""
+    return _localized_definition(normalized, locale)
 
 
-def diagnose_exception(error: ReaperError, fallback_file: str | None = None) -> StructuredDiagnostic:
+def diagnostic_definitions(locale: str = "en") -> tuple[dict[str, str], ...]:
+    return tuple(
+        item for code in _DEFINITIONS
+        if (item := _localized_definition(code, locale)) is not None
+    )
+
+
+def diagnose_exception(
+    error: ReaperError,
+    fallback_file: str | None = None,
+    locale: str | None = None,
+) -> StructuredDiagnostic:
+    selected_locale = locale or getattr(error, "locale", None)
+    if selected_locale is None and isinstance(fallback_file, str):
+        if fallback_file.lower().endswith((".ka", ".most-uk")):
+            selected_locale = "uk"
+    definition_locale = selected_locale or "en"
     if isinstance(error, LexError):
         code = "RPR-E0001"
     elif isinstance(error, ParseError):
@@ -78,7 +154,7 @@ def diagnose_exception(error: ReaperError, fallback_file: str | None = None) -> 
     else:
         end_column = column + 1
 
-    definition = _DEFINITIONS[code]
+    definition = _localized_definition(code, definition_locale) or _DEFINITIONS[code]
     return StructuredDiagnostic(
         code=code,
         severity=definition["severity"],

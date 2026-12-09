@@ -1,4 +1,4 @@
-# Reaper policy reference for DuckOS system-service operations 111–130.
+# Reaper policy reference for DAK system-service operations 111–130.
 # Pure validation only: this file does not issue syscalls or claim native AOT parity.
 # Request layout: [operation_id, abi_major, abi_minor, request_id,
 #                 deadline_ms, input_bytes, output_bytes].
@@ -87,4 +87,4 @@ assert(not service_transition_valid("active", "registered"), "illegal lifecycle 
 assert(log_record_valid([3, 256, 1001, 9000]), "bounded structured log record")
 assert(not log_record_valid([9, 256, 1001, 9000]), "invalid log severity is rejected")
 
-emit "REAPER_DUCKOS_SERVICE_POLICY:PASS"
+emit "REAPER_DAK_SERVICE_POLICY:PASS"

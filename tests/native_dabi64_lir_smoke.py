@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile a complete scalar Reaper program for the DuckOS DABI64 v1 ABI."""
+"""Compile a complete scalar Reaper program for the DAK DABI64 v1 ABI."""
 
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ CALLER = r"""
 #include <stdint.h>
 #include <string.h>
 
-int duck_program(void);
-int duck_fn_2(void);
-int duck_fn_3(void);
-int duck_fn_4(void);
+int dak_program(void);
+int dak_fn_2(void);
+int dak_fn_3(void);
+int dak_fn_4(void);
 
 static int invoke_program(const DuckCallFrame *frame, DuckCallResult *result) {
     long status;
@@ -27,7 +27,7 @@ static int invoke_program(const DuckCallFrame *frame, DuckCallResult *result) {
         "andq $-32, %%rsp\n\t"
         "movq %1, %%r10\n\t"
         "movq %2, %%r11\n\t"
-        "call duck_program\n\t"
+        "call dak_program\n\t"
         "movq %%rbx, %%rsp\n\t"
         : "=a"(status)
         : "r"(frame), "r"(result)
@@ -44,7 +44,7 @@ static int invoke_calculate(const DuckCallFrame *frame, DuckCallResult *result) 
         "andq $-32, %%rsp\n\t"
         "movq %1, %%r10\n\t"
         "movq %2, %%r11\n\t"
-        "call duck_fn_2\n\t"
+        "call dak_fn_2\n\t"
         "movq %%rbx, %%rsp\n\t"
         : "=a"(status)
         : "r"(frame), "r"(result)
@@ -61,7 +61,7 @@ static int invoke_overflow(const DuckCallFrame *frame, DuckCallResult *result) {
         "andq $-32, %%rsp\n\t"
         "movq %1, %%r10\n\t"
         "movq %2, %%r11\n\t"
-        "call duck_fn_3\n\t"
+        "call dak_fn_3\n\t"
         "movq %%rbx, %%rsp\n\t"
         : "=a"(status)
         : "r"(frame), "r"(result)
@@ -78,7 +78,7 @@ static int invoke_divide(const DuckCallFrame *frame, DuckCallResult *result) {
         "andq $-32, %%rsp\n\t"
         "movq %1, %%r10\n\t"
         "movq %2, %%r11\n\t"
-        "call duck_fn_4\n\t"
+        "call dak_fn_4\n\t"
         "movq %%rbx, %%rsp\n\t"
         : "=a"(status)
         : "r"(frame), "r"(result)
@@ -191,7 +191,7 @@ def main() -> int:
             str(args.compiler),
             "--emit-asm",
             "--target",
-            "duckos-dabi64-v1",
+            "dak-dabi64-v1",
             str(args.source),
             "-o",
             str(assembly),
@@ -209,7 +209,7 @@ def main() -> int:
         ])
         run([str(executable)])
 
-    print("DuckOS DABI64 LIR smoke: functions, locals, calls, branches and while loops executed")
+    print("DAK DABI64 LIR smoke: functions, locals, calls, branches and while loops executed")
     return 0
 
 

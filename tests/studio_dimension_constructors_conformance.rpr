@@ -1,0 +1,93 @@
+# Reaper-native conformance for all twenty Studio dimension constructors.
+assert(studio_dimension_constructor_contract_valid(), "dimension constructor contract must be valid")
+assert(size(studio_dimension_constructor_catalog()) == 20, "exactly twenty constructors must be registered")
+
+make range_ok := range_user_interface_constructor("range.zoom", "Zoom level", 0, 10, 14, 0.5)
+assert(range_ok[0] == "OK" and range_ok[1][4][2] == 10 and range_ok[1][4][3] == 0.5, "range clamp/step failed")
+assert(range_user_interface_constructor("range.bad", "Bad", 8, 2, 3, 1)[0] == "ERR", "reversed range accepted")
+
+make extent_ok := extent_graphical_interface_creator("extent.editor", "Editor pane", 900, 700, 320, 200, 800, 600)
+assert(extent_ok[0] == "OK" and extent_ok[1][4][0] == 800 and extent_ok[1][4][1] == 600, "extent bounds failed")
+assert(extent_graphical_interface_creator("extent.bad", "Bad", 20, 20, 500, 200, 400, 600)[0] == "ERR", "contradictory extent accepted")
+
+make stretch_ok := stretch_visual_interface_developer("stretch.inspector", "Inspector", 1, 0.5, 280)
+assert(stretch_ok[0] == "OK" and stretch_ok[1][4][0] == 1, "stretch descriptor failed")
+assert(stretch_visual_interface_developer("stretch.bad", "Bad", -1, 1, 20)[0] == "ERR", "negative stretch accepted")
+
+make duration_eco := duration_human_computer_interface_maker("motion.panel", "Panel transition", 320, false, true)
+make duration_reduced := duration_human_computer_interface_maker("motion.focus", "Focus", 320, true, false)
+assert(duration_eco[0] == "OK" and duration_eco[1][4][1] == 80, "eco motion cap failed")
+assert(duration_reduced[0] == "OK" and duration_reduced[1][4][1] == 0, "reduced motion failed")
+assert(duration_human_computer_interface_maker("motion.bad", "Bad", -1, false, false)[0] == "ERR", "negative duration accepted")
+
+make interval_ok := interval_interaction_layer_architect("interval.timeline", "Timeline", 4, 16, 2)
+assert(interval_ok[0] == "OK" and interval_ok[1][4][2] == 2, "interval construction failed")
+assert(interval_interaction_layer_architect("interval.bad", "Bad", 16, 4, 1)[0] == "ERR", "reversed interval accepted")
+
+make scoped := scope_control_panel_assembler("scope.workspace", "Workspace commands", "workspace:local",
+    [["open", "Open project", "project.read"], ["publish", "Publish", "project.publish"]], ["project.read"])
+assert(scoped[0] == "OK", "scope panel rejected")
+assert(scoped[1][4][1][0][3] == true and scoped[1][4][1][1][3] == false, "missing grant did not disable action")
+assert(scope_control_panel_assembler("scope.bad", "Bad", "", [], [])[0] == "ERR", "empty scope accepted")
+
+make dashboard := reach_dashboard_generator("reach.home", "Home dashboard",
+    [["project", "Projects", "open-projects", true], ["release", "Release", "open-release", false], ["tests", "Tests", "open-tests", true]])
+assert(dashboard[0] == "OK", "dashboard construction failed")
+assert(dashboard[1][4][0][4] == 1 and dashboard[1][4][1][4] == 0 and dashboard[1][4][2][4] == 2, "disabled item received focus order")
+assert(reach_dashboard_generator("reach.bad", "Bad", [["x", "X", "x", true], ["x", "Again", "x2", true]])[0] == "ERR", "duplicate dashboard id accepted")
+
+assert(breadth_frontend_designer("breadth.820", "Narrow", 820)[1][4][1] == "narrow", "820 breakpoint mismatch")
+assert(breadth_frontend_designer("breadth.821", "Medium", 821)[1][4][1] == "medium", "821 breakpoint mismatch")
+assert(breadth_frontend_designer("breadth.1281", "Wide", 1281)[1][4][1] == "wide", "1281 breakpoint mismatch")
+assert(breadth_frontend_designer("breadth.bad", "Bad", -1)[0] == "ERR", "negative viewport accepted")
+
+make width_overflow := width_presentation_layer_fabricator("width.panel", "Inspector", 240, 360, 640, 180)
+assert(width_overflow[0] == "OK" and width_overflow[1][4][1] == true, "minimum-width overflow not reported")
+assert(width_presentation_layer_fabricator("width.bad", "Bad", 500, 300, 400, 600)[0] == "ERR", "invalid width constraints accepted")
+
+make distance_ok := distance_visual_framework_producer("distance.cards", "Card spacing", 10, 2)
+assert(distance_ok[0] == "OK" and distance_ok[1][4][2] == 20, "distance scaling failed")
+assert(distance_visual_framework_producer("distance.bad", "Bad", 10, 9)[0] == "ERR", "unbounded density accepted")
+
+make expanse_ok := expanse_interaction_system_manufacturer("expanse.editor", "Editor viewport", 800, 600, 1200, 400)
+assert(expanse_ok[0] == "OK" and expanse_ok[1][4][4] == true and expanse_ok[1][4][5] == false, "viewport overflow axes failed")
+assert(expanse_interaction_system_manufacturer("expanse.bad", "Bad", 0, 600, 10, 10)[0] == "ERR", "zero viewport accepted")
+
+make length_ok := length_display_interface_engineer("length.path", "File path", 120, 32, "ellipsis")
+assert(length_ok[0] == "OK" and length_ok[1][4][2] == true, "length overflow not identified")
+assert(length_display_interface_engineer("length.bad", "Bad", 12, 8, "truncate_silently")[0] == "ERR", "unknown overflow policy accepted")
+
+make coverage_ok := coverage_operating_interface_craftsman("coverage.build", "Build progress", 1, 4)
+assert(coverage_ok[0] == "OK" and coverage_ok[1][4][2] == 25 and coverage_ok[1][4][3] == "in_progress", "coverage calculation failed")
+assert(coverage_operating_interface_craftsman("coverage.bad", "Bad", 0, 0)[0] == "ERR", "zero total accepted")
+
+make spread_ok := spread_navigation_system_implementer("spread.tools", "Tools", 7, 100, 12, 224, true)
+assert(spread_ok[0] == "OK" and spread_ok[1][4][1] == 2 and spread_ok[1][4][2] == 4, "grid plan failed")
+assert(spread_navigation_system_implementer("spread.bad", "Bad", 7, 100, -1, 224, true)[0] == "ERR", "negative gap accepted")
+
+make scale_ok := scale_command_interface_formulator("scale.editor", "Editor zoom", 7.5, 3, 0.5, 8)
+assert(scale_ok[0] == "OK" and scale_ok[1][4][2] == 8, "scale did not clamp")
+assert(scale_command_interface_formulator("scale.bad", "Bad", 9, 1, 0.5, 8)[0] == "ERR", "out-of-range scale accepted")
+
+make amplitude_ok := amplitude_interface_layer_configurator("amplitude.focus", "Focus emphasis", 0.5, 0.2)
+assert(amplitude_ok[0] == "OK" and amplitude_ok[1][4][2] >= 0.599 and amplitude_ok[1][4][2] <= 0.601, "amplitude composition failed")
+assert(amplitude_interface_layer_configurator("amplitude.bad", "Bad", 1.2, 0.2)[0] == "ERR", "out-of-range intensity accepted")
+
+make sweep_ok := sweep_user_experience_layer_composer("sweep.import", "Import progress", 1, 320, true)
+assert(sweep_ok[0] == "OK" and sweep_ok[1][4][2] == 0 and sweep_ok[1][4][3] == "complete", "sweep or reduced motion failed")
+assert(sweep_user_experience_layer_composer("sweep.bad", "Bad", 1.1, 300, false)[0] == "ERR", "invalid progress accepted")
+
+make expansion_ok := expansion_visual_environment_constructor("expansion.inspector", "Inspector", true, 36, 240)
+assert(expansion_ok[0] == "OK" and expansion_ok[1][4][1] == 240 and expansion_ok[1][4][4] == "Collapse", "expansion state failed")
+assert(expansion_visual_environment_constructor("expansion.bad", "Bad", false, 240, 100)[0] == "ERR", "invalid expansion extent accepted")
+
+make traverse_ok := traverse_interaction_framework_integrator("traverse.editor", "Editor focus", ["file", "editor", "inspector"], "editor")
+assert(traverse_ok[0] == "OK" and traverse_ok[1][4][2] == 1, "initial focus order failed")
+assert(traverse_interaction_framework_integrator("traverse.bad", "Bad", ["file", "editor"], "missing")[0] == "ERR", "unreachable focus accepted")
+
+make extension_ok := extension_application_interface_system_architect("extension.palette", "Palette extension", "extension:palette",
+    ["studio.command.read"], ["studio.command.read"], [["open-command", "Open command", "studio.command.read"]])
+assert(extension_ok[0] == "OK" and extension_ok[1][4][3] == "pending_host_registration", "extension manifest failed")
+assert(extension_application_interface_system_architect("extension.bad", "Bad", "extension:unsafe", ["process.exec"], [], [])[0] == "ERR", "ungranted extension capability accepted")
+
+emit "REAPER_STUDIO_DIMENSION_CONSTRUCTORS_V1_OK"

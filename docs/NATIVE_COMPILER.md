@@ -12,8 +12,8 @@ The C17 compiler now has a connected whole-program path for a deliberately bound
   -> HIR name, scope, mutability and type checks
   -> MIR functions and control-flow graph
   -> LIR virtual registers and local stack slots
-  -> DuckOS DABI64 v1 GNU assembly
-  -> ELF64 relocatable object with DuckOS ABI identity
+  -> DAK DABI64 v1 GNU assembly
+  -> ELF64 relocatable object with DAK ABI identity
 ~~~
 
 The AST accepts declarations, immutable and mutable bindings, reassignment, craft functions and parameters, blocks, yield/emit, when/otherwise, loop while, each, lists, calls, indexes and the :: pipeline. HIR resolves names and checks lexical scopes, mutability, function arity and basic types. MIR builds function and control-flow representations. LIR assigns virtual registers, parameter maps and local slots.
@@ -33,7 +33,7 @@ The current full-program target compiles:
 A full source program is compiled with:
 
 ~~~sh
-./build/reaper-c --emit-asm --target duckos-dabi64-v1 \
+./build/reaper-c --emit-asm --target dak-dabi64-v1 \
     examples/native/program.rpr -o build/program.s
 ~~~
 
@@ -56,14 +56,14 @@ DABI64 is a custom x86-64 DAK calling convention, not System V.
 The frame is 48 bytes and carries the magic, major/minor ABI version, byte size, argument count, capture count, flags, reserved fields and argument/capture pointers. DAKValue and DAKCallResult are 16 bytes. V1 supports up to 64 scalar i64 arguments, no captures and zero flags. A generated function writes a typed result only on success.
 
 The ABI header and host-side reference validator live in the separate DAK repository:
-[DAK DABI64 header](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/include/duckos/abi/dabi64.h) · [DABI64 contract](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md).
+[DAK DABI64 header](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/include/dak/abi/dabi64.h) · [DABI64 contract](https://github.com/Ivan-VHS/DAK/blob/feat/dabi64-abi-runtime/docs/abi/DABI64.md).
 
 ## Produce a DAK-marked ELF object
 
 The compiler emits assembly. The host assembler currently creates the relocatable object; the finalizer verifies ELF64/x86-64, checks for the .note.DAK.abi section and sets the DAK EI_OSABI marker (0xD5):
 
 ~~~sh
-python scripts/duckos_assemble.py \
+python scripts/dak_assemble.py \
     --cc cc \
     --assembly build/program.s \
     --object build/program.o
@@ -133,3 +133,22 @@ The dedicated `native-typed-ir-u32-c17-backend` test compares generated output w
 - `--` introduces a statically resolved class-composition stack. Lowering requires compatible layouts, deterministic composition order and a verified dispatch table; dynamic class injection is not implied.
 
 All three remain `specified`. They are not accepted by the current reference parser or the native C17 compiler, and they do not extend the currently implemented AOT subset. The native backend must not infer executable support from this design document or from token recognition alone.
+
+
+## Windows x64 executable builds
+
+The C17 AOT path can now create a real Windows x64 console executable from the supported Reaper source subset. Use the explicit target so the compiler selects a Windows toolchain and verifies the resulting binary instead of trusting the filename:
+
+~~~sh
+python -m reaper build examples/native_target_runtime_smoke.rpr \
+    --target windows-x64 \
+    --output build/native-target-smoke.exe
+~~~
+
+The default cross-compiler is `x86_64-w64-mingw32-gcc`. Set `REAPER_WINDOWS_CC` or pass `--cc` to select another GCC/Clang-compatible MinGW-w64 driver. On Ubuntu/Debian, install the `gcc-mingw-w64-x86-64` package. The linker receives static MinGW runtime flags so the produced console executable does not depend on separate MinGW runtime DLLs.
+
+The shorter `reaper build source.rpr` command builds for the host and chooses the usual host executable suffix. `reaper build source.rpr --target windows-x64` defaults to `source.exe`. The existing `source.rpr --native output.exe --target windows-x64` form remains available.
+
+Before publishing the output, Reaper verifies the DOS `MZ` signature, PE signature, AMD64 machine identifier (`0x8664`), PE32+ optional-header magic (`0x20B`), executable-image flag and section-table bounds. An ELF/Mach-O file merely named `.exe` is rejected. The target is a Windows x86-64 console PE32+ executable; it is not a GUI-subsystem binary.
+
+**Implementation boundary:** Reaper still emits the checked C17 AOT subset for this route. MinGW-w64 performs machine-code generation, COFF/PE emission, CRT integration and linking. This does not claim that Reaper's planned direct PE/COFF writer, general-purpose native backend, complete language parity or self-hosted Windows ABI lowering is implemented. Unsupported source constructs continue to fail closed.

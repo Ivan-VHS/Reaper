@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble, link and execute programs using the DuckOS DABI64 v1 convention."""
+"""Assemble, link and execute programs using the DAK DABI64 v1 convention."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ typedef struct {
     const DuckValue *captures;
 } DuckCallFrame;
 
-int duck_program(void);
+int dak_program(void);
 
 static int invoke(const DuckCallFrame *frame, DuckCallResult *result) {
     long status;
@@ -46,7 +46,7 @@ static int invoke(const DuckCallFrame *frame, DuckCallResult *result) {
         "andq $-32, %%rsp\n\t"
         "movq %1, %%r10\n\t"
         "movq %2, %%r11\n\t"
-        "call duck_program\n\t"
+        "call dak_program\n\t"
         "movq %%rbx, %%rsp\n\t"
         : "=a"(status)
         : "r"(frame), "r"(result)
@@ -138,13 +138,13 @@ def main() -> int:
             assembly = work / f"{filename}.s"
             executable = work / filename.removesuffix(".rpr")
             run([
-                str(args.compiler), "--emit-asm", "--target", "duckos-dabi64-v1",
+                str(args.compiler), "--emit-asm", "--target", "dak-dabi64-v1",
                 str(args.examples_root / filename), "-o", str(assembly),
             ])
             run([args.cc, str(assembly), str(caller), "-o", str(executable)])
             run([str(executable), str(expected_status), expected_value])
 
-    print("DuckOS DABI64 smoke: 5 programs assembled, linked and executed")
+    print("DAK DABI64 smoke: 5 programs assembled, linked and executed")
     return 0
 
 

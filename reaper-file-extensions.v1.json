@@ -212,15 +212,15 @@
       "hot_reload": false
     },
     {
-      "id": "duckos.bav.security-bundle.v1",
+      "id": "dak.bav.security-bundle.v1",
       "extension": ".bav",
       "role": "BAV Security Bundle v1",
-      "domain": "external-duckos-security-bundle",
+      "domain": "external-dak-security-bundle",
       "contract_state": "external_contract",
       "implementation_state": "external",
       "parser_status": "external_not_supported",
       "invariants": [
-        "Owned by DuckOS BAV Security, not by Reaper buffer allocation.",
+        "Owned by DAK BAV Security, not by Reaper buffer allocation.",
         "Signed declarative policy only; no embedded executable code.",
         "Reaper context taxonomy is informational and never a malware verdict."
       ],
