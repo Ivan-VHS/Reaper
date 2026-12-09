@@ -118,7 +118,7 @@ The unified risk score is the maximum of the component scores, not a sum; this a
 
 The Reaper module is one component of the broader [BAV suite architecture](https://github.com/Ivan-VHS/DAK/blob/main/docs/BAV_REPOSITORY_INTEGRATION.md). The endpoint engine, AppGuard runtime controls, Red Sparrow review tool and CareGuard fault-containment modules keep their own evidence contracts. A green Reaper report does not mean that endpoint files were scanned.
 
-## 6. Safety and maturity boundaries
+## 7. Safety and maturity boundaries
 
 BAV is a repository/source security scanner and CI gate. It is **not yet** a general-purpose endpoint antivirus, kernel anti-malware driver, firewall, runtime EDR, process monitor, malware-signature cloud, disk quarantine service or operating-system sandbox. It does not claim to deliver those capabilities.
 
