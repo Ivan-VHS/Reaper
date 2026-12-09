@@ -120,7 +120,7 @@ class _Lowerer:
 
     def statement(self, node: Node) -> None:
         children = node.children or []
-        if node.kind in {"match", "let_else", "coalesce_change"}:
+        if node.kind in {"match", "let_else", "coalesce_change", "attempt", "throw"}:
             self.emit("EXEC_AST", node, node.token)
         elif node.kind == "declare":
             self.expression(children[0])
@@ -329,7 +329,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "EXEC_AST",
 }
 
 
