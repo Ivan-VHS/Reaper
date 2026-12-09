@@ -10,6 +10,7 @@ on:
       - "src/elf64.c"
       - "src/typed_ir.c"
       - "tests/test_native_x86_64_backend.c"
+      - "tests/run_native_x86_64_backend.py"
       - "CMakeLists.txt"
       - ".github/workflows/native-x86-64-typed-ir.yml"
   pull_request:
