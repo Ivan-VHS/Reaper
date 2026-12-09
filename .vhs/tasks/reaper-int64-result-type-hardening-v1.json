@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-int64-result-type-hardening-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "python",
+    "reaper"
+  ],
+  "rationale": "Reaper remains the semantic owner; C17 covers the native i64 parser and Python updates the reference static type checker."
+}
