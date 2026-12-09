@@ -1,0 +1,39 @@
+name: Sovereign Repository Readiness
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sovereign-readiness-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Audit, offline bundle and guard tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out complete history without a write credential
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Audit repository identity and sovereignty manifest
+        run: python3 tools/ivhs_sovereign.py audit
+
+      - name: Test mirror guards, remote identity and offline snapshots
+        run: python3 -m unittest discover -s tests -p "test_ivhs_sovereign.py" -v
+
+      - name: Create and verify a complete offline Git bundle
+        run: python3 tools/ivhs_sovereign.py bundle --output "$RUNNER_TEMP/sovereign.bundle"
+
+      - name: Verify bundle checksum independently
+        working-directory: ${{ runner.temp }}
+        run: sha256sum --check sovereign.bundle.sha256
