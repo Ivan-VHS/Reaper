@@ -414,7 +414,8 @@ def _validate_doc(doc: Any) -> dict[str, Any]:
     if "id" in result and (not isinstance(result["id"], str) or not _ID_RE.fullmatch(result["id"])):
         raise Octa8V2Error("document id has an invalid format")
     if "created_at" in result:
-        _validate_typed("datetime", result["created_at"])
+        _, canonical_created_at, _ = _validate_typed("datetime", result["created_at"])
+        result["created_at"] = canonical_created_at
     field_limits = {"source": 4096, "schema": 4096, "producer": 4096, "version": 128, "comment": 16384}
     for field, limit in field_limits.items():
         if field in result and (not isinstance(result[field], str) or len(result[field].encode("utf-8")) > limit):
@@ -524,8 +525,12 @@ def _validate_node(node: Any, depth: int, budget: list[int], ids: set[str]) -> N
     elif kind == "decimal":
         canonical = _decimal_text(value)
         if canonical != value: raise Octa8V2Error("decimal must use finite canonical fixed-point text")
-    elif kind == "date": _validate_typed("date", value)
-    elif kind == "datetime": _validate_typed("datetime", value)
+    elif kind == "date":
+        _, canonical_value, _ = _validate_typed("date", value)
+        if canonical_value != value: raise Octa8V2Error("date must use canonical YYYY-MM-DD text")
+    elif kind == "datetime":
+        _, canonical_value, _ = _validate_typed("datetime", value)
+        if canonical_value != value: raise Octa8V2Error("datetime must use canonical ISO-8601 text")
     elif kind == "duration": _validate_typed("duration", value)
     elif kind == "uuid":
         try:
