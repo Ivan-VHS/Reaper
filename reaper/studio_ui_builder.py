@@ -225,6 +225,7 @@ class NativeUIBuilder:
         self.window.minsize(1120, 720)
         self.document = default_ui_document()
         self.document_path: Path | None = None
+        self._dirty = False
         self.selected_id: str | None = None
         self.locale = tk.StringVar(value="ru")
         self.device = tk.StringVar(value="Desktop")
@@ -238,7 +239,7 @@ class NativeUIBuilder:
         self._refresh_duration_ms = 0.0
         self._build()
         self.refresh_all()
-        self.window.protocol("WM_DELETE_WINDOW", self.window.destroy)
+        self.window.protocol("WM_DELETE_WINDOW", self.close)
 
     def _build(self) -> None:
         root = ttk.Frame(self.window, padding=8)
@@ -420,17 +421,20 @@ class NativeUIBuilder:
             messagebox.showerror("UI Builder", str(error), parent=self.window)
             return
         self.selected_id = widget["id"]
+        self._dirty = True
         self.refresh_all()
         self.layers.selection_set(self.selected_id)
         self.status.set(f"Добавлен компонент {kind}")
 
     def move_selected(self, delta: int) -> None:
         if self.selected_id and move_ui_component(self.document, self.selected_id, delta):
+            self._dirty = True
             self.refresh_all()
             self.layers.selection_set(self.selected_id)
 
     def delete_selected(self) -> None:
         if self.selected_id and remove_ui_component(self.document, self.selected_id):
+            self._dirty = True
             self.selected_id = None
             self.refresh_all()
             self.status.set("Компонент удалён")
@@ -458,9 +462,10 @@ class NativeUIBuilder:
         except (ValueError, TypeError) as error:
             messagebox.showerror("Invalid component properties", str(error), parent=self.window)
             return
+        self._dirty = True
         self.refresh_all()
         self.layers.selection_set(self.selected_id)
-        self.status.set("Свойства компонента применены")
+        self.status.set("Свойства компонента применены · несохранённые изменения")
 
     def _draw_grid(self) -> None:
         self.preview_canvas.delete("grid")
@@ -598,7 +603,10 @@ class NativeUIBuilder:
                 self.form_data["presetId"] = selected
             elif widget["type"] == "switch.toggle":
                 self.form_data["autoNormalize"] = bool(variable.get())
-        self.document["form_data"] = dict(self.form_data)
+        updated = dict(self.form_data)
+        if updated != self.document.get("form_data", {}):
+            self._dirty = True
+        self.document["form_data"] = updated
 
     def submit_form(self) -> None:
         self._capture_form()
@@ -615,11 +623,13 @@ class NativeUIBuilder:
             return
         self.form_status.set("Локальный черновик проверен и обновлён; сетевой запрос не выполнялся")
         self.document["form_data"] = dict(self.form_data)
-        self.status.set("Form validation: PASS · local draft only")
+        self._dirty = True
+        self.status.set("Form validation: PASS · local draft only · unsaved")
 
     def reset_form(self) -> None:
         self.form_data = dict(default_ui_document()["form_data"])
         self.document["form_data"] = dict(self.form_data)
+        self._dirty = True
         self.refresh_preview()
         self.form_status.set("Форма сброшена к значениям по умолчанию")
 
@@ -665,15 +675,40 @@ class NativeUIBuilder:
         self.flow_output.insert("1.0", "\n".join(lines))
         self.flow_output.configure(state="disabled")
 
+    def _confirm_discard(self) -> bool:
+        if not self._dirty:
+            return True
+        answer = messagebox.askyesnocancel(
+            "Unsaved UI document",
+            "Save changes to the UI document before continuing?",
+            parent=self.window,
+        )
+        if answer is None:
+            return False
+        if answer:
+            self.save_document()
+            return not self._dirty
+        return True
+
+    def close(self) -> None:
+        if not self._confirm_discard():
+            return
+        self.window.destroy()
+
     def new_document(self) -> None:
+        if not self._confirm_discard():
+            return
         self.document = default_ui_document()
         self.form_data = dict(self.document["form_data"])
         self.document_path = None
         self.selected_id = None
+        self._dirty = False
         self.refresh_all()
         self.status.set("Создан новый UI-документ")
 
     def open_document(self) -> None:
+        if not self._confirm_discard():
+            return
         path = filedialog.askopenfilename(parent=self.window, title="Открыть native UI document",
                                           filetypes=(("Reaper UI JSON", "*.reaper-ui.json *.json"), ("JSON", "*.json")))
         if not path:
@@ -686,6 +721,7 @@ class NativeUIBuilder:
         self.document = document
         self.form_data = dict(document.get("form_data", {}))
         self.document_path = Path(path)
+        self._dirty = False
         self.selected_id = document["widgets"][0]["id"] if document["widgets"] else None
         self.locale.set(document.get("locale", "ru"))
         self.refresh_all()
@@ -710,6 +746,7 @@ class NativeUIBuilder:
             messagebox.showerror("Save UI document", str(error), parent=self.window)
             return
         self.document_path = path
+        self._dirty = False
         self.status.set(f"UI document saved: {path}")
 
     def _zoom_wheel(self, event: Any) -> str:
