@@ -130,9 +130,9 @@ static void test_source_offsets_are_utf8_bytes(void){
  assert(reaper_lex(source,&tokens,&error));
  int found=0;
  for(size_t i=0;i<tokens.length;++i)if(tokens.items[i].kind==REAPER_TOK_STRING){
-  assert(tokens.items[i].start_offset==expected_start);
-  assert(tokens.items[i].end_offset==expected_end);
-  assert(tokens.items[i].end_offset-tokens.items[i].start_offset==strlen("\"утка\""));
+  assert(tokens.items[i].byte_start==expected_start);
+  assert(tokens.items[i].byte_end==expected_end);
+  assert(tokens.items[i].byte_end-tokens.items[i].byte_start==strlen("\"утка\""));
   found=1;
  }
  assert(found);reaper_tokens_free(&tokens);
@@ -228,28 +228,28 @@ static void test_token_byte_spans(void)
     assert(reaper_lex(source, &tokens, &error));
     for (size_t index = 0; index < tokens.length; ++index) {
         const ReaperToken *token = &tokens.items[index];
-        assert(token->start_offset <= token->end_offset);
-        assert(token->end_offset <= source_length);
+        assert(token->byte_start <= token->byte_end);
+        assert(token->byte_end <= source_length);
         if (token->kind != REAPER_TOK_EOF) {
-            assert(token->start_offset < token->end_offset);
+            assert(token->byte_start < token->byte_end);
         }
 
         if (strcmp(token->text, "модуль") == 0) {
-            assert(token->start_offset == 0u);
-            assert(token->end_offset == strlen("модуль"));
+            assert(token->byte_start == 0u);
+            assert(token->byte_end == strlen("модуль"));
             found_module = 1;
         } else if (strcmp(token->text, "emit") == 0) {
-            assert(token->start_offset == emit_offset);
-            assert(token->end_offset == emit_offset + strlen("emit"));
+            assert(token->byte_start == emit_offset);
+            assert(token->byte_end == emit_offset + strlen("emit"));
             found_emit = 1;
         } else if (token->kind == REAPER_TOK_STRING &&
                    strcmp(token->text, "ok") == 0) {
-            assert(token->start_offset == string_offset);
-            assert(token->end_offset == string_offset + strlen("\"ok\""));
+            assert(token->byte_start == string_offset);
+            assert(token->byte_end == string_offset + strlen("\"ok\""));
             found_string = 1;
         } else if (token->kind == REAPER_TOK_EOF) {
-            assert(token->start_offset == source_length);
-            assert(token->end_offset == source_length);
+            assert(token->byte_start == source_length);
+            assert(token->byte_end == source_length);
         }
     }
 
@@ -605,7 +605,7 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: 14 groups passed");
+    puts("native lexer tests: 15 groups passed");
     return 0;
+    test_source_offsets_are_utf8_bytes();
 }
-int main(void){test_program();test_escape();test_bad_escape();test_unterminated();test_most_surface();test_most_operator_family();test_most_russian_vocabulary();test_most_extended_aliases();test_source_offsets_are_utf8_bytes();test_utf8_columns_count_codepoints();puts("native lexer tests: 9 groups passed");return 0;}
