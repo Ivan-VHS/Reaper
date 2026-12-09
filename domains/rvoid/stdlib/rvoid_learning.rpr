@@ -159,9 +159,9 @@ export craft validate_training_dataset(dataset) {
         not _rvoid_learning_integer(dataset[4], 1, 9223372036854775807) {
         yield "RVOID-LEARNING-DATASET-0003: dataset identity, digest or timestamp is invalid"
     }
-    when kind(dataset[2]) != "list" or size(dataset[2]) < 2 or
+    when kind(dataset[2]) != "list" or size(dataset[2]) < 3 or
         size(dataset[2]) > RVOID_LEARNING_MAX_SAMPLES {
-        yield "RVOID-LEARNING-DATASET-0004: dataset must contain 2..4096 samples"
+        yield "RVOID-LEARNING-DATASET-0004: dataset must contain 3..4096 samples"
     }
 
     vary sample_ids := []
@@ -227,35 +227,23 @@ export craft training_admit(dataset, policy) {
 
     vary train_count := 0
     vary validation_count := 0
+    vary test_count := 0
     each sample in dataset[2] {
-        when sample[15] == "train" {
-            when sample[14] != "approved" {
-                yield ["deny", "RVOID-LEARNING-ADMIT-0001: every training label must be approved"]
-            }
-            when policy[8] and not sample[12] {
-                yield ["deny", "RVOID-LEARNING-ADMIT-0002: policy requires human-reviewed training samples"]
-            }
-            when sample[4] == "synthetic_verified" and not policy[7] {
-                yield ["deny", "RVOID-LEARNING-ADMIT-0003: verified synthetic samples are disabled by policy"]
-            }
-            change train_count := train_count + 1
+        when sample[4] == "synthetic_verified" and not policy[7] {
+            yield ["deny", "RVOID-LEARNING-ADMIT-0003: verified synthetic samples are disabled in every dataset split"]
         }
-        when sample[15] == "validation" {
-            when sample[14] != "approved" {
-                yield ["deny", "RVOID-LEARNING-ADMIT-0004: every validation label must be approved"]
-            }
-            when policy[8] and not sample[12] {
-                yield ["deny", "RVOID-LEARNING-ADMIT-0005: policy requires human-reviewed validation samples"]
-            }
-            change validation_count := validation_count + 1
+        when sample[14] != "approved" {
+            yield ["deny", "RVOID-LEARNING-ADMIT-0001: every train, validation and test label must be approved"]
         }
+        when policy[8] and not sample[12] {
+            yield ["deny", "RVOID-LEARNING-ADMIT-0002: policy requires human-reviewed samples in every dataset split"]
+        }
+        when sample[15] == "train" { change train_count := train_count + 1 }
+        when sample[15] == "validation" { change validation_count := validation_count + 1 }
+        when sample[15] == "test" { change test_count := test_count + 1 }
     }
     when train_count > policy[6] {
         yield ["deny", "RVOID-LEARNING-ADMIT-0006: training sample count exceeds policy quota"]
-    }
-    vary test_count := 0
-    each sample in dataset[2] {
-        when sample[15] == "test" { change test_count := test_count + 1 }
     }
     yield [
         "admit", dataset[1], train_count, validation_count, test_count,
@@ -264,8 +252,8 @@ export craft training_admit(dataset, policy) {
 }
 
 export craft validate_learning_evaluation(report) {
-    when kind(report) != "list" or size(report) != 13 {
-        yield "RVOID-LEARNING-EVAL-0001: evaluation record must contain 13 fields"
+    when kind(report) != "list" or size(report) != 18 {
+        yield "RVOID-LEARNING-EVAL-0001: evaluation record must contain 18 fields"
     }
     when report[0] != RVOID_LEARNING_EVALUATION_SCHEMA {
         yield "RVOID-LEARNING-EVAL-0002: evaluation schema is unsupported"
@@ -279,28 +267,32 @@ export craft validate_learning_evaluation(report) {
         yield "RVOID-LEARNING-EVAL-0004: candidate must differ from the baseline artifact"
     }
     when not _rvoid_learning_integer(report[4], 1, RVOID_LEARNING_MAX_SAMPLES) or
-        not _rvoid_learning_integer(report[5], 0, 9223372036854775807) or
-        not _rvoid_learning_integer(report[6], 0, 9223372036854775807) {
-        yield "RVOID-LEARNING-EVAL-0005: validation count or Q16.16 loss is invalid"
+        not _rvoid_learning_integer(report[9], 1, RVOID_LEARNING_MAX_SAMPLES) {
+        yield "RVOID-LEARNING-EVAL-0005: validation and test sample counts are invalid"
+    }
+    when not _rvoid_learning_integer(report[5], 0, 9223372036854775807) or
+        not _rvoid_learning_integer(report[6], 0, 9223372036854775807) or
+        not _rvoid_learning_integer(report[10], 0, 9223372036854775807) or
+        not _rvoid_learning_integer(report[11], 0, 9223372036854775807) {
+        yield "RVOID-LEARNING-EVAL-0006: validation or test Q16.16 loss is invalid"
     }
     when not _rvoid_learning_integer(report[7], 0, RVOID_LEARNING_MAX_ACCURACY_PPM) or
         not _rvoid_learning_integer(report[8], 0, RVOID_LEARNING_MAX_ACCURACY_PPM) or
-        not _rvoid_learning_integer(report[9], 0, 100000) {
-        yield "RVOID-LEARNING-EVAL-0006: accuracy or safety regression count is invalid"
+        not _rvoid_learning_integer(report[12], 0, RVOID_LEARNING_MAX_ACCURACY_PPM) or
+        not _rvoid_learning_integer(report[13], 0, RVOID_LEARNING_MAX_ACCURACY_PPM) or
+        not _rvoid_learning_integer(report[14], 0, 100000) {
+        yield "RVOID-LEARNING-EVAL-0007: validation/test accuracy or safety regression count is invalid"
     }
-    when kind(report[10]) != "boolean" or
-        not _rvoid_learning_text(report[12], 512) {
-        yield "RVOID-LEARNING-EVAL-0007: approval state and candidate artifact reference are required"
+    when kind(report[15]) != "boolean" or
+        not _rvoid_learning_text(report[17], 512) {
+        yield "RVOID-LEARNING-EVAL-0008: approval state and candidate artifact reference are required"
     }
-    when report[10] and not _rvoid_learning_text(report[11], 512) {
-        yield "RVOID-LEARNING-EVAL-0008: approved candidate requires an approval-evidence reference"
+    when report[15] and not _rvoid_learning_text(report[16], 512) {
+        yield "RVOID-LEARNING-EVAL-0009: approved candidate requires an approval-evidence reference"
     }
     yield ""
 }
 
-# This is an admission decision, not a weight write. The host must still verify
-# hashes/signatures, back up the active artifact, canary the candidate and keep
-# an immediate rollback path. No function in this module mutates model weights.
 export craft candidate_admit(dataset, policy, report) {
     make admission := training_admit(dataset, policy)
     when admission[0] != "admit" { yield admission }
@@ -309,17 +301,20 @@ export craft candidate_admit(dataset, policy, report) {
     when report[3] != dataset[3] {
         yield ["deny", "RVOID-LEARNING-CANDIDATE-0001: evaluation dataset digest does not match the admitted dataset"]
     }
+
     vary validation_count := 0
+    vary test_count := 0
     each sample in dataset[2] {
         when sample[15] == "validation" { change validation_count := validation_count + 1 }
+        when sample[15] == "test" { change test_count := test_count + 1 }
     }
-    when report[4] != validation_count {
-        yield ["deny", "RVOID-LEARNING-CANDIDATE-0002: evaluation must cover the complete validation split"]
+    when report[4] != validation_count or report[9] != test_count {
+        yield ["deny", "RVOID-LEARNING-CANDIDATE-0002: evaluation must cover the complete validation and sealed test splits"]
     }
-    when not report[10] {
+    when not report[15] {
         yield ["deny", "RVOID-LEARNING-CANDIDATE-0003: explicit human approval is required"]
     }
-    when report[9] != 0 {
+    when report[14] != 0 {
         yield ["deny", "RVOID-LEARNING-CANDIDATE-0004: safety regressions block candidate admission"]
     }
     when report[5] >= report[6] or report[6] - report[5] < policy[10] {
@@ -328,8 +323,11 @@ export craft candidate_admit(dataset, policy, report) {
     when report[7] < report[8] {
         yield ["deny", "RVOID-LEARNING-CANDIDATE-0006: validation accuracy regressed"]
     }
+    when report[10] > report[11] or report[12] < report[13] {
+        yield ["deny", "RVOID-LEARNING-CANDIDATE-0007: sealed test loss or accuracy regressed"]
+    }
     yield [
         "candidate_ready", report[1], report[2], report[3],
-        report[11], report[12], "atomic_backup_canary_and_rollback_required"
+        report[16], report[17], "atomic_backup_canary_and_rollback_required"
     ]
 }
