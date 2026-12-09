@@ -1,12 +1,13 @@
 #define WIN32_LEAN_AND_MEAN
 #define UNICODE
 #define _UNICODE
+#define COBJMACROS
 
 #include <windows.h>
 #include <commctrl.h>
 #include <commdlg.h>
 #include <richedit.h>
-#include <shlobj.h>
+#include <shobjidl.h>
 
 #include "reaper/studio_shell.h"
 #include "reaper/lexer.h"
@@ -418,10 +419,14 @@ static void refresh_project_tree(void) {
         }
     }
     if (root_path[0] == L'\0') {
+        TVINSERTSTRUCTW empty_root;
         wcscpy(root_label, L"PROJECT");
-        root_item = TreeView_InsertItem(g_studio.project_tree,
-            &(TVINSERTSTRUCTW){.hParent = TVI_ROOT, .hInsertAfter = TVI_LAST,
-                .item = {.mask = TVIF_TEXT, .pszText = root_label}});
+        ZeroMemory(&empty_root, sizeof empty_root);
+        empty_root.hParent = TVI_ROOT;
+        empty_root.hInsertAfter = TVI_LAST;
+        empty_root.item.mask = TVIF_TEXT;
+        empty_root.item.pszText = root_label;
+        root_item = TreeView_InsertItem(g_studio.project_tree, &empty_root);
         (void)root_item;
         return;
     }
