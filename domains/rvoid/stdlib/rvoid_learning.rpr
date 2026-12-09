@@ -61,20 +61,31 @@ export craft training_policy(policy_id, max_epochs, batch_size,
 
 # Evaluation record:
 # [schema, candidate_sha256, baseline_sha256, dataset_sha256,
-#  validation_samples, candidate_loss_q16, baseline_loss_q16,
-#  candidate_accuracy_ppm, baseline_accuracy_ppm, safety_regressions,
-#  human_approved, approval_ref, artifact_ref]
+#  validation_samples, validation_candidate_loss_q16, validation_baseline_loss_q16,
+#  validation_candidate_accuracy_ppm, validation_baseline_accuracy_ppm,
+#  test_samples, test_candidate_loss_q16, test_baseline_loss_q16,
+#  test_candidate_accuracy_ppm, test_baseline_accuracy_ppm,
+#  safety_regressions, human_approved, approval_ref, artifact_ref]
 export craft learning_evaluation(candidate_sha256, baseline_sha256,
                                  dataset_sha256, validation_samples,
-                                 candidate_loss_q16, baseline_loss_q16,
-                                 candidate_accuracy_ppm, baseline_accuracy_ppm,
+                                 validation_candidate_loss_q16,
+                                 validation_baseline_loss_q16,
+                                 validation_candidate_accuracy_ppm,
+                                 validation_baseline_accuracy_ppm,
+                                 test_samples, test_candidate_loss_q16,
+                                 test_baseline_loss_q16,
+                                 test_candidate_accuracy_ppm,
+                                 test_baseline_accuracy_ppm,
                                  safety_regressions, human_approved,
                                  approval_ref, artifact_ref) {
     yield [
         RVOID_LEARNING_EVALUATION_SCHEMA, candidate_sha256, baseline_sha256,
-        dataset_sha256, validation_samples, candidate_loss_q16,
-        baseline_loss_q16, candidate_accuracy_ppm, baseline_accuracy_ppm,
-        safety_regressions, human_approved, approval_ref, artifact_ref
+        dataset_sha256, validation_samples, validation_candidate_loss_q16,
+        validation_baseline_loss_q16, validation_candidate_accuracy_ppm,
+        validation_baseline_accuracy_ppm, test_samples, test_candidate_loss_q16,
+        test_baseline_loss_q16, test_candidate_accuracy_ppm,
+        test_baseline_accuracy_ppm, safety_regressions, human_approved,
+        approval_ref, artifact_ref
     ]
 }
 
