@@ -568,7 +568,7 @@ class ReaperStudio(tk.Tk):
             "<Control-n>": self.new_file, "<Control-o>": self.open_file,
             "<Control-s>": self.save_file, "<Control-Shift-S>": self.save_as,
             "<Control-f>": self.find_text, "<Control-g>": self.goto_line,
-            "<Control-Shift-i>": self.format_source,
+            "<Control-Shift-I>": self.format_source,
             "<F5>": self.run_source, "<Shift-F5>": self.check_source,
             "<Control-Shift-a>": self.inspect_ast,
             "<F9>": self.toggle_breakpoint,
@@ -713,10 +713,10 @@ class ReaperStudio(tk.Tk):
 
     def format_source(self) -> None:
         """Format the active Reaper source through the canonical bounded formatter."""
-        if self.current_file is not None and self.current_file.suffix.lower() not in {".rpr", ".ka"}:
+        if self.current_file is not None and self.current_file.suffix.lower() != ".rpr":
             messagebox.showinfo(
                 "Форматирование Reaper",
-                "Встроенный formatter предназначен только для файлов .rpr и .ka.",
+                "Встроенный formatter предназначен только для канонических файлов .rpr.",
                 parent=self,
             )
             return
