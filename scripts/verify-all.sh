@@ -118,9 +118,10 @@ verify_examples() {
   set -euo pipefail
   cd "$EXAMPLES_DIR"
   export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
-  mkdir -p examples/data language frameworks schemas federation stdlib selfhost
+  mkdir -p examples/data language domains frameworks schemas federation stdlib selfhost
   if [[ -d "$ROOT/examples/data" ]]; then cp -a "$ROOT/examples/data/." examples/data/; fi
   if [[ -d "$ROOT/language" ]]; then cp -a "$ROOT/language/." language/; fi
+  if [[ -d "$ROOT/domains" ]]; then cp -a "$ROOT/domains/." domains/; fi
   if [[ -d "$ROOT/frameworks" ]]; then cp -a "$ROOT/frameworks/." frameworks/; fi
   if [[ -d "$ROOT/schemas" ]]; then cp -a "$ROOT/schemas/." schemas/; fi
   if [[ -d "$ROOT/federation" ]]; then cp -a "$ROOT/federation/." federation/; fi
@@ -128,11 +129,16 @@ verify_examples() {
   if [[ -d "$ROOT/selfhost" ]]; then cp -a "$ROOT/selfhost/." selfhost/; fi
 
   # Parse/check every maintained end-to-end example used by the current CI flow.
-  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1; do
+  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary; do
     "$PYTHON" -m reaper --check "$ROOT/examples/$example.rpr"
   done
 
   "$PYTHON" -m reaper --check "$ROOT/federation/ivan-vhs-six-repo.v1.rpr"
+
+  "$PYTHON" -m reaper "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-treewalk.out
+  grep -qx 'REAPER_SEMANTIC_VOCABULARY_V1:PASS' semantic-vocabulary-treewalk.out
+  "$PYTHON" -m reaper --engine vm "$ROOT/examples/semantic_vocabulary.rpr" | tee semantic-vocabulary-vm.out
+  grep -qx 'REAPER_SEMANTIC_VOCABULARY_V1:PASS' semantic-vocabulary-vm.out
 
   "$PYTHON" -m reaper "$ROOT/examples/flow.rpr" > flow.out
   "$PYTHON" -m reaper "$ROOT/examples/typed_registry.rpr" > typed-registry.out
