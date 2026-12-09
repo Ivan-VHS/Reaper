@@ -616,7 +616,8 @@ static int validate_events(
     for (size_t i = 0u; i < events->count; ++i) {
         const uint32_t record = events->nodes[i];
         uint32_t order = 0u;
-        if (!required_enum(document, record, "kind", kinds,
+        if (!validate_scope(document, record, error) ||
+            !required_enum(document, record, "kind", kinds,
                            sizeof kinds / sizeof kinds[0], error) ||
             !required_string(document, record, "title", error) ||
             !validate_time(document, record, error) ||
