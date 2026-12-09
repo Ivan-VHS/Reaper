@@ -2,7 +2,7 @@ add_library(reaper_studio_native STATIC
     ../../src/studio_shell.c
 )
 target_include_directories(reaper_studio_native PUBLIC
-    \${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/include
 )
 target_link_libraries(reaper_studio_native PUBLIC reaper_core reaper_ui_extent)
 if(MSVC)
