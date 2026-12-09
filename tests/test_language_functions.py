@@ -5,7 +5,6 @@ import unittest
 
 from reaper.language_functions import (
     LANGUAGE_FUNCTIONS_SCHEMA,
-    LanguageFunctionAnalysisError,
     analyze_language_functions,
     analyze_language_functions_source,
     compare_language_functions,
