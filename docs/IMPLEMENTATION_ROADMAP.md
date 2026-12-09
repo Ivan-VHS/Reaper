@@ -166,3 +166,10 @@ For each capability change, update together: owning source, regression tests, fe
 - SaaS hosting, Unreal integration, network tunnels, privileged system controls and native loading remain contract boundaries; no hosted service, Unreal plugin, tunnel transport, driver or privileged executor is claimed.
 
 Evidence: [framework collection](../frameworks/rforge/README.md), [machine-readable catalogue](../examples/rforge/frameworks.v1.json), [smoke suite](../tests/rforge/frameworks_smoke.rpr).
+
+
+## 2026-12-09 — candidate implementation sync (not yet accepted)
+
+- PR [#718](https://github.com/Ivan-VHS/Reaper/pull/718) validates the derived base/remainder fields in a partition plan before calculating any range.
+- Corrupt plans are rejected without modifying caller output parameters; tests cover altered base and remainder values.
+- **Status:** implementation is on the review branch. Native AOT, module import/export, dynamic collection values and the other explicitly documented runtime boundaries remain unchanged. Do not promote the broader native milestone based on this bounded fix.
