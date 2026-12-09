@@ -36,6 +36,73 @@ class PrismRuntimeTests(unittest.TestCase):
         self.assertEqual(self.capture(source), expected)
         self.assertEqual(self.capture(source, engine="vm"), expected)
 
+    def test_project_slice_preserves_lineage_and_saturates_the_selected_map(self) -> None:
+        source = """
+        craft add_score(value) {
+            yield {
+                name: value.name,
+                score: value.score + 10
+            }
+        }
+        make base := osnova({ max_steps: 2 })
+        make extra := vtoraya({ add_score: add_score })
+        make lens := prism("score_slice", base, extra, ["add_score"])
+        make result := project_slice(
+            { name: "Ada", score: 2, active: true },
+            ["name", "score"],
+            lens
+        )
+        emit result.kind
+        emit result.value.name
+        emit result.value.score
+        emit result.lineage.source_kind
+        emit result.lineage.selector.keys[0]
+        emit inspect_saturation(result).completed_steps
+        """
+        expected = [
+            "projected_slice", "Ada", "12", "map", "name", "1"
+        ]
+        self.assertEqual(self.capture(source), expected)
+        self.assertEqual(self.capture(source, engine="vm"), expected)
+
+    def test_project_slice_enforces_exact_map_keys_and_sequence_ranges(self) -> None:
+        map_source = """
+        craft identity(value) { yield value }
+        make base := osnova({ max_steps: 1 })
+        make extra := vtoraya({ identity: identity })
+        make lens := prism("slice", base, extra)
+        make result := project_slice({ a: 1, b: 2 }, ["b"], lens)
+        emit result.value.b
+        """
+        self.assertEqual(self.capture(map_source), ["2"])
+        self.assertEqual(self.capture(map_source, engine="vm"), ["2"])
+
+        list_source = """
+        craft identity(value) { yield value }
+        make base := osnova({ max_steps: 1 })
+        make extra := vtoraya({ identity: identity })
+        make lens := prism("slice", base, extra)
+        make result := project_slice([10, 20, 30, 40], { start: 1, stop: 3 }, lens)
+        emit result.value
+        emit result.lineage.selector.start
+        """
+        self.assertEqual(self.capture(list_source), ["[20, 30]", "1"])
+        self.assertEqual(self.capture(list_source, engine="vm"), ["[20, 30]", "1"])
+
+        invalid_source = """
+        craft identity(value) { yield value }
+        make base := osnova({ max_steps: 1 })
+        make extra := vtoraya({ identity: identity })
+        make lens := prism("slice", base, extra)
+        emit project_slice([1, 2], { start: 0, stop: 3 }, lens).value
+        """
+        with self.assertRaisesRegex(ReaperRuntimeError, "0 <= start <= stop <= size"):
+            self.capture(invalid_source)
+
+    def test_osnova_requires_non_destructive_deterministic_invariants(self) -> None:
+        with self.assertRaisesRegex(ReaperRuntimeError, "mandatory invariant"):
+            self.capture('make base := osnova({ invariants: [] })')
+
     def test_refract_preserves_baseline_and_emits_ordered_beams(self) -> None:
         source = """
         craft read_left(value) { yield value.left }
