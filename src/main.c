@@ -3,6 +3,7 @@
 #include "reaper/mir.h"
 #include "reaper/lir.h"
 #include "reaper/codegen_dak_lir.h"
+#include "reaper/dabi64_program.h"
 #include "reaper/evolution.h"
 #include "reaper/frameworks.h"
 #include "reaper/token_catalog.h"
@@ -83,6 +84,146 @@ cleanup:
     return result_code;
 }
 
+static int32_t native_stdout_write(
+    void *context,
+    int64_t descriptor,
+    const uint8_t *bytes,
+    uint64_t length,
+    uint64_t *written
+) {
+    size_t count;
+    (void)context;
+    if (descriptor != 1 || written == NULL ||
+        (length != 0U && bytes == NULL) || length > SIZE_MAX)
+        return -1;
+    count = fwrite(bytes, 1U, (size_t)length, stdout);
+    *written = (uint64_t)count;
+    return ferror(stdout) ? -1 : 0;
+}
+
+static int run_dabi64_file(const char *path, const ReaperTokenArray *tokens) {
+    ReaperAst ast = {0};
+    ReaperParseError parse_error = {{0}, 0U, 0U};
+    ReaperIrError ir_error = {0U, {0}};
+    ReaperDabiInstruction *instructions = NULL;
+    ReaperIrNode *ir = NULL;
+    ReaperIrNode *optimized = NULL;
+    int64_t *values = NULL;
+    size_t capacity;
+    size_t ir_length = 0U;
+    size_t optimized_length = 0U;
+    ReaperDabiProgram program = {0};
+    ReaperDabiProgramError program_error = {0U, REAPER_DABI_OK, {0}};
+    ReaperDabiRuntime runtime = {0};
+    ReaperDabiValue result = reaper_dabi_unit();
+    const ReaperDabiHostV1 host = {
+        REAPER_DABI64_VERSION,
+        (uint32_t)sizeof(ReaperDabiHostV1),
+        NULL,
+        native_stdout_write,
+        NULL,
+        NULL,
+        NULL
+    };
+    int runtime_initialized = 0;
+    int result_code = 1;
+
+    if (!reaper_parse_expression(tokens, &ast, &parse_error)) {
+        fprintf(stderr, "%s:%zu:%zu: parser error: %s\n",
+            path, parse_error.line, parse_error.column, parse_error.message);
+        return 1;
+    }
+    if (ast.length == SIZE_MAX ||
+        ast.length + 1U > SIZE_MAX / sizeof(ReaperIrNode) ||
+        ast.length + 1U > SIZE_MAX / sizeof(ReaperDabiInstruction) ||
+        ast.length + 1U > SIZE_MAX / sizeof(int64_t)) {
+        fprintf(stderr, "reaper-c: expression exceeds DABI64 workspace limits\n");
+        goto cleanup;
+    }
+
+    capacity = ast.length + 1U;
+    ir = calloc(capacity, sizeof *ir);
+    optimized = calloc(capacity, sizeof *optimized);
+    instructions = calloc(capacity, sizeof *instructions);
+    values = calloc(capacity, sizeof *values);
+    if (ir == NULL || optimized == NULL ||
+        instructions == NULL || values == NULL) {
+        fprintf(stderr, "reaper-c: unable to allocate DABI64 workspaces\n");
+        goto cleanup;
+    }
+
+    if (!reaper_lower_ast_to_ir(&ast, ir, capacity, &ir_length, &ir_error)) {
+        fprintf(stderr, "%s: IR lowering error at node %zu: %s\n",
+            path, ir_error.node_index, ir_error.message);
+        goto cleanup;
+    }
+    {
+        const ReaperIrModule module = {ir, ir_length};
+        ReaperOptimizationReport report;
+        if (!reaper_ir_optimize_fixed_point(&module, optimized, capacity,
+                &optimized_length, REAPER_OPTIMIZER_MAX_ITERATIONS,
+                &report, &ir_error)) {
+            fprintf(stderr, "%s: optimization error at node %zu: %s\n",
+                path, ir_error.node_index, ir_error.message);
+            goto cleanup;
+        }
+    }
+    {
+        const ReaperIrModule module = {optimized, optimized_length};
+        ReaperDabiStatus status = reaper_dabi_lower_ir(&module,
+            instructions, (uint64_t)capacity, UINT64_C(1000000),
+            &program, &program_error);
+        if (status != REAPER_DABI_OK) {
+            fprintf(stderr, "%s: DABI64 lowering error at instruction %" PRIu64
+                ": %s\n", path, program_error.instruction_index,
+                program_error.message);
+            goto cleanup;
+        }
+    }
+    {
+        ReaperDabiStatus status = reaper_dabi_runtime_init(&runtime, &host, NULL);
+        if (status != REAPER_DABI_OK) {
+            fprintf(stderr, "%s: DABI64 runtime initialization failed: %s\n",
+                path, reaper_dabi_status_name(status));
+            goto cleanup;
+        }
+        runtime_initialized = 1;
+        status = reaper_dabi_program_execute(&runtime, &program,
+            &result, &program_error);
+        if (status != REAPER_DABI_OK) {
+            fprintf(stderr, "%s: DABI64 runtime error at instruction %" PRIu64
+                ": %s\n", path, program_error.instruction_index,
+                program_error.message);
+            goto cleanup;
+        }
+    }
+    if (result.tag != REAPER_DABI_TAG_I64) {
+        fprintf(stderr, "%s: DABI64 expression did not return i64\n", path);
+        goto cleanup;
+    }
+    printf("%" PRId64 "\n", result.payload.i64);
+    result_code = 0;
+
+cleanup:
+    free(values);
+    free(instructions);
+    free(optimized);
+    free(ir);
+    reaper_ast_free(&ast);
+    if (runtime_initialized) {
+        reaper_dabi_value_drop(&runtime, &result);
+        {
+            ReaperDabiStatus status = reaper_dabi_runtime_destroy(&runtime);
+            if (status != REAPER_DABI_OK) {
+                fprintf(stderr, "%s: DABI64 runtime cleanup failed: %s\n",
+                    path, reaper_dabi_status_name(status));
+                result_code = 1;
+            }
+        }
+    }
+    return result_code;
+}
+
 static int emit_native_assembly(
     const ReaperTokenArray *tokens,
     const char *source_path,
@@ -145,7 +286,7 @@ cleanup:
 
 static void usage(FILE *f) {
     fprintf(f,"Reaper %s — native C17 development runtime\n"
-      "Usage: reaper-c [--version] [--evolution-status] [--tokens|--ast-json|--eval-i64] <source.rpr>\n"
+      "Usage: reaper-c [--version] [--evolution-status] [--tokens|--ast-json|--eval-i64|--run-dabi64] <source.rpr>\n"
       "       reaper-c --emit-asm --target dak-dabi64-v1 <source.rpr> [-o output.s]\n"
       "       reaper-c [--capabilities|--capability MODULE]\n"
       "       reaper-c [--frameworks|--framework NAME]\n"
@@ -190,7 +331,7 @@ static void print_framework(const ReaperFrameworkManifest *manifest) {
         printf("  extension-point: %s\n",manifest->extension_points[i]);
 }
 int main(int argc,char **argv) {
-    int dump=0,ast_json=0,eval_i64=0,catalog_dump=0,capability_dump=0;
+    int dump=0,ast_json=0,eval_i64=0,run_dabi64=0,catalog_dump=0,capability_dump=0;
     int framework_dump=0,emit_assembly=0,target_selected=0;
     const char *catalog_lookup=NULL; const char *capability_lookup=NULL;
     const char *framework_lookup=NULL; const char *path=NULL;
@@ -203,6 +344,7 @@ int main(int argc,char **argv) {
         if(strcmp(argv[i],"--tokens")==0){dump=1;continue;}
         if(strcmp(argv[i],"--ast-json")==0){ast_json=1;continue;}
         if(strcmp(argv[i],"--eval-i64")==0){eval_i64=1;continue;}
+        if(strcmp(argv[i],"--run-dabi64")==0){run_dabi64=1;continue;}
         if(strcmp(argv[i],"--emit-asm")==0){emit_assembly=1;continue;}
         if(strcmp(argv[i],"--target")==0){
             if(i+1>=argc){usage(stderr);return 2;}
@@ -220,7 +362,7 @@ int main(int argc,char **argv) {
         if(path){usage(stderr);return 2;} path=argv[i];
     }
     if(framework_dump||framework_lookup){
-        if(path||dump||ast_json||eval_i64||emit_assembly||output_path||catalog_dump||catalog_lookup||capability_dump||
+        if(path||dump||ast_json||eval_i64||run_dabi64||emit_assembly||output_path||catalog_dump||catalog_lookup||capability_dump||
            capability_lookup||(framework_dump&&framework_lookup)){usage(stderr);return 2;}
         if(!reaper_framework_catalog_validate()){
             fprintf(stderr,"reaper-c: framework catalogue integrity failure\n");return 1;
@@ -252,7 +394,7 @@ int main(int argc,char **argv) {
         return 0;
     }
     if(capability_dump||capability_lookup){
-        if(path||dump||ast_json||eval_i64||emit_assembly||output_path||catalog_dump||catalog_lookup||
+        if(path||dump||ast_json||eval_i64||run_dabi64||emit_assembly||output_path||catalog_dump||catalog_lookup||
            (capability_dump&&capability_lookup)){usage(stderr);return 2;}
         if(capability_lookup){
             const ReaperCapabilityModule *module =
@@ -286,7 +428,7 @@ int main(int argc,char **argv) {
         return 0;
     }
     if(catalog_dump||catalog_lookup){
-        if(path||dump||ast_json||eval_i64||emit_assembly||output_path||(catalog_dump&&catalog_lookup)){usage(stderr);return 2;}
+        if(path||dump||ast_json||eval_i64||run_dabi64||emit_assembly||output_path||(catalog_dump&&catalog_lookup)){usage(stderr);return 2;}
         if(!reaper_token_catalog_validate()){fprintf(stderr,"reaper-c: token catalogue integrity failure\\n");return 1;}
         if(catalog_lookup){
             const ReaperCatalogEntry *entry=reaper_token_catalog_lookup(catalog_lookup);
@@ -300,7 +442,8 @@ int main(int argc,char **argv) {
         }
         return 0;
     }
-    if(!path||(dump&&ast_json)||(eval_i64&&(dump||ast_json||emit_assembly))||
+    if(!path||(dump&&ast_json)||(eval_i64&&(dump||ast_json||emit_assembly||run_dabi64))||
+       (run_dabi64&&(dump||ast_json||eval_i64||emit_assembly))||
        (emit_assembly&&(dump||ast_json||catalog_dump||catalog_lookup||capability_dump||capability_lookup||framework_dump||framework_lookup))||
        (!emit_assembly&&(output_path!=NULL||target_selected))){usage(stderr);return 2;}
     char *source=read_file(path);
@@ -313,6 +456,8 @@ int main(int argc,char **argv) {
     int result=0;
     if(eval_i64) {
         result=eval_i64_file(path,&tokens);
+    } else if(run_dabi64) {
+        result=run_dabi64_file(path,&tokens);
     } else if(dump) {
         for(size_t i=0;i<tokens.length;++i)
             printf("%zu:%zu %-12s %s\n",tokens.items[i].line,tokens.items[i].column,

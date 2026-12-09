@@ -196,6 +196,24 @@ if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
+# Standalone C17 DABI64 runtime-call executor and owned-value runtime.
+add_library(reaper_dabi64_runtime STATIC
+    src/dabi64_runtime.c
+    src/dabi64_program.c
+)
+target_include_directories(reaper_dabi64_runtime PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(reaper_dabi64_runtime PUBLIC reaper_core)
+set_target_properties(reaper_dabi64_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_dabi64_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_dabi64_runtime PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
+endif()
+
 # Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
 add_library(reaper_native_backend STATIC
     src/program_parser.c
@@ -207,7 +225,7 @@ add_library(reaper_native_backend STATIC
 target_include_directories(reaper_native_backend PUBLIC
     \${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-target_link_libraries(reaper_native_backend PUBLIC reaper_core)
+target_link_libraries(reaper_native_backend PUBLIC reaper_core reaper_dabi64_runtime)
 set_target_properties(reaper_native_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_native_backend PRIVATE /W4)
@@ -245,6 +263,19 @@ if(MSVC)
  target_compile_options(reaper_dabi64_process PRIVATE /W4)
 else()
  target_compile_options(reaper_dabi64_process PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# Versioned extension-module ABI: deliberately separate from runtime values.
+add_library(reaper_dabi64_module_abi STATIC src/dabi64.c)
+target_include_directories(reaper_dabi64_module_abi PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+if(MSVC)
+ target_compile_options(reaper_dabi64_module_abi PRIVATE /W4)
+else()
+ target_compile_options(reaper_dabi64_module_abi PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+ )
 endif()
 
 add_library(reaper_ffi STATIC src/ffi.c)
@@ -366,6 +397,25 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-dabi64-lir-tests PRIVATE reaper_native_backend)
  reaper_enable_native_test_assertions(reaper-dabi64-lir-tests)
  add_test(NAME native-dabi64-lir-codegen COMMAND reaper-dabi64-lir-tests)
+
+ add_executable(reaper-dabi64-runtime-tests tests/test_dabi64_runtime.c)
+ target_link_libraries(reaper-dabi64-runtime-tests PRIVATE reaper_dabi64_runtime)
+ reaper_enable_native_test_assertions(reaper-dabi64-runtime-tests)
+ add_test(NAME native-dabi64-runtime-values COMMAND reaper-dabi64-runtime-tests)
+
+ add_executable(reaper-dabi64-program-tests tests/test_dabi64_program.c)
+ target_link_libraries(reaper-dabi64-program-tests PRIVATE reaper_dabi64_runtime)
+ reaper_enable_native_test_assertions(reaper-dabi64-program-tests)
+ add_test(NAME native-dabi64-runtime-program COMMAND reaper-dabi64-program-tests)
+
+ add_test(NAME native-dabi64-runtime-cli
+  COMMAND $<TARGET_FILE:reaper-c> --run-dabi64 ${CMAKE_CURRENT_SOURCE_DIR}/examples/native_expression.rpr)
+ set_tests_properties(native-dabi64-runtime-cli PROPERTIES PASS_REGULAR_EXPRESSION "27")
+
+ add_executable(reaper-dabi64-module-abi-tests tests/test_dabi64.c)
+ target_link_libraries(reaper-dabi64-module-abi-tests PRIVATE reaper_dabi64_module_abi)
+ reaper_enable_native_test_assertions(reaper-dabi64-module-abi-tests)
+ add_test(NAME native-dabi64-module-abi COMMAND reaper-dabi64-module-abi-tests)
 
  if(UNIX AND NOT APPLE AND
      CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
@@ -680,6 +730,8 @@ install(TARGETS reaper_ffi_shared
  ARCHIVE DESTINATION lib
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
+install(TARGETS reaper_dabi64_runtime reaper_dabi64_module_abi reaper_native_backend
+    ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/dabi64.h include/reaper/dabi64_runtime.h include/reaper/dabi64_program.h include/reaper/ast.h include/reaper/hir.h include/reaper/mir.h include/reaper/lir.h include/reaper/codegen_dak_lir.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)

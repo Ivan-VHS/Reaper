@@ -65,7 +65,8 @@ ReaperDabiStatus reaper_dabi_lower_ir(
     if (program_out != NULL) memset(program_out, 0, sizeof *program_out);
     if (module == NULL || output == NULL || program_out == NULL ||
         step_limit == 0u || module->length == 0u ||
-        output_capacity < (uint64_t)module->length)
+        output_capacity < (uint64_t)module->length ||
+        module->length > REAPER_DABI_PROGRAM_MAX_INSTRUCTIONS)
         return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
                             "valid IR, output storage and step limit are required");
     if (!reaper_ir_verify(module, &ir_error))
@@ -137,6 +138,9 @@ ReaperDabiStatus reaper_dabi_program_verify(
         program->instruction_count == 0u)
         return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
                             "program and instructions are required");
+    if (program->instruction_count > REAPER_DABI_PROGRAM_MAX_INSTRUCTIONS)
+        return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
+                            "program instruction count exceeds the configured limit");
     if (program->slot_count == 0u ||
         program->slot_count > REAPER_DABI_PROGRAM_MAX_SLOTS)
         return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
@@ -205,7 +209,8 @@ ReaperDabiStatus reaper_dabi_program_verify(
                                     "only iterator.next produces an auxiliary value");
             if (instruction->call_id == REAPER_DABI_CALL_ITER_NEXT &&
                 (instruction->dst == REAPER_DABI_PROGRAM_NO_SLOT ||
-                 instruction->auxiliary_dst == REAPER_DABI_PROGRAM_NO_SLOT))
+                 instruction->auxiliary_dst == REAPER_DABI_PROGRAM_NO_SLOT ||
+                 instruction->dst == instruction->auxiliary_dst))
                 return program_fail(error, i, REAPER_DABI_INVALID_ARGUMENT,
                                     "iterator.next requires two result slots");
             break;
@@ -273,11 +278,12 @@ ReaperDabiStatus reaper_dabi_program_execute(
 
     while (pc < program->instruction_count) {
         const ReaperDabiInstruction *instruction = &program->instructions[pc];
-        if (++steps > program->step_limit) {
+        if (steps >= program->step_limit) {
             status = program_fail(error, pc, REAPER_DABI_RANGE_ERROR,
                                   "DABI64 program step limit exceeded");
             goto cleanup;
         }
+        steps++;
         switch (instruction->opcode) {
         case REAPER_DABI_OP_CONST_I64: {
             ReaperDabiValue value = reaper_dabi_i64(instruction->immediate);

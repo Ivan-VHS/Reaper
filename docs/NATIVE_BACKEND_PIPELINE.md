@@ -67,3 +67,24 @@ DABI64 runtime.
 CMake now builds the native backend and registers the existing program-parser,
 HIR, MIR, LIR, and DABI64 codegen tests. On Linux x86-64 it also runs the
 end-to-end assembly/link smoke test against examples/native/program.rpr.
+
+
+## Runtime execution path added
+
+The CMake build also provides reaper_dabi64_runtime, a bounded C17 tagged-value
+runtime and verified runtime-program executor. The command
+reaper-c --run-dabi64 examples/native_expression.rpr executes the currently
+supported scalar expression through canonical IR lowering and the runtime VM.
+
+The runtime API supports owned byte strings, nested arrays with cycle
+prevention, iterators retaining their source, bounded value frames, runtime
+calls and partial-write-safe emit. It is tested separately from the
+assembly emitter.
+
+This does not yet make the DAK assembly backend dynamically typed. The
+assembly ABI (dak_abi.h), extension-module ABI (dabi64.h) and runtime VM ABI
+(dabi64_runtime.h) still have distinct value layouts. HIR/MIR/LIR
+runtime-call lowering and compiler-generated ownership cleanup must be
+implemented before strings, arrays, iterators or host I/O can be emitted as
+native machine code. The native assembly backend continues to reject those
+operations instead of generating stubs.
