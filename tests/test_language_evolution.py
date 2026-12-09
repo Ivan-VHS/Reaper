@@ -8,7 +8,10 @@ import tempfile
 import unittest
 
 from reaper.language_evolution import (
+    EXT,
     MEMORY_SCHEMA,
+    NEURAL_FEATURE_ORDER,
+    NEURAL_FEATURE_SCHEMA,
     OmniCoreEngine,
     _persist_memory,
     main,
@@ -98,6 +101,65 @@ fn transform(items: Vec<i32>) -> Option<i32> {
         exported = OmniCoreEngine(self.root).run().to_dict(include_uast=True)
         self.assertIn("uast", exported["files"][0])
         self.assertTrue(exported["knowledge_graph"]["nodes"])
+
+    def test_language_fabric_and_repository_dialects_are_discovered(self) -> None:
+        expected_extensions = {
+            ".rpr": "reaper",
+            ".ka": "reaper",
+            ".ptl": "pytyliki",
+            ".cjs": "javascript",
+            ".kts": "kotlin",
+            ".mli": "ocaml",
+            ".hrl": "erlang",
+            ".sc": "scala",
+            ".wasm": "wasm",
+            ".opl": "opl",
+            ".oplag": "oplag",
+            ".vnt": "ventu",
+            ".vas": "ventu-audio-script",
+            ".yni": "yni",
+        }
+        for extension, language in expected_extensions.items():
+            self.assertEqual(EXT[extension], language)
+
+        source_dir = self.root / "src"
+        source_dir.mkdir(exist_ok=True)
+        fixture_languages = {
+            "adapter.ptl": "pytyliki",
+            "source.ka": "reaper",
+            "inspect.opl": "opl",
+            "evidence.oplag": "oplag",
+            "render.vnt": "ventu",
+            "audio.vas": "ventu-audio-script",
+            "snapshot.yni": "yni",
+            "worker.sc": "scala",
+            "interface.mli": "ocaml",
+            "service.hrl": "erlang",
+        }
+        for filename in fixture_languages:
+            (source_dir / filename).write_text(
+                "module Sample\\nfn process(value) { return value }\\n",
+                encoding="utf-8",
+            )
+
+        report = OmniCoreEngine(self.root).run()
+        by_path = {item.path: item for item in report.files}
+        for filename, language in fixture_languages.items():
+            self.assertEqual(by_path[f"src/{filename}"].language, language)
+
+    def test_neural_features_are_bounded_and_versioned(self) -> None:
+        report = OmniCoreEngine(self.root).run()
+        exported = report.to_dict()
+        worker = next(item for item in exported["files"] if item["path"] == "src/worker.py")
+        features = worker["neural_features"]
+        self.assertEqual(features["schema"], NEURAL_FEATURE_SCHEMA)
+        self.assertEqual(features["feature_order"], list(NEURAL_FEATURE_ORDER))
+        self.assertEqual(len(features["values"]), 26)
+        self.assertEqual(features["policy"], "advisory_model_input_only")
+        self.assertTrue(all(isinstance(value, float) for value in features["values"]))
+        self.assertTrue(all(0.0 <= value <= 1.0 for value in features["values"]))
+        self.assertEqual(features["values"][NEURAL_FEATURE_ORDER.index("python_ast_parser")], 1.0)
+        self.assertEqual(features["values"][NEURAL_FEATURE_ORDER.index("async_await_evidence")], 1.0)
 
     def test_malformed_python_is_recovered_as_opaque(self) -> None:
         path = self.root / "broken.py"
