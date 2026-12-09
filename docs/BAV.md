@@ -1,11 +1,13 @@
-# BAV — unified Java/Reaper security system
+# BAV Repository Guard — Reaper component
 
-**Product name:** BAV (Beelzebul Antivirus for Reaper)  
+**Product suite:** BAV (Ivan-VHS unified protection suite)  
 **Report contract:** `bav.security.report.v1`  
 **Java baseline:** JDK 17  
 **Canonical policy:** `security/beelzebul.v1.json`
 
 BAV combines the repository's existing 66-rule Beelzebul policy engine with a new Java Guard and a first-party Reaper command. It produces one deterministic report and one final verdict while retaining the origin of each finding.
+
+This repository owns BAV's **repository/source-security component**, not the endpoint file scanner. The canonical DAK endpoint engine lives in [DAK/apps/beelzebub-av](https://github.com/Ivan-VHS/DAK/tree/main/apps/beelzebub-av); it handles selected filesystem scans, malware indicators and quarantine. These engines keep separate report contracts and verdict domains. Reaper findings must never be reinterpreted as file-malware signatures.
 
 ## Architecture
 
@@ -112,7 +114,11 @@ Verdict precedence is monotonic:
 
 The unified risk score is the maximum of the component scores, not a sum; this avoids double-counting the same underlying exposure when both scanners observe it. All distinct findings remain in the report.
 
-### 6. Safety and maturity boundaries
+### 6. BAV suite boundary and safety maturity
+
+The Reaper module is one component of the broader [BAV suite architecture](https://github.com/Ivan-VHS/DAK/blob/main/docs/BAV_REPOSITORY_INTEGRATION.md). The endpoint engine, AppGuard runtime controls, Red Sparrow review tool and CareGuard fault-containment modules keep their own evidence contracts. A green Reaper report does not mean that endpoint files were scanned.
+
+## 6. Safety and maturity boundaries
 
 BAV is a repository/source security scanner and CI gate. It is **not yet** a general-purpose endpoint antivirus, kernel anti-malware driver, firewall, runtime EDR, process monitor, malware-signature cloud, disk quarantine service or operating-system sandbox. It does not claim to deliver those capabilities.
 
