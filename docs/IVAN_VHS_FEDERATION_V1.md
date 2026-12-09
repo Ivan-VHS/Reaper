@@ -18,7 +18,7 @@ It covers each repository as a whole: source, modules, tests, documentation, sch
 
 | Stable ID | Repository | Ownership boundary |
 |---|---|---|
-| `dak` | [Ivan-VHS/DAK](https://github.com/Ivan-VHS/DAK) | Duck OS product and platform (DAK is the repository identity); kernel and user space remain separated |
+| `dak` | [Ivan-VHS/DAK](https://github.com/Ivan-VHS/DAK) | Duck product and platform (DAK is the repository identity); kernel and user space remain separated |
 | `reaper` | [Ivan-VHS/Reaper](https://github.com/Ivan-VHS/Reaper) | Systems language, compiler/toolchain contracts and federation policy |
 | `pytyliki` | [Ivan-VHS/Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | Native C11 systems workstation and bounded read-only diagnostics |
 | `oplague` | [Ivan-VHS/OPlague](https://github.com/Ivan-VHS/OPlague) | Read-only device/driver inventory and evidence |
