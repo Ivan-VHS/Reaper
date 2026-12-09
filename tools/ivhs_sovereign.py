@@ -60,8 +60,8 @@ def load_manifest(root: Path) -> dict:
         raise SovereignError("manifest repository must use owner/name form")
     if manifest["primary_remote"] != "origin":
         raise SovereignError("primary_remote must be origin")
-    if manifest["primary_host"].lower() != "github.com":
-        raise SovereignError("primary_host must match the currently configured public origin")
+    if not re.fullmatch(r"[A-Za-z0-9.-]+", manifest["primary_host"]):
+        raise SovereignError("primary_host must be a valid DNS hostname")
     if manifest["mirror_remote_env"] != "IVHS_MIRROR_URL":
         raise SovereignError("mirror_remote_env must be IVHS_MIRROR_URL")
     if manifest["mirror_mode"] != "git-mirror":
