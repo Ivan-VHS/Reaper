@@ -12,7 +12,7 @@
     "maturity",
     "target",
     "current_toolchain",
-    "duckos_reference_contract",
+    "dak_reference_contract",
     "required_compiler_capabilities",
     "target_decisions",
     "safety_policy",
@@ -145,7 +145,7 @@
           "writes_linker_sections": {
             "type": "boolean"
           },
-          "supports_duckos_source": {
+          "supports_dak_source": {
             "type": "boolean"
           },
           "supported_surface": {
@@ -163,7 +163,7 @@
         }
       }
     },
-    "duckos_reference_contract": {
+    "dak_reference_contract": {
       "type": "object",
       "required": [
         "status",

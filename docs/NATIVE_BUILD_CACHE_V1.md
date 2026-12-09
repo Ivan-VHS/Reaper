@@ -46,4 +46,4 @@ The SHA-256 check detects accidental corruption and binds an artifact to its rec
 
 The current Reaper native backend compiles one `.rpr` source unit to generated C17 and then to a host executable. This cache avoids repeating that single-unit compilation when all keyed inputs match. It does not yet cache parsed ASTs, IR/MIR/LIR, transitive module graphs, LSP state or multi-file link products. Those belong to the incremental dependency graph in the wider toolchain roadmap.
 
-The Python reference runtime remains separate. The cache does not make the native subset feature-complete or imply ABI parity with Duck OS.
+The Python reference runtime remains separate. The cache does not make the native subset feature-complete or imply ABI parity with DAK.

@@ -1,0 +1,12 @@
+{
+  "schema":"ivan-vhs.project-delivery-profile.v1",
+  "version":1,
+  "project":"reaper",
+  "repository":"Ivan-VHS/Reaper",
+  "artifact":{"workflow":"Reaper Desktop Build","name":"Reaper-Studio-windows-x64","kind":"language-toolchain-and-desktop","current_formats":["windows-x64-zip"],"planned_formats":["msi","msix","deb","rpm","appimage","vscode-vsix"]},
+  "channels":["nightly","beta","stable"],
+  "publication":{"registry":"ghcr.io/ivan-vhs/reaper-delivery","s3_replicas":3,"delta":"xdelta3-vcdiff","signature":"keyless-preview-vault-transit-stable"},
+  "updates":{"feed":"feeds/reaper/{channel}/latest.json","client":"not-integrated","install_policy":"never-install-without-user-approval"},
+  "operations":{"telemetry_default":"disabled","crash_upload":"explicit-user-submission","source_and_tokens":"never-upload"},
+  "release_gate":{"stable_requires_vault":true,"stable_requires_three_mirrors":true,"review_environment":"release-production"}
+}

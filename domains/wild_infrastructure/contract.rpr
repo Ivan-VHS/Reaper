@@ -1,0 +1,118 @@
+# Wild Infrastructure domain contracts v1.
+# This module defines validated local domain records; it does not start services.
+
+export make WILD_EVENT_SCHEMA := "wild.infrastructure.event.v1"
+export make WILD_EVENT_TYPES := [
+    "material.observed",
+    "site.risk.changed",
+    "network.anomaly.detected",
+    "acoustic.scan.completed",
+    "optical.measurement.recorded",
+    "capsule.state.changed",
+    "maintenance.required",
+    "archive.integrity.failed",
+    "habitat.impact.detected"
+]
+export make WILD_SEVERITIES := ["info", "low", "medium", "high", "critical"]
+export make WILD_CAPSULE_STATES := [
+    "provisioning", "commissioning", "operational",
+    "degraded", "maintenance", "isolated", "retired"
+]
+
+export craft wild_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) >= 1 and size(value) <= maximum
+}
+
+export craft wild_integer_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+export craft wild_digest_valid(value) {
+    when not wild_text_valid(value, 64) or size(value) != 64 {
+        yield false
+    }
+    each character in lower(value) {
+        when not contains("0123456789abcdef", character) {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Event layout:
+# [schema, event_id, event_type, version, occurred_at_ms, producer,
+#  object_id, severity, correlation_id, idempotency_key, payload_bytes]
+export craft wild_event_valid(event) {
+    when kind(event) != "list" or size(event) != 11 { yield false }
+    when event[0] != WILD_EVENT_SCHEMA { yield false }
+    when not wild_text_valid(event[1], 128) or
+         not contains(WILD_EVENT_TYPES, event[2]) or event[3] != 1 {
+        yield false
+    }
+    when not wild_integer_valid(event[4], 0, 9223372036854775807) {
+        yield false
+    }
+    when not wild_text_valid(event[5], 64) or
+         not wild_text_valid(event[6], 128) or
+         not contains(WILD_SEVERITIES, event[7]) {
+        yield false
+    }
+    when not wild_text_valid(event[8], 128) or
+         not wild_text_valid(event[9], 128) {
+        yield false
+    }
+    yield wild_integer_valid(event[10], 0, 65536)
+}
+
+export craft wild_idempotency_decision(key, seen_keys) {
+    when not wild_text_valid(key, 128) or kind(seen_keys) != "list" {
+        yield "reject-invalid-key"
+    }
+    each existing in seen_keys {
+        when existing == key { yield "duplicate" }
+    }
+    yield "accept-once"
+}
+
+# Transitions are policy records only. Physical actuation and access control
+# remain owned by the host platform and its independently verified controls.
+export craft wild_capsule_transition_allowed(current_state, next_state) {
+    when not contains(WILD_CAPSULE_STATES, current_state) or
+         not contains(WILD_CAPSULE_STATES, next_state) {
+        yield false
+    }
+    when current_state == "provisioning" {
+        yield next_state == "commissioning" or next_state == "isolated"
+    }
+    when current_state == "commissioning" {
+        yield next_state == "operational" or next_state == "maintenance" or next_state == "isolated"
+    }
+    when current_state == "operational" {
+        yield next_state == "degraded" or next_state == "maintenance" or next_state == "isolated"
+    }
+    when current_state == "degraded" {
+        yield next_state == "maintenance" or next_state == "isolated"
+    }
+    when current_state == "maintenance" {
+        yield next_state == "operational" or next_state == "isolated"
+    }
+    when current_state == "isolated" {
+        yield next_state == "maintenance" or next_state == "retired"
+    }
+    yield false
+}
+
+export craft wild_action_admission(action, local_scope, confirmed) {
+    when local_scope != "wild_infrastructure" {
+        yield "deny-scope"
+    }
+    when action == "inspect" or action == "record_observation" {
+        yield "admit-read-only"
+    }
+    when action == "schedule_maintenance" {
+        when confirmed { yield "admit-supervised-workflow" }
+        yield "deny-confirmation"
+    }
+    yield "deny-unknown-or-physical-action"
+}

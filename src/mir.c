@@ -744,7 +744,7 @@ int reaper_mir_build(
 
     uint32_t main_function = 0U;
     if (!start_function(
-            &builder, "duck_main", REAPER_HIR_NO_SYMBOL, program_id,
+            &builder, "dak_main", REAPER_HIR_NO_SYMBOL, program_id,
             0U, 0U, &main_function)) {
         reaper_mir_free(output);
         return 0;

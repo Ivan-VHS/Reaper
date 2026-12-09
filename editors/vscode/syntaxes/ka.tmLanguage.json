@@ -1,0 +1,80 @@
+{
+  "scopeName": "source.ka",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.ka",
+          "match": "#.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.ka",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.ka",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.ka",
+          "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.ka",
+          "match": "\\b(експортувати|надрукувати|імпортувати|продовжити|повернути|otherwise|створити|continue|comptime|requires|змінити|оновити|функція|вивести|експорт|nothing|ensures|змінна|інакше|істина|нічого|імпорт|change|import|export|module|struct|return|region|signal|unsafe|extern|нехай|кожен|craft|yield|while|false|trait|const|match|arena|async|await|where|break|defer|якщо|цикл|поки|хиба|make|vary|emit|when|each|loop|true|enum|impl|type|else|test|drop|для|або|and|not|pub|let|mut|raw|for|не|як|in|or|as|fn|if|у|в|і)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.ka",
+          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|unit|option|result)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.ka",
+          "match": "(::|\\?\\?|\\+%|\\+\\||->|:=|==|!=|<=|>=|&&|\\|\\||[+*/%=<>!-])"
+        }
+      ]
+    }
+  }
+}

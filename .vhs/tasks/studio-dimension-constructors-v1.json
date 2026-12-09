@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "studio-dimension-constructors-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c",
+    "reaper",
+    "python"
+  ],
+  "rationale": "C17 owns bounded shared geometry primitives; Reaper source owns semantic interface constructor contracts and Python reference-runtime tests provide conformance coverage."
+}

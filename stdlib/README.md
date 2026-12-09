@@ -25,3 +25,14 @@ The module provides validation, RBAC/tenant policy, billing arithmetic, quota ca
 in-memory queue helpers, pagination, feature flags, audit data shapes and webhook envelopes.
 It is not a network, storage, authentication or payment provider. See
 `docs/SAAS_COMMON_V1.md` for capability boundaries and conformance tests.
+
+
+## Game Engine Policy v1
+
+Import bounded game-command and simulation-profile validators with:
+
+    import "stdlib/game_engine.rpr" as game
+    make valid := game["game_engine_profile_valid"](60, 4, 8, 250000000)
+    emit valid
+
+The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.

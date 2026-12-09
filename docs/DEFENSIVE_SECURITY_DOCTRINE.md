@@ -4,7 +4,7 @@
 
 ## Purpose
 
-This policy carries three groups of user-supplied Russian-language terms into repository security governance and DuckOS BAV design:
+This policy carries three groups of user-supplied Russian-language terms into repository security governance and DAK BAV design:
 
 | Category ID | Context family | Terms |
 |---|---|---:|
@@ -39,9 +39,9 @@ A context match MUST NOT increase the malware risk score, set `blocked`, trigger
 9. **Fail safely.** Parser errors, timeouts, missing trust roots and unsupported formats produce `review` or `unknown`, never a fabricated `clear`.
 10. **Supply-chain integrity.** Pin dependencies and CI actions, generate an SBOM, review transitive dependencies, sign release artifacts and verify the signature before installation.
 
-## BAV integration boundary in DuckOS
+## BAV integration boundary in DAK
 
-The defensive-security design describes a small Java context-classification library that loads the TSV catalog, applies Unicode NFKC normalization, uses whole-phrase boundaries, rejects oversized input and returns category/term IDs only. However, the named bav/java/duckos/bav/context/ContextClassifier.java and ContextClassifierSelfTest.java paths were not present when checked against the current default branch or the indexed source commit. Until those files and their test are restored or the documentation is corrected, the classifier is specified/documented rather than verified as a delivered Java implementation. The checked-in TSV taxonomy itself is present. This component does not scan binaries, inspect process memory, verify signatures or detect malware.
+The defensive-security design describes a small Java context-classification library that loads the TSV catalog, applies Unicode NFKC normalization, uses whole-phrase boundaries, rejects oversized input and returns category/term IDs only. However, the named bav/java/DAK/bav/context/ContextClassifier.java and ContextClassifierSelfTest.java paths were not present when checked against the current default branch or the indexed source commit. Until those files and their test are restored or the documentation is corrected, the classifier is specified/documented rather than verified as a delivered Java implementation. The checked-in TSV taxonomy itself is present. This component does not scan binaries, inspect process memory, verify signatures or detect malware.
 
 The full BAV architecture must keep these components separate:
 
@@ -52,11 +52,11 @@ The full BAV architecture must keep these components separate:
 - **Policy engine:** combines evidence without allowing context tags to become malware verdicts.
 - **Native response broker:** explicit, capability-scoped and auditable actions; no browser-shell privilege.
 
-Mora/Sentinel preferences are not OS enforcement. Native process isolation, file access control, driver trust and quarantine require a real DuckOS service and kernel/broker enforcement.
+Mora/Sentinel preferences are not OS enforcement. Native process isolation, file access control, driver trust and quarantine require a real DAK service and kernel/broker enforcement.
 
 ## Repository-specific application
 
-- **DuckOS:** BAV context tags are local metadata; Sentinel and the native security broker remain separate enforcement layers.
+- **DAK:** BAV context tags are local metadata; Sentinel and the native security broker remain separate enforcement layers.
 - **Reaper:** keep the 66-rule repository baseline intact; treat the catalog as text data and validate it as part of policy governance.
 - **OPlague:** driver/INF/ZIP/PE metadata is evidence, not an authorization to install or load a driver. The project remains read-only.
 - **Pytyliki:** hardware and source inspection stays advisory and bounded; no firmware flashing, device writes or privileged operations are added.
@@ -69,30 +69,30 @@ The Java context module has a dependency-free self-test for all three categories
 ```sh
 mkdir -p build/bav-context
 javac --release 17 -d build/bav-context \
-  bav/java/duckos/bav/context/ContextClassifier.java \
-  bav/java/duckos/bav/context/ContextClassifierSelfTest.java
-java -ea -cp build/bav-context duckos.bav.context.ContextClassifierSelfTest \
+  bav/java/dak/bav/context/ContextClassifier.java \
+  bav/java/dak/bav/context/ContextClassifierSelfTest.java
+java -ea -cp build/bav-context dak.bav.context.ContextClassifierSelfTest \
   security/defense-context.v1.tsv
 ```
 
 This test validates the context classifier only. It is not a malware-detection benchmark, a sandbox certification or proof of full antivirus protection.
 
 
-## DuckOS BAV bundle interoperability and extension namespace
+## DAK BAV bundle interoperability and extension namespace
 
-DuckOS defines the signed declarative malware-policy bundle format as the **.bav** file type. Its current specification is reviewed in the DuckOS repository under [BAV Security Bundle v1](https://github.com/Ivan-VHS/DuckOS/blob/feat/ergonomics-and-bav-security-foundation/docs/BAV_SECURITY_BUNDLE_V1.md). This is a cross-project format proposal, not a Reaper language feature.
+DAK defines the signed declarative malware-policy bundle format as the **.bav** file type. Its current specification is reviewed in the DAK repository under [BAV Security Bundle v1](https://github.com/Ivan-VHS/DAK/blob/feat/ergonomics-and-bav-security-foundation/docs/BAV_SECURITY_BUNDLE_V1.md). This is a cross-project format proposal, not a Reaper language feature.
 
 The extension ownership rules are:
 
-- **.bav** — reserved for signed DuckOS BAV security bundles.
+- **.bav** — reserved for signed DAK BAV security bundles.
 - **.bufspec** — proposed separate suffix for the Buffer Allocation & Validation specification from the OS design notes; it is not currently a Reaper parser or runtime format.
-- **duckos.bav.defense-context.v1** — existing policy identifier for the context vocabulary; it is a namespace, not a file suffix.
+- **DAK.bav.defense-context.v1** — existing policy identifier for the context vocabulary; it is a namespace, not a file suffix.
 - **security/defense-context.v1.tsv** — the existing plain-text context taxonomy; it is not a malware-signature file and must remain informational.
 
-The Reaper repository's Beelzebul 66-rule scanner remains a separate read-only repository-security tool. It audits tracked repository content and emits the beelzebul.report.v1 report. It must not be described as a general host-file, process-memory or on-access antivirus scanner. Its existing Python implementation and CI are retained in their own repository/tooling domain; they are not imported as DuckOS native system code.
+The Reaper repository's Beelzebul 66-rule scanner remains a separate read-only repository-security tool. It audits tracked repository content and emits the beelzebul.report.v1 report. It must not be described as a general host-file, process-memory or on-access antivirus scanner. Its existing Python implementation and CI are retained in their own repository/tooling domain; they are not imported as DAK native system code.
 
 The context taxonomy and its classifier output MUST never be folded into malware confidence, malicious verdicts, block decisions, quarantine actions, build failures or capability revocation. Only independent technical evidence and a separate verified response policy may lead to a malware verdict or response.
 
 Reaper does not currently parse, compile, execute or package .bav or .bufspec files. Any future registry, parser, syntax highlighting, content-type, formatter or validator support requires a separate versioned contract, native/runtime support where appropriate, negative fixtures, compatibility tests and a reviewable implementation change. A file extension documented here is not evidence of runtime support.
 
-DuckOS must consume Reaper repository reports or context tags only through explicit, versioned, bounded data interfaces. No implicit FFI, source import, elevated process or dynamic loading is granted by this integration.
+DAK must consume Reaper repository reports or context tags only through explicit, versioned, bounded data interfaces. No implicit FFI, source import, elevated process or dynamic loading is granted by this integration.

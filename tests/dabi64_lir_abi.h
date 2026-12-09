@@ -3,10 +3,10 @@
 
 /*
  * Keep the executable ABI harness on the same public contract as the
- * compiler and DuckOS reference implementation. The relative include is
+ * compiler and DAK reference implementation. The relative include is
  * intentional: tests compile this header from the repository checkout.
  */
-#include "../include/reaper/duckos_abi.h"
+#include "../include/reaper/dak_abi.h"
 
 #define DUCK_ABI_MAGIC REAPER_DABI64_MAGIC
 #define DUCK_ABI_MAJOR REAPER_DABI64_MAJOR
