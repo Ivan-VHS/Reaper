@@ -6,9 +6,19 @@ from reaper import ExecutionLimitError, Interpreter, LexError, ParseError, Reape
 from reaper.lexer import tokenize
 from reaper.parser import parse
 from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for_id, operator_by_glyph
+from reaper.mood import MOOD_MODIFIERS, mood_modifier_family
 
 
 class LexerTests(unittest.TestCase):
+    def test_mood_vocabulary_stays_contextual_and_exact(self) -> None:
+        tokens = tokenize(" ".join(sorted(MOOD_MODIFIERS)))
+        self.assertEqual([token.kind for token in tokens[:-1]], ["IDENT"] * len(MOOD_MODIFIERS))
+        self.assertEqual(mood_modifier_family("ultra"), "intensity")
+        self.assertEqual(mood_modifier_family("melancholic"), "negative")
+        self.assertEqual(mood_modifier_family("joyful"), "positive")
+        self.assertEqual(mood_modifier_family("superhappy"), "compound")
+        self.assertIsNone(mood_modifier_family("joyfull"))
+
     def test_russian_keyword_aliases(self) -> None:
         tokens = tokenize("""пусть число := истина
 переменная сумма := 0
@@ -117,6 +127,20 @@ class LexerTests(unittest.TestCase):
 
 
 class ParserTests(unittest.TestCase):
+    def test_mood_modifier_combinations_are_validated(self) -> None:
+        tree = parse("ultra happy craft ready() { yield true }")
+        declaration = tree.children[0]
+        self.assertEqual(declaration.metadata["mood_modifiers"], ("ultra", "happy"))
+        self.assertEqual(declaration.metadata["mood_profile"]["result_contract"], "truthy")
+        with self.assertRaisesRegex(ParseError, "positive and negative"):
+            parse("happy sad craft conflicted() { yield true }")
+        with self.assertRaisesRegex(ParseError, "only one intensity"):
+            parse("ultra hyper craft overloaded() { yield true }")
+
+    def test_mood_words_remain_valid_identifiers(self) -> None:
+        tree = parse("happy()")
+        self.assertEqual(tree.children[0].children[0].value, "happy")
+
     def test_malformed_declaration_has_location(self) -> None:
         with self.assertRaisesRegex(ParseError, r"<memory>:1:"):
             parse("make x = 2")
@@ -148,6 +172,44 @@ class OperatorRegistryTests(unittest.TestCase):
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_mood_modifiers_work_in_treewalk_and_vm(self) -> None:
+        source = """
+        happy craft greeting() { yield "hello" }
+        sad craft empty_result() { yield nothing }
+        super craft boolean_result() { yield true }
+        superhappy craft ready() { yield true }
+        supersad craft blocked() { yield false }
+        ultra joyful craft energetic() { yield "bright" }
+        melancholic craft rainy() { yield "rain" }
+        emit mood_of(greeting)["valence"]
+        emit mood_of(energetic)["intensity"]
+        emit mood_of(rainy)["descriptors"][0]
+        emit mood_of(ready)["result_contract"]
+        """
+        expected = ["positive", "ultra", "melancholic", "true"]
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, engine=engine)
+            self.assertEqual(output, expected, engine)
+
+    def test_mood_result_contracts_are_enforced_in_both_engines(self) -> None:
+        invalid_sources = (
+            'happy craft not_happy() { yield "" }\nemit not_happy()',
+            'sad craft not_sad() { yield true }\nemit not_sad()',
+            'super craft not_boolean() { yield 1 }\nemit not_boolean()',
+            'superhappy craft not_true() { yield false }\nemit not_true()',
+            'supersad craft not_false() { yield true }\nemit not_false()',
+        )
+        for engine in ("treewalk", "vm"):
+            for source in invalid_sources:
+                with self.subTest(engine=engine, source=source):
+                    with self.assertRaisesRegex(ReaperRuntimeError, "mood contract"):
+                        Interpreter(output=lambda _line: None).run(source, engine=engine)
+
+    def test_descriptors_do_not_change_return_values(self) -> None:
+        source = 'melancholic craft text_value() { yield "still text" }\nemit text_value()'
+        self.assertEqual(self.capture(source), ["still text"])
+
     def capture(self, source: str, max_steps: int = 100_000) -> list[str]:
         output: list[str] = []
         Interpreter(output=output.append, max_steps=max_steps).run(source)

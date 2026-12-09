@@ -9,6 +9,7 @@ from .errors import ParseError
 from .lexer import Token, tokenize
 from .source import SourceSpan
 from .source_profile import localize_parse_message, span_for_token
+from .mood import build_mood_profile, is_mood_modifier
 
 
 MAX_BLOCK_DEPTH = 128
@@ -104,7 +105,28 @@ class Parser:
             statement.children[0] = target
             statement.end_token = target.end_token
 
+    def _mood_modifier_declaration_start(self) -> bool:
+        index = self.current
+        while (
+            index < len(self.tokens)
+            and self.tokens[index].kind == "IDENT"
+            and is_mood_modifier(self.tokens[index].value)
+        ):
+            index += 1
+        return (
+            index > self.current
+            and index < len(self.tokens)
+            and self.tokens[index].kind in {"CRAFT", "SCENARIO"}
+        )
+
     def _statement(self) -> Node:
+        if self._mood_modifier_declaration_start():
+            modifiers: list[str] = []
+            while self._check("IDENT") and is_mood_modifier(self._peek().value):
+                modifiers.append(self._advance().value)
+            declaration = self._advance()
+            return self._function_declaration(declaration, modifiers)
+
         if self._match("MAZA"):
             token = self._previous()
             specifier = self._consume("STRING", "expected a quoted .rpr foundation path after 'maza'")
@@ -127,7 +149,10 @@ class Parser:
         if self._match("EXPORT"):
             token = self._previous()
 
-            if self._check("MAKE") or self._check("VARY") or self._check("CRAFT"):
+            if (
+                self._check("MAKE") or self._check("VARY") or self._check("CRAFT")
+                or self._mood_modifier_declaration_start()
+            ):
                 declaration = self._statement()
                 if declaration.kind not in {"declare", "function"}:
                     raise self._error(token, "inline export must declare a name or craft")
@@ -274,7 +299,15 @@ class Parser:
             return ("map", tuple(items))
         raise self._error(self._peek(), "expected a literal, binding, list, map or variant pattern")
 
-    def _function_declaration(self, token: Token) -> Node:
+    def _function_declaration(
+        self, token: Token, mood_modifiers: list[str] | None = None
+    ) -> Node:
+        selected_modifiers = tuple(mood_modifiers or ())
+        try:
+            mood_profile = build_mood_profile(selected_modifiers)
+        except ValueError as error:
+            raise self._error(token, f"invalid mood modifiers: {error}") from error
+
         name = self._consume("IDENT", "expected a function name after 'craft'")
 
         type_parameters: list[str] = []
@@ -344,6 +377,8 @@ class Parser:
             "parameter_types": tuple(parameter_types),
             "return_type": return_type,
             "effects": effects,
+            "mood_modifiers": selected_modifiers,
+            "mood_profile": mood_profile,
         }
         return Node("function", token, value=(name.value, params), children=[body], metadata=metadata)
 

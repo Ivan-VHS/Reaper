@@ -10,6 +10,8 @@ Reaper is one language with one semantic core. The canonical source extension is
 | Syntax | Meaning |
 |---|---|
 | `craft name(args) { ... }` | function |
+| `happy craft name(args) { ... }` | function with a truthy-result contract |
+| `superhappy craft name(args) { ... }` | function with an exact-true result contract |
 | `make name := value` | immutable binding |
 | `vary name := value` | mutable binding |
 | `change name := value` | reassignment |
@@ -27,6 +29,8 @@ craft double(x) {
 make total := [1, 2, 3] :: map(double) :: sum()
 emit "total = " ++ text(total)
 ```
+
+Mood modifiers add checked function result contracts and descriptive profiles. The exact vocabulary, `mood_of()` reflection API, composition rules and backend boundary are documented in [Mood Modifiers v1](docs/MOOD_MODIFIERS_V1.md).
 
 Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md). The [Reaper Pattern System v1](docs/REAPER_PATTERN_SYSTEM_V1.md) specifies SNOBOL-inspired pattern values, transactional captures, scanning, text replacement and bounded tables; it is a design proposal, not a current runtime feature.\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
 
