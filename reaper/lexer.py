@@ -31,7 +31,8 @@ MAX_NUMERIC_LITERAL_CHARS = 256
 KEYWORDS = {
     "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
-    "nothing", "and", "or", "not", "import", "export", "as",
+    "nothing", "and", "or", "not", "import", "export", "as", "match", "case",
+    "if", "attempt", "recover", "finally", "throw", "let", "else",
 }
 
 # Exact Russian spellings map to canonical REAPER keyword spellings.
@@ -84,7 +85,7 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],;")
+    _ONE_CHAR = set("+-*/%<>(){}[],;&")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:

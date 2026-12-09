@@ -326,6 +326,23 @@ class Interpreter:
             )
         self.maza.poll()
 
+    def _coerce_declared_value(
+        self, name: str, declared_type: str | None, value: Any, token: Token
+    ) -> Any:
+        if declared_type is None:
+            return value
+        if not is_fixed_integer_type(declared_type):
+            raise self._error(token, f"unsupported fixed-width integer type '{declared_type}'")
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise self._error(
+                token,
+                f"declaration '{name}' requires {declared_type}, got {self._kind(value)}",
+            )
+        try:
+            return FixedInteger(value, declared_type)
+        except ValueError as error:
+            raise self._error(token, str(error)) from error
+
     def _check_collection_size(self, values: Any, token: Token) -> Any:
         try:
             size = len(values)
@@ -377,8 +394,11 @@ class Interpreter:
                 raise self._error(node.token, f"cannot export undefined local name '{name}'")
             environment.exports.add(name)
         elif node.kind == "declare":
-            name, mutable = node.value
-            environment.define(name, self._evaluate(children[0], environment), mutable)
+            name, mutable = node.value[:2]
+            declared_type = node.value[2] if len(node.value) > 2 else None
+            value = self._evaluate(children[0], environment)
+            value = self._coerce_declared_value(name, declared_type, value, node.token)
+            environment.define(name, self.memory.track(value), mutable)
         elif node.kind == "register":
             value = self._evaluate(children[0], environment)
             if not _is_register_number(value):
@@ -388,6 +408,38 @@ class Interpreter:
             environment.change(node.value, self._evaluate(children[0], environment), node.token, self.filename)
         elif node.kind == "continue":
             raise _ContinueSignal()
+        elif node.kind == "match":
+            subject = self._evaluate(children[0], environment)
+            matched = False
+            for case in children[1:]:
+                bindings = self._match_pattern(case.value, subject)
+                if bindings is _NO_MATCH:
+                    continue
+                case_children = case.children or []
+                if len(case_children) == 2:
+                    guard, body = case_children
+                else:
+                    guard, body = None, case_children[0]
+                case_environment = Environment(environment)
+                for name, value in bindings.items():
+                    case_environment.define(name, self.memory.track(value))
+                if guard is not None and not self._truthy(self._evaluate(guard, case_environment)):
+                    continue
+                matched = True
+                return self._execute_block(body, case_environment)
+            if not matched:
+                raise self._error(node.token, "no match case accepted the subject value")
+        elif node.kind == "let_else":
+            value = self._evaluate(children[0], environment)
+            bindings = self._match_pattern(node.value, value)
+            if bindings is _NO_MATCH:
+                self._execute_block(children[1], environment)
+                raise self._error(
+                    node.token,
+                    "let pattern fallback must leave the current function or control flow",
+                )
+            for name, bound_value in bindings.items():
+                environment.define(name, self.memory.track(bound_value))
         elif node.kind == "emit":
             self.output(self._display(self._evaluate(children[0], environment)))
         elif node.kind == "yield":
@@ -1034,6 +1086,11 @@ class Interpreter:
         register("err", ResultValue.err, 1, 1)
         register("some", OptionValue.some, 1, 1)
         register("none", OptionValue.none, 0, 0)
+        # Capitalized constructor spellings align values with the match-pattern syntax.
+        register("Ok", ResultValue.ok, 1, 1)
+        register("Err", ResultValue.err, 1, 1)
+        register("Some", OptionValue.some, 1, 1)
+        register("None", OptionValue.none, 0, 0)
         register("result_is_ok", lambda value: require_result(value).is_ok, 1, 1)
         register("result_is_err", lambda value: not require_result(value).is_ok, 1, 1)
         register("result_value", result_value, 1, 1)
@@ -1736,6 +1793,81 @@ class Interpreter:
     @staticmethod
     def _is_number(value: Any) -> bool:
         return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    def _match_pattern(self, pattern: Any, value: Any) -> dict[str, Any] | object:
+        """Return new bindings on a structural match, otherwise the sentinel."""
+        if not isinstance(pattern, tuple) or not pattern:
+            return _NO_MATCH
+        kind = pattern[0]
+
+        if kind == "wildcard":
+            return {}
+        if kind == "bind":
+            return {pattern[1]: value}
+        if kind == "literal":
+            return {} if self._equal(value, pattern[1]) else _NO_MATCH
+
+        if kind == "list":
+            items = pattern[1]
+            if not isinstance(value, (list, tuple)) or len(value) != len(items):
+                return _NO_MATCH
+            result: dict[str, Any] = {}
+            for item_pattern, item_value in zip(items, value):
+                nested = self._match_pattern(item_pattern, item_value)
+                if nested is _NO_MATCH:
+                    return _NO_MATCH
+                for name, bound_value in nested.items():
+                    if name in result:
+                        return _NO_MATCH
+                    result[name] = bound_value
+            return result
+
+        if kind == "map":
+            if not isinstance(value, dict):
+                return _NO_MATCH
+            result = {}
+            for key, item_pattern in pattern[1]:
+                if key not in value:
+                    return _NO_MATCH
+                nested = self._match_pattern(item_pattern, value[key])
+                if nested is _NO_MATCH:
+                    return _NO_MATCH
+                for name, bound_value in nested.items():
+                    if name in result:
+                        return _NO_MATCH
+                    result[name] = bound_value
+            return result
+
+        if kind == "variant":
+            tag, item_patterns = pattern[1], pattern[2]
+            actual_tag: str | None = None
+            fields: tuple[Any, ...] = ()
+            if isinstance(value, VariantValue):
+                actual_tag, fields = value.tag, value.fields
+            elif isinstance(value, ResultValue):
+                if value.is_ok:
+                    actual_tag, fields = "Ok", (value.value,)
+                else:
+                    actual_tag, fields = "Err", (value.error,)
+            elif isinstance(value, OptionValue):
+                if value.is_some:
+                    actual_tag, fields = "Some", (value.value,)
+                else:
+                    actual_tag, fields = "None", ()
+            if actual_tag != tag or len(fields) != len(item_patterns):
+                return _NO_MATCH
+            result = {}
+            for item_pattern, item_value in zip(item_patterns, fields):
+                nested = self._match_pattern(item_pattern, item_value)
+                if nested is _NO_MATCH:
+                    return _NO_MATCH
+                for name, bound_value in nested.items():
+                    if name in result:
+                        return _NO_MATCH
+                    result[name] = bound_value
+            return result
+
+        return _NO_MATCH
 
     def _equal(self, left: Any, right: Any) -> bool:
         if type(left) is not type(right):

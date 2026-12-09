@@ -57,6 +57,8 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ffi_close": (1, 1), "pytyliki_open": (1, 1),
     "maza_status": (1, 1), "maza_links": (0, 0),
     "maza_refresh": (1, 1), "maza_detach": (1, 1),
+    "ok": (1, 1), "err": (1, 1), "some": (1, 1), "none": (0, 0),
+    "Ok": (1, 1), "Err": (1, 1), "Some": (1, 1), "None": (0, 0),
 }
 
 BUILTIN_RETURN: dict[str, str] = {
@@ -246,6 +248,83 @@ class TypeChecker:
         children = node.children or []
         if node.kind == "function":
             return
+        if node.kind == "match":
+            subject_type = self._expression(children[0])
+            covered_tags: set[str] = set()
+            covers_all = False
+            covers_true = False
+            covers_false = False
+            for case in children[1:]:
+                case_children = case.children or []
+                guarded = len(case_children) == 2
+                pattern = case.value
+                if not guarded and isinstance(pattern, tuple) and pattern:
+                    if pattern[0] in {"wildcard", "bind"}:
+                        covers_all = True
+                    elif pattern[0] == "variant":
+                        covered_tags.add(pattern[1])
+                    elif pattern[0] == "literal" and type(pattern[1]) is bool:
+                        if pattern[1]:
+                            covers_true = True
+                        else:
+                            covers_false = True
+
+                bindings = self._pattern_types(pattern, subject_type, case)
+                self.scopes.append({
+                    name: Binding(type_name, False)
+                    for name, type_name in bindings.items()
+                })
+                if guarded:
+                    guard, body = case_children
+                    guard_type = self._expression(guard)
+                    if guard_type not in {"Bool", ANY}:
+                        self._report(guard, "RPR-T0019", f"match guard must be Bool, not {guard_type}")
+                else:
+                    body = case_children[0]
+                self._visit_block_contents(body)
+                self.scopes.pop()
+
+            if not covers_all:
+                parts = self._generic_parts(subject_type)
+                required_tags: set[str] = set()
+                if parts and parts[0] == "Result" and len(parts[1]) == 2:
+                    required_tags = {"Ok", "Err"}
+                elif parts and parts[0] == "Option" and len(parts[1]) == 1:
+                    required_tags = {"Some", "None"}
+                if required_tags and not required_tags.issubset(covered_tags):
+                    missing = ", ".join(sorted(required_tags - covered_tags))
+                    self._report(node, "RPR-T0021", f"match is not exhaustive; missing {missing}")
+                elif subject_type == "Bool" and not (covers_true and covers_false):
+                    self._report(node, "RPR-T0021", "match is not exhaustive; missing a boolean case")
+            return
+        if node.kind == "let_else":
+            subject_type = self._expression(children[0])
+            bindings = self._pattern_types(node.value, subject_type, node)
+            for name, type_name in bindings.items():
+                if name in self.scopes[-1]:
+                    self._report(node, "RPR-T0020", f"'{name}' is already declared in this scope")
+                else:
+                    self.scopes[-1][name] = Binding(type_name, False)
+            self._nested_block(children[1])
+            return
+        if node.kind == "attempt":
+            recover_name, has_recover, has_finally = node.value
+            body = children[0]
+            self._nested_block(body)
+            index = 1
+            if has_recover:
+                recover_scope = {recover_name: Binding("Text", False)}
+                self.scopes.append(recover_scope)
+                self._visit_block_contents(children[index])
+                self.scopes.pop()
+                index += 1
+            if has_finally:
+                self._nested_block(children[index])
+            return
+        if node.kind == "throw":
+            if children:
+                self._expression(children[0])
+            return
         if node.kind == "declare":
             name, mutable = node.value[:2]
             declared_type = node.value[2] if len(node.value) > 2 else None
@@ -337,6 +416,49 @@ class TypeChecker:
         if node.kind == "block":
             self._nested_block(node)
             return
+
+    def _pattern_types(self, pattern: Any, subject_type: str, node: Node) -> dict[str, str]:
+        """Infer conservative immutable binding types for a parsed pattern."""
+        if not isinstance(pattern, tuple) or not pattern:
+            return {}
+        kind = pattern[0]
+        if kind == "bind":
+            return {pattern[1]: subject_type}
+        if kind in {"wildcard", "literal"}:
+            return {}
+        if kind == "list":
+            element_type = self._element_type(subject_type, node)
+            result: dict[str, str] = {}
+            for item in pattern[1]:
+                result.update(self._pattern_types(item, element_type, node))
+            return result
+        if kind == "map":
+            if subject_type not in {"Map", ANY}:
+                self._report(node, "RPR-T0022", f"map pattern cannot match a value of type {subject_type}")
+            result = {}
+            for _key, item in pattern[1]:
+                result.update(self._pattern_types(item, ANY, node))
+            return result
+        if kind == "variant":
+            tag, items = pattern[1], pattern[2]
+            parts = self._generic_parts(subject_type)
+            if tag in {"Ok", "Err"} and parts and parts[0] == "Result" and len(parts[1]) == 2:
+                payload_type = parts[1][0] if tag == "Ok" else parts[1][1]
+            elif tag in {"Some", "None"} and parts and parts[0] == "Option" and len(parts[1]) == 1:
+                payload_type = parts[1][0]
+            elif subject_type == ANY:
+                payload_type = ANY
+            else:
+                self._report(
+                    node, "RPR-T0018",
+                    f"variant pattern '{tag}' cannot match a value of type {subject_type}",
+                )
+                payload_type = ANY
+            result = {}
+            for item in items:
+                result.update(self._pattern_types(item, payload_type, node))
+            return result
+        return {}
 
     def _nested_block(self, node: Node) -> None:
         self.scopes.append({})
@@ -465,13 +587,13 @@ class TypeChecker:
             self._check_builtin_arguments(node, name, argument_types)
             self._check_builtin_effect(node, name)
 
-            if name == "ok":
+            if name in {"ok", "Ok"}:
                 return f"Result<{argument_types[0] if argument_types else ANY}, Any>"
-            if name == "err":
+            if name in {"err", "Err"}:
                 return f"Result<Any, {argument_types[0] if argument_types else ANY}>"
-            if name == "some":
+            if name in {"some", "Some"}:
                 return f"Option<{argument_types[0] if argument_types else ANY}>"
-            if name == "none":
+            if name in {"none", "None"}:
                 return "Option[Any]"
             if name in {"result_is_ok", "result_is_err", "option_is_some", "option_is_none"}:
                 return "Bool"

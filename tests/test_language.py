@@ -305,6 +305,18 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ParseError, "expected a value after 'throw'"):
             parse("throw")
 
+    def test_fixed_width_declarations_match_treewalk_and_vm(self) -> None:
+        source = """
+        make count: i8 := 127
+        emit count
+        """
+        self.assert_both_engines(source, ["127"])
+        for engine in ("treewalk", "vm"):
+            with self.subTest(engine=engine), self.assertRaisesRegex(
+                ReaperRuntimeError, "outside the i8 range"
+            ):
+                self.run_source("make count: i8 := 128", engine)
+
     def test_each_and_range(self) -> None:
         source = """
         vary total := 0

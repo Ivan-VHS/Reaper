@@ -120,7 +120,7 @@ class _Lowerer:
 
     def statement(self, node: Node) -> None:
         children = node.children or []
-        if node.kind in {"match", "let_else", "coalesce_change"}:
+        if node.kind in {"match", "let_else", "coalesce_change", "attempt", "throw"}:
             self.emit("EXEC_AST", node, node.token)
         elif node.kind == "declare":
             self.expression(children[0])
@@ -275,6 +275,27 @@ class _Lowerer:
 
 def _argument_data(value: Any) -> Any:
     """Convert IR operands to JSON data without repr()-based unstable fallbacks."""
+    if isinstance(value, Node):
+        token = value.token
+        return {
+            "kind": "ast",
+            "node_kind": value.kind,
+            "value": _argument_data(value.value),
+            "metadata": _argument_data(value.metadata or {}),
+            "children": [_argument_data(child) for child in (value.children or [])],
+            "token": {
+                "kind": token.kind,
+                "value": token.value,
+                "line": token.line,
+                "column": token.column,
+                "locale": token.locale,
+                "syntax_mode": token.syntax_mode,
+                "span": span_to_data(getattr(token, "span", None)),
+            },
+            "end_span": span_to_data(
+                getattr(value.end_token, "span", None)
+            ),
+        }
     if isinstance(value, IRFunction):
         return {
             "kind": "function",
@@ -329,7 +350,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "EXEC_AST",
 }
 
 
@@ -480,6 +501,12 @@ def verify(module: CanonicalIR) -> None:
                 if len(set(function.parameters)) != len(function.parameters):
                     raise IRVerificationError(f"{where}: function parameter names must be unique")
                 check(function.code, function.name)
+
+            elif op == "EXEC_AST":
+                if not isinstance(argument, Node):
+                    raise IRVerificationError(f"{where}: EXEC_AST requires an AST node")
+                if argument.kind not in {"match", "let_else", "coalesce_change", "attempt", "throw"}:
+                    raise IRVerificationError(f"{where}: unsupported AST fallback node '{argument.kind}'")
 
             elif op == "IMPORT":
                 if not isinstance(argument, tuple) or len(argument) != 2:

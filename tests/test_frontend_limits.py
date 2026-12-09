@@ -44,6 +44,14 @@ class FrontendLimitTests(unittest.TestCase):
         with self.assertRaisesRegex(ParseError, "block nesting limit"):
             parse(source, "deep-blocks.rpr")
 
+    def test_pattern_nesting_limit_prevents_python_recursion_failure(self) -> None:
+        pattern = "1"
+        for _ in range(140):
+            pattern = f"[{pattern}]"
+        source = f"match 1 {{ case {pattern} {{ emit 1 }} }}"
+        with self.assertRaisesRegex(ParseError, "pattern nesting limit"):
+            parse(source, "deep-pattern.rpr")
+
     def test_identifier_limit_is_enforced_during_lexing(self) -> None:
         with patch("reaper.lexer.MAX_IDENTIFIER_CHARS", 4):
             with self.assertRaisesRegex(LexError, "identifier exceeds the 4-character limit"):
