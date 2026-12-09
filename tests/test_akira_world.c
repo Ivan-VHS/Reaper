@@ -135,6 +135,27 @@ static void test_non_predecessor_event_reference(const char *json)
     free(broken);
 }
 
+static void test_causal_cycle(const char *json)
+{
+    size_t first_length = 0u;
+    char *first = replace_once(
+        json,
+        "\\"cause_event_ids\\": [],\\n      \\"actor_ids\\": [\\n        \\"akira\\"",
+        "\\"cause_event_ids\\": [\\n        \\"akira_stadium_confrontation\\"\\n      ],\\n      \\"actor_ids\\": [\\n        \\"akira\\"",
+        &first_length
+    );
+    size_t second_length = 0u;
+    char *broken = replace_once(
+        first,
+        "\\"cause_event_ids\\": [\\n        \\"tetsuo_awakening\\"\\n      ],\\n      \\"actor_ids\\": [\\n        \\"kaneda\\"",
+        "\\"cause_event_ids\\": [\\n        \\"esper_research_begins\\"\\n      ],\\n      \\"actor_ids\\": [\\n        \\"kaneda\\"",
+        &second_length
+    );
+    expect_failure(broken, second_length, REAPER_AKIRA_WORLD_CAUSAL_CYCLE);
+    free(broken);
+    free(first);
+}
+
 static void test_wrong_schema_and_invalid_json(const char *json, size_t length)
 {
     size_t changed_length = 0u;
@@ -162,6 +183,7 @@ int main(void)
     test_unknown_character_reference(json);
     test_invalid_calendar_date(json);
     test_non_predecessor_event_reference(json);
+    test_causal_cycle(json);
     test_wrong_schema_and_invalid_json(json, length);
 
     free(json);
