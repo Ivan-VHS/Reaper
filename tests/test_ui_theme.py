@@ -1,5 +1,5 @@
 from reaper.ui_theme import (
-    PALETTES, apply_native_backdrop, native_backdrop_policy,
+    NATURAL_TRIADS, PALETTES, apply_native_backdrop, native_backdrop_policy,
     palette_contrast_issues, palette_for,
 )
 
@@ -50,3 +50,16 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("darwin") == "opaque"
     if __import__("sys").platform != "win32":
         assert apply_native_backdrop(object()) is False
+
+
+
+def test_all_nine_natural_triads_have_complete_semantic_tokens():
+    assert len(NATURAL_TRIADS) == 9
+    for name, (dominant, structure, cta) in NATURAL_TRIADS.items():
+        palette = palette_for(name)
+        assert palette["bg"] == dominant
+        assert palette["structure"] == structure
+        assert palette["cta"] == cta
+        assert palette["surface"] == palette["glass"]
+        assert palette["elevated"] == palette["glass_elevated"]
+        assert palette_contrast_issues(palette) == []
