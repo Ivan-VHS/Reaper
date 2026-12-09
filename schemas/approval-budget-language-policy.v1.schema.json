@@ -1,0 +1,401 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/shared-governance/blob/main/schemas/approval-budget-language-policy.v1.schema.json",
+  "title": "Ivan-VHS Repository Approval, Amount and Language Policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "maturity",
+    "project",
+    "review_protocol",
+    "approval_flow",
+    "amounts",
+    "language_policy",
+    "risk_profile"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivhs.repository-approval-language-policy.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "maturity": {
+      "const": "policy_only"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "name",
+        "domain"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "review_protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "path",
+        "identity_source"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "pno-independent-review-v1",
+            "repository-local-independent-review-v1"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "identity_source": {
+          "enum": [
+            "github-review-identity",
+            "maintainer-recorded-review-identity"
+          ]
+        }
+      }
+    },
+    "approval_flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_independent_approvals",
+        "high_assurance_independent_approvals",
+        "require_exact_head_sha",
+        "invalidate_approval_after_new_commit",
+        "reject_author_and_coauthor_approval",
+        "automation_is_not_human_approval",
+        "preserve_rejections_and_revocations",
+        "states"
+      ],
+      "properties": {
+        "default_independent_approvals": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "high_assurance_independent_approvals": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 5
+        },
+        "require_exact_head_sha": {
+          "const": true
+        },
+        "invalidate_approval_after_new_commit": {
+          "const": true
+        },
+        "reject_author_and_coauthor_approval": {
+          "const": true
+        },
+        "automation_is_not_human_approval": {
+          "const": true
+        },
+        "preserve_rejections_and_revocations": {
+          "const": true
+        },
+        "states": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        }
+      }
+    },
+    "amounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numeric_representation",
+        "money",
+        "technical_totals",
+        "mathematical_sums"
+      ],
+      "properties": {
+        "numeric_representation": {
+          "enum": [
+            "integer-or-fixed-point-with-declared-scale",
+            "exact-domain-defined-arithmetic"
+          ]
+        },
+        "money": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "status",
+            "currency",
+            "budget_ceiling_minor_units",
+            "approval_bands",
+            "amount_unit",
+            "deny_nonzero_spend_until_configured"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "status": {
+              "enum": [
+                "not_configured",
+                "configured"
+              ]
+            },
+            "currency": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[A-Z]{3}$"
+            },
+            "budget_ceiling_minor_units": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "approval_bands": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "up_to_minor_units",
+                  "required_independent_approvals"
+                ],
+                "properties": {
+                  "up_to_minor_units": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "required_independent_approvals": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              }
+            },
+            "amount_unit": {
+              "const": "integer_minor_units"
+            },
+            "deny_nonzero_spend_until_configured": {
+              "const": true
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "status": {
+                    "const": "not_configured"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  },
+                  "currency": {
+                    "type": "null"
+                  },
+                  "budget_ceiling_minor_units": {
+                    "type": "null"
+                  },
+                  "approval_bands": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "status": {
+                    "const": "configured"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "budget_ceiling_minor_units": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "approval_bands": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "technical_totals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "require_unit_or_dimension",
+            "check_overflow",
+            "declare_rounding_or_saturation",
+            "test_boundaries"
+          ],
+          "properties": {
+            "require_unit_or_dimension": {
+              "const": true
+            },
+            "check_overflow": {
+              "const": true
+            },
+            "declare_rounding_or_saturation": {
+              "const": true
+            },
+            "test_boundaries": {
+              "const": true
+            }
+          }
+        },
+        "mathematical_sums": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "require_domain",
+            "require_index_set",
+            "require_order_or_convergence_conditions",
+            "experiments_are_not_proofs"
+          ],
+          "properties": {
+            "require_domain": {
+              "const": true
+            },
+            "require_index_set": {
+              "const": true
+            },
+            "require_order_or_convergence_conditions": {
+              "const": true
+            },
+            "experiments_are_not_proofs": {
+              "const": true
+            }
+          }
+        }
+      }
+    },
+    "language_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "accepted_languages",
+        "module_ownership_is_authoritative",
+        "no_forced_migration",
+        "no_language_is_automatically_preferred",
+        "toolchain_evidence_required",
+        "abi_and_boundary_review_required",
+        "runtime_support_must_not_be_inferred"
+      ],
+      "properties": {
+        "mode": {
+          "const": "technology-neutral-with-module-ownership"
+        },
+        "accepted_languages": {
+          "type": "array",
+          "const": [
+            "C",
+            "C++",
+            "C#"
+          ]
+        },
+        "module_ownership_is_authoritative": {
+          "const": true
+        },
+        "no_forced_migration": {
+          "const": true
+        },
+        "no_language_is_automatically_preferred": {
+          "const": true
+        },
+        "toolchain_evidence_required": {
+          "const": true
+        },
+        "abi_and_boundary_review_required": {
+          "const": true
+        },
+        "runtime_support_must_not_be_inferred": {
+          "const": true
+        }
+      }
+    },
+    "risk_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "high_assurance_paths",
+        "domain_review_focus"
+      ],
+      "properties": {
+        "high_assurance_paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "domain_review_focus": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
