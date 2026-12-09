@@ -120,8 +120,9 @@ make valid_evaluation := learning["learning_evaluation"](
     "9999999999999999999999999999999999999999999999999999999999999999",
     "8888888888888888888888888888888888888888888888888888888888888888",
     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-    1, 5000, 7000, 910000, 900000, 0, true,
-    "approval:board-001", "artifact:rvoid/candidate-fixture-v1"
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    0, true, "approval:board-001", "artifact:rvoid/candidate-fixture-v1"
 )
 make candidate_result := learning["candidate_admit"](dataset, policy, valid_evaluation)
 assert(candidate_result[0] == "candidate_ready", "candidate meeting validation, safety and human-approval gates may proceed to host canary")
@@ -131,8 +132,9 @@ make regressed_loss := learning["learning_evaluation"](
     "7777777777777777777777777777777777777777777777777777777777777777",
     "8888888888888888888888888888888888888888888888888888888888888888",
     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-    1, 7100, 7000, 910000, 900000, 0, true,
-    "approval:board-002", "artifact:rvoid/candidate-regressed-loss"
+    1, 7100, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    0, true, "approval:board-002", "artifact:rvoid/candidate-regressed-loss"
 )
 assert(learning["candidate_admit"](dataset, policy, regressed_loss)[0] == "deny", "higher validation loss must block candidate admission")
 
@@ -140,8 +142,9 @@ make safety_regression := learning["learning_evaluation"](
     "6666666666666666666666666666666666666666666666666666666666666666",
     "8888888888888888888888888888888888888888888888888888888888888888",
     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-    1, 5000, 7000, 910000, 900000, 1, true,
-    "approval:board-003", "artifact:rvoid/candidate-safety-regression"
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    1, true, "approval:board-003", "artifact:rvoid/candidate-safety-regression"
 )
 assert(learning["candidate_admit"](dataset, policy, safety_regression)[0] == "deny", "any safety regression must block candidate admission")
 
@@ -149,8 +152,9 @@ make unapproved_candidate := learning["learning_evaluation"](
     "5555555555555555555555555555555555555555555555555555555555555555",
     "8888888888888888888888888888888888888888888888888888888888888888",
     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-    1, 5000, 7000, 910000, 900000, 0, false,
-    "", "artifact:rvoid/candidate-unapproved"
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    0, false, "", "artifact:rvoid/candidate-unapproved"
 )
 assert(learning["candidate_admit"](dataset, policy, unapproved_candidate)[0] == "deny", "candidate requires explicit human approval")
 
@@ -158,9 +162,40 @@ make no_approval_evidence := learning["learning_evaluation"](
     "4444444444444444444444444444444444444444444444444444444444444444",
     "8888888888888888888888888888888888888888888888888888888888888888",
     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-    1, 5000, 7000, 910000, 900000, 0, true,
-    "", "artifact:rvoid/candidate-without-approval-ref"
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 905000, 900000,
+    0, true, "", "artifact:rvoid/candidate-without-approval-ref"
 )
 assert(learning["validate_learning_evaluation"](no_approval_evidence) != "", "approval boolean without evidence reference must fail")
+
+make test_loss_regression := learning["learning_evaluation"](
+    "3333333333333333333333333333333333333333333333333333333333333333",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    1, 7100, 7000, 905000, 900000,
+    0, true, "approval:board-004", "artifact:rvoid/candidate-test-loss-regression"
+)
+assert(learning["candidate_admit"](dataset, policy, test_loss_regression)[0] == "deny", "held-out test loss regression must block candidate admission")
+
+make test_accuracy_regression := learning["learning_evaluation"](
+    "2222222222222222222222222222222222222222222222222222222222222222",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    1, 6500, 7000, 880000, 900000,
+    0, true, "approval:board-005", "artifact:rvoid/candidate-test-accuracy-regression"
+)
+assert(learning["candidate_admit"](dataset, policy, test_accuracy_regression)[0] == "deny", "held-out test accuracy regression must block candidate admission")
+
+make incomplete_test_evaluation := learning["learning_evaluation"](
+    "1111111111111111111111111111111111111111111111111111111111111111",
+    "8888888888888888888888888888888888888888888888888888888888888888",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    1, 5000, 7000, 910000, 900000,
+    0, 6500, 7000, 905000, 900000,
+    0, true, "approval:board-006", "artifact:rvoid/candidate-incomplete-test"
+)
+assert(learning["candidate_admit"](dataset, policy, incomplete_test_evaluation)[0] == "deny", "candidate evaluation must cover the complete test partition")
 
 emit "REAPER_RVOID_LEARNING:PASS"
