@@ -809,10 +809,12 @@ finished:
         if (result->output != NULL) result->output[0] = '\0';
     }
     if (result->output != NULL && result->length < APP_MAX_OUTPUT_BYTES) {
-        const char *summary = result->exit_code == 0u
-            ? (result->check_only ? "\r\nCHECK PASSED - Reaper reference runtime\r\n"
-                                  : "\r\nRUN FINISHED - Reaper reference runtime\r\n")
-            : "\r\nENGINE FAILED - See diagnostics above\r\n";
+        const char *summary = result->cancelled
+            ? "\r\nEXECUTION STOPPED - cancellation acknowledged\r\n"
+            : (result->exit_code == 0u
+                ? (result->check_only ? "\r\nCHECK PASSED - Reaper reference runtime\r\n"
+                                      : "\r\nRUN FINISHED - Reaper reference runtime\r\n")
+                : "\r\nENGINE FAILED - See diagnostics above\r\n");
         append_result_bytes(result, summary, strlen(summary));
     }
     if (!PostMessageW(work->window, WM_ENGINE_FINISHED, 0, (LPARAM)result)) {
