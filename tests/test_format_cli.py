@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from reaper.format_cli import main
+from reaper.formatter import MAX_SOURCE_CHARS
 
 
 class FormatCliTests(unittest.TestCase):
@@ -46,6 +47,15 @@ class FormatCliTests(unittest.TestCase):
                 [item.name for item in path.parent.iterdir()],
                 ["sample.rpr"],
             )
+
+    def test_rejects_oversized_files_before_replacing_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "oversized.rpr"
+            original = b"x" * (MAX_SOURCE_CHARS * 4 + 1)
+            path.write_bytes(original)
+
+            self.assertEqual(main([str(path)]), 2)
+            self.assertEqual(path.stat().st_size, len(original))
 
     def test_rejects_non_rpr_files_without_modifying_them(self):
         with tempfile.TemporaryDirectory() as directory:
