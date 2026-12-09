@@ -47,7 +47,11 @@ enum {
     REAPER_AETHER_TELEMETRY_ON_AC = UINT32_C(1) << 0,
     REAPER_AETHER_TELEMETRY_ON_BATTERY = UINT32_C(1) << 1,
     REAPER_AETHER_TELEMETRY_DISPLAY_ON = UINT32_C(1) << 2,
-    REAPER_AETHER_TELEMETRY_LID_CLOSED = UINT32_C(1) << 3
+    REAPER_AETHER_TELEMETRY_LID_CLOSED = UINT32_C(1) << 3,
+    REAPER_AETHER_TELEMETRY_BATTERY_PRESENT = UINT32_C(1) << 4,
+    REAPER_AETHER_TELEMETRY_BATTERY_PERCENT_VALID = UINT32_C(1) << 5,
+    REAPER_AETHER_TELEMETRY_DISCHARGE_POWER_VALID = UINT32_C(1) << 6,
+    REAPER_AETHER_TELEMETRY_CPU_COUNT_VALID = UINT32_C(1) << 7
 };
 
 enum {
@@ -88,6 +92,8 @@ typedef struct {
     uint32_t core_c6_basis_points;
     uint32_t gpu_rc6_basis_points;
     uint32_t nvme_ps4_basis_points;
+    uint32_t battery_percent;
+    uint32_t online_cpu_count;
 } ReaperAetherTelemetry;
 
 typedef struct {
