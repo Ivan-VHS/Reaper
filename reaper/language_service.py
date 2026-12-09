@@ -129,9 +129,9 @@ def _scan(snapshot):
                         buffer.line_index.line_starts[row] + col + 1,
                     )
                     diagnostics.append(Diagnostic(
-                        "unexpected closing delimiter", "error",
+                        "неочікуваний закривальний роздільник" if profile.locale == "uk" else "unexpected closing delimiter", "error",
                         Span(row, col, col + 1), "RPR-E0014",
-                        "Close the matching opener or remove the extra closing delimiter.",
+                        "Зіставте закривальну дужку з відкривальною або приберіть зайву." if profile.locale == "uk" else "Close the matching opener or remove the extra closing delimiter.",
                         source_span, "parser", source_span.syntax_mode,
                     ))
     for char, row, col in stack:
@@ -140,9 +140,9 @@ def _scan(snapshot):
             buffer.line_index.line_starts[row] + col + 1,
         )
         diagnostics.append(Diagnostic(
-            "unclosed delimiter " + char, "hint",
+            ("незакрита дужка " if profile.locale == "uk" else "unclosed delimiter ") + char, "hint",
             Span(row, col, col + 1), "RPR-W0001",
-            "Add the matching closing delimiter, or remove the incomplete opener.",
+            "Додайте відповідну закривальну дужку або приберіть незавершену відкривальну." if profile.locale == "uk" else "Add the matching closing delimiter, or remove the incomplete opener.",
             source_span, "parser", source_span.syntax_mode,
         ))
     try:
@@ -162,7 +162,7 @@ def _scan(snapshot):
                 item.severity,
                 source_span,
                 item.code,
-                None,
+                (explain_diagnostic(item.code, profile.locale) or {}).get("help"),
                 source_span,
                 "typecheck",
                 source_span.syntax_mode if source_span is not None else buffer.syntax_mode,
@@ -184,7 +184,7 @@ def _scan(snapshot):
                 max(0, row), max(0, column), max(0, column) + 1
             )
         code = "RPR-E0001" if isinstance(error, LexError) else "RPR-E0013"
-        definition = explain_diagnostic(code)
+        definition = explain_diagnostic(code, profile.locale)
         diagnostics.append(Diagnostic(
             message,
             "error",

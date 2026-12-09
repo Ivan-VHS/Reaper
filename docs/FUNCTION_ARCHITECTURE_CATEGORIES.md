@@ -776,4 +776,4 @@ A reference-runtime helper or an external project's implementation does not auto
 - `ecosystem-tooling`: Reaper tooling and versioned Ivan-VHS federation adapters.
 
 
-> Compatibility note: `duckos-reaper-architecture/v1` is a legacy v1 machine-readable category identifier retained for compatibility. New user-facing documentation and product naming use DAK; changing this schema identifier requires a separately versioned migration.
+> Canonical identifier: `dak-reaper-architecture/v1`. User-facing documentation and product naming use DAK consistently.
