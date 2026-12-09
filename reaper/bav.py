@@ -136,7 +136,7 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
     }
     return {
         "schema": "bav.security.report.v1",
-        "scanner": {"name": "BAV — Beelzebul Antivirus for Reaper", "version": "1.0.0"},
+        "scanner": {"name": "BAV Repository Guard — Reaper component", "version": "1.0.0"},
         "repository": str(root),
         "verdict": verdict,
         "risk_score": risk_score,
