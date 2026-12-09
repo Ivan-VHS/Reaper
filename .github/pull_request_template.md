@@ -49,3 +49,12 @@ Do not claim self-hosting or backend parity from reference-runtime success alone
 - Rollback or feature-gating behavior:
 - [ ] No semantic authority is transferred to bootstrap code.
 - [ ] Exact head-SHA CI and independent review pass before merge.
+
+### 7. Documentation synchronization
+- Normative source/spec/grammar pages affected:
+- Reference docs, examples, diagnostics, schemas and migration notes updated:
+- README locale(s) affected, if any:
+- Documentation index/topic hub updated for new, renamed or retired pages:
+- [ ] Documented commands and examples were checked against the current implementation.
+- [ ] The relevant maturity label is accurate: specified / planned / partial / implemented / verified.
+- [ ] No documentation update is required; reason:
