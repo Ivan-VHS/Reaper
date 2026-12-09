@@ -12,8 +12,8 @@ try {
   const manifest = await readJson("i18n/manifest.v1.json");
   const set = await readJson("i18n/catalogs.v1.json");
 
-  if (manifest.schema !== "duck.i18n-manifest/v1") fail("unsupported manifest schema");
-  if (set.schema !== "duck.i18n-catalog-set/v1") fail("unsupported catalog-set schema");
+  if (manifest.schema !== "dak.i18n-manifest/v1") fail("unsupported manifest schema");
+  if (set.schema !== "dak.i18n-catalog-set/v1") fail("unsupported catalog-set schema");
   if (manifest.sourceLocale !== set.sourceLocale) fail("source locale differs between manifest and catalog set");
   if (!manifest.languageTags?.acceptAnyWellFormedTag) fail("manifest must accept any well-formed BCP-47 tag");
   if (!Array.isArray(manifest.fallback) || manifest.fallback.at(-1) !== manifest.sourceLocale) {

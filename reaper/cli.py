@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import json
+import subprocess
 import sys
+import tempfile
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from .audit import AuditLog, AuditLogError, verify_audit_log
@@ -27,6 +29,7 @@ from .token_catalog import CATALOG_GROUPS, catalog_summary, token_catalog, token
 from .products import ProductError, get_product, list_products
 from .plugins import PluginError, PluginManager
 from .syntax_profiles import available_syntax_profiles
+from .targets import detect_target
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -52,7 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     native_group = parser.add_mutually_exclusive_group()
     native_group.add_argument("--emit-c", metavar="PATH", help="emit the checked native C17 subset from a Reaper source file to PATH; use '-' for stdout")
     native_group.add_argument("--native", metavar="PATH", help="compile the checked native C17 subset from a Reaper source file to a host executable")
-    parser.add_argument("--cc", metavar="COMPILER", help="GCC/Clang-compatible compiler for --native; otherwise CC or PATH is used")
+    parser.add_argument("--target", choices=("host", "windows-x64"), default="host", help="native executable target; windows-x64 requires a MinGW-w64 toolchain and a .exe output")
+    parser.add_argument("--cc", metavar="COMPILER", help="GCC/Clang-compatible compiler for --native; use MinGW-w64 for windows-x64")
     parser.add_argument("--optimization", choices=("0", "1", "2", "3", "s"), default="2", help="native build optimization level (default: 2)")
     parser.add_argument("--cache-dir", type=Path, metavar="PATH", help="opt in to a verified content-addressed native build cache")
 
@@ -72,6 +76,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--architecture-profile", choices=("pytyliki", "reaper", "oplague"), help="rank target architectures for a project profile")
     parser.add_argument("--available-architectures", action="store_true", help="show only architecture toolchain candidates found on PATH")
     parser.add_argument("--architectures-json", action="store_true", help="emit the architecture matrix as JSON")
+    parser.add_argument("--systems-ecosystems", action="store_true", help="list the 40 registered low-level ecosystems")
+    parser.add_argument("--ecosystem-profile", choices=ECOSYSTEM_PROFILES, help="rank low-level ecosystems for a project profile")
+    parser.add_argument("--ecosystem-category", choices=ECOSYSTEM_CATEGORIES, help="filter ecosystems by category")
+    parser.add_argument("--ecosystem", metavar="NAME", help="select one ecosystem by name or identifier")
+    parser.add_argument("--available-ecosystems", action="store_true", help="show only candidate ecosystem toolchains found on PATH")
+    parser.add_argument("--ecosystems-json", action="store_true", help="emit the systems-ecosystem matrix as JSON")
+    parser.add_argument("--target-info", action="store_true", help="print host architecture metadata and current backend capabilities as JSON")
+    parser.add_argument("--architecture", dest="architecture_profile", choices=("pytyliki", "reaper", "oplague"), help="alias for --architecture-profile")
+    parser.add_argument("--backend", choices=("py", "native", "auto"), help="execution backend: Python tree-walk, native C17, or native with an explicitly authorized fallback")
+    parser.add_argument("--allow-fallback", action="store_true", help="allow --backend=auto to fall back only when source is outside the native compiler subset")
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")
@@ -143,14 +157,26 @@ def main(argv: list[str] | None = None) -> int:
     if arguments and arguments[0] == "polyglot-code":
         from .polyglot_code import main as polyglot_code_main
         return polyglot_code_main(arguments[1:])
+    if arguments and arguments[0] == "build":
+        from .build_cli import main as build_main
+        return build_main(arguments[1:])
     if arguments and arguments[0] in {"syntax", "multisyntax"}:
         from .multisyntax import main as multisyntax_main
         return multisyntax_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(arguments)
+    if args.allow_fallback and args.backend != "auto":
+        parser.error("--allow-fallback requires --backend=auto")
+    if args.target_info:
+        if args.source or args.check or args.backend or args.native or args.emit_c:
+            parser.error("--target-info cannot be combined with source execution or compilation")
+        print(json.dumps(asdict(detect_target()), ensure_ascii=False, sort_keys=True, indent=2))
+        return 0
     if args.syntax_only and not args.check:
         parser.error("--syntax-only requires --check")
     native_requested = args.emit_c is not None or args.native is not None
+    if args.target != "host" and args.native is None:
+        parser.error("--target requires --native")
     if args.cc is not None and args.native is None:
         parser.error("--cc requires --native")
     if args.optimization != "2" and args.native is None:
@@ -167,7 +193,10 @@ def main(argv: list[str] | None = None) -> int:
             args.systems, args.systems_languages, args.language_profile is not None,
             args.available_languages, args.systems_json, args.systems_architectures,
             args.architecture_profile is not None, args.available_architectures,
-            args.architectures_json, args.profile, args.engine != "treewalk",
+            args.architectures_json, args.systems_ecosystems, args.ecosystem_profile is not None,
+            args.ecosystem_category is not None, args.ecosystem is not None, args.available_ecosystems,
+            args.ecosystems_json, args.target_info, args.backend is not None, args.allow_fallback,
+            args.profile, args.engine != "treewalk",
             args.allow_native_ffi,
         ))
         if conflicting_mode:
@@ -206,14 +235,21 @@ def main(argv: list[str] | None = None) -> int:
                     compiler=args.cc,
                     optimization=args.optimization,
                     cache_dir=args.cache_dir,
+                    target=args.target,
+                    syntax=args.syntax,
                 )
+                artifact_format = "PE32+" if args.target == "windows-x64" else "host"
                 if args.json:
                     print(json.dumps({
-                        "ok": True, "mode": "native",
+                        "ok": True, "mode": "native", "target": args.target,
+                        "format": artifact_format,
                         "file": str(source_path), "executable": str(executable),
                     }, ensure_ascii=False))
                 else:
-                    print(f"Reaper: native executable created at {executable}")
+                    if args.target == "windows-x64":
+                        print(f"Reaper: Windows x64 PE32+ executable created at {executable}")
+                    else:
+                        print(f"Reaper: native host executable created at {executable}")
             return 0
         except (ReaperError, OSError, UnicodeError, ValueError, RuntimeError) as error:
             if args.json:
@@ -533,6 +569,76 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Reaper: {path} syntax and supported types are valid")
             return 0 if not errors else 1
 
+        backend_fallback: dict[str, str] | None = None
+        if args.backend in {"native", "auto"}:
+            from .native_compiler import (
+                NativeCompileError, NativeToolchainError, build_executable, compile_source,
+            )
+
+            try:
+                # Separate subset rejection from a real C toolchain failure. Only
+                # subset rejection may use the explicitly authorized Python fallback.
+                compile_source(source, str(path), syntax=args.syntax)
+            except NativeCompileError as error:
+                if args.backend != "auto" or not args.allow_fallback:
+                    if args.json:
+                        print(json.dumps({
+                            "ok": False, "requested_backend": args.backend,
+                            "error": {"type": type(error).__name__, "message": str(error)},
+                        }, ensure_ascii=False))
+                    else:
+                        suffix = "; pass --allow-fallback to opt into Python execution" if args.backend == "auto" else ""
+                        print(f"reaper: native backend does not support this source: {error}{suffix}", file=sys.stderr)
+                    return 1
+                backend_fallback = {
+                    "from": "native", "to": "py",
+                    "reason": str(error),
+                }
+            else:
+                try:
+                    with tempfile.TemporaryDirectory(prefix="reaper-auto-native-") as folder:
+                        executable_path = Path(folder) / ("program.exe" if sys.platform == "win32" else "program")
+                        executable = build_executable(
+                            source, executable_path, filename=str(path),
+                            compiler=args.cc, optimization=args.optimization,
+                            syntax=args.syntax,
+                        )
+                        completed = subprocess.run(
+                            [str(executable)], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=120,
+                            check=False,
+                        )
+                except (NativeToolchainError, OSError, subprocess.TimeoutExpired, ValueError) as error:
+                    message = f"C compiler failed or native build could not complete: {error}"
+                    if args.json:
+                        print(json.dumps({
+                            "ok": False, "requested_backend": args.backend,
+                            "error": {"type": type(error).__name__, "message": message},
+                        }, ensure_ascii=False))
+                    else:
+                        print(f"reaper: {message}", file=sys.stderr)
+                    return 1
+                if completed.returncode != 0:
+                    if completed.stderr:
+                        sys.stderr.write(completed.stderr)
+                    if args.json:
+                        print(json.dumps({
+                            "ok": False, "requested_backend": args.backend,
+                            "backend": "native", "exit_code": completed.returncode,
+                            "output": completed.stdout.splitlines(),
+                            "error": {"type": "NativeRuntimeError", "message": "native program exited unsuccessfully"},
+                        }, ensure_ascii=False))
+                    return completed.returncode or 1
+                if args.json:
+                    print(json.dumps({
+                        "ok": True, "requested_backend": args.backend,
+                        "backend": "native", "output": completed.stdout.splitlines(),
+                        "fallback": None,
+                    }, ensure_ascii=False))
+                else:
+                    sys.stdout.write(completed.stdout)
+                return 0
+
         def emit(line: str) -> None:
             output_lines.append(str(line))
             if not args.json:
@@ -568,12 +674,18 @@ def main(argv: list[str] | None = None) -> int:
         if audit:
             audit.record("execution_completed", output_lines=len(output_lines))
         if args.json:
-            print(json.dumps({
+            report = {
                 "ok": True,
                 "file": str(path),
                 "output": output_lines,
                 "profile": profile_data if args.profile else None,
-            }, ensure_ascii=False))
+            }
+            if args.backend is not None:
+                report["requested_backend"] = args.backend
+                report["backend"] = "py"
+            if backend_fallback is not None:
+                report["fallback"] = backend_fallback
+            print(json.dumps(report, ensure_ascii=False))
         elif args.profile and profile_data is not None:
             print(
                 f"Reaper profile: {profile_data['elapsed_seconds']:.9f}s; "
