@@ -123,7 +123,7 @@
       "source coordinates",
       "node IDs"
     ],
-    "exact_symbol_comparison": false,
+    "exact_symbol_comparison": true,
     "symbol_limit": 4096,
     "fail_on_symbol_truncation": true
   },
