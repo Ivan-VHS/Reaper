@@ -62,8 +62,8 @@ typedef struct {
  * The exported entry has the host C signature:
  *   int32_t reaper_native_entry(uint64_t *result);
  *
- * It returns zero on success and non-zero on checked arithmetic failure.
- * The result pointer is written only after successful completion.
+ * It returns zero on success and non-zero for a null result pointer or
+ * checked arithmetic failure. The result pointer is written only after success.
  *
  * Unsupported targets, function signatures, CFG shapes, types or opcodes
  * fail closed. This API emits an object file; it does not invoke a linker,
