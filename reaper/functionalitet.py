@@ -396,6 +396,27 @@ class FunctionalitetRegistry:
         checked = _checked_name(base_name, "base name")
         if not isinstance(patch, Mapping):
             raise FunctionalitetError("functionalitet_extend() expects a map patch")
+        allowed_patch_fields = {
+            "name", "id", "kind", "category", "version",
+            "description", "requires", "provides", "parameters", "enabled",
+        }
+        unknown_patch_fields = sorted(set(patch) - allowed_patch_fields)
+        if unknown_patch_fields:
+            raise FunctionalitetError(
+                "unknown extension patch field(s): "
+                + ", ".join(str(item) for item in unknown_patch_fields)
+            )
+        if "name" in patch and "id" in patch and patch["name"] != patch["id"]:
+            raise FunctionalitetError(
+                "extension patch 'name' and 'id' must match"
+            )
+        if "kind" in patch and "category" in patch:
+            if normalize_functionalitet_kind(patch["kind"]) != normalize_functionalitet_kind(
+                patch["category"]
+            ):
+                raise FunctionalitetError(
+                    "extension patch 'kind' and 'category' disagree"
+                )
         with self._lock:
             base = self._items.get(checked)
             if base is None:
