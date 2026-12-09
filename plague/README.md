@@ -72,6 +72,20 @@ These results are advisory. Risk and benefit are caller-provided values; evidenc
 
 A registry entry, schema or smoke example is not evidence that one of these adapters exists.
 
+## AutoForge ecosystem registration
+
+The canonical [AutoForge ecosystem registry](../federation/autoforge-ecosystem.v1.json) binds the eight accessible Ivan-VHS repositories to their own source-of-truth contracts and verification workflows. Each repository carries a local `.vhs/autoforge.v1.json` binding; repository ownership and domain limits remain independent.
+
+The production boundary is intentionally narrower than the supplied `abyss_repo_forge` sketch:
+
+- `observe` and `propose` are the enabled operating modes; the default is read-only observation.
+- `apply` remains **blocked** until the concrete Git/workspace/sandbox host adapter and Reaper-to-native bridge are implemented and independently tested.
+- A future apply path must use revision-pinned, isolated workspaces, path-scoped grants, typed/AST-aware patches, registered bounded checks, rollback and durable audit.
+- Protected `main` is never a write target. Promotion is by topic-branch pull request and human maintainer approval.
+- Raw text substitutions, automatic header injection, guessed magic-number rewrites and heuristic type insertion are disabled.
+
+This registry is an adoption and verification contract, not a claim that a cross-repository autonomous mutator is already shipped.
+
 ## Run the foundation
 
 From the Reaper repository root:
