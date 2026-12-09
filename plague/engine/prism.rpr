@@ -1,0 +1,494 @@
+# Reaper-native Prism / Base / Delocator planning core v1.
+# Descriptor validation and plan construction only; no repository mutation.
+
+export make VERSION := "1.0.0"
+export make MAX_FUNCTIONS := 128
+export make MAX_PATTERN_LENGTH := 256
+
+export craft bounded_text(value, maximum) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > maximum {
+        yield false
+    }
+    yield true
+}
+
+export craft whole_number(value, minimum, maximum) {
+    when kind(value) != "number" or value < minimum or value > maximum {
+        yield false
+    }
+    yield value // 1 == value
+}
+
+export craft valid_identifier(value) {
+    when not bounded_text(value, 64) {
+        yield false
+    }
+    make letters := [
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m",
+        "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"
+    ]
+    make allowed := [
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m",
+        "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "_", "-"
+    ]
+    when not (value[0] in letters) {
+        yield false
+    }
+    each character in value {
+        when not (character in allowed) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft valid_identifier_list(values, maximum, allow_empty) {
+    when kind(values) != "list" or size(values) > maximum {
+        yield false
+    }
+    when not allow_empty and size(values) == 0 {
+        yield false
+    }
+    vary seen := []
+    each value in values {
+        when not valid_identifier(value) or contains(seen, value) {
+            yield false
+        }
+        change seen := push(seen, value)
+    }
+    yield true
+}
+
+export craft valid_digest(value) {
+    when kind(value) != "text" or size(value) != 64 {
+        yield false
+    }
+    make hexadecimal := [
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "a", "b", "c", "d", "e", "f", "A", "B", "C", "D", "E", "F"
+    ]
+    each character in value {
+        when not (character in hexadecimal) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft valid_path_pattern(pattern) {
+    when not bounded_text(pattern, MAX_PATTERN_LENGTH) {
+        yield false
+    }
+    make backslash := "\\"
+    when pattern[0] == "/" or pattern[0] == backslash or pattern[0] == "~" {
+        yield false
+    }
+    vary previous := ""
+    each character in pattern {
+        when character == ":" or character == backslash {
+            yield false
+        }
+        when previous == "." and character == "." {
+            yield false
+        }
+        change previous := character
+    }
+    yield true
+}
+
+export craft valid_pattern_list(patterns, maximum, allow_empty) {
+    when kind(patterns) != "list" or size(patterns) > maximum {
+        yield false
+    }
+    when not allow_empty and size(patterns) == 0 {
+        yield false
+    }
+    vary seen := []
+    each pattern in patterns {
+        when not valid_path_pattern(pattern) or contains(seen, pattern) {
+            yield false
+        }
+        change seen := push(seen, pattern)
+    }
+    yield true
+}
+
+export craft valid_text_list(values, maximum, allow_empty, max_text_length) {
+    when kind(values) != "list" or size(values) > maximum {
+        yield false
+    }
+    when not allow_empty and size(values) == 0 {
+        yield false
+    }
+    vary seen := []
+    each value in values {
+        when not bounded_text(value, max_text_length) or contains(seen, value) {
+            yield false
+        }
+        change seen := push(seen, value)
+    }
+    yield true
+}
+
+export craft valid_saturator(fn, manifest_abi) {
+    when kind(fn) != "map" {
+        yield false
+    }
+    when not ("id" in fn) or not valid_identifier(fn["id"]) {
+        yield false
+    }
+    when not ("version" in fn) or not bounded_text(fn["version"], 64) {
+        yield false
+    }
+    when not ("abi" in fn) or not whole_number(fn["abi"], 1, 65535) or fn["abi"] != manifest_abi {
+        yield false
+    }
+    when not ("depends_on" in fn) or not valid_identifier_list(fn["depends_on"], MAX_FUNCTIONS, true) {
+        yield false
+    }
+    when not ("capabilities" in fn) or not valid_identifier_list(fn["capabilities"], 128, true) {
+        yield false
+    }
+    when not ("read_set" in fn) or not valid_pattern_list(fn["read_set"], 64, true) {
+        yield false
+    }
+    when not ("write_set" in fn) or not valid_pattern_list(fn["write_set"], 64, true) {
+        yield false
+    }
+    when not ("digest" in fn) or not valid_digest(fn["digest"]) {
+        yield false
+    }
+    when not ("deterministic" in fn) or kind(fn["deterministic"]) != "boolean" or not fn["deterministic"] {
+        yield false
+    }
+    yield true
+}
+
+export craft valid_delocator(manifest) {
+    when kind(manifest) != "map" {
+        yield false
+    }
+    when not ("schema" in manifest) or manifest["schema"] != "reaper.delocator-manifest/v1" {
+        yield false
+    }
+    when not ("id" in manifest) or not valid_identifier(manifest["id"]) {
+        yield false
+    }
+    when not ("version" in manifest) or not bounded_text(manifest["version"], 64) {
+        yield false
+    }
+    when not ("abi" in manifest) or not whole_number(manifest["abi"], 1, 65535) {
+        yield false
+    }
+    when not ("digest" in manifest) or not valid_digest(manifest["digest"]) {
+        yield false
+    }
+    when not ("functions" in manifest) or kind(manifest["functions"]) != "list" or
+         size(manifest["functions"]) == 0 or size(manifest["functions"]) > MAX_FUNCTIONS {
+        yield false
+    }
+
+    vary known_ids := []
+    each fn in manifest["functions"] {
+        when not valid_saturator(fn, manifest["abi"]) or contains(known_ids, fn["id"]) {
+            yield false
+        }
+        change known_ids := push(known_ids, fn["id"])
+    }
+
+    each fn in manifest["functions"] {
+        each dependency in fn["depends_on"] {
+            when not contains(known_ids, dependency) or dependency == fn["id"] {
+                yield false
+            }
+        }
+    }
+    yield true
+}
+
+export craft valid_prism(prism) {
+    when kind(prism) != "map" {
+        yield false
+    }
+    when not ("schema" in prism) or prism["schema"] != "reaper.prism/v1" {
+        yield false
+    }
+    when not ("id" in prism) or not valid_identifier(prism["id"]) {
+        yield false
+    }
+    when not ("target" in prism) or not bounded_text(prism["target"], 512) {
+        yield false
+    }
+    when not ("lens" in prism) or not bounded_text(prism["lens"], 128) {
+        yield false
+    }
+    when not ("delocator_id" in prism) or not valid_identifier(prism["delocator_id"]) {
+        yield false
+    }
+    when not ("delocator_version" in prism) or not bounded_text(prism["delocator_version"], 64) {
+        yield false
+    }
+    when not ("abi" in prism) or not whole_number(prism["abi"], 1, 65535) {
+        yield false
+    }
+    when not ("include" in prism) or not valid_pattern_list(prism["include"], 64, false) {
+        yield false
+    }
+    when not ("exclude" in prism) or not valid_pattern_list(prism["exclude"], 64, true) {
+        yield false
+    }
+    when not ("saturators" in prism) or not valid_identifier_list(prism["saturators"], MAX_FUNCTIONS, false) {
+        yield false
+    }
+    when not ("capabilities" in prism) or not valid_identifier_list(prism["capabilities"], 128, true) {
+        yield false
+    }
+    when not ("post_rules" in prism) or not valid_identifier_list(prism["post_rules"], 128, true) {
+        yield false
+    }
+    when not ("budget" in prism) or kind(prism["budget"]) != "map" {
+        yield false
+    }
+    when not ("max_functions" in prism["budget"]) or
+         not whole_number(prism["budget"]["max_functions"], 1, MAX_FUNCTIONS) {
+        yield false
+    }
+    when not ("max_capabilities" in prism["budget"]) or
+         not whole_number(prism["budget"]["max_capabilities"], 0, 4096) {
+        yield false
+    }
+    yield true
+}
+
+export craft find_saturator(manifest, wanted_id) {
+    each fn in manifest["functions"] {
+        when fn["id"] == wanted_id {
+            yield [true, fn]
+        }
+    }
+    yield [false, nothing]
+}
+
+export craft dependency_closure(prism, manifest) {
+    vary selected := []
+    each wanted_id in prism["saturators"] {
+        make found := find_saturator(manifest, wanted_id)
+        when not found[0] {
+            yield ["blocked", "missing_saturator:" ++ wanted_id]
+        }
+        when not contains(selected, wanted_id) {
+            change selected := push(selected, wanted_id)
+        }
+    }
+
+    vary cursor := 0
+    loop while cursor < size(selected) {
+        make current := find_saturator(manifest, selected[cursor])
+        each dependency in current[1]["depends_on"] {
+            when not contains(selected, dependency) {
+                change selected := push(selected, dependency)
+                when size(selected) > prism["budget"]["max_functions"] {
+                    yield ["blocked", "function_budget_exceeded"]
+                }
+            }
+        }
+        change cursor := cursor + 1
+    }
+
+    when size(selected) > prism["budget"]["max_functions"] {
+        yield ["blocked", "function_budget_exceeded"]
+    }
+    yield ["ready", selected]
+}
+
+export craft deterministic_order(manifest, selected) {
+    vary ordered := []
+    loop while size(ordered) < size(selected) {
+        vary candidate_id := ""
+        each wanted_id in selected {
+            when not contains(ordered, wanted_id) {
+                make found := find_saturator(manifest, wanted_id)
+                vary ready := true
+                each dependency in found[1]["depends_on"] {
+                    when not contains(ordered, dependency) {
+                        change ready := false
+                    }
+                }
+                when ready and (candidate_id == "" or wanted_id < candidate_id) {
+                    change candidate_id := wanted_id
+                }
+            }
+        }
+        when candidate_id == "" {
+            yield ["blocked", "dependency_cycle"]
+        }
+        change ordered := push(ordered, candidate_id)
+    }
+    yield ["ready", ordered]
+}
+
+export craft compile_plan(prism, manifest) {
+    when not valid_prism(prism) {
+        yield ["blocked", "invalid_prism"]
+    }
+    when not valid_delocator(manifest) {
+        yield ["blocked", "invalid_delocator_manifest"]
+    }
+    when prism["delocator_id"] != manifest["id"] or
+         prism["delocator_version"] != manifest["version"] {
+        yield ["blocked", "delocator_identity_mismatch"]
+    }
+    when prism["abi"] != manifest["abi"] {
+        yield ["blocked", "delocator_abi_mismatch"]
+    }
+
+    make closure := dependency_closure(prism, manifest)
+    when closure[0] != "ready" {
+        yield closure
+    }
+    make ordered := deterministic_order(manifest, closure[1])
+    when ordered[0] != "ready" {
+        yield ordered
+    }
+
+    vary nodes := []
+    vary capability_count := 0
+    each wanted_id in ordered[1] {
+        make found := find_saturator(manifest, wanted_id)
+        make fn := found[1]
+
+        each capability in fn["capabilities"] {
+            when not contains(prism["capabilities"], capability) {
+                yield ["blocked", "capability_denied:" ++ capability]
+            }
+        }
+        each pattern in fn["read_set"] {
+            when not contains(prism["include"], pattern) or contains(prism["exclude"], pattern) {
+                yield ["blocked", "read_scope_not_declared:" ++ pattern]
+            }
+        }
+        each pattern in fn["write_set"] {
+            when not contains(prism["include"], pattern) or contains(prism["exclude"], pattern) {
+                yield ["blocked", "write_scope_not_declared:" ++ pattern]
+            }
+        }
+
+        change capability_count := capability_count + size(fn["capabilities"])
+        change nodes := push(nodes, {
+            "id": fn["id"],
+            "version": fn["version"],
+            "abi": fn["abi"],
+            "depends_on": fn["depends_on"],
+            "read_set": fn["read_set"],
+            "write_set": fn["write_set"],
+            "capabilities": fn["capabilities"],
+            "digest": fn["digest"],
+            "deterministic": fn["deterministic"]
+        })
+    }
+
+    when capability_count > prism["budget"]["max_capabilities"] {
+        yield ["blocked", "capability_budget_exceeded"]
+    }
+    yield ["ready", {
+        "schema": "reaper.prism-plan/v1",
+        "prism_id": prism["id"],
+        "target": prism["target"],
+        "lens": prism["lens"],
+        "delocator_id": manifest["id"],
+        "delocator_version": manifest["version"],
+        "delocator_abi": manifest["abi"],
+        "delocator_digest": manifest["digest"],
+        "nodes": nodes,
+        "post_rules": prism["post_rules"],
+        "capability_count": capability_count
+    }]
+}
+
+export craft base_transition_allowed(current_state, next_state) {
+    when current_state == "INIT" {
+        yield next_state == "MOUNT" or next_state == "FAILED"
+    }
+    when current_state == "MOUNT" {
+        yield next_state == "PROJECT" or next_state == "FAILED"
+    }
+    when current_state == "PROJECT" {
+        yield next_state == "PLAN" or next_state == "FAILED"
+    }
+    when current_state == "PLAN" {
+        yield next_state == "SATURATE" or next_state == "FAILED"
+    }
+    when current_state == "SATURATE" {
+        yield next_state == "VERIFY" or next_state == "ROLLBACK" or
+              next_state == "FAILED" or next_state == "CANCELLED"
+    }
+    when current_state == "VERIFY" {
+        yield next_state == "COMMIT" or next_state == "ROLLBACK" or next_state == "FAILED"
+    }
+    when current_state == "COMMIT" {
+        yield next_state == "DONE" or next_state == "FAILED"
+    }
+    when current_state == "ROLLBACK" {
+        yield next_state == "FAILED" or next_state == "CANCELLED"
+    }
+    yield false
+}
+
+export craft base_history_valid(run) {
+    when kind(run) != "map" or not ("history" in run) or kind(run["history"]) != "list" {
+        yield false
+    }
+    when size(run["history"]) == 0 or size(run["history"]) > 11 or run["history"][0] != "INIT" {
+        yield false
+    }
+    vary index := 1
+    loop while index < size(run["history"]) {
+        when not base_transition_allowed(run["history"][index - 1], run["history"][index]) {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield run["state"] == run["history"][size(run["history"]) - 1]
+}
+
+export craft base_new_run(run_id, target, base_revision) {
+    when not valid_identifier(run_id) or not bounded_text(target, 512) or not valid_digest(base_revision) {
+        yield ["blocked", "invalid_run_identity"]
+    }
+    yield ["ready", {
+        "schema": "reaper.base-run/v1",
+        "run_id": run_id,
+        "target": target,
+        "base_revision": base_revision,
+        "state": "INIT",
+        "history": ["INIT"]
+    }]
+}
+
+export craft base_advance(run, next_state) {
+    when kind(run) != "map" or not ("schema" in run) or
+         run["schema"] != "reaper.base-run/v1" or
+         not ("run_id" in run) or not valid_identifier(run["run_id"]) or
+         not ("target" in run) or not bounded_text(run["target"], 512) or
+         not ("base_revision" in run) or not valid_digest(run["base_revision"]) or
+         not ("state" in run) or not base_history_valid(run) {
+        yield ["blocked", "invalid_run_state"]
+    }
+    when not base_transition_allowed(run["state"], next_state) {
+        yield ["blocked", "invalid_state_transition"]
+    }
+    when size(run["history"]) >= 11 {
+        yield ["blocked", "run_history_limit_exceeded"]
+    }
+
+    make next_history := push(run["history"], next_state)
+    yield ["ready", {
+        "schema": "reaper.base-run/v1",
+        "run_id": run["run_id"],
+        "target": run["target"],
+        "base_revision": run["base_revision"],
+        "state": next_state,
+        "history": next_history
+    }]
+}
