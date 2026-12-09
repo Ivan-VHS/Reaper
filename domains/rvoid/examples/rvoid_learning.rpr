@@ -19,6 +19,14 @@ make validation_sample := learning["training_sample"](
     false, "", true, "redaction:curated-002", true, "review:curated-002", "approved", "validation", 1000, 1796774400001
 )
 
+make validation_sample_extra := learning["training_sample"](
+    "sample-validation-002", "input:validation-002", "target:validation-002",
+    "curated", "source:curated-003",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "2323232323232323232323232323232323232323232323232323232323232323",
+    false, "", true, "redaction:curated-003", true, "review:curated-003", "approved", "validation", 1000, 1796774400012
+)
+
 make test_sample := learning["training_sample"](
     "sample-test-001", "input:test-001", "target:test-001",
     "user_feedback", "source:feedback-001",
@@ -78,11 +86,25 @@ make unreviewed_synthetic := learning["training_sample"](
 assert(learning["validate_training_sample"](unreviewed_synthetic) != "", "synthetic target without human review must fail")
 
 make no_test_dataset := learning["training_dataset"](
-    "dataset-without-test-v1", [train_sample, validation_sample],
+    "dataset-without-test-v1", [train_sample, validation_sample, validation_sample_extra],
     "1414141414141414141414141414141414141414141414141414141414141414",
     1796774400007
 )
 assert(learning["validate_training_dataset"](no_test_dataset) != "", "dataset without an isolated test split must fail")
+
+make duplicate_input_sample := learning["training_sample"](
+    "sample-duplicate-input", "input:duplicate", "target:duplicate",
+    "curated", "source:curated-duplicate",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "3434343434343434343434343434343434343434343434343434343434343434",
+    false, "", true, "redaction:duplicate", true, "review:duplicate", "approved", "test", 1000, 1796774400013
+)
+make duplicate_input_dataset := learning["training_dataset"](
+    "dataset-duplicate-input-v1", [train_sample, validation_sample, duplicate_input_sample],
+    "1515151515151515151515151515151515151515151515151515151515151515",
+    1796774400014
+)
+assert(learning["validate_training_dataset"](duplicate_input_dataset) != "", "duplicate input content across dataset partitions must fail")
 
 make pending_train := learning["training_sample"](
     "sample-pending", "input:pending", "target:pending",
@@ -115,6 +137,20 @@ make synthetic_dataset := learning["training_dataset"](
     1796774400011
 )
 assert(learning["training_admit"](synthetic_dataset, synthetic_policy)[0] == "deny", "synthetic data remains off unless policy explicitly enables it")
+
+make reviewed_synthetic_test := learning["training_sample"](
+    "sample-reviewed-synthetic-test", "input:synthetic-test", "target:synthetic-test",
+    "synthetic_verified", "source:synthetic-generator-test",
+    "abababababababababababababababababababababababababababababababab",
+    "7878787878787878787878787878787878787878787878787878787878787878",
+    false, "", true, "redaction:synthetic-test", true, "review:synthetic-test", "approved", "test", 800, 1796774400015
+)
+make synthetic_test_dataset := learning["training_dataset"](
+    "dataset-synthetic-test-v1", [train_sample, validation_sample, reviewed_synthetic_test],
+    "1616161616161616161616161616161616161616161616161616161616161616",
+    1796774400016
+)
+assert(learning["training_admit"](synthetic_test_dataset, synthetic_policy)[0] == "deny", "synthetic data is disabled in validation and test splits as well as training")
 
 make valid_evaluation := learning["learning_evaluation"](
     "9999999999999999999999999999999999999999999999999999999999999999",
