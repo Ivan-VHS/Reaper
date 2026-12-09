@@ -62,23 +62,31 @@
 
 Изменение перечисленных границ требует двух независимых рецензентов и фактического проверочного свидетельства. Изменение самой approval policy или schema также считается высокорисковым.
 
-## 5. Обязательная аттестация review
+## 5. Обязательная аттестация независимого review
 
-В теле GitHub Review или в прикреплённом аудируемом решении используется запись со следующими полями:
+Каждый засчитываемый GitHub Review содержит именно тот блок, который разбирает PNO verifier:
 
-    independent: true
-    conflicts: []
-    head_sha: <точный commit SHA>
-    scope: <пути, интерфейсы или утверждения>
-    decision: APPROVED | CONDITIONALLY_APPROVED | REJECTED
-    amount: { value_minor_units: null, currency: null, budget_reference: null }
-    evidence: [<test/build/proof/artifact reference>]
-    verification: { kind: test_review, status: passed, method: <что проверено> }
-    limitations: []
+    <!-- PNO-REVIEW v1
+    {
+      "independent": true,
+      "conflicts": [],
+      "scope": "точные файлы, интерфейсы или утверждения, проверенные рецензентом",
+      "evidence": ["ссылка на тест, build log, proof record или контракт"],
+      "verification": {
+        "kind": "test_review",
+        "status": "passed",
+        "method": "что именно независимо воспроизведено или проверено"
+      }
+    }
+    -->
 
-Если денежная сумма не относится к изменению, `value_minor_units` и `currency` остаются `null`. Отсутствующее свидетельство нельзя заменять фиктивной записью.
+Допустимые verification.kind: reproduction, formal_proof_review, contract_review, test_review. Статусы: passed, partial, not_applicable. Для passed обязателен method; для not_applicable — rationale. conflicts должен быть пустым массивом. Автор, соавтор, bot account или approval не для текущего head SHA не засчитываются.
+
+Денежные суммы не помещаются в PNO Review и не считаются одобренными этим блоком. В текущем machine profile финансовый режим `not_configured`: ненулевые траты запрещены до настройки валюты, бюджета, порогов и отдельного проверяемого финансового gate.
 
 ## 6. Внедрение и границы
+
+
 
 Этот документ и JSON-файл задают контракт, но не изменяют удалённые GitHub Rulesets сами по себе и не доказывают, что обязательные checks включены. Для реального enforcement нужны branch protection/rulesets, обязательные CI/approval checks и проверка настроек GitHub.
 
