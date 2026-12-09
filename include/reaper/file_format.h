@@ -59,6 +59,7 @@ size_t reaper_file_format_count(void);
 const ReaperFileFormatInfo *reaper_file_format_at(size_t index);
 const ReaperFileFormatInfo *reaper_file_format_find_suffix(const char *suffix);
 const ReaperFileFormatInfo *reaper_file_format_for_path(const char *path);
+int reaper_file_path_is_test(const char *path);
 int reaper_file_format_has_flag(
     const ReaperFileFormatInfo *format, ReaperFileFormatFlags flag
 );
