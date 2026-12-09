@@ -200,6 +200,7 @@ def write_source_archive(project_root: Path | None, active_file: Path | None,
     current = Path(active_file).resolve() if active_file is not None else None
     files: dict[str, bytes] = {}
     total_bytes = 0
+    included_current = False
 
     def add_file(path: Path, relative: str, data: bytes) -> None:
         nonlocal total_bytes
@@ -225,16 +226,14 @@ def write_source_archive(project_root: Path | None, active_file: Path | None,
         relative = path.relative_to(root).as_posix()
         if current is not None and resolved == current:
             data = active_source.encode("utf-8")
+            included_current = True
         else:
             if path.stat().st_size > MAX_ARCHIVE_BYTES:
                 raise ValueError(f"source file is too large to package: {relative}")
             data = path.read_bytes()
         add_file(path, relative, data)
 
-    if active_file is not None and current is not None and not any(
-        path.resolve() == current for path in root.rglob("*")
-        if path.is_file() and not path.is_symlink()
-    ):
+    if active_file is not None and current is not None and not included_current:
         try:
             relative = Path(active_file).resolve().relative_to(root.resolve()).as_posix()
         except ValueError:
