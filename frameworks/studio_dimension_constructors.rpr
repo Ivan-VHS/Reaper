@@ -50,26 +50,26 @@ export craft studio_dc_blueprint(id, component, label, values, constraints, host
 
 export craft studio_ui_catalog() {
     yield [
-        ["range", "Range User Interface Constructor", "ui_range"],
-        ["extent", "Extent Graphical Interface Creator", "ui_extent"],
-        ["stretch", "Stretch Visual Interface Developer", "ui_stretch"],
-        ["duration", "Duration Human-Computer Interface Maker", "ui_duration"],
-        ["interval", "Interval Interaction Layer Architect", "ui_interval"],
-        ["scope", "Scope Control Panel Assembler", "ui_scope"],
-        ["reach", "Reach Dashboard Generator", "ui_reach"],
-        ["breadth", "Breadth Frontend Designer", "ui_breadth"],
-        ["width", "Width Presentation Layer Fabricator", "ui_width"],
-        ["distance", "Distance Visual Framework Producer", "ui_distance"],
-        ["expanse", "Expanse Interaction System Manufacturer", "ui_expanse"],
-        ["length", "Length Display Interface Engineer", "ui_length"],
-        ["coverage", "Coverage Operating Interface Craftsman", "ui_coverage"],
-        ["spread", "Spread Navigation System Implementer", "ui_spread"],
-        ["scale", "Scale Command Interface Formulator", "ui_scale"],
-        ["amplitude", "Amplitude Interface Layer Configurator", "ui_amplitude"],
-        ["sweep", "Sweep User Experience Layer Composer", "ui_sweep"],
-        ["expansion", "Expansion Visual Environment Constructor", "ui_expand"],
-        ["traverse", "Traverse Interaction Framework Integrator", "ui_traverse"],
-        ["extension", "Extension Application Interface System Architect", "ui_extension"]
+        ["range", "UI Range", "ui_range"],
+        ["extent", "UI Extent", "ui_extent"],
+        ["stretch", "UI Stretch", "ui_stretch"],
+        ["duration", "UI Duration", "ui_duration"],
+        ["interval", "UI Interval", "ui_interval"],
+        ["scope", "UI Scope", "ui_scope"],
+        ["reach", "UI Reach", "ui_reach"],
+        ["breadth", "UI Breadth", "ui_breadth"],
+        ["width", "UI Width", "ui_width"],
+        ["distance", "UI Distance", "ui_distance"],
+        ["expanse", "UI Expanse", "ui_expanse"],
+        ["length", "UI Length", "ui_length"],
+        ["coverage", "UI Coverage", "ui_coverage"],
+        ["spread", "UI Spread", "ui_spread"],
+        ["scale", "UI Scale", "ui_scale"],
+        ["amplitude", "UI Amplitude", "ui_amplitude"],
+        ["sweep", "UI Sweep", "ui_sweep"],
+        ["expansion", "UI Expand", "ui_expand"],
+        ["traverse", "UI Traverse", "ui_traverse"],
+        ["extension", "UI Extension", "ui_extension"]
     ]
 }
 export craft studio_ui_contract_valid() {
