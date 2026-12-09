@@ -1,19 +1,39 @@
 package org.ivanvhs.bav;
 
+import com.sun.source.tree.BinaryTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.ImportTree;
+import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.SourcePositions;
+import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.Trees;
+
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -25,36 +45,49 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+
 /**
  * BAV Java Guard: deterministic, read-only source and repository inspection.
  *
- * It never loads classes from the inspected project, executes project code,
- * follows symbolic links, or emits matched credential values.
+ * Java files are parsed with the public JDK compiler tree API. The parser
+ * does not resolve project classes, run annotation processors, compile
+ * inspected sources, load project classes, or execute project code.
  */
 public final class Bav {
-    private static final String VERSION = "1.0.0";
+    private static final String VERSION = "1.1.0";
     private static final int MAX_FILES = 5_000;
+    private static final int MAX_FINDINGS = 10_000;
     private static final long MAX_FILE_BYTES = 2L * 1024L * 1024L;
     private static final long MAX_TOTAL_BYTES = 50L * 1024L * 1024L;
 
     private static final Set<String> EXCLUDED_DIRECTORIES = Set.of(
             ".git", ".venv", "venv", "__pycache__", "build", "dist",
             "node_modules", ".pytest_cache", ".mypy_cache", "coverage",
-            ".idea", ".gradle", "target"
+            ".idea", ".gradle", "target", ".next", ".cache"
     );
     private static final Set<String> TEXT_SUFFIXES = Set.of(
             ".py", ".pyi", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx",
-            ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".kt",
+            ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".jsp",
+            ".jspx", ".tag", ".tagx", ".kt", ".kts", ".groovy", ".gradle",
             ".rs", ".go", ".cs", ".swift", ".sh", ".ps1", ".bat", ".cmd",
             ".yml", ".yaml", ".json", ".jsonc", ".toml", ".ini", ".cfg",
-            ".conf", ".xml", ".html", ".css", ".scss", ".md", ".mdx",
-            ".rst", ".txt", ".properties", ".cmake", ".gradle", ".sql",
-            ".graphql", ".proto", ".lua", ".make"
+            ".conf", ".xml", ".xsd", ".xsl", ".wsdl", ".html", ".css",
+            ".scss", ".md", ".mdx", ".rst", ".txt", ".properties", ".cmake",
+            ".sql", ".graphql", ".proto", ".lua", ".make"
     );
     private static final Set<String> TEXT_NAMES = Set.of(
             ".env", ".env.example", ".gitignore", ".gitattributes",
             ".editorconfig", "Dockerfile", "Makefile", "CMakeLists.txt",
-            "requirements.txt", "CODEOWNERS", "LICENSE", "SECURITY.md"
+            "requirements.txt", "CODEOWNERS", "LICENSE", "SECURITY.md",
+            "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
+            "settings.gradle.kts", "gradle.properties", "mvnw", "gradlew"
     );
     private static final Pattern CREDENTIAL_PREFIX = Pattern.compile(
             "(?i)(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|"
@@ -68,34 +101,41 @@ public final class Bav {
     private static final Pattern CONFLICT_MARKER = Pattern.compile(
             "^\\s*(?:<{7}|>{7})(?:\\s|$)|^\\s*={7}\\s*$"
     );
-    private static final Pattern JAVA_PROCESS_EXEC = Pattern.compile(
-            "(?:Runtime\\s*\\.\\s*getRuntime\\s*\\(\\s*\\)\\s*\\.\\s*exec\\s*\\(|"
-                    + "new\\s+ProcessBuilder\\s*\\()"
-    );
-    private static final Pattern JAVA_DESERIALIZATION = Pattern.compile(
-            "(?:ObjectInputStream\\s*\\(|\\breadObject\\s*\\()"
-    );
-    private static final Pattern JAVA_XML_FACTORY = Pattern.compile(
-            "(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory)"
-    );
-    private static final Pattern JAVA_TRUST_OVERRIDE = Pattern.compile(
-            "(?:ALLOW_ALL_HOSTNAME_VERIFIER|HostnameVerifier|X509TrustManager|"
-                    + "checkServerTrusted\\s*\\([^)]*\\)\\s*\\{\\s*\\})"
-    );
-    private static final Pattern JAVA_WEAK_CRYPTO = Pattern.compile(
-            "(?i)(?:MessageDigest\\s*\\.\\s*getInstance\\s*\\(\\s*[\\\"'](?:MD5|SHA-?1)[\\\"']|"
-                    + "Cipher\\s*\\.\\s*getInstance\\s*\\(\\s*[\\\"'](?:DES(?:/[^\\\"']*)?|AES/ECB[^\\\"']*)[\\\"'])"
-    );
-    private static final Pattern JAVA_SQL_CONCAT = Pattern.compile(
-            "(?s)(?:prepareStatement|executeQuery|executeUpdate)\\s*\\(\\s*[^;]{0,240}\\+"
-    );
-    private static final Pattern JAVA_ARCHIVE_PATH = Pattern.compile(
-            "(?:resolve|normalize)\\s*\\(\\s*[^)]*(?:entry|zipEntry|getName)\\s*\\("
-    );
     private static final Set<Integer> HIDDEN_CODEPOINTS = Set.of(
             0x061C, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F,
             0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
             0x2066, 0x2067, 0x2068, 0x2069
+    );
+
+    private static final Map<String, Rule> RULES = Map.ofEntries(
+            Map.entry("BAV-J-001", new Rule("BAV-J-001", "critical", "block",
+                    "Remove the credential, revoke or rotate it, and move secrets to a dedicated secret store.")),
+            Map.entry("BAV-J-002", new Rule("BAV-J-002", "high", "review",
+                    "Replace shell-like process construction with a narrowly scoped API and fixed argument vectors.")),
+            Map.entry("BAV-J-003", new Rule("BAV-J-003", "high", "review",
+                    "Avoid native Java object deserialization for untrusted data; use a bounded, schema-driven format.")),
+            Map.entry("BAV-J-004", new Rule("BAV-J-004", "high", "review",
+                    "Disable external entities and external DTD/schema access, enable secure processing, and fail closed.")),
+            Map.entry("BAV-J-005", new Rule("BAV-J-005", "high", "review",
+                    "Use normal certificate-chain and hostname verification; never accept every peer.")),
+            Map.entry("BAV-J-006", new Rule("BAV-J-006", "high", "review",
+                    "Use modern, explicitly configured cryptographic algorithms and authenticated modes.")),
+            Map.entry("BAV-J-007", new Rule("BAV-J-007", "high", "review",
+                    "Use PreparedStatement parameters; do not concatenate untrusted values into SQL.")),
+            Map.entry("BAV-J-008", new Rule("BAV-J-008", "high", "review",
+                    "Resolve source-integrity findings and inspect files that exceeded the scanner's bounded limits.")),
+            Map.entry("BAV-J-009", new Rule("BAV-J-009", "high", "review",
+                    "Constrain reflection and dynamic class loading to an explicit allowlist and trusted code origin.")),
+            Map.entry("BAV-J-010", new Rule("BAV-J-010", "high", "review",
+                    "Avoid evaluating untrusted scripts; use a restricted, purpose-built expression language.")),
+            Map.entry("BAV-J-011", new Rule("BAV-J-011", "high", "review",
+                    "Validate and encode directory-service names and filters; restrict remote naming providers.")),
+            Map.entry("BAV-J-012", new Rule("BAV-J-012", "high", "review",
+                    "Review native library loading, pin trusted libraries, and verify their provenance before loading.")),
+            Map.entry("BAV-J-013", new Rule("BAV-J-013", "high", "review",
+                    "Use TLS 1.2 or newer and modern cipher suites; reject obsolete protocol versions.")),
+            Map.entry("BAV-J-014", new Rule("BAV-J-014", "high", "review",
+                    "Avoid polymorphic or XML/YAML object deserialization unless subtype validation is explicitly enforced."))
     );
 
     private Bav() {}
@@ -124,37 +164,16 @@ public final class Bav {
 
     private record Rule(String id, String severity, String enforcement, String remediation) {}
 
-    private static final Map<String, Rule> RULES = Map.ofEntries(
-            Map.entry("BAV-J-001", new Rule("BAV-J-001", "critical", "block",
-                    "Remove the credential, revoke or rotate it, and move secrets to a dedicated secret store.")),
-            Map.entry("BAV-J-002", new Rule("BAV-J-002", "high", "review",
-                    "Replace shell-like process construction with a narrowly scoped API and fixed argument vectors.")),
-            Map.entry("BAV-J-003", new Rule("BAV-J-003", "high", "review",
-                    "Avoid native Java object deserialization for untrusted data; use a bounded, schema-driven format.")),
-            Map.entry("BAV-J-004", new Rule("BAV-J-004", "high", "review",
-                    "Disable external entities and external DTD/schema access, enable secure processing, and fail closed.")),
-            Map.entry("BAV-J-005", new Rule("BAV-J-005", "high", "review",
-                    "Use normal certificate-chain and hostname verification; never accept every peer.")),
-            Map.entry("BAV-J-006", new Rule("BAV-J-006", "high", "review",
-                    "Use modern, explicitly configured cryptographic algorithms and authenticated modes.")),
-            Map.entry("BAV-J-007", new Rule("BAV-J-007", "high", "review",
-                    "Use PreparedStatement parameters; do not concatenate untrusted values into SQL.")),
-            Map.entry("BAV-J-008", new Rule("BAV-J-008", "high", "review",
-                    "Normalize archive entry paths and verify they remain inside the extraction root."))
-    );
-
     public static Map<String, Object> scan(Path requestedRoot) throws IOException {
         Path root = requestedRoot.toRealPath();
-        if (!Files.isDirectory(root)) {
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("scan root is not a directory");
         }
 
         List<Path> paths = new ArrayList<>();
         List<Finding> findings = new ArrayList<>();
         Map<String, String> normalizedPaths = new HashMap<>();
-        long totalBytes = 0L;
-        long scannedBytes = 0L;
-        int textFiles = 0;
+        long[] totalBytes = {0L};
 
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
@@ -166,24 +185,32 @@ public final class Bav {
             }
 
             @Override
-            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                if (paths.size() >= MAX_FILES) {
+                    throw new IOException("workspace exceeds the BAV Java file-count limit");
+                }
+                long size = Math.max(0L, attrs.size());
+                if (size > MAX_TOTAL_BYTES - totalBytes[0]) {
+                    throw new IOException("workspace exceeds the BAV Java total-byte limit");
+                }
+                totalBytes[0] += size;
                 paths.add(file);
                 return FileVisitResult.CONTINUE;
             }
         });
-        paths.sort(Comparator.comparing(path -> root.relativize(path).toString().replace('\\', '/')));
 
-        if (paths.size() > MAX_FILES) {
-            throw new IOException("workspace exceeds the BAV Java file-count limit");
-        }
+        paths.sort(Comparator.comparing(path -> root.relativize(path).toString().replace('\\', '/')));
+        long scannedBytes = 0L;
+        int textFiles = 0;
 
         for (Path file : paths) {
             String relative = root.relativize(file).toString().replace('\\', '/');
             if (Files.isSymbolicLink(file)) {
-                add(findings, "BAV-J-008", relative, null, "symbolic link requires explicit trust-boundary review");
+                add(findings, "BAV-J-008", relative, null,
+                        "symbolic link is not followed; inspect its target and trust boundary explicitly");
                 continue;
             }
-            if (!Files.isRegularFile(file)) {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
                 continue;
             }
 
@@ -197,17 +224,30 @@ public final class Bav {
                 add(findings, "BAV-J-008", relative, null, "reserved Windows device name in path");
             }
 
-            long size = Files.size(file);
-            totalBytes += size;
-            if (totalBytes > MAX_TOTAL_BYTES) {
-                throw new IOException("workspace exceeds the BAV Java total-byte limit");
-            }
-            if (size > MAX_FILE_BYTES || !isTextFile(file)) {
+            if (!isTextFile(file)) {
                 continue;
             }
+            long size = Files.size(file);
+            if (size > MAX_FILE_BYTES) {
+                add(findings, "BAV-J-008", relative, null,
+                        "text file exceeds the per-file inspection limit; content was not inspected");
+                continue;
+            }
+            long remaining = MAX_TOTAL_BYTES - scannedBytes;
+            if (remaining <= 0) {
+                throw new IOException("BAV Java text inspection reached the total-byte limit");
+            }
 
-            byte[] raw = Files.readAllBytes(file);
+            byte[] raw;
+            try {
+                raw = readBounded(file, Math.min(MAX_FILE_BYTES, remaining));
+            } catch (IOException exception) {
+                add(findings, "BAV-J-008", relative, null,
+                        "file could not be read within the scanner's bounded, no-follow inspection path");
+                continue;
+            }
             scannedBytes += raw.length;
+
             String source;
             try {
                 source = StandardCharsets.UTF_8.newDecoder()
@@ -218,6 +258,7 @@ public final class Bav {
                 add(findings, "BAV-J-008", relative, null, "text source is not valid UTF-8");
                 continue;
             }
+
             textFiles++;
             inspectText(source, relative, findings);
             if (relative.toLowerCase(Locale.ROOT).endsWith(".java")) {
@@ -226,7 +267,7 @@ public final class Bav {
         }
 
         findings.sort(Comparator.comparing(Finding::path)
-                .thenComparing(f -> f.line() == null ? 0 : f.line())
+                .thenComparing(finding -> finding.line() == null ? 0 : finding.line())
                 .thenComparing(Finding::ruleId)
                 .thenComparing(Finding::message));
 
@@ -252,10 +293,28 @@ public final class Bav {
         report.put("findings_count", findings.size());
         report.put("findings", findings.stream().map(Finding::toMap).toList());
         report.put("policy", Map.of("rule_prefix", "BAV-J-", "rules_total", RULES.size(),
-                "read_only", true, "project_code_execution", false));
+                "read_only", true, "project_code_execution", false,
+                "java_analysis", "JDK compiler AST parse; no project classpath or annotation processing"));
         report.put("scan", Map.of("tracked_paths", paths.size(), "text_files_scanned", textFiles,
-                "bytes_scanned", scannedBytes, "total_workspace_bytes", totalBytes));
+                "bytes_scanned", scannedBytes, "total_workspace_bytes", totalBytes[0]));
         return report;
+    }
+
+    private static byte[] readBounded(Path file, long limit) throws IOException {
+        try (var input = Files.newInputStream(file, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
+             var output = new ByteArrayOutputStream((int) Math.min(limit, 8192L))) {
+            byte[] buffer = new byte[8192];
+            long total = 0L;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                if (read > limit - total) {
+                    throw new IOException("file grew beyond the inspection limit");
+                }
+                output.write(buffer, 0, read);
+                total += read;
+            }
+            return output.toByteArray();
+        }
     }
 
     private static void inspectText(String source, String path, List<Finding> findings) {
@@ -294,82 +353,350 @@ public final class Bav {
             Matcher credential = CREDENTIAL_PREFIX.matcher(line);
             Matcher assignment = SECRET_ASSIGNMENT.matcher(line);
             if (credential.find() || assignment.find()) {
-                add(findings, "BAV-J-001", path, lineNumber, "credential-like value or private-key marker detected; value redacted");
+                add(findings, "BAV-J-001", path, lineNumber,
+                        "credential-like value or private-key marker detected; value redacted");
             }
         }
 
+        int line = 1;
         for (int offset = 0; offset < source.length();) {
             int point = source.codePointAt(offset);
             if (HIDDEN_CODEPOINTS.contains(point) || (point == 0xFEFF && offset > 0)) {
-                int line = 1;
-                for (int i = 0; i < offset; i++) {
-                    if (source.charAt(i) == '\n') {
-                        line++;
-                    }
-                }
                 add(findings, "BAV-J-008", path, line,
                         String.format(Locale.ROOT, "hidden direction/zero-width character U+%04X", point));
                 break;
             }
+            if (point == '\n') line++;
             offset += Character.charCount(point);
         }
     }
 
-    private static void inspectJava(String source, String path, List<Finding> findings) {
-        if (JAVA_PROCESS_EXEC.matcher(source).find()) {
-            add(findings, "BAV-J-002", path, firstLine(source, JAVA_PROCESS_EXEC), "process execution API requires security review");
+    private static void inspectJava(String source, String path, List<Finding> findings) throws IOException {
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        if (compiler == null) {
+            add(findings, "BAV-J-008", path, null,
+                    "JDK compiler API is unavailable; Java AST analysis could not run");
+            return;
         }
-        if (JAVA_DESERIALIZATION.matcher(source).find()) {
-            add(findings, "BAV-J-003", path, firstLine(source, JAVA_DESERIALIZATION),
-                    "Java object deserialization API requires an explicit untrusted-input review");
-        }
-        if (JAVA_XML_FACTORY.matcher(source).find()) {
-            String lower = source.toLowerCase(Locale.ROOT);
-            boolean hardened = lower.contains("feature_secure_processing")
-                    && lower.contains("access_external_dtd")
-                    && lower.contains("access_external_schema");
-            if (!hardened) {
-                add(findings, "BAV-J-004", path, firstLine(source, JAVA_XML_FACTORY),
-                        "XML parser factory appears without all expected external-access hardening markers");
+
+        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+        try (StandardJavaFileManager fileManager =
+                     compiler.getStandardFileManager(diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
+            JavaFileObject input = new StringJavaFileObject(source);
+            List<String> options = List.of("--release", "17", "-proc:none", "-Xlint:none");
+            JavacTask task = (JavacTask) compiler.getTask(
+                    null, fileManager, diagnostics, options, null, List.of(input));
+
+            for (CompilationUnitTree unit : task.parse()) {
+                Trees trees = Trees.instance(task);
+                JavaAstScanner scanner = new JavaAstScanner(path, unit, trees.getSourcePositions(),
+                        source, findings);
+                scanner.scan(unit, null);
+                scanner.finish();
             }
-        }
-        if (JAVA_TRUST_OVERRIDE.matcher(source).find()) {
-            String compact = source.replaceAll("\\s+", " ");
-            boolean suspicious = compact.matches("(?s).*HostnameVerifier.*return true.*")
-                    || compact.matches("(?s).*checkServerTrusted\\s*\\([^)]*\\)\\s*\\{\\s*\\}.*")
-                    || compact.contains("ALLOW_ALL_HOSTNAME_VERIFIER");
-            if (suspicious) {
-                add(findings, "BAV-J-005", path, firstLine(source, JAVA_TRUST_OVERRIDE),
-                        "trust-all or empty TLS verification implementation detected");
+
+            boolean syntaxErrors = diagnostics.getDiagnostics().stream()
+                    .anyMatch(diagnostic -> diagnostic.getKind() == Diagnostic.Kind.ERROR);
+            if (syntaxErrors) {
+                add(findings, "BAV-J-008", path, null,
+                        "Java parser reported syntax errors; AST security analysis may be incomplete");
             }
-        }
-        if (JAVA_WEAK_CRYPTO.matcher(source).find()) {
-            add(findings, "BAV-J-006", path, firstLine(source, JAVA_WEAK_CRYPTO),
-                    "weak or unauthenticated cryptographic algorithm selection detected");
-        }
-        if (JAVA_SQL_CONCAT.matcher(source).find()) {
-            add(findings, "BAV-J-007", path, firstLine(source, JAVA_SQL_CONCAT),
-                    "SQL statement appears to be assembled through string concatenation");
-        }
-        if (JAVA_ARCHIVE_PATH.matcher(source).find()
-                && !source.contains("startsWith") && !source.contains("startsWith(")) {
-            add(findings, "BAV-J-008", path, firstLine(source, JAVA_ARCHIVE_PATH),
-                    "archive entry path resolution lacks a visible extraction-root containment check");
+        } catch (RuntimeException | IOException exception) {
+            add(findings, "BAV-J-008", path, null,
+                    "Java AST parsing failed safely; inspect source syntax and JDK compatibility");
         }
     }
 
-    private static Integer firstLine(String source, Pattern pattern) {
-        Matcher matcher = pattern.matcher(source);
-        if (!matcher.find()) {
-            return null;
+    private static final class StringJavaFileObject extends SimpleJavaFileObject {
+        private final String source;
+
+        StringJavaFileObject(String source) {
+            super(URI.create("string:///BavInput.java"), JavaFileObject.Kind.SOURCE);
+            this.source = source;
         }
-        int line = 1;
-        for (int i = 0; i < matcher.start(); i++) {
-            if (source.charAt(i) == '\n') {
-                line++;
+
+        @Override
+        public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+            return source;
+        }
+    }
+
+    private static final class JavaAstScanner extends TreePathScanner<Void, Void> {
+        private final String path;
+        private final CompilationUnitTree unit;
+        private final SourcePositions positions;
+        private final String source;
+        private final List<Finding> findings;
+        private final Set<String> emitted = new HashSet<>();
+        private final Set<String> objectInputVariables = new HashSet<>();
+        private boolean hasObjectInputStream;
+        private boolean hasNamingApi;
+        private boolean hasScriptApi;
+        private boolean hasXmlFactory;
+        private boolean secureXmlProcessing;
+        private boolean externalDtdRestricted;
+        private boolean externalSchemaRestricted;
+        private boolean archivePathResolved;
+        private boolean archiveContainmentChecked;
+
+        JavaAstScanner(String path, CompilationUnitTree unit, SourcePositions positions,
+                       String source, List<Finding> findings) {
+            this.path = path;
+            this.unit = unit;
+            this.positions = positions;
+            this.source = source;
+            this.findings = findings;
+            for (ImportTree item : unit.getImports()) {
+                String imported = item.getQualifiedIdentifier().toString();
+                hasObjectInputStream |= imported.endsWith("ObjectInputStream") || imported.endsWith(".*");
+                hasNamingApi |= imported.startsWith("javax.naming.") || imported.startsWith("jakarta.naming.");
+                hasScriptApi |= imported.startsWith("javax.script.") || imported.startsWith("jdk.nashorn.");
             }
         }
-        return line;
+
+        @Override
+        public Void visitVariable(VariableTree node, Void unused) {
+            String type = node.getType() == null ? "" : node.getType().toString();
+            if (type.endsWith("ObjectInputStream")) {
+                objectInputVariables.add(node.getName().toString());
+                hasObjectInputStream = true;
+            }
+            return super.visitVariable(node, unused);
+        }
+
+        @Override
+        public Void visitNewClass(NewClassTree node, Void unused) {
+            String type = node.getIdentifier().toString();
+            if (type.endsWith("ObjectInputStream")) {
+                hasObjectInputStream = true;
+            }
+            if (type.endsWith("ProcessBuilder")) {
+                emit("BAV-J-002", node, "ProcessBuilder construction requires an explicit command and environment review");
+            }
+            if (type.endsWith("XMLDecoder")) {
+                emit("BAV-J-014", node, "XMLDecoder creates Java objects from XML input");
+            }
+            return super.visitNewClass(node, unused);
+        }
+
+        @Override
+        public Void visitMethodInvocation(MethodInvocationTree node, Void unused) {
+            ExpressionTree receiverTree = null;
+            String method = node.getMethodSelect().toString();
+            String receiver = "";
+            if (node.getMethodSelect() instanceof MemberSelectTree select) {
+                method = select.getIdentifier().toString();
+                receiverTree = select.getExpression();
+                receiver = receiverTree.toString();
+            }
+
+            if (method.equals("exec") && receiver.contains("Runtime")) {
+                emit("BAV-J-002", node, "Runtime process execution API requires a security review");
+            }
+            if (method.equals("readObject") && hasObjectInputStream
+                    && (objectInputVariables.contains(receiver) || receiver.contains("ObjectInputStream"))) {
+                emit("BAV-J-003", node, "ObjectInputStream.readObject can instantiate attacker-controlled object graphs");
+            }
+
+            if ((method.equals("prepareStatement") || method.equals("executeQuery")
+                    || method.equals("executeUpdate") || method.equals("execute"))
+                    && node.getArguments().stream().anyMatch(JavaAstScanner::containsAddition)) {
+                emit("BAV-J-007", node, "SQL execution argument contains string concatenation");
+            }
+
+            if ((method.equals("forName") && receiver.endsWith("Class"))
+                    || (method.equals("loadClass") && receiver.contains("ClassLoader"))
+                    || ((method.equals("setAccessible") || method.equals("invoke"))
+                    && (receiver.contains("Method") || receiver.contains("Field")))) {
+                emit("BAV-J-009", node, "reflection or dynamic class loading requires an explicit trust-boundary review");
+            }
+
+            if (method.equals("eval") && (hasScriptApi || receiver.contains("ScriptEngine"))) {
+                emit("BAV-J-010", node, "script engine evaluation requires an explicit untrusted-input review");
+            }
+
+            if (method.equals("lookup") && (hasNamingApi || receiver.contains("Context"))) {
+                emit("BAV-J-011", node, "JNDI or naming lookup requires validation of names and provider trust");
+            }
+
+            if ((method.equals("loadLibrary") || method.equals("load"))
+                    && (receiver.equals("System") || receiver.endsWith(".System"))) {
+                emit("BAV-J-012", node, "native library loading crosses the Java/native trust boundary");
+            }
+
+            if (method.equals("getInstance")) {
+                String algorithm = firstStringArgument(node);
+                String normalized = algorithm.toUpperCase(Locale.ROOT).replace(" ", "");
+                if ((receiver.endsWith("MessageDigest")
+                        && Set.of("MD2", "MD5", "SHA", "SHA1", "SHA-1").contains(normalized))
+                        || (receiver.endsWith("Cipher") && isWeakCipher(normalized))) {
+                    emit("BAV-J-006", node, "weak digest, cipher, or unauthenticated crypto mode selected: " + normalized);
+                }
+                if (receiver.endsWith("SSLContext")
+                        && Set.of("SSL", "SSLV3", "TLSV1", "TLSV1.0", "TLSV1.1").contains(normalized)) {
+                    emit("BAV-J-013", node, "obsolete TLS/SSL protocol selected: " + normalized);
+                }
+            }
+
+            if (method.equals("setEnabledProtocols")
+                    && node.getArguments().stream().anyMatch(JavaAstScanner::containsObsoleteTlsLiteral)) {
+                emit("BAV-J-013", node, "obsolete TLS/SSL protocol enabled explicitly");
+            }
+
+            if (method.equals("newInstance") && isXmlFactory(receiver)) {
+                hasXmlFactory = true;
+            }
+            if (method.equals("setFeature") || method.equals("setAttribute") || method.equals("setProperty")) {
+                String arguments = node.getArguments().toString().toLowerCase(Locale.ROOT);
+                if (arguments.contains("feature_secure_processing")) secureXmlProcessing = true;
+                if (arguments.contains("access_external_dtd") || arguments.contains("support_dtd")
+                        || arguments.contains("is_supporting_external_entities")) externalDtdRestricted = true;
+                if (arguments.contains("access_external_schema")) externalSchemaRestricted = true;
+            }
+
+            if (method.equals("resolve") && node.getArguments().stream()
+                    .anyMatch(argument -> argument.toString().contains("getName"))) {
+                archivePathResolved = true;
+            }
+            if (method.equals("startsWith")) {
+                archiveContainmentChecked = true;
+            }
+
+            if (method.equals("fromXML") && receiver.contains("XStream")) {
+                emit("BAV-J-014", node, "XStream XML object deserialization requires a strict type allowlist");
+            }
+            if (method.equals("load") && receiver.endsWith("Yaml")) {
+                emit("BAV-J-014", node, "YAML object construction requires safe schema-only loading");
+            }
+            if (method.equals("activateDefaultTyping") || method.equals("enableDefaultTyping")) {
+                emit("BAV-J-014", node, "Jackson default polymorphic typing can enable unsafe object construction");
+            }
+
+            return super.visitMethodInvocation(node, unused);
+        }
+
+        @Override
+        public Void visitMethod(MethodTree node, Void unused) {
+            String name = node.getName().toString();
+            if (name.equals("verify") && source.contains("HostnameVerifier") && returnsTrue(node)) {
+                emit("BAV-J-005", node, "HostnameVerifier implementation accepts every certificate hostname");
+            }
+            if (name.equals("checkServerTrusted") && source.contains("X509TrustManager")
+                    && node.getBody() != null && node.getBody().getStatements().isEmpty()) {
+                emit("BAV-J-005", node, "X509TrustManager.checkServerTrusted is empty");
+            }
+            return super.visitMethod(node, unused);
+        }
+
+        void finish() {
+            if (hasXmlFactory && !(secureXmlProcessing && externalDtdRestricted && externalSchemaRestricted)) {
+                emit("BAV-J-004", unit, "XML parser factory lacks visible secure-processing and external-access restrictions");
+            }
+            if (archivePathResolved && !archiveContainmentChecked) {
+                emit("BAV-J-008", unit, "archive entry path resolution lacks a visible extraction-root containment check");
+            }
+        }
+
+        private void emit(String ruleId, Tree node, String message) {
+            if (!emitted.add(ruleId)) return;
+            long start = positions.getStartPosition(unit, node);
+            Integer line = null;
+            if (start >= 0 && unit.getLineMap() != null) {
+                line = Math.toIntExact(unit.getLineMap().getLineNumber(start));
+            }
+            add(findings, ruleId, path, line, message);
+        }
+
+        private static boolean containsAddition(Tree tree) {
+            if (tree instanceof BinaryTree binary && binary.getKind() == Tree.Kind.PLUS) {
+                return true;
+            }
+            for (Tree child : childTrees(tree)) {
+                if (containsAddition(child)) return true;
+            }
+            return false;
+        }
+
+        private static List<? extends Tree> childTrees(Tree tree) {
+            List<Tree> children = new ArrayList<>();
+            tree.accept(new com.sun.source.util.TreeScanner<Void, List<Tree>>() {
+                private boolean root = true;
+                @Override
+                public Void scan(Tree node, List<Tree> result) {
+                    if (node == null) return null;
+                    if (!root) result.add(node);
+                    boolean previous = root;
+                    root = false;
+                    Void value = super.scan(node, result);
+                    root = previous;
+                    return value;
+                }
+            }, children);
+            return children;
+        }
+
+        private static String firstStringArgument(MethodInvocationTree node) {
+            if (node.getArguments().isEmpty()) return "";
+            ExpressionTree first = node.getArguments().get(0);
+            return first instanceof LiteralTree literal && literal.getValue() instanceof String value ? value : "";
+        }
+
+        private static boolean isWeakCipher(String algorithm) {
+            return algorithm.equals("DES") || algorithm.startsWith("DES/")
+                    || algorithm.equals("3DES") || algorithm.startsWith("DESEDE/")
+                    || algorithm.equals("RC4") || algorithm.equals("ARCFOUR")
+                    || algorithm.startsWith("AES/ECB");
+        }
+
+        private static boolean containsObsoleteTlsLiteral(Tree tree) {
+            if (tree instanceof LiteralTree literal && literal.getValue() instanceof String value) {
+                String normalized = value.toUpperCase(Locale.ROOT);
+                if (normalized.equals("SSLV3") || normalized.equals("TLSV1")
+                        || normalized.equals("TLSV1.0") || normalized.equals("TLSV1.1")) {
+                    return true;
+                }
+            }
+            for (Tree child : childTrees(tree)) {
+                if (containsObsoleteTlsLiteral(child)) return true;
+            }
+            return false;
+        }
+
+        private static boolean isXmlFactory(String receiver) {
+            return receiver.endsWith("DocumentBuilderFactory")
+                    || receiver.endsWith("SAXParserFactory")
+                    || receiver.endsWith("XMLInputFactory")
+                    || receiver.endsWith("TransformerFactory");
+        }
+
+        private static boolean returnsTrue(MethodTree method) {
+            if (method.getBody() == null) return false;
+            final boolean[] found = {false};
+            method.getBody().accept(new com.sun.source.util.TreeScanner<Void, Void>() {
+                @Override
+                public Void visitReturn(ReturnTree node, Void unused) {
+                    if (node.getExpression() instanceof LiteralTree literal
+                            && Boolean.TRUE.equals(literal.getValue())) {
+                        found[0] = true;
+                    }
+                    return super.visitReturn(node, unused);
+                }
+            }, null);
+            return found[0];
+        }
+    }
+
+    private static void add(List<Finding> findings, String ruleId, String path,
+                            Integer line, String message) {
+        if (findings.size() >= MAX_FINDINGS) {
+            throw new IllegalStateException("BAV finding-count limit exceeded; refusing a truncated report");
+        }
+        Rule rule = RULES.get(ruleId);
+        if (rule == null) {
+            throw new IllegalStateException("unknown BAV Java rule: " + ruleId);
+        }
+        findings.add(new Finding(rule.id(), rule.severity(), rule.enforcement(),
+                path, line, message, rule.remediation()));
     }
 
     private static boolean isTextFile(Path path) {
@@ -387,17 +714,9 @@ public final class Bav {
         }
         for (String component : path.split("/")) {
             String base = component.split("\\.", 2)[0].toUpperCase(Locale.ROOT);
-            if (reserved.contains(base)) {
-                return true;
-            }
+            if (reserved.contains(base)) return true;
         }
         return false;
-    }
-
-    private static void add(List<Finding> findings, String ruleId, String path, Integer line, String message) {
-        Rule rule = RULES.get(ruleId);
-        findings.add(new Finding(rule.id(), rule.severity(), rule.enforcement(),
-                path, line, message, rule.remediation()));
     }
 
     private static String jsonEscape(String value) {
@@ -413,18 +732,14 @@ public final class Bav {
                 case '\r' -> out.append("\\r");
                 case '\t' -> out.append("\\t");
                 default -> {
-                    if (c < 0x20) {
-                        out.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
-                    } else {
-                        out.append(c);
-                    }
+                    if (c < 0x20) out.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+                    else out.append(c);
                 }
             }
         }
         return out.toString();
     }
 
-    @SuppressWarnings("unchecked")
     static String toJson(Object value) {
         if (value == null) return "null";
         if (value instanceof String text) return "\"" + jsonEscape(text) + "\"";
@@ -466,9 +781,7 @@ public final class Bav {
     public static void main(String[] args) {
         try {
             int status = run(args);
-            if (status != 0) {
-                System.exit(status);
-            }
+            if (status != 0) System.exit(status);
         } catch (Exception exception) {
             System.err.println("BAV Java Guard failed: " + exception.getMessage());
             System.exit(2);
