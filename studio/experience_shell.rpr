@@ -44,7 +44,7 @@ export craft action_valid(page, action) {
         yield action == "list" or action == "open-local" or action == "create-local" or action == "inspect"
     }
     when page == "editor" {
-        yield action == "edit" or action == "save" or action == "format" or action == "check"
+        yield action == "edit" or action == "save" or action == "format" or action == "check" or action == "run"
     }
     when page == "compiler" {
         yield action == "compile" or action == "inspect-pipeline" or action == "cancel"
@@ -86,7 +86,7 @@ export craft command_decision(page, action, scope, capability_granted, confirmed
     when capability_granted != true {
         yield "deny-capability"
     }
-    when (action == "create-local" or action == "compile" or action == "start" or action == "run-fixture" or action == "enable-approved") and confirmed != true {
+    when (action == "create-local" or action == "run" or action == "compile" or action == "start" or action == "run-fixture" or action == "enable-approved") and confirmed != true {
         yield "deny-confirmation"
     }
     yield "dispatch-studio-service"
