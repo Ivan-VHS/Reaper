@@ -47,11 +47,67 @@ static const ReaperDiscourseOperator OPERATORS[] = {
     }
 };
 
+static int continuation_byte(unsigned char value) {
+    return (value & 0xC0u) == 0x80u;
+}
+
+/* Validate strict UTF-8 and enforce the Reaper code-point limit. */
 static int required_text_valid(const char *value, size_t length, size_t maximum) {
-    if (value == NULL || length == 0u || length > maximum) {
+    size_t offset = 0u;
+    size_t codepoints = 0u;
+
+    if (value == NULL || length == 0u || length > maximum * 4u) {
         return 0;
     }
-    return memchr(value, '\0', length) == NULL;
+
+    while (offset < length) {
+        const unsigned char first = (unsigned char)value[offset];
+        size_t width = 0u;
+
+        if (first == 0u) {
+            return 0;
+        }
+        if (first <= 0x7Fu) {
+            width = 1u;
+        } else if (first >= 0xC2u && first <= 0xDFu) {
+            if (length - offset < 2u ||
+                !continuation_byte((unsigned char)value[offset + 1u])) {
+                return 0;
+            }
+            width = 2u;
+        } else if (first >= 0xE0u && first <= 0xEFu) {
+            const unsigned char second = (unsigned char)value[offset + 1u];
+            if (length - offset < 3u ||
+                !continuation_byte(second) ||
+                !continuation_byte((unsigned char)value[offset + 2u]) ||
+                (first == 0xE0u && second < 0xA0u) ||
+                (first == 0xEDu && second > 0x9Fu)) {
+                return 0;
+            }
+            width = 3u;
+        } else if (first >= 0xF0u && first <= 0xF4u) {
+            const unsigned char second = (unsigned char)value[offset + 1u];
+            if (length - offset < 4u ||
+                !continuation_byte(second) ||
+                !continuation_byte((unsigned char)value[offset + 2u]) ||
+                !continuation_byte((unsigned char)value[offset + 3u]) ||
+                (first == 0xF0u && second < 0x90u) ||
+                (first == 0xF4u && second > 0x8Fu)) {
+                return 0;
+            }
+            width = 4u;
+        } else {
+            return 0;
+        }
+
+        offset += width;
+        ++codepoints;
+        if (codepoints > maximum) {
+            return 0;
+        }
+    }
+
+    return codepoints > 0u;
 }
 
 static int optional_text_valid(const char *value, size_t length, size_t maximum) {
