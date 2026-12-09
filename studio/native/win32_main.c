@@ -405,6 +405,10 @@ static void open_project_folder(void) {
     FILEOPENDIALOGOPTIONS options = 0u;
     HRESULT result;
 
+    if (!g_com_initialized) {
+        set_status(L"Windows COM apartment initialization failed; folder selection is unavailable");
+        return;
+    }
     result = CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER,
                               &IID_IFileOpenDialog, (void **)&dialog);
     if (FAILED(result) || dialog == NULL) {
