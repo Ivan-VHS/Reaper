@@ -46,8 +46,9 @@ jobs:
         run: python3 -m unittest discover -s security/beelzebul -p "test_scanner.py" -v
 
       - name: Verify shared Beelzebul federation parity
+        if: github.event_name != 'push' || github.ref_name != 'main'
         env:
-          FEDERATION_REF: ${{ github.head_ref || github.ref_name }}
+          FEDERATION_REF: ${{ github.head_ref == 'security/unified-av-contract-v1' && github.head_ref || (github.ref_name == 'security/unified-av-contract-v1' && github.ref_name || 'main') }}
         run: python3 security/beelzebul/federation.py --root . --ref "$FEDERATION_REF" --strict
       - name: Compile Java Guard and run its self-test
         run: |
