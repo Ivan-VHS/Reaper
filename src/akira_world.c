@@ -582,20 +582,27 @@ static int validate_events(
         graph->orders[i] = order;
     }
 
-    for (size_t i = 0u; i < events->count; ++i) {
-        const uint32_t causes = object_field(document, graph->nodes[i], "cause_event_ids");
-        uint32_t cause = document->nodes[causes].first_child;
+    return 1;
+}
+
+static int validate_causal_order(
+    const AkiraEventGraph *graph,
+    ReaperAkiraWorldError *error)
+{
+    for (size_t i = 0u; i < graph->count; ++i) {
+        const uint32_t causes = object_field(
+            graph->document, graph->nodes[i], "cause_event_ids");
+        uint32_t cause = graph->document->nodes[causes].first_child;
         while (cause != AKIRA_NO_NODE) {
-            const char *cause_id = string_value(document, cause);
-            const uint32_t cause_record = index_find_node(events, cause_id);
-            uint32_t cause_order = 0u;
-            if (!read_u32(document, object_field(document, cause_record, "order"),
-                          &cause_order) || cause_order >= graph->orders[i]) {
+            const char *cause_id = string_value(graph->document, cause);
+            const size_t predecessor = event_index(graph, cause_id);
+            if (predecessor == SIZE_MAX ||
+                graph->orders[predecessor] >= graph->orders[i]) {
                 akira_error(error, REAPER_AKIRA_WORLD_TIME_ERROR, cause,
                             "a causal predecessor must have a strictly earlier timeline order");
                 return 0;
             }
-            cause = document->nodes[cause].next_sibling;
+            cause = graph->document->nodes[cause].next_sibling;
         }
     }
     return 1;
@@ -846,6 +853,7 @@ int reaper_akira_world_validate_document(
     for (size_t i = 0u; i < graph.count; ++i) {
         if (!visit_event(&graph, i, error)) return 0;
     }
+    if (!validate_causal_order(&graph, error)) return 0;
 
     const uint32_t work_media = object_field(document,
         object_field(document, root, "work"), "media");
