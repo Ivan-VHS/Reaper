@@ -644,6 +644,7 @@ endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper-python-exit-audit RUNTIME DESTINATION bin)
+install(TARGETS reaper_python_exit_audit ARCHIVE DESTINATION lib)
 install(FILES tools/python_exit_audit/audit.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
