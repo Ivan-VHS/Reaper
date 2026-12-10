@@ -2,7 +2,7 @@
   "contract":"reaper.platform-runtime/v1","abi_version":1,"language":"Reaper","source_extension":".rpr",
   "default_policy":"deny","max_payload_bytes":65536,"max_handles":64,
   "context_concurrency":"externally-serialized","dispatch_model":"synchronous-borrowed-buffers",
-  "capability_count":39,"operation_count":63,
+  "capability_count":39,"operation_count":64,
   "capabilities":["clock","filesystem.read","filesystem.write","process","network","ipc","memory.map","device.discovery","device.io","driver.admin","dma","interrupts","scheduler","services","power","gui","display","gpu","audio","crypto","clipboard","notifications","sensors","video","telemetry","profiling","virtualization","containers","packages","logging","backup","accessibility","biometrics","dynamic-library","system.info","system.config","system.call","filesystem.admin","kernel.inspect"],
   "operation_families":{
     "time":["clock.monotonic","clock.rtc.read"],
