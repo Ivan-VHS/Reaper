@@ -258,7 +258,7 @@ RprAppFoundationStatus rpr_app_foundation_token_bucket_consume(
 
 RprAppFoundationStatus rpr_app_foundation_breaker_init(
     RprAppCircuitBreaker *breaker,
-    rpr_u32 failure_threshold,
+    uint32_t failure_threshold,
     rpr_u64 cooldown_ms
 ) {
     if (breaker == NULL || failure_threshold == UINT32_C(0) ||
