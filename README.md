@@ -52,6 +52,7 @@ A construct not implemented by a particular backend must not be assumed to work 
 | Reaper Studio | Tk desktop IDE for .rpr and .ka | IDE availability does not imply backend parity |
 | LSP and DAP | Editor protocol services | Capabilities are tracked separately |
 | Native C17 compiler | Checked IR and limited lowering path | Partial; not full language, ABI or runtime parity |
+| Typed IR v2 contracts | Additive native effect/capability and ownership/region verifier over Typed IR v1 | Partial; no source producer, move/borrow data-flow proof or v2 backend consumer yet |
 | VOLT//15 backend | Intrinsic-gated native subset | Not a general-purpose native backend |
 
 A successful native build proves only the targets and cases exercised by that build. It does not establish full .rpr compatibility or parity with the Python reference runtime.
@@ -141,6 +142,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 
 ## Documentation and contribution
 
+- [Multi-language native expansion](docs/REAPER_MULTILANGUAGE_NATIVE_EXPANSION_V1_RU.md)
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)

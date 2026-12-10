@@ -1,0 +1,34 @@
+{
+  "schema": "reaper.multilanguage-capabilities.v1",
+  "version": 1,
+  "canonical_language": "Reaper",
+  "source_extension": ".rpr",
+  "compatibility": {
+    "semantic_core": "reaper.semantic-core/v1",
+    "typed_ir_base": "reaper.typed-ir.v1",
+    "typed_ir_overlay": "reaper.typed-ir.v2",
+    "grammar_v1_unchanged": true
+  },
+  "language_models": [
+    {"source": "C#", "families": ["generics", "records", "pattern-matching", "nullable-analysis", "async-tasks", "attributes"], "status": "specified"},
+    {"source": "TypeScript", "families": ["structural-types", "union-intersection", "control-flow-narrowing", "contextual-inference", "declaration-contracts"], "status": "specified"},
+    {"source": "Go", "families": ["interfaces", "goroutines", "channels", "explicit-errors", "defer-cleanup", "package-graph"], "status": "specified"},
+    {"source": "Rust", "families": ["ownership", "moves", "borrows", "lifetimes-regions", "traits", "enums", "exhaustive-match", "hygienic-macros", "zero-cost-generics"], "status": "specified"},
+    {"source": "Kotlin", "families": ["null-safety", "sealed-types", "extension-functions", "named-default-arguments", "structured-coroutines"], "status": "specified"},
+    {"source": "Swift", "families": ["value-semantics", "protocol-witnesses", "associated-types", "exclusivity", "actors", "structured-concurrency"], "status": "specified"},
+    {"source": "PHP", "families": ["named-arguments", "attributes", "generators", "iterables", "hosted-web-adapters"], "status": "specified"},
+    {"source": "SQL", "families": ["typed-query-ast", "schema-bound-columns", "parameterized-values", "transactions", "query-plan-ir"], "status": "specified"},
+    {"source": "Bash", "families": ["process-graph", "argv-env-arrays", "stdio-descriptors", "exit-status", "signals", "pipeline-resources"], "status": "specified"},
+    {"source": "Lua", "families": ["embedding-abi", "host-callbacks", "coroutines", "tagged-dynamic-values", "sandboxed-scripting"], "status": "specified"},
+    {"source": "Zig", "families": ["comptime", "explicit-allocators", "error-unions", "target-layout", "c-abi"], "status": "specified"},
+    {"source": "Haskell", "families": ["algebraic-data-types", "type-classes", "parametricity", "pure-io-separation", "higher-order-functions", "explicit-laziness"], "status": "specified"},
+    {"source": "Erlang", "families": ["actors", "immutable-messages", "mailboxes", "supervision-trees", "fault-isolation"], "status": "specified"},
+    {"source": "Malbolge", "families": ["esoteric-instruction-profile", "deterministic-interpreter", "instruction-fuel", "memory-sandbox"], "status": "specified"}
+  ],
+  "implemented_increment": {
+    "component": "native-typed-ir-v2-contract-verifier",
+    "status": "partial",
+    "guarantees": ["v1-base-verification", "effect-mask-validation", "capability-admission", "function-effect-budgets", "ownership-label-validation", "region-id-validation", "async-actor-unsafe-ffi-realtime-contract-validation"],
+    "not_guaranteed": ["source-level-effect-inference", "move-borrow-dataflow", "drop-insertion", "async-runtime", "actor-runtime", "native-v2-codegen", "vm-v2-consumer"]
+  }
+}
