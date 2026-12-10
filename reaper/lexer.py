@@ -358,6 +358,17 @@ class Lexer:
             self._span(start, byte_start, start_line, start_column),
         ))
 
+    def _is_function_return_arrow(self) -> bool:
+        """Distinguish a craft return-type arrow from the flow-first arrow."""
+        if not self.tokens or self.tokens[-1].kind != ")":
+            return False
+        for token in reversed(self.tokens):
+            if token.kind in {"{", "}", ";"}:
+                return False
+            if token.kind == "CRAFT":
+                return True
+        return False
+
     def _operator_or_punctuation(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
@@ -374,6 +385,15 @@ class Lexer:
             return
 
         pair = self._peek() + self._peek(1)
+        if pair == "->" and self._is_function_return_arrow():
+            self._advance()
+            self._advance()
+            self._append_token(Token(
+                "->", "->", start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
+
         if pair in {"->", "|>"}:
             mode, _locale = self._profile_at(self.index)
             if mode != "flow":
