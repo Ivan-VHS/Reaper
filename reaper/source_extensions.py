@@ -14,7 +14,7 @@ from .parser import parse
 _PAIR = re.compile(r"^[a-z]{2}$", re.ASCII | re.IGNORECASE)
 _CHAIN = re.compile(r"^(?:[a-z]{2})+$", re.ASCII | re.IGNORECASE)
 _BASE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$", re.ASCII)
-_MARKER = re.compile(r"^\s*(?:#|//)\s*@?reaper-role\s*[:=]\s*([a-z]{2})\s*$", re.I | re.M | re.ASCII)
+_MARKER = re.compile(r"^\s*#\s*@?reaper-role\s*[:=]\s*([a-z]{2})\s*$", re.I | re.M | re.ASCII)
 MAX_ROLE_CODE_LENGTH = 64
 DEFAULT_MAX_SOURCE_BYTES = 2_000_000
 
