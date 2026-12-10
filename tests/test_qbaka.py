@@ -11,11 +11,11 @@ from reaper.syntax_profiles import get_syntax_profile
 
 
 class QbakaProfileTests(unittest.TestCase):
-    def _proposal(self, **overrides):
+    def _proposal(self, *, profile_id="uk-classic-test", extension=".qbk", **overrides):
         data = {
-            "profile_id": "uk-classic-test",
+            "profile_id": profile_id,
             "version": "1.0.0",
-            "extensions": [".qbk"],
+            "extensions": [extension],
             "extends": ["ka", "classic"],
             "keyword_aliases": {
                 "створити": "make",
@@ -56,7 +56,7 @@ class QbakaProfileTests(unittest.TestCase):
         proposal = self._proposal(keyword_aliases={"нове_слово": "invented_statement"})
         report = QbakaEngine("unused-registry.json").validate(proposal)
         self.assertFalse(report["valid"])
-        self.assertTrue(any("existing canonical Reaper keyword" in item for item in report["errors"]))
+        self.assertTrue(any("supported by the current Reaper parser" in item for item in report["errors"]))
 
     def test_existing_extensions_cannot_be_taken_over(self):
         proposal = self._proposal(extensions=[".rpr"])
@@ -75,23 +75,26 @@ class QbakaProfileTests(unittest.TestCase):
     def test_registry_is_data_only_and_can_be_loaded_by_a_fresh_engine(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "registry.v1.json"
-            QbakaEngine(path).install(self._proposal())
+            QbakaEngine(path).install(
+                self._proposal(profile_id="uk-classic-roundtrip", extension=".qbr")
+            )
             stored = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(stored["schema"], "reaper.qbaka.registry.v1")
             self.assertNotIn("entrypoint", stored["profiles"][0])
             result = ensure_installed_profiles(path, force=True)
-            self.assertIn("qbaka-uk-classic-test", result["loaded"])
+            self.assertIn("qbaka-uk-classic-roundtrip", result["loaded"])
             self.assertEqual(
-                get_syntax_profile("qbaka-uk-classic-test").extensions,
-                (".qbk",),
+                get_syntax_profile("qbaka-uk-classic-roundtrip").extensions,
+                (".qbr",),
             )
 
     def test_duplicate_profile_ids_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             engine = QbakaEngine(Path(temporary) / "registry.v1.json")
-            engine.install(self._proposal())
+            proposal = self._proposal(profile_id="uk-classic-duplicate", extension=".qbd")
+            engine.install(proposal)
             with self.assertRaises(QbakaError):
-                engine.install(self._proposal())
+                engine.install(proposal)
 
 
 if __name__ == "__main__":
