@@ -27,6 +27,22 @@ class SourceExtensionTests(unittest.TestCase):
             with self.subTest(pair=pair), self.assertRaises(SourceExtensionError):
                 assign_two_letter_by_essence(pair)
 
+    def test_role_chain_length_and_source_size_bounds(self) -> None:
+        from reaper.source_extensions import compose_extension_codes
+
+        maximum = "ne" * 32
+        self.assertEqual(get_composition_extension(f"code.{maximum}.rpr"), maximum)
+        self.assertIsNone(get_composition_extension(f"code.{maximum}ne.rpr"))
+        with self.assertRaisesRegex(SourceExtensionError, "exceeds 64"):
+            compose_extension_codes(maximum, "ne")
+
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "bounded.rpr"
+            source.write_text("# reaper-role: ne\nemit 1\n", encoding="utf-8")
+            with self.assertRaisesRegex(SourceExtensionError, "exceeds the 1-byte limit"):
+                tag_reaper_source_file(source, max_source_bytes=1)
+            self.assertTrue(source.exists())
+
     def test_marker_classifier_and_rules_support_open_code_space(self) -> None:
         self.assertEqual(infer_two_letter_by_essence("# reaper-role: qz\nemit 1"), "qz")
         self.assertEqual(infer_two_letter_by_essence("neural tensor inference"), "ne")
