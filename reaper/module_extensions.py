@@ -10,7 +10,7 @@ Cascade links and compute merge policy use:
     # @link normalize -> stabilize
     # @merge sum
 
-Each named stage must be an exported, single-argument \`\`craft\`\` function. The
+Each named stage must be an exported, single-argument ``craft`` function. The
 builder emits a regular Reaper module that imports those modules under isolated
 aliases and calls their exports in a deterministic order.
 """
@@ -128,10 +128,10 @@ class _ParsedModule:
 
 
 def parse_extension_filename(path: str | Path) -> ParsedExtensionName:
-    """Parse \`\`name.rpr\`\`, \`\`name.ne.rpr\`\` and \`\`name.neka.rpr\`\`.
+    """Parse ``name.rpr``, ``name.ne.rpr`` and ``name.neka.rpr``.
 
     A composite suffix is exactly two registered two-character tokens. Their
-    order is preserved: \`\`neka\`\` and \`\`kane\`\` are intentionally distinct.
+    order is preserved: ``neka`` and ``kane`` are intentionally distinct.
     """
     source_path = Path(path)
     if source_path.suffix.casefold() != ".rpr":

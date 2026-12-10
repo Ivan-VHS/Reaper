@@ -22,6 +22,7 @@ class Node:
     value: Any = None
     children: list["Node"] | None = None
     metadata: dict[str, Any] | None = None
+    start_token: Token | None = field(default=None, repr=False, compare=False)
     end_token: Token | None = field(default=None, repr=False, compare=False)
 
     @property
