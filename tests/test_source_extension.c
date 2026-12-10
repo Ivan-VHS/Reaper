@@ -52,6 +52,27 @@ static void test_extracts_pair_and_composed_chains(void)
     assert(strcmp(code, "nekacp") == 0 && length == 6u);
 }
 
+static void test_role_chain_length_limit(void)
+{
+    char filename[80];
+    char code[REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH + 1u];
+    size_t length = 0u;
+    memcpy(filename, "m.", 2u);
+    for (size_t i = 0u; i < REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH; ++i) {
+        filename[2u + i] = (i % 2u) == 0u ? 'n' : 'e';
+    }
+    memcpy(filename + 2u + REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH, ".rpr", 5u);
+    assert(reaper_source_extension_extract(filename, code, sizeof code, &length) ==
+           REAPER_SOURCE_EXTENSION_OK);
+    assert(length == REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH);
+
+    filename[2u + REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH] = 'n';
+    filename[3u + REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH] = 'e';
+    memcpy(filename + 2u + REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH + 2u, ".rpr", 5u);
+    assert(reaper_source_extension_extract(filename, code, sizeof code, &length) ==
+           REAPER_SOURCE_EXTENSION_NOT_FOUND);
+}
+
 static void test_rejects_unmarked_or_malformed_names(void)
 {
     char code[REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH + 1u];
@@ -76,7 +97,8 @@ int main(void)
     test_pair_normalization_and_ordered_composition();
     test_invalid_pairs_and_output_bounds();
     test_extracts_pair_and_composed_chains();
+    test_role_chain_length_limit();
     test_rejects_unmarked_or_malformed_names();
-    puts("native Reaper source-extension tests: 4 groups passed");
+    puts("native Reaper source-extension tests: 5 groups passed");
     return 0;
 }
