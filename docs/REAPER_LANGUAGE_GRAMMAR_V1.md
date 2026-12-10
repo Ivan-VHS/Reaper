@@ -37,9 +37,10 @@ import-statement    = "import", STRING, [ "as", IDENT ] ;
 export-statement    = "export", ( declaration | "craft", IDENT, "(", [ parameters ], ")", block
                                 | IDENT ) ;
 
-declaration         = ( "make" | "vary" ), IDENT, [ ":", type-expression ], ":=", expression ;
-type-expression      = [ "&", [ "mut" ] ], IDENT,
-                       [ "<", type-expression, { ",", type-expression }, ">" ] ;
+declaration         = ( "make" | "vary" ), IDENT, [ ":", fixed-width-type ], ":=", expression ;
+fixed-width-type    = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
+type-expression     = [ "&", [ "mut" ] ], IDENT,
+                      [ "<", type-expression, { ",", type-expression }, ">" ] ;
 reassignment        = "change", IDENT, ":=", expression ;
 emit-statement      = "emit", expression ;
 yield-statement     = "yield", [ expression ] ;
