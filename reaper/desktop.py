@@ -76,6 +76,12 @@ class ReaperStudio(tk.Tk):
         self._closing = False
         self._dirty = False
         self._highlight_job: str | None = None
+        self._language_service = LanguageService()
+        self._language_uri: str | None = None
+        self._language_version = 0
+        self._completion_window: tk.Toplevel | None = None
+        self._completion_list: tk.Listbox | None = None
+        self._completion_items: list[dict[str, str]] = []
 
         self._configure_styles()
         self._build_brand_strip()
@@ -669,6 +675,16 @@ class ReaperStudio(tk.Tk):
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
+        self.editor.bind("<Control-space>", self._open_completion_popup, add="+")
+        try:
+            self.editor.bind("<Command-space>", self._open_completion_popup, add="+")
+        except tk.TclError:
+            pass
+        self.editor.bind("<Down>", lambda _event: self._move_completion_selection(1), add="+")
+        self.editor.bind("<Up>", lambda _event: self._move_completion_selection(-1), add="+")
+        self.editor.bind("<Return>", self._accept_completion, add="+")
+        self.editor.bind("<Tab>", self._accept_completion, add="+")
+        self.editor.bind("<Escape>", self._dismiss_completion, add="+")
 
     def apply_visual_theme(self) -> None:
         mode = self._theme_mode.get()
@@ -752,6 +768,146 @@ class ReaperStudio(tk.Tk):
             self.editor.edit_modified(False)
             self._refresh_title()
             self._redraw_line_numbers()
+
+
+    def _open_completion_popup(self, _event: tk.Event | None = None) -> str:
+        """Show local Reaper-language completions without taking editor focus."""
+        if self.current_file and self.current_file.suffix.casefold() in {".js", ".mjs", ".cjs"}:
+            return "break"
+
+        source = self.editor.get("1.0", "end-1c")
+        uri = (
+            self.current_file.resolve().as_uri()
+            if self.current_file
+            else "untitled:///buffer.rpr"
+        )
+        if self._language_uri and self._language_uri != uri:
+            self._language_service.close(self._language_uri)
+        self._language_uri = uri
+        self._language_version += 1
+        self._language_service.open(uri, source, self._language_version)
+
+        word_start = self.editor.index("insert wordstart")
+        prefix = self.editor.get(word_start, "insert")
+        try:
+            items = self._language_service.completion(uri, prefix)
+        except (KeyError, TypeError, ValueError):
+            self.status.set("Автодополнение временно недоступно")
+            return "break"
+
+        self._completion_items = items[:14]
+        if not self._completion_items:
+            self._dismiss_completion()
+            return "break"
+
+        if self._completion_window is None or not self._completion_window.winfo_exists():
+            popup = tk.Toplevel(self)
+            self._completion_window = popup
+            popup.transient(self)
+            popup.overrideredirect(True)
+            frame = tk.Frame(
+                popup,
+                bd=1,
+                relief="solid",
+                highlightthickness=1,
+                highlightbackground="#777777",
+            )
+            frame.pack(fill="both", expand=True)
+            listing = tk.Listbox(
+                frame,
+                height=min(10, len(self._completion_items)),
+                width=46,
+                activestyle="none",
+                exportselection=False,
+                takefocus=0,
+                borderwidth=0,
+                highlightthickness=0,
+            )
+            listing.pack(fill="both", expand=True)
+            listing.bind("<ButtonRelease-1>", self._accept_completion, add="+")
+            self._completion_list = listing
+        else:
+            self._completion_list.delete(0, "end")
+
+        listing = self._completion_list
+        if listing is None:
+            return "break"
+        listing.delete(0, "end")
+        for item in self._completion_items:
+            listing.insert("end", f"{item['label']}    · {item['kind']}")
+        listing.selection_set(0)
+        listing.activate(0)
+
+        self._completion_window.update_idletasks()
+        cursor_box = self.editor.bbox("insert")
+        if cursor_box:
+            cursor_x, cursor_y, _cursor_width, cursor_height = cursor_box
+            anchor = (
+                self.editor.winfo_rootx() + cursor_x,
+                self.editor.winfo_rooty() + cursor_y + cursor_height,
+            )
+        else:
+            anchor = (self.editor.winfo_rootx(), self.editor.winfo_rooty())
+        place_popup_window(
+            self._completion_window,
+            self,
+            360,
+            min(280, max(72, 28 * min(10, len(self._completion_items)))),
+            anchor=anchor,
+            gap=2,
+        )
+        self.editor.focus_set()
+        self.status.set(f"Автодополнение: {len(self._completion_items)} вариантов")
+        return "break"
+
+    def _move_completion_selection(self, delta: int) -> str | None:
+        listing = self._completion_list
+        if not self._completion_window or not self._completion_window.winfo_exists() or listing is None:
+            return None
+        if not self._completion_items:
+            return "break"
+        current = listing.curselection()
+        index = current[0] if current else 0
+        next_index = (index + delta) % len(self._completion_items)
+        listing.selection_clear(0, "end")
+        listing.selection_set(next_index)
+        listing.activate(next_index)
+        listing.see(next_index)
+        return "break"
+
+    def _accept_completion(self, _event: tk.Event | None = None) -> str | None:
+        listing = self._completion_list
+        if not self._completion_window or not self._completion_window.winfo_exists() or listing is None:
+            return None
+        selection = listing.curselection()
+        if not selection or selection[0] >= len(self._completion_items):
+            self._dismiss_completion()
+            return "break"
+        label = self._completion_items[selection[0]]["label"]
+        start = self.editor.index("insert wordstart")
+        self.editor.delete(start, "insert")
+        self.editor.insert(start, label)
+        self._dismiss_completion()
+        self._schedule_highlight()
+        self._update_cursor_status()
+        return "break"
+
+    def _dismiss_completion(self, _event: tk.Event | None = None) -> str:
+        popup = self._completion_window
+        self._completion_window = None
+        self._completion_list = None
+        self._completion_items = []
+        if popup is not None:
+            try:
+                if popup.winfo_exists():
+                    popup.destroy()
+            except tk.TclError:
+                pass
+        try:
+            self.editor.focus_set()
+        except tk.TclError:
+            pass
+        return "break"
 
     def _on_editor_key(self, _event: tk.Event | None = None) -> None:
         self._schedule_highlight()
@@ -1477,6 +1633,11 @@ class ReaperStudio(tk.Tk):
         if self._node_process and self._node_process.poll() is None:
             self._node_process.terminate()
         self._closing = True
+        self._dismiss_completion()
+        if self._language_uri:
+            self._language_service.close(self._language_uri)
+            self._language_uri = None
+        self._language_service.shutdown()
         self.destroy()
 
 
