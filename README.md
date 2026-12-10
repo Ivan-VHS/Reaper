@@ -8,6 +8,10 @@ Reaper is a programming language for expressing ordered data transformations, ty
 [![Desktop build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
 [![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
 
+## Reaper Studio — visual preview
+
+![Reaper Studio IDE preview](assets/screenshots/reaper-studio.png)
+
 ## Desktop application
 
 [**Download Reaper Studio — Windows x64**](https://github.com/Ivan-VHS/Reaper/releases)
