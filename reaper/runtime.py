@@ -1529,6 +1529,7 @@ class Interpreter:
         register("scholastic_and_right", _scholastic.scholastic_and_right, 3, 3)
         register("scholastic_or_left", _scholastic.scholastic_or_left, 4, 4)
         register("scholastic_or_right", _scholastic.scholastic_or_right, 4, 4)
+        register("scholastic_or_elim", _scholastic.scholastic_or_elim, 7, 7)
         register("scholastic_imp_intro", _scholastic.scholastic_imp_intro, 4, 4)
         register("scholastic_contradiction", _scholastic.scholastic_contradiction, 4, 4)
         register("scholastic_not_intro", _scholastic.scholastic_not_intro, 4, 4)
