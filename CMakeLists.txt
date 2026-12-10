@@ -170,7 +170,7 @@ target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR
 # Bounded interprocedural effect inference for the canonical Reaper semantic layer.
 add_library(reaper_effect_analysis STATIC src/effect_analysis.c)
 target_include_directories(reaper_effect_analysis PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_effect_analysis PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+set_target_properties(reaper_effect_analysis PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_effect_analysis PRIVATE /W4)
 else()
@@ -180,7 +180,7 @@ endif()
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_capability_suite reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
-    reaper_architecture reaper_snapshot_audit
+    reaper_architecture reaper_snapshot_audit reaper_effect_analysis
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
