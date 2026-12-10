@@ -23,6 +23,7 @@ static void usage(FILE *stream) {
         "Reaper source-extension composer v1\n"
         "Usage:\n"
         "  reaper-compose classify <source.rpr>\n"
+        "  reaper-compose tag <source.rpr>\n"
         "  reaper-compose compose <output.neka.rpr> <module.ne.rpr|module.ka.rpr|module.cp.rpr>...\n"
         "\n"
         "Module metadata is read from leading comments:\n"
@@ -151,6 +152,90 @@ static int command_classify(const char *path) {
     return 0;
 }
 
+static int command_tag(const char *path) {
+    size_t source_length = 0u;
+    char *source = read_source(path, &source_length);
+    char compound[REAPER_FILE_EXTENSION_MAX_BYTES];
+    char language[16];
+    const char *filename_start = path;
+    const char *slash;
+    const char *backslash;
+    const char *last_dot;
+    const char *atom;
+    char *destination;
+    size_t prefix_length, path_length, destination_capacity;
+    ReaperComposeError error;
+    ReaperComposeStatus status;
+    ReaperSourceKind kind;
+    if (source == NULL) {
+        fprintf(stderr, "reaper-compose: cannot read source file\n");
+        return 2;
+    }
+    status = reaper_file_extension_parse(path, compound, sizeof compound,
+                                         language, sizeof language, &error);
+    if (status != REAPER_COMPOSE_OK || strcmp(language, "rpr") != 0 || compound[0] != '\0') {
+        fprintf(stderr, "reaper-compose: tag accepts only an untagged .rpr source file\n");
+        free(source);
+        return 2;
+    }
+    kind = reaper_source_classify(source, source_length, NULL);
+    atom = reaper_source_kind_atom(kind);
+    if (atom == NULL) {
+        fprintf(stderr, "reaper-compose: source is not confidently classifiable as ne, ka or cp\n");
+        free(source);
+        return 1;
+    }
+    slash = strrchr(path, '/');
+    backslash = strrchr(path, '\\');
+    if (slash != NULL && slash + 1u > filename_start) filename_start = slash + 1u;
+    if (backslash != NULL && backslash + 1u > filename_start) filename_start = backslash + 1u;
+    last_dot = strrchr(filename_start, '.');
+    if (last_dot == NULL) {
+        fprintf(stderr, "reaper-compose: source filename has no .rpr suffix\n");
+        free(source);
+        return 2;
+    }
+    path_length = strlen(path);
+    prefix_length = (size_t)(last_dot - path);
+    if (path_length > SIZE_MAX - 8u) {
+        free(source);
+        return 1;
+    }
+    destination_capacity = prefix_length + 1u + 2u + 4u + 1u;
+    destination = (char *)malloc(destination_capacity);
+    if (destination == NULL) {
+        free(source);
+        return 1;
+    }
+    memcpy(destination, path, prefix_length);
+    destination[prefix_length] = '.';
+    memcpy(destination + prefix_length + 1u, atom, 2u);
+    memcpy(destination + prefix_length + 3u, ".rpr", 4u);
+    destination[prefix_length + 7u] = '\0';
+    {
+        FILE *existing = fopen(destination, "rb");
+        if (existing != NULL) {
+            fclose(existing);
+            fprintf(stderr, "reaper-compose: destination already exists: %s\n", destination);
+            free(destination);
+            free(source);
+            return 1;
+        }
+    }
+    free(source);
+    if (rename(path, destination) != 0) {
+        fprintf(stderr, "reaper-compose: unable to rename %s to %s\n", path, destination);
+        free(destination);
+        return 1;
+    }
+    printf("tagged=%s kind=%s extension=.%s.rpr\n", destination,
+           kind == REAPER_SOURCE_NEURAL ? "neural" :
+           kind == REAPER_SOURCE_KNOWLEDGE_ADAPTER ? "knowledge-adapter" : "composition-profile",
+           atom);
+    free(destination);
+    return 0;
+}
+
 static int command_compose(int argc, char **argv) {
     const char *output_path = argv[2];
     size_t count = (size_t)(argc - 3);
@@ -253,6 +338,7 @@ fail:
 
 int main(int argc, char **argv) {
     if (argc == 3 && strcmp(argv[1], "classify") == 0) return command_classify(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "tag") == 0) return command_tag(argv[2]);
     if (argc >= 4 && strcmp(argv[1], "compose") == 0) return command_compose(argc, argv);
     usage(argc > 1 ? stderr : stdout);
     return argc > 1 ? 2 : 0;

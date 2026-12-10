@@ -58,9 +58,15 @@ The output suffix is computed from the roles actually present. For example, the 
 
 ## 4. Commands
 
-Classify a source file:
+Classify a source file without changing it:
 
     reaper-compose classify model.rpr
+
+Automatically assign the detected atom by renaming an untagged source file:
+
+    reaper-compose tag model.rpr
+
+For example, a neural source becomes model.ne.rpr. The command refuses to overwrite an existing destination.
 
 Compose neural and knowledge fragments:
 
