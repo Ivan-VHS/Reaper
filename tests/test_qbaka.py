@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from reaper.qbaka import QbakaEngine, QbakaError, QbakaProposal, ensure_installed_profiles
+from reaper.runtime import Interpreter
+from reaper.syntax_profiles import get_syntax_profile
+
+
+class QbakaProfileTests(unittest.TestCase):
+    def _proposal(self, **overrides):
+        data = {
+            "profile_id": "uk-classic-test",
+            "version": "1.0.0",
+            "extensions": [".qbk"],
+            "extends": ["ka", "classic"],
+            "keyword_aliases": {
+                "створити": "make",
+                "показати": "emit",
+            },
+            "description": "Ukrainian and classic syntax composed through Q-baka.",
+            "locale": "uk",
+            "unicode_identifiers": True,
+        }
+        data.update(overrides)
+        return QbakaProposal.from_mapping(data)
+
+    def test_qbaka_composes_two_profiles_and_uses_the_canonical_runtime(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            engine = QbakaEngine(Path(temporary) / "registry.v1.json")
+            report = engine.validate(self._proposal())
+            self.assertTrue(report["valid"], report["errors"])
+            self.assertEqual(report["effective_keyword_aliases"]["let"], "make")
+            self.assertEqual(report["effective_keyword_aliases"]["нехай"], "make")
+            self.assertEqual(report["effective_keyword_aliases"]["показати"], "emit")
+            installed = engine.install(self._proposal())
+            self.assertTrue(installed["installed"])
+            profile = get_syntax_profile("qbaka-uk-classic-test")
+            self.assertEqual(profile.grammar_id, "reaper-core-v1")
+
+            output = []
+            source = "створити результат := 40 + 2\nпоказати результат\n"
+            Interpreter(output=output.append).run(source, "program.qbk")
+            self.assertEqual(output, ["42"])
+
+    def test_alias_cannot_change_an_inherited_meaning(self):
+        proposal = self._proposal(keyword_aliases={"нехай": "emit"})
+        report = QbakaEngine("unused-registry.json").validate(proposal)
+        self.assertFalse(report["valid"])
+        self.assertTrue(any("conflicts with inherited" in item for item in report["errors"]))
+
+    def test_aliases_must_resolve_to_existing_reaper_keywords(self):
+        proposal = self._proposal(keyword_aliases={"нове_слово": "invented_statement"})
+        report = QbakaEngine("unused-registry.json").validate(proposal)
+        self.assertFalse(report["valid"])
+        self.assertTrue(any("existing canonical Reaper keyword" in item for item in report["errors"]))
+
+    def test_existing_extensions_cannot_be_taken_over(self):
+        proposal = self._proposal(extensions=[".rpr"])
+        report = QbakaEngine("unused-registry.json").validate(proposal)
+        self.assertFalse(report["valid"])
+        self.assertTrue(any("already assigned" in item for item in report["errors"]))
+
+    def test_validation_does_not_write_or_register_a_profile(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "registry.v1.json"
+            proposal = self._proposal()
+            report = QbakaEngine(path).validate(proposal)
+            self.assertTrue(report["valid"], report["errors"])
+            self.assertFalse(path.exists())
+
+    def test_registry_is_data_only_and_can_be_loaded_by_a_fresh_engine(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "registry.v1.json"
+            QbakaEngine(path).install(self._proposal())
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored["schema"], "reaper.qbaka.registry.v1")
+            self.assertNotIn("entrypoint", stored["profiles"][0])
+            result = ensure_installed_profiles(path, force=True)
+            self.assertIn("qbaka-uk-classic-test", result["loaded"])
+            self.assertEqual(
+                get_syntax_profile("qbaka-uk-classic-test").extensions,
+                (".qbk",),
+            )
+
+    def test_duplicate_profile_ids_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            engine = QbakaEngine(Path(temporary) / "registry.v1.json")
+            engine.install(self._proposal())
+            with self.assertRaises(QbakaError):
+                engine.install(self._proposal())
+
+
+if __name__ == "__main__":
+    unittest.main()
