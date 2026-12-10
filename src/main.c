@@ -6,6 +6,7 @@
 #include "reaper/lower.h"
 #include "reaper/optimizer.h"
 #include "reaper/ir.h"
+#include "reaper/source_extension.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +84,8 @@ static void usage(FILE *f) {
     fprintf(f,"Reaper %s — native C17 development runtime\n"
       "Usage: reaper-c [--version] [--evolution-status] [--tokens|--ast-json|--eval-i64] <source.rpr>\n"
       "       reaper-c [--capabilities|--capability MODULE]\n"
+      "       reaper-c --compose-extension <pair-a> <pair-b>\n"
+      "       reaper-c --extension-code <tagged-source.rpr>\n"
       "       reaper-c [--frameworks|--framework NAME]\n"
       "  --version           Show native runtime version\n"
       "  --evolution-status  Show native evolution gates and safety boundary\n"
@@ -91,6 +94,8 @@ static void usage(FILE *f) {
       "  --tokens            Print lexical tokens\n"
       "  --ast-json          Parse one expression and print deterministic AST JSON\n"
       "  --eval-i64          Evaluate one supported integer/bitwise expression\n"
+      "  --compose-extension Compose two ordered two-letter role codes\n"
+      "  --extension-code    Extract the role-code chain from a .rpr filename\n"
       "  --capabilities      List the native capability registry\n"
       "  --capability NAME   Inspect one native capability module\n"
       "  --frameworks        List built-in framework extension profiles\n"
@@ -125,7 +130,7 @@ static void print_framework(const ReaperFrameworkManifest *manifest) {
         printf("  extension-point: %s\n",manifest->extension_points[i]);
 }
 int main(int argc,char **argv) {
-    int dump=0,ast_json=0,eval_i64=0,catalog_dump=0,capability_dump=0; const char *catalog_lookup=NULL; const char *capability_lookup=NULL; const char *path=NULL;
+    int dump=0,ast_json=0,eval_i64=0,catalog_dump=0,capability_dump=0,extension_code=0; const char *compose_first=NULL; const char *compose_second=NULL; const char *catalog_lookup=NULL; const char *capability_lookup=NULL; const char *path=NULL;
     for(int i=1;i<argc;++i) {
         if(strcmp(argv[i],"--version")==0){puts("Reaper " REAPER_VERSION " (C17 native core)");return 0;}
         if(strcmp(argv[i],"--evolution-status")==0){reaper_evolution_print_status();return 0;}
@@ -134,6 +139,8 @@ int main(int argc,char **argv) {
         if(strcmp(argv[i],"--tokens")==0){dump=1;continue;}
         if(strcmp(argv[i],"--ast-json")==0){ast_json=1;continue;}
         if(strcmp(argv[i],"--eval-i64")==0){eval_i64=1;continue;}
+        if(strcmp(argv[i],"--extension-code")==0){extension_code=1;continue;}
+        if(strcmp(argv[i],"--compose-extension")==0){if(i+2>=argc){usage(stderr);return 2;}compose_first=argv[++i];compose_second=argv[++i];continue;}
         if(strcmp(argv[i],"--catalog")==0){catalog_dump=1;continue;}
         if(strcmp(argv[i],"--capabilities")==0){capability_dump=1;continue;}
         if(strcmp(argv[i],"--capability")==0){if(i+1>=argc){usage(stderr);return 2;}capability_lookup=argv[++i];continue;}
@@ -142,6 +149,39 @@ int main(int argc,char **argv) {
         if(strcmp(argv[i],"--catalog-token")==0){if(i+1>=argc){usage(stderr);return 2;}catalog_lookup=argv[++i];continue;}
         if(argv[i][0]=='-'||(dump&&ast_json)||(eval_i64&&(dump||ast_json))){usage(stderr);return 2;}
         if(path){usage(stderr);return 2;} path=argv[i];
+    }
+    if(compose_first!=NULL||compose_second!=NULL){
+        char composed[5];
+        ReaperSourceExtensionStatus status;
+        if(compose_first==NULL||compose_second==NULL||path||extension_code||dump||ast_json||
+           eval_i64||catalog_dump||catalog_lookup||capability_dump||capability_lookup||
+           framework_dump||framework_lookup){usage(stderr);return 2;}
+        status=reaper_source_extension_compose(compose_first,compose_second,composed,sizeof composed);
+        if(status!=REAPER_SOURCE_EXTENSION_OK){
+            fprintf(stderr,"reaper-c: cannot compose extension codes: %s\n",
+                    reaper_source_extension_status_name(status));
+            return 1;
+        }
+        puts(composed);
+        return 0;
+    }
+    if(extension_code){
+        char code[REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH+1U];
+        size_t code_length=0U;
+        ReaperSourceExtensionStatus status;
+        if(path==NULL||dump||ast_json||eval_i64||catalog_dump||catalog_lookup||
+           capability_dump||capability_lookup||framework_dump||framework_lookup){
+            usage(stderr);return 2;
+        }
+        status=reaper_source_extension_extract(path,code,sizeof code,&code_length);
+        if(status!=REAPER_SOURCE_EXTENSION_OK){
+            fprintf(stderr,"reaper-c: %s: %s\n",path,
+                    reaper_source_extension_status_name(status));
+            return 1;
+        }
+        (void)code_length;
+        puts(code);
+        return 0;
     }
     if(framework_dump||framework_lookup){
         if(path||dump||ast_json||catalog_dump||catalog_lookup||capability_dump||

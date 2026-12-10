@@ -39,6 +39,15 @@ target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/in
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
 target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+add_library(reaper_source_extension STATIC src/source_extension.c)
+target_include_directories(reaper_source_extension PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_source_extension PRIVATE /W4)
+else()
+    target_compile_options(reaper_source_extension PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -168,7 +177,7 @@ add_library(reaper_architecture STATIC src/architecture.c)
 target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 set(_reaper_static_leaf_targets
-    reaper_locale_tag reaper_capability_suite reaper_hardware
+    reaper_locale_tag reaper_source_extension reaper_capability_suite reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
     reaper_architecture reaper_snapshot_audit
 )
@@ -191,7 +200,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_source_extension reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -308,6 +317,15 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-locale-tag-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-locale-tag-tests)
  add_test(NAME native-locale-tag COMMAND reaper-locale-tag-tests)
+
+ add_executable(reaper-source-extension-tests tests/test_source_extension.c)
+ target_link_libraries(reaper-source-extension-tests PRIVATE reaper_source_extension)
+ reaper_enable_native_test_assertions(reaper-source-extension-tests)
+ add_test(NAME native-source-extension-composition COMMAND reaper-source-extension-tests)
+ add_test(NAME native-source-extension-cli
+  COMMAND reaper-c --compose-extension ne ka)
+ set_tests_properties(native-source-extension-cli PROPERTIES
+  PASS_REGULAR_EXPRESSION "neka")
  add_executable(reaper-ir-tests tests/test_ir.c)
  target_link_libraries(reaper-ir-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-ir-tests)
