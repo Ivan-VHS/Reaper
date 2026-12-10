@@ -26,4 +26,4 @@
 
 ## Reforecast note
 
-The local C17 primitive tests passed. The Python helpers' five test groups passed against a deliberately minimal parser stub; this verifies helper behavior but not integration with Reaper's real parser. The next ready stages are full repository/CMake verification, then branch review and PR creation.
+The local C17 primitive tests passed. The Python helpers' six test groups passed against a deliberately minimal parser stub; this verifies helper behavior but not integration with Reaper's real parser. The next ready stages are full repository/CMake verification, then branch review and PR creation.
