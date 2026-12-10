@@ -353,6 +353,27 @@ def _verify_context(context: ProofContext) -> tuple[dict[str, frozenset[str]], d
             if step.conclusion != expected:
                 raise ScholasticError("not_intro conclusion does not negate its assumption")
             open_assumptions = frozenset(set(contradiction_open) - {assumption.label})
+        elif rule == "or_elim":
+            if len(premises) != 5 or step.extra is not None:
+                raise ScholasticError("or_elim needs a disjunction and two assumption/consequence branches")
+            disjunction, left_assumption, left_consequence, right_assumption, right_consequence = premises
+            if disjunction.conclusion.kind != "or":
+                raise ScholasticError("or_elim source must be a disjunction")
+            if left_assumption.rule != "assumption" or left_assumption.conclusion != disjunction.conclusion.args[0]:
+                raise ScholasticError("or_elim left assumption must match the left disjunct")
+            if right_assumption.rule != "assumption" or right_assumption.conclusion != disjunction.conclusion.args[1]:
+                raise ScholasticError("or_elim right assumption must match the right disjunct")
+            left_open = open_by_label[step.premises[2]]
+            right_open = open_by_label[step.premises[4]]
+            if left_assumption.label not in left_open or right_assumption.label not in right_open:
+                raise ScholasticError("or_elim must use and discharge both branch assumptions")
+            if left_consequence.conclusion != right_consequence.conclusion or step.conclusion != left_consequence.conclusion:
+                raise ScholasticError("or_elim branches must prove the same conclusion")
+            open_assumptions = frozenset(
+                set(open_by_label[step.premises[0]])
+                | (set(left_open) - {left_assumption.label})
+                | (set(right_open) - {right_assumption.label})
+            )
         elif rule == "ex_falso":
             if len(premises) != 1 or premises[0].conclusion.kind != "bottom" or step.extra is None:
                 raise ScholasticError("ex_falso needs ⊥ and an explicit target proposition")
@@ -484,6 +505,27 @@ def scholastic_or_right(
     return _append(context, label, "or_right",
                    Formula("or", (other, source.conclusion)), (_label(source_ref),), other)
 
+
+def scholastic_or_elim(
+    context: ProofContext, label: str, disjunction_ref: str,
+    left_assumption_ref: str, left_consequence_ref: str,
+    right_assumption_ref: str, right_consequence_ref: str,
+) -> ProofContext:
+    _, steps = _verify_context(context)
+    refs = (disjunction_ref, left_assumption_ref, left_consequence_ref,
+            right_assumption_ref, right_consequence_ref)
+    resolved = [_reference(steps, reference) for reference in refs]
+    disjunction, left_assumption, left_consequence, right_assumption, right_consequence = resolved
+    if disjunction.conclusion.kind != "or":
+        raise ScholasticError("or_elim source must be a disjunction")
+    if left_assumption.rule != "assumption" or left_assumption.conclusion != disjunction.conclusion.args[0]:
+        raise ScholasticError("or_elim left assumption must match the left disjunct")
+    if right_assumption.rule != "assumption" or right_assumption.conclusion != disjunction.conclusion.args[1]:
+        raise ScholasticError("or_elim right assumption must match the right disjunct")
+    if left_consequence.conclusion != right_consequence.conclusion:
+        raise ScholasticError("or_elim branches must prove the same conclusion")
+    return _append(context, label, "or_elim", left_consequence.conclusion,
+                   tuple(_label(reference) for reference in refs))
 
 def scholastic_imp_intro(
     context: ProofContext, label: str, assumption_ref: str, consequence_ref: str
@@ -677,7 +719,7 @@ def _argument_text(value: Any, field_name: str) -> str:
 def scholastic_objection(
     question: Disputation, label: str, argument: str
 ) -> Disputation:
-    _require_disputation(question)
+    _require_open_disputation(question)
     name = _label(label, "objection label")
     if any(existing == name for existing, _ in question.objections):
         raise ScholasticError(f"objection {name!r} already exists")
@@ -691,7 +733,7 @@ def scholastic_objection(
 def scholastic_sed_contra(
     question: Disputation, label: str, argument: str
 ) -> Disputation:
-    _require_disputation(question)
+    _require_open_disputation(question)
     name = _label(label, "counterpoint label")
     if any(existing == name for existing, _ in question.counterpoints):
         raise ScholasticError(f"counterpoint {name!r} already exists")
@@ -703,7 +745,7 @@ def scholastic_sed_contra(
 
 
 def scholastic_respondeo(question: Disputation, response: str) -> Disputation:
-    _require_disputation(question)
+    _require_open_disputation(question)
     if question.response is not None:
         raise ScholasticError("respondeo has already been supplied")
     return Disputation(
@@ -715,7 +757,7 @@ def scholastic_respondeo(question: Disputation, response: str) -> Disputation:
 def scholastic_reply(
     question: Disputation, objection_label: str, response: str
 ) -> Disputation:
-    _require_disputation(question)
+    _require_open_disputation(question)
     name = _label(objection_label, "objection reference")
     if not any(existing == name for existing, _ in question.objections):
         raise ScholasticError(f"unknown objection {name!r}")
@@ -732,7 +774,7 @@ def scholastic_reply(
 def scholastic_determine(
     question: Disputation, certificate: ProofCertificate
 ) -> Disputation:
-    _require_disputation(question)
+    _require_open_disputation(question)
     if question.response is None:
         raise ScholasticError("respondeo must be provided before determinatio")
     if not scholastic_verify(certificate):
@@ -750,6 +792,12 @@ def scholastic_determine(
 def _require_disputation(value: Any) -> None:
     if not isinstance(value, Disputation):
         raise ScholasticError("expected a Scholastic disputation")
+
+
+def _require_open_disputation(value: Any) -> None:
+    _require_disputation(value)
+    if value.determination is not None:
+        raise ScholasticError("a determined disputation cannot be changed")
 
 
 def scholastic_argument_report(question: Disputation) -> dict[str, Any]:
@@ -775,7 +823,7 @@ __all__ = [
     "ScholasticError", "parse_formula", "scholastic_context", "scholastic_assume",
     "scholastic_axiom", "scholastic_truth", "scholastic_modus_ponens",
     "scholastic_and_intro", "scholastic_and_left", "scholastic_and_right",
-    "scholastic_or_left", "scholastic_or_right", "scholastic_imp_intro",
+    "scholastic_or_left", "scholastic_or_right", "scholastic_or_elim", "scholastic_imp_intro",
     "scholastic_contradiction", "scholastic_not_intro", "scholastic_ex_falso",
     "scholastic_iff_intro", "scholastic_iff_left", "scholastic_iff_right",
     "scholastic_theorem", "scholastic_verify", "scholastic_explain",
