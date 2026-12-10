@@ -48,3 +48,64 @@ def test_popup_rejects_non_integer_coordinates_and_negative_gap():
         place_popup((1.5, 2), (20, 20), Rect(0, 0, 100, 100))
     with pytest.raises(ValueError):
         place_popup((0, 0), (20, 20), Rect(0, 0, 100, 100), gap=-1)
+
+class FakePopup:
+    def __init__(self, grabbed=None):
+        self._grabbed = grabbed
+        self.released = False
+        self.destroyed = False
+
+    def grab_current(self):
+        return self._grabbed
+
+    def grab_release(self):
+        self.released = True
+
+    def winfo_toplevel(self):
+        return self
+
+    def winfo_exists(self):
+        return True
+
+    def destroy(self):
+        self.destroyed = True
+
+
+class FakeRestore:
+    def __init__(self):
+        self.focused = False
+
+    def winfo_exists(self):
+        return True
+
+    def after_idle(self, callback):
+        callback()
+
+    def focus_set(self):
+        self.focused = True
+
+
+def test_release_popup_releases_its_own_grab_and_restores_focus():
+    from reaper.windowing import release_popup
+
+    popup = FakePopup()
+    popup._grabbed = popup
+    editor = FakeRestore()
+
+    release_popup(popup, editor)
+
+    assert popup.released
+    assert popup.destroyed
+    assert editor.focused
+
+
+def test_release_popup_does_not_release_another_windows_grab():
+    from reaper.windowing import release_popup
+
+    other_window = object()
+    popup = FakePopup(grabbed=other_window)
+
+    release_popup(popup)
+
+    assert not popup.released
+    assert popup.destroyed
