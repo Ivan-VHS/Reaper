@@ -1,0 +1,21 @@
+{
+  "contract":"reaper.platform-runtime/v1","abi_version":1,"language":"Reaper","source_extension":".rpr",
+  "default_policy":"deny","max_payload_bytes":65536,"max_handles":64,
+  "context_concurrency":"externally-serialized","dispatch_model":"synchronous-borrowed-buffers",
+  "capability_count":39,"operation_count":63,
+  "capabilities":["clock","filesystem.read","filesystem.write","process","network","ipc","memory.map","device.discovery","device.io","driver.admin","dma","interrupts","scheduler","services","power","gui","display","gpu","audio","crypto","clipboard","notifications","sensors","video","telemetry","profiling","virtualization","containers","packages","logging","backup","accessibility","biometrics","dynamic-library","system.info","system.config","system.call","filesystem.admin","kernel.inspect"],
+  "operation_families":{
+    "time":["clock.monotonic","clock.rtc.read"],
+    "filesystem":["filesystem.open_read","filesystem.open_write","filesystem.read","filesystem.write","filesystem.mount","filesystem.unmount"],
+    "process":["process.spawn","process.wait","scheduler.submit","scheduler.cancel"],
+    "network_ipc":["network.socket_open","network.send","network.receive","ipc.open","ipc.send","ipc.receive"],
+    "memory_hardware":["memory.map","memory.unmap","device.enumerate","device.open","device.mmio_read","device.mmio_write","driver.query","driver.bind","device.dma_allocate","device.dma_release","interrupt.subscribe","interrupt.wait"],
+    "kernel":["kernel.syscall","kernel.register_read","kernel.register_write"],
+    "desktop":["gui.window_create","gui.event_poll","display.query","display.set_mode","desktop.clipboard_read","desktop.clipboard_write","desktop.notify","desktop.accessibility_query"],
+    "compute_media":["gpu.buffer_create","gpu.submit","gpu.shader_compile","audio.stream_open","audio.submit","media.video_decode"],
+    "security":["crypto.hash","crypto.signature_verify","security.biometric_auth","runtime.library_load"],
+    "observability":["runtime.telemetry_emit","runtime.profile_mark","system.log_write"],
+    "delivery_isolation":["virtualization.start","container.create","package.install","storage.backup_create"]
+  },
+  "limitations":["Opcode registration does not implement the operating system.","Each operation requires a trusted host adapter.","No ambient platform authority is granted to .rpr source.","Host adapters must validate platform arguments and payload schemas.","Physical driver, DMA, GPU, hypervisor, PE and Mach-O support are not claimed by this contract."]
+}
