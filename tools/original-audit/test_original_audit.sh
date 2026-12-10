@@ -46,6 +46,9 @@ SRC
 cat > "$TMP/repo/vendor/ignored/hidden.py" <<'SRC'
 import definitely_not_scanned
 SRC
+printf '%70000s' '' | tr ' ' 'X' > "$TMP/repo/src/long_line.c"
+printf '\nsubprocess.run(["true"], check=True)\n' >> "$TMP/repo/src/long_line.c"
+truncate -s 67108865 "$TMP/repo/src/too_large.c"
 
 "$TMP/original-audit" --root "$TMP/repo" --repo fixture --output "$TMP/report.jsonl" 2> "$TMP/stats.txt"
 
@@ -59,6 +62,8 @@ grep -q '"kind":"formal_solver"' "$TMP/report.jsonl"
 grep -q '"kind":"build_dependency"' "$TMP/report.jsonl"
 grep -q '"kind":"package_declaration"' "$TMP/report.jsonl"
 grep -q '"scope":"test_or_fixture"' "$TMP/report.jsonl"
+grep -q '"path":"src/long_line.c".*"kind":"process_spawn"' "$TMP/report.jsonl"
+grep -q 'skipped_inputs=1' "$TMP/stats.txt"
 if grep -q 'definitely_not_scanned' "$TMP/report.jsonl"; then
   echo "vendor directory was not excluded" >&2
   exit 1
