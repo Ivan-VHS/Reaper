@@ -78,7 +78,15 @@
     ".bat": "batch",
     ".cmd": "batch",
     ".psm1": "powershell",
-    ".psd1": "powershell"
+    ".psd1": "powershell",
+    ".hxx": "cpp20",
+    ".ml": "ocaml",
+    ".mli": "ocaml",
+    ".erl": "erlang",
+    ".hrl": "erlang",
+    ".wat": "webassembly",
+    ".wast": "webassembly",
+    ".yni": "yni"
   },
   "non_code_exemptions": [
     "documentation-only changes",

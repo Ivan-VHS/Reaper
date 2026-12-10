@@ -309,8 +309,9 @@ static int add_language(language_set *set, const char *language)
 static int language_id_valid(const char *language)
 {
     size_t i;
-    if (language[0] == '\0') return 0;
-    for (i = 0U; language[i] != '\0'; ++i) {
+    size_t length = strlen(language);
+    if (length == 0U || length > 64U) return 0;
+    for (i = 0U; i < length; ++i) {
         unsigned char ch = (unsigned char)language[i];
         if (!(islower(ch) || isdigit(ch) || ch == '-')) return 0;
     }
@@ -335,7 +336,7 @@ static const char *source_language_for_path(const char *path)
     if (dot == NULL) return NULL;
     if (strcmp(dot, ".c") == 0) return "c";
     if (strcmp(dot, ".cc") == 0 || strcmp(dot, ".cpp") == 0 || strcmp(dot, ".cxx") == 0 ||
-        strcmp(dot, ".hpp") == 0 || strcmp(dot, ".hh") == 0) return "cpp20";
+        strcmp(dot, ".hpp") == 0 || strcmp(dot, ".hh") == 0 || strcmp(dot, ".hxx") == 0) return "cpp20";
     if (strcmp(dot, ".h") == 0) return "c-header";
     if (strcmp(dot, ".py") == 0 || strcmp(dot, ".pyi") == 0) return "python";
     if (strcmp(dot, ".js") == 0 || strcmp(dot, ".mjs") == 0 || strcmp(dot, ".cjs") == 0 ||
@@ -364,23 +365,49 @@ static const char *source_language_for_path(const char *path)
     if (strcmp(dot, ".f") == 0 || strcmp(dot, ".f90") == 0 || strcmp(dot, ".f95") == 0) return "fortran";
     if (strcmp(dot, ".r") == 0) return "r";
     if (strcmp(dot, ".jl") == 0) return "julia";
+    if (strcmp(dot, ".ml") == 0 || strcmp(dot, ".mli") == 0) return "ocaml";
+    if (strcmp(dot, ".erl") == 0 || strcmp(dot, ".hrl") == 0) return "erlang";
+    if (strcmp(dot, ".wat") == 0 || strcmp(dot, ".wast") == 0) return "webassembly";
     if (strcmp(dot, ".opl") == 0) return "opl";
     if (strcmp(dot, ".oplag") == 0) return "oplag";
     if (strcmp(dot, ".vnt") == 0) return "ventu";
     if (strcmp(dot, ".vas") == 0) return "ventu-audio-script";
+    if (strcmp(dot, ".yni") == 0) return "yni";
     if (strcmp(dot, ".s") == 0 || strcmp(dot, ".S") == 0 || strcmp(dot, ".asm") == 0) return "assembly";
     if (strcmp(dot, ".bat") == 0 || strcmp(dot, ".cmd") == 0) return "batch";
     if (strcmp(dot, ".psm1") == 0 || strcmp(dot, ".psd1") == 0) return "powershell";
     return NULL;
 }
 
-static int is_test_source_path(const char *path)
+static int path_has_component(const char *path, const char *component)
+{
+    const char *cursor;
+    size_t component_length;
+    if (path == NULL || component == NULL || component[0] == '\0') return 0;
+    component_length = strlen(component);
+    cursor = path;
+    while (*cursor != '\0') {
+        const char *segment = cursor;
+        size_t segment_length;
+        while (*cursor != '\0' && *cursor != '/') ++cursor;
+        segment_length = (size_t)(cursor - segment);
+        if (segment_length == component_length &&
+            memcmp(segment, component, component_length) == 0) return 1;
+        if (*cursor == '/') ++cursor;
+    }
+    return 0;
+}
+
+static int is_implementation_excluded_path(const char *path)
 {
     const char *base = strrchr(path, '/');
     size_t length;
-    if (strncmp(path, "tests/", 6U) == 0 || strncmp(path, "test/", 5U) == 0 ||
-        strstr(path, "/tests/") != NULL || strstr(path, "/test/") != NULL ||
-        strstr(path, "/__tests__/") != NULL) return 1;
+    if (path_has_component(path, "tests") || path_has_component(path, "test") ||
+        path_has_component(path, "__tests__") || path_has_component(path, "examples") ||
+        path_has_component(path, "example") || path_has_component(path, "fixtures") ||
+        path_has_component(path, "fixture") || path_has_component(path, "generated") ||
+        path_has_component(path, "vendor") || path_has_component(path, "third_party") ||
+        path_has_component(path, "docs") || path_has_component(path, ".github")) return 1;
     base = base == NULL ? path : base + 1;
     if (strncmp(base, "test_", 5U) == 0) return 1;
     length = strlen(base);
@@ -533,7 +560,7 @@ int vhs_language_gate_validate(const char *plan_json,
         language = source_language_for_path(path);
         if (language == NULL) continue;
         ++source_count;
-        if (strcmp(language, "c") == 0 && !is_test_source_path(path)) ++c_count;
+        if (strcmp(language, "c") == 0 && !is_implementation_excluded_path(path)) ++c_count;
         if (strcmp(language, "c-header") == 0) {
             if (!contains_language(&selected, "c") && !contains_language(&selected, "cpp20")) {
                 emit(errors, "VHS language gate: .h files require c or cpp in selected_languages.");
