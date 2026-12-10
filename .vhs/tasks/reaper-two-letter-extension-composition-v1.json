@@ -5,6 +5,6 @@
   "task_kind": "code",
   "primary_workstream": "language-engineering",
   "primary_language": "reaper",
-  "selected_languages": ["c", "reaper"],
-  "rationale": "Reaper owns source semantics; C17 implements the bounded native filename and extension-code boundary used by the native CLI."
+  "selected_languages": ["c", "python", "reaper"],
+  "rationale": "Reaper owns source semantics; Python supplies the current host adapter and C17 implements the bounded native CLI boundary."
 }
