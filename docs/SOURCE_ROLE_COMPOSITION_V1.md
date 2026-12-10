@@ -17,7 +17,7 @@ The code is case-insensitive on input and normalized to lowercase. It must conta
 
 Use `# reaper-role: xx` in the first 32 source lines to declare any two-letter ASCII code. A host may also inject a classifier callable returning any valid pair. Without either, a small deterministic rule set recognises common terms (`ne`, `ka`, `cp`, `tr`, `ax`, `vx`). A tie or no match is an error: Reaper does not pretend a shallow lexical heuristic can understand arbitrary program meaning. Add project-specific `EssenceRule` entries or supply a classifier for additional roles.
 
-Before renaming, the helper reads bounded UTF-8 source and calls Reaper's canonical `parse`. The rename uses a same-directory hard link followed by unlink so an existing destination is never overwritten. The source bytes are not rewritten.
+Before renaming, the helper reads bounded UTF-8 source and calls Reaper's canonical `parse`. The rename creates a same-directory hard link and then removes the old name, so an existing destination is never overwritten; if the unlink fails, the newly created link is rolled back. The source bytes are not rewritten.
 
 ## Composition
 
