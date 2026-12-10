@@ -36,7 +36,7 @@ class QbakaProfileTests(unittest.TestCase):
         data.update(overrides)
         return QbakaProposal.from_mapping(data)
 
-    def test_qbaka_composes_two_profiles_and_uses_the_canonical_runtime(self):
+    def test_qbaka_composes_two_profiles_into_the_canonical_ast(self):
         with tempfile.TemporaryDirectory() as temporary:
             engine = QbakaEngine(Path(temporary) / "registry.v1.json")
             report = engine.validate(self._proposal())
@@ -49,7 +49,7 @@ class QbakaProfileTests(unittest.TestCase):
             profile = get_syntax_profile("qbaka-uk-classic-test")
             self.assertEqual(profile.grammar_id, "reaper-core-v1")
 
-            source = "створити результат := 40 + 2\nпоказати результат\n"
+            source = "створити result := 40 + 2\nпоказати result\n"
             composed_ast = parse(source, "program.qbk")
             canonical_ast = parse(
                 "make result := 40 + 2\nemit result\n",
@@ -105,7 +105,7 @@ class QbakaProfileTests(unittest.TestCase):
                 (".qbr",),
             )
 
-    def test_qbaka_profiles_can_extend_previously_installed_qbaka_profiles(self):
+    def test_qbaka_profiles_compose_recursively_into_the_canonical_ast(self):
         with tempfile.TemporaryDirectory() as temporary:
             engine = QbakaEngine(Path(temporary) / "registry.v1.json")
             base = QbakaProposal.from_mapping({
@@ -133,7 +133,7 @@ class QbakaProfileTests(unittest.TestCase):
             self.assertEqual(report["effective_keyword_aliases"]["створювати"], "make")
             engine.install(child)
 
-            source = "створювати число := 21\nпоказувати число\n"
+            source = "створювати number := 21\nпоказувати number\n"
             composed_ast = parse(source, "program.qbh")
             canonical_ast = parse(
                 "make number := 21\nemit number\n",
