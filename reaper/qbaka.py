@@ -208,6 +208,13 @@ class QbakaEngine:
         item = proposal if isinstance(proposal, QbakaProposal) else QbakaProposal.from_mapping(proposal)
         errors: list[str] = []
         warnings: list[str] = []
+        # Load installed parent profiles from this registry before composition.
+        # This enables Q-baka profiles to inherit from earlier Q-baka profiles.
+        registry_report = ensure_installed_profiles(self.registry_path, force=True)
+        warnings.extend(
+            f"registry profile skipped: {message}"
+            for message in registry_report["errors"]
+        )
         profile_id = item.profile_id.strip()
         registered_id = _registered_id(profile_id)
 
