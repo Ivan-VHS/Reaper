@@ -2,13 +2,13 @@
 
 Import the framework suite from a Reaper program with:
 
-\`\`\`reaper
+```reaper
 import "stdlib/frameworks.rpr" as frameworks
 
 make locale := frameworks["get_framework"]("Lokaliza")
 make translated := locale["locale_plural_category"]("uk", 23)
 emit translated
-\`\`\`
+```
 
 The facade re-exports the ten independent framework modules. It does not create a second runtime, grant host privileges or hide module loading. Lifecycle and resource ownership remain in ДОМ. Each framework reports only its implemented source-level operations; platform and compiler features continue to require their own explicit host/compiler contracts.
 
@@ -36,3 +36,18 @@ Import bounded game-command and simulation-profile validators with:
     emit valid
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
+
+## Veg Ecological Core v1
+
+Import the pure Reaper domain functions for cultivation metrics and produce traceability:
+
+```rpr
+import "stdlib/veg_core.rpr" as veg
+make yield := veg["veg_yield"](1200, 2)
+make irrigation := veg["veg_irrigation_eff"](75, 100)
+emit yield
+emit irrigation
+```
+
+The module computes caller-supplied measurements and builds draft reports. It does not collect sensor data, choose external emissions factors, certify sustainability claims or perform farm-device operations. See docs/VEG_V1.md.
+
