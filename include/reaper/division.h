@@ -32,6 +32,8 @@ int reaper_is_divisible_i64(int64_t dividend, int64_t divisor, int *out);
 int reaper_partition_plan_init(
     size_t item_count, size_t partition_count, ReaperPartitionPlan *out
 );
+/* Revalidates the public plan invariants before arithmetic. On failure, offset
+ * and count are left unchanged. */
 int reaper_partition_plan_range(
     const ReaperPartitionPlan *plan, size_t index, size_t *offset, size_t *count
 );
