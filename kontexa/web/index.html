@@ -25,6 +25,7 @@
         <span class="nav-caption nav-caption-spaced">INTELLIGENCE</span>
         <button class="nav-item" data-view="insights"><span class="nav-icon">◇</span> Карта документа</button>
         <button class="nav-item" data-view="report"><span class="nav-icon">▤</span> Контроль качества</button>
+        <button class="nav-item" data-view="features"><span class="nav-icon">◫</span> Карта возможностей <span class="nav-count">100</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div class="privacy-card"><span class="privacy-icon">◈</span><div><strong>Локальный контроль</strong><small>Документы не сохраняются на сервере Kontexa. Внешний запрос идёт только к выбранному вами провайдеру.</small></div></div>
@@ -94,6 +95,14 @@
       <section class="view" id="view-report"><div class="section-heading"><div><div class="eyebrow">CONSISTENCY & SEMANTIC QA</div><h1>Контроль качества</h1><p>Проверяемые инварианты отдельно от эвристических предупреждений.</p></div><button class="toolbar-button" id="download-report">↓ Отчёт JSON</button></div><div id="report-content" class="report-content"><div class="insight-card empty-insight">Отчёт появится после перевода документа.</div></div></section>
 
       <section class="view" id="view-history"><div class="section-heading"><div><div class="eyebrow">LOCAL SESSION ARCHIVE</div><h1>История</h1><p>Последние документы хранятся в текущем профиле браузера.</p></div><button class="toolbar-button" id="clear-history">Очистить историю</button></div><div id="history-content" class="history-list"><div class="empty-state">История пока пуста.</div></div></section>
+
+      <section class="view" id="view-features">
+        <div class="section-heading"><div><div class="eyebrow">PRODUCT CAPABILITY REGISTER · V1</div><h1>Карта возможностей</h1><p>100 категорий исходной спецификации. Статус означает только то, что подтверждено текущей реализацией Kontexa.</p></div><span class="view-badge" id="feature-backend-badge">BACKEND CHECK</span></div>
+        <div class="feature-coverage-summary" id="feature-summary"></div>
+        <div class="feature-matrix-toolbar"><label>Поиск по возможностям<input id="feature-search" type="search" placeholder="Например, глоссарий, аудио, документы…"></label><label>Статус<select id="feature-filter"><option value="all">Все статусы</option><option value="implemented">Реализовано</option><option value="partial">Частично</option><option value="planned">Запланировано</option></select></label><span id="feature-results-count" aria-live="polite">100 категорий</span></div>
+        <div class="feature-matrix" id="feature-matrix"><div class="empty-state">Загружаем реестр возможностей…</div></div>
+        <p class="feature-matrix-note">«Частично» не означает полную поддержку категории. Для каждой возможности показаны реальные ограничения текущего релиза и следующий контрактный шаг.</p>
+      </section>
 
       <footer class="app-footer"><span>Kontexa <b>0.2.0</b> · Context-first translation</span><span>Local workspace · <a href="#settings" id="footer-settings">Provider settings</a></span></footer>
     </main>

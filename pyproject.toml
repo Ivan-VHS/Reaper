@@ -55,4 +55,4 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "ko
 "reaper.apps" = ["manifest.json", "offline_content_catalog.v1.json"]
 "reaper.kora" = ["manifest.json"]
 "reaper.harvest_bundle" = ["chunk-*.b64"]
-"kontexa" = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]
+"kontexa" = ["README.md", "jora.manifest.json", "features.v1.json", "reaper/*.rpr", "web/*.html", "web/*.css", "web/*.js"]
