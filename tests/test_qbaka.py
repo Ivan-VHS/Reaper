@@ -127,6 +127,27 @@ class QbakaProfileTests(unittest.TestCase):
             Interpreter(output=output.append).run(source, "program.qbh")
             self.assertEqual(output, ["21"])
 
+    def test_malformed_registry_profile_is_reported_and_skipped(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "registry.v1.json"
+            path.write_text(json.dumps({
+                "schema": "reaper.qbaka.registry.v1",
+                "profiles": [{
+                    "profile_id": " invalid id ",
+                    "version": "not-semver",
+                    "extensions": [".qbi"],
+                    "extends": [],
+                    "keyword_aliases": {},
+                    "description": "Malformed profile for loader test.",
+                    "locale": "en",
+                    "unicode_identifiers": False,
+                }],
+            }), encoding="utf-8")
+            report = ensure_installed_profiles(path, force=True)
+            self.assertEqual(report["loaded"], [])
+            self.assertTrue(report["errors"])
+            self.assertIn("profile_id", report["errors"][0])
+
     def test_duplicate_profile_ids_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             engine = QbakaEngine(Path(temporary) / "registry.v1.json")
