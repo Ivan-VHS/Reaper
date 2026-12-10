@@ -23,11 +23,11 @@
 #define DAK_STATUS_DIVISION_BY_ZERO REAPER_DAK_STATUS_DIVISION_BY_ZERO
 #define DAK_STATUS_BAD_ARGUMENT_LAYOUT REAPER_DAK_STATUS_BAD_ARGUMENT_LAYOUT
 
-typedef ReaperDuckValueKind DuckValueKind;
-typedef ReaperDuckValue DuckValue;
-typedef ReaperDuckCallFrame DuckCallFrame;
-typedef ReaperDuckCallResult DuckCallResult;
-typedef ReaperDuckAbiStatus DuckAbiStatus;
+typedef ReaperDAKValueKind DAKValueKind;
+typedef ReaperDAKValue DAKValue;
+typedef ReaperDAKCallFrame DAKCallFrame;
+typedef ReaperDAKCallResult DAKCallResult;
+typedef ReaperDAKAbiStatus DuckAbiStatus;
 
 #define DAK_VALUE_UNIT REAPER_DAK_VALUE_UNIT
 #define DAK_VALUE_I64 REAPER_DAK_VALUE_I64
