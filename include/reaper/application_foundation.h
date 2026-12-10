@@ -187,8 +187,8 @@ typedef enum {
 
 typedef struct {
     RprAppCircuitState state;
-    rpr_u32 failure_threshold;
-    rpr_u32 consecutive_failures;
+    uint32_t failure_threshold;
+    uint32_t consecutive_failures;
     rpr_u64 cooldown_ms;
     rpr_i64 opened_at_ms;
     rpr_bool probe_in_flight;
@@ -196,7 +196,7 @@ typedef struct {
 
 RprAppFoundationStatus rpr_app_foundation_breaker_init(
     RprAppCircuitBreaker *breaker,
-    rpr_u32 failure_threshold,
+    uint32_t failure_threshold,
     rpr_u64 cooldown_ms
 );
 
