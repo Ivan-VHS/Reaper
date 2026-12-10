@@ -60,12 +60,14 @@ class FunctionalSet:
 
     @staticmethod
     def _validate_name(name: str) -> str:
-        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_.-]{1,127}", name):
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_.-]{0,127}", name):
             raise ValueError("function name must be a lowercase qualified identifier")
         return name
 
     @staticmethod
     def _validate_capabilities(capabilities: Iterable[str]) -> frozenset[str]:
+        if isinstance(capabilities, (str, bytes)):
+            raise TypeError("capabilities must be an iterable of names, not text")
         values = frozenset(capabilities)
         if any(
             not isinstance(value, str)
@@ -599,7 +601,7 @@ class Parsecor:
 
     @staticmethod
     def choice(*parsers: ParserFunction) -> ParserFunction:
-        if not parsers or any(not callable(parser) for parser in parsers):
+        if not parsers:
             raise ValueError("choice requires at least one parser")
         if any(not callable(parser) for parser in parsers):
             raise TypeError("every parser must be callable")
