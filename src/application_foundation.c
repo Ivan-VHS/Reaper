@@ -18,7 +18,8 @@ static rpr_bool app_approval_matches(
     const RprAppPrincipal *principal = request->principal;
 
     if (approval == NULL || !approval->approved || approval->consumed ||
-        !approval->approver_is_human || approval->expires_at_ms <= request->now_ms) {
+        !approval->approver_verified || !approval->approver_is_human ||
+        approval->expires_at_ms <= request->now_ms) {
         return false;
     }
     if (!app_text_present(approval->subject_id) ||
@@ -26,14 +27,18 @@ static rpr_bool app_approval_matches(
         !app_text_present(approval->tenant_id) ||
         !app_text_present(approval->resource_type) ||
         !app_text_present(approval->resource_id) ||
-        !app_text_present(approval->action)) {
+        !app_text_present(approval->action) ||
+        !app_text_present(approval->approver_tenant_id)) {
         return false;
     }
     if (!rpr_str_equal(approval->subject_id, principal->id) ||
         !rpr_str_equal(approval->tenant_id, request->resource_tenant_id) ||
+        !rpr_str_equal(approval->approver_tenant_id, request->resource_tenant_id) ||
         !rpr_str_equal(approval->resource_type, rule->resource_type) ||
         !rpr_str_equal(approval->resource_id, rule->resource_id) ||
-        !rpr_str_equal(approval->action, rule->action)) {
+        !rpr_str_equal(approval->action, rule->action) ||
+        (approval->approver_role_mask & rule->required_approver_role_mask) !=
+            rule->required_approver_role_mask) {
         return false;
     }
     if (rule->independent_human_approval) {
@@ -67,6 +72,8 @@ RprAppFoundationStatus rpr_app_foundation_authorize(
         !app_text_present(request->resource_type) ||
         !app_text_present(request->resource_id) ||
         !app_text_present(request->action) ||
+        !app_optional_text_valid(rule->required_region) ||
+        !app_optional_text_valid(request->trusted_region) ||
         !app_text_present(principal->id) ||
         !app_text_present(principal->tenant_id) ||
         !app_optional_text_valid(principal->owner_user_id) ||
@@ -103,6 +110,10 @@ RprAppFoundationStatus rpr_app_foundation_authorize(
     }
     if (request->risk_score > rule->max_risk_score) {
         return RPR_APP_FOUNDATION_RISK_DENIED;
+    }
+    if (app_text_present(rule->required_region) &&
+        !rpr_str_equal(rule->required_region, request->trusted_region)) {
+        return RPR_APP_FOUNDATION_LOCATION_DENIED;
     }
     if (rule->relation_required && !request->relation_matches) {
         return RPR_APP_FOUNDATION_RELATION_DENIED;
@@ -372,6 +383,7 @@ const char *rpr_app_foundation_status_name(RprAppFoundationStatus status) {
         case RPR_APP_FOUNDATION_PRINCIPAL_DISABLED: return "principal_disabled";
         case RPR_APP_FOUNDATION_EXPIRED: return "expired";
         case RPR_APP_FOUNDATION_TENANT_DENIED: return "tenant_denied";
+        case RPR_APP_FOUNDATION_LOCATION_DENIED: return "location_denied";
         case RPR_APP_FOUNDATION_OWNER_DENIED: return "owner_denied";
         case RPR_APP_FOUNDATION_ROLE_DENIED: return "role_denied";
         case RPR_APP_FOUNDATION_RELATION_DENIED: return "relation_denied";
