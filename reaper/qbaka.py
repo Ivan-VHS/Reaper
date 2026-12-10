@@ -126,6 +126,58 @@ class QbakaProposal:
         }
 
 
+def _proposal_shape_errors(proposal: QbakaProposal) -> list[str]:
+    """Check persisted manifest fields before they reach the profile registry."""
+    errors: list[str] = []
+    profile_id = proposal.profile_id
+    if (
+        not isinstance(profile_id, str)
+        or profile_id != profile_id.strip()
+        or not _PROFILE_ID.fullmatch(profile_id)
+    ):
+        errors.append("profile_id must be a trimmed lowercase slug (2–48 characters)")
+
+    version = proposal.version
+    if not isinstance(version, str) or not _VERSION.fullmatch(version):
+        errors.append("version must be semantic version text such as 1.0.0")
+
+    extensions = proposal.extensions
+    if not 1 <= len(extensions) <= 16:
+        errors.append("extensions must contain between 1 and 16 suffixes")
+    normalized = tuple(
+        extension.casefold() for extension in extensions
+        if isinstance(extension, str)
+    )
+    if len(normalized) != len(extensions):
+        errors.append("extensions must contain only strings")
+    if len(set(normalized)) != len(normalized):
+        errors.append("extensions must not contain duplicates")
+    if any(
+        extension != extension.strip()
+        or not extension.startswith(".")
+        or extension == "."
+        or len(extension) > 16
+        or not extension.isascii()
+        or not extension[1:].replace("-", "").replace("_", "").isalnum()
+        for extension in normalized
+    ):
+        errors.append("extensions must be simple ASCII suffixes such as .qbk")
+
+    if len(proposal.extends) > MAX_EXTENDS:
+        errors.append(f"extends may contain at most {MAX_EXTENDS} profiles")
+    if len(set(proposal.extends)) != len(proposal.extends):
+        errors.append("extends must not contain duplicate profile IDs")
+    if not all(isinstance(parent, str) and parent.strip() for parent in proposal.extends):
+        errors.append("extends must contain non-empty profile IDs")
+    if proposal.locale not in {"en", "ru", "uk", "most"}:
+        errors.append("locale must be one of: en, ru, uk, most")
+    if not isinstance(proposal.description, str) or len(proposal.description.strip()) > MAX_DESCRIPTION_CHARS:
+        errors.append(f"description must contain at most {MAX_DESCRIPTION_CHARS} characters")
+    if len(proposal.keyword_aliases) > MAX_ALIASES:
+        errors.append(f"keyword_aliases may contain at most {MAX_ALIASES} entries")
+    return errors
+
+
 def _default_registry_path() -> Path:
     configured = os.environ.get("REAPER_QBAKA_REGISTRY")
     if configured:
@@ -440,6 +492,9 @@ def ensure_installed_profiles(
             for raw in tuple(pending):
                 try:
                     proposal = QbakaProposal.from_mapping(raw)
+                    shape_errors = _proposal_shape_errors(proposal)
+                    if shape_errors:
+                        raise QbakaError("; ".join(shape_errors))
                     if proposal.profile_id in seen_ids:
                         raise QbakaError(f"duplicate profile ID {proposal.profile_id!r}")
                     parents: list[SyntaxProfile] = []
@@ -514,7 +569,7 @@ def ensure_installed_profiles(
                     seen_ids.add(proposal.profile_id)
                     pending.remove(raw)
                     progressed = True
-                except QbakaError as error:
+                except (QbakaError, ValueError, TypeError) as error:
                     report["errors"].append(str(error))
                     pending.remove(raw)
                     progressed = True
