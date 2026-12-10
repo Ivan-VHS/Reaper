@@ -96,7 +96,7 @@ class TypedBindingTests(unittest.TestCase):
             "portable-typed.rpr",
             strict=True,
         )
-        declaration = unit.root.children[0]
+        declaration = unit.root.children[1]
         self.assertEqual(declaration.opcode, "declare")
         self.assertEqual(declaration.value, ["sample", False, "i16"])
         self.assertEqual(declaration.type_name, "i16")
