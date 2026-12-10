@@ -11,6 +11,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from .fixed_width import FIXED_INTEGER_RANGES, fixed_integer_fits, is_fixed_integer_type
 from .parser import Node, parse
 
 
@@ -187,8 +188,26 @@ class TypeChecker:
     def _statement(self, node: Node) -> None:
         children = node.children or []
         if node.kind == "declare":
-            name, mutable = node.value
+            name, mutable = node.value[:2]
+            declared_type = node.value[2] if len(node.value) > 2 else None
             value_type = self._infer(children[0])
+            if declared_type is not None:
+                if not is_fixed_integer_type(declared_type):
+                    self._error(node, "fixed-type-unsupported", f"unsupported fixed-width integer type '{declared_type}'")
+                else:
+                    literal = self._integer_literal(children[0])
+                    if literal is not None:
+                        if fixed_integer_fits(literal, declared_type):
+                            value_type = declared_type
+                        else:
+                            self._error(node, "fixed-type-range", f"integer literal is outside the {declared_type} range")
+                            value_type = declared_type
+                    elif value_type != declared_type:
+                        self._error(node, "fixed-type-initializer", f"cannot initialize {declared_type} with {value_type}")
+                        value_type = declared_type
+                    else:
+                        value_type = declared_type
+            self.node_types[id(node)] = value_type
             if name in self.scopes[-1]:
                 self._error(node, "duplicate-binding", f"'{name}' is already defined in this scope")
             else:
