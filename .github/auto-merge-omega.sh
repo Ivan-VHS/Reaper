@@ -77,7 +77,8 @@ get_unresolved_review_threads() {
   printf '%s' "$unresolved"
 }
 
-if [[ -n "${TARGET_PR_NUMBER:-}" ]]; then
+TARGET_PR_NUMBER="${TARGET_PR_NUMBER:-$PR_NUMBER_FILTER}"
+if [[ -n "$TARGET_PR_NUMBER" ]]; then
   target_pr="$(gh api "repos/$REPOSITORY/pulls/$TARGET_PR_NUMBER")"
   prs="$(jq -r 'select(.state == "open") | @base64' <<< "$target_pr")"
 elif [[ -n "${TARGET_HEAD_SHA:-}" ]]; then
