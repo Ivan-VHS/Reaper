@@ -58,6 +58,11 @@ emit count
         self.assertEqual(declarations["names"]["type"], "List<Text>")
         self.assertEqual(result.typed_ast["schema"], "reaper.typed-ast.v2")
 
+    def test_incompatible_explicit_annotation_is_rejected(self) -> None:
+        result = compile_source("make count: Text := 42", "bad-annotation.rpr")
+        self.assertFalse(result.ok)
+        self.assertIn("RPR-T0012", {item["code"] for item in result.diagnostics})
+
     def test_function_type_parameters_and_effect_clause(self) -> None:
         source = """
 craft identity<T>(value: T) -> T effects() {
