@@ -82,6 +82,14 @@ reaper syntax --polyglot --check project.polyglot
 
 Blocks do not share mutable variables or interpreter heaps. Cross-language value exchange is not implied by the shared output channel. Each block is an isolated frontend execution in source order, not a parallel thread.
 
+## Q-baka syntax federation
+
+Q-baka composes versioned Reaper syntax-profile vocabularies into a single surface profile. A Q-baka profile inherits aliases from multiple registered profiles and can add new aliases, provided every alias resolves to a keyword supported by the current Reaper parser. Conflicting meanings and occupied file extensions are rejected.
+
+Installed Q-baka manifests are data-only JSON stored in `~/.reaper/qbaka/registry.v1.json` by default. Reaper loads them lazily before resolving syntax profiles. The resulting `.qbk` source is parsed and interpreted by the existing Reaper frontend; no second AST or runtime is introduced. Q-baka v1 does not load extension code or invent new grammar productions.
+
+See [Q-baka Syntax Federation](QBAKA_SYNTAX_FEDERATION.md) for the manifest format, CLI and compatibility rules.
+
 ## Resource and safety boundaries
 
 - Source and input text are each limited to 1,000,000 characters.
