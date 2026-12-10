@@ -89,7 +89,7 @@ class TypedBindingTests(unittest.TestCase):
         )
         for type_name, value in cases:
             with self.subTest(type_name=type_name):
-                source = f"make boundary: {type_name} := {value}\\nemit boundary\\n"
+                source = f"make boundary: {type_name} := {value}\nemit boundary\n"
                 observed = self.run_both_engines(source)
                 self.assertEqual(observed["treewalk"], [str(value)])
 
