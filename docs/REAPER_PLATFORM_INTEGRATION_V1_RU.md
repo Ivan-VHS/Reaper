@@ -1,28 +1,28 @@
 # Reaper — системная платформа и контракты интеграции v1
 
-**Идентификатор:** \`reaper.platform-integration.v1\`  
+**Идентификатор:** `reaper.platform-integration.v1`  
 **Версия:** 1.0.0  
-**Статус:** \`specified\`; реестр возможностей и его валидатор входят в этот change set  
+**Статус:** `specified`; реестр возможностей и его валидатор входят в этот change set  
 **Владелец языка и семантики:** Reaper  
 **Границы реализации:** Reaper compiler/runtime → versioned host ABI → host OS / driver / GPU provider  
-**Совместимость:** additive; действующий Semantic Core v1 и grammar v1 не меняются
+**Совместимость:** additive extension текущей grammar profile; прежние формы сохраняют смысл, а новые типизированные объявления описаны отдельно
 
 ## 0. Назначение и правило зрелости
 
 Документ объединяет расширение языка Reaper и контракты доступа к функциям платформы: от исходного текста до CPU/GPU, системных служб, устройств, GUI, мультимедиа и выпуска приложений. Это не попытка перенести ядро ОС, GPU-драйверы и системные службы внутрь интерпретатора языка.
 
-В репозиторий добавляется машинно-читаемый реестр \`platform/capabilities.v1.json\`. Он фиксирует владельца каждой возможности, её зрелость, зависимости, доказательства и путь интеграции. Реестр — планировочный/проверочный контракт, а не runtime-разрешение и не свидетельство доступности оборудования.
+В репозиторий добавляется машинно-читаемый реестр `platform/capabilities.v1.json`. Он фиксирует владельца каждой возможности, её зрелость, зависимости, доказательства и путь интеграции. Реестр — планировочный/проверочный контракт, а не runtime-разрешение и не свидетельство доступности оборудования.
 
 Используются статусы:
 
-- \`implemented\` — полный путь существует, имеет source, API, положительные/отрицательные тесты и target evidence;
-- \`partial\` — реализована ограниченная часть, явно указанная в evidence;
-- \`specified\` — есть нормативный контракт, но нет полного исполняемого пути;
-- \`planned\` — направление зафиксировано, но контракт/реализация ещё неполны;
-- \`external\` — реализация принадлежит ОС, драйверу, GPU vendor runtime или иному provider; Reaper владеет только безопасным интерфейсом;
-- \`blocked\` — реализация ожидает конкретный фундаментальный компонент.
+- `implemented` — полный путь существует, имеет source, API, положительные/отрицательные тесты и target evidence;
+- `partial` — реализована ограниченная часть, явно указанная в evidence;
+- `specified` — есть нормативный контракт, но нет полного исполняемого пути;
+- `planned` — направление зафиксировано, но контракт/реализация ещё неполны;
+- `external` — реализация принадлежит ОС, драйверу, GPU vendor runtime или иному provider; Reaper владеет только безопасным интерфейсом;
+- `blocked` — реализация ожидает конкретный фундаментальный компонент.
 
-Запрещено повышать статус по наличию ключевого слова, примера, заголовка, JSON-записи, mock provider или документа. Для \`implemented\` обязательны тесты и подтверждение на заявленной цели. Неподдерживаемая функция должна завершаться диагностикой до codegen или отказом host provider, а не тихим fallback.
+Запрещено повышать статус по наличию ключевого слова, примера, заголовка, JSON-записи, mock provider или документа. Для `implemented` обязательны тесты и подтверждение на заявленной цели. Неподдерживаемая функция должна завершаться диагностикой до codegen или отказом host provider, а не тихим fallback.
 
 ## 1. Архитектурное разделение
 
@@ -62,21 +62,21 @@ GPU vendors, graphics APIs, crypto providers, codecs, hypervisors, firmware and 
 
 | Профиль | Назначение | Разрешённая среда |
 |---|---|---|
-| \`hosted\` | CLI, desktop, server и приложения | host runtime с явными capabilities |
-| \`freestanding\` | boot-stage, firmware и bare-metal | без неявного OS/runtime |
-| \`kernel\` | ядро и kernel services | privileged provider; только verified unsafe boundaries |
-| \`driver\` | устройство и аппаратные очереди | driver ABI, DMA/IOMMU и IRQ contracts |
-| \`realtime\` | bounded latency/control | фиксированные бюджеты, запрещённые блокирующие/неограниченные операции |
-| \`gpu\` | shader и parallel compute | GPU IR/backend и host resource broker |
-| \`wasm\` | sandboxed portable module | WASM/WASI capability profile |
+| `hosted` | CLI, desktop, server и приложения | host runtime с явными capabilities |
+| `freestanding` | boot-stage, firmware и bare-metal | без неявного OS/runtime |
+| `kernel` | ядро и kernel services | privileged provider; только verified unsafe boundaries |
+| `driver` | устройство и аппаратные очереди | driver ABI, DMA/IOMMU и IRQ contracts |
+| `realtime` | bounded latency/control | фиксированные бюджеты, запрещённые блокирующие/неограниченные операции |
+| `gpu` | shader и parallel compute | GPU IR/backend и host resource broker |
+| `wasm` | sandboxed portable module | WASM/WASI capability profile |
 
-Профиль выбирается в target/build manifest, а не определяется эвристикой по исходному коду. \`kernel\`, \`driver\` и \`freestanding\` не получают heap, threads, filesystem, exception unwinding или syscall access по умолчанию.
+Профиль выбирается в target/build manifest, а не определяется эвристикой по исходному коду. `kernel`, `driver` и `freestanding` не получают heap, threads, filesystem, exception unwinding или syscall access по умолчанию.
 
 ## 3. Язык: лексика, грамматика и прагматика
 
 ### 3.1. Совместимость синтаксиса
 
-Действующие \`.rpr\` и \`.ka\` сохраняют текущую семантику. Оператор \`::\` остаётся композицией flow; он не становится namespace separator. Существующие \`make\`, \`vary\`, \`change\`, \`yield\`, \`emit\`, \`when\`, \`otherwise\`, \`each\`, \`loop while\`, \`import\`, \`export\` не меняют смысла.
+Действующие `.rpr` и `.ka` сохраняют текущую семантику. Оператор `::` остаётся композицией flow; он не становится namespace separator. Существующие `make`, `vary`, `change`, `yield`, `emit`, `when`, `otherwise`, `each`, `loop while`, `import`, `export` не меняют смысла.
 
 Расширенный systems profile обозначается отдельной версией grammar/Semantic Core. Сначала вводятся grammar production, AST node, type/effect rules, IR lowering и conformance fixtures; только затем токен становится исполняемой конструкцией.
 
@@ -125,23 +125,23 @@ craft main(args: Args) -> Result<i32, AppError> {
 
 ### 4.1. Типы
 
-Базовый systems profile требует фиксированные \`i8…i128\`, \`u8…u128\`, \`isize/usize\`, \`f16/f32/f64\`, \`bool\`, \`char\`, \`str\`, \`Bytes\`, \`Option<T>\`, \`Result<T,E>\`, массивы фиксированной длины, slices, tuples, structs, enums, unions только в unsafe/FFI-контекстах, function pointers и opaque handles.
+Базовый systems profile требует фиксированные `i8…i128`, `u8…u128`, `isize/usize`, `f16/f32/f64`, `bool`, `char`, `str`, `Bytes`, `Option<T>`, `Result<T,E>`, массивы фиксированной длины, slices, tuples, structs, enums, unions только в unsafe/FFI-контекстах, function pointers и opaque handles.
 
-Целевая типовая система включает generics, traits/interfaces, associated types/constants, const generics, explicit conversions, checked/wrapping/saturating arithmetic, nominal address-space types, ownership, borrows, regions/lifetimes и layout constraints. Размер \`usize\` и ABI layout зависят от target data layout; сетевые и disk formats используют фиксированные ширины.
+Целевая типовая система включает generics, traits/interfaces, associated types/constants, const generics, explicit conversions, checked/wrapping/saturating arithmetic, nominal address-space types, ownership, borrows, regions/lifetimes и layout constraints. Размер `usize` и ABI layout зависят от target data layout; сетевые и disk formats используют фиксированные ширины.
 
 ### 4.2. Владение и память
 
 Каждый ресурс имеет owner, lifetime, state machine и deterministic release. Move инвалидирует старое использование; mutable borrow исключает недопустимый aliasing; shared borrow не позволяет мутацию в обход модели. Системные типы различают virtual/physical address, user/kernel address space, MMIO и DMA address. Raw pointer нельзя автоматически считать безопасным address или dereferenceable memory.
 
-\`unsafe\` локален, документирует предусловия/постусловия и требует target capability. Для page table, MMIO, DMA, IRQ и device handles обязательны alignment, range, mapping lifetime, cache-coherency и IOMMU contracts.
+`unsafe` локален, документирует предусловия/постусловия и требует target capability. Для page table, MMIO, DMA, IRQ и device handles обязательны alignment, range, mapping lifetime, cache-coherency и IOMMU contracts.
 
 ### 4.3. Конкурентность
 
 Целевая модель конкурентности:
 
 - task — единица кооперативного выполнения; thread — host/kernel resource;
-- \`spawn\` создаёт task только в профиле, разрешающем этот эффект;
-- \`await\` ожидает completion и распространяет typed result/error;
+- `spawn` создаёт task только в профиле, разрешающем этот эффект;
+- `await` ожидает completion и распространяет typed result/error;
 - channels передают owned values; shared mutable state требует синхронизации;
 - atomics задают memory order: relaxed, acquire, release, acq_rel, seq_cst;
 - locks имеют ownership и cancellation/deadlock policy;
@@ -153,9 +153,9 @@ craft main(args: Args) -> Result<i32, AppError> {
 
 ### 4.4. Ошибки и исключения
 
-Базовый меж-backend контракт — \`Result<T,E>\` и \`Option<T>\` с исчерпывающим разбором. Операции, способные завершиться ошибкой, не маскируются sentinel values. Стабильная диагностика включает code, phase, severity, SourceId, span, arguments и related locations.
+Базовый меж-backend контракт — `Result<T,E>` и `Option<T>` с исчерпывающим разбором. Операции, способные завершиться ошибкой, не маскируются sentinel values. Стабильная диагностика включает code, phase, severity, SourceId, span, arguments и related locations.
 
-Panic — ошибка нарушения инварианта, а не обычный control flow. Политика профиля: \`abort\` для kernel/driver/freestanding, опциональное unwind для hosted только после квалификации unwind tables и ABI. Необработанная ошибка не должна незаметно продолжать работу. Исключения других языков переводятся на FFI boundary в явный error/status contract; unwinding через границу FFI запрещён.
+Panic — ошибка нарушения инварианта, а не обычный control flow. Политика профиля: `abort` для kernel/driver/freestanding, опциональное unwind для hosted только после квалификации unwind tables и ABI. Необработанная ошибка не должна незаметно продолжать работу. Исключения других языков переводятся на FFI boundary в явный error/status contract; unwinding через границу FFI запрещён.
 
 ## 5. Макросы, метапрограммирование и модули
 
@@ -286,7 +286,7 @@ Profiler outputs include CPU and task timeline, allocation sites, lock waits, sy
 
 A build graph is deterministic and content-addressed. Every action has input digests, tool identity, target, profile, options, environment allowlist and output digest. Environment variables are not implicit dependencies. Package lock records exact package version, source digest, signature identity and transitive dependency graph.
 
-The language specification is split into normative grammar, Semantic Core, type/effect/ownership rules, IR schema, ABI/FFI, runtime profile, standard library and platform-provider contracts. Every feature references the conformance fixture and current maturity entry. Documentation examples are tagged \`runnable\`, \`specification-only\` or \`pseudocode\`.
+The language specification is split into normative grammar, Semantic Core, type/effect/ownership rules, IR schema, ABI/FFI, runtime profile, standard library and platform-provider contracts. Every feature references the conformance fixture and current maturity entry. Documentation examples are tagged `runnable`, `specification-only` or `pseudocode`.
 
 ## 16. Минимальный контракт host adapter
 
@@ -321,12 +321,12 @@ Host must reject unknown versions, unknown operations, oversized buffers, stale 
 
 ## 18. Проверка и изменения в этом наборе
 
-Новый реестр: \`platform/capabilities.v1.json\`.  
-Схема: \`schemas/platform-capabilities.v1.schema.json\`.  
-Проверка: \`python scripts/validate_platform_matrix.py\`.  
-Тесты валидатора: \`python -m unittest tests/test_platform_matrix.py\`.
+Новый реестр: `platform/capabilities.v1.json`.  
+Схема: `schemas/platform-capabilities.v1.schema.json`.  
+Проверка: `python scripts/validate_platform_matrix.py`.  
+Тесты валидатора: `python -m unittest tests/test_platform_matrix.py`.
 
-Реестр проверяет уникальность ID, корректность зрелости, ссылки зависимостей, циклы и обязательное evidence для \`implemented\`. Он не запускает syscalls, не проверяет наличие GPU и не квалифицирует драйверы. Для этого нужны отдельные target-specific integration tests.
+Реестр проверяет уникальность ID, корректность зрелости, ссылки зависимостей, циклы и обязательное evidence для `implemented`. Он не запускает syscalls, не проверяет наличие GPU и не квалифицирует драйверы. Для этого нужны отдельные target-specific integration tests.
 
 ### Нормативные соседние контракты
 
