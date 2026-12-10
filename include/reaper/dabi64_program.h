@@ -1,7 +1,7 @@
 #ifndef REAPER_DABI64_PROGRAM_H
 #define REAPER_DABI64_PROGRAM_H
 
-#include "reaper/dabi64.h"
+#include "reaper/dabi64_runtime.h"
 #include "reaper/ir.h"
 
 #ifdef __cplusplus
@@ -10,6 +10,7 @@ extern "C" {
 
 #define REAPER_DABI_PROGRAM_NO_SLOT REAPER_DABI64_NO_SLOT
 #define REAPER_DABI_PROGRAM_MAX_SLOTS 65536u
+#define REAPER_DABI_PROGRAM_MAX_INSTRUCTIONS UINT64_C(1048576)
 
 typedef enum {
     REAPER_DABI_OP_INVALID = 0,
