@@ -126,3 +126,8 @@ make test
 - [Участь](CONTRIBUTING.md) · [Безпека](SECURITY.md)
 
 Під час змін зберігайте контракти синтаксису, семантики, IR, runtime і backend. Ліцензія: [Apache-2.0](LICENSE).
+
+## Матеріали для нових учасників
+
+- [Початок роботи](GETTING_STARTED.uk.md)
+- [Поширені запитання](FAQ.uk.md)
