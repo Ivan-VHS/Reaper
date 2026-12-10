@@ -125,6 +125,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Processor Fabric typed IR v1](PROCESSOR_FABRIC_TYPED_IR.md) — Reaper-owned type/effect/ownership binding and verified SemanticGraph sidecar; distinct from stack VM bytecode.
 - [Typed Registry v1](TYPED_REGISTRY.md) — Reaper-native type, layout, platform, ABI, effect and capability contracts.
 - [Neural Systems Contract v1](NEURAL_SYSTEMS_CONTRACT_V1.md) — bounded dense neural inference/training, deterministic contracts and the twenty-profile architecture catalog.
+- [Neuro Hardware Functions v1](NEURO_HARDWARE_FUNCTIONS_V1.md) — deterministic thermal, PCB, power-budget, compatibility, trace-debugging and aggregation functions.
 - [RVoid Transformer Architecture v1](../domains/rvoid/docs/TRANSFORMER_ARCHITECTURE_V1.md) — decoder-only Transformer model descriptor, GQA/RMSNorm/RoPE/SwiGLU shape constraints, parameter estimation and artifact-binding boundary.
 - [System Runtime ABI v1](SYSTEM_RUNTIME_ABI_V1.md)
 - [DABI64 Desktop Host v1](DABI64_DESKTOP_HOST_V1.md)
