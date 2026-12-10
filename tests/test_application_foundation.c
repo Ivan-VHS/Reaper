@@ -22,6 +22,7 @@ static void test_user_authorization(void) {
         .resource_type = VIEW("document"),
         .resource_id = VIEW("doc-1"),
         .action = VIEW("read"),
+        .required_region = VIEW("EU-UA"),
         .required_role_mask = UINT64_C(0x02),
         .max_risk_score = UINT16_C(400),
         .relation_required = true
@@ -32,12 +33,16 @@ static void test_user_authorization(void) {
         .resource_type = VIEW("document"),
         .resource_id = VIEW("doc-1"),
         .action = VIEW("read"),
+        .trusted_region = VIEW("EU-UA"),
         .now_ms = INT64_C(500),
         .risk_score = UINT16_C(100),
         .relation_matches = true
     };
 
     assert(rpr_app_foundation_authorize(&rule, &request) == RPR_APP_FOUNDATION_OK);
+    request.trusted_region = VIEW("US");
+    assert(rpr_app_foundation_authorize(&rule, &request) == RPR_APP_FOUNDATION_LOCATION_DENIED);
+    request.trusted_region = VIEW("EU-UA");
     request.resource_tenant_id = VIEW("tenant-b");
     assert(rpr_app_foundation_authorize(&rule, &request) == RPR_APP_FOUNDATION_TENANT_DENIED);
     request.resource_tenant_id = VIEW("tenant-a");
@@ -71,6 +76,7 @@ static void test_agent_owner_jit_and_human_approval(void) {
         .resource_id = VIEW("payment-9"),
         .action = VIEW("submit"),
         .required_role_mask = UINT64_C(0x04),
+        .required_approver_role_mask = UINT64_C(0x08),
         .max_risk_score = UINT16_C(300),
         .max_machine_token_ttl_ms = UINT64_C(600),
         .max_jit_ttl_ms = UINT64_C(200),
@@ -86,9 +92,12 @@ static void test_agent_owner_jit_and_human_approval(void) {
         .resource_type = VIEW("payment"),
         .resource_id = VIEW("payment-9"),
         .action = VIEW("submit"),
+        .approver_tenant_id = VIEW("tenant-a"),
+        .approver_role_mask = UINT64_C(0x08),
         .expires_at_ms = INT64_C(300),
         .approved = true,
         .consumed = false,
+        .approver_verified = true,
         .approver_is_human = true
     };
     RprAppAccessRequest request = {
