@@ -86,6 +86,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--architecture", dest="architecture_profile", choices=("pytyliki", "reaper", "oplague"), help="alias for --architecture-profile")
     parser.add_argument("--backend", choices=("py", "native", "auto"), help="execution backend: Python tree-walk, native C17, or native with an explicitly authorized fallback")
     parser.add_argument("--allow-fallback", action="store_true", help="allow --backend=auto to fall back only when source is outside the native compiler subset")
+    parser.add_argument("--operators", action="store_true", help="print the symbolic operator catalogue")
+    parser.add_argument("--operators-json", action="store_true", help="emit the symbolic operator catalogue as JSON")
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")
@@ -107,6 +109,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
+    if arguments and arguments[0] == "extensions":
+        from .extension_cli import main as extensions_main
+        return extensions_main(arguments[1:])
     if arguments and arguments[0] == "--explain":
         if len(arguments) != 2:
             print("Usage: python -m reaper --explain RPR-E0013", file=sys.stderr)
