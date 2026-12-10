@@ -102,7 +102,7 @@ def test_release_popup_releases_its_own_grab_and_restores_focus():
 def test_release_popup_does_not_release_another_windows_grab():
     from reaper.windowing import release_popup
 
-    other_window = object()
+    other_window = FakePopup()
     popup = FakePopup(grabbed=other_window)
 
     release_popup(popup)
