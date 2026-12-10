@@ -3,14 +3,15 @@
 **Subsystem:** Q-baka  
 **Registry contract:** `reaper.qbaka.registry.v1`  
 **Validation contract:** `reaper.qbaka.validation.v1`  
-**Canonical grammar:** `reaper-core-v1`
+**Canonical grammar:** `reaper-core-v1`  
+**Registry schema:** [qbaka.registry.v1.schema.json](../schemas/qbaka.registry.v1.schema.json)
 
 Q-baka lets independently authored Reaper syntax profiles compose their vocabularies into one versioned surface profile. The composed profile is interpreted by the existing Reaper lexer, parser, semantic checks and runtime. It does not create a parallel language runtime.
 
 ## What Q-baka does
 
 - **Mutual vocabulary expansion:** a profile can inherit aliases from several existing profiles (for example `ka` and `classic`) and add its own aliases.
-- **Meaning preservation:** every alias must resolve to an existing canonical Reaper keyword. Conflicting inherited meanings are rejected.
+- **Meaning preservation:** every alias maps to a token supported by the active Reaper parser. Conflicting inherited meanings and attempts to shadow reserved Reaper spellings are rejected.
 - **Automatic profile selection:** installed profiles are loaded from the local Q-baka registry before Reaper resolves a syntax profile. The profile's file extension selects it without source guessing.
 - **One interpretation path:** the lexer converts aliases to canonical token kinds; the normal Reaper parser builds the AST and the regular interpreter executes it.
 - **Transactional registration:** manifests are validated before they are persisted and registered. The registry is written atomically; failed in-memory registration triggers a rollback.
@@ -36,7 +37,7 @@ A profile is a small JSON document:
 }
 ```
 
-The parent profiles contribute their exact keyword aliases. Q-baka adds the declared aliases only when they do not conflict with inherited mappings. The target of every new alias must be supported by the currently implemented Reaper parser; reserved-but-unimplemented token names are not accepted.
+The parent profiles contribute their exact keyword aliases. Q-baka adds the declared aliases only when they do not conflict with inherited mappings or shadow a reserved Reaper spelling. The target of every new alias must be supported by the currently implemented Reaper parser; reserved-but-unimplemented token names are not accepted.
 
 ## Validate and install
 
@@ -76,7 +77,7 @@ emit result
 ## Compatibility rules
 
 1. Q-baka v1 composes **surface keyword vocabularies**, not arbitrary grammar productions.
-2. New aliases may target only canonical Reaper keywords. They cannot invent runtime operations, AST node kinds, types, operators or effects.
+2. New aliases may target only keywords accepted by the current Reaper parser. They cannot shadow reserved Reaper spellings, invent runtime operations, AST node kinds, types, operators or effects.
 3. Parent aliases with different canonical targets are a hard conflict.
 4. Existing extensions cannot be reassigned.
 5. Unicode aliases require `unicode_identifiers: true`.
