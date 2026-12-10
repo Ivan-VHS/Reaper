@@ -17,18 +17,18 @@
 #define REAPER_DAK_ABI_ARCH_X86_64 1u
 #define REAPER_DAK_ABI_NOTE_FLAGS 0u
 
-typedef enum ReaperDuckValueKind {
+typedef enum ReaperDAKValueKind {
     REAPER_DAK_VALUE_UNIT = 0,
     REAPER_DAK_VALUE_I64 = 1
-} ReaperDuckValueKind;
+} ReaperDAKValueKind;
 
-typedef struct ReaperDuckValue {
+typedef struct ReaperDAKValue {
     uint64_t payload;
     uint32_t kind;
     uint32_t flags;
-} ReaperDuckValue;
+} ReaperDAKValue;
 
-typedef struct ReaperDuckCallFrame {
+typedef struct ReaperDAKCallFrame {
     uint32_t magic;
     uint16_t abi_major;
     uint16_t abi_minor;
@@ -38,15 +38,15 @@ typedef struct ReaperDuckCallFrame {
     uint32_t flags;
     uint32_t reserved0;
     uint32_t reserved1;
-    const ReaperDuckValue *arguments;
-    const ReaperDuckValue *captures;
-} ReaperDuckCallFrame;
+    const ReaperDAKValue *arguments;
+    const ReaperDAKValue *captures;
+} ReaperDAKCallFrame;
 
-typedef struct ReaperDuckCallResult {
-    ReaperDuckValue value;
-} ReaperDuckCallResult;
+typedef struct ReaperDAKCallResult {
+    ReaperDAKValue value;
+} ReaperDAKCallResult;
 
-typedef enum ReaperDuckAbiStatus {
+typedef enum ReaperDAKAbiStatus {
     REAPER_DAK_STATUS_OK = 0,
     REAPER_DAK_STATUS_INVALID_POINTER = 1,
     REAPER_DAK_STATUS_BAD_ALIGNMENT = 5,
@@ -57,19 +57,19 @@ typedef enum ReaperDuckAbiStatus {
     REAPER_DAK_STATUS_BAD_FRAME_SIZE = 4,
     REAPER_DAK_STATUS_INVALID_FLAGS = 7,
     REAPER_DAK_STATUS_BAD_ARGUMENT_LAYOUT = 18
-} ReaperDuckAbiStatus;
+} ReaperDAKAbiStatus;
 
-_Static_assert(sizeof(ReaperDuckValue) == 16, "DABI64 value layout mismatch");
-_Static_assert(offsetof(ReaperDuckValue, payload) == 0, "DABI64 payload offset mismatch");
-_Static_assert(offsetof(ReaperDuckValue, kind) == 8, "DABI64 kind offset mismatch");
-_Static_assert(offsetof(ReaperDuckValue, flags) == 12, "DABI64 value flags offset mismatch");
-_Static_assert(sizeof(ReaperDuckCallFrame) == 48, "DABI64 frame layout mismatch");
-_Static_assert(offsetof(ReaperDuckCallFrame, magic) == 0, "DABI64 magic offset mismatch");
-_Static_assert(offsetof(ReaperDuckCallFrame, abi_major) == 4, "DABI64 major offset mismatch");
-_Static_assert(offsetof(ReaperDuckCallFrame, byte_size) == 8, "DABI64 size offset mismatch");
-_Static_assert(offsetof(ReaperDuckCallFrame, argument_count) == 12, "DABI64 argument count offset mismatch");
-_Static_assert(offsetof(ReaperDuckCallFrame, arguments) == 32, "DABI64 argument offset mismatch");
-_Static_assert(offsetof(ReaperDuckCallFrame, captures) == 40, "DABI64 capture offset mismatch");
-_Static_assert(sizeof(ReaperDuckCallResult) == 16, "DABI64 result layout mismatch");
+_Static_assert(sizeof(ReaperDAKValue) == 16, "DABI64 value layout mismatch");
+_Static_assert(offsetof(ReaperDAKValue, payload) == 0, "DABI64 payload offset mismatch");
+_Static_assert(offsetof(ReaperDAKValue, kind) == 8, "DABI64 kind offset mismatch");
+_Static_assert(offsetof(ReaperDAKValue, flags) == 12, "DABI64 value flags offset mismatch");
+_Static_assert(sizeof(ReaperDAKCallFrame) == 48, "DABI64 frame layout mismatch");
+_Static_assert(offsetof(ReaperDAKCallFrame, magic) == 0, "DABI64 magic offset mismatch");
+_Static_assert(offsetof(ReaperDAKCallFrame, abi_major) == 4, "DABI64 major offset mismatch");
+_Static_assert(offsetof(ReaperDAKCallFrame, byte_size) == 8, "DABI64 size offset mismatch");
+_Static_assert(offsetof(ReaperDAKCallFrame, argument_count) == 12, "DABI64 argument count offset mismatch");
+_Static_assert(offsetof(ReaperDAKCallFrame, arguments) == 32, "DABI64 argument offset mismatch");
+_Static_assert(offsetof(ReaperDAKCallFrame, captures) == 40, "DABI64 capture offset mismatch");
+_Static_assert(sizeof(ReaperDAKCallResult) == 16, "DABI64 result layout mismatch");
 
 #endif
