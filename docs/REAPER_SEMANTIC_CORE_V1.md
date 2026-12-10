@@ -23,6 +23,7 @@ This v1 contract freezes the behavior covered below. It does not silently standa
 - The source language uses UTF-8 `.rpr` files with ASCII-only keywords, identifiers and syntax tokens. Identifiers match [A-Za-z_][A-Za-z0-9_]*; UTF-8 is allowed inside quoted strings and comments. Non-ASCII source syntax is rejected.
 - The canonical pipeline operator is `::`; it passes the left operand as the first argument to the operation on the right.
 - `craft` declares a function; `make` declares an immutable binding; `vary` declares a mutable binding; `change` reassigns a mutable binding; `yield` returns from a function; `emit` writes one formatted value.
+- `make name: T := value` and `vary name: T := value` are additive typed-binding forms for supported fixed-width integer types; unannotated declarations retain their existing semantics.
 - `when` / `otherwise`, `each`, and `loop while` express conditional and iterative control flow.
 - Program source has one canonical English ASCII keyword spelling. Localized labels belong in documentation and UI, not in the source lexer.
 - Reserved catalog entries are not executable syntax merely because they appear in a token catalog.
@@ -38,6 +39,7 @@ The current Python parser represents syntax as a `Node` tree. Its implemented gr
 - A function closes over the lexical environment in which it is declared.
 - Function parameters are local immutable bindings.
 - A missing name is a runtime error unless a prior semantic pass rejects it.
+- An annotated fixed-width binding has an invariant type and range for its entire lifetime. Initialization and reassignment reject non-integer values, out-of-range values and values tagged with a different fixed-width type. Supported types are `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64` and `u64`.
 
 These rules apply independently of the implementation language, VM representation or backend ABI.
 
@@ -62,7 +64,7 @@ For the bounded uncertainty slice, see [Probabilistic Computation Semantics v1](
 
 The current core value model includes integers, finite floating-point numbers, booleans, text, lists and `nothing`. Booleans are not numbers. Arithmetic operators require numeric operands; ordering comparisons (`<`, `<=`, `>`, `>=`) accept compatible numeric pairs or text pairs; equality uses same-runtime-type equality (with recursive list and map comparison); `++` joins text values. Unsupported operand combinations fail rather than silently coercing values.
 
-Integer floor division and modulo follow the language's floor-based sign convention. For example, `-7 // 3` evaluates to `-3` and `-7 % 3` evaluates to `2`. Integer width and overflow are **not yet standardized across implementations**: the current tree-walk runtime uses arbitrary-precision host integers, while native AOT is limited to checked signed 64-bit integers. Programs outside the native i64 range are therefore not a cross-backend conformance case yet; the language must choose and test one rule before native integer parity can be claimed. Division by zero, invalid arithmetic, non-finite floating-point results, invalid indexes, unknown names, immutable reassignment and quota violations fail explicitly.
+Integer floor division and modulo follow the language's floor-based sign convention. For example, `-7 // 3` evaluates to `-3` and `-7 % 3` evaluates to `2`. Unannotated integer width and overflow remain **not yet standardized across implementations**: the current tree-walk runtime uses arbitrary-precision host integers, while native AOT is limited to checked signed 64-bit integers. For the newly supported annotated fixed-width bindings (`i8/u8/i16/u16/i32/u32/i64/u64`), both reference engines retain the declared width, check initialization and reassignment ranges, require matching fixed-width operands, and reject arithmetic overflow. Native AOT parity for this feature is not claimed. Programs outside the native i64 range are therefore not a cross-backend conformance case yet; the language must choose and test one rule before native integer parity can be claimed. Division by zero, invalid arithmetic, non-finite floating-point results, invalid indexes, unknown names, immutable reassignment and quota violations fail explicitly.
 
 The language does not promise that error wording is identical across implementations yet. Until the structured diagnostic envelope is implemented, conformance tests compare error class and stable diagnostic fragments. The target diagnostic contract is:
 - stable code and severity;
@@ -74,7 +76,7 @@ Do not invent byte offsets or UTF-16 columns from the current line/column-only t
 
 ## 6. Types, effects and host boundaries
 
-Static type analysis is conservative and incomplete. The current checker infers supported expression types and checks a subset of operators, mutability, indexes and known call arity. Unknown module and host values may remain `Any`. This is not yet a sound, whole-language type system and does not make every dynamically valid value statically known.
+Static type analysis is conservative and incomplete. The current checker infers supported expression types and checks a subset of operators, mutability, indexes and known call arity. It also checks local fixed-width annotations and preserves those declarations into canonical stack IR for the tree-walk and bytecode VM paths. Unknown module and host values may remain `Any`. This is not yet a sound, whole-language type system and does not make every dynamically valid value statically known.
 
 Ordinary expression evaluation does not receive implicit filesystem, network, process, clock or physical-device authority. Resource and host operations are explicit calls governed by runtime contracts and quotas. Native FFI stays opt-in and must use an explicit trusted library path and versioned ABI. A backend must not silently add authority that is absent from the source-level effect/capability contract.
 
