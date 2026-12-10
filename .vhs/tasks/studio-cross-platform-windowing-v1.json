@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "studio-cross-platform-windowing-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c",
+    "python"
+  ],
+  "rationale": "C17 provides bounded, platform-neutral popup geometry for native hosts; Python owns the existing Tkinter Studio window integration and reference tests. Preserve the current desktop UI and compiler/runtime boundaries."
+}

@@ -38,6 +38,29 @@ int main(void) {
     assert(reaper_ui_rect_contains(&rect, 90.0, 60.0, &flag) && flag == 0);
     assert(reaper_ui_rect_contains(&rect, 89.999, 59.999, &flag) && flag == 1);
 
+
+    {
+        ReaperUiRect work_area = {-1920.0, 0.0, 1920.0, 1080.0};
+        ReaperUiRect popup = {0.0, 0.0, 0.0, 0.0};
+        assert(reaper_ui_place_popup(&work_area, -1800.0, 100.0,
+                                     560.0, 390.0, 12.0, 1, 0, &popup));
+        assert(popup.x == -1788.0 && popup.y == 112.0);
+        assert(popup.width == 560.0 && popup.height == 390.0);
+        assert(reaper_ui_place_popup(&work_area, -10.0, 1050.0,
+                                     560.0, 390.0, 12.0, 1, 0, &popup));
+        assert(popup.x == -582.0 && popup.y == 648.0);
+        assert(reaper_ui_place_popup(&work_area, -960.0, 540.0,
+                                     3000.0, 2000.0, 12.0, 1, 1, &popup));
+        assert(popup.x == -1920.0 && popup.y == 0.0);
+        assert(popup.width == 1920.0 && popup.height == 1080.0);
+        {
+            ReaperUiRect unchanged = {1.0, 2.0, 3.0, 4.0};
+            assert(!reaper_ui_place_popup(&work_area, 0.0, 0.0,
+                                          NAN, 20.0, 0.0, 1, 0, &unchanged));
+            assert(unchanged.x == 1.0 && unchanged.y == 2.0);
+        }
+    }
+
     assert(reaper_ui_intervals_overlap(0.0, 10.0, 10.0, 20.0, 0, &flag) && flag == 0);
     assert(reaper_ui_intervals_overlap(0.0, 10.0, 10.0, 20.0, 1, &flag) && flag == 1);
     assert(!reaper_ui_intervals_overlap(5.0, 1.0, 0.0, 2.0, 1, &flag));
