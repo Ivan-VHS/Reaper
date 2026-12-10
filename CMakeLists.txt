@@ -607,7 +607,44 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 endif()
 
+
+# Native inventory gate for removing Python from the Reaper build and release path.
+add_library(reaper_python_exit_audit STATIC tools/python_exit_audit/audit.c)
+target_include_directories(reaper_python_exit_audit PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/python_exit_audit)
+if(MSVC)
+    target_compile_options(reaper_python_exit_audit PRIVATE /W4)
+else()
+    target_compile_options(reaper_python_exit_audit PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_executable(reaper-python-exit-audit tools/python_exit_audit/main.c)
+target_link_libraries(reaper-python-exit-audit PRIVATE reaper_python_exit_audit)
+if(MSVC)
+    target_compile_options(reaper-python-exit-audit PRIVATE /W4)
+else()
+    target_compile_options(reaper-python-exit-audit PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-python-exit-audit-tests tests/test_python_exit_audit.c)
+    target_link_libraries(reaper-python-exit-audit-tests PRIVATE reaper_python_exit_audit)
+    if(MSVC)
+        target_compile_options(reaper-python-exit-audit-tests PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(reaper-python-exit-audit-tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+    endif()
+    add_test(NAME native-python-exit-audit COMMAND reaper-python-exit-audit-tests)
+    add_test(NAME native-python-exit-audit-self-test
+        COMMAND reaper-python-exit-audit --self-test)
+endif()
+
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
+install(TARGETS reaper-python-exit-audit RUNTIME DESTINATION bin)
+install(FILES tools/python_exit_audit/audit.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
