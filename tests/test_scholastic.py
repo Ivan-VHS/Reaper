@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from reaper.runtime import Interpreter
+from reaper.compiler import compile_source
 from reaper.scholastic import (
     ScholasticError,
     parse_formula,
@@ -135,6 +136,10 @@ make certificate := scholastic_theorem(ctx3, "Q follows from P", "q")
 emit scholastic_verify(certificate)
 emit scholastic_explain(certificate)["formula"]
 """
+
+    def test_static_checker_accepts_scholastic_builtins(self) -> None:
+        unit = compile_source(self.SOURCE, strict=True)
+        self.assertEqual(unit.format_version, 1)
 
     def test_scholastic_functions_are_available_in_treewalk(self) -> None:
         output: list[str] = []
