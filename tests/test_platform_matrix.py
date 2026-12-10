@@ -61,6 +61,18 @@ class PlatformMatrixTests(unittest.TestCase):
         errors = validator.validate_matrix(matrix)
         self.assertTrue(any("duplicate feature entry" in error for error in errors))
 
+    def test_status_policy_must_list_each_status_once(self) -> None:
+        matrix = copy.deepcopy(self.matrix)
+        matrix["status_policy"].append("planned")
+        errors = validator.validate_matrix(matrix)
+        self.assertTrue(any("status_policy" in error for error in errors))
+
+    def test_non_string_maturity_is_rejected_without_crashing(self) -> None:
+        matrix = copy.deepcopy(self.matrix)
+        matrix["domains"][0]["maturity"] = []
+        errors = validator.validate_matrix(matrix)
+        self.assertTrue(any(".maturity:" in error for error in errors))
+
 
 if __name__ == "__main__":
     unittest.main()
