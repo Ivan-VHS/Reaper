@@ -48,7 +48,7 @@ int main(void) {
         assert(popup.width == 560.0 && popup.height == 390.0);
         assert(reaper_ui_place_popup(&work_area, -10.0, 1050.0,
                                      560.0, 390.0, 12.0, 1, 0, &popup));
-        assert(popup.x == -572.0 && popup.y == 648.0);
+        assert(popup.x == -582.0 && popup.y == 648.0);
         assert(reaper_ui_place_popup(&work_area, -960.0, 540.0,
                                      3000.0, 2000.0, 12.0, 1, 1, &popup));
         assert(popup.x == -1920.0 && popup.y == 0.0);
