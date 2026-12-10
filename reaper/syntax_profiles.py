@@ -158,6 +158,14 @@ def resolve_syntax_profile(
     filename: str | None = None,
 ) -> SyntaxProfile:
     """Prefer explicit selection, then a registered extension; never inspect content."""
+    # Q-baka profiles are declarative JSON manifests. Load them before resolving
+    # an extension so installed .qbk files use the ordinary Reaper parser.
+    try:
+        from .qbaka import ensure_installed_profiles
+        ensure_installed_profiles()
+    except ImportError:
+        # Keep the core profile resolver usable in reduced bootstrap builds.
+        pass
     if isinstance(syntax, SyntaxProfile):
         return syntax
     if syntax is not None:
