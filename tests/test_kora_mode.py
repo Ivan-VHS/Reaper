@@ -161,11 +161,15 @@ class ParsecorTests(unittest.TestCase):
             self.parser.literal("make"),
             self.parser.literal("set"),
         )
-        numbers = self.parser.many(self.parser.regex(r"\d+"), min_count=2)
+        number_tail = self.parser.many(
+            self.parser.sequence(self.parser.literal(","), self.parser.regex(r"\d+")),
+            min_count=1,
+        )
+        numbers = self.parser.sequence(self.parser.regex(r"\d+"), number_tail)
         parser = self.parser.sequence(keyword, self.parser.regex(r"\s+"), numbers)
-        result = self.parser.parse(parser, "make 12 34")
+        result = self.parser.parse(parser, "make 12,34")
         self.assertEqual(result.value[0], "make")
-        self.assertEqual(result.value[2], ("12",))
+        self.assertEqual(result.value[2], ("12", ((",", "34"),)))
 
         optional = self.parser.optional(self.parser.literal("!"))
         self.assertIsNone(self.parser.parse(optional, "").value)
