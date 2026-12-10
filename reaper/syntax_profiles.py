@@ -158,6 +158,8 @@ def resolve_syntax_profile(
     filename: str | None = None,
 ) -> SyntaxProfile:
     """Prefer explicit selection, then a registered extension; never inspect content."""
+    # Load installed Q-baka manifests before resolving IDs or extensions.
+    _ensure_qbaka_profiles_loaded()
     if isinstance(syntax, SyntaxProfile):
         return syntax
     if syntax is not None:
@@ -172,7 +174,18 @@ def resolve_syntax_profile(
     return get_syntax_profile("reaper")
 
 
+def _ensure_qbaka_profiles_loaded() -> None:
+    """Load safe, data-only Q-baka profiles without creating an import cycle."""
+    try:
+        from .qbaka import ensure_installed_profiles
+        ensure_installed_profiles()
+    except ImportError:
+        # The resolver remains usable in reduced bootstrap builds.
+        pass
+
+
 def available_syntax_profiles() -> tuple[SyntaxProfile, ...]:
+    _ensure_qbaka_profiles_loaded()
     with _LOCK:
         return tuple(_PROFILES[key] for key in sorted(_PROFILES))
 

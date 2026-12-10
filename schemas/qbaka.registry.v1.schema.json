@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ivan-vhs.github.io/Reaper/schemas/qbaka.registry.v1.schema.json",
+  "title": "Reaper Q-baka Registry v1",
+  "description": "Declarative syntax-profile manifests loaded by the Q-baka federation engine.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "profiles"],
+  "properties": {
+    "schema": {
+      "const": "reaper.qbaka.registry.v1"
+    },
+    "profiles": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "$ref": "#/$defs/profile"
+      }
+    }
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "version",
+        "extensions",
+        "extends",
+        "keyword_aliases",
+        "description",
+        "locale",
+        "unicode_identifiers"
+      ],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,47}$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[a-z0-9.-]+)?$"
+        },
+        "extensions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[A-Za-z0-9_-]{1,15}$"
+          }
+        },
+        "extends": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,47}$"
+          }
+        },
+        "keyword_aliases": {
+          "type": "object",
+          "maxProperties": 256,
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "make", "vary", "reg", "change", "craft", "scenario", "yield",
+              "emit", "when", "otherwise", "each", "in", "loop", "while",
+              "continue", "true", "false", "nothing", "and", "or", "not",
+              "import", "export", "as"
+            ]
+          }
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "locale": {
+          "type": "string",
+          "enum": ["en", "ru", "uk", "most"]
+        },
+        "unicode_identifiers": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
