@@ -26,6 +26,7 @@ typedef enum {
     RPR_APP_FOUNDATION_PRINCIPAL_DISABLED,
     RPR_APP_FOUNDATION_EXPIRED,
     RPR_APP_FOUNDATION_TENANT_DENIED,
+    RPR_APP_FOUNDATION_LOCATION_DENIED,
     RPR_APP_FOUNDATION_OWNER_DENIED,
     RPR_APP_FOUNDATION_ROLE_DENIED,
     RPR_APP_FOUNDATION_RELATION_DENIED,
@@ -73,9 +74,12 @@ typedef struct {
     rpr_str resource_type;
     rpr_str resource_id;
     rpr_str action;
+    rpr_str approver_tenant_id;
+    rpr_u64 approver_role_mask;
     rpr_i64 expires_at_ms;
     rpr_bool approved;
     rpr_bool consumed;
+    rpr_bool approver_verified;
     rpr_bool approver_is_human;
 } RprAppHumanApproval;
 
@@ -88,7 +92,9 @@ typedef struct {
     rpr_str resource_type;
     rpr_str resource_id;
     rpr_str action;
+    rpr_str required_region;
     rpr_u64 required_role_mask;
+    rpr_u64 required_approver_role_mask;
     uint16_t max_risk_score;
     rpr_u64 max_machine_token_ttl_ms;
     rpr_u64 max_jit_ttl_ms;
@@ -104,6 +110,7 @@ typedef struct {
     rpr_str resource_type;
     rpr_str resource_id;
     rpr_str action;
+    rpr_str trusted_region;
     rpr_str delegated_by_user_id;
     rpr_i64 now_ms;
     uint16_t risk_score;
