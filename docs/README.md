@@ -184,3 +184,7 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 - [HC-CRG policy core v1](HC_CRG_POLICY_V1.md) — voluntary participation, evidence maturity, lifecycle review gates and explicit separation from biological device operation.
 
 - [Resource Handles, File I/O and SQLite Runtime v1](RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md) — versioned HIR/MIR resource types, ownership, Path, block I/O, SQLite, transaction cleanup and C17 bootstrap contract.
+
+## Compute and inference
+
+- [Reaper Compute Fabric v1](REAPER_COMPUTE_FABRIC_V1.md) — reference graph executor, matrix kernels, autodiff, packed quantization, KV-cache and implementation boundaries.
