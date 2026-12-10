@@ -1,6 +1,6 @@
 # DAK hardware inventory integration
 
-Reaper can verify the versioned read-only inventory emitted by DAK. The integration is a file-based contract: no daemon, network connection, driver loading or privileged helper is required.
+Reaper can verify the versioned hardware inventory emitted by DAK. This audit remains an evidence-only file contract: it requires no daemon, network connection, driver loading or privileged helper. DAK and OPlague expose separate, explicit Windows operation workflows; this report never invokes them.
 
 ## Collect on the host
 
@@ -24,6 +24,6 @@ The audit verifies the exact v1 field set, supported platform, per-device values
 
 ## Trust and implementation boundary
 
-Both commands are read-only. The Reaper report sets `execution_performed`, `disk_writes_performed` and `drivers_changed` to false. A missing driver is a diagnostic finding, not permission to download or install a driver. Before any later installation workflow exists, DAK still needs verified vendor provenance, signature validation, kernel-ABI and architecture matching, privilege separation, rollback and physical-device testing.
+The audit and report commands are non-mutating. The Reaper report sets `execution_performed`, `disk_writes_performed` and `drivers_changed` to false. A missing driver is a diagnostic finding, not permission for this report to download or install a driver. Separate Windows workflows now exist in DAK/OPlague for selected driver and device operations; they independently require trusted provenance, exact targeting, privilege separation, operator approval, journaling and platform verification.
 
 A passing file audit proves that the snapshot matches its declared contract. It does not prove that a driver is correct, that a device works, or that DAK has native kernel support.

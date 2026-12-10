@@ -3,13 +3,13 @@
 Reaper participates in two deliberately separate integration layers:
 
 1. **OCTA-8 specialist peer mesh** — Reaper, Pytyliki, OPlague and VentuSample remain four independently versioned projects. The four-project topology in `federation/octa-pyramid.v1.json` is unchanged; DAK is not a fifth peer, mesh gateway or shared runtime.
-2. **DAK host integration** — DAK may launch Reaper's developer tooling as a separate user-space process and may pass an explicit read-only hardware inventory artifact to Reaper for validation.
+2. **DAK host integration** — DAK may launch Reaper's developer tooling as a separate user-space process and may pass an explicit hardware inventory artifact or operation receipt to Reaper for validation. The snapshot remains an immutable evidence input; host changes are delegated to the DAK/OPlague operation executor.
 
 ## Specialist peer contracts
 
 | Peer | Format | Boundary |
 |---|---|---|
-| OPlague | versioned device snapshot JSON | read-only evidence; validate schema, bounds and provenance |
+| OPlague | versioned device snapshot and managed-operation receipt JSON | validate schema, bounds and provenance; operation plans are proposals until the host executor verifies and applies them |
 | Pytyliki | C ABI v1 | explicit trusted library path; opt-in native loading |
 | VentuSample | no direct Reaper runtime coupling | separate product ownership; no implicit dependency |
 
@@ -28,7 +28,7 @@ The attached namespace stays stable while valid source revisions are refreshed b
 
 MAZA does **not** replace or bypass peer contracts:
 
-- **OPlague:** continue consuming versioned device-snapshot JSON through the read-only federation adapter. A Reaper `.rpr` wrapper may expose selected, validated snapshot data through MAZA; it must not mutate driver or device state.
+- **OPlague:** consume versioned device-snapshot JSON as immutable evidence. A Reaper `.rpr` wrapper may expose selected, validated snapshot data through MAZA; approved Windows driver/device changes are delegated to OPlague's separate managed executor, never performed by the federation parser.
 - **Pytyliki:** continue using the explicit C ABI v1 bridge and trusted-library opt-in. MAZA never loads a native library by itself.
 - **Other projects and languages:** add a versioned, project-owned adapter first, with bounded input, schema/version validation and an explicit trust boundary. Then expose only the adapter's safe Reaper-facing API through a local `.rpr` foundation.
 

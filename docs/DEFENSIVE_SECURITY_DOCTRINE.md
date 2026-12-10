@@ -28,7 +28,7 @@ A context match MUST NOT increase the malware risk score, set `blocked`, trigger
 
 ## Defensive handling rules
 
-1. **Read-only inspection by default.** Inspect bounded metadata and content without executing, loading, installing, unpacking or modifying the inspected object.
+1. **Non-mutating inspection by default.** Inspect bounded metadata and content without executing, loading or modifying the inspected object. Any later host operation is a separate workflow with an explicit effect contract, least privilege and recovery evidence.
 2. **Local-first privacy.** Do not upload file contents, paths, snippets, device identifiers or reports to a remote service by default. Any later sharing path needs a separate, explicit approval and redaction step.
 3. **Bounded parsers.** Enforce file-size, total-byte, line-length, archive-depth, decompression-ratio, recursion and time limits. Reject path traversal, symlink escape, malformed encodings and duplicate manifest keys.
 4. **Provenance before trust.** Verify hashes, signatures, signer identity, certificate policy, version, source and release provenance independently. A matching hash establishes identity, not authorship or safety.
@@ -58,8 +58,8 @@ Mora/Sentinel preferences are not OS enforcement. Native process isolation, file
 
 - **DAK:** BAV context tags are local metadata; Sentinel and the native security broker remain separate enforcement layers.
 - **Reaper:** keep the 66-rule repository baseline intact; treat the catalog as text data and validate it as part of policy governance.
-- **OPlague:** driver/INF/ZIP/PE metadata is evidence, not an authorization to install or load a driver. The project remains read-only.
-- **Pytyliki:** hardware and source inspection stays advisory and bounded; no firmware flashing, device writes or privileged operations are added.
+- **OPlague:** driver/INF/ZIP/PE metadata is evidence, not authorization by itself. Approved Windows driver/device operations run only through the managed transaction executor, with independent signature/target checks, elevation, explicit confirmation and recovery journaling.
+- **Pytyliki:** hardware and source analysis stays bounded; reversible calling-thread CPU affinity is supported through an explicit lease, while frequency, voltage, firmware, MSR and driver writes remain denied until a real platform backend and recovery contract exist.
 - **VentuSample:** audio manifests, presets and plugin metadata remain data-only; the catalog does not authorize dynamic library or plugin loading.
 
 ## Verification requirements
