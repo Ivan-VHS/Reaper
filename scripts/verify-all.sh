@@ -129,7 +129,7 @@ verify_examples() {
   if [[ -d "$ROOT/selfhost" ]]; then cp -a "$ROOT/selfhost/." selfhost/; fi
 
   # Parse/check every maintained end-to-end example used by the current CI flow.
-  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary; do
+  for example in flow device_audit typed_registry framework_registry neural_systems neuro_hardware mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary; do
     "$PYTHON" -m reaper --check "$ROOT/examples/$example.rpr"
   done
 
@@ -147,6 +147,9 @@ verify_examples() {
 
   "$PYTHON" -m reaper "$ROOT/examples/neural_systems.rpr" | tee neural-systems.out
   grep -qx 'REAPER_NEURAL_SYSTEMS:PASS' neural-systems.out
+
+  "$PYTHON" -m reaper "$ROOT/examples/neuro_hardware.rpr" | tee neuro-hardware.out
+  grep -qx 'REAPER_NEURO_HARDWARE_V1:PASS' neuro-hardware.out
 
   "$PYTHON" -m reaper "$ROOT/examples/mora_archive_contracts.rpr" > mora-archive.out
   "$PYTHON" -m reaper "$ROOT/examples/early_math.rpr" > early-math.out
