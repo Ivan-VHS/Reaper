@@ -94,9 +94,9 @@ static void init_frame(
     const DuckValue *arguments
 ) {
     memset(frame, 0, sizeof *frame);
-    frame->magic = DUCK_ABI_MAGIC;
-    frame->abi_major = DUCK_ABI_MAJOR;
-    frame->abi_minor = DUCK_ABI_MINOR;
+    frame->magic = DAK_ABI_MAGIC;
+    frame->abi_major = DAK_ABI_MAJOR;
+    frame->abi_minor = DAK_ABI_MINOR;
     frame->byte_size = sizeof *frame;
     frame->argument_count = argument_count;
     frame->arguments = arguments;
@@ -104,24 +104,24 @@ static void init_frame(
 
 static void init_result(DuckCallResult *result) {
     result->value.payload = UINT64_C(0x123456789abcdef);
-    result->value.kind = DUCK_VALUE_UNIT;
+    result->value.kind = DAK_VALUE_UNIT;
     result->value.flags = 0;
 }
 
 int main(void) {
     DuckCallFrame frame __attribute__((aligned(16)));
     DuckCallResult result __attribute__((aligned(16)));
-    DuckValue argument __attribute__((aligned(16))) = {3, DUCK_VALUE_I64, 0};
+    DuckValue argument __attribute__((aligned(16))) = {3, DAK_VALUE_I64, 0};
 
     init_frame(&frame, 0, 0);
     init_result(&result);
-    if (invoke_program(&frame, &result) != DUCK_STATUS_OK) return 20;
-    if (result.value.kind != DUCK_VALUE_UNIT || result.value.flags != 0) return 21;
+    if (invoke_program(&frame, &result) != DAK_STATUS_OK) return 20;
+    if (result.value.kind != DAK_VALUE_UNIT || result.value.flags != 0) return 21;
 
     init_frame(&frame, 1, &argument);
     init_result(&result);
-    if (invoke_calculate(&frame, &result) != DUCK_STATUS_OK) return 22;
-    if (result.value.payload != 50 || result.value.kind != DUCK_VALUE_I64 ||
+    if (invoke_calculate(&frame, &result) != DAK_STATUS_OK) return 22;
+    if (result.value.payload != 50 || result.value.kind != DAK_VALUE_I64 ||
         result.value.flags != 0) return 23;
 
     argument.payload = INT64_MAX;
@@ -142,7 +142,7 @@ int main(void) {
     init_frame(&frame, 1, &argument);
     init_result(&result);
     untouched = result.value.payload;
-    if (invoke_calculate(&frame, &result) != DUCK_STATUS_BAD_ARGUMENT_LAYOUT) return 28;
+    if (invoke_calculate(&frame, &result) != DAK_STATUS_BAD_ARGUMENT_LAYOUT) return 28;
     if (result.value.payload != untouched) return 29;
 
     init_frame(&frame, 0, 0);
@@ -150,11 +150,11 @@ int main(void) {
     frame.magic = 0;
     if (invoke_program(&frame, &result) != 2) return 30;
 
-    frame.magic = DUCK_ABI_MAGIC;
+    frame.magic = DAK_ABI_MAGIC;
     frame.abi_major = 2;
     if (invoke_program(&frame, &result) != 3) return 31;
 
-    frame.abi_major = DUCK_ABI_MAJOR;
+    frame.abi_major = DAK_ABI_MAJOR;
     frame.byte_size = 47;
     if (invoke_program(&frame, &result) != 4) return 32;
 
