@@ -67,6 +67,20 @@ reg total := 1
         self.assertEqual(len(self.s.references(uri,"total")),2)
         self.assertEqual(len(self.s.rename(uri,"total","sum")),2)
         with self.assertRaises(ValueError): self.s.rename(uri,"total","when")
+
+    def test_reopen_invalidates_previous_completion_snapshot(self):
+        uri = "file:///completion.rpr"
+        self.service.open(uri, "make previous := 1")
+        self.service.analyze(uri)
+        self.service.schedule = lambda _snapshot: None
+        self.service.open(uri, "make current_value := 2")
+        self.assertIsNone(self.service.result(uri))
+        labels = {
+            item["label"] for item in self.service.completion(uri, "current")
+        }
+        self.assertIn("current_value", labels)
+        self.assertNotIn("previous", labels)
+
     def test_incremental_change_rejects_stale_version(self):
         uri = "file:///x.rpr"
         self.service.open(uri, "emit 1", 1)
