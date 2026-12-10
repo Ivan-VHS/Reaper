@@ -84,6 +84,7 @@ def _tokenize_formula(source: str) -> list[str]:
     nesting = 0
     maximum_nesting = 0
     unary_depth = 0
+    maximum_unary_depth = 0
     implication_count = 0
     for token in tokens:
         if token == "(":
@@ -93,11 +94,12 @@ def _tokenize_formula(source: str) -> list[str]:
             nesting -= 1
         if token in {"not", "¬", "!"}:
             unary_depth += 1
+            maximum_unary_depth = max(maximum_unary_depth, unary_depth)
         else:
             unary_depth = 0
         if token in {"->", "=>", "→", "implies"}:
             implication_count += 1
-    if max(maximum_nesting, unary_depth, implication_count) > MAX_FORMULA_DEPTH:
+    if max(maximum_nesting, maximum_unary_depth, implication_count) > MAX_FORMULA_DEPTH:
         raise ScholasticError(f"formula nesting limit ({MAX_FORMULA_DEPTH}) exceeded")
     return tokens
 
