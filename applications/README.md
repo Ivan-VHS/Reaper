@@ -24,6 +24,23 @@ Each product owns its own directory and versioned application contract:
 
 The planning target is 20,000 Reaper source lines per product (120,000 across the six applications). The first increment is deliberately a compact foundation, not padded code. Current source counts must be measured from actual files and CI, never inferred from the target.
 
+## Folder Command Decks
+
+Each application folder has a tailored `COMMAND_DECK.md` with the same three-region operator contract:
+
+| Application | Capability Index and workbench contract |
+|---|---|
+| Hyper-kinetic Charge | [COMMAND_DECK.md](hyper_kinetic_charge/COMMAND_DECK.md) |
+| Judo | [COMMAND_DECK.md](judo/COMMAND_DECK.md) |
+| LoLo | [COMMAND_DECK.md](lolo/COMMAND_DECK.md) |
+| Omni | [COMMAND_DECK.md](omni/COMMAND_DECK.md) |
+| PePe | [COMMAND_DECK.md](pepe/COMMAND_DECK.md) |
+| Pomni | [COMMAND_DECK.md](pomni/COMMAND_DECK.md) |
+| Reaper Studio Experience | [COMMAND_DECK.md](studio_experience/COMMAND_DECK.md) |
+| VHS Foundry | [COMMAND_DECK.md](vhs_foundry/COMMAND_DECK.md) |
+
+These are design/contract documents, not implemented native screens. Their state panels must preserve the distinction between Observed, Derived, Pending and Unknown evidence.
+
 ## Runtime boundaries
 
 This increment does not provide a native DAK GUI, persistent storage, DOM service lifecycle, background tasks, network transport, filesystem indexing, live hardware telemetry, performance tuning or privilege changes. Application code currently works with deterministic values supplied by the caller.
