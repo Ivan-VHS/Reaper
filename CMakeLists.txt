@@ -200,6 +200,16 @@ endif()
 set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 
+# Bounded, capability-gated host platform ABI; OS-specific work stays in adapters.
+add_library(reaper_platform_runtime STATIC src/platform_runtime.c)
+target_include_directories(reaper_platform_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_platform_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+ target_compile_options(reaper_platform_runtime PRIVATE /W4)
+else()
+ target_compile_options(reaper_platform_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_system STATIC src/system.c)
 target_include_directories(reaper_system PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
@@ -518,7 +528,12 @@ endif()
  target_link_libraries(reaper-processor-formal-tests PRIVATE reaper_processor_formal)
  add_test(NAME processor-bounded-formal-equivalence COMMAND reaper-processor-formal-tests)
 
- add_executable(reaper-ffi-tests tests/test_ffi.c)
+ add_executable(reaper-platform-runtime-tests tests/test_platform_runtime.c)
+target_link_libraries(reaper-platform-runtime-tests PRIVATE reaper_platform_runtime)
+reaper_enable_native_test_assertions(reaper-platform-runtime-tests)
+add_test(NAME native-platform-runtime-v1 COMMAND reaper-platform-runtime-tests)
+
+add_executable(reaper-ffi-tests tests/test_ffi.c)
  target_link_libraries(reaper-ffi-tests PRIVATE reaper_ffi)
  reaper_enable_native_test_assertions(reaper-ffi-tests)
  add_test(NAME native-ffi-abi COMMAND reaper-ffi-tests)
@@ -617,6 +632,7 @@ install(TARGETS reaper_ffi_shared
  RUNTIME DESTINATION bin
  ARCHIVE DESTINATION lib
 )
+install(TARGETS reaper_platform_runtime ARCHIVE DESTINATION lib)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
