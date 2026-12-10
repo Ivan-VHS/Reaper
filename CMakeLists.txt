@@ -96,6 +96,9 @@ endfunction()
 # The division leaf owns its public C17 API and remains independent of compiler internals.
 add_subdirectory(modules/division)
 
+# Reaper-owned bounded tensor/graph reference runtime and autodiff core.
+add_subdirectory(native/compute)
+
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
     src/parser.c
@@ -621,3 +624,7 @@ install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
 install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
+
+
+install(TARGETS reaper_compute ARCHIVE DESTINATION lib)
+install(FILES native/compute/include/reaper_compute.h DESTINATION include/reaper)
