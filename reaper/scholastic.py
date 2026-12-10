@@ -573,6 +573,60 @@ class Syllogism:
         if self.minor.status in {EpistemicStatus.ASSUMED, EpistemicStatus.CONTESTED,
                                  EpistemicStatus.UNKNOWN}:
             errors.append("minor premise has unsupported epistemic status")
+
+        if len(terms) == 3 and self.figure in VALID_SYLLOGISMS:
+            middle_candidates = terms - {
+                self.conclusion.subject.term_id,
+                self.conclusion.predicate.term_id,
+            }
+            if len(middle_candidates) == 1:
+                middle = next(iter(middle_candidates))
+                subject = self.conclusion.subject.term_id
+                predicate = self.conclusion.predicate.term_id
+                expected = {
+                    1: (middle, predicate, subject, middle),
+                    2: (predicate, middle, subject, middle),
+                    3: (middle, predicate, middle, subject),
+                    4: (predicate, middle, middle, subject),
+                }[self.figure]
+                actual = (
+                    self.major.subject.term_id, self.major.predicate.term_id,
+                    self.minor.subject.term_id, self.minor.predicate.term_id,
+                )
+                if actual != expected:
+                    errors.append("major and minor term positions do not match the declared figure")
+
+                def distributed(proposition: Proposition, term_id: str) -> bool:
+                    distributes_subject = proposition.form in {"A", "E"}
+                    distributes_predicate = proposition.form in {"E", "O"}
+                    if proposition.subject.term_id == term_id and distributes_subject:
+                        return True
+                    return proposition.predicate.term_id == term_id and distributes_predicate
+
+                if not (distributed(self.major, middle) or distributed(self.minor, middle)):
+                    errors.append("middle term must be distributed in at least one premise")
+                if (distributed(self.conclusion, predicate) and
+                        not distributed(self.major, predicate)):
+                    errors.append("illicit major: conclusion distributes the major term")
+                if (distributed(self.conclusion, subject) and
+                        not distributed(self.minor, subject)):
+                    errors.append("illicit minor: conclusion distributes the minor term")
+
+        negative_premises = sum(
+            proposition.form in {"E", "O"} for proposition in (self.major, self.minor)
+        )
+        if negative_premises == 2:
+            errors.append("two negative premises cannot yield a categorical conclusion")
+        if negative_premises == 1 and self.conclusion.form not in {"E", "O"}:
+            errors.append("a negative premise requires a negative conclusion")
+        if negative_premises == 0 and self.conclusion.form in {"E", "O"}:
+            errors.append("a negative conclusion requires a negative premise")
+        if self.conclusion.form in {"A", "E"} and (
+            self.major.form in {"I", "O"} or self.minor.form in {"I", "O"}
+        ):
+            errors.append("a universal conclusion cannot follow from a particular premise")
+        if self.major.form in {"I", "O"} and self.minor.form in {"I", "O"}:
+            errors.append("two particular premises do not support a categorical conclusion")
         return not errors, tuple(errors)
 
 
