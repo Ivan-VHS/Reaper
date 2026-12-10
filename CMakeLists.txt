@@ -167,6 +167,16 @@ target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inc
 add_library(reaper_architecture STATIC src/architecture.c)
 target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Bounded interprocedural effect inference for the canonical Reaper semantic layer.
+add_library(reaper_effect_analysis STATIC src/effect_analysis.c)
+target_include_directories(reaper_effect_analysis PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_effect_analysis PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(reaper_effect_analysis PRIVATE /W4)
+else()
+    target_compile_options(reaper_effect_analysis PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_capability_suite reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
@@ -191,7 +201,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_effect_analysis reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -430,6 +440,11 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-hw-graph-tests tests/test_hw_graph.c)
  target_link_libraries(reaper-hw-graph-tests PRIVATE reaper_core)
  add_test(NAME native-hardware-graph COMMAND reaper-hw-graph-tests)
+
+ add_executable(reaper-effect-analysis-tests tests/test_effect_analysis.c)
+ target_link_libraries(reaper-effect-analysis-tests PRIVATE reaper_effect_analysis)
+ reaper_enable_native_test_assertions(reaper-effect-analysis-tests)
+ add_test(NAME native-effect-analysis COMMAND reaper-effect-analysis-tests)
 
  add_executable(reaper-system-tests tests/test_system.c)
  target_link_libraries(reaper-system-tests PRIVATE reaper_system)
