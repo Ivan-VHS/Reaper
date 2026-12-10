@@ -166,6 +166,8 @@ class TypeChecker:
             return left
         if left == "Any" or right == "Any":
             return "Any"
+        if is_fixed_integer_type(left) or is_fixed_integer_type(right):
+            return "Any"
         if {left, right} <= {"Integer", "Number"}:
             return "Number"
         if left.startswith("List[") and right.startswith("List["):
@@ -320,9 +322,11 @@ class TypeChecker:
                 result = "Any"
         elif node.kind == "unary":
             operand = self._infer(children[0])
-            if node.value == "-" and operand not in {"Any", "Integer", "Number"}:
+            if node.value == "-" and operand not in {"Any", "Integer", "Number"} and not is_fixed_integer_type(operand):
                 self._error(node, "unary-type", "unary '-' expects a number")
-            result = "Boolean" if node.value == "NOT" else "Number"
+            if node.value == "-" and operand in {"u8", "u16", "u32", "u64"}:
+                self._error(node, "unary-type", f"unary '-' is not valid for {operand}")
+            result = "Boolean" if node.value == "NOT" else (operand if is_fixed_integer_type(operand) else "Number")
         elif node.kind == "call":
             result = self._call_type(node)
         elif node.kind == "binary":
@@ -338,10 +342,30 @@ class TypeChecker:
                 left = self._infer(children[0])
                 right = self._infer(children[1])
                 if operator in {"+", "-", "*", "/", "//", "%", "**"}:
+                    left_literal = self._integer_literal(children[0])
+                    right_literal = self._integer_literal(children[1])
+                    if is_fixed_integer_type(left) and right == "Integer" and right_literal is not None:
+                        if fixed_integer_fits(right_literal, left):
+                            right = left
+                        else:
+                            self._error(node, "fixed-type-range", f"integer literal is outside the {left} range")
+                    elif is_fixed_integer_type(right) and left == "Integer" and left_literal is not None:
+                        if fixed_integer_fits(left_literal, right):
+                            left = right
+                        else:
+                            self._error(node, "fixed-type-range", f"integer literal is outside the {right} range")
+                    numeric = {"Any", "Integer", "Number", *FIXED_INTEGER_RANGES}
                     for operand in (left, right):
-                        if operand not in {"Any", "Integer", "Number"}:
+                        if operand not in numeric:
                             self._error(node, "numeric-operands", f"'{operator}' expects numeric operands, got {operand}")
-                    result = "Number" if operator == "/" or "Number" in {left, right} else "Integer"
+                    if is_fixed_integer_type(left) or is_fixed_integer_type(right):
+                        if left != right:
+                            self._error(node, "fixed-type-arithmetic", f"fixed-width arithmetic needs matching operands, got {left} and {right}")
+                            result = "Any"
+                        else:
+                            result = "Number" if operator == "/" else left
+                    else:
+                        result = "Number" if operator == "/" or "Number" in {left, right} else "Integer"
                 elif operator == "++":
                     if left not in {"Any", "Text"} or right not in {"Any", "Text"}:
                         self._error(node, "text-operands", "'++' joins text values only")
