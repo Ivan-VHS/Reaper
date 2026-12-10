@@ -20,6 +20,15 @@ else()
  target_compile_options(reaper_most_text PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Deterministic martial-arts fantasy profile scoring for Reaper hosts.
+add_library(reaper_martial STATIC src/martial.c)
+target_include_directories(reaper_martial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_martial PRIVATE /W4)
+else()
+    target_compile_options(reaper_martial PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Shared C17 geometry and dimension primitives for Studio interface hosts.
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -286,6 +295,11 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+ add_executable(reaper-martial-tests tests/test_martial.c)
+ target_link_libraries(reaper-martial-tests PRIVATE reaper_martial)
+ reaper_enable_native_test_assertions(reaper-martial-tests)
+ add_test(NAME native-martial-v1 COMMAND reaper-martial-tests)
+
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-resource-runtime-abi-tests)
