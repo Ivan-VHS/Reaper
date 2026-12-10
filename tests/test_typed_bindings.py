@@ -92,7 +92,7 @@ class TypedBindingTests(unittest.TestCase):
         from reaper.compiler import compile_source
 
         unit = compile_source(
-            "make sample: i16 := 123\\n",
+            "make sample: i16 := 123\n",
             "portable-typed.rpr",
             strict=True,
         )
