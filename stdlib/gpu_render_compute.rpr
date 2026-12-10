@@ -3,7 +3,7 @@
 # open a device, submit commands, compile shaders or grant hardware authority.
 
 export make GPU_RENDER_SCHEMA := "reaper.gpu-render-compute.v1"
-export make GPU_MAX_FEATURES := 64
+export make GPU_MAX_FEATURES := 72
 export make GPU_MAX_TEXTURE_DIMENSION := 32768
 export make GPU_MAX_RESOURCE_BYTES := 1099511627776
 
