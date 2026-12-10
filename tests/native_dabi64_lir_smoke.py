@@ -20,7 +20,7 @@ int dak_fn_2(void);
 int dak_fn_3(void);
 int dak_fn_4(void);
 
-static int invoke_program(const DuckCallFrame *frame, DuckCallResult *result) {
+static int invoke_program(const DuckCallFrame *frame, DAKCallResult *result) {
     long status;
     __asm__ volatile(
         "movq %%rsp, %%rbx\n\t"
@@ -37,7 +37,7 @@ static int invoke_program(const DuckCallFrame *frame, DuckCallResult *result) {
     return (int)status;
 }
 
-static int invoke_calculate(const DuckCallFrame *frame, DuckCallResult *result) {
+static int invoke_calculate(const DuckCallFrame *frame, DAKCallResult *result) {
     long status;
     __asm__ volatile(
         "movq %%rsp, %%rbx\n\t"
@@ -54,7 +54,7 @@ static int invoke_calculate(const DuckCallFrame *frame, DuckCallResult *result) 
     return (int)status;
 }
 
-static int invoke_overflow(const DuckCallFrame *frame, DuckCallResult *result) {
+static int invoke_overflow(const DuckCallFrame *frame, DAKCallResult *result) {
     long status;
     __asm__ volatile(
         "movq %%rsp, %%rbx\n\t"
@@ -71,7 +71,7 @@ static int invoke_overflow(const DuckCallFrame *frame, DuckCallResult *result) {
     return (int)status;
 }
 
-static int invoke_divide(const DuckCallFrame *frame, DuckCallResult *result) {
+static int invoke_divide(const DuckCallFrame *frame, DAKCallResult *result) {
     long status;
     __asm__ volatile(
         "movq %%rsp, %%rbx\n\t"
@@ -91,7 +91,7 @@ static int invoke_divide(const DuckCallFrame *frame, DuckCallResult *result) {
 static void init_frame(
     DuckCallFrame *frame,
     uint32_t argument_count,
-    const DuckValue *arguments
+    const DAKValue *arguments
 ) {
     memset(frame, 0, sizeof *frame);
     frame->magic = DAK_ABI_MAGIC;
@@ -102,7 +102,7 @@ static void init_frame(
     frame->arguments = arguments;
 }
 
-static void init_result(DuckCallResult *result) {
+static void init_result(DAKCallResult *result) {
     result->value.payload = UINT64_C(0x123456789abcdef);
     result->value.kind = DAK_VALUE_UNIT;
     result->value.flags = 0;
@@ -110,8 +110,8 @@ static void init_result(DuckCallResult *result) {
 
 int main(void) {
     DuckCallFrame frame __attribute__((aligned(16)));
-    DuckCallResult result __attribute__((aligned(16)));
-    DuckValue argument __attribute__((aligned(16))) = {3, DAK_VALUE_I64, 0};
+    DAKCallResult result __attribute__((aligned(16)));
+    DAKValue argument __attribute__((aligned(16))) = {3, DAK_VALUE_I64, 0};
 
     init_frame(&frame, 0, 0);
     init_result(&result);
