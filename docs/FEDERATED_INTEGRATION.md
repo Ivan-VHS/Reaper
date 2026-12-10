@@ -28,7 +28,7 @@ The attached namespace stays stable while valid source revisions are refreshed b
 
 MAZA does **not** replace or bypass peer contracts:
 
-- **OPlague:** continue consuming versioned device-snapshot JSON through the read-only federation adapter. A Reaper `.rpr` wrapper may expose selected, validated snapshot data through MAZA; it must not mutate driver or device state.
+- **OPlague:** consume versioned device-snapshot JSON as immutable evidence. A Reaper `.rpr` wrapper may expose selected, validated snapshot data through MAZA; approved Windows driver/device changes are delegated to OPlague's separate managed executor, never performed by the federation parser.
 - **Pytyliki:** continue using the explicit C ABI v1 bridge and trusted-library opt-in. MAZA never loads a native library by itself.
 - **Other projects and languages:** add a versioned, project-owned adapter first, with bounded input, schema/version validation and an explicit trust boundary. Then expose only the adapter's safe Reaper-facing API through a local `.rpr` foundation.
 
