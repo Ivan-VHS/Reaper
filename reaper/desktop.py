@@ -82,6 +82,7 @@ class ReaperStudio(tk.Tk):
         self._completion_window: tk.Toplevel | None = None
         self._completion_list: tk.Listbox | None = None
         self._completion_items: list[dict[str, str]] = []
+        self._completion_replace_start: str | None = None
 
         self._configure_styles()
         self._build_brand_strip()
@@ -794,6 +795,9 @@ class ReaperStudio(tk.Tk):
 
         word_start = self.editor.index("insert wordstart")
         prefix = self.editor.get(word_start, "insert")
+        self._completion_replace_start = (
+            word_start if prefix else self.editor.index("insert")
+        )
         try:
             items = self._language_service.completion(uri, prefix)
         except (KeyError, TypeError, ValueError):
@@ -889,7 +893,7 @@ class ReaperStudio(tk.Tk):
             self._dismiss_completion()
             return "break"
         label = self._completion_items[selection[0]]["label"]
-        start = self.editor.index("insert wordstart")
+        start = self._completion_replace_start or self.editor.index("insert")
         self.editor.delete(start, "insert")
         self.editor.insert(start, label)
         self._dismiss_completion()
@@ -902,6 +906,7 @@ class ReaperStudio(tk.Tk):
         self._completion_window = None
         self._completion_list = None
         self._completion_items = []
+        self._completion_replace_start = None
         if popup is not None:
             try:
                 if popup.winfo_exists():
