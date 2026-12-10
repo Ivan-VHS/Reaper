@@ -18,7 +18,6 @@ from threading import RLock
 from typing import Any, Mapping
 
 from .syntax_profiles import (
-    CORE_KEYWORDS,
     SyntaxProfile,
     SyntaxProfileError,
     available_syntax_profiles,
@@ -34,6 +33,12 @@ MAX_PROFILES = 128
 MAX_EXTENDS = 16
 MAX_ALIASES = 256
 MAX_DESCRIPTION_CHARS = 240
+# Targets accepted by the implemented Reaper parser, not merely reserved words.
+CANONICAL_KEYWORD_TARGETS = frozenset({
+    "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit",
+    "when", "otherwise", "each", "in", "loop", "while", "continue",
+    "true", "false", "nothing", "and", "or", "not", "import", "export", "as",
+})
 _PROFILE_ID = re.compile(r"^[a-z][a-z0-9-]{1,47}$")
 _VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[a-z0-9.-]+)?$")
 _AUTOLOAD_LOCK = RLock()
@@ -255,6 +260,8 @@ class QbakaEngine:
         merged: dict[str, str] = {}
         for parent in parents:
             for alias, canonical in parent.keyword_aliases.items():
+                if canonical not in CANONICAL_KEYWORD_TARGETS:
+                    continue
                 previous = merged.get(alias)
                 if previous is not None and previous != canonical:
                     errors.append(
@@ -275,9 +282,9 @@ class QbakaEngine:
             if not _is_identifier(alias, unicode_identifiers=item.unicode_identifiers):
                 errors.append(f"alias {alias!r} is not a valid profile identifier")
                 continue
-            if canonical not in CORE_KEYWORDS:
+            if canonical not in CANONICAL_KEYWORD_TARGETS:
                 errors.append(
-                    f"alias {alias!r} must map to an existing canonical Reaper keyword"
+                    f"alias {alias!r} must map to a keyword supported by the current Reaper parser"
                 )
                 continue
             previous = merged.get(alias)
@@ -436,6 +443,8 @@ def ensure_installed_profiles(
                     merged: dict[str, str] = {}
                     for parent in parents:
                         for alias, canonical in parent.keyword_aliases.items():
+                            if canonical not in CANONICAL_KEYWORD_TARGETS:
+                                continue
                             previous = merged.get(alias)
                             if previous is not None and previous != canonical:
                                 raise QbakaError(
@@ -448,8 +457,10 @@ def ensure_installed_profiles(
                             raise QbakaError("keyword aliases must map strings to strings")
                         if not _is_identifier(alias, unicode_identifiers=proposal.unicode_identifiers):
                             raise QbakaError(f"invalid alias identifier {alias!r}")
-                        if canonical not in CORE_KEYWORDS:
-                            raise QbakaError(f"alias {alias!r} maps to an unknown Reaper keyword")
+                        if canonical not in CANONICAL_KEYWORD_TARGETS:
+                            raise QbakaError(
+                                f"alias {alias!r} maps to a keyword unsupported by the current Reaper parser"
+                            )
                         previous = merged.get(alias)
                         if previous is not None and previous != canonical:
                             raise QbakaError(f"alias {alias!r} conflicts with an inherited mapping")
