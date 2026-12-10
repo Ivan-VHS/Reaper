@@ -34,6 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.windowing import place_popup_window, release_popup
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -340,13 +341,8 @@ class ReaperStudio(tk.Tk):
             empty.configure(text="" if visible else "Команды не найдены. Измените поисковый запрос.")
 
         def close() -> None:
-            if window.winfo_exists():
-                window.destroy()
+            release_popup(window, self.editor)
             self._command_palette = None
-            try:
-                self.editor.focus_set()
-            except tk.TclError:
-                pass
 
         def execute(_event: tk.Event | None = None) -> str:
             selection = results.curselection()
@@ -382,9 +378,19 @@ class ReaperStudio(tk.Tk):
         refresh()
         window.update_idletasks()
         width, height = 560, 390
-        x = self.winfo_rootx() + max(20, (self.winfo_width() - width) // 2)
-        y = self.winfo_rooty() + 70
-        window.geometry(f"{width}x{height}+{x}+{y}")
+        anchor = (
+            self.winfo_rootx() + self.winfo_width() // 2,
+            self.winfo_rooty() + 58,
+        )
+        place_popup_window(
+            window,
+            self,
+            width,
+            height,
+            anchor=anchor,
+            gap=12,
+            center_horizontally=True,
+        )
         window.grab_set()
         search.focus_set()
 
