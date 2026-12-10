@@ -76,6 +76,23 @@ class TypedBindingTests(unittest.TestCase):
                 with self.assertRaisesRegex(ReaperRuntimeError, "expected i8, got u8"):
                     Interpreter(output=lambda _line: None).run(source, engine=engine)
 
+    def test_all_supported_fixed_width_boundaries_execute_in_both_engines(self) -> None:
+        cases = (
+            ("i8", -(1 << 7)),
+            ("u8", (1 << 8) - 1),
+            ("i16", -(1 << 15)),
+            ("u16", (1 << 16) - 1),
+            ("i32", -(1 << 31)),
+            ("u32", (1 << 32) - 1),
+            ("i64", -(1 << 63)),
+            ("u64", (1 << 64) - 1),
+        )
+        for type_name, value in cases:
+            with self.subTest(type_name=type_name):
+                source = f"make boundary: {type_name} := {value}\\nemit boundary\\n"
+                observed = self.run_both_engines(source)
+                self.assertEqual(observed["treewalk"], [str(value)])
+
     def test_fixed_width_arithmetic_checks_overflow_in_both_engines(self) -> None:
         source = """
         vary counter: u8 := 255
