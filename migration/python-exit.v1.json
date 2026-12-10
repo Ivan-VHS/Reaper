@@ -60,7 +60,7 @@
         "C11 checked arithmetic API",
         "native Workbench and packaging"
       ],
-      "status": "c11_python_absent_ci_added",
+      "status": "c11_python_absent_ci_added_root_ctest_enabled",
       "constraint": "Exact integer/rational semantics and canonical radix-1000 serialization must remain unchanged."
     },
     {
@@ -77,7 +77,7 @@
         "versioned external/native SMT adapter",
         "native Workbench"
       ],
-      "status": "c11_python_absent_ci_added",
+      "status": "c11_python_absent_ci_added_root_ctest_enabled",
       "constraint": "Solver unavailable/unknown/disproved/proved states remain distinct; no unsupported proof claims."
     },
     {
@@ -139,7 +139,7 @@
       "target": [
         "retain Reaper policy and existing native/host adapters; audit test and workflow dependencies"
       ],
-      "status": "contract_added_native_ci_gate_pending"
+      "status": "c11_go_rust_shell_python_absent_ci_added"
     }
   ],
   "release_gate": {
@@ -152,7 +152,7 @@
     "zero_required_python_sources": false
   },
   "native_gates": {
-    "status": "added_not_yet_observed_passing",
+    "status": "workflows_committed_results_pending",
     "repositories_with_native_python_absent_workflows": [
       "Reaper",
       "OPlague",
@@ -161,11 +161,9 @@
       "DAK",
       "Pytyliki",
       "VentuSample",
-      "MEMENTO"
-    ],
-    "repositories_without_native_python_absent_workflow": [
+      "MEMENTO",
       "SAM"
     ],
-    "note": "Workflow definitions have been pushed to migration branches. Their remote CI results have not yet been verified in this task."
+    "note": "GitHub Actions workflows have been queued for these migration branches. Their pass/fail results must be verified separately."
   }
 }
