@@ -51,6 +51,7 @@ ReaperSourceExtensionStatus reaper_source_extension_pair_normalize(
     size_t output_capacity
 )
 {
+    if (output != NULL && output_capacity > 0u) output[0] = '\0';
     if (input == NULL || output == NULL) return REAPER_SOURCE_EXTENSION_INVALID_ARGUMENT;
     if (output_capacity < REAPER_SOURCE_EXTENSION_PAIR_LENGTH + 1u) {
         if (output_capacity > 0u) output[0] = '\0';
