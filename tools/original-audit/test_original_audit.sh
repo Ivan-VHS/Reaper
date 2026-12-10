@@ -17,6 +17,10 @@ cat > "$TMP/repo/pyproject.toml" <<'SRC'
 [project]
 dependencies = ["z3-solver>=4.13"]
 SRC
+cat > "$TMP/repo/Cargo.toml" <<'SRC'
+[dependencies]
+serde = "1.0"
+SRC
 cat > "$TMP/repo/src/main.cpp" <<'SRC'
 #include <stdio.h>
 #include <QApplication>
