@@ -119,6 +119,7 @@ _BUILTINS: dict[str, tuple[int, int | None, str]] = {
     "scholastic_and_right": (3, 3, "ProofContext"),
     "scholastic_or_left": (4, 4, "ProofContext"),
     "scholastic_or_right": (4, 4, "ProofContext"),
+    "scholastic_or_elim": (7, 7, "ProofContext"),
     "scholastic_imp_intro": (4, 4, "ProofContext"),
     "scholastic_contradiction": (4, 4, "ProofContext"),
     "scholastic_not_intro": (4, 4, "ProofContext"),
