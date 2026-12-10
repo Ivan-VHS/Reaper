@@ -202,7 +202,9 @@ class LanguageService:
         self._pool = ThreadPoolExecutor(max_workers=max(1,workers), thread_name_prefix="reaper-index")
     def open(self, uri, text, version=1):
         snap = Snapshot(uri, version, text)
-        with self._lock: self._docs[uri] = snap
+        with self._lock:
+            self._docs[uri] = snap
+            self._results.pop(uri, None)
         self.schedule(snap)
         return snap
     def change(self, uri, version, edits):
