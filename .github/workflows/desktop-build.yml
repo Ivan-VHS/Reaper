@@ -5,7 +5,7 @@ on:
     tags: ["v*"]
     paths-ignore: ["README*", "docs/**"]
   pull_request:
-    paths: ["reaper/**", "tests/**", "reaper_desktop.py", "pyproject.toml", ".github/workflows/desktop-build.yml"]
+    paths: ["reaper/**", "tests/**", "src/**", "include/reaper/**", "studio/native/**", "CMakeLists.txt", "studio/experience_shell.rpr", "reaper_desktop.py", "pyproject.toml", ".github/workflows/desktop-build.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,6 +26,11 @@ jobs:
           python -m unittest discover -s tests -v
           python -m reaper --check examples/flow.rpr
           python -m reaper examples/flow.rpr
+      - name: Build native Studio shell
+        run: |
+          cmake -S . -B build-native -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-native --config Release --target reaper-studio-native reaper-studio-shell-tests --parallel
+          ctest --test-dir build-native -C Release --output-on-failure -R native-studio-shell-contract
       - name: Build standalone desktop application
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
       - name: Prepare distributable archive
