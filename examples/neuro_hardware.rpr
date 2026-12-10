@@ -1,5 +1,6 @@
 # Reaper Neuro Hardware Functions v1 conformance fixture.
 import "../stdlib/neuro_hardware.rpr" as neuro
+import "../stdlib/neural_systems.rpr" as neural
 
 make delta := neuro["cold_difference"](35.0, 31.0, 0.5)
 assert(delta[0] == "OK" and delta[1] == 4.0, "cold difference must return a bounded delta")
