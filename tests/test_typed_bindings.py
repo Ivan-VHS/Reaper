@@ -88,6 +88,19 @@ class TypedBindingTests(unittest.TestCase):
                 with self.assertRaisesRegex(ReaperRuntimeError, "overflows u8"):
                     Interpreter(output=lambda _line: None).run(source, engine=engine)
 
+    def test_portable_compiler_frontend_preserves_typed_declaration_in_ir(self) -> None:
+        from reaper.compiler import compile_source
+
+        unit = compile_source(
+            "make sample: i16 := 123\\n",
+            "portable-typed.rpr",
+            strict=True,
+        )
+        declaration = unit.root.children[0]
+        self.assertEqual(declaration.opcode, "declare")
+        self.assertEqual(declaration.value, ["sample", False, "i16"])
+        self.assertEqual(declaration.type_name, "i16")
+
     def test_fixed_integer_values_retain_their_runtime_type(self) -> None:
         output: list[str] = []
         interpreter = Interpreter(output=output.append)
