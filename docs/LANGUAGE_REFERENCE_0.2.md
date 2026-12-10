@@ -53,7 +53,7 @@ emit "enabled" in settings
 | `name = value` | Assignment to an existing mutable binding |
 | `change name := value` | Existing explicit assignment syntax |
 
-A declaration cannot silently replace a name already defined in the same lexical scope. Assignment to an immutable binding is a runtime error. Reaper is dynamically typed in edition 0.2; the annotation and static type-system keywords in the reserved vocabulary are not yet a type checker.
+A declaration cannot silently replace a name already defined in the same lexical scope. Assignment to an immutable binding is a runtime error. Unannotated declarations retain the dynamic reference-language behavior. The additive typed-local form `make name: u8 := value` / `vary name: i32 := value` is supported for `i8/u8/i16/u16/i32/u32/i64/u64`: the checker validates ranges and compatible assignments, and both reference engines enforce the declared width at runtime. This remains a bounded type-system slice, not a complete static type system.
 
 ## 3. Functions and return
 
