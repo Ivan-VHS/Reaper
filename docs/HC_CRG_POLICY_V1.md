@@ -42,8 +42,8 @@ Reaper's older [Immortality Capsule](IMMORTALITY_CAPSULE.md) is a software check
 ## Inter-repository contract
 
 - Reaper: consent and lifecycle policy; evidence maturity and orchestration.
-- Pytyliki: bounded, read-only facility telemetry contracts and low-level measurements.
-- OPlague: read-only inspection of facility sensor hardware, firmware and driver evidence.
+- Pytyliki: bounded facility telemetry contracts and low-level measurements; this facility profile is non-actuating.
+- OPlague: facility sensor hardware, firmware and driver evidence; this profile does not issue actuator, firmware or plant-control commands.
 - VentuSample: optional offline sonification of non-personal facility telemetry for human review.
 - DAK: federation manifest, desktop/workbench integration boundary and local evidence navigation.
 - Kaskad: mathematical models of facility service availability only.
