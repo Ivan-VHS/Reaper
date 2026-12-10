@@ -27,6 +27,8 @@ runtime.map.deep_merge({"config": {"enabled": False}}, {"config": {"enabled": Tr
 
 The canonical names, plugin ownership and function counts are recorded in `reaper/kora/manifest.json`. Calls go through `reaper.kora.runtime:call`; `KoraPluginManager` enforces per-plugin enable/disable state.
 
+The opt-in [KORA Functional Mode](KORA_FUNCTIONAL_MODE.md) adds capability-aware function composition, bounded allocation, parser combinators and word-boundary dispatch without changing the existing 66-function API.
+
 ## Validation and build
 
 ```sh
