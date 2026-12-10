@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:reaper:project:v2",
+  "title": "Reaper workspace manifest v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "name", "entry", "engine", "allowed_effects"],
+  "properties": {
+    "schema": { "const": "reaper.project.v2" },
+    "name": { "type": "string", "minLength": 1 },
+    "entry": { "type": "string", "minLength": 1 },
+    "engine": { "enum": ["treewalk", "vm"] },
+    "allowed_effects": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": ["io", "mmio", "irq", "dma", "clock", "process", "network", "unsafe", "alloc", "panic"]
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_steps": { "type": "integer", "minimum": 1 },
+        "max_call_depth": { "type": "integer", "minimum": 1 },
+        "max_collection_items": { "type": "integer", "minimum": 1 },
+        "max_text_length": { "type": "integer", "minimum": 1 },
+        "max_heap_bytes": { "type": "integer", "minimum": 1 },
+        "max_open_resources": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}
