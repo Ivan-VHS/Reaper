@@ -1,0 +1,13 @@
+{
+  "schema": "reaper.project.v2",
+  "name": "reaper-core-v2-example",
+  "entry": "main.rpr",
+  "engine": "treewalk",
+  "allowed_effects": ["io", "alloc", "panic"],
+  "limits": {
+    "max_steps": 100000,
+    "max_call_depth": 128,
+    "max_collection_items": 10000,
+    "max_text_length": 100000
+  }
+}

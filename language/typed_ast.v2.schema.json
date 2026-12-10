@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:reaper:typed-ast:v2",
+  "title": "Reaper Typed AST v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "source_id", "source_bytes", "bindings", "root"],
+  "properties": {
+    "schema": { "const": "reaper.typed-ast.v2" },
+    "source_id": { "type": "string", "minLength": 1 },
+    "source_bytes": { "type": "integer", "minimum": 0 },
+    "bindings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/binding" }
+    },
+    "root": { "$ref": "#/$defs/node" }
+  },
+  "$defs": {
+    "span": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0 },
+        { "type": "integer", "minimum": 0 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "type_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["form", "name", "arguments", "mutable"],
+      "properties": {
+        "form": { "enum": ["primitive", "generic", "reference"] },
+        "name": { "type": "string", "minLength": 1 },
+        "arguments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/type_ref" }
+        },
+        "mutable": { "type": "boolean" }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "type"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^b[0-9]{6}$" },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["function", "parameter", "variable", "constant", "register", "iteration", "module"] },
+        "type": { "type": "string", "minLength": 1 }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type_parameters", "trait_bounds", "parameter_types", "return_type", "declared_effects"],
+      "properties": {
+        "type_parameters": { "type": "array", "items": { "type": "string" } },
+        "trait_bounds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "parameter_types": {
+          "type": "array",
+          "items": { "type": ["string", "null"] }
+        },
+        "return_type": { "type": ["string", "null"] },
+        "declared_effects": {
+          "type": ["array", "null"],
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "type", "effects", "span", "value", "children"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^n[0-9]{8}$" },
+        "kind": { "type": "string", "minLength": 1 },
+        "type": { "$ref": "#/$defs/type_ref" },
+        "effects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["io", "mmio", "irq", "dma", "clock", "process", "network", "unsafe", "alloc", "panic"]
+          }
+        },
+        "span": { "$ref": "#/$defs/span" },
+        "value": {},
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/node" }
+        },
+        "binding": { "type": "string", "pattern": "^b[0-9]{6}$" },
+        "signature": { "$ref": "#/$defs/signature" }
+      }
+    }
+  }
+}

@@ -31,6 +31,24 @@ ANY = "Any"
 NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
 
+SUPPORTED_EFFECTS = frozenset({
+    "io", "mmio", "irq", "dma", "clock", "process", "network",
+    "unsafe", "alloc", "panic",
+})
+SUPPORTED_TRAITS = frozenset({"Numeric", "Copy", "Clone", "Eq", "Ord", "Display"})
+BUILTIN_EFFECTS: dict[str, str] = {
+    "say": "io", "ask": "io",
+    "file_open": "io", "file_read": "io", "file_write": "io",
+    "file_close": "io", "with_file": "io",
+    "read_json": "io", "write_json": "io",
+    "app_run": "process",
+    "ffi_open": "unsafe", "ffi_bind": "unsafe", "ffi_close": "unsafe",
+    "pytyliki_open": "unsafe",
+    "heap_collect": "alloc", "region_begin": "alloc", "region_end": "alloc",
+    "maza_status": "network", "maza_links": "network",
+    "maza_refresh": "network", "maza_detach": "network",
+}
+
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "divmod_euclidean": (2, 2), "euclidean_divmod": (2, 2),
     "quotient": (2, 2), "remainder": (2, 2), "is_divisible": (2, 2),

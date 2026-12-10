@@ -1,0 +1,7 @@
+craft double(value: Int) -> Int effects() {
+    yield value * 2
+}
+
+make values: List<Int> := [10, 11, 12]
+make doubled: List<Int> := values :: map(double)
+emit doubled :: sum()
