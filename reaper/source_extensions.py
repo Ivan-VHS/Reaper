@@ -168,7 +168,7 @@ def tag_reaper_source_file(
     rules: Iterable[EssenceRule] = DEFAULT_ESSENCE_RULES,
     max_source_bytes: int = DEFAULT_MAX_SOURCE_BYTES,
 ) -> Path:
-    """Parse, classify and atomically add a role pair without changing source bytes."""
+    """Parse, classify and add a role pair without changing source bytes."""
     source = Path(filepath)
     if source.suffix.casefold() != ".rpr" or get_composition_extension(source):
         raise SourceExtensionError("tagging expects an untagged <base>.rpr source")
