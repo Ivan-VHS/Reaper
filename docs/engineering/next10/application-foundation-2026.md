@@ -16,8 +16,8 @@
 | # | Stage / outcome | Reason and dependency | Acceptance gate | Risk / contingency | Confidence | Status |
 |---|---|---|---|---|---|---|
 | 1 | Define portfolio contract, profile schema and ownership map | Required before per-repository changes | Versioned JSON contract and profile schema; nine owners mapped | Avoid implying every app needs cloud infrastructure; keep not-applicable state | High | Verified — Reaper docs/schema/catalog authored |
-| 2 | Implement native identity/admission and safety primitives | First executable vertical in Reaper | C17 ABI for user/agent/service, owner binding, ABAC/ReBAC/JIT, HITL, resource budgets, rate limiter and circuit breaker; positive/negative/boundary tests | Host-verification flags are not cryptographic verification; state the boundary | High | In progress — source/tests authored; CI pending |
-| 3 | Integrate native build/test/install and docs | New source must be built and tested | CMake target, CTest, installed header/library, docs index | Existing build layout is large; make narrow insertions only | High | In progress |
+| 2 | Implement native identity/admission and safety primitives | First executable vertical in Reaper | C17 ABI for user/agent/service, owner binding, ABAC/ReBAC/JIT, trusted-region condition, verified human approval, resource budgets, rate limiter and circuit breaker; positive/negative/boundary tests | Host-verification flags are not cryptographic verification; state the boundary | High | Implemented on branch; CI pending |
+| 3 | Integrate native build/test/install and docs | New source must be built and tested | CMake target, CTest, installed header/library, docs index | Existing build layout is large; make narrow insertions only | High | Implemented on branch; CI pending |
 | 4 | Publish owner-specific adoption profiles across nine repositories | “Everywhere” must be precise and scope-aware | Every profile conforms to schema and lists implemented/partial/pending/host-required/planned/not-applicable | Missing repository evidence; prefer planned or host-required to inflated claims | High | Ready |
 | 5 | Add durable idempotency and single-use approval transactions | Required before side-effecting agent/payment/webhook actions | Duplicate/replay tests, transaction atomicity, key binding to request digest | No shared DB backend; owner repositories implement local transaction semantics | Medium | Predicted |
 | 6 | Add MCP tool manifests, context provenance and prompt-injection policy | Agent access needs explicit tool and data boundaries | Deny-by-default tool scopes, taint/source labels, injection corpus, HITL integration | Prompt filtering alone is insufficient; pair with tool authorization | Medium | Predicted |
@@ -30,4 +30,6 @@
 
 - This forecast is a rolling horizon. Update each status only with direct source or workflow evidence.
 - No profile is proof of a runtime capability. Host-dependent facilities require a named provider and target-specific conformance.
+- Branch pushes triggered repository workflows. Latest Reaper runs were queued at the time of this snapshot; other repositories' latest workflow runs were also queued. Profiles were fetched back from all nine branches and passed structural, capability-ID pattern and no-duplicate preflight checks.
+- Pull-request creation through the GitHub connector returned an internal error; no PR is claimed as created. The nine feature branches remain reviewable, and no changes were written directly to `main`.
 - Never use force-push, bypass review, or auto-merge as a shortcut for this work.
