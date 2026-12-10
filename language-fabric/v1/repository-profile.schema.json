@@ -89,11 +89,11 @@
           "const": "inspect"
         },
         "unknown_adapter": {
-          "const": "deny_execution"
+          "const": "external_process_only_with_qualified_supervisor"
         },
         "foreign_code": {
           "enum": [
-            "adapter_required",
+            "adapter_required_for_integration",
             "adapter_required_with_existing_domain_exception"
           ]
         }

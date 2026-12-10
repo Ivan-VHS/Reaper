@@ -219,6 +219,7 @@
       "required": [
         "default_mode",
         "modes",
+        "external_process_execution_requires",
         "foreign_execution_requires",
         "unknown_language",
         "package_import",
@@ -245,6 +246,13 @@
             ]
           }
         },
+        "external_process_execution_requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
         "foreign_execution_requires": {
           "type": "array",
           "items": {
@@ -252,7 +260,7 @@
           }
         },
         "unknown_language": {
-          "const": "register_as_unclassified_data_and_do_not_execute"
+          "const": "register_as_unclassified_for_integration_allow_explicit_external_process_with_qualified_supervisor"
         },
         "package_import": {
           "const": "metadata_and_sources_only_no_execution"
