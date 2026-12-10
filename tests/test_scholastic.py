@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import unittest
-
 import inspect
+import unittest
 from reaper.runtime import Interpreter
 from reaper.compiler import _BUILTINS, compile_source
 from reaper.language_service import BUILTINS as LANGUAGE_BUILTINS
@@ -195,6 +194,7 @@ emit scholastic_normalize("Q")
 
     def test_language_service_exposes_scholastic_completions(self) -> None:
         self.assertTrue(self.EXPECTED.issubset(LANGUAGE_BUILTINS))
+
 
 if __name__ == "__main__":
     unittest.main()
