@@ -213,6 +213,8 @@ else
   run_stage "markdown-links" "$PYTHON" .github/scripts/check_readme_links.py
   run_stage "markdown-inventory" "$PYTHON" tools/validate_markdown_inventory.py
   run_stage "markdown-inventory-tests" "$PYTHON" -m unittest discover -s tests -p test_markdown_inventory.py -v
+  run_stage "platform-capability-matrix" "$PYTHON" scripts/validate_platform_matrix.py
+  run_stage "platform-capability-matrix-tests" "$PYTHON" -m unittest tests.test_platform_matrix -v
   run_stage "visual-canon" "$PYTHON" tools/validate_visual_canon.py reaper/ui_theme.py
   run_stage "most-function-contracts" "$PYTHON" tools/validate_most_functions.py
   run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
@@ -234,6 +236,7 @@ else
   fi
 
   run_stage "semantic-core-conformance" "$PYTHON" -m unittest tests.test_conformance -v
+  run_stage "typed-binding-conformance" "$PYTHON" -m unittest tests.test_typed_bindings tests.test_typecheck -v
   run_stage "lsp-dap-ide-protocols" "$PYTHON" -m unittest tests.test_ide_protocols tests.test_language_service tests.test_ide_support -v
   run_stage "complete-reference-test-suite" "$PYTHON" -m unittest discover -s tests -v
   run_function_stage "executable-examples" verify_examples

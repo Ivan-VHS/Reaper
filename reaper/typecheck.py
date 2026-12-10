@@ -415,6 +415,11 @@ class TypeChecker:
                 if not self._numeric(left) or not self._numeric(right):
                     self._report(node, "RPR-T0004", f"operator '{operator}' requires numeric operands, got {left} and {right}")
                     return ANY
+                if is_fixed_integer_type(left) or is_fixed_integer_type(right):
+                    if left != right:
+                        self._report(node, "RPR-T0012", f"fixed-width arithmetic requires matching operand types, got {left} and {right}")
+                        return ANY
+                    return "Float" if operator == "/" else left
                 if ANY in {left, right} or "Number" in {left, right}:
                     return "Number"
                 return "Float" if "Float" in {left, right} or operator == "/" else "Int"
