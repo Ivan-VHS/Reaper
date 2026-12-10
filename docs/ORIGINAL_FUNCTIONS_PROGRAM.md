@@ -133,4 +133,8 @@ The scanner is lexical and deliberately labels output as candidates. It does not
 
 No runtime dependency has been removed and no complete product-level replacement is claimed. Replacement work begins only after real call sites, data contracts and release paths are reviewed. Each replacement must pass differential behavior tests, malformed-input and resource-limit tests, sanitizer/fuzz checks and named performance benchmarks.
 
+The first bounded implementation slice has now been staged in Kaskad as draft PR [#315](https://github.com/Ivan-VHS/Kaskad/pull/315): a C11 native K3 integer kernel for canonical parsing/formatting, signed arbitrary-precision base-1000 values, arithmetic, residue/congruence, Euclidean division and bounded int64 coefficient normalization. It has conformance/boundary fixtures, strict warnings, a throughput harness and CI sanitizer configuration. It is **not yet CI-verified**, does not cover K3-PAD/RAW or JSON v1 codec parity, and does not replace the Python reference or switch production consumers.
+
+The source inventory candidate register is captured in `audit-reports/verified-candidates.v1.json`. The first fleet scanner workflow is still pending; do not treat that record of confirmed samples as an exhaustive call inventory.
+
 The next audit increments are: review the fleet scanner output; add language-specific semantic passes for missed manifests/imports/symbols; classify every candidate as runtime/build/test/platform/interoperability/first-party; then migrate one bounded API at a time.
