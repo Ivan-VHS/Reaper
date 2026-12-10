@@ -565,7 +565,10 @@ class Syllogism:
         }
         if len(terms) != 3:
             errors.append("a categorical syllogism must contain exactly three distinct terms")
-        if self.major.form != mood[0] or self.minor.form != mood[1] or self.conclusion.form != mood[2]:
+        if re.fullmatch(r"[AEIO]{3}", mood) and (
+            self.major.form != mood[0] or self.minor.form != mood[1] or
+            self.conclusion.form != mood[2]
+        ):
             errors.append("declared mood does not match the propositions' categorical forms")
         if self.major.status in {EpistemicStatus.ASSUMED, EpistemicStatus.CONTESTED,
                                  EpistemicStatus.UNKNOWN}:
