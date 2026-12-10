@@ -9,7 +9,7 @@
 
 Scholastic Reasoning adds an explicit, machine-checkable way to formulate theses, record premises, derive consequences, verify proof steps, and organize a disputation. It is a language facility exposed as ordinary Reaper built-ins; it does not add reserved words or change the existing parser grammar.
 
-The proof kernel implements **intuitionistic propositional natural deduction**. It does not claim first-order quantifier support, a complete Aristotelian syllogistic calculus, classical excluded middle, or an automated theorem prover.
+The proof kernel implements **intuitionistic propositional natural deduction**. It does not claim first-order quantifier support, a complete Aristotelian syllogistic calculus, classical excluded middle, or an automated theorem prover. Formula input is bounded to 4,096 characters, 512 tokens and nesting depth 128; proof contexts are bounded to 2,048 steps.
 
 ## Formula language
 
