@@ -78,6 +78,14 @@ from .semantic_ir import (
     typecheck_ir, verify_semantic_ir,
 )
 from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
+from .vhs_ir_v2 import (
+    ExecutionResult as VHSIRExecutionResult,
+    VHSIRDiagnostic,
+    VHSIRExecutionError,
+    VerificationReport as VHSIRVerificationReport,
+    execute_module as execute_vhs_ir_module,
+    verify_module as verify_vhs_ir_module,
+)
 from .modules import ModuleCycleError, ModuleError, ModuleLoader
 from .memory import HeapLimitError, MemoryManager, RegionError
 from .resources import ResourceHandle, ResourceManager
@@ -131,6 +139,8 @@ __all__ = [
     "typecheck_ir", "verify_semantic_ir", "SemanticAnalysisResult",
     "analyze_expression_source",
     "VirtualMachine", "assemble_bytecode", "ModuleCycleError", "ModuleError",
+    "VHSIRDiagnostic", "VHSIRExecutionError", "VHSIRExecutionResult",
+    "VHSIRVerificationReport", "verify_vhs_ir_module", "execute_vhs_ir_module",
     "ModuleLoader", "MemoryManager", "HeapLimitError", "RegionError",
     "ResourceManager", "ResourceHandle", "CAbiLibrary", "NativeFunction",
     "PytylikiBridge", "FfiError", "RuntimeDebugger", "DebugSnapshot",
