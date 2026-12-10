@@ -185,6 +185,15 @@ class TypeChecker:
         if create_scope:
             self.scopes.pop()
 
+    @staticmethod
+    def _integer_literal(node: Node) -> int | None:
+        if node.kind == "literal" and type(node.value) is int:
+            return node.value
+        if node.kind == "unary" and node.value == "-" and len(node.children or []) == 1:
+            value = TypeChecker._integer_literal((node.children or [])[0])
+            return -value if value is not None else None
+        return None
+
     def _statement(self, node: Node) -> None:
         children = node.children or []
         if node.kind == "declare":
@@ -219,8 +228,15 @@ class TypeChecker:
                 self._error(node, "unknown-name", f"unknown name '{node.value}'")
             elif not binding.mutable:
                 self._error(node, "immutable-binding", f"'{node.value}' is immutable; declare it with 'vary'")
-            elif binding.type_name != "Any" and value_type != "Any" and self._unify(binding.type_name, value_type) == "Any":
-                self._error(node, "assignment-type", f"cannot assign {value_type} to {binding.type_name} binding '{node.value}'")
+            else:
+                literal = self._integer_literal(children[0])
+                if is_fixed_integer_type(binding.type_name) and literal is not None:
+                    if fixed_integer_fits(literal, binding.type_name):
+                        value_type = binding.type_name
+                    else:
+                        self._error(node, "fixed-type-range", f"integer literal is outside the {binding.type_name} range")
+                if binding.type_name != "Any" and value_type != "Any" and self._unify(binding.type_name, value_type) == "Any":
+                    self._error(node, "assignment-type", f"cannot assign {value_type} to {binding.type_name} binding '{node.value}'")
         elif node.kind == "function":
             name, parameters = node.value
             self.functions.setdefault(name, (len(parameters), "Any"))
