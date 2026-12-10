@@ -1,0 +1,47 @@
+name: Reaper GPU Render Compute Contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "stdlib/gpu_render_compute.rpr"
+      - "examples/gpu_render_compute.rpr"
+      - "src/tensor_compute.c"
+      - "include/reaper/tensor_compute.h"
+      - "tests/test_tensor_compute.c"
+      - ".github/workflows/gpu-render-compute.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gpu-render-compute:
+    name: Validate Reaper GPU and tensor contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Python reference-runtime host
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check Reaper GPU module and fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m reaper --check stdlib/gpu_render_compute.rpr
+          python -m reaper --check examples/gpu_render_compute.rpr
+      - name: Execute GPU contract fixture with tree-walk engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m reaper examples/gpu_render_compute.rpr | tee gpu-contract-treewalk.txt
+          grep -qx "REAPER_GPU_RENDER_COMPUTE:PASS" gpu-contract-treewalk.txt
+      - name: Execute GPU contract fixture with bytecode VM
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm examples/gpu_render_compute.rpr | tee gpu-contract-vm.txt
+          grep -qx "REAPER_GPU_RENDER_COMPUTE:PASS" gpu-contract-vm.txt
