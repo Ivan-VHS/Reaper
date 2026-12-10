@@ -18,6 +18,7 @@ from threading import RLock
 from typing import Any, Mapping
 
 from .syntax_profiles import (
+    CORE_KEYWORDS,
     SyntaxProfile,
     SyntaxProfileError,
     available_syntax_profiles,
@@ -210,9 +211,9 @@ class QbakaEngine:
         profile_id = item.profile_id.strip()
         registered_id = _registered_id(profile_id)
 
-        if not _PROFILE_ID.fullmatch(profile_id):
-            errors.append("profile_id must be a lowercase slug (2–48 characters)")
-        if not _VERSION.fullmatch(item.version):
+        if not _PROFILE_ID.fullmatch(profile_id) or profile_id != item.profile_id:
+            errors.append("profile_id must be a trimmed lowercase slug (2–48 characters)")
+        if not _VERSION.fullmatch(item.version) or item.version != item.version.strip():
             errors.append("version must be semantic version text such as 1.0.0")
         if not item.extensions or len(item.extensions) > 16:
             errors.append("extensions must contain between 1 and 16 suffixes")
@@ -221,6 +222,7 @@ class QbakaEngine:
             errors.append("extensions must not contain duplicates")
         if any(
             not ext.startswith(".") or ext == "." or len(ext) > 16
+            or ext != ext.strip() or not ext.isascii()
             or not ext[1:].replace("-", "").replace("_", "").isalnum()
             for ext in normalized_extensions
         ):
@@ -288,7 +290,11 @@ class QbakaEngine:
                 )
                 continue
             previous = merged.get(alias)
-            if previous is not None and previous != canonical:
+            if alias in CORE_KEYWORDS and previous is None:
+                errors.append(
+                    f"alias {alias!r} cannot shadow a reserved Reaper spelling"
+                )
+            elif previous is not None and previous != canonical:
                 errors.append(
                     f"alias {alias!r} conflicts with inherited mapping to {previous!r}"
                 )
@@ -462,6 +468,10 @@ def ensure_installed_profiles(
                                 f"alias {alias!r} maps to a keyword unsupported by the current Reaper parser"
                             )
                         previous = merged.get(alias)
+                        if alias in CORE_KEYWORDS and previous is None:
+                            raise QbakaError(
+                                f"alias {alias!r} cannot shadow a reserved Reaper spelling"
+                            )
                         if previous is not None and previous != canonical:
                             raise QbakaError(f"alias {alias!r} conflicts with an inherited mapping")
                         merged[alias] = canonical
