@@ -4,6 +4,7 @@
 **Registry contract:** `reaper.qbaka.registry.v1`  
 **Validation contract:** `reaper.qbaka.validation.v1`  
 **Canonical grammar:** `reaper-core-v1`  
+**Registry schema:** [qbaka.registry.v1.schema.json](../schemas/qbaka.registry.v1.schema.json)  
 **Registry schema:** [qbaka.registry.v1.schema.json](../schemas/qbaka.registry.v1.schema.json)
 
 Q-baka lets independently authored Reaper syntax profiles compose their vocabularies into one versioned surface profile. The composed profile is interpreted by the existing Reaper lexer, parser, semantic checks and runtime. It does not create a parallel language runtime.
@@ -47,7 +48,7 @@ reaper-qbaka --install qbaka-profile.json
 reaper-qbaka --list
 ```
 
-The default registry is `~/.reaper/qbaka/registry.v1.json`. Set `REAPER_QBAKA_REGISTRY` to use a project- or environment-specific registry. A custom registry can also be selected with `--registry PATH` for Q-baka commands.
+The persisted registry follows [the Q-baka registry v1 JSON Schema](../schemas/qbaka.registry.v1.schema.json). The default registry is `~/.reaper/qbaka/registry.v1.json`. Set `REAPER_QBAKA_REGISTRY` to use a project- or environment-specific registry. A custom registry can also be selected with `--registry PATH` for Q-baka commands.
 
 Installed profiles are available to the normal `reaper` command and Reaper APIs after startup. They receive the stable syntax ID `qbaka-<profile_id>`.
 
