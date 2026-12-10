@@ -409,6 +409,10 @@ class QbakaEngine:
             if not report["valid"]:
                 raise QbakaError("; ".join(report["errors"]))
 
+            if len(current["profiles"]) >= MAX_PROFILES:
+                raise QbakaError(
+                    f"Q-baka registry has reached the {MAX_PROFILES}-profile limit"
+                )
             updated = {
                 "schema": REGISTRY_SCHEMA,
                 "profiles": [*current["profiles"], item.to_dict()],
