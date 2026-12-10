@@ -1,0 +1,938 @@
+{
+  "$schema": "../schemas/platform-capabilities.v1.schema.json",
+  "schema": "reaper.platform-capability-matrix.v1",
+  "version": 1,
+  "project": "Reaper",
+  "language": "Reaper",
+  "status_policy": [
+    "implemented",
+    "partial",
+    "specified",
+    "planned",
+    "external",
+    "blocked"
+  ],
+  "statement": "This is an architecture and maturity ledger. It grants no system, kernel, driver, filesystem, network, GPU, biometric or device capability. Host providers remain authoritative for access and execution.",
+  "domains": [
+    {
+      "id": "language.frontend",
+      "title": "Лексика, синтаксис, грамматика и семантика",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "features": [
+        "lexer",
+        "UTF-8 source spans",
+        "token catalogue",
+        "grammar profile",
+        "parser",
+        "canonical AST",
+        "name resolution",
+        "semantic core",
+        "pragmatics and evaluation order",
+        "source maps",
+        "stable diagnostics"
+      ],
+      "depends_on": [],
+      "contracts": [
+        "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "docs/REAPER_LANGUAGE_GRAMMAR_V1.md"
+      ],
+      "evidence": {
+        "source": [
+          "reaper/lexer.py",
+          "reaper/parser.py",
+          "docs/REAPER_SEMANTIC_CORE_V1.md"
+        ],
+        "tests": [
+          "conformance/manifest.v1.json",
+          "tests/test_lexer.py",
+          "tests/test_parser.py"
+        ],
+        "limits": [
+          "The implemented grammar is a bounded language slice; grammar v2 proposals are not enabled syntax."
+        ]
+      }
+    },
+    {
+      "id": "language.types-memory",
+      "title": "Типы, владение, lifetime и модель памяти",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "features": [
+        "primitive and aggregate types",
+        "generic types and constraints",
+        "struct/enum/trait/impl",
+        "ownership and borrowing",
+        "regions and lifetimes",
+        "checked numeric conversions",
+        "address-space types",
+        "layout and alignment contracts",
+        "SIMD vector types"
+      ],
+      "depends_on": [
+        "language.frontend"
+      ],
+      "contracts": [
+        "docs/COMPILER_FOUNDATIONS_V1.md",
+        "docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [
+          "include/reaper/compiler_ir.h",
+          "docs/COMPILER_FOUNDATIONS_V1.md"
+        ],
+        "tests": [
+          "tests/test_typed_ir.c",
+          "tests/test_strict_types_v1.c"
+        ],
+        "limits": [
+          "Typed layouts and ownership rules are partial; full borrow checking, generic lowering and cross-backend parity are not established."
+        ]
+      }
+    },
+    {
+      "id": "language.concurrency",
+      "title": "Задачи, конкурентность и синхронизация",
+      "owner": "Reaper + host scheduler",
+      "maturity": "specified",
+      "features": [
+        "task model",
+        "spawn and await semantics",
+        "cooperative cancellation",
+        "atomic memory orders",
+        "mutexes and semaphores",
+        "channels and message passing",
+        "thread-local storage",
+        "deadlock diagnostics",
+        "priority and deadline intent",
+        "realtime budgets"
+      ],
+      "depends_on": [
+        "language.types-memory",
+        "runtime.execution"
+      ],
+      "contracts": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/SYSTEM_RUNTIME_ABI_V1.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md"
+        ],
+        "tests": [],
+        "limits": [
+          "Thread creation, scheduling and preemption are host/kernel operations; a language task model does not implement an OS scheduler."
+        ]
+      }
+    },
+    {
+      "id": "language.errors",
+      "title": "Ошибки, исключения и диагностика",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "features": [
+        "Result and Option contracts",
+        "typed error values",
+        "stable diagnostic codes",
+        "source-related spans",
+        "panic policy by execution profile",
+        "host error translation",
+        "optional hosted unwinding",
+        "kernel abort policy"
+      ],
+      "depends_on": [
+        "language.frontend",
+        "language.types-memory"
+      ],
+      "contracts": [
+        "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [
+          "reaper/diagnostics.py",
+          "docs/COMPILER_PIPELINE_V1.md"
+        ],
+        "tests": [
+          "conformance/manifest.v1.json"
+        ],
+        "limits": [
+          "Typed Result/Option and panic behavior are not yet uniform across all language backends."
+        ]
+      }
+    },
+    {
+      "id": "language.macros-modules",
+      "title": "Макросы, метапрограммирование, модули и видимость",
+      "owner": "Reaper",
+      "maturity": "specified",
+      "features": [
+        "hygienic AST macros",
+        "token-tree expansion",
+        "bounded comptime evaluation",
+        "expansion provenance",
+        "module graph",
+        "visibility scopes",
+        "re-export rules",
+        "cyclic dependency checks",
+        "module initialization policy"
+      ],
+      "depends_on": [
+        "language.frontend",
+        "language.types-memory"
+      ],
+      "contracts": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md"
+        ],
+        "tests": [],
+        "limits": [
+          "Macro execution and full module visibility rules are not enabled by grammar v1."
+        ]
+      }
+    },
+    {
+      "id": "runtime.execution",
+      "title": "Runtime, VM, профили исполнения и стандартная библиотека",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "features": [
+        "Python reference runtime",
+        "tree-walk engine",
+        "bytecode VM",
+        "runtime profiles",
+        "resource quotas",
+        "deterministic cleanup",
+        "standard library",
+        "REPL and CLI",
+        "freestanding entry contract",
+        "kernel and driver runtime profiles"
+      ],
+      "depends_on": [
+        "language.frontend",
+        "language.types-memory",
+        "language.errors"
+      ],
+      "contracts": [
+        "docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md",
+        "docs/REAPER_SEMANTIC_CORE_V1.md"
+      ],
+      "evidence": {
+        "source": [
+          "reaper/runtime.py",
+          "reaper/vm.py",
+          "reaper/ir.py"
+        ],
+        "tests": [
+          "conformance/README.md",
+          "scripts/verify-all.sh"
+        ],
+        "limits": [
+          "Python remains the broad compatibility implementation; native C17 is a limited subset and not a freestanding kernel runtime."
+        ]
+      }
+    },
+    {
+      "id": "toolchain.build-packages",
+      "title": "Сборка, зависимости и пакетный менеджер",
+      "owner": "Reaper",
+      "maturity": "specified",
+      "features": [
+        "project manifest",
+        "deterministic build graph",
+        "toolchain pinning",
+        "dependency lock file",
+        "semantic version resolution",
+        "content-addressed cache",
+        "offline package store",
+        "package signatures",
+        "reproducible archives",
+        "installer and uninstaller transactions",
+        "release packager",
+        "signed auto-update and rollback"
+      ],
+      "depends_on": [
+        "language.macros-modules",
+        "abi.ffi"
+      ],
+      "contracts": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/IMPLEMENTATION_ROADMAP.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md"
+        ],
+        "tests": [],
+        "limits": [
+          "A complete native package registry, lock resolver, signed installer and updater are separate deliverables."
+        ]
+      }
+    },
+    {
+      "id": "abi.ffi",
+      "title": "ABI, соглашения о вызовах и FFI",
+      "owner": "Reaper + target ABI provider",
+      "maturity": "partial",
+      "features": [
+        "target triple and data layout",
+        "C calling convention",
+        "SysV AMD64",
+        "Windows x64",
+        "AAPCS64",
+        "DABI64 process and desktop contracts",
+        "symbol mangling",
+        "aggregate layout tests",
+        "caller-owned buffers",
+        "callback lifetime",
+        "C/C++/Rust/Zig/Swift/Go bindings",
+        "dynamic library loading policy"
+      ],
+      "depends_on": [
+        "language.types-memory",
+        "language.macros-modules"
+      ],
+      "contracts": [
+        "docs/SYSTEM_RUNTIME_ABI_V1.md",
+        "docs/DABI64_DESKTOP_HOST_V1.md",
+        "docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [
+          "include/reaper/system.h",
+          "src/system.c",
+          "include/reaper/ffi.h",
+          "src/ffi.c"
+        ],
+        "tests": [
+          "tests/test_system.c",
+          "tests/test_dabi64_process.c",
+          "tests/test_dabi64_desktop.c"
+        ],
+        "limits": [
+          "The existing APIs are bounded host/wire contracts; they do not establish a general compiler ABI across all targets or languages."
+        ]
+      }
+    },
+    {
+      "id": "compiler.object-linker",
+      "title": "Machine IR, object formats, linker and executable images",
+      "owner": "Reaper compiler + target toolchain",
+      "maturity": "partial",
+      "features": [
+        "target-aware LIR and Machine IR",
+        "ELF object writer",
+        "COFF/PE object writer",
+        "Mach-O object writer",
+        "WASM module writer",
+        "symbol and import/export tables",
+        "relocation records",
+        "static linker",
+        "dynamic linker contract",
+        "executable image validation",
+        "entry-point metadata"
+      ],
+      "depends_on": [
+        "abi.ffi",
+        "runtime.execution"
+      ],
+      "contracts": [
+        "docs/SELF_HOSTED_COMPILER_AND_BACKEND_V1.md",
+        "docs/PROCESSOR_BACKENDS_V1.md",
+        "docs/REAPER_PLATFORM_INTEGRATION_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/PROCESSOR_BACKENDS_V1.md",
+          "docs/COMPILER_PIPELINE_V1.md"
+        ],
+        "tests": [
+          "tests/test_processor_linker.c",
+          "tests/test_typed_ir_backend.c"
+        ],
+        "limits": [
+          "The existing RV32I linker emits a bounded flat image; production ELF/PE/Mach-O writers, relocations and general linking are not implemented."
+        ]
+      }
+    },
+    {
+      "id": "runtime.loader-debug",
+      "title": "Загрузчик, динамические библиотеки и отладочная информация",
+      "owner": "Host OS + Reaper toolchain",
+      "maturity": "specified",
+      "features": [
+        "ELF loader integration",
+        "PE image loader integration",
+        "Mach-O loader integration",
+        "DLL/SO/dylib loading",
+        "import/export resolution",
+        "PDB and DWARF symbols",
+        "CodeView and unwind metadata",
+        "memory dumps",
+        "stack unwinding",
+        "source-level trace mapping"
+      ],
+      "depends_on": [
+        "compiler.object-linker",
+        "abi.ffi"
+      ],
+      "contracts": [
+        "docs/REAPER_PLATFORM_INTEGRATION_V1_RU.md",
+        "docs/SELF_HOSTED_COMPILER_AND_BACKEND_V1.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/SELF_HOSTED_COMPILER_AND_BACKEND_V1.md"
+        ],
+        "tests": [],
+        "limits": [
+          "Executable loading is an OS responsibility; debug symbol formats require target-specific writers and readers."
+        ]
+      }
+    },
+    {
+      "id": "os.host-runtime",
+      "title": "Syscalls, процессы, потоки, планировщик и системные API",
+      "owner": "Host OS / kernel provider",
+      "maturity": "partial",
+      "features": [
+        "syscall dispatch contract",
+        "OS API dispatch",
+        "process spawn/wait/signal/exit",
+        "thread create/join/detach",
+        "scheduler priorities",
+        "deadlines and budgets",
+        "virtual memory reserve/commit/protect/map",
+        "page tables and page faults",
+        "file handles and descriptors",
+        "network sockets",
+        "IPC message ports and shared memory",
+        "configuration registry",
+        "services and daemons"
+      ],
+      "depends_on": [
+        "abi.ffi",
+        "runtime.execution",
+        "language.concurrency"
+      ],
+      "contracts": [
+        "docs/SYSTEM_RUNTIME_ABI_V1.md",
+        "docs/DABI64_PROCESS_ABI_V1.md"
+      ],
+      "evidence": {
+        "source": [
+          "include/reaper/system.h",
+          "src/system.c",
+          "docs/SYSTEM_RUNTIME_ABI_V1.md"
+        ],
+        "tests": [
+          "tests/test_system.c",
+          "tests/test_dabi64_process.c"
+        ],
+        "limits": [
+          "The Reaper host-dispatch boundary is implemented; per-OS syscall handlers, kernel scheduler, page-table implementation and service manager are host-owned and not supplied by this module."
+        ]
+      }
+    },
+    {
+      "id": "os.storage-network",
+      "title": "Файловые системы, сеть, IPC и persistent state",
+      "owner": "Host OS / storage and network provider",
+      "maturity": "specified",
+      "features": [
+        "filesystem drivers and mount tables",
+        "file and directory descriptors",
+        "atomic file operations",
+        "network stack",
+        "TCP/UDP sockets",
+        "DNS resolver",
+        "TLS transport provider",
+        "IPC channels",
+        "shared-memory objects",
+        "descriptor passing",
+        "registry and configuration storage",
+        "backup and restore",
+        "shadow copies and snapshots"
+      ],
+      "depends_on": [
+        "os.host-runtime"
+      ],
+      "contracts": [
+        "docs/SYSTEM_RUNTIME_ABI_V1.md",
+        "docs/RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/SYSTEM_RUNTIME_ABI_V1.md"
+        ],
+        "tests": [],
+        "limits": [
+          "Host operation declarations are not a filesystem, TCP/IP stack, persistent registry or backup implementation."
+        ]
+      }
+    },
+    {
+      "id": "hardware.driver-platform",
+      "title": "Драйверы, firmware и аппаратные ресурсы",
+      "owner": "Host kernel + driver providers",
+      "maturity": "specified",
+      "features": [
+        "PCI and PCIe enumeration",
+        "ACPI tables and AML provider",
+        "SMBIOS inventory",
+        "Device Tree support",
+        "MMIO mapping",
+        "DMA and IOMMU mappings",
+        "interrupt registration and delivery",
+        "hardware timers",
+        "register and port I/O",
+        "USB/xHCI and HID adapters",
+        "NVMe/AHCI/SATA providers",
+        "device hotplug",
+        "firmware load and verification"
+      ],
+      "depends_on": [
+        "os.host-runtime",
+        "abi.ffi"
+      ],
+      "contracts": [
+        "docs/HARDWARE_LANGUAGE.md",
+        "docs/HARDWARE_WORKSPACE_V1.md",
+        "docs/REAPER_PLATFORM_INTEGRATION_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/HARDWARE_LANGUAGE.md",
+          "docs/HARDWARE_WORKSPACE_V1.md"
+        ],
+        "tests": [],
+        "limits": [
+          "Hardware descriptions and validators do not map physical MMIO, register real interrupts, allocate driver DMA or load devices."
+        ]
+      }
+    },
+    {
+      "id": "hardware.cpu-simd",
+      "title": "CPU features, SIMD, таймеры и performance counters",
+      "owner": "Reaper backend + CPU/OS provider",
+      "maturity": "partial",
+      "features": [
+        "CPU feature detection",
+        "target feature profiles",
+        "SIMD vector lowering",
+        "scalar fallback",
+        "alignment and lane semantics",
+        "memory barriers",
+        "monotonic timers",
+        "hardware cycle counters",
+        "cache and thermal telemetry",
+        "CPU affinity and priorities"
+      ],
+      "depends_on": [
+        "abi.ffi",
+        "hardware.driver-platform"
+      ],
+      "contracts": [
+        "docs/PROCESSOR_ENGINEERING_PLATFORM.md",
+        "docs/PROCESSOR_BACKENDS_V1.md",
+        "docs/HARDWARE_LANGUAGE.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/PROCESSOR_ENGINEERING_PLATFORM.md",
+          "docs/PROCESSOR_BACKENDS_V1.md"
+        ],
+        "tests": [
+          "tests/test_processor_assembler.c",
+          "tests/test_processor_emulator.c"
+        ],
+        "limits": [
+          "The current processor prototypes are bounded; general x86_64/ARM64 SIMD lowering and runtime dispatch remain separate backend work."
+        ]
+      }
+    },
+    {
+      "id": "graphics.desktop",
+      "title": "GUI, compositor, оконный менеджер и системная оболочка",
+      "owner": "Host desktop service + Reaper bindings",
+      "maturity": "partial",
+      "features": [
+        "window creation and lifecycle",
+        "window manager requests",
+        "compositor surfaces",
+        "display enumeration and modes",
+        "focused keyboard/mouse/touch input",
+        "clipboard formats",
+        "drag and drop tokens",
+        "system tray",
+        "notifications",
+        "accessibility roles and actions",
+        "font shaping and rasterization",
+        "DPI scaling and multi-display layout"
+      ],
+      "depends_on": [
+        "os.host-runtime",
+        "abi.ffi"
+      ],
+      "contracts": [
+        "docs/DABI64_DESKTOP_HOST_V1.md",
+        "docs/SYSTEM_RUNTIME_ABI_V1.md"
+      ],
+      "evidence": {
+        "source": [
+          "include/reaper/dabi64_desktop.h",
+          "src/dabi64_desktop.c",
+          "docs/DABI64_DESKTOP_HOST_V1.md"
+        ],
+        "tests": [
+          "tests/test_dabi64_desktop.c"
+        ],
+        "limits": [
+          "Wire validation and operation catalogue do not implement a kernel IPC transport, compositor, window manager or native shell."
+        ]
+      }
+    },
+    {
+      "id": "graphics.gpu-shader",
+      "title": "GPU, shader language, graphics and compute APIs",
+      "owner": "Reaper shader backend + GPU driver/provider",
+      "maturity": "planned",
+      "features": [
+        "shader language profile",
+        "typed shader IR",
+        "SPIR-V emission",
+        "DXIL/DXBC emission",
+        "Metal Shading Language output",
+        "Vulkan backend",
+        "DirectX backend",
+        "OpenGL backend",
+        "Metal backend",
+        "CUDA adapter",
+        "OpenCL adapter",
+        "compute shaders",
+        "GPU queues and fences",
+        "VRAM buffers",
+        "device memory residency",
+        "GPU video decode"
+      ],
+      "depends_on": [
+        "graphics.desktop",
+        "hardware.driver-platform",
+        "abi.ffi"
+      ],
+      "contracts": [
+        "docs/REAPER_PLATFORM_INTEGRATION_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [],
+        "tests": [],
+        "limits": [
+          "No general Reaper shader compiler, GPU allocator, CUDA/OpenCL runtime or qualified DirectX/Vulkan/OpenGL/Metal backend is claimed."
+        ]
+      }
+    },
+    {
+      "id": "security.trust",
+      "title": "Криптография, сертификаты, подпись и изоляция",
+      "owner": "Reaper security contracts + OS/crypto provider",
+      "maturity": "partial",
+      "features": [
+        "cryptographic provider API",
+        "secure random source",
+        "hash and MAC operations",
+        "certificate chain validation",
+        "trust store and revocation policy",
+        "code signing",
+        "trusted boot evidence",
+        "sandbox profiles",
+        "capability access control",
+        "ACL and UAC integration",
+        "secret zeroization",
+        "audit events"
+      ],
+      "depends_on": [
+        "abi.ffi",
+        "os.host-runtime"
+      ],
+      "contracts": [
+        "docs/SYSTEM_RUNTIME_ABI_V1.md",
+        "docs/REAPER_SYSTEM_FEATURES_V1.md",
+        "SECURITY.md"
+      ],
+      "evidence": {
+        "source": [
+          "include/reaper/system.h",
+          "src/system.c",
+          "include/reaper/system_features.h",
+          "src/system_features.c"
+        ],
+        "tests": [
+          "tests/test_system.c",
+          "tests/test_system_features.c"
+        ],
+        "limits": [
+          "The API boundary and selected primitives are bounded; trusted boot, platform ACL/UAC enforcement and general process sandboxing belong to OS/provider implementations."
+        ]
+      }
+    },
+    {
+      "id": "media.locale-audio-input",
+      "title": "Unicode, локализация, мультимедиа, аудио и input",
+      "owner": "Reaper libraries + host media/input providers",
+      "maturity": "partial",
+      "features": [
+        "Unicode and UTF conversion",
+        "locale and resource catalogue",
+        "text shaping",
+        "keyboard and mouse events",
+        "touch and pen input",
+        "input composition and focus",
+        "audio device enumeration",
+        "real-time audio callbacks",
+        "sample format and channel layout",
+        "multimedia decode/encode providers",
+        "video frame timing",
+        "GPU-assisted video decode"
+      ],
+      "depends_on": [
+        "os.host-runtime",
+        "graphics.desktop"
+      ],
+      "contracts": [
+        "docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md",
+        "docs/REAPER_PLATFORM_INTEGRATION_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [
+          "src/locale_tag.c",
+          "include/reaper/locale_tag.h"
+        ],
+        "tests": [
+          "tests/test_locale_tag.c"
+        ],
+        "limits": [
+          "Locale tags and text helpers are not a complete audio engine, input subsystem, codec suite or video decode backend."
+        ]
+      }
+    },
+    {
+      "id": "devices.power-sensors-auth",
+      "title": "Питание, датчики, периферия, биометрия и смарт-карты",
+      "owner": "OS device, power and authentication providers",
+      "maturity": "planned",
+      "features": [
+        "power states and sleep/resume",
+        "battery and thermal sensors",
+        "hardware sensor discovery",
+        "peripheral inventory",
+        "RTC access",
+        "smart-card sessions",
+        "biometric authentication provider",
+        "secure credential handles",
+        "device health events"
+      ],
+      "depends_on": [
+        "hardware.driver-platform",
+        "security.trust"
+      ],
+      "contracts": [
+        "docs/REAPER_PLATFORM_INTEGRATION_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [],
+        "tests": [],
+        "limits": [
+          "Authentication templates and raw biometric material must remain provider-controlled and unavailable to ordinary application code."
+        ]
+      }
+    },
+    {
+      "id": "os.services-observability",
+      "title": "Конфигурация ОС, службы, журналы и фоновые задания",
+      "owner": "Host OS service manager + Reaper runtime",
+      "maturity": "specified",
+      "features": [
+        "typed configuration registry",
+        "service and daemon lifecycle",
+        "dependency-aware service startup",
+        "structured OS event logs",
+        "background job scheduler",
+        "RTC and monotonic clock services",
+        "backup scheduling",
+        "shadow-copy orchestration",
+        "recovery and rollback events"
+      ],
+      "depends_on": [
+        "os.host-runtime",
+        "os.storage-network"
+      ],
+      "contracts": [
+        "docs/SYSTEM_RUNTIME_ABI_V1.md",
+        ".architecture/dak-system-services.v1.json"
+      ],
+      "evidence": {
+        "source": [
+          "docs/SYSTEM_RUNTIME_ABI_V1.md"
+        ],
+        "tests": [],
+        "limits": [
+          "The operation names and policy contracts do not provide a running service manager, OS registry or event-log daemon."
+        ]
+      }
+    },
+    {
+      "id": "virtualization.containers",
+      "title": "Виртуализация, гипервизоры, контейнеры и namespaces",
+      "owner": "Host kernel / hypervisor provider",
+      "maturity": "planned",
+      "features": [
+        "hypervisor discovery",
+        "VM lifecycle",
+        "guest memory mapping",
+        "virtual device model",
+        "container process trees",
+        "user/mount/network namespaces",
+        "resource controllers",
+        "seccomp/capability profiles",
+        "image import and verification"
+      ],
+      "depends_on": [
+        "os.host-runtime",
+        "hardware.driver-platform",
+        "security.trust"
+      ],
+      "contracts": [
+        ".architecture/dak-system-services.v1.json",
+        "docs/REAPER_PLATFORM_INTEGRATION_V1_RU.md"
+      ],
+      "evidence": {
+        "source": [],
+        "tests": [],
+        "limits": [
+          "A manifest or library wrapper cannot create isolation without kernel-enforced namespaces and resource controls."
+        ]
+      }
+    },
+    {
+      "id": "tooling.debug-telemetry",
+      "title": "Профилирование, телеметрия, трассировка и диагностика",
+      "owner": "Reaper toolchain + explicit host sink",
+      "maturity": "partial",
+      "features": [
+        "runtime phase profiler",
+        "CPU/task timeline",
+        "allocation profiling",
+        "lock contention profiling",
+        "I/O and syscall latency",
+        "GPU queue timing",
+        "memory dumps",
+        "stack traces",
+        "PDB/DWARF readers",
+        "structured trace events",
+        "local-only telemetry",
+        "redaction and bounded ring buffers"
+      ],
+      "depends_on": [
+        "runtime.execution",
+        "abi.ffi"
+      ],
+      "contracts": [
+        "docs/REAPER_SYSTEM_FEATURES_V1.md",
+        "docs/NATIVE_IR_EXECUTION.md",
+        "docs/REAPER_EXECUTION_TRACE_V1.md"
+      ],
+      "evidence": {
+        "source": [
+          "include/reaper/system_features.h",
+          "src/system_features.c",
+          "docs/REAPER_EXECUTION_TRACE_V1.md"
+        ],
+        "tests": [
+          "tests/test_system_features.c",
+          "tests/test_execution_trace.c"
+        ],
+        "limits": [
+          "The fixed latency profiler and trace contracts do not supply a full sampling profiler, native unwinder or GPU profiler."
+        ]
+      }
+    },
+    {
+      "id": "product.lifecycle",
+      "title": "Инсталляторы, упаковка релизов и обновления",
+      "owner": "Reaper package tooling + OS installer/updater provider",
+      "maturity": "specified",
+      "features": [
+        "release archive and manifest",
+        "signed installer",
+        "transactional install/uninstall",
+        "update metadata verification",
+        "atomic patching",
+        "staged updates",
+        "rollback and recovery image",
+        "backup restore integration"
+      ],
+      "depends_on": [
+        "toolchain.build-packages",
+        "security.trust"
+      ],
+      "contracts": [
+        "docs/REAPER_PLATFORM_INTEGRATION_V1_RU.md",
+        "docs/IMPLEMENTATION_ROADMAP.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/REAPER_PLATFORM_INTEGRATION_V1_RU.md"
+        ],
+        "tests": [],
+        "limits": [
+          "Release ZIP workflows do not equal a system installer, privileged updater or recovery implementation."
+        ]
+      }
+    },
+    {
+      "id": "docs.specification",
+      "title": "Спецификация языка, документация и conformance",
+      "owner": "Reaper",
+      "maturity": "partial",
+      "features": [
+        "normative language specification",
+        "grammar reference",
+        "type/effect/ownership specification",
+        "ABI and FFI specification",
+        "runtime profile specification",
+        "standard library reference",
+        "platform adapter reference",
+        "examples with maturity labels",
+        "positive and negative conformance fixtures",
+        "migration and compatibility policy"
+      ],
+      "depends_on": [
+        "language.frontend",
+        "runtime.execution",
+        "abi.ffi"
+      ],
+      "contracts": [
+        "docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md",
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "conformance/README.md"
+      ],
+      "evidence": {
+        "source": [
+          "docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md",
+          "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+          "conformance/manifest.v1.json"
+        ],
+        "tests": [
+          "scripts/verify-all.sh"
+        ],
+        "limits": [
+          "The normative current surface is smaller than the target expansion; target features remain individually gated."
+        ]
+      }
+    }
+  ]
+}
