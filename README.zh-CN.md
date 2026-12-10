@@ -126,3 +126,8 @@ make test
 - [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md)
 
 修改语言时请维护语法、语义、IR、runtime 和 backend 契约。许可证：[Apache-2.0](LICENSE)。
+
+## 新手资源
+
+- [入门指南](GETTING_STARTED.zh-CN.md)
+- [常见问题](FAQ.zh-CN.md)
