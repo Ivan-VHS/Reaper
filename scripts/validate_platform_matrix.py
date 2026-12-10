@@ -45,7 +45,12 @@ def validate_matrix(data: Any) -> list[str]:
         errors.append("language: expected Reaper")
 
     status_policy = data.get("status_policy")
-    if not isinstance(status_policy, list) or set(status_policy) != VALID_MATURITY:
+    if (
+        not isinstance(status_policy, list)
+        or any(not isinstance(item, str) for item in status_policy)
+        or len(status_policy) != len(VALID_MATURITY)
+        or set(status_policy) != VALID_MATURITY
+    ):
         errors.append("status_policy: must contain every maturity value exactly once")
 
     domains = data.get("domains")
@@ -74,7 +79,7 @@ def validate_matrix(data: Any) -> list[str]:
                 errors.append(f"{prefix}.{field}: expected a non-empty string")
 
         maturity = domain.get("maturity")
-        if maturity not in VALID_MATURITY:
+        if not isinstance(maturity, str) or maturity not in VALID_MATURITY:
             errors.append(f"{prefix}.maturity: unknown maturity {maturity!r}")
 
         features = domain.get("features")
