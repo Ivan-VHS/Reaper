@@ -76,6 +76,26 @@ The native host ABI must keep privileged operations explicit. A Reaper program r
 - The plugin contract currently permits trusted in-process Python extensions. Native plugin ABI and capability enforcement must exist before those extensions can be removed.
 - The conformance documentation itself states that the Python harness is a migration tool; the long-term suite must be runnable from Reaper-authored tooling.
 
+## Implemented migration tooling
+
+The migration branch now includes a standalone native C17 inventory utility:
+
+- `reaper-python-exit-audit` reads NUL-delimited tracked paths from `git ls-files -z`.
+- It reports Python source files, package metadata, CI workflow commands, build-script references and bundled-runtime markers.
+- It bounds path and file sizes, rejects absolute paths and parent-directory traversal, and never executes inspected files or invokes Python.
+- `--strict` is the future cutover gate; the current repositories are expected to report blockers while migration is in progress.
+- CMake builds the utility and registers native unit/self-tests with CTest.
+- `.github/workflows/native-python-absent.yml` configures CMake with Python discovery disabled in a Debian container that verifies neither `python` nor `python3` exists.
+
+Run locally after building:
+
+```sh
+git ls-files -z | build/reaper-python-exit-audit --root .
+build/reaper-python-exit-audit --self-test
+```
+
+This is a real N0 inventory gate, not a language-runtime replacement. It does not yet remove existing Python services or establish full native runtime parity.
+
 ## Definition of done
 
 A fresh environment with no Python executable can clone the repository, configure/build Reaper, run all tests and examples, build Studio/CLI artifacts, generate release packages, and verify checksums. CI must prove this in a dedicated Python-absent job. A separate repository scan must report zero required Python runtime/build surfaces. A successful CMake build alone is not sufficient evidence.
