@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "discourse-semantics-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c", "python"],
+  "rationale": "Reaper owns all seven source-level discourse transformations and their versioned value semantics. C17 supplies a bounded native-boundary validator and operator registry. Python only drives the existing reference-runtime conformance fixture; it does not own feature semantics."
+}

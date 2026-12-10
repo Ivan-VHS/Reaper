@@ -1,0 +1,481 @@
+# Reaper Discourse Semantics v1.
+# Seven composable speech operations. Pure data transformations only:
+# this module does not generate audio, inspect people or grant host effects.
+
+export make DISCOURSE_MAGIC := "DISCOURSE_V1"
+export make DISCOURSE_RESULT_MAGIC := "DISCOURSE_RESULT_V1"
+export make DISCOURSE_VERSION := 1
+export make DISCOURSE_MAX_FACETS := 64
+export make DISCOURSE_MAX_AMENDMENTS := 32
+export make DISCOURSE_MAX_PREAMBLE := 16
+export make DISCOURSE_MAX_TOPICS := 64
+export make DISCOURSE_MAX_LANDING_STEPS := 64
+
+craft _text(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+craft _optional_text(value, maximum) {
+    yield kind(value) == "text" and size(value) <= maximum
+}
+
+craft _integer_between(value, minimum, maximum) {
+    when kind(value) != "number" {
+        yield false
+    }
+    yield value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+craft _unique_text(values, maximum_items, maximum_text) {
+    when kind(values) != "list" or size(values) > maximum_items {
+        yield false
+    }
+    vary seen := []
+    each value in values {
+        when not _text(value, maximum_text) or contains(seen, value) {
+            yield false
+        }
+        change seen := push(seen, value)
+    }
+    yield true
+}
+
+craft _facets_valid(facets) {
+    when kind(facets) != "list" or size(facets) > DISCOURSE_MAX_FACETS {
+        yield false
+    }
+    vary seen := []
+    each facet in facets {
+        when kind(facet) != "list" or size(facet) != 3 {
+            yield false
+        }
+        when not _text(facet[0], 64) or not _text(facet[1], 128) or not _text(facet[2], 2048) {
+            yield false
+        }
+        when contains(seen, facet[0]) {
+            yield false
+        }
+        change seen := push(seen, facet[0])
+    }
+    yield true
+}
+
+craft _route_valid(route) {
+    when kind(route) != "list" or size(route) != 5 or route[0] != "ROUTE_V1" {
+        yield false
+    }
+    when not contains(["normal", "preliminary", "suspensive", "deflect"], route[1]) {
+        yield false
+    }
+    when not contains(["allowed", "vetoed", "deferred", "deflected"], route[2]) {
+        yield false
+    }
+    when not _optional_text(route[3], 512) or not _optional_text(route[4], 128) {
+        yield false
+    }
+    when route[1] != "normal" and not _text(route[3], 512) {
+        yield false
+    }
+    when route[1] == "normal" {
+        yield route[2] == "allowed" and route[4] == ""
+    }
+    when route[1] == "preliminary" {
+        yield (route[2] == "allowed" or route[2] == "vetoed") and route[4] == ""
+    }
+    when route[1] == "suspensive" {
+        yield (route[2] == "allowed" or route[2] == "deferred") and route[4] == ""
+    }
+    when route[1] == "deflect" {
+        when route[2] == "deflected" {
+            yield _text(route[4], 128)
+        }
+        yield route[2] == "allowed" and route[4] == ""
+    }
+    yield false
+}
+
+craft _amendments_valid(amendments, core, current) {
+    when kind(amendments) != "list" or size(amendments) > DISCOURSE_MAX_AMENDMENTS {
+        yield false
+    }
+    vary expected := core
+    each amendment in amendments {
+        when kind(amendment) != "list" or size(amendment) != 4 or amendment[0] != "AMEND_V1" {
+            yield false
+        }
+        when amendment[1] != expected {
+            yield false
+        }
+        when not _text(amendment[2], 4096) or not _text(amendment[3], 512) {
+            yield false
+        }
+        change expected := amendment[2]
+    }
+    yield expected == current
+}
+
+craft _preamble_valid(principles) {
+    yield _unique_text(principles, DISCOURSE_MAX_PREAMBLE, 512)
+}
+
+craft _jurisdiction_valid(jurisdiction) {
+    when kind(jurisdiction) != "list" or size(jurisdiction) != 3 or jurisdiction[0] != "JURISDICTION_V1" {
+        yield false
+    }
+    when not _text(jurisdiction[1], 128) or kind(jurisdiction[2]) != "list" {
+        yield false
+    }
+    when size(jurisdiction[2]) == 0 {
+        yield jurisdiction[1] == "general"
+    }
+    yield _unique_text(jurisdiction[2], DISCOURSE_MAX_TOPICS, 128)
+}
+
+craft _landing_valid(landing) {
+    when kind(landing) != "list" or size(landing) != 4 or landing[0] != "LANDING_V1" {
+        yield false
+    }
+    when not _optional_text(landing[1], 128) or not _optional_text(landing[2], 1024) {
+        yield false
+    }
+    when not _integer_between(landing[3], 0, DISCOURSE_MAX_LANDING_STEPS) {
+        yield false
+    }
+    when landing[3] == 0 {
+        yield landing[1] == "" and landing[2] == ""
+    }
+    yield _text(landing[1], 128) and _text(landing[2], 1024)
+}
+
+craft _hum_valid(hum) {
+    when kind(hum) != "list" or size(hum) != 4 or hum[0] != "HUM_V1" {
+        yield false
+    }
+    when not contains(["off", "steady", "modulated"], hum[1]) {
+        yield false
+    }
+    when not _integer_between(hum[2], 0, 100) or not _integer_between(hum[3], 0, 100) {
+        yield false
+    }
+    when hum[1] == "off" {
+        yield hum[2] == 0 and hum[3] == 0
+    }
+    yield hum[2] >= 1 and hum[3] >= 1
+}
+
+export craft validate(value) {
+    when kind(value) != "list" or size(value) != 12 or value[0] != DISCOURSE_MAGIC {
+        yield [false, "RPR-DISC-0001", "discourse value must contain twelve canonical slots"]
+    }
+    when value[1] != DISCOURSE_VERSION {
+        yield [false, "RPR-DISC-0002", "unsupported discourse version"]
+    }
+    when not _text(value[2], 64) or not _text(value[3], 4096) or not _text(value[4], 4096) {
+        yield [false, "RPR-DISC-0003", "message identity, core and current body must be bounded text"]
+    }
+    when not _facets_valid(value[5]) {
+        yield [false, "RPR-DISC-0004", "facet records must have unique ids and bounded text fields"]
+    }
+    when not _route_valid(value[6]) {
+        yield [false, "RPR-DISC-0005", "veto route mode, state or alternate route is inconsistent"]
+    }
+    when not _amendments_valid(value[7], value[3], value[4]) {
+        yield [false, "RPR-DISC-0006", "amendment history is malformed, stale or disconnected from the current body"]
+    }
+    when not _preamble_valid(value[8]) {
+        yield [false, "RPR-DISC-0007", "preamble principles must be unique bounded text"]
+    }
+    when not _jurisdiction_valid(value[9]) {
+        yield [false, "RPR-DISC-0008", "jurisdiction requires a domain and a bounded topic list"]
+    }
+    when not _landing_valid(value[10]) {
+        yield [false, "RPR-DISC-0009", "local landing target, observation and finite step budget are inconsistent"]
+    }
+    when not _hum_valid(value[11]) {
+        yield [false, "RPR-DISC-0010", "background cadence mode and bounded values are inconsistent"]
+    }
+    yield [true, "RPR-DISC-OK", ""]
+}
+
+craft _success(value) {
+    yield [DISCOURSE_RESULT_MAGIC, true, value, "", ""]
+}
+
+craft _failure(code, message) {
+    yield [DISCOURSE_RESULT_MAGIC, false, nothing, code, message]
+}
+
+craft _accept(input) {
+    when kind(input) == "list" and size(input) == 5 and input[0] == DISCOURSE_RESULT_MAGIC {
+        when kind(input[1]) != "boolean" {
+            yield [false, nothing, "RPR-DISC-0011", "result status must be Bool"]
+        }
+        when not input[1] {
+            yield [false, nothing, input[3], input[4]]
+        }
+        make checked := validate(input[2])
+        when not checked[0] {
+            yield [false, nothing, checked[1], checked[2]]
+        }
+        yield [true, input[2], "", ""]
+    }
+    make checked := validate(input)
+    when not checked[0] {
+        yield [false, nothing, checked[1], checked[2]]
+    }
+    yield [true, input, "", ""]
+}
+
+export craft create(message_id, body) {
+    when not _text(message_id, 64) {
+        yield _failure("RPR-DISC-0101", "message id must contain 1..64 characters")
+    }
+    when not _text(body, 4096) {
+        yield _failure("RPR-DISC-0102", "body must contain 1..4096 characters")
+    }
+    yield _success([
+        DISCOURSE_MAGIC, DISCOURSE_VERSION, message_id, body, body,
+        [], ["ROUTE_V1", "normal", "allowed", "", ""], [], [],
+        ["JURISDICTION_V1", "general", []],
+        ["LANDING_V1", "", "", 0],
+        ["HUM_V1", "off", 0, 0]
+    ])
+}
+
+export craft facetator(input, facets) {
+    make accepted := _accept(input)
+    when not accepted[0] {
+        yield _failure(accepted[2], accepted[3])
+    }
+    when not _facets_valid(facets) {
+        yield _failure("RPR-DISC-0201", "facets must be at most 64 unique [id, angle, observation] records")
+    }
+    make value := accepted[1]
+    yield _success([
+        value[0], value[1], value[2], value[3], value[4],
+        facets, value[6], value[7], value[8], value[9], value[10], value[11]
+    ])
+}
+
+export craft vetograph(input, mode, permitted, reason, alternate_route) {
+    make accepted := _accept(input)
+    when not accepted[0] {
+        yield _failure(accepted[2], accepted[3])
+    }
+    when not contains(["preliminary", "suspensive", "deflect"], mode) {
+        yield _failure("RPR-DISC-0301", "veto mode must be preliminary, suspensive or deflect")
+    }
+    when kind(permitted) != "boolean" {
+        yield _failure("RPR-DISC-0302", "veto condition must be Bool")
+    }
+    when not _text(reason, 512) {
+        yield _failure("RPR-DISC-0303", "veto decision requires a bounded reason")
+    }
+    when not _optional_text(alternate_route, 128) {
+        yield _failure("RPR-DISC-0304", "alternate route must be bounded text")
+    }
+
+    vary state := "allowed"
+    vary selected_alternate := alternate_route
+    when not permitted {
+        when mode == "preliminary" { change state := "vetoed" }
+        when mode == "suspensive" { change state := "deferred" }
+        when mode == "deflect" { change state := "deflected" }
+    }
+    when state == "deflected" and not _text(selected_alternate, 128) {
+        yield _failure("RPR-DISC-0305", "deflection requires an explicit alternate route")
+    }
+    when state != "deflected" {
+        change selected_alternate := ""
+    }
+    make value := accepted[1]
+    yield _success([
+        value[0], value[1], value[2], value[3], value[4], value[5],
+        ["ROUTE_V1", mode, state, reason, selected_alternate],
+        value[7], value[8], value[9], value[10], value[11]
+    ])
+}
+
+export craft amendment_walk(input, patches) {
+    make accepted := _accept(input)
+    when not accepted[0] {
+        yield _failure(accepted[2], accepted[3])
+    }
+    when kind(patches) != "list" or size(patches) == 0 {
+        yield _failure("RPR-DISC-0401", "amendment walk requires a non-empty patch list")
+    }
+    make value := accepted[1]
+    when size(value[7]) + size(patches) > DISCOURSE_MAX_AMENDMENTS {
+        yield _failure("RPR-DISC-0402", "amendment history exceeds 32 revisions")
+    }
+
+    vary current := value[4]
+    vary history := value[7]
+    each patch in patches {
+        when kind(patch) != "list" or size(patch) != 4 or patch[0] != "AMEND_V1" {
+            yield _failure("RPR-DISC-0403", "patch must be [AMEND_V1, expected, replacement, reason]")
+        }
+        when patch[1] != current {
+            yield _failure("RPR-DISC-0404", "patch expected text does not match the current revision")
+        }
+        when not _text(patch[2], 4096) or not _text(patch[3], 512) {
+            yield _failure("RPR-DISC-0405", "replacement and reason must be bounded non-empty text")
+        }
+        change history := push(history, ["AMEND_V1", current, patch[2], patch[3]])
+        change current := patch[2]
+    }
+
+    yield _success([
+        value[0], value[1], value[2], value[3], current, value[5], value[6],
+        history, value[8], value[9], value[10], value[11]
+    ])
+}
+
+export craft preambulator(input, principles) {
+    make accepted := _accept(input)
+    when not accepted[0] {
+        yield _failure(accepted[2], accepted[3])
+    }
+    when not _preamble_valid(principles) or size(principles) == 0 {
+        yield _failure("RPR-DISC-0501", "preamble requires 1..16 unique bounded principles")
+    }
+    make value := accepted[1]
+    yield _success([
+        value[0], value[1], value[2], value[3], value[4], value[5], value[6],
+        value[7], principles, value[9], value[10], value[11]
+    ])
+}
+
+export craft jurisdictioner(input, domain, allowed_topics) {
+    make accepted := _accept(input)
+    when not accepted[0] {
+        yield _failure(accepted[2], accepted[3])
+    }
+    when not _text(domain, 128) {
+        yield _failure("RPR-DISC-0601", "jurisdiction domain must be bounded non-empty text")
+    }
+    when not _unique_text(allowed_topics, DISCOURSE_MAX_TOPICS, 128) or size(allowed_topics) == 0 {
+        yield _failure("RPR-DISC-0602", "jurisdiction requires 1..64 unique allowed topics")
+    }
+    make value := accepted[1]
+    yield _success([
+        value[0], value[1], value[2], value[3], value[4], value[5], value[6],
+        value[7], value[8], ["JURISDICTION_V1", domain, allowed_topics],
+        value[10], value[11]
+    ])
+}
+
+export craft scope_check(input, topic) {
+    make accepted := _accept(input)
+    when not accepted[0] {
+        yield _failure(accepted[2], accepted[3])
+    }
+    when not _text(topic, 128) {
+        yield _failure("RPR-DISC-0610", "topic must be bounded non-empty text")
+    }
+    make jurisdiction := accepted[1][9]
+    make allowed := size(jurisdiction[2]) == 0 or contains(jurisdiction[2], topic)
+    yield ["DISCOURSE_CHECK_V1", true, allowed, "", ""]
+}
+
+export craft sublanding(input, target, observation, step_budget) {
+    make accepted := _accept(input)
+    when not accepted[0] {
+        yield _failure(accepted[2], accepted[3])
+    }
+    when not _text(target, 128) or not _text(observation, 1024) {
+        yield _failure("RPR-DISC-0701", "local landing requires bounded target and observation text")
+    }
+    when not _integer_between(step_budget, 1, DISCOURSE_MAX_LANDING_STEPS) {
+        yield _failure("RPR-DISC-0702", "local landing step budget must be in range 1..64")
+    }
+    make value := accepted[1]
+    yield _success([
+        value[0], value[1], value[2], value[3], value[4], value[5], value[6],
+        value[7], value[8], value[9],
+        ["LANDING_V1", target, observation, step_budget],
+        value[11]
+    ])
+}
+
+export craft sublanding_tick(input) {
+    make accepted := _accept(input)
+    when not accepted[0] {
+        yield _failure(accepted[2], accepted[3])
+    }
+    make value := accepted[1]
+    make landing := value[10]
+    when landing[3] == 0 {
+        yield _failure("RPR-DISC-0710", "there is no active local landing to advance")
+    }
+    vary next_landing := ["LANDING_V1", landing[1], landing[2], landing[3] - 1]
+    when next_landing[3] == 0 {
+        change next_landing := ["LANDING_V1", "", "", 0]
+    }
+    yield _success([
+        value[0], value[1], value[2], value[3], value[4], value[5], value[6],
+        value[7], value[8], value[9], next_landing, value[11]
+    ])
+}
+
+export craft hum_regulator(input, mode, density, cadence) {
+    make accepted := _accept(input)
+    when not accepted[0] {
+        yield _failure(accepted[2], accepted[3])
+    }
+    when not contains(["off", "steady", "modulated"], mode) {
+        yield _failure("RPR-DISC-0801", "hum mode must be off, steady or modulated")
+    }
+    when not _integer_between(density, 0, 100) or not _integer_between(cadence, 0, 100) {
+        yield _failure("RPR-DISC-0802", "density and cadence must be whole numbers in range 0..100")
+    }
+    when mode == "off" and (density != 0 or cadence != 0) {
+        yield _failure("RPR-DISC-0803", "disabled background cadence requires zero density and cadence")
+    }
+    when mode != "off" and (density == 0 or cadence == 0) {
+        yield _failure("RPR-DISC-0804", "active background cadence requires non-zero density and cadence")
+    }
+    make value := accepted[1]
+    yield _success([
+        value[0], value[1], value[2], value[3], value[4], value[5], value[6],
+        value[7], value[8], value[9], value[10],
+        ["HUM_V1", mode, density, cadence]
+    ])
+}
+
+export craft result_ok(result) {
+    yield kind(result) == "list" and size(result) == 5 and result[0] == DISCOURSE_RESULT_MAGIC and result[1] == true
+}
+
+export craft result_value(result) {
+    when not result_ok(result) {
+        yield nothing
+    }
+    yield result[2]
+}
+
+export craft result_error(result) {
+    when kind(result) != "list" or size(result) != 5 or result[0] != DISCOURSE_RESULT_MAGIC or result[1] {
+        yield nothing
+    }
+    yield [result[3], result[4]]
+}
+
+export craft result_unwrap(result) {
+    when not result_ok(result) {
+        yield result
+    }
+    yield result[2]
+}
+
+export craft operator_catalog() {
+    yield [
+        ["facetator", "mosaic decomposition into independent views"],
+        ["vetograph", "veto, defer or redirect a claim"],
+        ["amendment_walk", "ordered point revisions with a preserved core"],
+        ["preambulator", "principles placed before the concrete statement"],
+        ["jurisdictioner", "explicit topic scope and applicability boundary"],
+        ["sublanding", "temporary local focus with a finite step budget"],
+        ["hum_regulator", "abstract background cadence metadata"]
+    ]
+}
