@@ -125,6 +125,12 @@ A replacement is complete only when all of the following are true:
 
 ## Current completion status
 
-**Phase 0 is partially completed.** The initial pass reviewed repository READMEs and selected root build manifests for the nine repositories listed above. It did not inspect every source file, import, lockfile, linked binary or transitive dependency. No claim is made that all borrowings have been found or replaced.
+**Phase 0 is partially completed.** Recursive Git trees were captured for nine repositories on `main`: 8,959 tracked blobs in total, of which 4,188 match the source-language extension inventory. The machine-readable snapshot is `audit-reports/repository-tree-inventory.v1.json`. This is a file inventory, not a count of functions or third-party calls.
 
-The next audit unit is a source-level inventory per repository, beginning with Reaper and then following the first-party dependency graph outward. The registry must be updated from evidence, not assumptions.
+A first-party C11 candidate scanner is now present at `tools/original-audit/original_audit.c`, with fixture tests in `tools/original-audit/test_original_audit.sh` and a fleet workflow in `.github/workflows/original-functions-audit.yml`. The workflow is intended to clone the nine repositories, run the scanner and write JSONL candidate records and per-repository summaries under `audit-reports/latest/`.
+
+The scanner is lexical and deliberately labels output as candidates. It does not parse all language grammars, resolve call graphs, fully parse all lockfile/transitive package formats, or prove a match is active. Its fixture suite is the first gate; the fleet Actions run must complete before the source-level report can be called generated and validated.
+
+No runtime dependency has been removed and no complete product-level replacement is claimed. Replacement work begins only after real call sites, data contracts and release paths are reviewed. Each replacement must pass differential behavior tests, malformed-input and resource-limit tests, sanitizer/fuzz checks and named performance benchmarks.
+
+The next audit increments are: review the fleet scanner output; add language-specific semantic passes for missed manifests/imports/symbols; classify every candidate as runtime/build/test/platform/interoperability/first-party; then migrate one bounded API at a time.
