@@ -36,7 +36,7 @@ A profile is a small JSON document:
 }
 \`\`\`
 
-The parent profiles contribute their exact keyword aliases. Q-baka adds the declared aliases only when they do not conflict with inherited mappings. The target of every new alias must already exist in Reaper's canonical keyword catalogue.
+The parent profiles contribute their exact keyword aliases. Q-baka adds the declared aliases only when they do not conflict with inherited mappings. The target of every new alias must be supported by the currently implemented Reaper parser; reserved-but-unimplemented token names are not accepted.
 
 ## Validate and install
 
