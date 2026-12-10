@@ -213,6 +213,8 @@ else
   run_stage "markdown-links" "$PYTHON" .github/scripts/check_readme_links.py
   run_stage "markdown-inventory" "$PYTHON" tools/validate_markdown_inventory.py
   run_stage "markdown-inventory-tests" "$PYTHON" -m unittest discover -s tests -p test_markdown_inventory.py -v
+  run_stage "platform-capability-matrix" "$PYTHON" scripts/validate_platform_matrix.py
+  run_stage "platform-capability-matrix-tests" "$PYTHON" -m unittest tests.test_platform_matrix -v
   run_stage "visual-canon" "$PYTHON" tools/validate_visual_canon.py reaper/ui_theme.py
   run_stage "most-function-contracts" "$PYTHON" tools/validate_most_functions.py
   run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
