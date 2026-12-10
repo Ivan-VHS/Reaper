@@ -172,6 +172,22 @@ class ReaperStudio(tk.Tk):
         )
         menu.add_cascade(label="Профиль и окружения", menu=profile_menu)
 
+        extension_menu = tk.Menu(menu, tearoff=False)
+        extension_menu.add_command(
+            label="Анализировать текущий модуль",
+            command=self.extensions_analyze_current,
+        )
+        extension_menu.add_separator()
+        extension_menu.add_command(
+            label="Синтезировать .neka (каскад)…",
+            command=lambda: self.extensions_build("neka"),
+        )
+        extension_menu.add_command(
+            label="Синтезировать .necp (композиция)…",
+            command=lambda: self.extensions_build("necp"),
+        )
+        menu.add_cascade(label="Нейрофункции и расширения", menu=extension_menu)
+
         object_menu = tk.Menu(menu, tearoff=False)
         object_menu.add_command(
             label="Параметры встроенной сборки…",
@@ -1419,6 +1435,93 @@ class ReaperStudio(tk.Tk):
             f"warnings={', '.join(report['warnings']) or 'none'}\n"
             "LEXICAL ADVISORY ONLY — source was not compiled or executed."
         )
+
+    def extensions_analyze_current(self) -> None:
+        """Show the semantic extension classifier report for the active source."""
+        if self.current_file is None:
+            messagebox.showinfo(
+                "Анализ расширений",
+                "Сначала откройте файл Reaper (.rpr).",
+                parent=self,
+            )
+            return
+        try:
+            from .module_extensions import analyze_module
+            report = analyze_module(self.current_file)
+        except (OSError, UnicodeError, ValueError, TypeError) as error:
+            messagebox.showerror("Анализ расширений", str(error), parent=self)
+            return
+        self._append_output(
+            "REAPER EXTENSION ANALYSIS\n"
+            + pprint.pformat(report, sort_dicts=True)
+        )
+        status = "нейрофункциональный" if report["is_neuro_dominant"] else "обычный"
+        self.status.set(
+            f"Extension analysis · {status} · score={report['neuro_score']:.2f}"
+        )
+        diagnostic_text = "\n".join(
+            item["message"] for item in report["diagnostics"]
+        )
+        messagebox.showinfo(
+            "Анализ расширений",
+            f"Файл: {self.current_file.name}\n"
+            f"Neuro score: {report['neuro_score']:.2f}\n"
+            f"Классификация: {status}"
+            + (f"\n\n{diagnostic_text}" if diagnostic_text else ""),
+            parent=self,
+        )
+
+    def extensions_build(self, extension: str = "neka") -> None:
+        """Build a .neka or .necp bundle from the selected source directory."""
+        if extension not in {"neka", "necp"}:
+            messagebox.showerror(
+                "Синтез расширений",
+                f"Неподдерживаемый режим: .{extension}",
+                parent=self,
+            )
+            return
+        initial_dir = (
+            self.project_root
+            or (self.current_file.parent if self.current_file is not None else Path.cwd())
+        )
+        target_name = f"code.{extension}.rpr"
+        filename = filedialog.asksaveasfilename(
+            parent=self,
+            title=f"Синтезировать Reaper .{extension}",
+            initialdir=str(initial_dir),
+            initialfile=target_name,
+            defaultextension=".rpr",
+            filetypes=(
+                (f"Reaper .{extension} bundle", f"*.{extension}.rpr"),
+                ("Reaper source", "*.rpr"),
+                ("All files", "*.*"),
+            ),
+        )
+        if not filename:
+            return
+        try:
+            from .module_extensions import build_bundle
+            artifact = build_bundle(Path(filename), write=True)
+        except (OSError, UnicodeError, ValueError, TypeError) as error:
+            messagebox.showerror("Синтез расширений", str(error), parent=self)
+            return
+
+        self._append_output(
+            "REAPER NEUROFUNCTION BUNDLE\n"
+            + pprint.pformat(artifact.report(), sort_dicts=True)
+        )
+        self.status.set(
+            f"Собран .{artifact.extension} · {len(artifact.stages)} нейрофункций"
+        )
+        if self.project_root is None:
+            self.project_root = Path(filename).parent
+            self._populate_project_tree()
+        if messagebox.askyesno(
+            "Сборка завершена",
+            f"Создан исполняемый модуль:\n{filename}\n\nОткрыть его в редакторе?",
+            parent=self,
+        ) and self._confirm_discard():
+            self._load_file(Path(filename))
 
     def embedded_build(self) -> None:
         """Create an argv-style build plan without starting a compiler process."""

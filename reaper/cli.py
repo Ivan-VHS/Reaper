@@ -107,6 +107,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
+    if arguments and arguments[0] == "extensions":
+        from .extension_cli import main as extensions_main
+        return extensions_main(arguments[1:])
     if arguments and arguments[0] == "--explain":
         if len(arguments) != 2:
             print("Usage: python -m reaper --explain RPR-E0013", file=sys.stderr)
