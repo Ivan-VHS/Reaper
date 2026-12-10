@@ -44,9 +44,9 @@
           "docs/REAPER_SEMANTIC_CORE_V1.md"
         ],
         "tests": [
-          "conformance/manifest.v1.json",
-          "tests/test_lexer.py",
-          "tests/test_parser.py"
+          "tests/test_lexer.c",
+          "tests/test_parser.c",
+          "conformance/manifest.v1.json"
         ],
         "limits": [
           "The implemented grammar is a bounded language slice; grammar v2 proposals are not enabled syntax."
