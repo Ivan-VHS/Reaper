@@ -588,7 +588,11 @@ def build_bundle(
     orchestration: list[_ParsedModule] = []
     for module in modules:
         if module.name.has_cascade or module.name.has_compose:
-            orchestration.append(module)
+            if (
+                (mode == "cascade" and module.name.has_cascade)
+                or (mode == "parallel-compose" and module.name.has_compose)
+            ):
+                orchestration.append(module)
             continue
         if module.name.has_neuro or module.score >= threshold:
             if module.name.has_neuro and module.score < threshold:
@@ -610,7 +614,9 @@ def build_bundle(
     if len({stage.name for stage in stages}) != len(stages):
         raise ExtensionError("neuro stage names must be unique across all selected modules")
 
-    links, merge_policy = _parse_links(modules)
+    # Only the orchestration role paired with the output suffix participates:
+    # .neka/.kane consume .ka links, while .necp consumes .cp merge policy.
+    links, merge_policy = _parse_links(orchestration)
     if extension in {"neka", "kane"}:
         ordered_stages = _order_cascade(stages, links)
         for left, right in zip(ordered_stages, ordered_stages[1:]):
@@ -638,7 +644,12 @@ def build_bundle(
     )
     fingerprint = hashlib.sha256()
     fingerprint.update(generated_source.encode("utf-8"))
-    for module in sorted(modules, key=lambda item: str(item.path).casefold()):
+    input_paths = {stage.module_path for stage in ordered_stages}
+    input_paths.update(str(module.path) for module in orchestration)
+    for module in sorted(
+        (item for item in modules if str(item.path) in input_paths),
+        key=lambda item: str(item.path).casefold(),
+    ):
         fingerprint.update(str(module.path).encode("utf-8"))
         fingerprint.update(b"\0")
         fingerprint.update(module.source.encode("utf-8"))
