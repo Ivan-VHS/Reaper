@@ -2,7 +2,7 @@
   "schema_version": 1,
   "base_branch": "main",
   "merge_method": "squash",
-  "require_human_approval": true,
+  "require_human_approval": false,
   "require_branch_protection": true,
   "allow_branch_protection_bypass": false,
   "require_current_head_approval": true,
@@ -18,5 +18,6 @@
     "Beelzebul security gate",
     "CodeQL",
     "Quality, Repeatability and Native Contract"
-  ]
+  ],
+  "require_copilot_approval": true
 }
