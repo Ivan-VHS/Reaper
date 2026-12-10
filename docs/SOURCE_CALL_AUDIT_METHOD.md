@@ -19,7 +19,7 @@ No Python, package manager, database, framework or third-party C library is need
 
 ## Coverage
 
-The scanner traverses regular files below the repository root while excluding source-control data, package caches, generated build trees and vendored trees. It records C/C++, Rust, Python, JavaScript/TypeScript, Go, C#, Java, Kotlin, Swift, PHP, SQL, shell, Lua, Zig, Haskell, Erlang, Reaper and assembly source. It also inspects selected build manifests and JSON/TOML/YAML/CMake/UI configuration files.
+The scanner traverses regular files below the repository root while excluding source-control data, package caches, generated build trees and vendored trees. It skips files larger than 64 MiB and drops individual lines that exceed the fixed 64 KiB scan buffer, avoiding unbounded line-buffer growth. It records C/C++, Rust, Python, JavaScript/TypeScript, Go, C#, Java, Kotlin, Swift, PHP, SQL, shell, Lua, Zig, Haskell, Erlang, Reaper and assembly source. It also inspects selected build manifests and JSON/TOML/YAML/CMake/UI configuration files.
 
 Detected candidate classes include language imports and C/C++ headers; dynamic native-library loading (`ctypes`, `dlopen`, `LoadLibrary`); process spawning and shell execution; HTTP/socket clients; SQLite/PostgreSQL; Tk, Qt, Slint, GTK and egui; Z3/SMT; CMake package/source/link declarations; package declarations and remote sources; first-party Reaper bridges; Pytyliki DSP compatibility reuse; and selected OS, kernel and firmware APIs.
 
@@ -37,4 +37,4 @@ No dependency may be removed until all production call sites and release paths a
 
 ## Acceptance checks
 
-`test_original_audit.sh` creates a bounded fixture with known imports and API boundaries, compiles the scanner with warnings as errors, checks the expected classifications and confirms that vendored content is excluded. The fleet workflow must finish with zero traversal/I/O errors for every repository.
+`test_original_audit.sh` creates a bounded fixture with known imports and API boundaries, compiles the scanner with warnings as errors, checks the expected classifications, confirms that vendored content is excluded, and verifies that oversized files and overlong lines are handled within the scanner's configured bounds. The fleet workflow must finish with zero traversal/I/O errors for every repository.
