@@ -236,6 +236,7 @@ else
   fi
 
   run_stage "semantic-core-conformance" "$PYTHON" -m unittest tests.test_conformance -v
+  run_stage "typed-binding-conformance" "$PYTHON" -m unittest tests.test_typed_bindings tests.test_typecheck -v
   run_stage "lsp-dap-ide-protocols" "$PYTHON" -m unittest tests.test_ide_protocols tests.test_language_service tests.test_ide_support -v
   run_stage "complete-reference-test-suite" "$PYTHON" -m unittest discover -s tests -v
   run_function_stage "executable-examples" verify_examples
