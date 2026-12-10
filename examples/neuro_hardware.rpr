@@ -1,0 +1,57 @@
+# Reaper Neuro Hardware Functions v1 conformance fixture.
+import "../stdlib/neuro_hardware.rpr" as neuro
+
+make delta := neuro["cold_difference"](35.0, 31.0, 0.5)
+assert(delta[0] == "OK" and delta[1] == 4.0, "cold difference must return a bounded delta")
+make quiet_delta := neuro["cold_difference"](30.1, 30.0, 0.2)
+assert(quiet_delta[0] == "OK" and quiet_delta[1] == 0, "deadband must suppress measurement noise")
+
+make cloud_local := neuro["cloud_power_plan"](3, 4, 100, false)
+assert(cloud_local[0] == "OK" and cloud_local[1] == 81 and cloud_local[2] == 4, "bounded power plan must compute a^n")
+assert(cloud_local[3] == "local_only" and cloud_local[4] == false, "cloud planning must not transfer data")
+make cloud_opt_in := neuro["cloud_power_plan"](2, 5, 64, true)
+assert(cloud_opt_in[0] == "OK" and cloud_opt_in[3] == "remote_eligible_no_transfer", "remote opt-in only marks eligibility")
+make cloud_overflow := neuro["cloud_power_plan"](9, 5, 1000, false)
+assert(cloud_overflow[0] == "ERR", "power budget overflow must fail closed")
+
+make copper := neuro["copper_thermal_estimate"](2.0, 0.001, 0.0001, 400.0)
+assert(copper[0] == "OK" and copper[1] == 0.025 and copper[2] == 0.05, "copper estimate must use Rth=L/(kA)")
+make pcb := neuro["pcb_load_assess"](2.0, 0.05, 3.0)
+assert(pcb[0] == "OK" and pcb[1] == 0.2 and pcb[3] == true, "PCB trace estimate must calculate I squared R")
+make pcb_overload := neuro["pcb_load_assess"](4.0, 0.05, 3.0)
+assert(pcb_overload[0] == "OK" and pcb_overload[3] == false, "over-current must be reported, never hidden")
+
+make power := neuro["peripheral_power_sum"]([20.0, 15.0, 10.0], 60.0)
+assert(power[0] == "OK" and power[1] == 45.0 and power[2] == 15.0 and power[3] == true, "power must aggregate within one rail")
+make boost := neuro["boost_headroom"](20.0, 40.0, 15.0, 30.0, 0.8)
+assert(boost[0] == "OK" and boost[1] == 0.5, "boost score must be bounded by the tightest headroom")
+
+make hardware := neuro["hardware_equivalence"](["x86_64", "avx2"], ["x86_64", "avx2", "sse4"])
+assert(hardware[0] == "OK" and hardware[1] == true and hardware[2] == 1.0, "required hardware features must match")
+make hardware_missing := neuro["hardware_equivalence"](["x86_64", "avx512"], ["x86_64"])
+assert(hardware_missing[0] == "OK" and hardware_missing[1] == false and size(hardware_missing[3]) == 1, "missing features must be explicit")
+
+make abi_a := [1, "x86_64", 64, "little", "DABI64"]
+make abi_b := [1, "x86_64", 64, "little", "DABI64"]
+make abi_c := [2, "x86_64", 64, "little", "DABI64"]
+assert(neuro["system_equivalence"](abi_a, abi_b)[1] == true, "identical system ABIs must match")
+assert(neuro["system_equivalence"](abi_a, abi_c)[1] == false, "different ABI major versions must not match")
+
+make trace := ["boot", "map-ready", "scheduler-ready"]
+make reverse := neuro["debugger_step"](trace, 2, -1)
+assert(reverse[0] == "OK" and reverse[1] == "map-ready" and reverse[2] == 1, "reverse step must move within recorded snapshots")
+make forward := neuro["debugger_step"](trace, 1, 1)
+assert(forward[0] == "OK" and forward[1] == "scheduler-ready" and forward[2] == 2, "forward step must replay recorded snapshots")
+assert(neuro["debugger_step"](trace, 0, -1)[0] == "END", "reverse boundary must be explicit")
+
+make aggregate := neuro["function_sum"]([1.0, 2.0, 3.0], [0.5, 1.0, 2.0])
+assert(aggregate[0] == "OK" and aggregate[1] == 8.5, "weighted function sum must be deterministic")
+make monopoly := neuro["monopoly_sum"]([0.5, 0.3, 0.2])
+assert(monopoly[0] == "OK" and monopoly[1] == 3800.0, "provider concentration must use HHI")
+assert(neuro["monopoly_sum"]([0.5, 0.3])[0] == "ERR", "incomplete market shares must fail closed")
+
+make neural_model := neural["network"]([1, 1], [[[2.0]]], [[0.0]], ["linear"], 0.1, 100)
+make neural_result := neuro["neural_score"](neural_model, [3.0])
+assert(neural_result[0] == "OK" and neural_result[1][0] == 6.0, "hardware feature model must use the canonical Reaper neural engine")
+
+emit "REAPER_NEURO_HARDWARE_V1:PASS"
