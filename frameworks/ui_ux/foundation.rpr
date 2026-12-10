@@ -1,0 +1,44 @@
+# Reaper UI/UX Foundation v1 — stable entry point for five cooperating frameworks.
+import "reaper_canvas_engine.rpr" as canvas
+import "reaper_design_system.rpr" as design
+import "reaper_ux_flow.rpr" as flow
+import "reaper_data_ui.rpr" as data_ui
+import "reaper_quality_forge.rpr" as quality
+
+export make REAPER_UI_UX_FOUNDATION_SCHEMA := "reaper.ui-ux-foundation.v1"
+export make REAPER_UI_UX_FOUNDATION_VERSION := 1
+export craft uiux_framework_catalog() {
+    yield [
+        ["reaper-canvas-engine", "ReaperCanvas Engine", "canvas geometry, layers, connections and grids"],
+        ["reaper-design-system", "ReaperDesignSystem", "semantic tokens, themes and component recipes"],
+        ["reaper-ux-flow", "ReaperUXFlow", "screens, states, transitions, reachability and routes"],
+        ["reaper-data-ui", "ReaperDataUI", "schemas, forms, cache freshness and offline queue policy"],
+        ["reaper-quality-forge", "ReaperQualityForge", "accessibility, performance, localization and release gates"]
+    ]
+}
+export craft uiux_framework_ids() {
+    vary ids := []
+    each framework in uiux_framework_catalog() {
+        change ids := push(ids, framework[0])
+    }
+    yield ids
+}
+export craft uiux_foundation_contract_valid() {
+    make catalog := uiux_framework_catalog()
+    when REAPER_UI_UX_FOUNDATION_VERSION != 1 or size(catalog) != 5 { yield false }
+    when size(uiux_framework_ids()) != 5 { yield false }
+    yield canvas["canvas_contract_valid"]()
+        and design["design_contract_valid"]()
+        and flow["uxflow_contract_valid"]()
+        and data_ui["data_ui_contract_valid"]()
+        and quality["quality_forge_contract_valid"]()
+}
+export craft uiux_framework_summary() {
+    yield [
+        [REAPER_UI_UX_FOUNDATION_SCHEMA, REAPER_UI_UX_FOUNDATION_VERSION],
+        [size(uiux_framework_catalog()), "five_cohesive_frameworks"],
+        ["native_rendering", "host_adapter_required"],
+        ["network_and_storage", "explicit_provider_required"],
+        ["release", "human_review_required"]
+    ]
+}

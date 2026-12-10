@@ -1,0 +1,81 @@
+# ReaperUXFlow v1. Screen/state graph; transitions are validated, not dispatched.
+export make REAPER_UX_FLOW_SCHEMA := "reaper.ux-flow.v1"
+export make REAPER_UX_FLOW_VERSION := 1
+# Screen: [id, accessible_name, initial_state, focusable_control_ids].
+export craft uxflow_screen_find(screens, screen_id) {
+    when kind(screens) != "list" or kind(screen_id) != "text" { yield nothing }
+    each screen in screens {
+        when kind(screen) == "list" and size(screen) == 4 and screen[0] == screen_id { yield screen }
+    }
+    yield nothing
+}
+export craft uxflow_screen_valid(screen) {
+    when kind(screen) != "list" or size(screen) != 4 { yield false }
+    when kind(screen[0]) != "text" or size(trim(screen[0])) == 0 { yield false }
+    when kind(screen[1]) != "text" or size(trim(screen[1])) == 0 { yield false }
+    when kind(screen[2]) != "text" or size(trim(screen[2])) == 0 { yield false }
+    when kind(screen[3]) != "list" or size(screen[3]) > 128 { yield false }
+    vary ids := []
+    each control_id in screen[3] {
+        when kind(control_id) != "text" or size(trim(control_id)) == 0 or contains(ids, control_id) { yield false }
+        change ids := push(ids, control_id)
+    }
+    yield true
+}
+# Transition: [from_screen, to_screen, event, guard_state].
+export craft uxflow_transition_valid(transition, screens) {
+    when kind(transition) != "list" or size(transition) != 4 { yield false }
+    when kind(transition[0]) != "text" or kind(transition[1]) != "text" or transition[0] == transition[1] { yield false }
+    when kind(transition[2]) != "text" or size(trim(transition[2])) == 0 { yield false }
+    when kind(transition[3]) != "text" or size(trim(transition[3])) == 0 { yield false }
+    yield uxflow_screen_find(screens, transition[0]) != nothing and uxflow_screen_find(screens, transition[1]) != nothing
+}
+export craft uxflow_graph_valid(screens, transitions, entry_screen) {
+    when kind(screens) != "list" or size(screens) == 0 or size(screens) > 128 { yield false }
+    when kind(transitions) != "list" or size(transitions) > 512 { yield false }
+    vary screen_ids := []
+    each screen in screens {
+        when not uxflow_screen_valid(screen) or contains(screen_ids, screen[0]) { yield false }
+        change screen_ids := push(screen_ids, screen[0])
+    }
+    when uxflow_screen_find(screens, entry_screen) == nothing { yield false }
+    vary edge_ids := []
+    each transition in transitions {
+        when not uxflow_transition_valid(transition, screens) { yield false }
+        make edge_id := transition[0] ++ "::" ++ transition[1] ++ "::" ++ transition[2]
+        when contains(edge_ids, edge_id) { yield false }
+        change edge_ids := push(edge_ids, edge_id)
+    }
+    vary reachable := [entry_screen]
+    each pass in range(0, size(screens)) {
+        each transition in transitions {
+            when contains(reachable, transition[0]) and not contains(reachable, transition[1]) {
+                change reachable := push(reachable, transition[1])
+            }
+        }
+    }
+    yield size(reachable) == size(screens)
+}
+export craft uxflow_route_valid(path, screens, transitions) {
+    when kind(path) != "list" or size(path) == 0 or size(path) > 128 { yield false }
+    each screen_id in path {
+        when uxflow_screen_find(screens, screen_id) == nothing { yield false }
+    }
+    when size(path) > 1 {
+        each index in range(0, size(path) - 1) {
+            vary found := false
+            each transition in transitions {
+                when transition[0] == path[index] and transition[1] == path[index + 1] { change found := true }
+            }
+            when not found { yield false }
+        }
+    }
+    yield true
+}
+export craft uxflow_state_valid(state, allowed_states) {
+    when kind(state) != "text" or kind(allowed_states) != "list" { yield false }
+    yield contains(allowed_states, state)
+}
+export craft uxflow_contract_valid() {
+    yield REAPER_UX_FLOW_VERSION == 1
+}

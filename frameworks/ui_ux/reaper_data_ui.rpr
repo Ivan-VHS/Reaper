@@ -1,0 +1,108 @@
+# ReaperDataUI v1. Pure data/form/cache/queue contracts; providers own I/O and persistence.
+export make REAPER_DATA_UI_SCHEMA := "reaper.data-ui.v1"
+export make REAPER_DATA_UI_VERSION := 1
+export make REAPER_DATA_UI_MAX_FIELDS := 128
+export make REAPER_DATA_UI_MAX_QUEUE := 64
+# Field: [id, type, required, max_text_length, min_number, max_number, allowed_values].
+export craft data_field_find(fields, field_id) {
+    when kind(fields) != "list" or kind(field_id) != "text" { yield nothing }
+    each field in fields {
+        when kind(field) == "list" and size(field) == 7 and field[0] == field_id { yield field }
+    }
+    yield nothing
+}
+export craft data_field_valid(field) {
+    when kind(field) != "list" or size(field) != 7 { yield false }
+    when kind(field[0]) != "text" or size(trim(field[0])) == 0 { yield false }
+    when not contains(["text", "number", "boolean", "choice"], field[1]) { yield false }
+    when kind(field[2]) != "boolean" { yield false }
+    when kind(field[3]) != "number" or field[3] < 0 or field[3] > 4096 or field[3] % 1 != 0 { yield false }
+    when kind(field[4]) != "number" or kind(field[5]) != "number" or field[4] > field[5] { yield false }
+    when kind(field[6]) != "list" or size(field[6]) > 256 { yield false }
+    when field[1] == "choice" and size(field[6]) == 0 { yield false }
+    when field[1] != "choice" and size(field[6]) != 0 { yield false }
+    yield true
+}
+export craft data_schema_valid(fields) {
+    when kind(fields) != "list" or size(fields) == 0 or size(fields) > REAPER_DATA_UI_MAX_FIELDS { yield false }
+    vary ids := []
+    each field in fields {
+        when not data_field_valid(field) or contains(ids, field[0]) { yield false }
+        change ids := push(ids, field[0])
+    }
+    yield true
+}
+export craft data_value_find(values, field_id) {
+    when kind(values) != "list" { yield nothing }
+    each item in values {
+        when kind(item) == "list" and size(item) == 2 and item[0] == field_id { yield item }
+    }
+    yield nothing
+}
+export craft data_value_valid(field, value) {
+    when field[1] == "text" {
+        when kind(value) != "text" or size(value) > field[3] { yield false }
+        when field[2] and size(trim(value)) == 0 { yield false }
+        yield true
+    }
+    when field[1] == "number" {
+        when kind(value) != "number" or value != value { yield false }
+        yield value >= field[4] and value <= field[5]
+    }
+    when field[1] == "boolean" { yield kind(value) == "boolean" }
+    when field[1] == "choice" { yield contains(field[6], value) }
+    yield false
+}
+export craft data_form_validate(fields, values) {
+    when not data_schema_valid(fields) { yield ["ERR", "form schema is invalid"] }
+    when kind(values) != "list" or size(values) > REAPER_DATA_UI_MAX_FIELDS { yield ["ERR", "form values must be a bounded list"] }
+    vary issues := []
+    vary seen_ids := []
+    each item in values {
+        when kind(item) != "list" or size(item) != 2 {
+            change issues := push(issues, "malformed value row")
+        }
+        when kind(item) == "list" and size(item) == 2 {
+            when kind(item[0]) != "text" or size(trim(item[0])) == 0 { change issues := push(issues, "value id is missing") }
+            when contains(seen_ids, item[0]) { change issues := push(issues, "duplicate value: " ++ text(item[0])) }
+            when not contains(seen_ids, item[0]) { change seen_ids := push(seen_ids, item[0]) }
+            make field := data_field_find(fields, item[0])
+            when field == nothing { change issues := push(issues, "unknown field: " ++ text(item[0])) }
+            when field != nothing and not data_value_valid(field, item[1]) { change issues := push(issues, "invalid value: " ++ text(item[0])) }
+        }
+    }
+    each field in fields {
+        when field[2] and data_value_find(values, field[0]) == nothing { change issues := push(issues, "required field missing: " ++ field[0]) }
+    }
+    yield ["OK", issues, size(issues) == 0]
+}
+# Cache row: [key, immutable_payload_reference, stored_at_seconds].
+export craft data_cache_fresh(entry, now_seconds, maximum_age_seconds) {
+    when kind(entry) != "list" or size(entry) != 3 { yield false }
+    when kind(entry[0]) != "text" or size(trim(entry[0])) == 0 or kind(entry[1]) != "text" or size(trim(entry[1])) == 0 { yield false }
+    when kind(now_seconds) != "number" or kind(entry[2]) != "number" or kind(maximum_age_seconds) != "number" { yield false }
+    when now_seconds < entry[2] or maximum_age_seconds < 0 { yield false }
+    yield now_seconds - entry[2] <= maximum_age_seconds
+}
+# Offline operation: [id, idempotency_key, action, target_reference, payload_reference, sequence].
+export craft data_offline_operation_valid(operation) {
+    when kind(operation) != "list" or size(operation) != 6 { yield false }
+    each index in range(0, 5) {
+        when kind(operation[index]) != "text" or size(trim(operation[index])) == 0 { yield false }
+    }
+    when kind(operation[5]) != "number" or operation[5] < 0 or operation[5] % 1 != 0 { yield false }
+    yield true
+}
+export craft data_offline_enqueue(queue, operation) {
+    when kind(queue) != "list" or size(queue) >= REAPER_DATA_UI_MAX_QUEUE { yield ["ERR", "offline queue is full or invalid"] }
+    when not data_offline_operation_valid(operation) { yield ["ERR", "offline operation is invalid"] }
+    each previous in queue {
+        when not data_offline_operation_valid(previous) { yield ["ERR", "existing queue contains an invalid operation"] }
+        when previous[0] == operation[0] or previous[1] == operation[1] { yield ["ERR", "duplicate operation or idempotency key"] }
+        when previous[5] >= operation[5] { yield ["ERR", "queue sequence must increase"] }
+    }
+    yield ["OK", push(queue, operation)]
+}
+export craft data_ui_contract_valid() {
+    yield REAPER_DATA_UI_VERSION == 1 and REAPER_DATA_UI_MAX_QUEUE == 64 and REAPER_DATA_UI_MAX_FIELDS == 128
+}

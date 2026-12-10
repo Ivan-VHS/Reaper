@@ -1,0 +1,74 @@
+# ReaperDesignSystem v1. Semantic tokens; native hosts resolve fonts and pixels.
+export make REAPER_DESIGN_SYSTEM_SCHEMA := "reaper.design-system.v1"
+export make REAPER_DESIGN_SYSTEM_VERSION := 1
+export craft design_dark_tokens() {
+    yield [
+        ["page", "#050505", "background"], ["surface", "#101010", "surface"],
+        ["elevated", "#181818", "elevated"], ["foreground", "#FFFFFF", "foreground"],
+        ["secondary", "#D8D8D8", "secondary"], ["muted", "#A3A3A3", "muted"],
+        ["primary", "#FFD700", "primary"], ["on_primary", "#070707", "on_primary"],
+        ["focus", "#FFE36E", "focus"], ["success", "#6EDAA3", "success"],
+        ["warning", "#FFD700", "warning"], ["danger", "#FF7777", "danger"],
+        ["info", "#79B8FF", "info"]
+    ]
+}
+export craft design_light_tokens() {
+    yield [
+        ["page", "#F5F6F8", "background"], ["surface", "#FFFFFF", "surface"],
+        ["elevated", "#ECEFF3", "elevated"], ["foreground", "#111111", "foreground"],
+        ["secondary", "#424242", "secondary"], ["muted", "#616161", "muted"],
+        ["primary", "#FFD700", "primary"], ["on_primary", "#070707", "on_primary"],
+        ["focus", "#6B4E00", "focus"], ["success", "#176B3A", "success"],
+        ["warning", "#805500", "warning"], ["danger", "#B42318", "danger"],
+        ["info", "#1D5FC4", "info"]
+    ]
+}
+export craft design_token_find(tokens, token_name) {
+    when kind(tokens) != "list" or kind(token_name) != "text" { yield nothing }
+    each token in tokens {
+        when kind(token) == "list" and size(token) == 3 and token[0] == token_name { yield token }
+    }
+    yield nothing
+}
+export craft design_palette_valid(tokens) {
+    when kind(tokens) != "list" or size(tokens) != 13 { yield false }
+    vary names := []
+    vary roles := []
+    each token in tokens {
+        when kind(token) != "list" or size(token) != 3 { yield false }
+        when kind(token[0]) != "text" or size(trim(token[0])) == 0 { yield false }
+        when kind(token[1]) != "text" or size(token[1]) != 7 { yield false }
+        when kind(token[2]) != "text" or size(trim(token[2])) == 0 { yield false }
+        when contains(names, token[0]) or contains(roles, token[2]) { yield false }
+        change names := push(names, token[0])
+        change roles := push(roles, token[2])
+    }
+    each role in ["background", "surface", "elevated", "foreground", "secondary", "muted", "primary", "on_primary", "focus", "success", "warning", "danger", "info"] {
+        when not contains(roles, role) { yield false }
+    }
+    yield true
+}
+export craft design_theme_resolve(mode, system_dark) {
+    when kind(system_dark) != "boolean" { yield ["ERR", "system_dark must be boolean"] }
+    when mode == "system" {
+        when system_dark { yield ["dark", design_dark_tokens()] }
+        yield ["light", design_light_tokens()]
+    }
+    when mode == "dark" { yield ["dark", design_dark_tokens()] }
+    when mode == "light" { yield ["light", design_light_tokens()] }
+    yield ["ERR", "theme mode must be system, light or dark"]
+}
+# Recipe: [id, accessible_name, semantic_tokens, minimum_hit_target_px].
+export craft design_component_recipe(id, accessible_name, token_names, minimum_hit_target_px) {
+    when kind(id) != "text" or size(trim(id)) == 0 { yield ["ERR", "component id is required"] }
+    when kind(accessible_name) != "text" or size(trim(accessible_name)) == 0 { yield ["ERR", "accessible name is required"] }
+    when kind(token_names) != "list" or size(token_names) == 0 { yield ["ERR", "token references are required"] }
+    when kind(minimum_hit_target_px) != "number" or minimum_hit_target_px < 44 or minimum_hit_target_px > 256 { yield ["ERR", "interactive targets must declare at least 44 px"] }
+    each token_name in token_names {
+        when design_token_find(design_dark_tokens(), token_name) == nothing { yield ["ERR", "unknown semantic token"] }
+    }
+    yield ["OK", [REAPER_DESIGN_SYSTEM_SCHEMA, id, accessible_name, token_names, minimum_hit_target_px, "host_theme_adapter_required"]]
+}
+export craft design_contract_valid() {
+    yield REAPER_DESIGN_SYSTEM_VERSION == 1 and design_palette_valid(design_dark_tokens()) and design_palette_valid(design_light_tokens())
+}

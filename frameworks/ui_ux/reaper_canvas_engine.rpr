@@ -1,0 +1,85 @@
+# ReaperCanvas Engine v1. Semantic scene policy; the native host owns rendering and input.
+export make REAPER_CANVAS_SCHEMA := "reaper.canvas-engine.v1"
+export make REAPER_CANVAS_VERSION := 1
+export make REAPER_CANVAS_MAX_LAYERS := 256
+export craft canvas_text_present(value) {
+    when kind(value) != "text" { yield false }
+    yield size(trim(value)) > 0
+}
+export craft canvas_number_between(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value != value or value < minimum or value > maximum { yield false }
+    yield true
+}
+# Layer: [id, kind, x, y, width, height, z_index, visible].
+export craft canvas_layer_valid(layer) {
+    when kind(layer) != "list" or size(layer) != 8 { yield false }
+    when not canvas_text_present(layer[0]) { yield false }
+    when not contains(["vector", "shader", "bitmap", "text", "group", "guide"], layer[1]) { yield false }
+    when not canvas_number_between(layer[2], -1000000, 1000000) { yield false }
+    when not canvas_number_between(layer[3], -1000000, 1000000) { yield false }
+    when not canvas_number_between(layer[4], 0.001, 1000000) { yield false }
+    when not canvas_number_between(layer[5], 0.001, 1000000) { yield false }
+    when not canvas_number_between(layer[6], 0, 262144) or layer[6] % 1 != 0 { yield false }
+    when kind(layer[7]) != "boolean" { yield false }
+    yield true
+}
+export craft canvas_layer_find(layers, layer_id) {
+    when kind(layers) != "list" or not canvas_text_present(layer_id) { yield nothing }
+    each layer in layers {
+        when kind(layer) == "list" and size(layer) == 8 and layer[0] == layer_id { yield layer }
+    }
+    yield nothing
+}
+export craft canvas_layers_valid(layers) {
+    when kind(layers) != "list" or size(layers) == 0 or size(layers) > REAPER_CANVAS_MAX_LAYERS { yield false }
+    vary ids := []
+    each layer in layers {
+        when not canvas_layer_valid(layer) { yield false }
+        when contains(ids, layer[0]) { yield false }
+        change ids := push(ids, layer[0])
+    }
+    yield true
+}
+# Connection: [id, from_layer_id, to_layer_id, relation].
+export craft canvas_connection_valid(connection, layers) {
+    when kind(connection) != "list" or size(connection) != 4 { yield false }
+    when not canvas_text_present(connection[0]) or not canvas_text_present(connection[1]) or not canvas_text_present(connection[2]) { yield false }
+    when connection[1] == connection[2] { yield false }
+    when not contains(["visual", "constraint", "data", "interaction"], connection[3]) { yield false }
+    yield canvas_layer_find(layers, connection[1]) != nothing and canvas_layer_find(layers, connection[2]) != nothing
+}
+export craft canvas_connections_valid(connections, layers) {
+    when kind(connections) != "list" or size(connections) > 512 or not canvas_layers_valid(layers) { yield false }
+    vary ids := []
+    each connection in connections {
+        when not canvas_connection_valid(connection, layers) { yield false }
+        when contains(ids, connection[0]) { yield false }
+        change ids := push(ids, connection[0])
+    }
+    yield true
+}
+# Grid: [origin_x, origin_y, step_x, step_y].
+export craft canvas_grid_valid(grid) {
+    when kind(grid) != "list" or size(grid) != 4 { yield false }
+    when not canvas_number_between(grid[0], -1000000, 1000000) or not canvas_number_between(grid[1], -1000000, 1000000) { yield false }
+    when not canvas_number_between(grid[2], 0.001, 4096) or not canvas_number_between(grid[3], 0.001, 4096) { yield false }
+    yield true
+}
+export craft canvas_snap_policy(grid) {
+    when not canvas_grid_valid(grid) { yield ["ERR", "grid requires finite origins and positive bounded steps"] }
+    yield ["OK", [grid[0], grid[1], grid[2], grid[3], "nearest-half-up", "reaper_ui_snap_coordinate"]]
+}
+export craft canvas_grid_plan(columns, rows, cell_width, cell_height, gap_x, gap_y) {
+    when not canvas_number_between(columns, 1, 128) or columns % 1 != 0 { yield ["ERR", "columns must be an integer from 1 to 128"] }
+    when not canvas_number_between(rows, 1, 128) or rows % 1 != 0 { yield ["ERR", "rows must be an integer from 1 to 128"] }
+    when not canvas_number_between(cell_width, 1, 4096) or not canvas_number_between(cell_height, 1, 4096) { yield ["ERR", "invalid cell extent"] }
+    when not canvas_number_between(gap_x, 0, 256) or not canvas_number_between(gap_y, 0, 256) { yield ["ERR", "invalid grid gap"] }
+    yield ["OK", [columns, rows, columns * cell_width + (columns - 1) * gap_x, rows * cell_height + (rows - 1) * gap_y, "row-major"]]
+}
+export craft canvas_scene_valid(layers, connections, grid) {
+    yield canvas_layers_valid(layers) and canvas_connections_valid(connections, layers) and canvas_grid_valid(grid)
+}
+export craft canvas_contract_valid() {
+    yield REAPER_CANVAS_VERSION == 1 and REAPER_CANVAS_MAX_LAYERS == 256
+}
