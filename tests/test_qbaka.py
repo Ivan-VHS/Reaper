@@ -6,11 +6,19 @@ import unittest
 from pathlib import Path
 
 from reaper.qbaka import QbakaEngine, QbakaError, QbakaProposal, ensure_installed_profiles
-from reaper.runtime import Interpreter
+from reaper.parser import parse
 from reaper.syntax_profiles import get_syntax_profile
 
 
 class QbakaProfileTests(unittest.TestCase):
+    @classmethod
+    def _ast_shape(cls, node):
+        return (
+            node.kind,
+            node.value,
+            tuple(cls._ast_shape(child) for child in (node.children or [])),
+        )
+
     def _proposal(self, *, profile_id="uk-classic-test", extension=".qbk", **overrides):
         data = {
             "profile_id": profile_id,
@@ -41,10 +49,13 @@ class QbakaProfileTests(unittest.TestCase):
             profile = get_syntax_profile("qbaka-uk-classic-test")
             self.assertEqual(profile.grammar_id, "reaper-core-v1")
 
-            output = []
             source = "створити результат := 40 + 2\nпоказати результат\n"
-            Interpreter(output=output.append).run(source, "program.qbk")
-            self.assertEqual(output, ["42"])
+            composed_ast = parse(source, "program.qbk")
+            canonical_ast = parse(
+                "make result := 40 + 2\nemit result\n",
+                "program.rpr",
+            )
+            self.assertEqual(self._ast_shape(composed_ast), self._ast_shape(canonical_ast))
 
     def test_alias_cannot_change_an_inherited_meaning(self):
         proposal = self._proposal(keyword_aliases={"нехай": "emit"})
@@ -122,10 +133,13 @@ class QbakaProfileTests(unittest.TestCase):
             self.assertEqual(report["effective_keyword_aliases"]["створювати"], "make")
             engine.install(child)
 
-            output = []
             source = "створювати число := 21\nпоказувати число\n"
-            Interpreter(output=output.append).run(source, "program.qbh")
-            self.assertEqual(output, ["21"])
+            composed_ast = parse(source, "program.qbh")
+            canonical_ast = parse(
+                "make number := 21\nemit number\n",
+                "program.rpr",
+            )
+            self.assertEqual(self._ast_shape(composed_ast), self._ast_shape(canonical_ast))
 
     def test_malformed_registry_profile_is_reported_and_skipped(self):
         with tempfile.TemporaryDirectory() as temporary:
