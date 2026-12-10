@@ -4,7 +4,7 @@ import unittest
 
 import inspect
 from reaper.runtime import Interpreter
-from reaper.compiler import _BUILTINS
+from reaper.compiler import _BUILTINS, compile_source
 from reaper.language_service import BUILTINS as LANGUAGE_BUILTINS
 from reaper.scholastic import (
     ScholasticError,
@@ -156,6 +156,16 @@ class ScholasticDisputationTests(unittest.TestCase):
 
 
 class ScholasticRuntimeIntegrationTests(unittest.TestCase):
+    SOURCE = """\
+make ctx0 := scholastic_context()
+make ctx1 := scholastic_axiom(ctx0, "p", "P")
+make ctx2 := scholastic_axiom(ctx1, "p_implies_q", "P -> Q")
+make ctx3 := scholastic_modus_ponens(ctx2, "q", "p_implies_q", "p")
+make certificate := scholastic_theorem(ctx3, "Q follows from P", "q")
+emit scholastic_verify(certificate)
+emit scholastic_normalize("Q")
+"""
+
     EXPECTED = {
         "scholastic_normalize", "scholastic_context", "scholastic_assume",
         "scholastic_axiom", "scholastic_truth", "scholastic_modus_ponens",
@@ -176,6 +186,8 @@ class ScholasticRuntimeIntegrationTests(unittest.TestCase):
                 self.assertIn('register("' + name + '"', source)
 
     def test_static_checker_has_signatures_for_the_scholastic_surface(self) -> None:
+        unit = compile_source(self.SOURCE, strict=True)
+        self.assertEqual(unit.format_version, 1)
         self.assertTrue(self.EXPECTED.issubset(_BUILTINS))
         self.assertEqual(_BUILTINS["scholastic_context"], (0, 0, "ProofContext"))
         self.assertEqual(_BUILTINS["scholastic_or_elim"], (7, 7, "ProofContext"))
