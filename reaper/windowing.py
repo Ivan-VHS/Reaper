@@ -117,7 +117,8 @@ def place_popup_window(
 def release_popup(window: tk.Toplevel, restore: tk.Misc | None = None) -> None:
     """Release a modal grab before destruction and restore the prior editor."""
     try:
-        if window.grab_current() is not None:
+        current_grab = window.grab_current()
+        if current_grab is not None and current_grab.winfo_toplevel() is window:
             window.grab_release()
     except tk.TclError:
         pass
