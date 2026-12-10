@@ -272,12 +272,14 @@ class TypeChecker:
             return
         if node.kind == "declare":
             name, mutable = node.value[:2]
-            declared_type = node.value[2] if len(node.value) > 2 else None
+            metadata = node.metadata or {}
+            declared_type = metadata.get("declared_type")
+            if declared_type is None and len(node.value) > 2:
+                declared_type = node.value[2]
             value_type = self._expression(children[0])
             if declared_type is not None:
-                if not is_fixed_integer_type(declared_type):
-                    self._report(node, "RPR-T0010", f"unsupported fixed-width integer type '{declared_type}'")
-                else:
+                self._validate_type_expression(declared_type, node)
+                if is_fixed_integer_type(declared_type):
                     literal_value = _integer_literal_value(children[0])
                     if literal_value is not None:
                         if fixed_integer_fits(literal_value, declared_type):
@@ -286,10 +288,20 @@ class TypeChecker:
                             self._report(node, "RPR-T0011", f"integer literal is outside the {declared_type} range")
                             value_type = declared_type
                     elif value_type != declared_type:
-                        self._report(node, "RPR-T0012", f"cannot initialize {declared_type} with {value_type}; use a value of the same fixed-width type")
+                        self._report(
+                            node, "RPR-T0012",
+                            f"cannot initialize {declared_type} with {value_type}; use a value of the same fixed-width type",
+                        )
                         value_type = declared_type
                     else:
                         value_type = declared_type
+                else:
+                    if not self._assignable(declared_type, value_type):
+                        self._report(
+                            node, "RPR-T0012",
+                            f"cannot initialize {declared_type} with {value_type}",
+                        )
+                    value_type = declared_type
             self.scopes[-1][name] = Binding(value_type, mutable)
             return
         if node.kind == "register":
