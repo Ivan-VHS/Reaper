@@ -4,7 +4,6 @@
 **Registry contract:** `reaper.qbaka.registry.v1`  
 **Validation contract:** `reaper.qbaka.validation.v1`  
 **Canonical grammar:** `reaper-core-v1`  
-**Registry schema:** [qbaka.registry.v1.schema.json](../schemas/qbaka.registry.v1.schema.json)  
 **Registry schema:** [qbaka.registry.v1.schema.json](../schemas/qbaka.registry.v1.schema.json)
 
 Q-baka lets independently authored Reaper syntax profiles compose their vocabularies into one versioned surface profile. The composed profile is interpreted by the existing Reaper lexer, parser, semantic checks and runtime. It does not create a parallel language runtime.
