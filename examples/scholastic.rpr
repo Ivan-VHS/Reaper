@@ -2,8 +2,8 @@
 # Premises are explicit axioms; every inference is a named proof step.
 
 make context0 := scholastic_context()
-make context1 := scholastic_axiom(context0, "human-is-mortal", "Human -> Mortal")
-make context2 := scholastic_axiom(context1, "socrates-is-human", "Human")
+make context1 := scholastic_axiom(context0, "human-is-mortal", "SocratesIsHuman -> SocratesIsMortal")
+make context2 := scholastic_axiom(context1, "socrates-is-human", "SocratesIsHuman")
 make context3 := scholastic_modus_ponens(context2, "socrates-is-mortal", "human-is-mortal", "socrates-is-human")
 
 make theorem := scholastic_theorem(context3, "Socrates is mortal", "socrates-is-mortal")
