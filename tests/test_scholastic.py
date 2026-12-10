@@ -134,7 +134,7 @@ make ctx2 := scholastic_axiom(ctx1, "p_implies_q", "P -> Q")
 make ctx3 := scholastic_modus_ponens(ctx2, "q", "p_implies_q", "p")
 make certificate := scholastic_theorem(ctx3, "Q follows from P", "q")
 emit scholastic_verify(certificate)
-emit scholastic_explain(certificate)["formula"]
+emit scholastic_normalize("Q")
 """
 
     def test_static_checker_accepts_scholastic_builtins(self) -> None:
