@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "gpu-render-compute-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": ["c", "reaper"],
+  "rationale": "A bounded C17 tensor reference kernel provides real executable matrix and quantization behavior, while the canonical Reaper module defines portable GPU/render/compute contracts. OS-specific device and driver ownership remains in DAK."
+}
