@@ -323,9 +323,9 @@ def formula_entails(premises: Sequence[str], conclusion: str) -> bool:
     """Return whether every truth assignment satisfying premises satisfies conclusion."""
     parsed_premises = tuple(parse_formula(item) for item in premises)
     parsed_conclusion = parse_formula(conclusion)
+    all_formulas = (*parsed_premises, parsed_conclusion)
     variables = sorted(
-        set().union(*(formula_variables(item) for item in parsed_premises),
-                    formula_variables(parsed_conclusion))
+        set().union(*(formula_variables(item) for item in all_formulas))
     )
     if len(variables) > 16:
         raise ScholasticError("RPR-SCH-0607", "argument exceeds the 16-variable truth-table limit")
