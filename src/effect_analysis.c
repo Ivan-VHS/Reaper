@@ -27,6 +27,7 @@ ReaperEffectStatus reaper_effect_analyze(
     const ReaperEffectPolicy *policy,
     ReaperEffectSummary *summaries, size_t summary_capacity,
     ReaperEffectError *error) {
+    uint16_t call_targets[REAPER_EFFECT_ANALYSIS_MAX_CALLS];
     size_t index, round;
     int changed;
     if (error != NULL) memset(error, 0, sizeof(*error));
@@ -74,10 +75,12 @@ ReaperEffectStatus reaper_effect_analyze(
         for (call_index = function->first_call;
              call_index < (size_t)function->first_call + function->call_count;
              ++call_index)
-            if (find_function(functions, function_count,
-                              calls[call_index].callee_function_id) == SIZE_MAX)
+            const size_t callee_index = find_function(
+                functions, function_count, calls[call_index].callee_function_id);
+            if (callee_index == SIZE_MAX)
                 return fail(error, REAPER_EFFECT_UNKNOWN_CALLEE, function->id,
                             call_index, 0u, "call target does not exist in this module");
+            call_targets[call_index] = (uint16_t)callee_index;
     }
     for (round = 0u; round <= function_count; ++round) {
         changed = 0;
@@ -88,8 +91,7 @@ ReaperEffectStatus reaper_effect_analyze(
             for (call_index = function->first_call;
                  call_index < (size_t)function->first_call + function->call_count;
                  ++call_index) {
-                const size_t callee_index = find_function(
-                    functions, function_count, calls[call_index].callee_function_id);
+                const size_t callee_index = (size_t)call_targets[call_index];
                 inferred |= summaries[callee_index].inferred_effects;
             }
             if (inferred != summaries[index].inferred_effects) {
