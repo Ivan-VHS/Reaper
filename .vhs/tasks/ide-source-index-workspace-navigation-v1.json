@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "ide-source-index-workspace-navigation-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "python",
+    "c"
+  ],
+  "rationale": "Reaper remains the product authority; the existing Python compatibility bridge and a regression-tested C17 source-coordinate leaf are supporting implementation surfaces."
+}

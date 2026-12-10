@@ -1,5 +1,5 @@
 import unittest
-from reaper.language_service import LanguageService, LanguagePluginRegistry
+from reaper.language_service import LanguageService, LanguagePluginRegistry, _offset
 from reaper.lsp import LspServer
 
 class WorkbenchTests(unittest.TestCase):
@@ -63,10 +63,10 @@ reg total := 1
             self.service.workspace_symbols("", limit=501)
 
     def test_navigation_references_and_rename_validation(self):
-        uri="file:///x.rpr"; self.s.open(uri,"make total := 1\nemit total"); self.s.analyze(uri)
-        self.assertEqual(len(self.s.references(uri,"total")),2)
-        self.assertEqual(len(self.s.rename(uri,"total","sum")),2)
-        with self.assertRaises(ValueError): self.s.rename(uri,"total","when")
+        uri="file:///x.rpr"; self.service.open(uri,"make total := 1\nemit total"); self.service.analyze(uri)
+        self.assertEqual(len(self.service.references(uri,"total")),2)
+        self.assertEqual(len(self.service.rename(uri,"total","sum")),2)
+        with self.assertRaises(ValueError): self.service.rename(uri,"total","when")
     def test_incremental_change_rejects_stale_version(self):
         uri = "file:///x.rpr"
         self.service.open(uri, "emit 1", 1)
@@ -173,6 +173,42 @@ class LspAdapterTests(unittest.TestCase):
             [(item["name"], item["location"]["uri"]) for item in response["result"]],
             [("build", "file:///a.rpr"), ("build_pack", "file:///b.rpr")],
         )
+
+    def test_definition_and_references_cross_open_documents(self):
+        declaration_uri = "file:///project/model.rpr"
+        usage_uri = "file:///project/main.rpr"
+        self.server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": declaration_uri, "version": 1, "text": "make total := 7"}
+        }})
+        self.server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": usage_uri, "version": 1, "text": "emit total"}
+        }})
+        definition = self.server.dispatch({
+            "jsonrpc": "2.0", "id": 10, "method": "textDocument/definition",
+            "params": {"textDocument": {"uri": usage_uri}, "position": {"line": 0, "character": 7}},
+        })
+        self.assertEqual(definition["result"]["uri"], declaration_uri)
+        references = self.server.dispatch({
+            "jsonrpc": "2.0", "id": 11, "method": "textDocument/references",
+            "params": {"textDocument": {"uri": usage_uri}, "position": {"line": 0, "character": 7},
+                       "context": {"includeDeclaration": True}},
+        })
+        self.assertEqual({item["uri"] for item in references["result"]},
+                         {declaration_uri, usage_uri})
+        declaration_only = self.server.dispatch({
+            "jsonrpc": "2.0", "id": 12, "method": "textDocument/references",
+            "params": {"textDocument": {"uri": usage_uri}, "position": {"line": 0, "character": 7},
+                       "context": {"includeDeclaration": False}},
+        })
+        self.assertEqual([item["uri"] for item in declaration_only["result"]], [usage_uri])
+
+    def test_completion_fuzzy_score_prefers_identifier_boundaries(self):
+        from reaper.language_service import fuzzy_match_score
+        self.assertGreater(
+            fuzzy_match_score("gfc", "getFileContent"),
+            fuzzy_match_score("gfc", "greatforestcastle"),
+        )
+        self.assertIsNone(fuzzy_match_score("xyz", "getFileContent"))
 
     def test_open_publishes_diagnostics_and_symbols(self):
         self.server.dispatch({"method": "textDocument/didOpen", "params": {
