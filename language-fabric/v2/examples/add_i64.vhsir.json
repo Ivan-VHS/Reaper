@@ -1,0 +1,182 @@
+{
+  "schema": "vhs.ir.v2",
+  "version": "2.0.0",
+  "module_id": "example.checked-add",
+  "origin": {
+    "language_id": "reaper",
+    "language_version": "0.2",
+    "source_digest": "b181824a64d7a0720ef801d2e1ee975e96a18cb0973192b5c60c343b7c9112f5",
+    "adapter_id": "reaper.frontend",
+    "adapter_version": "0.2.0"
+  },
+  "source_maps": [
+    {
+      "source_id": "language-fabric/v2/examples/add_i64.rpr",
+      "source_digest": "b181824a64d7a0720ef801d2e1ee975e96a18cb0973192b5c60c343b7c9112f5",
+      "byte_length": 35,
+      "encoding": "utf8-byte-half-open-v1",
+      "segments": []
+    }
+  ],
+  "target_profile": {
+    "triple": "vhs-unknown-none",
+    "abi": "vhs-vm-v2",
+    "calling_convention": "vhs.vm",
+    "pointer_width": 64,
+    "endianness": "little",
+    "data_layout": "e-p:64:64",
+    "features": []
+  },
+  "runtime_profile": {
+    "execution_model": "reference-vm",
+    "memory_models": [
+      "value"
+    ],
+    "exception_model": "mixed",
+    "concurrency_model": "single-threaded"
+  },
+  "budget": {
+    "source_bytes": 35,
+    "memory_bytes": 65536,
+    "steps": 1000,
+    "recursion_depth": 16,
+    "wall_time_ms": 1000,
+    "output_bytes": 1024,
+    "open_handles": 0
+  },
+  "types": [
+    {
+      "id": "t.i64",
+      "kind": "integer",
+      "name": "i64",
+      "arguments": [],
+      "qualifiers": [
+        "signed",
+        "fixed-width"
+      ],
+      "ownership_model": "value",
+      "width": 64,
+      "signed": true,
+      "alignment": 8,
+      "size_bytes": 8
+    }
+  ],
+  "functions": [
+    {
+      "id": "fn.main",
+      "name": "main",
+      "visibility": "public",
+      "parameters": [],
+      "result_type": "t.i64",
+      "calling_convention": "vhs.vm",
+      "effects": [
+        "panic"
+      ],
+      "memory_model": "value",
+      "attributes": {
+        "entry": true
+      },
+      "blocks": [
+        {
+          "id": "bb.entry",
+          "parameters": [],
+          "instructions": [
+            {
+              "id": "i.const.20",
+              "opcode": "const.int",
+              "result": {
+                "id": "v.20",
+                "type_id": "t.i64",
+                "ownership": "trivial"
+              },
+              "operands": [],
+              "effects": [],
+              "attrs": {
+                "value": 20,
+                "width": 64,
+                "signed": true
+              },
+              "source_span": {
+                "source_id": "language-fabric/v2/examples/add_i64.rpr",
+                "start_byte": 23,
+                "end_byte": 25
+              }
+            },
+            {
+              "id": "i.const.22",
+              "opcode": "const.int",
+              "result": {
+                "id": "v.22",
+                "type_id": "t.i64",
+                "ownership": "trivial"
+              },
+              "operands": [],
+              "effects": [],
+              "attrs": {
+                "value": 22,
+                "width": 64,
+                "signed": true
+              },
+              "source_span": {
+                "source_id": "language-fabric/v2/examples/add_i64.rpr",
+                "start_byte": 28,
+                "end_byte": 30
+              }
+            },
+            {
+              "id": "i.add",
+              "opcode": "arith.add.checked",
+              "result": {
+                "id": "v.42",
+                "type_id": "t.i64",
+                "ownership": "trivial"
+              },
+              "operands": [
+                "v.20",
+                "v.22"
+              ],
+              "effects": [
+                "panic"
+              ],
+              "attrs": {
+                "overflow": "checked",
+                "evaluation_order": "left-to-right"
+              },
+              "source_span": {
+                "source_id": "language-fabric/v2/examples/add_i64.rpr",
+                "start_byte": 23,
+                "end_byte": 30
+              }
+            }
+          ],
+          "terminator": {
+            "kind": "return",
+            "operands": [
+              "v.42"
+            ],
+            "successors": [],
+            "effects": [],
+            "source_span": {
+              "source_id": "language-fabric/v2/examples/add_i64.rpr",
+              "start_byte": 13,
+              "end_byte": 32
+            }
+          }
+        }
+      ],
+      "entry_block": "bb.entry"
+    }
+  ],
+  "entry_points": [
+    "fn.main"
+  ],
+  "declared_effects": [
+    "panic"
+  ],
+  "requested_capabilities": [],
+  "metadata": {
+    "fixture_kind": "schema-and-source-map-example",
+    "expected_result": 42,
+    "execution_evidence": "reaper-reference-vm-subset; tests/test_vhs_ir_v2.py; native-parity-not-yet-implemented"
+  }
+}
