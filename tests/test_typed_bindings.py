@@ -31,8 +31,10 @@ class TypedBindingTests(unittest.TestCase):
         verify(module)
         define = next(item for item in module.code if item.op == "DEFINE")
         self.assertEqual(define.argument, ("octet", False, "u8"))
-        serialized = module.to_json()
-        self.assertIn('"argument": [\n        "octet",\n        false,\n        "u8"', serialized)
+        import json
+
+        serialized = json.loads(module.to_json())
+        self.assertEqual(serialized["code"][1]["argument"], ["octet", False, "u8"])
 
     def test_fixed_width_values_execute_identically_in_treewalk_and_vm(self) -> None:
         source = """
