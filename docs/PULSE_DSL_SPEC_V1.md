@@ -43,8 +43,8 @@ All surface notations lower to one canonical typed plan. The Semantic Core v1 pi
 | control | orchestration, validation, graph preparation, recovery | ambient hardware and unrestricted process access |
 | worker | bounded non-callback computation | unbounded work and undeclared effects |
 | audio_rt | reviewed DSP, preallocated buffers, atomic state, fixed queues | parsing/VM calls, allocation, locks, I/O, syscalls, logging |
-| driver | explicit virtual operations or approved read-only source | raw pointers, ambient registers, physical writes |
-| inspection | read-only device/package evidence | installation, extraction, loading, mutation |
+| driver | signed Windows INF install/update and allow-listed PnP device lifecycle delegated to the OPlague transaction executor | raw pointers, ambient registers, unreviewed kernel modules and firmware writes |
+| inspection | bounded device/package evidence; a separate reviewed operation plan may be delegated to OPlague | arbitrary package execution, wildcard device targets, signature bypass and implicit mutation |
 
 The type checker rejects context escape. Driver capabilities cannot be captured implicitly by workers or AudioRT.
 
@@ -58,7 +58,7 @@ Revocation advances the generation; prior handles become invalid. Persistent ide
 
 Allowed families are device identity/status/telemetry reads, bounded package inspection, virtual test-target writes within an explicit range, and prepared audio operations (process buffer, set/ramp parameter, bypass node, switch prepared graph, read atomic state and publish bounded status).
 
-Physical MMIO, DMA submission, IRQ install, firmware/BIOS/microcode, voltage, clock, power-limit or driver configuration writes are not admitted. Pytyliki v1 denies physical device access; OPlague remains read-only.
+Physical MMIO, DMA submission, IRQ installation, firmware/BIOS/microcode, voltage, clock and power-limit writes are not admitted by PulseDSL v1 because no qualified Pulse native backend exists. Windows driver installation/update and allow-listed PnP lifecycle actions are delegated to OPlague's managed executor; Pytyliki v1 additionally exposes reversible calling-thread affinity.
 
 ## Budgets and determinism
 
@@ -95,7 +95,7 @@ A compensation plan is not an atomic transaction.
 | Reaper | Pulse language, typed effects, source maps and lowering | profile specified; parser/executor missing |
 | Pytyliki | C11 descriptor validation and exact capability/range checks | pl_pulse_plan_validate implemented; no scheduler or physical backend |
 | VentuSample | offline renderer, xrun telemetry taxonomy and fixed SPSC transport | primitives implemented; no live RT engine |
-| OPlague | read-only device/package evidence policy | Pulse inspection validator implemented; no device writer |
+| OPlague | device/package evidence plus approved Windows INF install/update and PnP lifecycle | Pulse inspection validator implemented; host mutation remains in the separate OPlague executor, not inside the Pulse validator |
 
 Companion specifications: Pytyliki docs/PULSE_NATIVE_CONTRACT_V1.md, VentuSample docs/PULSE_AUDIO_BOUNDARY_V1.md and OPlague docs/PULSE_INSPECTION_POLICY_V1.md.
 
@@ -107,6 +107,6 @@ Companion specifications: Pytyliki docs/PULSE_NATIVE_CONTRACT_V1.md, VentuSample
 4. Schema/native-validator conformance for positive, negative, overflow and boundary cases.
 5. Host capability broker and process isolation for untrusted non-RT work.
 6. Prepared-graph executor with target-specific atomic and callback evidence.
-7. Separate read-only OPlague inspection adapter.
+7. Separate OPlague evidence adapter and managed Windows operation boundary.
 
 Documents, schemas and tests do not prove a missing executor exists. Each gate has separate status and acceptance evidence.
