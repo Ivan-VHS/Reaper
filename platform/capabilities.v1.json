@@ -44,7 +44,8 @@
           "reaper/lexer.py",
           "reaper/parser.py",
           "docs/REAPER_SEMANTIC_CORE_V1.md",
-          "reaper/typecheck.py"
+          "reaper/typecheck.py",
+          "reaper/compiler.py"
         ],
         "tests": [
           "tests/test_lexer.c",
@@ -91,7 +92,8 @@
           "reaper/typecheck.py",
           "reaper/runtime.py",
           "reaper/ir.py",
-          "reaper/vm.py"
+          "reaper/vm.py",
+          "reaper/compiler.py"
         ],
         "tests": [
           "tests/test_typed_ir.c",
