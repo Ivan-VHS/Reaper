@@ -7,12 +7,62 @@ from reaper.scholastic import (
     Disputation, DisputationStatus, EpistemicStatus, FALLACIES, Objection,
     Proof, ProofPremise, ProofStep, Proposition, Quality, Quantity, ScholasticError,
     Syllogism, Term, TermKind, diagnose_fallacies, load_proof_json, logical_square,
-    proof_to_json, validate_proof,
+    proof_to_json, validate_proof, parse_formula, evaluate_formula,
+    formula_entails, formula_variables,
 )
 
 
 def term(identifier: str, label: str) -> Term:
     return Term(identifier, label, f"Declared meaning of {label}", TermKind.CONCEPT)
+
+
+class FormulaTests(unittest.TestCase):
+    def test_modus_ponens_is_entailment(self) -> None:
+        self.assertTrue(formula_entails(["P", "P -> Q"], "Q"))
+
+    def test_affirming_the_consequent_is_not_entailment(self) -> None:
+        self.assertFalse(formula_entails(["P -> Q", "Q"], "P"))
+
+    def test_disjunctive_syllogism_is_entailment(self) -> None:
+        self.assertTrue(formula_entails(["P or Q", "not P"], "Q"))
+
+    def test_double_negation_is_entailment(self) -> None:
+        self.assertTrue(formula_entails(["not not P"], "P"))
+
+    def test_conjunction_simplification_is_entailment(self) -> None:
+        self.assertTrue(formula_entails(["P and Q"], "P"))
+
+    def test_tautology_without_premises(self) -> None:
+        self.assertTrue(formula_entails([], "P or not P"))
+
+    def test_non_tautology_without_premises(self) -> None:
+        self.assertFalse(formula_entails([], "P"))
+
+    def test_operator_precedence(self) -> None:
+        tree = parse_formula("P or Q and R")
+        variables = formula_variables(tree)
+        self.assertEqual(variables, frozenset({"P", "Q", "R"}))
+        self.assertTrue(evaluate_formula(tree, {"P": True, "Q": False, "R": False}))
+        self.assertFalse(evaluate_formula(tree, {"P": False, "Q": True, "R": False}))
+
+    def test_parentheses_override_precedence(self) -> None:
+        self.assertTrue(formula_entails(["(P or Q) and not P"], "Q"))
+
+    def test_equivalence_is_symmetric(self) -> None:
+        self.assertTrue(formula_entails(["P <-> Q"], "Q -> P"))
+
+    def test_unmatched_parenthesis_is_rejected(self) -> None:
+        with self.assertRaises(ScholasticError):
+            parse_formula("(P and Q")
+
+    def test_invalid_formula_character_is_rejected(self) -> None:
+        with self.assertRaises(ScholasticError):
+            parse_formula("P @ Q")
+
+    def test_truth_table_variable_limit_is_enforced(self) -> None:
+        expression = " and ".join(f"P{i}" for i in range(17))
+        with self.assertRaises(ScholasticError):
+            parse_formula(expression)
 
 
 class TermTests(unittest.TestCase):
@@ -82,14 +132,16 @@ class ProofTests(unittest.TestCase):
             proof_id="proof.mortality",
             title="A small valid inference",
             premises=(
-                ProofPremise("p1", "Every human is mortal", EpistemicStatus.DEFINITION),
-                ProofPremise("p2", "Socrates is human", EpistemicStatus.OBSERVED, "sample://soc"),
+                ProofPremise("p1", "Every human is mortal", EpistemicStatus.DEFINITION,
+                             expression="H -> M"),
+                ProofPremise("p2", "Socrates is human", EpistemicStatus.OBSERVED,
+                             "sample://soc", "S"),
                 ProofPremise("p3", "If Socrates is human then Socrates is mortal",
-                             EpistemicStatus.AXIOM),
+                             EpistemicStatus.AXIOM, expression="S -> M"),
             ),
             steps=(
                 ProofStep("s1", "modus_ponens", ("p2", "p3"), "c1",
-                          "Socrates is mortal", "Apply the conditional."),
+                          "Socrates is mortal", "Apply the conditional.", "M"),
             ),
             target_id="c1",
             target_statement="Socrates is mortal",
@@ -102,6 +154,38 @@ class ProofTests(unittest.TestCase):
         self.assertTrue(report.supported)
         self.assertTrue(report.established)
         self.assertEqual(report.conclusion_id, "c1")
+
+    def test_false_conclusion_is_rejected_by_truth_table(self) -> None:
+        proof = Proof(
+            "proof.invalid.logic", "Invalid inference",
+            (
+                ProofPremise("conditional", "If P then Q", EpistemicStatus.AXIOM,
+                             expression="P -> Q"),
+                ProofPremise("consequent", "Q", EpistemicStatus.AXIOM,
+                             expression="Q"),
+            ),
+            (
+                ProofStep("s1", "modus_ponens", ("conditional", "consequent"),
+                          "conclusion", "P", conclusion_expression="P"),
+            ),
+            "conclusion", "P",
+        )
+        report = validate_proof(proof)
+        self.assertFalse(report.valid)
+        self.assertTrue(any("not entailed" in error for error in report.errors))
+
+    def test_missing_symbolic_expression_is_not_claimed_as_formal_proof(self) -> None:
+        proof = Proof(
+            "proof.unchecked", "No formula annotations",
+            (ProofPremise("p", "P", EpistemicStatus.AXIOM),),
+            (ProofStep("s", "double_negation", ("p",), "q", "P"),),
+            "q", "P",
+        )
+        report = validate_proof(proof)
+        self.assertTrue(report.valid)
+        self.assertFalse(report.supported)
+        self.assertTrue(any("formal entailment was not checked" in item
+                            for item in report.warnings))
 
     def test_unknown_premise_blocks_step(self) -> None:
         proof = Proof(
