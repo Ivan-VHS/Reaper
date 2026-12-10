@@ -62,7 +62,7 @@ grep -q '"kind":"formal_solver"' "$TMP/report.jsonl"
 grep -q '"kind":"build_dependency"' "$TMP/report.jsonl"
 grep -q '"kind":"package_declaration"' "$TMP/report.jsonl"
 grep -q '"scope":"test_or_fixture"' "$TMP/report.jsonl"
-grep -q '"path":"src/long_line.c".*"kind":"process_spawn"' "$TMP/report.jsonl"
+grep '"path":"src/long_line.c"' "$TMP/report.jsonl" | grep -q '"kind":"process_spawn"'
 grep -q 'skipped_inputs=1' "$TMP/stats.txt"
 if grep -q 'definitely_not_scanned' "$TMP/report.jsonl"; then
   echo "vendor directory was not excluded" >&2
