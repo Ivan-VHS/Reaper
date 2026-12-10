@@ -374,6 +374,7 @@ class TypeChecker:
                     compatible = (
                         left == "Any" or right == "Any"
                         or (left in {"Integer", "Number"} and right in {"Integer", "Number"})
+                        or (is_fixed_integer_type(left) and left == right)
                         or (left == right == "Text")
                     )
                     if not compatible:
