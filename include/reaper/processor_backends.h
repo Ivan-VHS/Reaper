@@ -40,7 +40,8 @@ typedef enum {
     REAPER_BACKEND_INVALID_MEMORY_ACCESS,
     REAPER_BACKEND_STEP_LIMIT,
     REAPER_BACKEND_OUTPUT_TOO_SMALL,
-    REAPER_BACKEND_INVALID_NET
+    REAPER_BACKEND_INVALID_NET,
+    REAPER_BACKEND_SYNTAX_ERROR
 } ReaperProcessorBackendStatus;
 
 const char *reaper_processor_backend_status_name(ReaperProcessorBackendStatus status);
@@ -67,7 +68,29 @@ typedef enum {
     REAPER_RV32_BEQ,
     REAPER_RV32_BNE,
     REAPER_RV32_JAL,
-    REAPER_RV32_JALR
+    REAPER_RV32_JALR,
+    REAPER_RV32_SLTIU,
+    REAPER_RV32_SLLI,
+    REAPER_RV32_SRLI,
+    REAPER_RV32_SRAI,
+    REAPER_RV32_SLTU,
+    REAPER_RV32_SLL,
+    REAPER_RV32_SRL,
+    REAPER_RV32_SRA,
+    REAPER_RV32_LB,
+    REAPER_RV32_LH,
+    REAPER_RV32_LBU,
+    REAPER_RV32_LHU,
+    REAPER_RV32_SB,
+    REAPER_RV32_SH,
+    REAPER_RV32_BLT,
+    REAPER_RV32_BGE,
+    REAPER_RV32_BLTU,
+    REAPER_RV32_BGEU,
+    REAPER_RV32_FENCE,
+    REAPER_RV32_ECALL,
+    REAPER_RV32_EBREAK,
+    REAPER_RV32_FENCE_I
 } ReaperRv32Opcode;
 
 typedef struct {
@@ -115,6 +138,28 @@ typedef struct {
     uint32_t relocation_count;
     ReaperRv32Relocation relocations[REAPER_RV32_MAX_RELOCATIONS];
 } ReaperRv32Object;
+
+
+#define REAPER_RV32_ASM_MAX_SOURCE_BYTES 65536u
+#define REAPER_RV32_ASM_MAX_LINE_BYTES 512u
+#define REAPER_RV32_ASM_MAX_LABEL_LENGTH 63u
+
+typedef struct {
+    ReaperProcessorBackendStatus status;
+    uint32_t line;
+    uint32_t column;
+    char code[16];
+    char message[128];
+} ReaperRv32AssemblerDiagnostic;
+
+/* Bounded RV32I source assembler. Supports the .text section, .globl/.global,
+   labels, base RV32I integer mnemonics and a small documented pseudo-op set.
+   All defined labels are exported because the current object ABI has no local
+   symbol binding or section table. External/undefined symbols are rejected. */
+ReaperProcessorBackendStatus reaper_rv32_assemble_source(
+    const char *source, size_t source_size,
+    ReaperRv32Object *output,
+    ReaperRv32AssemblerDiagnostic *diagnostic);
 
 ReaperProcessorBackendStatus reaper_rv32_assemble(
     const ReaperRv32Instruction *instructions, size_t instruction_count,
