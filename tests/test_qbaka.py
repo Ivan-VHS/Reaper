@@ -94,6 +94,39 @@ class QbakaProfileTests(unittest.TestCase):
                 (".qbr",),
             )
 
+    def test_qbaka_profiles_can_extend_previously_installed_qbaka_profiles(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            engine = QbakaEngine(Path(temporary) / "registry.v1.json")
+            base = QbakaProposal.from_mapping({
+                "profile_id": "uk-first-generation",
+                "version": "1.0.0",
+                "extensions": [".qbg"],
+                "extends": ["ka"],
+                "keyword_aliases": {"створювати": "make"},
+                "locale": "uk",
+                "unicode_identifiers": True,
+            })
+            engine.install(base)
+
+            child = QbakaProposal.from_mapping({
+                "profile_id": "uk-second-generation",
+                "version": "1.0.0",
+                "extensions": [".qbh"],
+                "extends": ["qbaka-uk-first-generation", "classic"],
+                "keyword_aliases": {"показувати": "emit"},
+                "locale": "uk",
+                "unicode_identifiers": True,
+            })
+            report = engine.validate(child)
+            self.assertTrue(report["valid"], report["errors"])
+            self.assertEqual(report["effective_keyword_aliases"]["створювати"], "make")
+            engine.install(child)
+
+            output = []
+            source = "створювати число := 21\\nпоказувати число\\n"
+            Interpreter(output=output.append).run(source, "program.qbh")
+            self.assertEqual(output, ["21"])
+
     def test_duplicate_profile_ids_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             engine = QbakaEngine(Path(temporary) / "registry.v1.json")
