@@ -237,15 +237,33 @@ static void scan_file(Audit *a, const char *full, const char *relative) {
     if (source) ++a->source_files; if (manifest) ++a->manifest_files;
     if (!source && !manifest) { fclose(fp); return; }
     ++a->inspectable_files; emit_file(a, relative, source ? "source_file" : "manifest_or_config");
-    char *line = NULL; size_t cap = 0; ssize_t len; unsigned long no = 0;
-    bool toml_deps = false, json_deps = false; int json_depth = 0;
-    while ((len = getline(&line, &cap, fp)) >= 0) {
-        ++no; if ((size_t)len > MAX_LINE) continue;
-        if (memchr(line, '\0', (size_t)len) != NULL) { ++a->skipped_binary; break; }
+    char line[MAX_LINE + 2U];
+    unsigned long no = 0;
+    bool toml_deps = false, json_deps = false;
+    int json_depth = 0;
+    struct stat file_info;
+    if (fstat(fileno(fp), &file_info) == 0 &&
+        file_info.st_size > (off_t)(64U * 1024U * 1024U)) {
+        ++a->skipped_binary;
+        fclose(fp);
+        return;
+    }
+    while (fgets(line, (int)sizeof line, fp) != NULL) {
+        ++no;
+        size_t length = strlen(line);
+        if (length == sizeof line - 1U && length > 0U && line[length - 1U] != '\n') {
+            int ch;
+            while ((ch = fgetc(fp)) != EOF && ch != '\n') { }
+            continue;
+        }
+        if (length == 0U) {
+            ++a->skipped_binary;
+            break;
+        }
         scan_line(a, relative, no, line);
         if (manifest) scan_manifest(a, relative, no, line, &toml_deps, &json_deps, &json_depth);
     }
-    free(line); fclose(fp);
+    fclose(fp);
 }
 static void walk(Audit *a, const char *base, const char *relative) {
     char dirpath[PATH_MAX * 2U];
