@@ -11,7 +11,9 @@ Reaper is one language with one semantic core. The canonical source extension is
 |---|---|
 | `craft name(args) { ... }` | function |
 | `make name := value` | immutable binding |
+| `make name: u32 := value` | immutable fixed-width integer binding (checked) |
 | `vary name := value` | mutable binding |
+| `vary name: i16 := value` | mutable fixed-width integer binding (checked) |
 | `change name := value` | reassignment |
 | `yield value` | function result |
 | `emit value` | explicit console output |
@@ -28,7 +30,7 @@ make total := [1, 2, 3] :: map(double) :: sum()
 emit "total = " ++ text(total)
 ```
 
-Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md). The [Reaper Pattern System v1](docs/REAPER_PATTERN_SYSTEM_V1.md) specifies SNOBOL-inspired pattern values, transactional captures, scanning, text replacement and bounded tables; it is a design proposal, not a current runtime feature.\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This is a first semantic-analysis slice, not yet a complete sound type system with source annotations, user generics, null-flow refinement or exhaustive pattern matching. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
+Rules: explicit effects; no implicit file/network/clock access in ordinary expressions; no silent coercion; bounded steps, call depth and collections. See [runtime limits](docs/RUNTIME_PLATFORM.md). The [Reaper Pattern System v1](docs/REAPER_PATTERN_SYSTEM_V1.md) specifies SNOBOL-inspired pattern values, transactional captures, scanning, text replacement and bounded tables; it is a design proposal, not a current runtime feature.\n\n## Static type analysis\n\nThe optional `reaper typecheck program.rpr` command runs conservative type inference over the existing AST. It checks supported numeric and text operators, collection indexes and iteration, mutable bindings, and known call arity. Unknown values at module and host boundaries remain `Any`. This remains a partial, conservative checker rather than a complete sound type system. The current executable typed-local slice supports fixed-width annotations (`i8/u8/i16/u16/i32/u32/i64/u64`) through AST, type checking, IR, tree-walk and VM; nested generic/reference type expressions in `craft` signatures are retained for static analysis. User-defined aggregate types, full borrow checking, null-flow refinement and exhaustive pattern matching remain separate work. See [Polyglot capability layer](docs/POLYGLOT_CAPABILITY_LAYER.md) for the capability map and implementation status.
 
 From lowest to highest: `::`, `or`, `and`, comparisons, `++`, `+ -`, `* / // %`, `**`. Exponentiation is right-associative; the other binary operators are left-associative. The word forms `and` and `or` are canonical.
 
