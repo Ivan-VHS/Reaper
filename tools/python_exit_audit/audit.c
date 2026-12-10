@@ -53,8 +53,8 @@ unsigned reaper_python_exit_text_flags(const char *p, const char *s) {
     if (workflow(p) && (has_ci(s, "actions/setup-python") || has_ci(s, "pip install") ||
         has_ci(s, "python -m") || has_ci(s, "python3 ") || has_ci(s, "python.exe"))) f |= REAPER_PY_EXIT_CI;
     if (build_file(p)) {
-        if (has_ci(s, "pip install") || has_ci(s, "python -m") || has_ci(s, "python3 ") ||
-            has_ci(s, "python.exe") || has_ci(s, "python3_executable") ||
+        if (has_ci(s, "pip install") || has_ci(s, "python -m") || has_ci(s, "python3") ||
+            has_ci(s, "python ") || has_ci(s, "python\\n") || has_ci(s, "python\\t") || has_ci(s, "python.exe") || has_ci(s, "python3_executable") ||
             has_ci(s, "python_executable") || has_ci(s, "pyinstaller") ||
             has_ci(s, "find_package(python")) f |= REAPER_PY_EXIT_BUILD;
         if (has_ci(s, "python3.dll") || has_ci(s, "python312.dll") ||
