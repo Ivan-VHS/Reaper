@@ -24,14 +24,17 @@ Both services use Content-Length framed JSON-RPC over stdin/stdout. Stdout is re
 | LSP transport | Implemented | JSON-RPC 2.0, Content-Length framing |
 | Parser diagnostics | Implemented | Existing REAPER lexer/parser; no second grammar |
 | Completion / hover | Implemented | Canonical keywords, aliases and bounded built-ins; exception syntax has dedicated hover help |
-| Definition / references / rename | Basic | Lexical identifier matching, not semantic resolution |
+| Definition / references | Partial — open workspace | Cross-open-document lexical index; ambiguous bindings remain explicit |
+| Rename | Basic | Current-document lexical edits; not a semantic refactor |
+| Workspace symbols | Partial — open workspace | Cached declarations from open documents only |
 | Document symbols | Basic | Indexed make, vary, craft and supported type declarations |
+| Source coordinates | Implemented | Code-point / UTF-8 / LSP UTF-16 conversion with a native C17 index |
 | DAP transport | Implemented | Framed request/response/events |
 | Breakpoints and stepping | Implemented | Statement-boundary debugger; next and step-in share granularity |
 | Stack and locals | Implemented | Existing runtime debugger snapshots |
 | Conditional breakpoints / evaluate / step-out | Not implemented | Not advertised as supported |
 | Local inferred-type diagnostics | Partial — integrated | Shared AST checker feeds Studio, `reaper --check` and LSP; unresolved module/host values remain `Any` |
-| Native C17 language service | Planned | Python remains the compatibility reference |
+| Native C17 language service | Partial — source index | C17 UTF-8 validation and byte / UTF-16 conversion; semantic/LSP parity is not implied |
 | Coverage, profiler UI, test explorer, integrated Git UI | Planned | Requires stable data contracts |
 
 ## GENREFLOW editor integration
@@ -49,7 +52,7 @@ The Windows Studio editor also reuses the canonical `LanguageService` directly:
 - **Ctrl+Shift+R** renames lexical occurrences in the current document after a confirmation prompt.
 - **Ctrl+K** opens the existing command palette; **Ctrl+Alt+K** opens the CODEX-66 capability browser.
 
-F12, Find references and workspace-symbol search can inspect all currently open buffers (up to 512 documents and 8 million characters). Results remain lexical: they do not provide cross-file type resolution, disk crawling, AST-safe refactoring, cloud AI generation, or an automatic code execution step. Rename remains limited to the current document. JavaScript files continue to use NOO TAH rather than the REAPER language completion service. The CODEX-66 catalogue labels each feature as implemented, partial, planned or unsupported and exports a versioned JSON snapshot; exporting does not activate any feature.
+F12, Find references and workspace-symbol search can inspect all currently open buffers (up to 512 documents and 8 million characters). The LSP workspace-symbol, definition and references handlers use a shared cached open-buffer index. Results remain lexical: duplicate declarations, shadowing and overloads are not resolved semantically; unopened files are not crawled; rename is not cross-file or AST-safe. Rename remains limited to the current document. JavaScript files continue to use NOO TAH rather than the REAPER language completion service. The CODEX-66 catalogue labels each feature as implemented, partial, planned or unsupported and exports a versioned JSON snapshot; exporting does not activate any feature.
 
 ## Architecture
 
@@ -67,7 +70,7 @@ parser diagnostics                Interpreter
              REAPER language core
 ```
 
-LSP advertises only implemented handlers. Document edits use UTF-16 positions and monotonically increasing versions; stale edits are rejected. A cancellable background index publishes only results for the current snapshot. The symbol index is per open document and lexical. The conservative type checker runs over the canonical AST and publishes local diagnostics through LSP and Studio; cross-file semantic resolution, disk crawling, full source annotations and AST refactoring remain future work. DAP does not evaluate arbitrary host-language expressions or create an OS sandbox. Launch only trusted local programs.
+LSP advertises only implemented handlers. Document edits use UTF-16 positions and monotonically increasing versions; stale edits are rejected. A cancellable background analysis publishes only results for the current snapshot. The shared source-coordinate layer keeps Python code-point offsets, UTF-8 byte offsets and LSP UTF-16 coordinates separate. The C17 source-index leaf validates UTF-8 and converts byte offsets to/from LSP positions for native hosts. The open-workspace index reuses current document analyses and supports cross-buffer declarations and lexical occurrences; it is not a substitute for a SymbolId-based resolver. The conservative type checker runs over the canonical AST and publishes local diagnostics through LSP and Studio; cross-file semantic resolution, disk crawling, full source annotations and AST refactoring remain future work. DAP does not evaluate arbitrary host-language expressions or create an OS sandbox. Launch only trusted local programs.
 
 ## Design constraints
 
