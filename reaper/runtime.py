@@ -1516,6 +1516,38 @@ class Interpreter:
         register("octa8_assert_kind", _octa8.octa8_assert_kind, 2, 2)
         register("octa8_map", octa8_map_language, 2, 2)
 
+        from . import scholastic as _scholastic
+
+        register("scholastic_normalize", lambda proposition: _scholastic.parse_formula(proposition).render(), 1, 1)
+        register("scholastic_context", _scholastic.scholastic_context, 0, 0)
+        register("scholastic_assume", _scholastic.scholastic_assume, 3, 3)
+        register("scholastic_axiom", _scholastic.scholastic_axiom, 3, 3)
+        register("scholastic_truth", _scholastic.scholastic_truth, 2, 2)
+        register("scholastic_modus_ponens", _scholastic.scholastic_modus_ponens, 4, 4)
+        register("scholastic_and_intro", _scholastic.scholastic_and_intro, 4, 4)
+        register("scholastic_and_left", _scholastic.scholastic_and_left, 3, 3)
+        register("scholastic_and_right", _scholastic.scholastic_and_right, 3, 3)
+        register("scholastic_or_left", _scholastic.scholastic_or_left, 4, 4)
+        register("scholastic_or_right", _scholastic.scholastic_or_right, 4, 4)
+        register("scholastic_imp_intro", _scholastic.scholastic_imp_intro, 4, 4)
+        register("scholastic_contradiction", _scholastic.scholastic_contradiction, 4, 4)
+        register("scholastic_not_intro", _scholastic.scholastic_not_intro, 4, 4)
+        register("scholastic_ex_falso", _scholastic.scholastic_ex_falso, 4, 4)
+        register("scholastic_iff_intro", _scholastic.scholastic_iff_intro, 4, 4)
+        register("scholastic_iff_left", _scholastic.scholastic_iff_left, 3, 3)
+        register("scholastic_iff_right", _scholastic.scholastic_iff_right, 3, 3)
+        register("scholastic_theorem", _scholastic.scholastic_theorem, 3, 3)
+        register("scholastic_verify", _scholastic.scholastic_verify, 1, 1)
+        register("scholastic_explain", _scholastic.scholastic_explain, 1, 1)
+        register("scholastic_steps", _scholastic.scholastic_steps, 1, 1)
+        register("scholastic_question", _scholastic.scholastic_question, 2, 2)
+        register("scholastic_objection", _scholastic.scholastic_objection, 3, 3)
+        register("scholastic_sed_contra", _scholastic.scholastic_sed_contra, 3, 3)
+        register("scholastic_respondeo", _scholastic.scholastic_respondeo, 2, 2)
+        register("scholastic_reply", _scholastic.scholastic_reply, 3, 3)
+        register("scholastic_determine", _scholastic.scholastic_determine, 2, 2)
+        register("scholastic_argument_report", _scholastic.scholastic_argument_report, 1, 1)
+
     @staticmethod
     def _require_pytyliki(value: Any) -> PytylikiBridge:
         if not isinstance(value, PytylikiBridge):
