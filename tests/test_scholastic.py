@@ -273,6 +273,38 @@ class SyllogismTests(unittest.TestCase):
         valid, errors = syllogism.validate()
         self.assertTrue(valid, errors)
 
+    def test_malformed_mood_is_rejected_without_crashing(self) -> None:
+        syllogism = Syllogism(
+            "short-mood", "AA", 1,
+            self.proposition("major", self.human, self.mortal, "A"),
+            self.proposition("minor", self.socrates, self.human, "A"),
+            self.proposition("conclusion", self.socrates, self.mortal, "A"),
+        )
+        valid, errors = syllogism.validate()
+        self.assertFalse(valid)
+        self.assertTrue(any("exactly three" in error for error in errors))
+
+    def test_figure_one_requires_correct_middle_term_positions(self) -> None:
+        syllogism = Syllogism(
+            "wrong-figure", "AAA", 1,
+            self.proposition("major", self.mortal, self.human, "A"),
+            self.proposition("minor", self.socrates, self.human, "A"),
+            self.proposition("conclusion", self.socrates, self.mortal, "A"),
+        )
+        valid, errors = syllogism.validate()
+        self.assertFalse(valid)
+        self.assertTrue(any("positions" in error for error in errors))
+
+    def test_middle_term_must_be_distributed(self) -> None:
+        syllogism = Syllogism(
+            "undistributed-middle", "AAA", 1,
+            self.proposition("major", self.human, self.mortal, "A"),
+            self.proposition("minor", self.socrates, self.human, "A"),
+            self.proposition("conclusion", self.socrates, self.mortal, "A"),
+        )
+        valid, errors = syllogism.validate()
+        self.assertTrue(valid, errors)
+
     def test_invalid_mood_is_rejected(self) -> None:
         syllogism = Syllogism(
             "invalid", "AEE", 1,
