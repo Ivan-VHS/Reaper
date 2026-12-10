@@ -7,6 +7,7 @@ from reaper.scholastic import (
     ScholasticError,
     parse_formula,
     scholastic_argument_report,
+    scholastic_assume,
     scholastic_axiom,
     scholastic_contradiction,
     scholastic_context,
@@ -54,17 +55,13 @@ class ScholasticProofTests(unittest.TestCase):
 
     def test_implication_introduction_discharges_used_assumption(self) -> None:
         context = scholastic_context()
-        context = __import__("reaper.scholastic", fromlist=["scholastic_assume"]).scholastic_assume(
-            context, "p_assumption", "P"
-        )
+        context = scholastic_assume(context, "p_assumption", "P")
         context = scholastic_imp_intro(context, "identity", "p_assumption", "p_assumption")
         certificate = scholastic_theorem(context, "Identity", "identity")
         self.assertEqual(certificate.formula.render(), "(P → P)")
         self.assertTrue(scholastic_verify(certificate))
 
     def test_implication_introduction_cannot_discharge_unused_assumption(self) -> None:
-        from reaper.scholastic import scholastic_assume
-
         context = scholastic_assume(scholastic_context(), "p_assumption", "P")
         context = scholastic_axiom(context, "q_axiom", "Q")
         with self.assertRaisesRegex(ScholasticError, "used by the consequence"):
@@ -72,9 +69,7 @@ class ScholasticProofTests(unittest.TestCase):
 
     def test_negation_introduction_requires_real_contradiction(self) -> None:
         context = scholastic_context()
-        context = __import__("reaper.scholastic", fromlist=["scholastic_assume"]).scholastic_assume(
-            context, "p_assumption", "P"
-        )
+        context = scholastic_assume(context, "p_assumption", "P")
         context = scholastic_axiom(context, "not_p_axiom", "not P")
         context = scholastic_contradiction(context, "clash", "p_assumption", "not_p_axiom")
         context = scholastic_not_intro(context, "not_p", "p_assumption", "clash")
@@ -83,8 +78,6 @@ class ScholasticProofTests(unittest.TestCase):
         self.assertTrue(scholastic_verify(certificate))
 
     def test_theorem_rejects_open_assumptions(self) -> None:
-        from reaper.scholastic import scholastic_assume
-
         context = scholastic_assume(scholastic_context(), "open_p", "P")
         with self.assertRaisesRegex(ScholasticError, "undischarged assumptions"):
             scholastic_theorem(context, "Not yet a theorem", "open_p")
