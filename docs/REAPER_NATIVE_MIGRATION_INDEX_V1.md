@@ -1,6 +1,6 @@
 # Reaper-native Python exit: repository index
 
-The machine-readable source of truth is ../migration/python-exit.v1.json. Eight repositories now have native Python-absent build/test workflows on their migration branches; CI has not yet been observed passing. This index records implementation progress, not a completed Python cutover.
+The machine-readable source of truth is ../migration/python-exit.v1.json. All nine accessible repositories now have native Python-absent build/test gates for at least part of their native stack; CI results are still pending. This index records implementation progress, not a completed Python cutover.
 
 | Repository | Initial migration target | State |
 |---|---|---|
@@ -33,6 +33,6 @@ All nine repositories must pass clean build, test and release workflows on runne
 - OPlague tests the Rust inspection crates in a Rust toolchain container without Python.
 - Pytyliki, Kaskad, Ynifed, DAK and VentuSample each have CMake native build/test workflows with Python discovery disabled.
 - MEMENTO now includes CTest at the root and has a native C11 Python-absent workflow.
-- SAM still needs a native-only CI gate aligned with its Reaper policy and polyglot adapters.
+- SAM has Python-absent jobs for its C11 neuro core, shell adapter tests, Go adapter and Rust adapter; the Reaper policy check remains a future native-runtime gate.
 
 These workflows are present on migration branches. Their pass/fail state must be taken from GitHub Actions results; a workflow file being committed does not constitute a passing build.
