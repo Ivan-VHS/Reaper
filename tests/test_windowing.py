@@ -32,7 +32,7 @@ def test_popup_can_be_centered_and_clamped():
 
 def test_popup_shrinks_to_a_smaller_work_area():
     assert place_popup((5, 5), (560, 390), Rect(0, 0, 320, 200)) == Rect(
-        0, 17, 320, 200
+        0, 0, 320, 200
     )
 
 
