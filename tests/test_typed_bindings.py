@@ -118,12 +118,17 @@ class TypedBindingTests(unittest.TestCase):
         craft wrap(value: Result<List<i16>, Text>) -> Option<i16> {
             yield none()
         }
+        craft borrow(value: &mut Item) -> &Item {
+            yield value
+        }
         emit identity(42)
         """
         tree = parse(source, "generic-signatures.rpr")
         self.assertEqual(tree.children[0].metadata["parameter_types"], ("T",))
         self.assertEqual(tree.children[1].metadata["parameter_types"], ("Result<List<i16>, Text>",))
         self.assertEqual(tree.children[1].metadata["return_type"], "Option<i16>")
+        self.assertEqual(tree.children[2].metadata["parameter_types"], ("&mut Item",))
+        self.assertEqual(tree.children[2].metadata["return_type"], "&Item")
         self.assertTrue(check_source(source, "generic-signatures.rpr").ok)
 
 
