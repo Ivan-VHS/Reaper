@@ -1,0 +1,20 @@
+# A small, machine-checkable scholastic proof in Reaper.
+# Premises are explicit axioms; every inference is a named proof step.
+
+make context0 := scholastic_context()
+make context1 := scholastic_axiom(context0, "human-is-mortal", "Human -> Mortal")
+make context2 := scholastic_axiom(context1, "socrates-is-human", "Human")
+make context3 := scholastic_modus_ponens(context2, "socrates-is-mortal", "human-is-mortal", "socrates-is-human")
+
+make theorem := scholastic_theorem(context3, "Socrates is mortal", "socrates-is-mortal")
+emit scholastic_verify(theorem)
+emit scholastic_explain(theorem)["formula"]
+
+# A structured disputation: quaestio, objectiones, sed contra, respondeo,
+# replies to objections, and a final determination backed by the certificate.
+make question0 := scholastic_question("Is Socrates mortal?", "Mortal")
+make question1 := scholastic_objection(question0, "objection-1", "The major premise has not been independently justified.")
+make question2 := scholastic_sed_contra(question1, "counterpoint-1", "The proof follows from the two declared premises.")
+make question3 := scholastic_respondeo(question2, "Given the stated premises, modus ponens yields the conclusion.")
+make question4 := scholastic_reply(question3, "objection-1", "The certificate proves validity relative to the premises, not their empirical truth.")
+emit scholastic_argument_report(question4)["status"]
