@@ -16,6 +16,8 @@ from typing import Any
 SCHEMA = "reaper.scholastic.proof/v1"
 MAX_PROOF_STEPS = 2048
 MAX_FORMULA_LENGTH = 4096
+MAX_FORMULA_TOKENS = 512
+MAX_FORMULA_DEPTH = 128
 MAX_LABEL_LENGTH = 128
 MAX_ARGUMENT_LENGTH = 8192
 
@@ -68,14 +70,35 @@ def _tokenize_formula(source: str) -> list[str]:
         raise ScholasticError(f"formula length limit ({MAX_FORMULA_LENGTH}) exceeded")
     source = source.strip()
 
-    tokens: list[str] =
+    tokens: list[str] = []
     offset = 0
     while offset < len(source):
         match = _TOKEN.match(source, offset)
         if match is None:
             raise ScholasticError(f"invalid formula token at character {offset + 1}")
         tokens.append(match.group(1))
+        if len(tokens) > MAX_FORMULA_TOKENS:
+            raise ScholasticError(f"formula token limit ({MAX_FORMULA_TOKENS}) exceeded")
         offset = match.end()
+
+    nesting = 0
+    maximum_nesting = 0
+    unary_depth = 0
+    implication_count = 0
+    for token in tokens:
+        if token == "(":
+            nesting += 1
+            maximum_nesting = max(maximum_nesting, nesting)
+        elif token == ")":
+            nesting -= 1
+        if token in {"not", "¬", "!"}:
+            unary_depth += 1
+        else:
+            unary_depth = 0
+        if token in {"->", "=>", "→", "implies"}:
+            implication_count += 1
+    if max(maximum_nesting, unary_depth, implication_count) > MAX_FORMULA_DEPTH:
+        raise ScholasticError(f"formula nesting limit ({MAX_FORMULA_DEPTH}) exceeded")
     return tokens
 
 
