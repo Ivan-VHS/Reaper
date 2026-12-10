@@ -837,15 +837,15 @@ static int emit_function(
         "    movl $%d, %%eax\n"
         "    leave\n"
         "    ret\n",
-        f, f, REAPER_DUCK_STATUS_ARITHMETIC_OVERFLOW,
-        f, REAPER_DUCK_STATUS_DIVISION_BY_ZERO,
-        f, REAPER_DUCK_STATUS_INVALID_POINTER,
-        f, REAPER_DUCK_STATUS_BAD_ALIGNMENT,
-        f, REAPER_DUCK_STATUS_BAD_MAGIC,
-        f, REAPER_DUCK_STATUS_VERSION_MISMATCH,
-        f, REAPER_DUCK_STATUS_BAD_FRAME_SIZE,
-        f, REAPER_DUCK_STATUS_INVALID_FLAGS,
-        f, REAPER_DUCK_STATUS_BAD_ARGUMENT_LAYOUT) < 0) {
+        f, f, REAPER_DAK_STATUS_ARITHMETIC_OVERFLOW,
+        f, REAPER_DAK_STATUS_DIVISION_BY_ZERO,
+        f, REAPER_DAK_STATUS_INVALID_POINTER,
+        f, REAPER_DAK_STATUS_BAD_ALIGNMENT,
+        f, REAPER_DAK_STATUS_BAD_MAGIC,
+        f, REAPER_DAK_STATUS_VERSION_MISMATCH,
+        f, REAPER_DAK_STATUS_BAD_FRAME_SIZE,
+        f, REAPER_DAK_STATUS_INVALID_FLAGS,
+        f, REAPER_DAK_STATUS_BAD_ARGUMENT_LAYOUT) < 0) {
         return codegen_fail(error, f, "failed to write DABI64 function error exits");
     }
 
@@ -913,11 +913,11 @@ int reaper_codegen_dak_dabi64_lir(
         ".long %u\n"
         ".long %u\n"
         ".section .note.GNU-stack,\"\",@progbits\n",
-        REAPER_DUCK_ABI_NOTE_TYPE,
-        REAPER_DUCK_ABI_MAJOR,
-        REAPER_DUCK_ABI_MINOR,
-        REAPER_DUCK_ABI_ARCH_X86_64,
-        REAPER_DUCK_ABI_NOTE_FLAGS) < 0) {
+        REAPER_DAK_ABI_NOTE_TYPE,
+        REAPER_DAK_ABI_MAJOR,
+        REAPER_DAK_ABI_MINOR,
+        REAPER_DAK_ABI_ARCH_X86_64,
+        REAPER_DAK_ABI_NOTE_FLAGS) < 0) {
         success = 0;
         (void)codegen_fail(error, 0U, "failed to write DABI64 ELF ABI note");
     }
