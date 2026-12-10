@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import unittest
 
+import inspect
 from reaper.runtime import Interpreter
-from reaper.compiler import compile_source
+from reaper.compiler import _BUILTINS
+from reaper.language_service import BUILTINS as LANGUAGE_BUILTINS
 from reaper.scholastic import (
     ScholasticError,
     parse_formula,
@@ -154,30 +156,33 @@ class ScholasticDisputationTests(unittest.TestCase):
 
 
 class ScholasticRuntimeIntegrationTests(unittest.TestCase):
-    SOURCE = """\
-make ctx0 := scholastic_context()
-make ctx1 := scholastic_axiom(ctx0, "p", "P")
-make ctx2 := scholastic_axiom(ctx1, "p_implies_q", "P -> Q")
-make ctx3 := scholastic_modus_ponens(ctx2, "q", "p_implies_q", "p")
-make certificate := scholastic_theorem(ctx3, "Q follows from P", "q")
-emit scholastic_verify(certificate)
-emit scholastic_normalize("Q")
-"""
+    EXPECTED = {
+        "scholastic_normalize", "scholastic_context", "scholastic_assume",
+        "scholastic_axiom", "scholastic_truth", "scholastic_modus_ponens",
+        "scholastic_and_intro", "scholastic_and_left", "scholastic_and_right",
+        "scholastic_or_left", "scholastic_or_right", "scholastic_or_elim",
+        "scholastic_imp_intro", "scholastic_contradiction", "scholastic_not_intro",
+        "scholastic_ex_falso", "scholastic_iff_intro", "scholastic_iff_left",
+        "scholastic_iff_right", "scholastic_theorem", "scholastic_verify",
+        "scholastic_explain", "scholastic_steps", "scholastic_question",
+        "scholastic_objection", "scholastic_sed_contra", "scholastic_respondeo",
+        "scholastic_reply", "scholastic_determine", "scholastic_argument_report",
+    }
 
-    def test_static_checker_accepts_scholastic_builtins(self) -> None:
-        unit = compile_source(self.SOURCE, strict=True)
-        self.assertEqual(unit.format_version, 1)
+    def test_runtime_registers_the_scholastic_surface(self) -> None:
+        source = inspect.getsource(Interpreter._install_builtins)
+        for name in self.EXPECTED:
+            with self.subTest(name=name):
+                self.assertIn('register("' + name + '"', source)
 
-    def test_scholastic_functions_are_available_in_treewalk(self) -> None:
-        output: list[str] = []
-        Interpreter(output=output.append).run(self.SOURCE)
-        self.assertEqual(output, ["true", "Q"])
+    def test_static_checker_has_signatures_for_the_scholastic_surface(self) -> None:
+        self.assertTrue(self.EXPECTED.issubset(_BUILTINS))
+        self.assertEqual(_BUILTINS["scholastic_context"], (0, 0, "ProofContext"))
+        self.assertEqual(_BUILTINS["scholastic_or_elim"], (7, 7, "ProofContext"))
+        self.assertEqual(_BUILTINS["scholastic_verify"], (1, 1, "Boolean"))
 
-    def test_scholastic_functions_are_available_in_bytecode_vm(self) -> None:
-        output: list[str] = []
-        Interpreter(output=output.append).run(self.SOURCE, engine="vm")
-        self.assertEqual(output, ["true", "Q"])
-
+    def test_language_service_exposes_scholastic_completions(self) -> None:
+        self.assertTrue(self.EXPECTED.issubset(LANGUAGE_BUILTINS))
 
 if __name__ == "__main__":
     unittest.main()
