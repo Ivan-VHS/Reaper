@@ -44,7 +44,6 @@ unsigned reaper_python_exit_path_flags(const char *p) {
         strcmp(b, "setup.cfg") == 0 || strcmp(b, "Pipfile") == 0 ||
         strcmp(b, "Pipfile.lock") == 0 || strcmp(b, "poetry.lock") == 0 ||
         (strncmp(b, "requirements", 12) == 0 && ends_ci(b, ".txt"))) f |= REAPER_PY_EXIT_METADATA;
-    if (workflow(p)) f |= REAPER_PY_EXIT_CI;
     if (ends_ci(p, ".spec") && has_ci(b, "pyinstaller")) f |= REAPER_PY_EXIT_BUNDLE;
     return f;
 }
@@ -72,5 +71,6 @@ int reaper_python_exit_self_test(void) {
     if (!(reaper_python_exit_text_flags("scripts/build.sh", "python3 tools/generate.py") & REAPER_PY_EXIT_BUILD)) return 5;
     if (!(reaper_python_exit_text_flags("CMakeLists.txt", "copy python312.dll") & REAPER_PY_EXIT_BUNDLE)) return 6;
     if (reaper_python_exit_text_flags("README.md", "python -m pip install") != 0) return 7;
+    if (reaper_python_exit_text_flags(".github/workflows/ci.yml", "run: cmake --build build") != 0) return 8;
     return 0;
 }
