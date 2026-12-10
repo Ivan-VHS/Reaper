@@ -1,0 +1,6 @@
+# reaper-extension: ne
+# reaper-module: neural_core
+# Neural source fragment. This fixture uses only the currently supported Reaper core syntax.
+craft neural_activation(value) {
+    yield value * 2
+}
