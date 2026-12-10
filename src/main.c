@@ -158,7 +158,7 @@ int main(int argc,char **argv) {
            framework_dump||framework_lookup){usage(stderr);return 2;}
         status=reaper_source_extension_compose(compose_first,compose_second,composed,sizeof composed);
         if(status!=REAPER_SOURCE_EXTENSION_OK){
-            fprintf(stderr,"reaper-c: cannot compose extension codes: %s\\n",
+            fprintf(stderr,"reaper-c: cannot compose extension codes: %s\n",
                     reaper_source_extension_status_name(status));
             return 1;
         }
