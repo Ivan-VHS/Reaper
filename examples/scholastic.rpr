@@ -12,9 +12,10 @@ emit scholastic_normalize("SocratesIsMortal")
 
 # A structured disputation: quaestio, objectiones, sed contra, respondeo,
 # replies to objections, and a final determination backed by the certificate.
-make question0 := scholastic_question("Is Socrates mortal?", "Mortal")
+make question0 := scholastic_question("Is Socrates mortal?", "SocratesIsMortal")
 make question1 := scholastic_objection(question0, "objection-1", "The major premise has not been independently justified.")
 make question2 := scholastic_sed_contra(question1, "counterpoint-1", "The proof follows from the two declared premises.")
 make question3 := scholastic_respondeo(question2, "Given the stated premises, modus ponens yields the conclusion.")
 make question4 := scholastic_reply(question3, "objection-1", "The certificate proves validity relative to the premises, not their empirical truth.")
-emit scholastic_argument_report(question4)
+make question5 := scholastic_determine(question4, theorem)
+emit scholastic_argument_report(question5)
