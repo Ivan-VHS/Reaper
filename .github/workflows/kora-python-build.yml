@@ -3,7 +3,7 @@ name: Kora Python helpers
 on:
   push:
     branches: [main, "feat/**", "refactor/**"]
-    paths: ["reaper/kora/**", "tests/test_kora.py", "docs/KORA.md", ".github/workflows/kora-python-build.yml"]
+    paths: ["reaper/kora/**", "tests/test_kora.py", "tests/test_kora_mode.py", "docs/KORA.md", "docs/KORA_FUNCTIONAL_MODE.md", ".github/workflows/kora-python-build.yml"]
   pull_request:
     paths: ["reaper/kora/**", "tests/test_kora.py", "docs/KORA.md", ".github/workflows/kora-python-build.yml"]
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
           python-version: "3.12"
       - name: Test Kora
         run: |
-          python -m unittest tests.test_kora -v
+          python -m unittest tests.test_kora tests.test_kora_mode -v
           python -m compileall -q reaper/kora
       - name: Build wheel
         run: |
