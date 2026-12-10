@@ -1,6 +1,8 @@
 name: Native Python-absent build
 
 on:
+  push:
+    branches: [migration/reaper-native-python-exit-v1]
   pull_request:
     branches: [main]
     paths:
