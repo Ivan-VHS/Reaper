@@ -66,8 +66,9 @@ def _tokenize_formula(source: str) -> list[str]:
         raise ScholasticError("a proposition cannot be empty")
     if len(source) > MAX_FORMULA_LENGTH:
         raise ScholasticError(f"formula length limit ({MAX_FORMULA_LENGTH}) exceeded")
+    source = source.strip()
 
-    tokens: list[str] = []
+    tokens: list[str] =
     offset = 0
     while offset < len(source):
         match = _TOKEN.match(source, offset)
@@ -298,12 +299,13 @@ def _verify_context(context: ProofContext) -> tuple[dict[str, frozenset[str]], d
             if len(premises) != 2 or step.extra is not None:
                 raise ScholasticError("imp_intro needs an assumption and a consequence")
             assumption, consequence = premises
-            if assumption.rule != "assumption" or assumption.label not in open_assumptions:
-                raise ScholasticError("imp_intro must discharge an open assumption")
+            consequence_open = open_by_label[step.premises[1]]
+            if assumption.rule != "assumption" or assumption.label not in consequence_open:
+                raise ScholasticError("imp_intro must discharge an assumption used by the consequence")
             expected = Formula("implies", (assumption.conclusion, consequence.conclusion))
             if step.conclusion != expected:
                 raise ScholasticError("imp_intro conclusion does not match the discharged proof")
-            open_assumptions = frozenset(set(open_assumptions) - {assumption.label})
+            open_assumptions = frozenset(set(consequence_open) - {assumption.label})
         elif rule == "contradiction":
             if len(premises) != 2 or step.extra is not None:
                 raise ScholasticError("contradiction needs a proposition and its negation")
@@ -319,14 +321,15 @@ def _verify_context(context: ProofContext) -> tuple[dict[str, frozenset[str]], d
             if len(premises) != 2 or step.extra is not None:
                 raise ScholasticError("not_intro needs an assumption and a contradiction")
             assumption, contradiction = premises
-            if assumption.rule != "assumption" or assumption.label not in open_assumptions:
-                raise ScholasticError("not_intro must discharge an open assumption")
+            contradiction_open = open_by_label[step.premises[1]]
+            if assumption.rule != "assumption" or assumption.label not in contradiction_open:
+                raise ScholasticError("not_intro must discharge an assumption used by the contradiction")
             if contradiction.conclusion.kind != "bottom":
                 raise ScholasticError("not_intro requires a proof of ⊥")
             expected = Formula("not", (assumption.conclusion,))
             if step.conclusion != expected:
                 raise ScholasticError("not_intro conclusion does not negate its assumption")
-            open_assumptions = frozenset(set(open_assumptions) - {assumption.label})
+            open_assumptions = frozenset(set(contradiction_open) - {assumption.label})
         elif rule == "ex_falso":
             if len(premises) != 1 or premises[0].conclusion.kind != "bottom" or step.extra is None:
                 raise ScholasticError("ex_falso needs ⊥ and an explicit target proposition")
@@ -490,11 +493,15 @@ def scholastic_contradiction(
 def scholastic_not_intro(
     context: ProofContext, label: str, assumption_ref: str, contradiction_ref: str
 ) -> ProofContext:
-    _, steps = _verify_context(context)
+    open_by_label, steps = _verify_context(context)
     assumption = _reference(steps, assumption_ref)
     contradiction = _reference(steps, contradiction_ref)
-    if assumption.rule != "assumption" or contradiction.conclusion.kind != "bottom":
-        raise ScholasticError("not_intro needs an open assumption and a proof of ⊥")
+    if (
+        assumption.rule != "assumption"
+        or contradiction.conclusion.kind != "bottom"
+        or assumption.label not in open_by_label[_label(contradiction_ref)]
+    ):
+        raise ScholasticError("not_intro needs an assumption used by a proof of ⊥")
     return _append(context, label, "not_intro", Formula("not", (assumption.conclusion,)),
                    (_label(assumption_ref), _label(contradiction_ref)))
 
