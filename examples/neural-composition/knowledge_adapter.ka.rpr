@@ -1,0 +1,4 @@
+# reaper-extension: ka
+# reaper-module: knowledge_adapter
+# reaper-depends: neural_core
+make vocabulary := ["input", "activation", "output"]

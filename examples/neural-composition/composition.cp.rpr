@@ -1,0 +1,4 @@
+# reaper-extension: cp
+# reaper-module: composition_profile
+# reaper-depends: neural_core,knowledge_adapter
+make composition_name := "neural_core+knowledge_adapter"
