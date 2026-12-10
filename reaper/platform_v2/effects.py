@@ -31,6 +31,28 @@ BUILTIN_EFFECTS: dict[str, frozenset[str]] = {
     "heap_collect": frozenset({"alloc"}),
     "region_begin": frozenset({"alloc"}),
     "region_end": frozenset({"alloc"}),
+    "range": frozenset({"alloc"}),
+    "push": frozenset({"alloc"}),
+    "map": frozenset({"alloc"}),
+    "keep": frozenset({"alloc"}),
+    "filter": frozenset({"alloc"}),
+    "partition": frozenset({"alloc"}),
+    "distribute": frozenset({"alloc"}),
+    "proportional_split": frozenset({"alloc"}),
+    "chunk": frozenset({"alloc"}),
+    "take": frozenset({"alloc"}),
+    "drop": frozenset({"alloc"}),
+    "flatten": frozenset({"alloc"}),
+    "reverse": frozenset({"alloc"}),
+    "unique": frozenset({"alloc"}),
+    "sorted": frozenset({"alloc"}),
+    "sort_by": frozenset({"alloc"}),
+    "split": frozenset({"alloc"}),
+    "join": frozenset({"alloc"}),
+    "replace": frozenset({"alloc"}),
+    "trim": frozenset({"alloc"}),
+    "lower": frozenset({"alloc"}),
+    "upper": frozenset({"alloc"}),
     "maza_status": frozenset({"network"}),
     "maza_links": frozenset({"network"}),
     "maza_refresh": frozenset({"network"}),
@@ -243,6 +265,7 @@ def analyze_effects(
         return result
 
     annotate(tree)
+    node_effects[id(tree)] = frozenset(module_effects)
     return EffectReport(
         frozenset(module_effects),
         {name: frozenset(values) for name, values in inferred.items()},

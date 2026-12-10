@@ -45,6 +45,12 @@ BUILTIN_EFFECTS: dict[str, str] = {
     "ffi_open": "unsafe", "ffi_bind": "unsafe", "ffi_close": "unsafe",
     "pytyliki_open": "unsafe",
     "heap_collect": "alloc", "region_begin": "alloc", "region_end": "alloc",
+    "range": "alloc", "push": "alloc", "map": "alloc", "keep": "alloc",
+    "filter": "alloc", "partition": "alloc", "distribute": "alloc",
+    "proportional_split": "alloc", "chunk": "alloc", "take": "alloc",
+    "drop": "alloc", "flatten": "alloc", "reverse": "alloc", "unique": "alloc",
+    "sorted": "alloc", "sort_by": "alloc", "split": "alloc", "join": "alloc",
+    "replace": "alloc", "trim": "alloc", "lower": "alloc", "upper": "alloc",
     "maza_status": "network", "maza_links": "network",
     "maza_refresh": "network", "maza_detach": "network",
 }
