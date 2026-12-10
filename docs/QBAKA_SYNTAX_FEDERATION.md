@@ -60,14 +60,17 @@ After installing the sample profile in `examples/qbaka/uk-classic.v1.json`, the 
 показати результат
 ```
 
-Run or inspect it with the ordinary Reaper commands:
+The profile can be validated and installed with the Q-baka CLI:
 
 ```sh
-reaper --check hello.qbk
-reaper hello.qbk
+reaper-qbaka --validate examples/qbaka/uk-classic.v1.json
+reaper-qbaka --install examples/qbaka/uk-classic.v1.json
+reaper-qbaka --list
 ```
 
-The output and AST semantics are the same as the canonical Reaper source:
+The lexer and parser route `.qbk` through the same canonical Reaper AST. The conformance test compares the composed source tree directly with its canonical Reaper equivalent. Q-baka does not ship a second interpreter or bypass the normal Reaper runtime.
+
+The AST semantics are the same as the canonical Reaper source:
 
 ```rpr
 make result := 40 + 2
