@@ -40,6 +40,7 @@ Proof contexts are immutable values. Each operation returns a new context, so Re
 | `scholastic_and_intro(ctx, label, left, right)` | Introduce conjunction |
 | `scholastic_and_left/right(ctx, label, conjunction)` | Eliminate conjunction |
 | `scholastic_or_left/right(ctx, label, source, alternative)` | Introduce disjunction |
+| `scholastic_or_elim(ctx, label, disjunction, left_assumption, left_result, right_assumption, right_result)` | Eliminate disjunction by proving the same result in both branches |
 | `scholastic_imp_intro(ctx, label, assumption, consequence)` | Discharge an assumption and introduce implication |
 | `scholastic_contradiction(ctx, label, positive, negative)` | Derive `⊥` from `P` and `¬P` |
 | `scholastic_not_intro(ctx, label, assumption, contradiction)` | Discharge an assumption and introduce negation |
@@ -67,7 +68,7 @@ The structured disputation API models the scholastic order:
 6. `scholastic_determine(question, certificate)` — determine the thesis only when a verified certificate proves it and every objection has a reply.
 7. `scholastic_argument_report(question)` — export the structured argument.
 
-Disputation values are immutable. The written response and counterpoints are argumentative records, not machine-verified proof rules. Only the attached theorem certificate is checked by the proof kernel.
+Disputation values are immutable. Once determined, a disputation is closed to further edits. The written response and counterpoints are argumentative records, not machine-verified proof rules. Only the attached theorem certificate is checked by the proof kernel.
 
 ## Example
 
