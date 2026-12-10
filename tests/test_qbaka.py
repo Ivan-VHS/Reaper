@@ -58,6 +58,12 @@ class QbakaProfileTests(unittest.TestCase):
         self.assertFalse(report["valid"])
         self.assertTrue(any("supported by the current Reaper parser" in item for item in report["errors"]))
 
+    def test_new_alias_cannot_shadow_a_builtin_keyword(self):
+        proposal = self._proposal(keyword_aliases={"make": "emit"})
+        report = QbakaEngine("unused-registry.json").validate(proposal)
+        self.assertFalse(report["valid"])
+        self.assertTrue(any("cannot shadow a reserved Reaper spelling" in item for item in report["errors"]))
+
     def test_existing_extensions_cannot_be_taken_over(self):
         proposal = self._proposal(extensions=[".rpr"])
         report = QbakaEngine("unused-registry.json").validate(proposal)
