@@ -38,7 +38,7 @@ typedef struct {
     FILE *out;
     const char *repo;
     unsigned long files_seen, inspectable_files, source_files, manifest_files;
-    unsigned long records, skipped_binary;
+    unsigned long records, skipped_inputs;
     int io_errors;
 } Audit;
 
@@ -244,7 +244,7 @@ static void scan_file(Audit *a, const char *full, const char *relative) {
     struct stat file_info;
     if (fstat(fileno(fp), &file_info) == 0 &&
         file_info.st_size > (off_t)(64U * 1024U * 1024U)) {
-        ++a->skipped_binary;
+        ++a->skipped_inputs;
         fclose(fp);
         return;
     }
@@ -257,7 +257,7 @@ static void scan_file(Audit *a, const char *full, const char *relative) {
             continue;
         }
         if (length == 0U) {
-            ++a->skipped_binary;
+            ++a->skipped_inputs;
             break;
         }
         scan_line(a, relative, no, line);
@@ -301,7 +301,7 @@ int main(int argc, char **argv) {
     FILE *out = stdout; if (output) { out = fopen(output, "wb"); if (!out) { fprintf(stderr, "cannot open output: %s\n", strerror(errno)); return 2; } }
     Audit a = {0}; a.out = out; a.repo = repo; walk(&a, resolved, "");
     if (out != stdout) fclose(out);
-    fprintf(stderr, "repo=%s tracked_files=%lu inspected_files=%lu source_files=%lu manifests=%lu findings=%lu binary_skips=%lu io_errors=%d\n",
-            repo, a.files_seen, a.inspectable_files, a.source_files, a.manifest_files, a.records, a.skipped_binary, a.io_errors);
+    fprintf(stderr, "repo=%s tracked_files=%lu inspected_files=%lu source_files=%lu manifests=%lu findings=%lu skipped_inputs=%lu io_errors=%d\n",
+            repo, a.files_seen, a.inspectable_files, a.source_files, a.manifest_files, a.records, a.skipped_inputs, a.io_errors);
     return a.io_errors ? 1 : 0;
 }
