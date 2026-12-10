@@ -195,12 +195,165 @@ RULES: Mapping[str, InferenceRule] = {
 }
 
 
+_FORMULA_TOKEN = re.compile(
+    r"\s*(<->|->|=>|&&|\|\||[!~&|()]|[A-Za-z][A-Za-z0-9_]*)"
+)
+_FORMULA_OPERATORS = {
+    "not": "not", "!": "not", "~": "not",
+    "and": "and", "&&": "and", "&": "and",
+    "or": "or", "||": "or", "|": "or",
+    "->": "implies", "=>": "implies",
+    "<->": "iff",
+}
+_FORMULA_PRECEDENCE = {"iff": 1, "implies": 2, "or": 3, "and": 4}
+
+
+def parse_formula(expression: str) -> tuple:
+    """Parse bounded propositional logic into an immutable expression tree.
+
+    Operators are NOT (!, ~, not), AND (&, &&, and), OR (|, ||, or),
+    implication (->, =>), and equivalence (<->). Identifiers are case-sensitive.
+    """
+    source = _bounded_text(expression, "logical expression", 512)
+    tokens: list[str] = []
+    cursor = 0
+    while cursor < len(source):
+        match = _FORMULA_TOKEN.match(source, cursor)
+        if match is None:
+            raise ScholasticError("RPR-SCH-0601",
+                                  f"unexpected formula character at offset {cursor}")
+        tokens.append(match.group(1))
+        cursor = match.end()
+        if len(tokens) > 128:
+            raise ScholasticError("RPR-SCH-0602", "formula exceeds the token limit")
+    position = 0
+
+    def current() -> str | None:
+        return tokens[position] if position < len(tokens) else None
+
+    def parse_prefix() -> tuple:
+        nonlocal position
+        token = current()
+        if token is None:
+            raise ScholasticError("RPR-SCH-0603", "formula ended where an operand was required")
+        lowered = token.lower()
+        if lowered in {"!", "~", "not"}:
+            position += 1
+            return ("not", parse_expression(5))
+        if token == "(":
+            position += 1
+            nested = parse_expression(1)
+            if current() != ")":
+                raise ScholasticError("RPR-SCH-0604", "formula has an unmatched opening parenthesis")
+            position += 1
+            return nested
+        if token in {"TRUE", "true"}:
+            position += 1
+            return ("constant", True)
+        if token in {"FALSE", "false"}:
+            position += 1
+            return ("constant", False)
+        if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", token):
+            position += 1
+            return ("variable", token)
+        raise ScholasticError("RPR-SCH-0605", f"unexpected formula token: {token}")
+
+    def parse_expression(minimum: int) -> tuple:
+        nonlocal position
+        left = parse_prefix()
+        while (token := current()) is not None:
+            operator = _FORMULA_OPERATORS.get(token.lower(), _FORMULA_OPERATORS.get(token))
+            if operator not in _FORMULA_PRECEDENCE:
+                break
+            precedence = _FORMULA_PRECEDENCE[operator]
+            if precedence < minimum:
+                break
+            position += 1
+            right_minimum = precedence if operator in {"implies", "iff"} else precedence + 1
+            right = parse_expression(right_minimum)
+            left = (operator, left, right)
+        return left
+
+    result = parse_expression(1)
+    if position != len(tokens):
+        raise ScholasticError("RPR-SCH-0606", f"unexpected trailing formula token: {tokens[position]}")
+    variables = formula_variables(result)
+    if len(variables) > 16:
+        raise ScholasticError("RPR-SCH-0607", "formula exceeds the 16-variable truth-table limit")
+    return result
+
+
+def formula_variables(formula: tuple) -> frozenset[str]:
+    operation = formula[0]
+    if operation == "variable":
+        return frozenset({formula[1]})
+    if operation == "constant":
+        return frozenset()
+    if operation == "not":
+        return formula_variables(formula[1])
+    return formula_variables(formula[1]) | formula_variables(formula[2])
+
+
+def evaluate_formula(formula: tuple, assignment: Mapping[str, bool]) -> bool:
+    """Evaluate a parsed expression under a complete variable assignment."""
+    operation = formula[0]
+    if operation == "constant":
+        return bool(formula[1])
+    if operation == "variable":
+        if formula[1] not in assignment:
+            raise ScholasticError("RPR-SCH-0608",
+                                  f"truth assignment omits variable {formula[1]}")
+        return bool(assignment[formula[1]])
+    if operation == "not":
+        return not evaluate_formula(formula[1], assignment)
+    left = evaluate_formula(formula[1], assignment)
+    right = evaluate_formula(formula[2], assignment)
+    if operation == "and":
+        return left and right
+    if operation == "or":
+        return left or right
+    if operation == "implies":
+        return not left or right
+    if operation == "iff":
+        return left == right
+    raise ScholasticError("RPR-SCH-0609", f"unknown formula operation: {operation}")
+
+
+def formula_entails(premises: Sequence[str], conclusion: str) -> bool:
+    """Return whether every truth assignment satisfying premises satisfies conclusion."""
+    parsed_premises = tuple(parse_formula(item) for item in premises)
+    parsed_conclusion = parse_formula(conclusion)
+    variables = sorted(
+        set().union(*(formula_variables(item) for item in parsed_premises),
+                    formula_variables(parsed_conclusion))
+    )
+    if len(variables) > 16:
+        raise ScholasticError("RPR-SCH-0607", "argument exceeds the 16-variable truth-table limit")
+    for mask in range(1 << len(variables)):
+        assignment = {name: bool(mask & (1 << index))
+                      for index, name in enumerate(variables)}
+        if all(evaluate_formula(item, assignment) for item in parsed_premises):
+            if not evaluate_formula(parsed_conclusion, assignment):
+                return False
+    return True
+
+
 @dataclass(frozen=True, slots=True)
 class ProofPremise:
     proposition_id: str
     statement: str
     status: EpistemicStatus
     source_ref: str | None = None
+    expression: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "proposition_id", _identifier(self.proposition_id, "premise id"))
+        object.__setattr__(self, "statement", _bounded_text(self.statement, "statement", 1000))
+        if self.source_ref is not None:
+            object.__setattr__(self, "source_ref", _bounded_text(self.source_ref, "source_ref", 500))
+        if self.expression is not None:
+            object.__setattr__(self, "expression", _bounded_text(self.expression, "expression", 512))
+            parse_formula(self.expression)
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,6 +364,7 @@ class ProofStep:
     conclusion_id: str
     conclusion: str
     explanation: str = ""
+    conclusion_expression: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "step_id", _identifier(self.step_id, "step_id"))
@@ -220,6 +374,10 @@ class ProofStep:
             raise ScholasticError("RPR-SCH-0201", f"unknown inference rule: {self.rule_id}")
         if self.explanation:
             object.__setattr__(self, "explanation", _bounded_text(self.explanation, "explanation", 1000))
+        if self.conclusion_expression is not None:
+            object.__setattr__(self, "conclusion_expression",
+                               _bounded_text(self.conclusion_expression, "conclusion_expression", 512))
+            parse_formula(self.conclusion_expression)
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,6 +428,7 @@ def validate_proof(proof: Proof) -> ProofReport:
     warnings: list[str] = []
     trace: list[str] = []
     known: dict[str, EpistemicStatus] = {}
+    expressions: dict[str, str | None] = {}
     premise_ids: set[str] = set()
 
     for premise in proof.premises:
@@ -280,7 +439,10 @@ def validate_proof(proof: Proof) -> ProofReport:
                 errors.append(f"duplicate premise id: {identifier}")
                 continue
             known[identifier] = premise.status
+            expressions[identifier] = premise.expression
             premise_ids.add(identifier)
+            if premise.expression is not None:
+                parse_formula(premise.expression)
             trace.append(f"premise {identifier}: {premise.statement} [{premise.status.value}]")
             if premise.status in {EpistemicStatus.ASSUMED, EpistemicStatus.CONTESTED,
                                   EpistemicStatus.UNKNOWN}:
@@ -311,12 +473,33 @@ def validate_proof(proof: Proof) -> ProofReport:
             errors.append(f"{step.step_id}: conclusion id already exists: {step.conclusion_id}")
             continue
         inherited = [known[item] for item in step.premise_ids]
+        inherited_expressions = [expressions.get(item) for item in step.premise_ids]
+        if step.conclusion_expression is not None and all(
+            item is not None for item in inherited_expressions
+        ):
+            try:
+                if not formula_entails(
+                    [item for item in inherited_expressions if item is not None],
+                    step.conclusion_expression,
+                ):
+                    errors.append(
+                        f"{step.step_id}: conclusion is not entailed by its symbolic premises"
+                    )
+                else:
+                    trace.append(f"{step.step_id}: truth-table entailment verified")
+            except ScholasticError as exc:
+                errors.append(f"{exc.code}: {exc}")
+        else:
+            warnings.append(
+                f"{step.step_id}: formal entailment was not checked because symbolic expressions are incomplete"
+            )
         if any(status in {EpistemicStatus.ASSUMED, EpistemicStatus.CONTESTED,
                           EpistemicStatus.UNKNOWN} for status in inherited):
             conclusion_status = EpistemicStatus.ASSUMED
         else:
             conclusion_status = EpistemicStatus.DERIVED
         known[step.conclusion_id] = conclusion_status
+        expressions[step.conclusion_id] = step.conclusion_expression
         trace.append(
             f"{step.step_id}: {rule.name}({', '.join(step.premise_ids)}) "
             f"=> {step.conclusion_id}: {step.conclusion}"
@@ -523,6 +706,7 @@ def proof_to_json(proof: Proof, report: ProofReport | None = None) -> str:
                     "statement": p.statement,
                     "status": p.status.value,
                     "source_ref": p.source_ref,
+                    "expression": p.expression,
                 }
                 for p in proof.premises
             ],
@@ -534,6 +718,7 @@ def proof_to_json(proof: Proof, report: ProofReport | None = None) -> str:
                     "conclusion_id": s.conclusion_id,
                     "conclusion": s.conclusion,
                     "explanation": s.explanation,
+                    "conclusion_expression": s.conclusion_expression,
                 }
                 for s in proof.steps
             ],
@@ -567,6 +752,7 @@ def load_proof_json(text: str) -> Proof:
                 statement=str(item["statement"]),
                 status=EpistemicStatus(item["status"]),
                 source_ref=item.get("source_ref"),
+                expression=item.get("expression"),
             )
             for item in premises_raw
             if isinstance(item, dict)
@@ -581,6 +767,7 @@ def load_proof_json(text: str) -> Proof:
                 conclusion_id=str(item["conclusion_id"]),
                 conclusion=str(item["conclusion"]),
                 explanation=str(item.get("explanation", "")),
+                conclusion_expression=item.get("conclusion_expression"),
             )
             for item in steps_raw
             if isinstance(item, dict)
