@@ -236,6 +236,11 @@ class ReaperStudio(tk.Tk):
 
         tools_menu = tk.Menu(menu, tearoff=False)
         tools_menu.add_command(
+            label="Автодополнение",
+            command=self._open_completion_popup,
+            accelerator="Ctrl+Space",
+        )
+        tools_menu.add_command(
             label="Палитра команд…",
             command=self.show_command_palette,
             accelerator="Ctrl+K",
