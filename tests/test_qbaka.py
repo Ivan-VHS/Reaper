@@ -123,7 +123,7 @@ class QbakaProfileTests(unittest.TestCase):
             engine.install(child)
 
             output = []
-            source = "створювати число := 21\\nпоказувати число\\n"
+            source = "створювати число := 21\nпоказувати число\n"
             Interpreter(output=output.append).run(source, "program.qbh")
             self.assertEqual(output, ["21"])
 
