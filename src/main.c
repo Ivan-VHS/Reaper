@@ -175,7 +175,7 @@ int main(int argc,char **argv) {
         }
         status=reaper_source_extension_extract(path,code,sizeof code,&code_length);
         if(status!=REAPER_SOURCE_EXTENSION_OK){
-            fprintf(stderr,"reaper-c: %s: %s\\n",path,
+            fprintf(stderr,"reaper-c: %s: %s\n",path,
                     reaper_source_extension_status_name(status));
             return 1;
         }
