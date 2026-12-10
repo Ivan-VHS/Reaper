@@ -359,9 +359,10 @@ ReaperTensorStatus reaper_tensor_quantize_f32(
     }
 
     if (format == REAPER_TENSOR_FORMAT_FP16) {
-        uint16_t *destination = (uint16_t *)output;
+        unsigned char *destination = (unsigned char *)output;
         for (index = 0U; index < element_count; ++index) {
-            destination[index] = float_to_fp16(input[index] * scale);
+            uint16_t encoded = float_to_fp16(input[index] * scale);
+            (void)memcpy(destination + index * sizeof(encoded), &encoded, sizeof(encoded));
         }
     } else if (format == REAPER_TENSOR_FORMAT_INT8_SYMMETRIC) {
         int8_t *destination = (int8_t *)output;
@@ -414,7 +415,10 @@ ReaperTensorStatus reaper_tensor_dequantize_f32(
     for (index = 0U; index < element_count; ++index) {
         float decoded;
         if (format == REAPER_TENSOR_FORMAT_FP16) {
-            decoded = fp16_to_float(((const uint16_t *)input)[index]);
+            uint16_t encoded;
+            (void)memcpy(&encoded, (const unsigned char *)input + index * sizeof(encoded),
+                         sizeof(encoded));
+            decoded = fp16_to_float(encoded);
         } else if (format == REAPER_TENSOR_FORMAT_INT8_SYMMETRIC) {
             decoded = (float)((const int8_t *)input)[index];
         } else {

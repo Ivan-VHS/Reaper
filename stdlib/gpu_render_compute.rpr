@@ -41,7 +41,11 @@ export craft capability_set_valid(features) {
     vary index := 0
     loop while index < size(features) {
         when not feature_known(features[index]) { yield false }
-        when contains(slice(features, 0, index), features[index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when features[previous] == features[index] { yield false }
+            change previous := previous + 1
+        }
         change index := index + 1
     }
     yield true

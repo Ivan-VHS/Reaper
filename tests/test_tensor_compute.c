@@ -120,6 +120,22 @@ static void test_rejects_non_finite_values(void)
            REAPER_TENSOR_NUMERIC_RANGE);
 }
 
+static void test_fp16_handles_unaligned_byte_storage(void)
+{
+    const float values[] = { -1.0F, 0.5F, 1.0F };
+    unsigned char encoded_storage[sizeof(uint16_t) * 3U + 1U];
+    float decoded[3] = { 0.0F, 0.0F, 0.0F };
+
+    assert(reaper_tensor_quantize_f32(values, 3U, REAPER_TENSOR_FORMAT_FP16, 1.0F,
+                                      encoded_storage + 1U, sizeof(encoded_storage) - 1U) ==
+           REAPER_TENSOR_OK);
+    assert(reaper_tensor_dequantize_f32(encoded_storage + 1U, sizeof(encoded_storage) - 1U,
+                                        3U, REAPER_TENSOR_FORMAT_FP16, 1.0F,
+                                        decoded, 3U) == REAPER_TENSOR_OK);
+    assert(fabsf(decoded[0] + 1.0F) < 0.001F);
+    assert(fabsf(decoded[2] - 1.0F) < 0.001F);
+}
+
 int main(void)
 {
     test_matrix_multiply();
@@ -128,6 +144,7 @@ int main(void)
     test_quantization_formats();
     test_rejects_invalid_shapes_and_buffers();
     test_rejects_non_finite_values();
+    test_fp16_handles_unaligned_byte_storage();
     puts("Reaper tensor compute contracts passed.");
     return 0;
 }
