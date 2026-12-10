@@ -30,7 +30,9 @@
         "semantic core",
         "pragmatics and evaluation order",
         "source maps",
-        "stable diagnostics"
+        "stable diagnostics",
+        "typed local binding annotations",
+        "nested generic and reference type expressions in function signatures"
       ],
       "depends_on": [],
       "contracts": [
@@ -41,15 +43,18 @@
         "source": [
           "reaper/lexer.py",
           "reaper/parser.py",
-          "docs/REAPER_SEMANTIC_CORE_V1.md"
+          "docs/REAPER_SEMANTIC_CORE_V1.md",
+          "reaper/typecheck.py"
         ],
         "tests": [
           "tests/test_lexer.c",
           "tests/test_parser.c",
-          "conformance/manifest.v1.json"
+          "conformance/manifest.v1.json",
+          "tests/test_typed_bindings.py",
+          "tests/test_typecheck.py"
         ],
         "limits": [
-          "The implemented grammar is a bounded language slice; grammar v2 proposals are not enabled syntax."
+          "The implemented typed-local slice is limited to fixed-width integers; aggregate/user types and full whole-program static soundness are not established."
         ]
       }
     },
@@ -67,7 +72,9 @@
         "checked numeric conversions",
         "address-space types",
         "layout and alignment contracts",
-        "SIMD vector types"
+        "SIMD vector types",
+        "checked fixed-width local bindings",
+        "checked fixed-width arithmetic in reference engines"
       ],
       "depends_on": [
         "language.frontend"
@@ -79,14 +86,21 @@
       "evidence": {
         "source": [
           "include/reaper/compiler_ir.h",
-          "docs/COMPILER_FOUNDATIONS_V1.md"
+          "docs/COMPILER_FOUNDATIONS_V1.md",
+          "reaper/fixed_width.py",
+          "reaper/typecheck.py",
+          "reaper/runtime.py",
+          "reaper/ir.py",
+          "reaper/vm.py"
         ],
         "tests": [
           "tests/test_typed_ir.c",
-          "tests/test_strict_types_v1.c"
+          "tests/test_strict_types_v1.c",
+          "tests/test_typed_bindings.py"
         ],
         "limits": [
-          "Typed layouts and ownership rules are partial; full borrow checking, generic lowering and cross-backend parity are not established."
+          "Typed layouts and ownership rules are partial; full borrow checking, generic lowering and cross-backend parity are not established.",
+          "Typed local binding support covers i8/u8/i16/u16/i32/u32/i64/u64 only; native C17 parity and runtime enforcement of all function parameter types are not claimed."
         ]
       }
     },
