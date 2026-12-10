@@ -1,0 +1,240 @@
+# Reaper Neuro Hardware Functions v1.
+# Deterministic engineering functions over caller-supplied measurements.
+# No device, MMIO, DMA, IRQ, clock, voltage, filesystem or network effects.
+
+import "./neural_systems.rpr" as neural
+
+export make NEURO_HARDWARE_SCHEMA := "reaper.neuro-hardware.v1"
+export make MAX_FEATURES := 128
+export make MAX_TRACE_FRAMES := 256
+export make MAX_SCALAR := 1000000
+
+export craft valid_scalar(value) {
+    yield kind(value) == "number" and value == value and
+        value >= -MAX_SCALAR and value <= MAX_SCALAR
+}
+
+export craft cold_difference(sample, reference, deadband) {
+    when not valid_scalar(sample) or not valid_scalar(reference) or
+         not valid_scalar(deadband) or deadband < 0 {
+        yield ["ERR", "RPR-NH-DELTA-0001: invalid scalar or deadband"]
+    }
+    make difference := sample - reference
+    when not valid_scalar(difference) {
+        yield ["ERR", "RPR-NH-DELTA-0002: difference exceeds numeric bound"]
+    }
+    when difference >= (0 - deadband) and difference <= deadband {
+        yield ["OK", 0, "within_deadband"]
+    }
+    yield ["OK", difference, "measured_delta"]
+}
+
+export craft cloud_power_plan(base, exponent, result_limit, remote_opt_in) {
+    when not valid_scalar(base) or base < 0 or base % 1 != 0 {
+        yield ["ERR", "RPR-NH-CLOUD-0001: base must be a non-negative integer"]
+    }
+    when kind(exponent) != "number" or exponent % 1 != 0 or exponent < 0 or exponent > 64 {
+        yield ["ERR", "RPR-NH-CLOUD-0002: exponent must be in 0..64"]
+    }
+    when not valid_scalar(result_limit) or result_limit < 1 or result_limit % 1 != 0 {
+        yield ["ERR", "RPR-NH-CLOUD-0003: result limit must be a positive integer"]
+    }
+    when kind(remote_opt_in) != "bool" {
+        yield ["ERR", "RPR-NH-CLOUD-0004: remote opt-in must be an explicit boolean"]
+    }
+    vary result := 1
+    vary steps := 0
+    vary index := 0
+    loop while index < exponent {
+        when base != 0 and result > result_limit / base {
+            yield ["ERR", "RPR-NH-CLOUD-0005: power result exceeds declared budget"]
+        }
+        change result := result * base
+        change steps := steps + 1
+        change index := index + 1
+    }
+    make route := "local_only"
+    when remote_opt_in == true {
+        change route := "remote_eligible_no_transfer"
+    }
+    yield ["OK", result, steps, route, false]
+}
+
+export craft copper_thermal_estimate(power_w, path_length_m, cross_section_m2, conductivity_w_mk) {
+    when not valid_scalar(power_w) or power_w < 0 or
+         not valid_scalar(path_length_m) or path_length_m <= 0 or
+         not valid_scalar(cross_section_m2) or cross_section_m2 <= 0 or
+         not valid_scalar(conductivity_w_mk) or conductivity_w_mk <= 0 {
+        yield ["ERR", "RPR-NH-COPPER-0001: invalid thermal input"]
+    }
+    make thermal_resistance := path_length_m / (conductivity_w_mk * cross_section_m2)
+    make temperature_rise := power_w * thermal_resistance
+    when not valid_scalar(thermal_resistance) or not valid_scalar(temperature_rise) {
+        yield ["ERR", "RPR-NH-COPPER-0002: thermal estimate exceeds numeric bound"]
+    }
+    yield ["OK", thermal_resistance, temperature_rise, "conduction_path_estimate"]
+}
+
+export craft pcb_load_assess(current_a, resistance_ohm, rated_current_a) {
+    when not valid_scalar(current_a) or current_a < 0 or
+         not valid_scalar(resistance_ohm) or resistance_ohm < 0 or
+         not valid_scalar(rated_current_a) or rated_current_a <= 0 {
+        yield ["ERR", "RPR-NH-PCB-0001: invalid trace-load input"]
+    }
+    make heat_w := current_a * current_a * resistance_ohm
+    make load_ratio := current_a / rated_current_a
+    when not valid_scalar(heat_w) or not valid_scalar(load_ratio) {
+        yield ["ERR", "RPR-NH-PCB-0002: trace-load result exceeds numeric bound"]
+    }
+    yield ["OK", heat_w, load_ratio, current_a <= rated_current_a]
+}
+
+export craft peripheral_power_sum(device_watts, rail_limit_w) {
+    when kind(device_watts) != "list" or size(device_watts) < 1 or size(device_watts) > 32 {
+        yield ["ERR", "RPR-NH-POWER-0001: device list must contain 1..32 entries"]
+    }
+    when not valid_scalar(rail_limit_w) or rail_limit_w <= 0 {
+        yield ["ERR", "RPR-NH-POWER-0002: rail limit must be positive"]
+    }
+    vary total_w := 0
+    vary index := 0
+    loop while index < size(device_watts) {
+        when not valid_scalar(device_watts[index]) or device_watts[index] < 0 {
+            yield ["ERR", "RPR-NH-POWER-0003: device power must be finite and non-negative"]
+        }
+        change total_w := total_w + device_watts[index]
+        when not valid_scalar(total_w) {
+            yield ["ERR", "RPR-NH-POWER-0004: aggregate power exceeds numeric bound"]
+        }
+        change index := index + 1
+    }
+    yield ["OK", total_w, rail_limit_w - total_w, total_w <= rail_limit_w, "same_rail_only"]
+}
+
+export craft boost_headroom(thermal_headroom, thermal_budget, power_headroom, power_budget, scheduler_ratio) {
+    when not valid_scalar(thermal_headroom) or thermal_headroom < 0 or
+         not valid_scalar(thermal_budget) or thermal_budget <= 0 or
+         not valid_scalar(power_headroom) or power_headroom < 0 or
+         not valid_scalar(power_budget) or power_budget <= 0 or
+         not valid_scalar(scheduler_ratio) or scheduler_ratio < 0 or scheduler_ratio > 1 {
+        yield ["ERR", "RPR-NH-BOOST-0001: invalid headroom input"]
+    }
+    make thermal_ratio := thermal_headroom / thermal_budget
+    make power_ratio := power_headroom / power_budget
+    make safe_ratio := thermal_ratio
+    when power_ratio < safe_ratio { change safe_ratio := power_ratio }
+    when scheduler_ratio < safe_ratio { change safe_ratio := scheduler_ratio }
+    when safe_ratio > 1 { change safe_ratio := 1 }
+    yield ["OK", safe_ratio, "recommendation_only"]
+}
+
+export craft hardware_equivalence(required_features, available_features) {
+    when kind(required_features) != "list" or size(required_features) > MAX_FEATURES or
+         kind(available_features) != "list" or size(available_features) > MAX_FEATURES {
+        yield ["ERR", "RPR-NH-HW-EQ-0001: feature lists exceed their bounds"]
+    }
+    vary missing := []
+    vary matched := 0
+    vary index := 0
+    loop while index < size(required_features) {
+        when kind(required_features[index]) != "string" {
+            yield ["ERR", "RPR-NH-HW-EQ-0002: required feature identifier must be text"]
+        }
+        when contains(available_features, required_features[index]) {
+            change matched := matched + 1
+        }
+        when not contains(available_features, required_features[index]) {
+            change missing := push(missing, required_features[index])
+        }
+        change index := index + 1
+    }
+    make score := 1
+    when size(required_features) > 0 {
+        change score := matched / size(required_features)
+    }
+    yield ["OK", size(missing) == 0, score, missing]
+}
+
+export craft system_equivalence(left_abi, right_abi) {
+    when kind(left_abi) != "list" or kind(right_abi) != "list" or
+         size(left_abi) != 5 or size(right_abi) != 5 {
+        yield ["ERR", "RPR-NH-SYS-EQ-0001: ABI descriptors must contain five fields"]
+    }
+    vary index := 0
+    vary mismatches := []
+    loop while index < 5 {
+        when left_abi[index] != right_abi[index] {
+            change mismatches := push(mismatches, index)
+        }
+        change index := index + 1
+    }
+    yield ["OK", size(mismatches) == 0, mismatches]
+}
+
+export craft debugger_step(trace_frames, cursor, direction) {
+    when kind(trace_frames) != "list" or size(trace_frames) > MAX_TRACE_FRAMES {
+        yield ["ERR", "RPR-NH-DEBUG-0001: trace must contain at most 256 frames"]
+    }
+    when kind(cursor) != "number" or cursor % 1 != 0 or cursor < 0 or cursor > size(trace_frames) {
+        yield ["ERR", "RPR-NH-DEBUG-0002: trace cursor is outside the recorded range"]
+    }
+    when direction != -1 and direction != 1 {
+        yield ["ERR", "RPR-NH-DEBUG-0003: direction must be -1 or 1"]
+    }
+    make next_cursor := cursor + direction
+    when next_cursor < 0 or next_cursor >= size(trace_frames) {
+        yield ["END", cursor, "recorded_trace_boundary"]
+    }
+    yield ["OK", trace_frames[next_cursor], next_cursor, "recorded_snapshot_only"]
+}
+
+export craft function_sum(values, weights) {
+    when kind(values) != "list" or kind(weights) != "list" or
+         size(values) != size(weights) or size(values) < 1 or size(values) > MAX_FEATURES {
+        yield ["ERR", "RPR-NH-SUM-0001: values and weights must have equal width in 1..128"]
+    }
+    vary total := 0
+    vary compensation := 0
+    vary index := 0
+    loop while index < size(values) {
+        when not valid_scalar(values[index]) or not valid_scalar(weights[index]) {
+            yield ["ERR", "RPR-NH-SUM-0002: non-finite or out-of-range term"]
+        }
+        make term := values[index] * weights[index]
+        make adjusted := term - compensation
+        make next_total := total + adjusted
+        change compensation := (next_total - total) - adjusted
+        change total := next_total
+        when not valid_scalar(total) {
+            yield ["ERR", "RPR-NH-SUM-0003: weighted sum exceeds numeric bound"]
+        }
+        change index := index + 1
+    }
+    yield ["OK", total]
+}
+
+export craft monopoly_sum(market_shares) {
+    when kind(market_shares) != "list" or size(market_shares) < 1 or size(market_shares) > MAX_FEATURES {
+        yield ["ERR", "RPR-NH-MONO-0001: provider shares must contain 1..128 entries"]
+    }
+    vary total_share := 0
+    vary squared_share_sum := 0
+    vary index := 0
+    loop while index < size(market_shares) {
+        when not valid_scalar(market_shares[index]) or market_shares[index] < 0 or market_shares[index] > 1 {
+            yield ["ERR", "RPR-NH-MONO-0002: each provider share must be in [0, 1]"]
+        }
+        change total_share := total_share + market_shares[index]
+        change squared_share_sum := squared_share_sum +
+            market_shares[index] * market_shares[index]
+        change index := index + 1
+    }
+    when total_share < 0.999 or total_share > 1.001 {
+        yield ["ERR", "RPR-NH-MONO-0003: provider shares must sum to one"]
+    }
+    yield ["OK", squared_share_sum * 10000, "hhi_provider_concentration"]
+}
+
+export craft neural_score(model, features) {
+    yield neural["predict"](model, features)
+}
