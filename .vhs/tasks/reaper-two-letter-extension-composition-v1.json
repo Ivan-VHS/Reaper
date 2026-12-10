@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-two-letter-extension-composition-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["c", "reaper"],
+  "rationale": "Reaper owns source semantics; C17 implements the bounded native filename and extension-code boundary used by the native CLI."
+}
