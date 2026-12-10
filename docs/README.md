@@ -56,6 +56,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Frameworks](../frameworks/README.md) — framework catalogue and maturity.
 - [Kontexa](../kontexa/README.md) — documentation translation subsystem.
 - [PLAGUE](PLAGUE.md) — repository evolution framework and bounded automation policy.
+- [Prism / Base / Delocator Plan v1](PLAGUE_PRISM_DELOCATOR_V1.md) — Reaper-native descriptor validation, lazy saturation closure, deterministic dependency planning and bounded Base lifecycle transitions.
 
 ## Verification and governance
 
