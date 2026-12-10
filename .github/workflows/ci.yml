@@ -101,6 +101,14 @@ jobs:
         run: python -m unittest tests.test_conformance -v
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Validate Scholastic Reasoning proof and disputation example
+        run: python -m reaper --check examples/scholastic.rpr
+      - name: Execute Scholastic Reasoning on tree-walk and VM
+        run: |
+          python -m reaper examples/scholastic.rpr | tee scholastic-treewalk.txt
+          grep -qx "true" scholastic-treewalk.txt
+          python -m reaper --engine vm examples/scholastic.rpr | tee scholastic-vm.txt
+          grep -qx "true" scholastic-vm.txt
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
       - name: Validate Semantic Vocabulary Engine v1 example
