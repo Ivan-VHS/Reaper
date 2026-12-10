@@ -67,7 +67,7 @@ class QbakaProfileTests(unittest.TestCase):
     def test_validation_does_not_write_or_register_a_profile(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "registry.v1.json"
-            proposal = self._proposal()
+            proposal = self._proposal(profile_id="uk-validation-only", extension=".qbv")
             report = QbakaEngine(path).validate(proposal)
             self.assertTrue(report["valid"], report["errors"])
             self.assertFalse(path.exists())
