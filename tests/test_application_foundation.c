@@ -116,6 +116,24 @@ static void test_agent_owner_jit_and_human_approval(void) {
     };
 
     assert(rpr_app_foundation_authorize(&rule, &request) == RPR_APP_FOUNDATION_OK);
+
+    {
+        RprAppHumanApproval altered_approval = approval;
+        altered_approval.approver_verified = false;
+        request.approval = &altered_approval;
+        assert(rpr_app_foundation_authorize(&rule, &request) ==
+               RPR_APP_FOUNDATION_APPROVAL_DENIED);
+        altered_approval = approval;
+        altered_approval.approver_tenant_id = VIEW("tenant-other");
+        assert(rpr_app_foundation_authorize(&rule, &request) ==
+               RPR_APP_FOUNDATION_APPROVAL_DENIED);
+        altered_approval = approval;
+        altered_approval.approver_role_mask = UINT64_C(0);
+        assert(rpr_app_foundation_authorize(&rule, &request) ==
+               RPR_APP_FOUNDATION_APPROVAL_DENIED);
+        request.approval = &approval;
+    }
+
     request.delegated_by_user_id = VIEW("other-user");
     assert(rpr_app_foundation_authorize(&rule, &request) == RPR_APP_FOUNDATION_OWNER_DENIED);
     request.delegated_by_user_id = VIEW("user-owner");
