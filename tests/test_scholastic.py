@@ -16,6 +16,7 @@ from reaper.scholastic import (
     scholastic_explain,
     scholastic_imp_intro,
     scholastic_modus_ponens,
+    scholastic_or_elim,
     scholastic_not_intro,
     scholastic_objection,
     scholastic_question,
@@ -83,6 +84,23 @@ class ScholasticProofTests(unittest.TestCase):
         with self.assertRaisesRegex(ScholasticError, "undischarged assumptions"):
             scholastic_theorem(context, "Not yet a theorem", "open_p")
 
+    def test_disjunction_elimination_discharges_both_branches(self) -> None:
+        context = scholastic_context()
+        context = scholastic_axiom(context, "pq", "P or Q")
+        context = scholastic_axiom(context, "p_to_r", "P -> R")
+        context = scholastic_axiom(context, "q_to_r", "Q -> R")
+        context = scholastic_assume(context, "assume_p", "P")
+        context = scholastic_modus_ponens(context, "r_from_p", "p_to_r", "assume_p")
+        context = scholastic_assume(context, "assume_q", "Q")
+        context = scholastic_modus_ponens(context, "r_from_q", "q_to_r", "assume_q")
+        context = scholastic_or_elim(context, "r", "pq", "assume_p", "r_from_p", "assume_q", "r_from_q")
+        certificate = scholastic_theorem(context, "Disjunction elimination", "r")
+        self.assertEqual(certificate.formula.render(), "R")
+        self.assertTrue(scholastic_verify(certificate))
+
+    def test_formula_parser_rejects_excessive_nesting(self) -> None:
+        with self.assertRaisesRegex(ScholasticError, "nesting limit"):
+            parse_formula("not " * 129 + "P")
     def test_modus_ponens_rejects_mismatched_antecedent(self) -> None:
         context = scholastic_axiom(scholastic_context(), "imp", "P -> Q")
         context = scholastic_axiom(context, "r", "R")
@@ -116,6 +134,15 @@ class ScholasticDisputationTests(unittest.TestCase):
         self.assertEqual(report["thesis"], "P")
         self.assertEqual(len(report["replies"]), 1)
 
+    def test_determined_question_is_immutable(self) -> None:
+        certificate = scholastic_theorem(
+            scholastic_axiom(scholastic_context(), "p", "P"), "Thesis", "p"
+        )
+        question = scholastic_question("Question", "P")
+        question = scholastic_respondeo(question, "Response.")
+        question = scholastic_determine(question, certificate)
+        with self.assertRaisesRegex(ScholasticError, "cannot be changed"):
+            scholastic_objection(question, "late-objection", "Too late.")
     def test_determination_rejects_unanswered_objections(self) -> None:
         context = scholastic_axiom(scholastic_context(), "p", "P")
         certificate = scholastic_theorem(context, "Thesis", "p")
