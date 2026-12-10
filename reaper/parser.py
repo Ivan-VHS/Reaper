@@ -7,7 +7,7 @@ from typing import Any
 
 from .errors import ParseError
 from .lexer import Token, tokenize
-from .source import SourceSpan
+from .source import SourceSpan, Span
 from .source_profile import localize_parse_message, span_for_token
 
 
