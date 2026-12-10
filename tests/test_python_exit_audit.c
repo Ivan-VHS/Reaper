@@ -7,6 +7,7 @@ int main(void) {
     assert(reaper_python_exit_path_flags("requirements-dev.txt") & REAPER_PY_EXIT_METADATA);
     assert(reaper_python_exit_text_flags(".github/workflows/native.yml", "uses: actions/setup-python@v5") & REAPER_PY_EXIT_CI);
     assert(reaper_python_exit_text_flags("docs/guide.md", "python -m pip install") == 0);
+    assert(reaper_python_exit_text_flags(".github/workflows/native.yml", "run: cmake --build build") == 0);
     puts("native Python-exit audit tests: PASS");
     return 0;
 }
