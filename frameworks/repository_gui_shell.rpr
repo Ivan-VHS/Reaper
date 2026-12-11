@@ -84,12 +84,28 @@ export craft gui_component_catalog() {
     ]
 }
 
-export craft gui_component_valid(component_id, accessible_name, width, height, focusable) {
+export craft gui_component_valid(component_id, accessible_name, width, height, focusable, visible_focus) {
     when kind(component_id) != "text" or kind(accessible_name) != "text" { yield false }
     when size(trim(component_id)) == 0 or size(trim(accessible_name)) == 0 { yield false }
-    when kind(width) != "number" or kind(height) != "number" or kind(focusable) != "boolean" { yield false }
+    when kind(width) != "number" or kind(height) != "number" or kind(focusable) != "boolean" or kind(visible_focus) != "boolean" { yield false }
     when width < 0 or height < 0 or width > 1000000 or height > 1000000 { yield false }
-    when focusable and (width < 44 or height < 44) { yield false }
+    vary found := false
+    vary minimum_width := 0
+    vary minimum_height := 0
+    vary interactive := false
+    each component in gui_component_catalog() {
+        when component[0] == component_id {
+            change found := true
+            change minimum_width := component[2]
+            change minimum_height := component[3]
+            change interactive := component[1]
+        }
+    }
+    when not found { yield false }
+    when width < minimum_width or height < minimum_height { yield false }
+    when focusable != interactive { yield false }
+    when focusable and not visible_focus { yield false }
+    when not focusable and visible_focus { yield false }
     yield true
 }
 
