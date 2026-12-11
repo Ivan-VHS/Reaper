@@ -1,0 +1,49 @@
+# Reaper application facade for the complete HTML-to-native-scene migration.
+import "../../frameworks/native_ui_scene_v1.rpr" as ui
+import "../../frameworks/web_surface_migration_v1.rpr" as migration
+
+export craft contract_valid() {
+    yield migration["ui_migration_contract_valid"]()
+}
+
+export craft scene_count() {
+    yield size(migration["ui_scene_ids"]())
+}
+
+export craft source_path_count() {
+    yield migration["ui_migration_source_count"]()
+}
+
+export craft scene_ids() {
+    yield migration["ui_scene_ids"]()
+}
+
+export craft scene(scene_id) {
+    yield migration["ui_scene_for"](scene_id)
+}
+
+export craft scene_valid(scene_id) {
+    make selected := migration["ui_scene_for"](scene_id)
+    when selected == nothing { yield false }
+    yield ui["ui_scene_valid"](selected)
+}
+
+export craft route(repository, path) {
+    yield migration["ui_migration_route"](repository, path)
+}
+
+export craft resolve_layout(scene_id, width, height, scale_milli, reduce_motion) {
+    make selected := migration["ui_scene_for"](scene_id)
+    when selected == nothing { yield ["ERR", "unknown native scene"] }
+    yield ui["ui_scene_resolve_layout"](selected, width, height, scale_milli, reduce_motion)
+}
+
+export craft authorize_action(scene_id, action_id, grants, confirmed) {
+    make selected := migration["ui_scene_for"](scene_id)
+    when selected == nothing { yield ["ERR", "unknown native scene"] }
+    yield ui["ui_scene_action_authorized"](selected, action_id, grants, confirmed)
+}
+
+export craft registry_report() {
+    yield migration["ui_migration_report"]()
+}
