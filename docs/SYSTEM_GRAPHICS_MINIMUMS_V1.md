@@ -46,7 +46,7 @@ make window := system["sgm_window"](
 
 Constructors return `["OK", node]` or `["ERR", message]`. Each node uses the same twelve-field Graphics Minimums record, so system widgets can be nested inside base panels, cards, grids and scenes. Node IDs must be stable and sibling IDs must be unique.
 
-## The 23 system minimums
+## The 24 system minimums
 
 | System family | Constructors |
 |---|---|
@@ -54,11 +54,11 @@ Constructors return `["OK", node]` or `["ERR", message]`. Each node uses the sam
 | Structure and text | `sgm_row`, `sgm_column`, `sgm_text_line` |
 | Input | `sgm_button`, `sgm_input_line`, `sgm_switch` |
 | System surfaces | `sgm_toolbar`, `sgm_status_bar`, `sgm_panel`, `sgm_separator` |
-| Navigation | `sgm_list_row`, `sgm_menu_item`, `sgm_menu`, `sgm_tab_strip`, `sgm_navigation_rail` |
+| Navigation | `sgm_list_row`, `sgm_menu_item`, `sgm_menu`, `sgm_tab`, `sgm_tab_strip`, `sgm_navigation_rail` |
 | System feedback | `sgm_dialog`, `sgm_notification`, `sgm_progress_line` |
 | Composition | `sgm_scene`, `sgm_scene_packet` |
 
-The 23 contracts cover the recurring structures behind desktop shells, app windows, settings panels, toolbars, navigation bars, command menus, list/file rows, tabbed panes, confirmation dialogs, notifications and status/progress areas. Larger OS features are composed from these widgets plus domain-owned services.
+The 24 contracts cover the recurring structures behind desktop shells, app windows, settings panels, toolbars, navigation bars, command menus, list/file rows, tabbed panes, confirmation dialogs, notifications and status/progress areas. Larger OS features are composed from these widgets plus domain-owned services.
 
 ## Window contract
 
