@@ -17,6 +17,8 @@ assert(shell["gui_screens_allowed"]("kaskad", ["research_home", "foundations", "
 assert(shell["gui_screens_allowed"]("ynifed", ["capture", "snapshots", "alternatives", "timeline", "graph", "audit", "analysis", "export"]), "Ynifed view pages match the shared allow-list")
 assert(shell["gui_screens_allowed"]("memento", ["capture", "inbox", "stickers", "timeline", "graph", "notifications", "archive", "search", "settings"]), "MEMENTO view pages match the shared allow-list")
 assert(shell["gui_screens_allowed"]("sam", ["fleet", "queue", "checks", "reviews", "policy", "risk_graph", "attempts", "audit", "settings"]), "SAM view pages match the shared allow-list")
+assert(shell["gui_screens_allowed"]("dak", ["desktop", "start_menu", "task_switcher", "files", "notifications", "quick_settings", "settings", "accessibility", "security", "devices", "processes", "network", "power"]), "DAK desktop surfaces match the shared allow-list")
+assert(shell["gui_screens_allowed"]("reaper", ["home", "editor", "project", "symbols", "diagnostics", "debugger", "graph", "settings", "help"]), "Reaper Studio pages match the shared allow-list")
 assert(not shell["gui_screens_allowed"]("oplague", ["driver_installer"]), "disallowed product page must be rejected")
 assert(shell["gui_screen_enabled"]("memento", "timeline"), "MEMENTO timeline is enabled")
 assert(not shell["gui_screen_enabled"]("oplague", "driver_installer"), "OPlague must not gain an installer page")
