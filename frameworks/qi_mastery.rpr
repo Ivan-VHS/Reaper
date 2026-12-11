@@ -15,7 +15,7 @@ craft qi_score_valid(value) {
     yield kind(value) == "number" and value >= 0 and value <= 100
 }
 
-craft qi_balance_valid(balance) {
+export craft qi_balance_valid(balance) {
     yield kind(balance) == "number" and balance >= 0 and balance <= 100
 }
 
