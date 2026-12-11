@@ -300,13 +300,14 @@ craft compiler_analyze_expression(source, node, symbols) {
         when child[1][1][1] != "i64" {
             yield compiler_error("RPR-E3107", "unary negation requires i64", node[1])
         }
-        make typed := compiler_typed_node("unary", "i64", nothing, [], span, "-", [child[1]], source_length)
+        make typed := compiler_typed_node("unary", "i64", nothing, child[1][3], span, "-", [child[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed unary expression", node[1]) }
         yield ["OK", typed[1]]
     }
 
     when kind == "list" {
         vary typed_items := []
+        vary list_effects := ["alloc"]
         vary item_index := 0
         loop while item_index < size(node[3]) {
             make item := compiler_analyze_expression(source, node[3][item_index], symbols)
@@ -315,9 +316,10 @@ craft compiler_analyze_expression(source, node, symbols) {
                 yield compiler_error("RPR-E3120", "each currently requires a homogeneous Array<i64>", node[3][item_index][1])
             }
             change typed_items := push(typed_items, item[1])
+            change list_effects := compiler_effect_union(list_effects, item[1][3])
             change item_index := item_index + 1
         }
-        make typed := compiler_typed_node("list", "Array<i64>", nothing, ["alloc"], span, nothing, typed_items, source_length)
+        make typed := compiler_typed_node("list", "Array<i64>", nothing, list_effects, span, nothing, typed_items, source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed array literal", node[1]) }
         yield ["OK", typed[1]]
     }
@@ -336,7 +338,8 @@ craft compiler_analyze_expression(source, node, symbols) {
             when left[1][1][1] != right[1][1][1] or (left[1][1][1] != "i64" and left[1][1][1] != "bool") {
                 yield compiler_error("RPR-E3107", "comparison requires two operands of the same scalar type", node[1])
             }
-            make typed := compiler_typed_node("binary", "bool", nothing, [], span, operator, [left[1], right[1]], source_length)
+            make comparison_effects := compiler_effect_union(left[1][3], right[1][3])
+            make typed := compiler_typed_node("binary", "bool", nothing, comparison_effects, span, operator, [left[1], right[1]], source_length)
             when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed comparison", node[1]) }
             yield ["OK", typed[1]]
         }
@@ -344,7 +347,8 @@ craft compiler_analyze_expression(source, node, symbols) {
         when left[1][1][1] != "i64" or right[1][1][1] != "i64" {
             yield compiler_error("RPR-E3107", "arithmetic operators require two i64 operands", node[1])
         }
-        make typed := compiler_typed_node("binary", "i64", nothing, [], span, operator, [left[1], right[1]], source_length)
+        make arithmetic_effects := compiler_effect_union(left[1][3], right[1][3])
+        make typed := compiler_typed_node("binary", "i64", nothing, arithmetic_effects, span, operator, [left[1], right[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed binary expression", node[1]) }
         yield ["OK", typed[1]]
     }
@@ -373,7 +377,11 @@ craft compiler_analyze_expression(source, node, symbols) {
             change arguments := push(arguments, argument[1])
             change argument_index := argument_index + 1
         }
-        make typed_call := compiler_typed_node("call", "i64", nothing, ["io", "alloc", "panic"], span, function_name, arguments, source_length)
+        vary call_effects := ["io", "alloc", "panic"]
+        each argument in arguments {
+            change call_effects := compiler_effect_union(call_effects, argument[3])
+        }
+        make typed_call := compiler_typed_node("call", "i64", nothing, call_effects, span, function_name, arguments, source_length)
         when typed_call[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed call", node[1]) }
         yield ["OK", typed_call[1]]
     }
