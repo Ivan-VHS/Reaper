@@ -1,6 +1,6 @@
 # NEXT-10 — Reaper Semantic Novelty Engine SNE-12 v1
 
-**Task:** introduce twelve bounded, versioned language capabilities as one coherent library and native C17 scoring surface.  
+**Task:** introduce twelve bounded, versioned language capabilities as one coherent library and native C17 contract and scoring surface.  
 **Branch:** feat/semantic-novelty-engine-v1  
 **Base:** main at 5bc613ade5c9d561745d9ced99a6746120b54d11  
 **Primary workstream:** Language Engineering  
@@ -23,7 +23,7 @@
 | 1 | Inspect AGENTS, language ownership, Workframe, DAK host boundaries and tests | Existing docs/source and branch HEAD recorded | Search excerpts may be stale; branch contents are authoritative | High | Verified |
 | 2 | Freeze semantics for the twelve names and define safety boundaries | One versioned catalog; explicit formulas, bounds and rejection behavior | Ambiguous names could invite hidden inference; define only explicit caller-driven behavior | High | Verified |
 | 3 | Implement the Reaper reference module and reuse Workframe | 12 unique entries; Workframe calls delegate to its existing module; host actions remain declarative | Import resolution and runtime syntax need CI verification | Medium | Implemented; CI pending |
-| 4 | Implement C17 numerical anchor | Fixed-point algorithms for pain, confidence, taste and price stress; no heap or host I/O | Integer overflow/rounding; bounded input contracts and warning-clean tests | High | Verified locally |
+| 4 | Implement C17 semantic anchor | Window/service lifecycle validators, typed zero, pain/confidence, predicates, stable dedup, fixed-size Suslik cache, persona blend, taste and price stress; no heap or host I/O | Integer overflow/rounding and forged state; bounded input contracts and negative tests | High | Verified locally |
 | 5 | Integrate C library, public header and native tests in CMake | Static target linked through reaper_core; C test target appears in CTest | Existing root target graph; verify configure/build/CTest in CI | Medium | Implemented; CI pending |
 | 6 | Add Reaper regression suite | Positive, negative, malformed, lifecycle and boundary cases for all 12 features | Interpreter feature gaps may surface; fix module/test behavior, not fake expectations | Medium | Implemented; CI pending |
 | 7 | Check determinism, resource ceilings and host capability handling | Stable duplicate ordering, 64-entry Suslik cache, bounded lists, no speculative execution or unapproved effects | Host adapter semantics remain separate; do not widen scope to DAK implementation | High | Implemented; CI pending |
