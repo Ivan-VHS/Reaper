@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper-only-migration-evidence.v1.schema.json",
+  "title": "Reaper-only migration evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "repository",
+    "source_snapshot",
+    "inventory",
+    "replacement",
+    "parity",
+    "compatibility",
+    "verification",
+    "retirement",
+    "decision"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivan-vhs.reaper-only-migration-evidence.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+    },
+    "source_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "tree_sha"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tree_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "complete",
+        "source_count",
+        "paths"
+      ],
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "source_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "replacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "complete",
+        "reaper_paths"
+      ],
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "reaper_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\.rpr$"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "parity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "behavior",
+        "edge_cases",
+        "determinism"
+      ],
+      "properties": {
+        "behavior": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        },
+        "edge_cases": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        },
+        "determinism": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "abi",
+        "protocols",
+        "persistent_formats"
+      ],
+      "properties": {
+        "abi": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        },
+        "protocols": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        },
+        "persistent_formats": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "test_matrix",
+        "security_review",
+        "license_review",
+        "clean_build_without_legacy",
+        "dependency_audit"
+      ],
+      "properties": {
+        "test_matrix": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        },
+        "security_review": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        },
+        "license_review": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        },
+        "clean_build_without_legacy": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        },
+        "dependency_audit": {
+          "enum": [
+            "not_run",
+            "pass",
+            "fail"
+          ]
+        }
+      }
+    },
+    "retirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rollback_ready",
+        "owner_approval",
+        "legacy_runtime_dependencies"
+      ],
+      "properties": {
+        "rollback_ready": {
+          "type": "boolean"
+        },
+        "owner_approval": {
+          "type": "boolean"
+        },
+        "legacy_runtime_dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "decision": {
+      "enum": [
+        "blocked",
+        "eligible_for_review",
+        "approved_for_retirement"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "approved_for_retirement"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "inventory": {
+            "properties": {
+              "complete": {
+                "const": true
+              }
+            }
+          },
+          "replacement": {
+            "properties": {
+              "complete": {
+                "const": true
+              }
+            }
+          },
+          "parity": {
+            "properties": {
+              "behavior": {
+                "const": "pass"
+              },
+              "edge_cases": {
+                "const": "pass"
+              },
+              "determinism": {
+                "const": "pass"
+              }
+            }
+          },
+          "compatibility": {
+            "properties": {
+              "abi": {
+                "const": "pass"
+              },
+              "protocols": {
+                "const": "pass"
+              },
+              "persistent_formats": {
+                "const": "pass"
+              }
+            }
+          },
+          "verification": {
+            "properties": {
+              "test_matrix": {
+                "const": "pass"
+              },
+              "security_review": {
+                "const": "pass"
+              },
+              "license_review": {
+                "const": "pass"
+              },
+              "clean_build_without_legacy": {
+                "const": "pass"
+              },
+              "dependency_audit": {
+                "const": "pass"
+              }
+            }
+          },
+          "retirement": {
+            "properties": {
+              "rollback_ready": {
+                "const": true
+              },
+              "owner_approval": {
+                "const": true
+              },
+              "legacy_runtime_dependencies": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
