@@ -142,6 +142,8 @@ static void test_vertical_and_flow_layout(void) {
         node.min_width = 100.0;
         assert(rgui_document_add(&document, &node) == RGUI_STATUS_OK);
     }
+    viewport.width = 90.0;
+    viewport.height = 40.0;
     assert(rgui_layout_children(&document, 10u, &viewport, items, 8u, &written) ==
            RGUI_STATUS_LAYOUT_OVERFLOW);
     viewport.width = 330.0;
