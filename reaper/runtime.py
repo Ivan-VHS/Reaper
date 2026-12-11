@@ -40,6 +40,8 @@ from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
+from .system_functions import ReaperSystemFunctions
+from .neuro456 import Neuro456
 
 
 def _is_register_number(value: Any) -> bool:
@@ -210,6 +212,8 @@ class Interpreter:
         max_open_resources: int = 64,
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
+        override_authority: Any = None,
+        neuro456_capabilities: set[str] | frozenset[str] | None = None,
         maza_poll_interval_ms: int = 1_000,
         capsule_root: str | None = None,
         max_capsule_bytes: int = 8 * 1024 * 1024,
@@ -255,6 +259,13 @@ class Interpreter:
         self.source_map: SourceMap | None = None
         self.syntax_mode = "reaper-classic"
         self._active_span: Span | None = None
+        self.system_functions = ReaperSystemFunctions(self, override_authority=override_authority)
+        self.neuro456 = Neuro456(
+            self,
+            capabilities=neuro456_capabilities,
+            max_functions=min(max_collection_items, 4096),
+            max_handlers_per_dispatch=min(max_collection_items, 256),
+        )
         self._install_builtins()
 
     def _memory_roots(self) -> list[Any]:
@@ -1185,6 +1196,13 @@ class Interpreter:
 
         register("research_kernel_catalog", research_kernel_catalog, 0, 1)
         register("research_kernel_plan", research_kernel_plan, 2, 2)
+
+        register("_456_register", self.neuro456.register, 7, 7)
+        register("_456_dispatch", self.neuro456.dispatch, 2, 2)
+        register("_456_catalog", self.neuro456.catalog, 0, 0)
+        register("_456_inspect", self.neuro456.inspect, 0, 0)
+        register("_456_enable", self.neuro456.enable, 2, 2)
+        register("_456_reset_state", self.neuro456.reset_state, 0, 0)
 
         register("_contract_graph_check", self.system_functions.contract_graph_check, 1, 1)
         register("_arena_slot", self.system_functions.arena_slot, 2, 2)
