@@ -1,0 +1,55 @@
+# Reaper app-shell contract regression fixtures.
+import "../applications/shells/core.rpr" as core
+import "../applications/omni/application_shell.rpr" as omni
+import "../applications/pomni/application_shell.rpr" as pomni
+import "../applications/lolo/application_shell.rpr" as lolo
+import "../applications/pepe/application_shell.rpr" as pepe
+import "../applications/hyper_kinetic_charge/application_shell.rpr" as hkc
+import "../applications/judo/application_shell.rpr" as judo
+
+assert(core["component_valid"]("application-frame"), "application frame is registered")
+assert(core["component_valid"]("command-palette"), "command palette is registered")
+assert(not core["component_valid"]("kernel-scheduler"), "application shell does not claim kernel controls")
+assert(core["component_role"]("notification-center") == "feedback", "notification center role")
+assert(core["component_role"]("navigation-rail") == "navigation", "navigation rail role")
+assert(core["authorize_action"]("read", "application", true, false) == "allow-read", "read action admitted")
+assert(core["authorize_action"]("write", "application", true, false) == "deny-confirmation-required", "writes require confirmation")
+assert(core["authorize_action"]("delete", "application", true, true) == "allow-confirmed-delete", "confirmed deletion policy")
+assert(core["authorize_action"]("process", "application", true, true) == "deny-host-adapter-required", "process launch stays host-owned")
+assert(core["authorize_action"]("read", "other", true, false) == "deny-session-scope", "session scope is enforced")
+assert(core["motion_duration"](240, true, false) == 0, "reduced motion wins")
+assert(core["motion_duration"](240, false, true) == 80, "eco motion is capped")
+assert(core["search_query_valid"]("project notes"), "valid query accepted")
+assert(not core["search_query_valid"](""), "empty query rejected")
+assert(core["collection_view_valid"]("table"), "table view accepted")
+assert(not core["collection_view_valid"]("freeform"), "unknown view rejected")
+
+assert(omni["page_valid"]("services") and omni["page_valid"]("workspaces"), "Omni workspace pages")
+assert(not omni["page_valid"]("audio-routing"), "Omni rejects unrelated device page")
+assert(omni["command_decision"]("services", "list", true, false) == "allow-read", "Omni read routing")
+assert(omni["command_decision"]("workspaces", "create-local", true, false) == "deny-confirmation-required", "Omni create confirmation")
+
+assert(pomni["page_valid"]("knowledge") and pomni["page_valid"]("calendar"), "Pomni planning pages")
+assert(pomni["command_decision"]("notes", "create-draft", true, false) == "allow-preview-only", "Pomni draft preview")
+assert(pomni["command_decision"]("notes", "edit-local", true, false) == "deny-confirmation-required", "Pomni local edit confirmation")
+
+assert(lolo["page_valid"]("outbox") and lolo["page_valid"]("composer"), "LoLo messaging pages")
+assert(lolo["automatic_send_allowed"]() == false, "LoLo never silently sends")
+assert(lolo["command_decision"]("outbox", "enqueue-draft", true, false) == "deny-confirmation-required", "LoLo enqueue confirmation")
+assert(lolo["command_decision"]("composer", "create-draft", true, false) == "allow-preview-only", "LoLo draft is preview")
+
+assert(pepe["page_valid"]("metadata") and pepe["page_valid"]("rename-plan"), "PePe asset pages")
+assert(pepe["destructive_file_operation_allowed"]() == false, "PePe shell does not directly mutate files")
+assert(pepe["command_decision"]("rename-plan", "preview-rename", true, false) == "allow-preview-only", "PePe rename preview")
+assert(pepe["command_decision"]("rename-plan", "confirm-rename", true, false) == "deny-confirmation-required", "PePe rename confirmation")
+
+assert(hkc["page_valid"]("thermal") and hkc["page_valid"]("recommendations"), "HKC telemetry pages")
+assert(hkc["hardware_mutation_allowed"]() == false, "HKC telemetry is read-only")
+assert(hkc["command_decision"]("thermal", "refresh-snapshot", true, false) == "allow-read", "HKC snapshot is read-only")
+
+assert(judo["page_valid"]("remediation") and judo["page_valid"]("audit"), "Judo security pages")
+assert(judo["direct_policy_enforcement_allowed"]() == false, "Judo creates plans, not direct enforcement")
+assert(judo["command_decision"]("remediation", "preview-remediation", true, false) == "allow-preview-only", "Judo remediation preview")
+assert(judo["command_decision"]("remediation", "confirm-remediation", true, false) == "deny-confirmation-required", "Judo remediation confirmation")
+
+emit "REAPER_APPLICATION_SHELLS:PASS"
