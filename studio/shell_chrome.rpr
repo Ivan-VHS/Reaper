@@ -74,3 +74,23 @@ export craft command_surface_decision(component, action, scope, capability_grant
     when action == "save-layout" and confirmed != true { yield "deny-confirmation" }
     yield "dispatch-studio-shell"
 }
+
+export craft shell_manifest() {
+    yield {
+        "schema": "vhs.application-shell.v1",
+        "product": "Reaper Studio",
+        "layout": "language-workbench",
+        "navigation": ["projects", "editor", "compiler", "diagnostics", "debugger", "ir", "conformance", "plugins", "search", "settings"],
+        "chrome": ["title-bar", "project-switcher", "navigation-rail", "command-palette", "search-field", "notification-center", "window-switcher", "status-bar"],
+        "panels": [
+            {"id": "editor", "dock": "center", "role": "source-editor"},
+            {"id": "project-explorer", "dock": "left", "role": "project-navigation"},
+            {"id": "inspector", "dock": "right", "role": "selection-inspector"},
+            {"id": "diagnostics", "dock": "bottom", "role": "diagnostics-console"},
+            {"id": "terminal-output", "dock": "bottom", "role": "bounded-task-output"}
+        ],
+        "interaction": {"keyboard_first": true, "minimum_target_px": 44, "local_search_only": true},
+        "accessibility": {"reduced_motion": true, "high_contrast": true, "scale_min": 0.75, "scale_max": 2.5},
+        "motion": {"standard_ms": 180, "eco_cap_ms": 80, "reduced_ms": 0}
+    }
+}
