@@ -7,6 +7,15 @@
 extern "C" {
 #endif
 
+/* Split a shell panel from its content area without violating minimum widths.
+ * Return 1 on success and 0 on invalid or infeasible geometry. Outputs are
+ * left untouched on failure. collapsed must be 0 or 1. */
+int reaper_ui_split_plan(double available_width, double requested_panel_width,
+                         double minimum_panel_width, double maximum_panel_width,
+                         double minimum_content_width, double gap, int collapsed,
+                         double *panel_width, double *content_width);
+
+
 #define REAPER_UI_GEOMETRY_MAX 1000000.0
 #define REAPER_UI_MOTION_ECO_CAP_MS 80u
 

@@ -59,6 +59,40 @@ int main(void) {
     assert(columns == 1u && rows == 2u && flag == 1);
     assert(!reaper_ui_grid_plan(0u, 80.0, 8.0, 300.0, 1, &columns, &rows, &flag));
 
+
+    {
+        double panel_width = -1.0;
+        double content_width = -1.0;
+
+        assert(reaper_ui_split_plan(1200.0, 320.0, 240.0, 420.0, 560.0, 24.0,
+                                    0, &panel_width, &content_width));
+        assert(panel_width == 320.0 && content_width == 856.0);
+
+        assert(reaper_ui_split_plan(900.0, 420.0, 240.0, 420.0, 560.0, 24.0,
+                                    0, &panel_width, &content_width));
+        assert(panel_width == 316.0 && content_width == 560.0);
+
+        assert(reaper_ui_split_plan(640.0, 320.0, 240.0, 420.0, 560.0, 24.0,
+                                    1, &panel_width, &content_width));
+        assert(panel_width == 0.0 && content_width == 640.0);
+
+        panel_width = 77.0;
+        content_width = 88.0;
+        assert(!reaper_ui_split_plan(700.0, 320.0, 240.0, 420.0, 560.0, 24.0,
+                                     0, &panel_width, &content_width));
+        assert(panel_width == 77.0 && content_width == 88.0);
+        assert(!reaper_ui_split_plan(500.0, 320.0, 240.0, 420.0, 560.0, 24.0,
+                                     1, &panel_width, &content_width));
+        assert(!reaper_ui_split_plan(1200.0, 320.0, 500.0, 420.0, 560.0, 24.0,
+                                     0, &panel_width, &content_width));
+        assert(!reaper_ui_split_plan(NAN, 320.0, 240.0, 420.0, 560.0, 24.0,
+                                     0, &panel_width, &content_width));
+        assert(!reaper_ui_split_plan(1200.0, 320.0, 240.0, 420.0, 560.0, 24.0,
+                                     2, &panel_width, &content_width));
+        assert(!reaper_ui_split_plan(1200.0, 320.0, 240.0, 420.0, 560.0, 24.0,
+                                     0, NULL, &content_width));
+    }
+
     puts("Reaper UI extent tests passed.");
     return 0;
 }
