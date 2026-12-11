@@ -1,0 +1,8 @@
+# Emit a real assembly artifact from the Reaper-authored backend.
+import "execution_kernel.rpr" as kernel
+
+make source := "vary cursor := 0\nvary total := 0\nloop while cursor < 10 {\n change cursor := cursor + 1\n when cursor == 3 {\n  continue\n }\n when cursor == 6 {\n  break\n }\n change total := total + cursor\n}\nemit total\nvary numerator := -7\nvary divisor := 3\nemit numerator // divisor\nemit numerator % divisor\n"
+make artifact := kernel["kernel_emit_native"](source, "memory:native-assembly-smoke")
+assert(artifact[0] == "OK", "native backend failed to emit assembly")
+assert(artifact[1][3][0] == "reaper.native-assembly.v1", "native assembly schema mismatch")
+emit artifact[1][3][2]
