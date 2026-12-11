@@ -201,6 +201,44 @@ class StaticTypeCheckerTests(unittest.TestCase):
         """)
         self.assertTrue(result.ok, result.as_dict())
 
+    def test_zdmo_numeric_operators_require_numeric_operands(self):
+        valid = check_source("""
+        make settled := 24 +- 24
+        make adjusted := 17 -- 5
+        emit settled
+        emit adjusted
+        """)
+        self.assertTrue(valid.ok, valid.as_dict())
+
+        invalid = check_source('emit "24" +- 24')
+        self.assertFalse(invalid.ok)
+        self.assertIn("RPR-T0004", [item.code for item in invalid.diagnostics])
+
+    def test_zdmo_wrappers_have_generic_payload_types_and_known_members(self):
+        result = check_source("""
+        make adjusted := 17 -- 5
+        make award := adjusted =+ {rank: "gold", reason: "verified"}
+        make hidden := award =$= {bytes: 16, ttl: 32, tag: "shadow"}
+        emit hidden.value.value
+        emit hidden.medal.rank
+        emit hidden.receipt.bytes
+        emit hidden.live
+        """)
+        self.assertTrue(result.ok, result.as_dict())
+
+    def test_zdmo_rejects_unknown_members_on_typed_wrappers(self):
+        result = check_source("""
+        make award := 7 =+ {rank: "silver"}
+        emit award.secret
+        """)
+        self.assertFalse(result.ok)
+        self.assertIn("RPR-T0008", [item.code for item in result.diagnostics])
+
+    def test_zdmo_rejects_non_map_metadata(self):
+        result = check_source('make award := 7 =+ "gold"')
+        self.assertFalse(result.ok)
+        self.assertIn("RPR-T0008", [item.code for item in result.diagnostics])
+
     def test_rejects_indexing_a_scalar_value(self):
         result = check_source("""
         make count := 42
