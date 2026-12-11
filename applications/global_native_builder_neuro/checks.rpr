@@ -1,0 +1,26 @@
+# Run: python -m reaper applications/global_native_builder_neuro/checks.rpr
+import "domain.rpr" as builder
+import "../../modules/global_builder_neuro/functions.v1.rpr" as neuro
+
+assert(builder["function_count"]() == 456, "exactly 456 callable builder automations must exist")
+assert(builder["family_count"]() == 24, "the catalog must expose 24 cognitive subsystems")
+assert(builder["catalog_valid"](), "catalog IDs, names and family cardinality must be valid")
+assert(size(builder["family_find"]("project-sensing")) == 19, "project sensing must expose nineteen functions")
+assert(builder["function_find"]("NFX-001") != nothing, "first stable identifier must resolve")
+assert(builder["function_find"]("neuro_ui_layout_compose") != nothing, "UI composition action must resolve")
+
+make read_action := neuro["neuro_project_fingerprint"](["workspace", "local-root"])
+assert(read_action[0] == "reaper.neuro-action.v1", "a known function must create a typed action envelope")
+assert(read_action[1] == "NFX-001", "action envelope must retain stable function identity")
+assert(read_action[4] == "preview-only", "no function may commit host effects")
+assert(read_action[6] == "explicit-host-commit-required", "host execution must remain explicitly gated")
+
+make write_preview := neuro["neuro_code_scaffold_generate"](["target", "new-module"])
+assert(write_preview[0] == "reaper.neuro-action.v1", "source-generation function must produce a preview")
+assert(write_preview[4] == "preview-only", "source generation must not write files directly")
+assert(write_preview[6] == "explicit-host-commit-required", "source generation requires host approval")
+
+make unknown := builder["prepare"]("NFX-999", [])
+assert(unknown[0] == "ERR", "unknown functions must fail closed")
+
+emit "GLOBAL_NATIVE_BUILDER_NEUROFORGE_456_OK"
