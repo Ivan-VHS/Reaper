@@ -40,7 +40,13 @@ static int valid_repository(const char *repository) {
             return 0;
         }
     }
-    return separator != 0u;
+    if (separator == 0u) return 0;
+    if ((separator - 1u == 1u && repository[0] == '.') ||
+        (separator - 1u == 2u && repository[0] == '.' && repository[1] == '.') ||
+        (length - separator == 1u && repository[separator] == '.') ||
+        (length - separator == 2u && repository[separator] == '.' && repository[separator + 1u] == '.'))
+        return 0;
+    return 1;
 }
 
 static int valid_source_path(const char *path) {
