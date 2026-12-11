@@ -2,21 +2,21 @@
   "schema": "reaper.application.foundation.v1",
   "id": "reaper.memento",
   "name": "MEMENTO Attention Workspace",
-  "purpose": "Local-first reminder, dependency and notification policy with explicit-time projections and transactional user actions.",
+  "purpose": "Local-first reminder, digest and attention-policy workspace with explicit-time projections, bounded undo and local Capsule persistence.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
     "policy.rpr",
     "application_shell.rpr",
-    "application_shell_checks.rpr",
-    "policy.js"
+    "application_shell_checks.rpr"
   ],
-  "maturity": "policy-foundation",
+  "source_lines_target": 20000,
+  "maturity": "foundation",
   "executable_scope": [
-    "bounded reminder-state projection",
+    "deterministic reminder-state projection",
     "explicit-time notification visibility",
     "local-first page/action contract",
-    "confirmation-gated transaction requests"
+    "confirmation-gated local transaction requests"
   ],
   "pending": [
     "trusted local persistence and inverse snapshot adapter",
@@ -28,9 +28,34 @@
     "ambient_filesystem_access": false,
     "ambient_network_access": false,
     "ambient_process_launch": false,
-    "hidden_clock_access": false,
-    "background_polling": false,
-    "remote_delivery_claims": false,
+    "ambient_privilege_changes": false,
+    "hardware_control": false,
     "default_mode": "local-first-read-only"
-  }
+  },
+  "planned_line_budget": [
+    {
+      "area": "RIFT domain and lifecycle adapters",
+      "planned_source_lines": 4000
+    },
+    {
+      "area": "Reminder and digest projection",
+      "planned_source_lines": 3000
+    },
+    {
+      "area": "Capsule persistence and recovery",
+      "planned_source_lines": 3000
+    },
+    {
+      "area": "Undo/redo and transactional actions",
+      "planned_source_lines": 3000
+    },
+    {
+      "area": "MORA shell and accessibility bridge",
+      "planned_source_lines": 4000
+    },
+    {
+      "area": "Localization and conformance tests",
+      "planned_source_lines": 3000
+    }
+  ]
 }
