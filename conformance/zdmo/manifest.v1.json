@@ -1,0 +1,30 @@
+{
+  "schema": "reaper.zdmo-conformance-manifest/v1",
+  "version": "1.0.0",
+  "fixtures": [
+    {
+      "path": "conformance/zdmo/all-four.rpr",
+      "kind": "positive",
+      "engines": [
+        "treewalk",
+        "vm"
+      ],
+      "expected": "conformance/zdmo/all-four.expected.json"
+    },
+    {
+      "path": "tests/test_zdmo.py",
+      "kind": "unit-and-negative",
+      "engines": [
+        "treewalk",
+        "vm"
+      ]
+    },
+    {
+      "path": "tests/test_zdmo.c",
+      "kind": "native-c17-contract",
+      "engines": [
+        "c17-core"
+      ]
+    }
+  ]
+}

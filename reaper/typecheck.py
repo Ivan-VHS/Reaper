@@ -362,6 +362,73 @@ class TypeChecker:
             return binding.type_name if binding else ANY
         if node.kind == "list":
             return f"List[{self._unify_all([self._expression(item) for item in children])}]"
+        if node.kind == "map":
+            if len(children) % 2:
+                self._report(node, "RPR-T0008", "map literal must contain key/value pairs")
+                return ANY
+            for offset in range(0, len(children), 2):
+                key_type = self._expression(children[offset])
+                self._expression(children[offset + 1])
+                if key_type not in {"Text", ANY}:
+                    self._report(children[offset], "RPR-T0008", f"map keys must be Text, not {key_type}")
+            return "Map"
+        if node.kind == "member":
+            owner_type = self._expression(children[0])
+            parts = self._generic_parts(owner_type)
+            field = str(node.value)
+            if parts and parts[0] == "Medaled" and len(parts[1]) == 1:
+                payload_type = parts[1][0]
+                fields = {
+                    "value": payload_type, "medal": "Medal",
+                    "rank": "Text", "reason": "Text", "medal_id": "Text",
+                }
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"Medaled<{payload_type}> has no member '{field}'")
+                return ANY
+            if parts and parts[0] == "Obscura" and len(parts[1]) == 1:
+                payload_type = parts[1][0]
+                fields = {
+                    "value": payload_type, "receipt": "ObscuraReceipt",
+                    "obscura": "ObscuraReceipt", "live": "Bool",
+                }
+                if field in fields:
+                    return fields[field]
+                payload_parts = self._generic_parts(payload_type)
+                if payload_parts and payload_parts[0] == "Medaled" and len(payload_parts[1]) == 1:
+                    if field == "medal":
+                        return "Medal"
+                    if field in {"rank", "reason", "medal_id"}:
+                        return "Text"
+                self._report(node, "RPR-T0008", f"Obscura<{payload_type}> has no member '{field}'")
+                return ANY
+            if field == "length":
+                if owner_type == "Text" or owner_type == "List" or (
+                    owner_type.startswith("List[") and owner_type.endswith("]")
+                ):
+                    return "Int"
+                if owner_type == "Map":
+                    return ANY
+            if owner_type == "Medal":
+                fields = {"id": "Text", "rank": "Text", "reason": "Text", "source": "Text", "issued_at": "Int"}
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"Medal has no member '{field}'")
+                return ANY
+            if owner_type == "ObscuraReceipt":
+                fields = {
+                    "id": "Int", "bytes": "Int", "tag": "Text",
+                    "created_at": "Int", "expires_at": "Int",
+                    "active": "Bool", "live": "Bool",
+                }
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"ObscuraReceipt has no member '{field}'")
+                return ANY
+            if owner_type in {ANY, "Map"}:
+                return ANY
+            self._report(node, "RPR-T0008", f"member access is not defined for type {owner_type}")
+            return ANY
         if node.kind == "index":
             collection_type = self._expression(children[0])
             index_type = self._expression(children[1])
@@ -397,6 +464,39 @@ class TypeChecker:
                 if left != "Int" or right != "Int":
                     self._report(node, "RPR-T0004", f"inclusive range requires Int bounds, got {left} and {right}")
                 return "Range[Int]"
+            if operator in {"+-", "--"}:
+                right_literal = _integer_literal_value(children[1])
+                left_literal = _integer_literal_value(children[0])
+                if is_fixed_integer_type(left) and right == "Int" and right_literal is not None:
+                    if fixed_integer_fits(right_literal, left):
+                        right = left
+                    else:
+                        self._report(node, "RPR-T0011", f"integer literal is outside the {left} range")
+                        return ANY
+                elif is_fixed_integer_type(right) and left == "Int" and left_literal is not None:
+                    if fixed_integer_fits(left_literal, right):
+                        left = right
+                    else:
+                        self._report(node, "RPR-T0011", f"integer literal is outside the {right} range")
+                        return ANY
+                if not self._numeric(left) or not self._numeric(right):
+                    self._report(node, "RPR-T0004", f"operator '{operator}' requires numeric operands, got {left} and {right}")
+                    return ANY
+                if (is_fixed_integer_type(left) or is_fixed_integer_type(right)) and left != right:
+                    self._report(node, "RPR-T0012", f"operator '{operator}' requires matching fixed-width types, got {left} and {right}")
+                    return ANY
+                if ANY in {left, right} or "Number" in {left, right}:
+                    return "Number"
+                if "Float" in {left, right}:
+                    return "Float"
+                return left if is_fixed_integer_type(left) else right if is_fixed_integer_type(right) else "Int"
+            if operator in {"=+", "=$="}:
+                if right not in {"Map", ANY}:
+                    self._report(node, "RPR-T0008", f"operator '{operator}' requires a specification map, not {right}")
+                    return ANY
+                self._validate_zdmo_spec(children[1], operator)
+                wrapper = "Medaled" if operator == "=+" else "Obscura"
+                return f"{wrapper}<{left}>"
             if operator in {"+", "-", "*", "/", "//", "%", "**"}:
                 right_literal = _integer_literal_value(children[1])
                 left_literal = _integer_literal_value(children[0])
@@ -445,6 +545,45 @@ class TypeChecker:
                         self._report(node, "RPR-T0006", f"operator '{operator}' cannot compare {left} with {right}")
                 return "Bool"
         return ANY
+
+    def _validate_zdmo_spec(self, node: Node, operator: str) -> None:
+        allowed = {"rank", "reason", "id"} if operator == "=+" else {"bytes", "ttl", "tag"}
+        seen: set[str] = set()
+        children = node.children or []
+        if node.kind != "map" or len(children) % 2:
+            return
+        for offset in range(0, len(children), 2):
+            key_node, value_node = children[offset], children[offset + 1]
+            if key_node.kind != "literal" or not isinstance(key_node.value, str):
+                continue
+            key = key_node.value
+            if key not in allowed:
+                self._report(node, "RPR-T0018", f"operator '{operator}' does not accept specification field '{key}'")
+                continue
+            if key in seen:
+                self._report(key_node, "RPR-T0018", f"duplicate ZDMO specification field '{key}'")
+                continue
+            seen.add(key)
+            if value_node.kind != "literal":
+                continue
+            value = value_node.value
+            if operator == "=+":
+                if key == "rank" and (
+                    not isinstance(value, str)
+                    or value not in {"bronze", "silver", "gold", "obscura", "diamond"}
+                ):
+                    self._report(value_node, "RPR-T0018", "medal rank must be bronze, silver, gold, obscura, or diamond")
+                elif key in {"reason", "id"}:
+                    limit = 256 if key == "reason" else 128
+                    if not isinstance(value, str) or not 1 <= len(value) <= limit:
+                        self._report(value_node, "RPR-T0018", f"medal {key} must contain 1..{limit} characters")
+            else:
+                if key == "bytes" and (type(value) is not int or not 1 <= value <= 64):
+                    self._report(value_node, "RPR-T0018", "Obscura bytes must be a whole number from 1 to 64")
+                elif key == "ttl" and (type(value) is not int or not 1 <= value <= 1_000_000):
+                    self._report(value_node, "RPR-T0018", "Obscura ttl must be a whole number from 1 to 1000000")
+                elif key == "tag" and (not isinstance(value, str) or not 1 <= len(value) <= 128):
+                    self._report(value_node, "RPR-T0018", "Obscura tag must contain 1..128 characters")
 
     def _call(self, node: Node) -> str:
         children = node.children or []

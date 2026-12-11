@@ -251,6 +251,7 @@ class LanguageService:
         for name in KEYWORDS | keyword_spellings(filename=result.snapshot.uri):
             names.setdefault(name,"keyword")
         for name in BUILTINS: names.setdefault(name,"function")
+        for glyph in ("+-", "--", "=+", "=$="): names.setdefault(glyph, "keyword")
         ranked = sorted(names, key=lambda n:(not n.startswith(prefix),
                          -SequenceMatcher(None,prefix,n).ratio(), n.casefold()))
         return [{"label":n,"kind":names[n],"sortText":f"{i:04d}"} for i,n in enumerate(ranked[:100])]

@@ -327,7 +327,7 @@ static int ident_more(unsigned char c){return isalnum(c)||c=='_'||c>=0x80;}
 static int one_op(char c){return strchr("+-*/%<>(){}[],=:;.!?@|~&^",c)!=NULL;}
 static int glyph_char(char c){return c==':'||c==';'||c=='='||c=='+';}
 static int is_pair_operator(const char *p){
- static const char *const ops[]={"!=","<=",">=","//","**","??","+%","+|","->","=>","&&","||","<<",">>","&=","|="};
+ static const char *const ops[]={"!=","<=",">=","//","**","??","+%","+|","->","=>","&&","||","<<",">>","&=","|=","+-","--","=+"};
  for(size_t i=0;i<sizeof ops/sizeof ops[0];++i)if(p[0]==ops[i][0]&&p[1]==ops[i][1])return 1;
  return 0;
 }
@@ -549,7 +549,8 @@ static int is_pair_operator(const char *source)
         "<<",
         ">>",
         "&=",
-        "|="
+        "|=",
+        "+-", "--", "=+"
     };
     const size_t operator_count = sizeof operators / sizeof operators[0];
 
@@ -851,6 +852,201 @@ int reaper_lex(
         }
 
         const size_t operator_column = column;
+
+        /* The three-byte Obscura sigil is executable syntax, not a catalog-only glyph. */
+        if (cursor[0] == '=' && cursor[1] == 36 && cursor[2] == '=') {
+            if (!append_token(
+                    out, REAPER_TOK_OPERATOR, cursor, 3u,
+                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                    line, operator_column,
+                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                    &token_limit_exceeded)) {
+                goto out_of_memory;
+            }
+            cursor += 3;
+            column += 3u;
+            continue;
+        }
+
+        if (cursor[0] != '\\0' && cursor[1] != '\\0' && cursor[2] != '\\0') {
+            const char candidate[] = { cursor[0], cursor[1], cursor[2], '\\0' };
+            if (!starts_structural_punctuation(cursor[0]) &&
+                reaper_token_catalog_lookup(candidate) != NULL) {
+                if (!append_token(
+                        out, REAPER_TOK_CATALOG_OPERATOR, cursor, 3u,
+                        (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                        line, operator_column,
+                        (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                        &token_limit_exceeded)) {
+                    goto out_of_memory;
+                }
+                cursor += 3;
+                column += 3u;
+                continue;
+            }
+        }
+        if (matches_rfs_word_operator(cursor, "<-root", 6u) ||
+            matches_rfs_word_operator(cursor, "^core", 5u)) {
+            const size_t operator_length = cursor[0] == '<' ? 6u : 5u;
+
+            if (!append_token(
+                    out,
+                    REAPER_TOK_OPERATOR,
+                    cursor,
+                    operator_length,
+                    line,
+                    operator_column,
+                    &token_limit_exceeded)) {
+                goto out_of_memory;
+            }
+
+            cursor += operator_length;
+            column += operator_length;
+            continue;
+        }
+
+        if (cursor[1] != '\0' && is_pair_operator(cursor)) {
+            if (!append_token(
+                    out,
+                    REAPER_TOK_OPERATOR,
+                    cursor,
+                    2u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 2u,
+                    line,
+                    operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 2u,
+                    &token_limit_exceeded)) {
+                goto out_of_memory;
+            }
+
+            cursor += 2;
+            column += 2u;
+            continue;
+        }
+
+        if (one_op((char)byte)) {
+            const ReaperTokenKind kind =
+                strchr("(){}[],;.", (char)byte) != NULL
+                    ? REAPER_TOK_PUNCTUATION
+                    : REAPER_TOK_OPERATOR;
+
+            if (!append_token(
+                    out,
+                    kind,
+                    cursor,
+                    1u,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
+                    line,
+                    operator_column,
+                    (size_t)(cursor - source),
+                    (size_t)(cursor - source) + 1u,
+                    &token_limit_exceeded)) {
+                goto out_of_memory;
+            }
+
+            ++cursor;
+            ++column;
+            continue;
+        }
+
+        reaper_tokens_free(out);
+        return fail(error, line, column, "unexpected character");
+    }
+
+    if (!append_token(
+            out,
+            REAPER_TOK_EOF,
+            "",
+            0u,
+            source_bytes,
+            source_bytes,
+            line,
+            column,
+            source_bytes,
+            source_bytes,
+            &token_limit_exceeded)) {
+        goto out_of_memory;
+    }
+
+    return 1;
+
+out_of_memory:
+    reaper_tokens_free(out);
+
+    if (token_limit_exceeded) {
+        return fail(
+            error,
+            line,
+            column,
+            "token count exceeds the 262144-token limit"
+        );
+    }
+
+    return fail(
+        error,
+        line,
+        column,
+        "out of memory while tokenizing source"
+    );
+}
+
+void reaper_tokens_free(ReaperTokenArray *tokens)
+{
+    if (tokens == NULL) {
+        return;
+    }
+
+    for (size_t index = 0; index < tokens->length; ++index) {
+        free(tokens->items[index].text);
+    }
+
+    free(tokens->items);
+    memset(tokens, 0, sizeof *tokens);
+}
+
+const char *reaper_token_kind_name(ReaperTokenKind kind)
+{
+    switch (kind) {
+    case REAPER_TOK_EOF:
+        return "EOF";
+    case REAPER_TOK_NEWLINE:
+        return "NEWLINE";
+    case REAPER_TOK_IDENTIFIER:
+        return "IDENT";
+    case REAPER_TOK_KEYWORD:
+        return "KEYWORD";
+    case REAPER_TOK_NUMBER:
+        return "NUMBER";
+    case REAPER_TOK_STRING:
+        return "STRING";
+    case REAPER_TOK_OPERATOR:
+        return "OPERATOR";
+    case REAPER_TOK_CATALOG_OPERATOR:
+        return "CATALOG_OPERATOR";
+    case REAPER_TOK_PUNCTUATION:
+        return "PUNCTUATION";
+    default:
+        return "UNKNOWN";
+    }
+}
+void reaper_tokens_free(ReaperTokenArray *t){if(!t)return;for(size_t i=0;i<t->length;++i)free(t->items[i].text);free(t->items);memset(t,0,sizeof *t);}
+const char *reaper_token_kind_name(ReaperTokenKind k){switch(k){case REAPER_TOK_EOF:return "EOF";case REAPER_TOK_NEWLINE:return "NEWLINE";case REAPER_TOK_IDENTIFIER:return "IDENT";case REAPER_TOK_KEYWORD:return "KEYWORD";case REAPER_TOK_NUMBER:return "NUMBER";case REAPER_TOK_STRING:return "STRING";case REAPER_TOK_OPERATOR:return "OPERATOR";case REAPER_TOK_CATALOG_OPERATOR:return "CATALOG_OPERATOR";case REAPER_TOK_PUNCTUATION:return "PUNCTUATION";default:return "UNKNOWN";}}
+ && cursor[2] == '=') {
+            if (!append_token(
+                    out, REAPER_TOK_OPERATOR, cursor, 3u,
+                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                    line, operator_column,
+                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                    &token_limit_exceeded)) {
+                goto out_of_memory;
+            }
+            cursor += 3;
+            column += 3u;
+            continue;
+        }
 
         if (cursor[0] != '\0' &&
             cursor[1] != '\0' &&

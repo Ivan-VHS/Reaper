@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "zdmo-special-operators-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c",
+    "python"
+  ],
+  "rationale": "The ZDMO language extension needs a tested C17 implementation anchor alongside the Python reference runtime, parser and VM compatibility path."
+}

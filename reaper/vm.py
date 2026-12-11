@@ -10,6 +10,7 @@ from .ir import CanonicalIR, IRFunction, IRInstruction, verify
 from .runtime import Builtin, Environment, _is_register_number
 from .lexer import Token
 from .source import SourceSpan
+from .zdmo import member_value as zdmo_member
 from .ir import SourceMapEntry
 
 
@@ -17,8 +18,8 @@ _OPCODES = {
     name: index for index, name in enumerate((
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
-        "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
+        "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "BUILD_MAP", "INDEX", "UNARY",
+        "CALL", "PIPE_CALL", "BINARY", "MEMBER", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -225,6 +226,12 @@ class VirtualMachine:
                 for index in range(0, len(flattened), 2):
                     result[flattened[index]] = flattened[index + 1]
                 stack.append(self.interpreter.memory.track(result))
+            elif name == "MEMBER":
+                owner = stack.pop()
+                try:
+                    stack.append(zdmo_member(owner, instruction.argument, self.interpreter.steps))
+                except KeyError as error:
+                    raise self.interpreter._error(token, f"unknown member '{instruction.argument}'") from error
             elif name == "INDEX":
                 index = stack.pop()
                 collection = stack.pop()
