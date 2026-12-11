@@ -29,6 +29,8 @@ craft native_unsigned_text(value) {
 }
 
 craft native_integer_text(value) {
+    when value == true { yield "1" }
+    when value == false { yield "0" }
     when value == -9223372036854775808 { yield "-9223372036854775808" }
     when value < 0 { yield "-" ++ native_unsigned_text(0 - value) }
     yield native_unsigned_text(value)
@@ -306,4 +308,3 @@ export native_collect_names
 export native_integer_text
 export native_emit
 
-emit "SELFHOST_NATIVE_BACKEND_READY"
