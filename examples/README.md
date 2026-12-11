@@ -11,6 +11,8 @@ These examples are small, runnable language programs. Each source file starts wi
 | [03-text/text_processing.rpr](03-text/text_processing.rpr) | Trimming, Unicode-aware case conversion, replacement and predicates | `python -m reaper examples/03-text/text_processing.rpr` |
 | [04-resources/read_fixture.rpr](04-resources/read_fixture.rpr) | UTF-8 file reading and deterministic resource closure with `with_file` | `python -m reaper examples/04-resources/read_fixture.rpr` |
 | [modules/main.rpr](modules/main.rpr) | Import aliases, exported functions and exported values | `python -m reaper examples/modules/main.rpr` |
+| [graphics_minimums_smoke.rpr](graphics_minimums_smoke.rpr) | Compose portable visual atoms into a renderer-neutral scene packet | `python -m reaper examples/graphics_minimums_smoke.rpr` |
+| [system_graphics_minimums_smoke.rpr](system_graphics_minimums_smoke.rpr) | Build a complete semantic desktop window from system widgets | `python -m reaper examples/system_graphics_minimums_smoke.rpr` |
 
 ## Existing focused examples
 
