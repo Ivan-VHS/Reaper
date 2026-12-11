@@ -581,18 +581,38 @@ class Interpreter:
                 raise self._error(token, "'+-' requires finite numeric operands")
             left_fixed = getattr(left, "type_name", None)
             right_fixed = getattr(right, "type_name", None)
-            if (left_fixed is not None or right_fixed is not None) and left_fixed != right_fixed:
+            if left_fixed is not None and right_fixed is not None and left_fixed != right_fixed:
                 raise self._error(token, "'+-' requires matching fixed-width integer types")
+            fixed_type = left_fixed or right_fixed
+            if fixed_type is not None:
+                if left_fixed is None:
+                    if type(left) is not int or not fixed_integer_fits(left, fixed_type):
+                        raise self._error(token, "'+-' requires matching fixed-width integer types")
+                    left = FixedInteger(left, fixed_type)
+                if right_fixed is None:
+                    if type(right) is not int or not fixed_integer_fits(right, fixed_type):
+                        raise self._error(token, "'+-' requires matching fixed-width integer types")
+                    right = FixedInteger(right, fixed_type)
             if left != right:
                 raise self._error(token, "'+-' cannot reach zero: the two balances differ")
-            return 0
+            return FixedInteger(0, fixed_type) if fixed_type is not None else 0
         if operator == "--":
             if not (self._is_number(left) and self._is_number(right)):
                 raise self._error(token, "'--' requires two numeric operands")
-            fixed_type = getattr(left, "type_name", None)
-            right_type = getattr(right, "type_name", None)
-            if (fixed_type is not None or right_type is not None) and right_type != fixed_type:
+            left_fixed = getattr(left, "type_name", None)
+            right_fixed = getattr(right, "type_name", None)
+            if left_fixed is not None and right_fixed is not None and left_fixed != right_fixed:
                 raise self._error(token, "'--' requires matching fixed-width integer types")
+            fixed_type = left_fixed or right_fixed
+            if fixed_type is not None:
+                if left_fixed is None:
+                    if type(left) is not int or not fixed_integer_fits(left, fixed_type):
+                        raise self._error(token, "'--' requires matching fixed-width integer types")
+                    left = FixedInteger(left, fixed_type)
+                if right_fixed is None:
+                    if type(right) is not int or not fixed_integer_fits(right, fixed_type):
+                        raise self._error(token, "'--' requires matching fixed-width integer types")
+                    right = FixedInteger(right, fixed_type)
             try:
                 result = left - (right * 2)
             except (ArithmeticError, TypeError, ValueError) as error:
