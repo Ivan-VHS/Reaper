@@ -37,6 +37,7 @@ static void test_first_follow_and_nullable(void) {
 
     assert(first[0u * 4u + 2u]);
     assert(first[1u * 4u + 3u]);
+    assert(follow[2u * 4u + 3u]); /* FIRST(Tail) propagates to FOLLOW(NUMBER). */
     assert(nullable[1u]);
     assert(follow_eof[0u]);
     assert(follow_eof[1u]);
