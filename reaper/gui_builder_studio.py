@@ -6,6 +6,7 @@ applications run through the C17 native host and the Win32 renderer.
 from __future__ import annotations
 
 import copy
+import subprocess
 import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, ttk
