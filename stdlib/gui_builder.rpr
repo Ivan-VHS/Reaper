@@ -22,9 +22,6 @@ export craft rgui_layout_valid(layout, columns, gap) {
     when columns < 0 or columns > 128 or gap < 0 or gap > 256 {
         yield false
     }
-    when layout == "grid" and columns == 0 {
-        yield false
-    }
     yield true
 }
 
