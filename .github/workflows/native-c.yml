@@ -16,7 +16,7 @@ jobs:
       - name: Install native C toolchain
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake
       - name: Configure C17 build
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DREAPER_BUILD_TESTS=ON
       - name: Build native core
         run: cmake --build build --parallel
       - name: Run native and toolchain tests
