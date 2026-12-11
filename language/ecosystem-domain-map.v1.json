@@ -1,7 +1,7 @@
 {
   "schema": "reaper.ecosystem-domain-map.v1",
   "version": "1.0.0",
-  "snapshot_date": "2026-12-09",
+  "snapshot_date": "2026-12-11",
   "repository_scope": "Ivan-VHS",
   "language": {
     "name": "Reaper",
@@ -9,14 +9,14 @@
     "canonical_specification": "docs/LANGUAGE_CANON.md",
     "machine_contract": "language/language-canon.v1.json",
     "flow_operator": "::",
-    "policy": "one canonical grammar and semantic core; domain features are typed modules and adapters, not new keyword dialects",
+    "policy": "One canonical Reaper grammar and semantic core. All repository-owned application, system, GUI, CLI, test and tooling logic is targeted for Reaper source; other source languages are transitional migration inputs, not permanent implementation languages.",
     "keyword_extension_policy": "no new keywords are promoted by this registry"
   },
   "integration_model": {
     "kind": "canonical_language_with_typed_domain_adapters",
     "module_namespace_prefix": "std",
     "module_resolution_status": "proposed namespaces are contract identifiers; they are not automatically importable runtime modules",
-    "foreign_source_policy": "preserve owner repository, source language, licensing, ABI and execution model; use a versioned adapter and canonical Reaper values",
+    "foreign_source_policy": "Migrate all repository-owned executable behavior to Reaper while preserving repository ownership, third-party licenses, public ABIs, persistent formats and execution boundaries. Legacy source is retained only during verified differential migration; external dependencies are not rewritten or copied.",
     "maturity_values": [
       "implemented",
       "partial",
@@ -515,6 +515,69 @@
             "clock.read"
           ],
           "contract": "deterministic notification projection; scheduling and delivery require a separate host effect adapter"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "merge-queue automation, state machines, risk policy and neural-contract workflows",
+      "source_languages": [
+        "Go",
+        "Python",
+        "C",
+        "C#",
+        "Erlang",
+        "Haskell",
+        "Kotlin",
+        "Lua",
+        "PHP",
+        "Rust",
+        "Swift",
+        "TypeScript",
+        "Zig",
+        "Reaper",
+        "MB/custom DSL"
+      ],
+      "namespaces": [
+        "std.queue",
+        "std.automation",
+        "std.neuro"
+      ],
+      "adapter_maturity": "contract-only",
+      "source_anchors": [
+        "README.md",
+        "cmd/",
+        "src/",
+        "neuro/",
+        "lua/",
+        "sql/",
+        "tests/"
+      ],
+      "capabilities": [
+        {
+          "id": "queue.merge_orchestration",
+          "maturity": "planned",
+          "effects": [
+            "database.local",
+            "process.spawn"
+          ],
+          "contract": "Reaper-owned merge queue orchestration with preserved ordering, idempotency and external SCM contracts"
+        },
+        {
+          "id": "queue.state_machine",
+          "maturity": "planned",
+          "effects": [
+            "pure"
+          ],
+          "contract": "Deterministic merge-slot and risk state machines with differential fixtures"
+        },
+        {
+          "id": "neuro.contract_policy",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "Reaper neural-contract policy modules and versioned JSON contracts; no model execution is implied"
         }
       ]
     }
