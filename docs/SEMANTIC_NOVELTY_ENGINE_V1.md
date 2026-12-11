@@ -73,7 +73,7 @@ resilient is true only when stressed margin meets the caller's minimum margin. d
 
 - The existing Workframe module is reused by direct module delegation; SNE does not fork its catalogue or scaling algorithm.
 - stdlib/semantic_novelty.rpr is an executable reference-runtime implementation of SNE contracts.
-- src/semantic_features.c provides tested C17 primitives for pain scoring, concept confidence, taste scoring and price-durability arithmetic. It is a native library anchor, not evidence that all Reaper .rpr constructs are lowered into native code or are already bound to these C functions.
+- src/semantic_features.c and include/reaper/semantic_features.h provide a bounded C17 library for window/service lifecycle validation, typed zero, pain scoring, concept confidence, numeric predicates, stable integer deduplication, the fixed-size Suslik result-handle cache, explicit presentation-profile blending, taste scoring and price-durability arithmetic. Workframe remains implemented by its existing Reaper module. The C library is a native API; it is not evidence that all Reaper .rpr constructs are lowered into native code or automatically bound to these C functions.
 - Native window creation and process service control remain host-adapter responsibilities. No native GUI, service manager or kernel operation is claimed by this package.
 
 ## Example and tests
