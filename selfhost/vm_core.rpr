@@ -179,7 +179,7 @@ export craft vm_execute(module, source_length, max_steps, max_outputs) {
             change steps := steps + 1
             make outcome := execute_instruction(instruction)
             when outcome[0] != "OK" {
-                yield ["ERR", outcome[0], outcome[1], current_block, instruction_index]
+                yield ["ERR", outcome[1], outcome[2], current_block, instruction_index]
             }
             change transferred := outcome[1]
             change instruction_index := instruction_index + 1
