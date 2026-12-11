@@ -5,7 +5,7 @@
 # This module validates Typed AST structure; it does not infer types or resolve names.
 
 craft typed_ast_kind_supported(kind) {
-    yield kind == "program" or kind == "block" or kind == "declare" or kind == "change" or kind == "emit" or kind == "yield" or kind == "function" or kind == "when" or kind == "each" or kind == "while" or kind == "import" or kind == "export" or kind == "expression" or kind == "literal" or kind == "name" or kind == "unary" or kind == "binary" or kind == "call" or kind == "index" or kind == "list"
+    yield kind == "program" or kind == "block" or kind == "declare" or kind == "change" or kind == "emit" or kind == "yield" or kind == "function" or kind == "when" or kind == "each" or kind == "while" or kind == "import" or kind == "export" or kind == "expression" or kind == "literal" or kind == "name" or kind == "unary" or kind == "binary" or kind == "call" or kind == "index" or kind == "list" or kind == "break" or kind == "continue"
 }
 
 craft typed_ast_type_shape_valid(type_value) {
