@@ -391,11 +391,15 @@ class TypeChecker:
                 fields = {
                     "value": payload_type, "receipt": "ObscuraReceipt",
                     "obscura": "ObscuraReceipt", "live": "Bool",
-                    "medal": "Medal", "rank": "Text", "reason": "Text",
-                    "medal_id": "Text",
                 }
                 if field in fields:
                     return fields[field]
+                payload_parts = self._generic_parts(payload_type)
+                if payload_parts and payload_parts[0] == "Medaled" and len(payload_parts[1]) == 1:
+                    if field == "medal":
+                        return "Medal"
+                    if field in {"rank", "reason", "medal_id"}:
+                        return "Text"
                 self._report(node, "RPR-T0008", f"Obscura<{payload_type}> has no member '{field}'")
                 return ANY
             if owner_type == "Medal":
