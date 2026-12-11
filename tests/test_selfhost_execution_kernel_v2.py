@@ -29,7 +29,8 @@ class SelfHostedExecutionKernelV2Tests(unittest.TestCase):
         self.assertIn(".globl main", assembly)
         self.assertIn(".Lreaper_fn_", assembly)
         self.assertIn("call .Lreaper_fn_", assembly)
-        self.assertIn("idivq %rcx", assembly)
+        self.assertIn("imulq", assembly)
+        self.assertIn(".Lreaper_bounds", assembly)
         self.assertIn("printf@PLT", assembly)
 
         with tempfile.TemporaryDirectory(prefix="reaper-native-v2-") as directory:
