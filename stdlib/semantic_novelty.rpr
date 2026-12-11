@@ -100,7 +100,11 @@ export craft native_window_create(spec) {
 export craft native_window_transition(window, event, next_width, next_height) {
     when kind(window) != "list" or size(window) != 10 { yield nothing }
     when window[0] != "reaper.native-window.state.v1" { yield nothing }
+    when kind(window[1]) != "text" or size(window[1]) == 0 or kind(window[2]) != "text" or size(window[2]) == 0 { yield nothing }
     when not sne_integer(window[3]) or window[3] < 0 or window[3] >= 4294967295 { yield nothing }
+    when not sne_integer(window[5]) or not sne_integer(window[6]) or not sne_integer(window[7]) or not sne_integer(window[8]) { yield nothing }
+    when window[7] < 64 or window[8] < 64 or window[5] < window[7] or window[6] < window[8] or window[5] > 16384 or window[6] > 16384 { yield nothing }
+    when not sne_text_list_valid(window[9], 8) or not sne_has(window[9], "desktop.window.create") { yield nothing }
     when window[4] != "created" and window[4] != "visible" and window[4] != "hidden" and window[4] != "closed" { yield nothing }
     when kind(event) != "text" { yield nothing }
     when event == "close" and window[4] == "closed" { yield nothing }
@@ -136,6 +140,9 @@ export craft service_create(spec) {
 export craft service_transition(service, event) {
     when kind(service) != "list" or size(service) != 7 { yield nothing }
     when service[0] != "reaper.service-contract.v1" or kind(event) != "text" { yield nothing }
+    when kind(service[1]) != "text" or size(service[1]) == 0 or kind(service[2]) != "text" or size(service[2]) == 0 { yield nothing }
+    when not sne_text_list_valid(service[3], 8) or not sne_has(service[3], "service.manager.control") { yield nothing }
+    when not sne_text_list_valid(service[4], 16) or sne_has(service[4], service[1]) { yield nothing }
     when not sne_integer(service[6]) or service[6] < 0 or service[6] >= 4294967295 { yield nothing }
     when service[5] != "stopped" and service[5] != "starting" and service[5] != "running" and service[5] != "stopping" and service[5] != "failed" { yield nothing }
     make state := service[5]
@@ -151,7 +158,7 @@ export craft service_transition(service, event) {
 # SNE-04: scores are prioritisation signals, not psychological or employee assessments.
 export craft pain_score(impact_bps, recurrence_bps, repair_cost_bps) {
     when not sne_bps(impact_bps) or not sne_bps(recurrence_bps) or not sne_bps(repair_cost_bps) { yield nothing }
-    yield (impact_bps * 50 + recurrence_bps * 30 + repair_cost_bps * 20 + 50) / 100
+    yield (impact_bps * 50 + recurrence_bps * 30 + repair_cost_bps * 20 + 50) // 100
 }
 
 # SNE-05: a typed additive identity is not absence, missing data or a null pointer.
@@ -172,11 +179,11 @@ export craft zero_add(value, zero_value) {
 # SNE-06: a prediction remains a hypothesis, with evidence volume and confidence visible.
 export craft concept_prediction(support_bps, contradiction_bps, evidence_count, minimum_evidence, threshold_bps) {
     when not sne_bps(support_bps) or not sne_bps(contradiction_bps) or not sne_bps(threshold_bps) { yield nothing }
-    when not sne_integer(evidence_count) or not sne_integer(minimum_evidence) or evidence_count < 0 or minimum_evidence < 1 { yield nothing }
-    make supported := (support_bps * (SNE_BPS - contradiction_bps) + 5000) / SNE_BPS
+    when not sne_integer(evidence_count) or not sne_integer(minimum_evidence) or evidence_count < 0 or evidence_count > 4294967295 or minimum_evidence < 1 or minimum_evidence > 4294967295 { yield nothing }
+    make supported := (support_bps * (SNE_BPS - contradiction_bps) + 5000) // SNE_BPS
     make usable := evidence_count
     when usable > minimum_evidence { change usable := minimum_evidence }
-    make confidence := supported * usable / minimum_evidence
+    make confidence := supported * usable // minimum_evidence
     when evidence_count < minimum_evidence {
         yield ["reaper.concept-prediction.v1", confidence, evidence_count, "insufficient-evidence", false]
     }
@@ -253,11 +260,17 @@ export craft duplicate_count(values) {
 export craft suslik_cache_valid(cache) {
     when kind(cache) != "list" or size(cache) > SNE_MAX_ITEMS { yield false }
     vary valid := true
+    vary identities := []
     each entry in cache {
         when kind(entry) != "list" or size(entry) != 4 { change valid := false }
         when size(entry) == 4 {
             when kind(entry[0]) != "text" or size(entry[0]) == 0 { change valid := false }
-            when not sne_integer(entry[2]) or not sne_integer(entry[3]) or entry[2] < 0 or entry[3] < 0 { change valid := false }
+            when not sne_integer(entry[2]) or not sne_integer(entry[3]) or entry[2] < 0 or entry[3] < 1 { change valid := false }
+            when kind(entry[0]) == "text" and sne_integer(entry[2]) {
+                make identity := [entry[0], entry[2]]
+                when sne_has(identities, identity) { change valid := false }
+                change identities := push(identities, identity)
+            }
         }
     }
     yield valid
@@ -285,7 +298,7 @@ export craft suslik_offer(cache, key, value, generation, expires_at) {
 
 export craft suslik_take(cache, key, generation, now) {
     when not suslik_cache_valid(cache) { yield nothing }
-    when kind(key) != "text" or not sne_integer(generation) or not sne_integer(now) or generation < 0 or now < 0 { yield nothing }
+    when kind(key) != "text" or size(key) == 0 or not sne_integer(generation) or not sne_integer(now) or generation < 0 or now < 0 { yield nothing }
     vary found := nothing
     each entry in cache {
         when entry[0] == key and entry[2] == generation and entry[3] > now { change found := entry }
@@ -344,20 +357,20 @@ export craft price_durability(spec) {
     when spec[0] > 1000000000000 or spec[1] > 1000000000000 { yield nothing }
     when not sne_bps(spec[2]) or spec[2] >= SNE_BPS { yield nothing }
     when not sne_bps(spec[3]) or not sne_bps(spec[4]) or spec[4] >= SNE_BPS { yield nothing }
-    make net_price := spec[0] * (SNE_BPS - spec[2]) / SNE_BPS
+    make net_price := spec[0] * (SNE_BPS - spec[2]) // SNE_BPS
     make stressed_product := spec[1] * (SNE_BPS + spec[3])
-    make stressed_cost := stressed_product / SNE_BPS
+    make stressed_cost := stressed_product // SNE_BPS
     when stressed_product % SNE_BPS != 0 { change stressed_cost := stressed_cost + 1 }
     when net_price < 1 { yield nothing }
     make margin := 0
-    when stressed_cost < net_price { change margin := (net_price - stressed_cost) * SNE_BPS / net_price }
+    when stressed_cost < net_price { change margin := (net_price - stressed_cost) * SNE_BPS // net_price }
     when stressed_cost >= net_price {
         make loss := stressed_cost - net_price
         when loss >= net_price { change margin := -10000 }
-        when loss < net_price { change margin := -(loss * SNE_BPS / net_price) }
+        when loss < net_price { change margin := -(loss * SNE_BPS // net_price) }
     }
     make resilient := margin >= spec[4]
     make durability := 0
-    when resilient { change durability := (margin - spec[4]) * SNE_BPS / (SNE_BPS - spec[4]) }
+    when resilient { change durability := (margin - spec[4]) * SNE_BPS // (SNE_BPS - spec[4]) }
     yield ["reaper.price-durability.v1", margin, durability, resilient, net_price, stressed_cost]
 }
