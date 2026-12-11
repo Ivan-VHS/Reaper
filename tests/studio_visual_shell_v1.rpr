@@ -3,6 +3,32 @@ import "../studio/visual_shell_v1.rpr" as visual
 assert(visual["triad22_contract"]()[1] == 22, "Triad 22 must remain the only canonical palette")
 assert(visual["triad22_token_reference"](1)[0] == "OK", "first canonical token reference")
 assert(visual["triad22_token_reference"](23)[0] == "ERR", "unknown palette tokens must be rejected")
+make triad22_projection := [
+    [1, "Pitch Black", "#0A0A0A", "anchor-dark", "strong-ink"],
+    [2, "Carbon Signal", "#141414", "anchor-dark", "base-dark-surface"],
+    [3, "Asphalt Core", "#1F1F1F", "anchor-dark", "raised-surface"],
+    [4, "Graphite Slate", "#2E2E2E", "anchor-dark", "active-surface"],
+    [5, "Iron Fog", "#4A4A4A", "anchor-dark", "strong-border"],
+    [6, "Steel Ash", "#737373", "anchor-dark", "muted-on-light"],
+    [7, "Solar Punch", "#FFE600", "yellow", "primary-accent"],
+    [8, "Acid Volt", "#F7FF00", "yellow", "rare-signal"],
+    [9, "Amber Hazard", "#FFC400", "yellow", "warning"],
+    [10, "Warm Ochre", "#E09F00", "yellow", "hover-warm"],
+    [11, "Bronze Rust", "#A66A00", "yellow", "deep-accent"],
+    [12, "Lemon Mist", "#FFF9B0", "yellow", "soft-selection"],
+    [13, "Pure Chalk", "#FFFFFF", "light", "light-surface-and-text-on-dark"],
+    [14, "Paper Snow", "#FAFAFA", "light", "light-page"],
+    [15, "Alabaster Card", "#F2F2F0", "light", "light-card"],
+    [16, "Warm Stone", "#E5E3DC", "light", "warm-divider"],
+    [17, "Silver Hairline", "#D4D4D4", "light", "light-border"],
+    [18, "Obsidian Ink", "#050505", "technical", "deepest-ink"],
+    [19, "Mustard Gold", "#CCA000", "technical", "chart-secondary"],
+    [20, "Sandstone Cream", "#F5EED6", "technical", "warm-light-surface"],
+    [21, "Charcoal Haze", "#3B3B3A", "technical", "warm-dark-surface"],
+    [22, "Bright Ivory", "#FCFBF7", "technical", "soft-light-page"]
+]
+assert(visual["semantic_palette_valid"](triad22_projection), "canonical Triad 22 projection preserves all 22 numbered tokens")
+assert(not visual["semantic_palette_valid"]([[1, "Only one"]]), "truncated palette projection is rejected")
 assert(visual["oklch_valid"](0.55, 0.18, 84), "valid OKLCH coordinates")
 assert(not visual["oklch_valid"](1.1, 0.18, 84), "out-of-range OKLCH must fail")
 
