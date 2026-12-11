@@ -7,7 +7,7 @@ make award := adjusted =+ {
 }
 make hidden := award =$= {
     bytes: 16,
-    ttl: 64,
+    ttl: 128,
     tag: "conformance-shadow"
 }
 
