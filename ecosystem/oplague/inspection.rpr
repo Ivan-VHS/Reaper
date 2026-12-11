@@ -1,0 +1,39 @@
+# OPlague read-only device/package snapshot contract.
+# A valid snapshot is not a security verdict or proof of hardware access.
+
+export craft valid_inspection_metric(metric) {
+    when kind(metric) != "list" or size(metric) != 2 {
+        yield false
+    }
+    when kind(metric[0]) != "text" or kind(metric[1]) != "number" {
+        yield false
+    }
+    yield size(trim(metric[0])) > 0 and metric[1] >= 0 and metric[1] <= 1
+}
+
+export craft valid_inspection_snapshot(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 4 {
+        yield false
+    }
+    when snapshot[0] != "oplage.device-snapshot.v1" or kind(snapshot[1]) != "text" or kind(snapshot[2]) != "list" or kind(snapshot[3]) != "text" {
+        yield false
+    }
+    when size(trim(snapshot[1])) == 0 or size(snapshot[2]) == 0 or size(trim(snapshot[3])) == 0 {
+        yield false
+    }
+    craft invalid_metric(metric) {
+        yield not valid_inspection_metric(metric)
+    }
+    craft metric_name(metric) {
+        yield metric[0]
+    }
+    make names := map(snapshot[2], metric_name)
+    yield size(keep(snapshot[2], invalid_metric)) == 0 and size(unique(names)) == size(names)
+}
+
+export craft inspection_delta(reference, candidate) {
+    when not valid_inspection_snapshot(reference) or not valid_inspection_snapshot(candidate) {
+        yield [false, 0]
+    }
+    yield [true, size(reference[2]) + size(candidate[2])]
+}

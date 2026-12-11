@@ -590,25 +590,20 @@ class Parser:
 
             if not self._check("]"):
                 while True:
-                    key = self._advance()
-                    if key.kind not in {"IDENT", "STRING"}:
-                        raise self._error(key, "map keys must be names or text literals")
-                    self._consume(":", "expected ':' after map key")
-                    value = self._expression()
-                    entries.append(Node("map_entry", key, value=key.value, children=[value]))
+                    items.append(self._expression())
                     self._skip_newlines()
-
                     if not self._match(","):
                         break
-
                     self._skip_newlines()
 
-            self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items)
+            closing = self._consume("]", "expected ']' after list")
+            return Node("list", token, children=items, end_token=closing)
+
         if self._match("{"):
             token = self._previous()
             entries: list[Node] = []
             self._skip_newlines()
+
             if not self._check("}"):
                 while True:
                     key = self._expression()
@@ -619,11 +614,9 @@ class Parser:
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-            closing = self._consume("]", "expected ']' after list")
-            return Node(
-                "list", token, children=items,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
-            )
+
+            closing = self._consume("}", "expected '}' after map")
+            return Node("map", token, children=entries, end_token=closing)
         raise self._error(self._peek(), "expected an expression")
 
     def _statement_end(self) -> None:

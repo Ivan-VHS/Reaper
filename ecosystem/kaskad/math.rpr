@@ -1,0 +1,65 @@
+# Kaskad exact-rational primitives. Values are represented as [numerator, denominator].
+
+export craft rational_gcd(left, right) {
+    when kind(left) != "number" or kind(right) != "number" or left % 1 != 0 or right % 1 != 0 {
+        yield 0
+    }
+    vary a := left
+    vary b := right
+    when a < 0 {
+        change a := 0 - a
+    }
+    when b < 0 {
+        change b := 0 - b
+    }
+    loop while b != 0 {
+        make remainder := a % b
+        change a := b
+        change b := remainder
+    }
+    yield a
+}
+
+export craft valid_rational(value) {
+    when kind(value) != "list" or size(value) != 2 {
+        yield false
+    }
+    when kind(value[0]) != "number" or kind(value[1]) != "number" or value[0] % 1 != 0 or value[1] % 1 != 0 {
+        yield false
+    }
+    when value[1] <= 0 {
+        yield false
+    }
+    yield rational_gcd(value[0], value[1]) == 1
+}
+
+export craft rational_normalize(numerator, denominator) {
+    when kind(numerator) != "number" or kind(denominator) != "number" or numerator % 1 != 0 or denominator % 1 != 0 or denominator == 0 {
+        yield [false, 0, 1]
+    }
+    vary top := numerator
+    vary bottom := denominator
+    when bottom < 0 {
+        change top := 0 - top
+        change bottom := 0 - bottom
+    }
+    make divisor := rational_gcd(top, bottom)
+    when divisor == 0 {
+        yield [false, 0, 1]
+    }
+    yield [true, top // divisor, bottom // divisor]
+}
+
+export craft rational_add(left, right) {
+    when not valid_rational(left) or not valid_rational(right) {
+        yield [false, 0, 1]
+    }
+    yield rational_normalize(left[0] * right[1] + right[0] * left[1], left[1] * right[1])
+}
+
+export craft rational_multiply(left, right) {
+    when not valid_rational(left) or not valid_rational(right) {
+        yield [false, 0, 1]
+    }
+    yield rational_normalize(left[0] * right[0], left[1] * right[1])
+}

@@ -1,0 +1,54 @@
+# SAM neural/memory contracts. This layer validates bounded data, not cognition claims.
+
+export craft valid_neural_event(event) {
+    when kind(event) != "list" or size(event) != 4 {
+        yield false
+    }
+    when kind(event[0]) != "text" or kind(event[1]) != "text" or kind(event[2]) != "number" or kind(event[3]) != "text" {
+        yield false
+    }
+    yield size(trim(event[0])) > 0
+        and contains(["encode", "retrieve", "consolidate", "forget", "associate"], event[1])
+        and event[2] >= 0 and event[2] <= 1
+        and size(trim(event[3])) > 0
+}
+
+export craft valid_memory_entry(entry) {
+    when kind(entry) != "list" or size(entry) != 5 {
+        yield false
+    }
+    when kind(entry[0]) != "text" or kind(entry[1]) != "text" or kind(entry[2]) != "number" or kind(entry[3]) != "number" or kind(entry[4]) != "text" {
+        yield false
+    }
+    yield size(trim(entry[0])) > 0 and size(trim(entry[1])) > 0
+        and entry[2] >= 0 and entry[2] <= 1
+        and entry[3] >= 0 and entry[3] % 1 == 0
+        and size(trim(entry[4])) > 0
+}
+
+export craft weighted_score(values, weights) {
+    when kind(values) != "list" or kind(weights) != "list" or size(values) == 0 or size(values) != size(weights) {
+        yield [false, 0]
+    }
+    vary weighted_total := 0
+    vary weight_total := 0
+    vary valid := true
+    each index in range(0, size(values)) {
+        when kind(values[index]) != "number" or kind(weights[index]) != "number" {
+            change valid := false
+        }
+        when kind(values[index]) == "number" and kind(weights[index]) == "number" {
+            when values[index] < 0 or values[index] > 1 or weights[index] < 0 {
+                change valid := false
+            }
+            when values[index] >= 0 and values[index] <= 1 and weights[index] >= 0 {
+                change weighted_total := weighted_total + values[index] * weights[index]
+                change weight_total := weight_total + weights[index]
+            }
+        }
+    }
+    when not valid or weight_total <= 0 {
+        yield [false, 0]
+    }
+    yield [true, weighted_total / weight_total]
+}

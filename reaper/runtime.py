@@ -767,6 +767,14 @@ class Interpreter:
                 )
             return value
 
+        def make_stream(value: Any) -> StreamValue:
+            # StreamValue performs a bounded, single-use pass and fuses map/filter
+            # stages. The reference runtime supplies its own item ceiling.
+            return StreamValue(
+                sequence(value),
+                max_items=self.max_collection_items,
+            )
+
         def push(values: Any, item: Any) -> list[Any]:
             values = sequence(values)
             if len(values) >= self.max_collection_items:

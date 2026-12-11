@@ -1,7 +1,7 @@
 # Reaper cross-repository language unification v1
 
 **Status:** normative integration contract for the initial repository inventory; adapter implementations are tracked separately  
-**Snapshot:** 9 December 2026  
+**Snapshot:** 11 December 2026  
 **Machine-readable map:** `language/ecosystem-domain-map.v1.json`  
 **Schema:** `schemas/ecosystem-domain-map.v1.schema.json`
 
@@ -41,7 +41,7 @@ It deliberately uses the current Reaper declaration and call style. The names ab
 
 ## 3. Domain namespace map
 
-The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.json`. The map covers the eight repositories visible to the connected GitHub account on the snapshot date. It is an architectural index based on repository entry points, READMEs and inspected source/contract anchors; it is not a file-by-file port or a claim that every listed capability is complete.
+The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.json`. The map covers the nine repositories visible to the connected GitHub account on the snapshot date. It is an architectural index based on repository entry points, READMEs and inspected source/contract anchors; it is not a file-by-file port or a claim that every listed capability is complete.
 
 | Repository | Proposed Reaper namespace | Adapter state | Canonical responsibility |
 |---|---|---|---|
@@ -53,6 +53,7 @@ The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.j
 | Kaskad | `std.math.k3`, `std.math.exact` | Contract only | Exact finite K3 arithmetic and mathematical evidence |
 | Ynifed | `std.repository`, `std.decision`, `std.contract` | Contract only | Typed repository graph, decision archive and bounded contract checks |
 | MEMENTO | `std.records.rift`, `std.workspace` | Contract only | Typed local task/memo/alert records and workspace lifecycle |
+| SAM | `std.neuro` | Contract only | Bounded neural events and memory-record contracts |
 
 The namespace identifiers are proposed public names. Reaper's current module loader resolves source paths; this registry does not add a built-in `std.*` resolver or claim these paths can already be imported.
 
@@ -101,6 +102,10 @@ YNI and YNF remain owner-language surfaces and are not a fifth general-purpose R
 Use `std.records.rift` for typed task, memo and alert records, and `std.workspace` for local snapshots, graph relations, bounded history and lifecycle transitions.
 
 Preserve schema versions, optimistic revision checks, terminal lifecycle rules and snapshot recovery behavior. Local persistence is not cloud synchronization. Clock-based notification projection must remain separate from delivery or scheduling until an explicit host adapter exists.
+
+### 4.8 SAM — neural events and memory records
+
+Use `std.neuro` for bounded neural-event envelopes and typed memory-record validation. The first Reaper adapter checks record shape, bounded scores and deterministic weighted aggregation. SAM retains ownership of its Go orchestrator, Python cognitive engine, native C memory layer, Lua support and persistence contracts. Passing a Reaper record check does not execute, train or reproduce the SAM cognitive runtime.
 
 ## 5. Shared types and effects
 

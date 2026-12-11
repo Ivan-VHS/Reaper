@@ -1,0 +1,49 @@
+# DAK OS boundary: validate requests before a host-issued capability is used.
+# These functions are pure contract checks, not kernel privilege escalation.
+
+export craft valid_capability_set(capabilities) {
+    when kind(capabilities) != "list" {
+        yield false
+    }
+    craft invalid_capability(item) {
+        yield kind(item) != "text" or size(trim(item)) == 0
+    }
+    yield size(keep(capabilities, invalid_capability)) == 0
+        and size(unique(capabilities)) == size(capabilities)
+}
+
+export craft valid_system_request(request) {
+    when kind(request) != "list" or size(request) != 5 {
+        yield false
+    }
+    when kind(request[0]) != "text" or kind(request[1]) != "list" or kind(request[2]) != "list" or kind(request[3]) != "number" or kind(request[4]) != "number" {
+        yield false
+    }
+    when size(trim(request[0])) == 0 or request[3] < 0 or request[4] < 0 {
+        yield false
+    }
+    when request[3] % 1 != 0 or request[4] % 1 != 0 {
+        yield false
+    }
+    when not valid_capability_set(request[1]) or not valid_capability_set(request[2]) {
+        yield false
+    }
+    craft missing_grant(effect) {
+        yield not contains(request[2], effect)
+    }
+    yield size(keep(request[1], missing_grant)) == 0
+}
+
+export craft valid_kernel_region(base, length, alignment, limit) {
+    when kind(base) != "number" or kind(length) != "number" or kind(alignment) != "number" or kind(limit) != "number" {
+        yield false
+    }
+    when base % 1 != 0 or length % 1 != 0 or alignment % 1 != 0 or limit % 1 != 0 {
+        yield false
+    }
+    when base < 0 or length <= 0 or alignment <= 0 or limit < 0 {
+        yield false
+    }
+    yield contains([1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096], alignment)
+        and base % alignment == 0 and length <= limit and base <= limit - length
+}

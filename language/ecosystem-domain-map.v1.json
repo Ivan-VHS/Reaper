@@ -1,7 +1,7 @@
 {
   "schema": "reaper.ecosystem-domain-map.v1",
   "version": "1.0.0",
-  "snapshot_date": "2026-12-09",
+  "snapshot_date": "2026-12-11",
   "repository_scope": "Ivan-VHS",
   "language": {
     "name": "Reaper",
@@ -515,6 +515,56 @@
             "clock.read"
           ],
           "contract": "deterministic notification projection; scheduling and delivery require a separate host effect adapter"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "neural-system catalog, cognitive operations, memory ledger, orchestration and evidence contracts",
+      "source_languages": [
+        "Go",
+        "Python",
+        "C11",
+        "Lua",
+        "Reaper"
+      ],
+      "namespaces": [
+        "std.neuro"
+      ],
+      "adapter_maturity": "contract-only",
+      "source_anchors": [
+        "README.md",
+        "src/",
+        "cmd/",
+        "neuro/",
+        "contracts/",
+        "tests/"
+      ],
+      "capabilities": [
+        {
+          "id": "sam.neural_events",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "bounded neural event envelopes and deterministic metadata validation"
+        },
+        {
+          "id": "sam.memory_records",
+          "maturity": "contract-only",
+          "effects": [
+            "pure",
+            "database.local"
+          ],
+          "contract": "typed, bounded memory-entry records; persistence remains owned by the SAM implementation"
+        },
+        {
+          "id": "sam.cognitive_runtime",
+          "maturity": "planned",
+          "effects": [
+            "pure"
+          ],
+          "contract": "the Reaper adapter does not claim to execute the SAM Go/Python cognitive engines"
         }
       ]
     }
