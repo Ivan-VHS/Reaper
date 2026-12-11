@@ -31,10 +31,11 @@ class SemanticNoveltyEngineTests(unittest.TestCase):
         output = self.run_expressions(
             'size(sne["sne_catalog"]())',
             'sne["sne_catalog_valid"]()',
+            'size(sne["workframe_catalog"]())',
             'sne["sne_workframe_contract"]()[2]',
             'size(sne["workframe_autocreate_many"]([["cpu.workers", "ворк", 2, 8]], 10))',
         )
-        self.assertEqual(output, ["12", "true", "reuse-existing", "2"])
+        self.assertEqual(output, ["12", "true", "60", "reuse-existing", "2"])
 
     def test_native_window_is_a_capability_request_with_bounded_lifecycle(self) -> None:
         output = self.run_expressions(
@@ -42,11 +43,12 @@ class SemanticNoveltyEngineTests(unittest.TestCase):
             'sne["native_window_transition"](sne["native_window_create"](["main", "Mora", 1280, 800, 640, 480, ["desktop.window.create"]]), "show", 0, 0)[4]',
             'sne["native_window_transition"](sne["native_window_transition"](sne["native_window_create"](["main", "Mora", 1280, 800, 640, 480, ["desktop.window.create"]]), "show", 0, 0), "resize", 1440, 900)[5]',
             'sne["native_window_create"](["main", "Mora", 1280, 800, 640, 480, ["filesystem.write"]]) == nothing',
+            'sne["native_window_create"](["main", "Mora", 1280, 800, 640, 480, ["desktop.window.create", "filesystem.write"]]) == nothing',
             'sne["native_window_transition"](sne["native_window_transition"](sne["native_window_create"](["main", "Mora", 1280, 800, 640, 480, ["desktop.window.create"]]), "close", 0, 0), "close", 0, 0) == nothing',
         )
         self.assertEqual(output[:2], ["created", "visible"])
         self.assertEqual(output[2], "1440")
-        self.assertEqual(output[3:], ["true", "true"])
+        self.assertEqual(output[3:], ["true", "true", "true"])
 
     def test_service_contract_requires_manager_capability_and_valid_transitions(self) -> None:
         output = self.run_expressions(
@@ -54,9 +56,10 @@ class SemanticNoveltyEngineTests(unittest.TestCase):
             'sne["service_transition"](sne["service_transition"](sne["service_create"](["indexer", "1.0", ["service.manager.control"], []]), "start"), "ready")[5]',
             'sne["service_transition"](sne["service_transition"](sne["service_transition"](sne["service_create"](["indexer", "1.0", ["service.manager.control"], []]), "start"), "ready"), "stop")[5]',
             'sne["service_create"](["indexer", "1.0", ["filesystem.read"], []]) == nothing',
+            'sne["service_create"](["indexer", "1.0", ["service.manager.control", "filesystem.write"], []]) == nothing',
             'sne["service_transition"](sne["service_create"](["indexer", "1.0", ["service.manager.control"], []]), "ready") == nothing',
         )
-        self.assertEqual(output, ["stopped", "running", "stopping", "true", "true"])
+        self.assertEqual(output, ["stopped", "running", "stopping", "true", "true", "true"])
 
     def test_pain_score_and_typed_zero(self) -> None:
         output = self.run_expressions(
@@ -107,9 +110,10 @@ class SemanticNoveltyEngineTests(unittest.TestCase):
             'sne["suslik_take"](sne["suslik_offer"]([], "plan:abc", "compiled", 4, 10), "plan:abc", 4, 10) == nothing',
             'sne["suslik_take"](sne["suslik_offer"]([], "plan:abc", "compiled", 4, 10), "plan:abc", 5, 9) == nothing',
             'sne["suslik_offer"]([], "plan:abc", "compiled", -1, 10) == nothing',
+            'sne["suslik_cache_valid"]([["same", "a", 4, 10], ["same", "b", 4, 20]]) == false',
             'sne["suslik_prune"]([["old", 1, 3, 10], ["fresh", 2, 4, 10]], 4, 9)[0][0]',
         )
-        self.assertEqual(output, ["compiled", "true", "true", "true", "fresh"])
+        self.assertEqual(output, ["compiled", "true", "true", "true", "true", "fresh"])
 
     def test_persona_grooming_uses_explicit_style_dimensions_only(self) -> None:
         output = self.run_expressions(
