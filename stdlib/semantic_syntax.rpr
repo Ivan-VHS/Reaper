@@ -13,8 +13,8 @@ export craft ss_node_valid(node) {
     when not contains(["literal", "name", "call", "binary", "pipeline", "declaration", "function", "branch", "loop", "return", "emit", "block"], node[2]) { yield false }
     when not contains(["constant", "resolve", "invoke", "operate", "compose", "bind", "define", "branch", "iterate", "return", "output", "block"], node[3]) { yield false }
     when kind(node[4]) != "text" or size(node[4]) == 0 { yield false }
-    when kind(node[5]) != "list" or kind(node[6]) != "list" or size(node[7]) != 2 or kind(node[8]) != "list" { yield false }
-    when kind(node[7][0]) != "number" or kind(node[7][1]) != "number" or node[7][0] < 0 or node[7][1] < node[7][0] { yield false }
+    when kind(node[5]) != "list" or kind(node[6]) != "list" or size(node[6]) != 2 or kind(node[8]) != "list" { yield false }
+    when kind(node[6][0]) != "number" or kind(node[6][1]) != "number" or node[6][0] < 0 or node[6][1] < node[6][0] { yield false }
     vary effects := []
     each effect in node[5] {
         when kind(effect) != "text" or size(effect) == 0 or contains(effects, effect) { yield false }
