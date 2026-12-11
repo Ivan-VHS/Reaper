@@ -212,10 +212,17 @@ export craft stream_ledger_make(identifier, source_revision, total) {
     yield ledger
 }
 
+craft stream_item_seen(events, wanted_id) {
+    each event in events {
+        when kind(event) == "list" and size(event) == 3 and event[0] == wanted_id { yield true }
+    }
+    yield false
+}
+
 export craft stream_ledger_record(ledger, item_id, emitted) {
     when not stream_ledger_valid(ledger) or not contains(["ready", "open"], ledger[7]) { yield nothing }
     when kind(item_id) != "text" or size(item_id) == 0 or kind(emitted) != "boolean" { yield nothing }
-    when ledger[4] >= ledger[3] or contains(map(ledger[8], stream_event_id), item_id) { yield nothing }
+    when ledger[4] >= ledger[3] or stream_item_seen(ledger[8], item_id) { yield nothing }
     make ordinal := ledger[4]
     make next_consumed := ordinal + 1
     vary next_emitted := ledger[5]
@@ -228,10 +235,6 @@ export craft stream_ledger_record(ledger, item_id, emitted) {
     yield updated
 }
 
-craft stream_event_id(event) {
-    when kind(event) == "list" and size(event) == 3 { yield event[0] }
-    yield nothing
-}
 
 export craft stream_ledger_close_early(ledger) {
     when not stream_ledger_valid(ledger) or not contains(["ready", "open"], ledger[7]) { yield nothing }
