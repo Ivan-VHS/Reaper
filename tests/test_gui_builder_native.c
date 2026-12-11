@@ -15,6 +15,8 @@ typedef struct {
     int dispatch_count;
     int fail_draw;
     uint32_t last_node_id;
+    RguiRect last_frame;
+    uint32_t last_draw_node;
     char last_action[64];
     char last_message[256];
 } FakeHost;
@@ -53,9 +55,12 @@ static int fake_draw(void *context, void *surface,
     assert(command->caption != NULL);
     assert(theme->surface != 0u);
     ++fake->draw_count;
-    if (command->node_id == 2u) {
-        assert(strcmp(command->caption, "Launch") == 0);
+    if (command->node_id == 2u && strcmp(command->caption, "Launch") == 0) {
         assert(strcmp(command->action_name, "show-message") == 0);
+    }
+    if (command->node_id == 3u) {
+        fake->last_frame = command->frame;
+        fake->last_draw_node = command->node_id;
     }
     return fake->fail_draw ? -1 : 0;
 }
@@ -147,6 +152,37 @@ static void test_host_render_and_release(void) {
     assert(fake.destroy_count == 1);
 }
 
+static void test_host_render_uses_resolved_layout(void) {
+    FakeHost fake = {0};
+    RguiNativeHostV1 host = make_host(&fake);
+    RguiNativeThemeV1 theme = make_theme();
+    RguiDocument document;
+    RguiNode first;
+    RguiNode second;
+    assert(rgui_document_init(&document, 1u, RGUI_COMPONENT_APPLICATION_WINDOW,
+                              800.0, 400.0) == RGUI_STATUS_OK);
+    document.nodes[0].child_layout = RGUI_LAYOUT_HORIZONTAL;
+    document.nodes[0].gap = 10.0;
+
+    assert(rgui_node_init(&first, 2u, 1u, RGUI_COMPONENT_BUTTON) == RGUI_STATUS_OK);
+    first.frame.width = 100.0;
+    first.frame.height = 40.0;
+    (void)snprintf(first.text, sizeof(first.text), "First");
+    assert(rgui_document_add(&document, &first) == RGUI_STATUS_OK);
+
+    assert(rgui_node_init(&second, 3u, 1u, RGUI_COMPONENT_BUTTON) == RGUI_STATUS_OK);
+    second.frame.width = 0.0;
+    second.frame.height = 40.0;
+    (void)snprintf(second.text, sizeof(second.text), "Second");
+    assert(rgui_document_add(&document, &second) == RGUI_STATUS_OK);
+
+    assert(rgui_native_render_document(&host, &fake, &document, &theme) == RGUI_NATIVE_STATUS_OK);
+    assert(fake.draw_count == 3);
+    assert(fake.last_draw_node == 3u);
+    assert(fake.last_frame.x == 110.0);
+    assert(fake.last_frame.width == 690.0);
+}
+
 static void test_capability_and_abi_failures(void) {
     FakeHost fake = {0};
     RguiNativeHostV1 host = make_host(&fake);
@@ -217,6 +253,7 @@ static void test_invalid_host_callback_contract(void) {
 
 int main(void) {
     test_host_render_and_release();
+    test_host_render_uses_resolved_layout();
     test_capability_and_abi_failures();
     test_event_dispatch_and_denial();
     test_invalid_host_callback_contract();
