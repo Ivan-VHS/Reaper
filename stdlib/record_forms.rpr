@@ -146,7 +146,7 @@ export craft constellation_make(vertices, arcs, directed) {
 
 export craft constellation_valid(value) {
     when not rf_record_kind(value, "constellation") { yield false }
-    when kind(value["directed"]) != "bool" { yield false }
+    when kind(value["directed"]) != "boolean" { yield false }
     when kind(value["vertices"]) != "list" or size(value["vertices"]) == 0 or size(value["vertices"]) > 16384 { yield false }
     when kind(value["arcs"]) != "list" or size(value["arcs"]) > 65536 { yield false }
     vary ids := []
@@ -473,7 +473,10 @@ export craft mesh_valid(value) {
         when not rf_text(peer[0], 96) or not rf_nonnegative(peer[1]) or kind(peer[2]) != "map" { yield false }
         change peer_ids := peer_ids ++ [peer[0]]
         when not rf_unique_text(peer_ids, 256) { yield false }
+    }
+    each peer in value["peers"] {
         each clock_peer in keys(peer[2]) {
+            when not rf_text(clock_peer, 96) or not (clock_peer in peer_ids) { yield false }
             when not rf_nonnegative(peer[2][clock_peer]) { yield false }
         }
     }
@@ -481,7 +484,7 @@ export craft mesh_valid(value) {
     each version in value["versions"] {
         when kind(version) != "list" or size(version) != 5 { yield false }
         when not rf_text(version[0], 256) or not (version[1] in peer_ids) or not rf_positive(version[2]) { yield false }
-        when kind(version[4]) != "bool" { yield false }
+        when kind(version[4]) != "boolean" { yield false }
         make version_key := version[0] ++ ":" ++ version[1] ++ ":" ++ text(version[2])
         change version_keys := version_keys ++ [version_key]
         when not rf_unique_text(version_keys, 65536) { yield false }
@@ -561,12 +564,12 @@ export craft checkpoint_valid(value) {
     when value["parent"] != nothing and not rf_hash(value["parent"]) { yield false }
     when not (value["consistency"] == "atomic" or value["consistency"] == "quiescent" or value["consistency"] == "eventual") { yield false }
     when kind(value["pages"]) != "list" or size(value["pages"]) == 0 or size(value["pages"]) > 65536 { yield false }
-    vary previous := -1
+    vary previous_end := 0
     each page in value["pages"] {
         when kind(page) != "list" or size(page) != 3 { yield false }
-        when not rf_nonnegative(page[0]) or page[0] <= previous { yield false }
+        when not rf_nonnegative(page[0]) or page[0] < previous_end { yield false }
         when not rf_hash(page[1]) or not rf_positive(page[2]) { yield false }
-        change previous := page[0]
+        change previous_end := page[0] + page[2]
     }
     yield true
 }
