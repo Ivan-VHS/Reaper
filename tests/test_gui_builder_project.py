@@ -14,6 +14,7 @@ from reaper.gui_builder_project import (
     load_project,
     new_project,
     save_project,
+    resolve_project_layout,
     validate_project,
 )
 
@@ -170,6 +171,80 @@ class GuiBuilderProjectTests(unittest.TestCase):
         bad["nodes"][2]["event_message"] = "x" * 513
         with self.assertRaisesRegex(GuiBuilderProjectError, "event_message"):
             validate_project(bad)
+
+    def test_absolute_layout_resolves_nested_coordinates(self) -> None:
+        project = new_project()
+        add_panel(project)
+        add_button(project)
+        frames = resolve_project_layout(project)
+        self.assertEqual(frames[2], (20.0, 24.0, 300.0, 220.0))
+        self.assertEqual(frames[3], (38.0, 52.0, 140.0, 40.0))
+
+    def test_horizontal_and_vertical_flex_layouts(self) -> None:
+        project = new_project("Flex", 800, 400)
+        project["nodes"][0]["layout"] = "horizontal"
+        project["nodes"][0]["gap"] = 10
+        first = add_button(project, 2, 1)
+        second = add_button(project, 3, 1)
+        second["frame"]["width"] = 0
+        frames = resolve_project_layout(project)
+        self.assertEqual(frames[2][0], 0.0)
+        self.assertEqual(frames[2][2], 140.0)
+        self.assertEqual(frames[3][0], 150.0)
+        self.assertEqual(frames[3][2], 650.0)
+
+        project = new_project("Vertical", 400, 500)
+        project["nodes"][0]["layout"] = "vertical"
+        project["nodes"][0]["gap"] = 8
+        first = add_button(project, 2, 1)
+        second = add_button(project, 3, 1)
+        second["frame"]["height"] = 0
+        frames = resolve_project_layout(project)
+        self.assertEqual(frames[2][3], 40.0)
+        self.assertEqual(frames[3][1], 48.0)
+        self.assertEqual(frames[3][3], 452.0)
+
+    def test_grid_and_flow_layouts(self) -> None:
+        project = new_project("Grid", 500, 360)
+        project["nodes"][0]["layout"] = "grid"
+        project["nodes"][0]["grid_columns"] = 2
+        project["nodes"][0]["gap"] = 10
+        for node_id in range(2, 6):
+            button = add_button(project, node_id, 1)
+            button["frame"]["width"] = 0
+            button["frame"]["height"] = 0
+        frames = resolve_project_layout(project)
+        self.assertEqual(frames[2], (0.0, 0.0, 245.0, 175.0))
+        self.assertEqual(frames[3][0], 255.0)
+        self.assertEqual(frames[4][1], 185.0)
+
+        project = new_project("Flow", 520, 260)
+        project["nodes"][0]["layout"] = "flow"
+        project["nodes"][0]["gap"] = 10
+        for node_id in range(2, 6):
+            button = add_button(project, node_id, 1)
+            button["frame"]["width"] = 0
+            button["frame"]["height"] = 0
+        frames = resolve_project_layout(project)
+        self.assertGreater(frames[3][0], frames[2][0])
+        self.assertGreater(frames[5][1], frames[2][1])
+
+    def test_dock_layout_and_size_constraints(self) -> None:
+        project = new_project("Dock", 500, 300)
+        project["nodes"][0]["layout"] = "dock"
+        project["nodes"][0]["gap"] = 10
+        left = add_button(project, 2, 1)
+        left["dock_edge"] = "left"
+        left["frame"]["width"] = 100
+        fill = add_panel(project, 3, 1)
+        fill["dock_edge"] = "fill"
+        frames = resolve_project_layout(project)
+        self.assertEqual(frames[2], (0.0, 0.0, 100.0, 300.0))
+        self.assertEqual(frames[3], (110.0, 0.0, 390.0, 300.0))
+
+        fill["min_width"] = 500
+        with self.assertRaisesRegex(GuiBuilderProjectError, "dock width"):
+            resolve_project_layout(project)
 
     def test_theme_tokens_are_validated(self) -> None:
         project = new_project()
