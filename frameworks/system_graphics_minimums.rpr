@@ -37,8 +37,8 @@ export craft sgm_window(id, title, x, y, width, height, minimum_width, minimum_h
     when not contains(["normal", "minimized", "maximized", "fullscreen"], state) { yield ["ERR", "SGM006 unsupported window state"] }
     when not sgm_boolean(active) or not sgm_boolean(resizable) or not sgm_boolean(minimizable) or not sgm_boolean(maximizable) or not sgm_boolean(closable) { yield ["ERR", "SGM007 window flags must be boolean"] }
     when kind(children) != "list" or size(children) < 2 or size(children) > SYSTEM_GRAPHICS_MAX_CHILDREN { yield ["ERR", "SGM008 window requires title bar and content children"] }
-    when children[0][3] != "title_bar" { yield ["ERR", "SGM009 first window child must be title_bar"] }
     when not sgm_children_valid(children) { yield ["ERR", "SGM010 window child tree is invalid"] }
+    when children[0][3] != "title_bar" { yield ["ERR", "SGM009 first window child must be title_bar"] }
     yield sgm_node(id, "system_window", "surface", [x,y,width,height], ["surface","text","border",1,12,1,0],
         [title,state,active,resizable,minimizable,maximizable,closable,minimum_width,minimum_height,maximum_width,maximum_height],
         children, ["window",title,true,true],
@@ -48,6 +48,8 @@ export craft sgm_window(id, title, x, y, width, height, minimum_width, minimum_h
 
 export craft sgm_title_bar(id, label, x, y, width, height, title, icon_key, active, controls) {
     when not sgm_text_valid(title) or not sgm_boolean(active) { yield ["ERR", "SGM011 invalid title bar data"] }
+    when not sgm_number_between(width,200,1000000) or not sgm_number_between(height,28,512) { yield ["ERR", "SGM011 title bar extent is too small"] }
+    when kind(icon_key) != "text" { yield ["ERR", "SGM011 icon key must be text"] }
     when kind(controls) != "list" or size(controls) > 3 or not sgm_children_valid(controls) { yield ["ERR", "SGM012 invalid title bar controls"] }
     vary children := []
     when kind(icon_key) == "text" and size(trim(icon_key)) > 0 {
@@ -135,7 +137,7 @@ export craft sgm_text_line(id, label, x, y, width, height, value, tone, weight, 
 export craft sgm_button(id, label, x, y, width, height, command_key, variant, enabled, busy, selected) {
     when not sgm_text_valid(command_key) or not contains(["primary","secondary","ghost","destructive"],variant) { yield ["ERR", "SGM020 invalid button command or variant"] }
     when not sgm_boolean(enabled) or not sgm_boolean(busy) or not sgm_boolean(selected) { yield ["ERR", "SGM021 button state must be boolean"] }
-    when width < 32 or height < 32 { yield ["ERR", "SGM022 button hit target is too small"] }
+    when not sgm_number_between(width,32,1000000) or not sgm_number_between(height,32,1000000) { yield ["ERR", "SGM022 button hit target is too small or invalid"] }
     vary fill := "brand"
     vary ink := "onBrand"
     when variant == "secondary" { change fill := "elevated"; change ink := "text" }
@@ -266,6 +268,7 @@ export craft sgm_navigation_rail(id, label, x, y, width, height, children) {
 }
 export craft sgm_separator(id, label, x, y, width, height, orientation) {
     when not contains(["horizontal","vertical"],orientation) { yield ["ERR", "SGM038 invalid separator orientation"] }
+    when not sgm_number_between(width,1,1000000) or not sgm_number_between(height,1,64) { yield ["ERR", "SGM038 separator needs a positive bounded frame"] }
     yield sgm_node(id, "system_separator", "border", [x,y,width,height],
         ["transparent","text","border",1,0,1,0], [orientation],
         [], ["separator",label,false,true],
