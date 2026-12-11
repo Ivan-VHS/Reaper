@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-native-visual-shell-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": [
+    "c",
+    "reaper"
+  ],
+  "rationale": "C17 provides a bounded native leaf for perceptual color conversion, contrast measurement, CVD simulation and motion/material descriptors; Reaper owns the semantic visual-shell contracts and host capability policy. The existing IVHS Triad 22 JSON remains the single palette source of truth."
+}

@@ -1,0 +1,81 @@
+import "../studio/visual_shell_v1.rpr" as visual
+
+assert(visual["triad22_contract"]()[1] == 22, "Triad 22 must remain the only canonical palette")
+assert(visual["triad22_token_reference"](1)[0] == "OK", "first canonical token reference")
+assert(visual["triad22_token_reference"](23)[0] == "ERR", "unknown palette tokens must be rejected")
+make triad22_projection := [
+    [1, "Pitch Black", "#0A0A0A", "anchor-dark", "strong-ink"],
+    [2, "Carbon Signal", "#141414", "anchor-dark", "base-dark-surface"],
+    [3, "Asphalt Core", "#1F1F1F", "anchor-dark", "raised-surface"],
+    [4, "Graphite Slate", "#2E2E2E", "anchor-dark", "active-surface"],
+    [5, "Iron Fog", "#4A4A4A", "anchor-dark", "strong-border"],
+    [6, "Steel Ash", "#737373", "anchor-dark", "muted-on-light"],
+    [7, "Solar Punch", "#FFE600", "yellow", "primary-accent"],
+    [8, "Acid Volt", "#F7FF00", "yellow", "rare-signal"],
+    [9, "Amber Hazard", "#FFC400", "yellow", "warning"],
+    [10, "Warm Ochre", "#E09F00", "yellow", "hover-warm"],
+    [11, "Bronze Rust", "#A66A00", "yellow", "deep-accent"],
+    [12, "Lemon Mist", "#FFF9B0", "yellow", "soft-selection"],
+    [13, "Pure Chalk", "#FFFFFF", "light", "light-surface-and-text-on-dark"],
+    [14, "Paper Snow", "#FAFAFA", "light", "light-page"],
+    [15, "Alabaster Card", "#F2F2F0", "light", "light-card"],
+    [16, "Warm Stone", "#E5E3DC", "light", "warm-divider"],
+    [17, "Silver Hairline", "#D4D4D4", "light", "light-border"],
+    [18, "Obsidian Ink", "#050505", "technical", "deepest-ink"],
+    [19, "Mustard Gold", "#CCA000", "technical", "chart-secondary"],
+    [20, "Sandstone Cream", "#F5EED6", "technical", "warm-light-surface"],
+    [21, "Charcoal Haze", "#3B3B3A", "technical", "warm-dark-surface"],
+    [22, "Bright Ivory", "#FCFBF7", "technical", "soft-light-page"]
+]
+assert(visual["semantic_palette_valid"](triad22_projection), "canonical Triad 22 projection preserves all 22 numbered tokens")
+assert(not visual["semantic_palette_valid"]([[1, "Only one"]]), "truncated palette projection is rejected")
+assert(visual["oklch_valid"](0.55, 0.18, 84), "valid OKLCH coordinates")
+assert(not visual["oklch_valid"](1.1, 0.18, 84), "out-of-range OKLCH must fail")
+
+make lightness := visual["canonical_lightness"](0.5)
+assert(lightness[0] == "OK" and lightness[1] == 0.5, "sigmoid midpoint must be stable")
+make tint := visual["forge_tint"]([0.5, 0.2, 84], 0.3)
+assert(tint[0] == "OK" and tint[1][0] == 0.8, "tint must clamp and preserve hue")
+make shade := visual["forge_shade"]([0.8, 0.2, 84], 0.5)
+assert(shade[0] == "OK" and shade[1][0] == 0.4, "shade lightness scale")
+assert(visual["hue_torsion"](350, 30)[1] == 20, "hue torsion wraps around the circle")
+
+assert(visual["contrast_floor"]("body") == 75, "body APCA floor")
+assert(visual["contrast_floor"]("large") == 60, "large type APCA floor")
+assert(visual["contrast_floor"]("decorative") == 45, "decorative APCA floor")
+assert(visual["contrast_gate"](80, "body")[0] == "OK", "positive APCA orientation")
+assert(visual["contrast_gate"](-80, "body")[0] == "OK", "reverse APCA orientation")
+assert(visual["contrast_gate"](50, "body")[0] == "ERR", "low text contrast must be rejected")
+assert(visual["color_vision_gate"]([3.1, 4.0, 5.2])[0] == "OK", "all three CVD simulations clear")
+assert(visual["color_vision_gate"]([3.1, 2.9, 5.2])[0] == "ERR", "CVD collision blocks palette")
+
+make glass := visual["glass_material"](1, 1, 1, true)
+assert(glass[0] == "OK" and glass[1] == 1.45, "density-dependent glass IOR")
+assert(glass[2] == 18 and glass[3] == 0.72, "bounded blur and focused edge")
+assert(glass[5] == "host-renderer-required", "material descriptor must not claim GPU rendering")
+
+make hover := visual["button_material"]("hover", true, false)
+make reduced := visual["button_material"]("pressed", false, true)
+assert(hover[0] == "OK" and hover[3] == 2, "hover lift")
+assert(reduced[0] == "OK" and reduced[1] == 1, "reduced motion suppresses scale animation")
+assert(reduced[5] == 1, "pressed state retains input feedback")
+
+make display := visual["typography_contract"]("display", 16, 1.25)
+make body := visual["typography_contract"]("body", 16, 1.333)
+assert(display[0] == "OK" and display[2] == 900, "display typography mass")
+assert(body[0] == "OK" and body[2] == 500, "body typography mass")
+assert(visual["typography_contract"]("body", 16, 1.2)[0] == "ERR", "noncanonical type scale rejected")
+
+assert(visual["spring_contract"](1, 100, 20)[0] == "OK", "bounded physical spring contract")
+assert(visual["spring_contract"](0, 100, 20)[0] == "ERR", "zero mass rejected")
+assert(visual["frame_budget"](16000, 60)[1] == "full-fidelity", "60 Hz budget")
+assert(visual["frame_budget"](17000, 60)[1] == "degrade-lod", "60 Hz LOD fallback")
+assert(visual["frame_budget"](8000, 120)[1] == "full-fidelity", "120 Hz budget")
+
+make layout := visual["adjudicate_layout_balance"]([1920, 1080, 280, 800, 16, 0, 44])
+assert(layout[0] == "OK", "valid responsive layout snapshot")
+assert(visual["adjudicate_layout_balance"]([1920, 1080, 280, 800, 16, 0, 32])[0] == "ERR", "undersized target rejected")
+assert(visual["render_adjudication"](true, false, "full-fidelity")[1] == "opaque-native-fallback", "unknown renderer must fall back")
+assert(visual["render_adjudication"](true, true, "full-fidelity")[1] == "native-volumetric-adapter", "confirmed host may render volumetric material")
+
+emit "REAPER_NATIVE_VISUAL_SHELL_V1:PASS"
