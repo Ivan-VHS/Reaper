@@ -578,6 +578,11 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
                 change seen_patterns := push(seen_patterns, pattern[1][5])
                 make body := analyze_block(arm[3][0], symbols, loop_depth, function_id, in_defer)
                 when body[0] != "OK" { yield body }
+                each effect in body[3] {
+                    when not compiler_effect_has(match_effects, effect) {
+                        change match_effects := push(match_effects, effect)
+                    }
+                }
                 make typed_arm := compiler_typed_node("case", unit_type, nothing, body[3], compiler_node_span(source, arm), pattern[1][5], [pattern[1], body[1]], source_length)
                 when typed_arm[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed match case", arm[1]) }
                 change typed_arms := push(typed_arms, typed_arm[1])
