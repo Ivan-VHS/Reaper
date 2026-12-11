@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "application-shell-federation-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c"],
+  "rationale": "Reaper owns portable application-shell policy and six app-specific route contracts; C17 owns a bounded responsive geometry helper with native regression coverage. Rendering, OS effects and privileged operations remain host responsibilities."
+}
