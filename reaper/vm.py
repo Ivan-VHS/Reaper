@@ -18,7 +18,7 @@ _OPCODES = {
     name: index for index, name in enumerate((
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
-        "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
+        "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "BUILD_MAP", "INDEX", "UNARY",
         "CALL", "PIPE_CALL", "BINARY", "MEMBER", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
     ), start=1)
 }
