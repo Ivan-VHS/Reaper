@@ -30,7 +30,7 @@ export craft qi_atlas_families() {
         ["reliability_delivery", 5, 4, 4, 35, ["sla", "slo", "sli", "fault_tolerance", "high_availability", "disaster_recovery", "chaos_engineering", "blue_green_deployment", "canary_release", "feature_flags", "staging_environment", "development_environment", "production_environment", "sandbox_environment", "autoscaling_policy", "rollback_strategy", "health_checks", "release_gate"]],
         ["architecture_messaging", 3, 5, 5, 45, ["monolithic_architecture", "microservices_architecture", "event_driven_architecture", "eda", "message_broker", "apache_kafka", "rabbitmq", "nats", "redis", "event_streaming", "message_queue", "distributed_system", "architecture_boundary", "service_contract", "api_contract"]],
         ["versioning_governance_docs", 5, 3, 3, 20, ["git", "version_control", "branching", "merging", "conflict_resolution", "release_tags", "semantic_versioning", "semver", "software_licensing", "open_source", "proprietary_software", "system_documentation", "openapi", "swagger", "api_specification", "code_review", "change_log", "migration_guide"]],
-        ["presentation_product_surface", 1, 2, 2, 10, ["demo", "presentation", "live_demo", "staging_demo", "prototyping", "minimum_viable_product", "mvp", "developer_experience", "client_server_contract", "api_documentation"]]
+        ["presentation_product_surface", 1, 2, 2, 10, ["demo", "presentation", "staging_demo", "prototyping", "minimum_viable_product", "developer_experience", "client_server_contract", "api_documentation"]]
     ]
 }
 
