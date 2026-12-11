@@ -38,6 +38,11 @@ class EcosystemSynthesisTests(unittest.TestCase):
         self.assertEqual(first["execution"]["foreign_code_state"], "inspect-only")
         self.assertEqual(len(first["participants"]), 4)
 
+    def test_plan_is_detached_from_the_source_registry(self) -> None:
+        plan = build_synthesis_plan("proof-carrying-change", self.registry)
+        plan["pattern"]["repositories"].clear()
+        self.assertEqual(len(self.registry["patterns"][0]["repositories"]), 4)
+
     def test_pattern_rank_prefers_the_largest_overlap(self) -> None:
         ranked = rank_synthesis_patterns(["reaper", "dak", "pytyliki", "oplague"], self.registry)
         self.assertEqual(ranked[0]["id"], "capability-aware-execution")
@@ -63,6 +68,10 @@ class EcosystemSynthesisTests(unittest.TestCase):
         broken = copy.deepcopy(self.registry)
         broken["repositories"].pop()
         with self.assertRaisesRegex(ValueError, "exactly 9"):
+            validate_registry(broken)
+        broken = copy.deepcopy(self.registry)
+        broken["patterns"][0]["repositories"][0] = ["nested"]
+        with self.assertRaisesRegex(ValueError, "non-empty strings"):
             validate_registry(broken)
 
     def test_non_denied_execution_policy_is_rejected(self) -> None:
