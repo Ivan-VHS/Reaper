@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from reaper.plugins import PluginError, PluginManager, list_plugins
+from reaper.plugins import PluginError, PluginExecutionPolicy, PluginManager, list_plugins
 from reaper.products import PRODUCTS
 
 
