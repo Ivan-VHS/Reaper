@@ -11,6 +11,9 @@ import "ir_core.rpr" as ir
 import "optimizer_core.rpr" as optimizer
 
 craft compiler_type(name) {
+    when name == "Array<i64>" {
+        yield ["compound", "Array", [compiler_type("i64")], []]
+    }
     yield ["primitive", name, [], []]
 }
 
