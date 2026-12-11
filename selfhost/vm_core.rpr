@@ -1,0 +1,199 @@
+# Reaper-authored VM for reaper.ir.v1.
+# Runtime model: bounded SSA value table + explicit memory-slot table.
+# This VM executes the same verified basic-block IR emitted by compiler.rpr.
+
+import "ir_core.rpr" as ir
+import "runtime_core.rpr" as runtime
+
+craft vm_table_get(table, name) {
+    each entry in table {
+        when entry[0] == name { yield ["OK", entry[1]] }
+    }
+    yield ["ERR", "RPR-VM-NAME", "unknown VM value or slot: " ++ name]
+}
+
+craft vm_table_set(table, name, value) {
+    vary output := []
+    vary found := false
+    each entry in table {
+        when entry[0] == name {
+            change output := push(output, [name, value])
+            change found := true
+        } otherwise {
+            change output := push(output, entry)
+        }
+    }
+    when not found { change output := push(output, [name, value]) }
+    yield output
+}
+
+craft vm_table_remove(table, name) {
+    vary output := []
+    each entry in table {
+        when entry[0] != name { change output := push(output, entry) }
+    }
+    yield output
+}
+
+export craft vm_execute(module, source_length, max_steps, max_outputs) {
+    when max_steps < 1 or max_outputs < 0 {
+        yield ["ERR", "RPR-VM-LIMIT", "VM limits must be positive"]
+    }
+
+    make verified := ir["ir_module_validate"](module, source_length)
+    when verified[0] != "OK" {
+        yield ["ERR", "RPR-VM-IR", "VM refused unverified IR", verified]
+    }
+
+    vary values := []
+    vary memory := []
+    vary outputs := []
+    vary current_block := module[2]
+    vary steps := 0
+    vary result := nothing
+    vary finished := false
+
+    craft execute_instruction(instruction) {
+        make opcode := instruction[0]
+        make destination := instruction[1]
+        make operands := instruction[2]
+
+        when opcode == "const" {
+            change values := vm_table_set(values, destination, operands[0])
+            yield ["OK", false]
+        }
+
+        when opcode == "copy" {
+            make source := vm_table_get(values, operands[0])
+            when source[0] != "OK" { yield source }
+            change values := vm_table_set(values, destination, source[1])
+            yield ["OK", false]
+        }
+
+        when opcode == "alloc" {
+            change memory := vm_table_set(memory, destination, 0)
+            yield ["OK", false]
+        }
+
+        when opcode == "load" {
+            make loaded := vm_table_get(memory, operands[0])
+            when loaded[0] != "OK" { yield loaded }
+            change values := vm_table_set(values, destination, loaded[1])
+            yield ["OK", false]
+        }
+
+        when opcode == "store" {
+            make stored := vm_table_get(values, operands[0])
+            when stored[0] != "OK" { yield stored }
+            change memory := vm_table_set(memory, destination, stored[1])
+            yield ["OK", false]
+        }
+
+        when opcode == "add" or opcode == "sub" or opcode == "mul" or opcode == "div" or opcode == "mod" {
+            make left := vm_table_get(values, operands[0])
+            when left[0] != "OK" { yield left }
+            make right := vm_table_get(values, operands[1])
+            when right[0] != "OK" { yield right }
+            make evaluated := runtime["runtime_checked_binary"](opcode, left[1], right[1])
+            when evaluated[0] != "OK" { yield evaluated }
+            change values := vm_table_set(values, destination, evaluated[1])
+            yield ["OK", false]
+        }
+
+        when opcode == "compare" {
+            make left := vm_table_get(values, operands[0])
+            when left[0] != "OK" { yield left }
+            make right := vm_table_get(values, operands[1])
+            when right[0] != "OK" { yield right }
+            make compared := runtime["runtime_compare"](operands[2], left[1], right[1])
+            when compared[0] != "OK" { yield compared }
+            change values := vm_table_set(values, destination, compared[1])
+            yield ["OK", false]
+        }
+
+        when opcode == "emit" {
+            make value := vm_table_get(values, operands[0])
+            when value[0] != "OK" { yield value }
+            when size(outputs) >= max_outputs {
+                yield ["ERR", "RPR-VM-OUTPUT-LIMIT", "VM output item limit exceeded"]
+            }
+            change outputs := push(outputs, value[1])
+            yield ["OK", false]
+        }
+
+        when opcode == "jump" {
+            change current_block := operands[0]
+            yield ["OK", true]
+        }
+
+        when opcode == "branch" {
+            make condition := vm_table_get(values, operands[0])
+            when condition[0] != "OK" { yield condition }
+            when runtime["runtime_truthy"](condition[1]) {
+                change current_block := operands[1]
+            } otherwise {
+                change current_block := operands[2]
+            }
+            yield ["OK", true]
+        }
+
+        when opcode == "return" {
+            when size(operands) == 1 {
+                make returned := vm_table_get(values, operands[0])
+                when returned[0] != "OK" { yield returned }
+                change result := returned[1]
+            }
+            change finished := true
+            yield ["OK", true]
+        }
+
+        when opcode == "drop" {
+            yield ["OK", false]
+        }
+
+        when opcode == "free" {
+            change memory := vm_table_remove(memory, operands[0])
+            yield ["OK", false]
+        }
+
+        yield ["ERR", "RPR-VM-OPCODE", "opcode is outside self-hosted VM v1: " ++ opcode]
+    }
+
+    loop while not finished {
+        when steps >= max_steps {
+            yield ["ERR", "RPR-VM-STEP-LIMIT", "VM instruction budget exhausted", steps]
+        }
+
+        make located := ir["ir_find_block"](module[3], current_block)
+        when located[0] != "OK" {
+            yield ["ERR", "RPR-VM-BLOCK", "control flow entered a missing basic block", current_block]
+        }
+
+        make instructions := module[3][located[1]][1]
+        vary instruction_index := 0
+        vary transferred := false
+
+        loop while instruction_index < size(instructions) and not transferred and not finished {
+            make instruction := instructions[instruction_index]
+            change steps := steps + 1
+            make outcome := execute_instruction(instruction)
+            when outcome[0] != "OK" {
+                yield ["ERR", outcome[0], outcome[1], current_block, instruction_index]
+            }
+            change transferred := outcome[1]
+            change instruction_index := instruction_index + 1
+        }
+
+        when not transferred and not finished {
+            yield ["ERR", "RPR-VM-TERMINATOR", "basic block completed without a control transfer", current_block]
+        }
+    }
+
+    yield ["OK", ["reaper.vm-result.v1", outputs, result, steps]]
+}
+
+export vm_table_get
+export vm_table_set
+export vm_execute
+
+emit "SELFHOST_VM_CORE_READY"
