@@ -1,0 +1,19 @@
+{
+  "schema": "reaper.zdmo-conformance-result/v1",
+  "fixture": "all-four.rpr",
+  "expected_output": [
+    "0",
+    "7",
+    "7",
+    "gold",
+    "16",
+    "true"
+  ],
+  "engines": [
+    "treewalk",
+    "vm"
+  ],
+  "notes": [
+    "Obscura storage is released at interpreter teardown; a receipt retained afterward reports inactive."
+  ]
+}
