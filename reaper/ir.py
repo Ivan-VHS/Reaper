@@ -229,6 +229,12 @@ class _Lowerer:
             for item in children:
                 self.expression(item)
             self.emit("BUILD_LIST", len(children), node)
+        elif node.kind == "map":
+            if len(children) % 2:
+                raise IRVerificationError("map literal requires key/value pairs")
+            for item in children:
+                self.expression(item)
+            self.emit("BUILD_MAP", len(children) // 2, node)
         elif node.kind == "index":
             self.expression(children[0])
             self.expression(children[1])
@@ -331,7 +337,7 @@ def _source_map(code: tuple[IRInstruction, ...]) -> list[dict[str, Any]]:
 _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
-    "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
+    "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "BUILD_MAP", "INDEX", "UNARY",
     "CALL", "PIPE_CALL", "BINARY", "MEMBER", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
 }
 
