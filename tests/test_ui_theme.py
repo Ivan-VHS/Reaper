@@ -50,3 +50,13 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("darwin") == "opaque"
     if __import__("sys").platform != "win32":
         assert apply_native_backdrop(object()) is False
+
+
+def test_mora_theme_uses_warm_industrial_glass_roles():
+    palette = palette_for("mora")
+    assert palette["bg"] == "#0C0B09"
+    assert palette["surface"] == "#181511"
+    assert palette["brand"] == "#E8BE76"
+    assert palette["glass_border"] == "#5A4937"
+    assert palette["success"] == "#8FC6A0"
+    assert palette["error"] == "#E8897D"
