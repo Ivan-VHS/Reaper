@@ -1,7 +1,7 @@
 # NEXT-10 — Reaper application shell federation
 
 ## Outcome
-Add a reusable Reaper shell-policy core and app-owned shell route contracts for Omni, Pomni, LoLo, PePe, Hyper-kinetic Charge and Judo; provide a bounded C17 layout helper and regression tests. Native rendering remains a host responsibility.
+Add a reusable Reaper shell-policy core and app-owned shell route contracts for Omni, Pomni, LoLo, PePe, Hyper-kinetic Charge, Judo, Reaper Studio Experience, VHS Foundry and MEMENTO; provide a bounded C17 layout helper and regression tests. Native rendering remains a host responsibility.
 
 ## Ten-stage horizon
 
@@ -9,7 +9,7 @@ Add a reusable Reaper shell-policy core and app-owned shell route contracts for 
 |---|---|---|---|---|---|
 | 1. Inspect language syntax and existing Studio contracts | Required before selecting APIs | Uses constructs already present in language docs and tests | Runtime limitations; keep contracts pure | High | Verified |
 | 2. Register shared shell components and authorization | Common semantics precede app routes | Unit fixtures cover known/unknown components and effect policy | Keep system/kernel operations out of app shell | High | Ready |
-| 3. Add six app-specific page/action contracts | Depends on shared authorization | Every app rejects unknown page/action | Existing domain APIs may need narrower follow-up | High | Ready |
+| 3. Add nine app-specific page/action contracts | Depends on shared authorization | Every app rejects unknown page/action | Existing domain APIs may need narrower follow-up | High | Ready |
 | 4. Add shell conformance fixtures | Detects boundary regressions | Positive and negative assertions for each app | Runtime not available in current runner | Medium | Ready |
 | 5. Add C17 responsive layout helper | Supplies bounded geometry to native hosts | Boundary tests for widths, invalid inputs and reduced motion | Host breakpoints may differ; keep outputs data-only | High | Ready |
 | 6. Run Reaper parser/reference-runtime checks | Validates actual semantics | CLI reports PASS for new .rpr fixtures | Network unavailable for local clone; report unrun if blocked | Medium | Blocked |
