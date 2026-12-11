@@ -1,7 +1,5 @@
 # Repository GUI Shell Federation v1.
 # Reaper owns shared UI semantics and admission policy; local hosts own rendering and effects.
-import "studio_experience.rpr" as studio
-
 export make REPOSITORY_GUI_SHELL_SCHEMA := "reaper.repository-gui-shell.v1"
 export make REPOSITORY_GUI_SHELL_VERSION := 1
 
