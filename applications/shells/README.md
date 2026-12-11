@@ -8,4 +8,4 @@ This folder defines the portable interaction policy shared by Reaper-owned appli
 - The shell component catalogue covers application chrome, navigation, discovery, content, dialogs, feedback, accessibility, preferences and recovery. It does not claim that an application can configure the kernel or system services.
 - All write/delete/export operations require an explicit confirmation flag and granted capability. Process, network, device and privileged effects are delegated to a separately verified host adapter; the portable shell denies them.
 
-The current suite covers Omni, Pomni, LoLo, PePe, Hyper-kinetic Charge and Judo. These are policy/interaction contracts, not claims that the six desktop GUIs or their host adapters are complete.
+The current suite covers Omni, Pomni, LoLo, PePe, Hyper-kinetic Charge, Judo, Reaper Studio Experience, VHS Foundry and MEMENTO. These are policy/interaction contracts, not claims that the six desktop GUIs or their host adapters are complete.
