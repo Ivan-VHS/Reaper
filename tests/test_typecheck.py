@@ -247,6 +247,14 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertFalse(unknown_field.ok)
         self.assertIn("RPR-T0018", [item.code for item in unknown_field.diagnostics])
 
+    def test_obscura_only_forwards_medal_fields_from_medaled_payloads(self):
+        result = check_source("""
+        make raw := 7 =$= {bytes: 8}
+        emit raw.medal.rank
+        """)
+        self.assertFalse(result.ok)
+        self.assertIn("RPR-T0008", [item.code for item in result.diagnostics])
+
     def test_zdmo_rejects_non_map_metadata(self):
         result = check_source('make award := 7 =+ "gold"')
         self.assertFalse(result.ok)
