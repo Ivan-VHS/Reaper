@@ -585,9 +585,17 @@ class RguiDesignerWindow(tk.Toplevel):
             candidate["dock_edge"] = self._dock_var.get()
             candidate["visible"] = bool(self._visible_var.get())
             candidate["enabled"] = bool(self._enabled_var.get())
+            previous_layout = node["layout"]
             def mutation() -> None:
                 node.clear()
                 node.update(candidate)
+                for child in self.project["nodes"]:
+                    if child["parent_id"] != node["id"]:
+                        continue
+                    if candidate["layout"] == "dock" and child.get("dock_edge", "none") == "none":
+                        child["dock_edge"] = "left"
+                    elif previous_layout == "dock" and candidate["layout"] != "dock":
+                        child["dock_edge"] = "none"
             self._change(mutation)
         except (ValueError, GuiBuilderProjectError) as exc:
             messagebox.showerror("Invalid component properties", str(exc), parent=self)
