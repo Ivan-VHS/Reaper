@@ -37,7 +37,7 @@ craft vm_table_remove(table, name) {
 
 export craft vm_execute(module, source_length, max_steps, max_outputs) {
     when max_steps < 1 or max_outputs < 0 {
-        yield ["ERR", "RPR-VM-LIMIT", "VM limits must be positive"]
+        yield ["ERR", "RPR-VM-LIMIT", "max_steps must be positive and max_outputs must be non-negative"]
     }
 
     make verified := ir["ir_module_validate"](module, source_length)
@@ -152,6 +152,7 @@ export craft vm_execute(module, source_length, max_steps, max_outputs) {
         }
 
         when opcode == "free" {
+            when size(operands) != 1 { yield ["ERR", "RPR-VM-FREE", "free requires exactly one slot operand"] }
             change memory := vm_table_remove(memory, operands[0])
             yield ["OK", false]
         }
