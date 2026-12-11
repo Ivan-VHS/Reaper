@@ -1,0 +1,24 @@
+# KCH-1 circular geometry conformance.
+# Run: python -m reaper tests/chromatic_harmony_conformance.rpr
+
+import "../frameworks/chromatic_harmony/core.rpr" as chromatic
+
+make across_zero := chromatic["hue_distance"](359, 1)
+assert(across_zero == 2, "hue distance must use the short arc across zero")
+
+make antipodal := chromatic["hue_distance"](0, 180)
+assert(antipodal == 180, "opposite hues must be 180 degrees apart")
+
+make complementary := chromatic["scheme_targets"](42, "complementary")
+assert(complementary == [42, 222], "complementary targets must be a half-turn apart")
+
+make triadic := chromatic["scheme_targets"](10, "triadic")
+assert(triadic == [10, 130, 250], "triadic targets must close the hue circle")
+
+make ordered_error := chromatic["ordered_angular_error"]([42, 162, 282], [42, 162, 282])
+assert(ordered_error == 0, "identical ordered targets must have zero angular error")
+
+make status := chromatic["validate_signal_contract"]("fault", "Critical error", "triangle-alert")
+assert(status[0] == "ok", "a status must carry a label and glyph")
+
+emit "KCH_REAPER_ADAPTER_OK"
