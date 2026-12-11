@@ -19,7 +19,7 @@ assert(run_result[1][2][3] > 0, "VM instruction accounting is missing")
 make assembly := kernel["kernel_emit_native"](loop_source, "memory:execution-kernel-native")
 assert(assembly[0] == "OK", "native backend rejected verified control-flow IR")
 assert(assembly[1][0] == "reaper.native-artifact.v1", "native artifact schema mismatch")
-assert(assembly[1][3][0] == "reaper.native-assembly.v1", "native assembly schema mismatch")
+assert(assembly[1][3][0] == "reaper.native-assembly.v2", "native assembly schema mismatch")
 assert(assembly[1][3][1] == "x86_64-sysv-elf", "native target profile mismatch")
 assert(size(assembly[1][3][2]) > 500, "native backend returned an unexpectedly small assembly body")
 assert(assembly[1][3][2][0] != "", "native assembly body is empty")
@@ -32,7 +32,7 @@ assert(bad_continue[0] == "ERR" and bad_continue[1] == "RPR-E3112", "continue ou
 make arithmetic_source := "emit -7 // 3\nemit -7 % 3\n"
 make arithmetic_run := kernel["kernel_run"](arithmetic_source, "memory:execution-kernel-floor", 100, 8)
 assert(arithmetic_run[0] == "OK", "floor arithmetic did not execute")
-assert(arithmetic_run[1][2][0] == "reaper.vm-result.v1", "arithmetic VM result schema mismatch")
+assert(arithmetic_run[1][2][0] == "reaper.vm-result.v2", "arithmetic VM result schema mismatch")
 assert(arithmetic_run[1][2][1] == [-3, 2], "VM floor division/modulo contract mismatch")
 
 make divide_by_zero := kernel["kernel_run"]("emit 1 // 0\n", "memory:runtime-divzero", 100, 4)
