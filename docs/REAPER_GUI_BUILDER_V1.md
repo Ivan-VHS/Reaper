@@ -3,7 +3,7 @@
 **Status:** Native core foundation implemented; visual Studio and renderer integration are staged follow-up work.  
 **Owner:** Reaper language engineering.  
 **Native anchor:** C17 bounded component catalogue, design-tree validator and layout resolver.  
-**Language surface:** \`stdlib/gui_builder.rpr\`.
+**Language surface:** `stdlib/gui_builder.rpr`.
 
 ## 1. Purpose
 
@@ -76,7 +76,7 @@ The caller resolves each container independently, allowing a renderer or designe
 
 A component requiring filesystem, network, process, device, security, power, display, audio, privacy or system-settings access declares that requirement in its descriptor.
 
-\`rgui_component_authorize\` checks the granted bitmask and reports missing capabilities. Components marked privileged additionally require an explicit confirmation flag. This function is an admission check only; the platform service must still enforce the capability at the operation boundary.
+`rgui_component_authorize` checks the granted bitmask and reports missing capabilities. Components marked privileged additionally require an explicit confirmation flag. This function is an admission check only; the platform service must still enforce the capability at the operation boundary.
 
 The Reaper policy module mirrors the fail-closed decision shape for source-level workflows. File operations default to read-only behavior; mutating operations require an explicit filesystem grant and confirmation.
 
@@ -101,27 +101,27 @@ The descriptors define the intended root component and required capabilities. Th
 
 ## 7. Reaper source policy
 
-Import \`gui_builder.rpr\` explicitly. The module exposes contracts for component names, layout properties, node dimensions, capability confirmation and build dispatch.
+Import `gui_builder.rpr` explicitly. The module exposes contracts for component names, layout properties, node dimensions, capability confirmation and build dispatch.
 
-The native C API is currently the executable design-tree and layout implementation. A future \`ui::window\` declaration syntax must be added to the grammar, parser, typed AST/IR, diagnostics, formatter and conformance suite before being presented as compiler-supported syntax.
+The native C API is currently the executable design-tree and layout implementation. A future `ui::window` declaration syntax must be added to the grammar, parser, typed AST/IR, diagnostics, formatter and conformance suite before being presented as compiler-supported syntax.
 
 ## 8. Build and verification
 
 The build adds:
 
-- CMake target: \`reaper_gui_builder\`;
-- public header: \`include/reaper/gui_builder.h\`;
-- implementation: \`src/gui_builder.c\`;
-- test executable: \`reaper-gui-builder-tests\`;
-- CTest test: \`native-gui-builder-core\`.
+- CMake target: `reaper_gui_builder`;
+- public header: `include/reaper/gui_builder.h`;
+- implementation: `src/gui_builder.c`;
+- test executable: `reaper-gui-builder-tests`;
+- CTest test: `native-gui-builder-core`.
 
 Run with the project's normal C17 test configuration:
 
-\`\`\`sh
+```sh
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
 cmake --build build --target reaper-gui-builder-tests
 ctest --test-dir build --output-on-failure -R native-gui-builder-core
-\`\`\`
+```
 
 ## 9. Explicit non-claims and next integration gates
 
