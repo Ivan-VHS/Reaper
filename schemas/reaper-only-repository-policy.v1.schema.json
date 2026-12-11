@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper-only-repository-policy.v1.schema.json",
+  "title": "Ivan-VHS Reaper-only repository policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "repository",
+    "role",
+    "target",
+    "inventory",
+    "status",
+    "rules",
+    "required_gates",
+    "coordinator_standard"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivan-vhs.reaper-only-repository-policy.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+    },
+    "role": {
+      "type": "string",
+      "minLength": 3
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "language",
+        "extension"
+      ],
+      "properties": {
+        "language": {
+          "const": "Reaper"
+        },
+        "extension": {
+          "const": ".rpr"
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "snapshot_tree_sha",
+        "tracked_source_files",
+        "existing_reaper_profile_files",
+        "legacy_files",
+        "by_language"
+      ],
+      "properties": {
+        "path": {
+          "const": ".migration/reaper-only-source-inventory.v1.json"
+        },
+        "snapshot_tree_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "tracked_source_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "existing_reaper_profile_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "legacy_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "by_language": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "migration_complete",
+        "legacy_retirement_allowed"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "inventory-captured",
+            "in-progress",
+            "parity-verified",
+            "self-hosted"
+          ]
+        },
+        "migration_complete": {
+          "type": "boolean"
+        },
+        "legacy_retirement_allowed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "new_repository_owned_logic",
+        "legacy_retirement",
+        "declarative_assets",
+        "third_party_code"
+      ],
+      "properties": {
+        "new_repository_owned_logic": {
+          "const": "Reaper only"
+        },
+        "legacy_retirement": {
+          "type": "string",
+          "minLength": 10
+        },
+        "declarative_assets": {
+          "type": "string",
+          "minLength": 10
+        },
+        "third_party_code": {
+          "type": "string",
+          "minLength": 10
+        }
+      }
+    },
+    "required_gates": {
+      "type": "array",
+      "minItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 3
+      }
+    },
+    "coordinator_standard": {
+      "type": "string",
+      "minLength": 10
+    }
+  }
+}
