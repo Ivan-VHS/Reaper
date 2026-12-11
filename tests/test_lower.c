@@ -54,7 +54,7 @@ static void lowers_nested_expression_and_folds(void) {
     size_t length = 0, folded_length = 0;
     ReaperIrError error;
     assert(reaper_lower_ast_to_ir(&ast, nodes, 16, &length, &error));
-    ReaperIrModule module = { nodes, length };
+    ReaperIrModule module = { nodes, length, ast.source_bytes };
     assert(reaper_ir_fold_constants(&module, folded, 16, &folded_length, &error));
     assert(folded_length == length);
     assert(folded[4].opcode == REAPER_IR_OP_CONST_I64);
@@ -77,9 +77,9 @@ static void lowers_all_checked_i64_arithmetic(void) {
     assert(nodes[4].opcode == REAPER_IR_OP_SUB_I64);
     assert(nodes[7].opcode == REAPER_IR_OP_DIV_I64);
     assert(nodes[8].opcode == REAPER_IR_OP_ADD_I64);
-    assert(nodes[length - 1u].source_start_byte == 0u);
-    assert(nodes[length - 1u].source_end_byte == sizeof(source) - 1u);
-    ReaperIrModule module = {nodes, length};
+    assert(nodes[length - 1u].source_byte_start == 0u);
+    assert(nodes[length - 1u].source_byte_end == sizeof(source) - 1u);
+    ReaperIrModule module = {nodes, length, ast.source_bytes};
     assert(reaper_ir_execute_i64(&module, values, 32u, &result, &error));
     assert(result == 5);
     reaper_ast_free(&ast);
@@ -98,9 +98,9 @@ static void lowers_negative_i64_minimum_without_overflow(void) {
     assert(length == 2u);
     assert(nodes[0].opcode == REAPER_IR_OP_CONST_I64);
     assert(nodes[0].immediate == INT64_MIN);
-    assert(nodes[0].source_start_byte == 0u);
-    assert(nodes[0].source_end_byte == sizeof(source) - 1u);
-    ReaperIrModule module = {nodes, length};
+    assert(nodes[0].source_byte_start == 0u);
+    assert(nodes[0].source_byte_end == sizeof(source) - 1u);
+    ReaperIrModule module = {nodes, length, ast.source_bytes};
     assert(reaper_ir_execute_i64(&module, values, 8u, &result, &error));
     assert(result == INT64_MIN);
     reaper_ast_free(&ast);

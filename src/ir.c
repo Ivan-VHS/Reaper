@@ -326,9 +326,6 @@ const char *reaper_ir_opcode_name(ReaperIrOpcode opcode) {
     case REAPER_IR_OP_DIV_I64: return "div.i64";
     case REAPER_IR_OP_NEG_I64: return "neg.i64";
     case REAPER_IR_OP_RETURN: return "return";
-    case REAPER_IR_OP_SUB_I64: return "sub.i64";
-    case REAPER_IR_OP_MUL_I64: return "mul.i64";
-    case REAPER_IR_OP_DIV_I64: return "div.i64";
     case REAPER_IR_OP_CONST_U32: return "const.u32";
     case REAPER_IR_OP_ADD_U32: return "add.u32";
     case REAPER_IR_OP_SUB_U32: return "sub.u32";

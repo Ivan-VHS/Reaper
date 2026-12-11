@@ -109,8 +109,9 @@ typedef struct {
  * explicitly with a source-located diagnostic.
  *
  * The AST is borrowed and remains caller-owned. The output array is also
- * caller-owned and must hold ast->length nodes. The returned HIR borrows
- * that output storage.
+ * caller-owned and must hold ast->length nodes. Lowering is transactional:
+ * output remains unchanged on failure. The returned HIR borrows that output
+ * storage.
  */
 int reaper_compiler_ir_lower_ast_to_hir(
     const ReaperAst *ast,

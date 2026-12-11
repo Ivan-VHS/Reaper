@@ -481,6 +481,8 @@ ReaperHarwReadStatus reaper_harw_reader_next(
     size_t remaining;
     int store_payload;
     int capacity_short;
+    int payload_utf8_valid = 1;
+    ReaperHarwUtf8State utf8_state = {0u, 0u, 0u};
     static const unsigned char line_feed = '\n';
 
     if (reader == NULL || record == NULL || !reader->initialized ||
@@ -574,11 +576,6 @@ ReaperHarwReadStatus reaper_harw_reader_next(
         set_error(error, REAPER_HARW_READ_CHECKSUM, reader->byte_offset,
                   "HARW CRC32C mismatch");
         return REAPER_HARW_READ_CHECKSUM;
-    }
-    if (over_limit) {
-        set_error(error, REAPER_HARW_READ_LIMIT, reader->byte_offset,
-                  "HARW payload exceeds the configured record limit");
-        return REAPER_HARW_READ_LIMIT;
     }
     if (!payload_utf8_valid || !utf8_finished(&utf8_state)) {
         reader->failed = 1;
