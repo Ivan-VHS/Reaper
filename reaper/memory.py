@@ -74,6 +74,12 @@ class MemoryManager:
                 pending.extend(current)
         return value
 
+    def release(self, value: Any) -> bool:
+        """Release one explicitly owned scratch allocation from the heap ledger."""
+        identity = id(value)
+        allocation = self.allocations.pop(identity, None)
+        return allocation is not None
+
     def begin_region(self) -> int:
         token = self._next_region
         self._next_region += 1
