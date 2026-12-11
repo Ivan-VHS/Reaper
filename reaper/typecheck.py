@@ -483,6 +483,7 @@ class TypeChecker:
                 if right not in {"Map", ANY}:
                     self._report(node, "RPR-T0008", f"operator '{operator}' requires a specification map, not {right}")
                     return ANY
+                self._validate_zdmo_spec(children[1], operator)
                 wrapper = "Medaled" if operator == "=+" else "Obscura"
                 return f"{wrapper}<{left}>"
             if operator in {"+", "-", "*", "/", "//", "%", "**"}:
@@ -533,6 +534,46 @@ class TypeChecker:
                         self._report(node, "RPR-T0006", f"operator '{operator}' cannot compare {left} with {right}")
                 return "Bool"
         return ANY
+
+    def _validate_zdmo_spec(self, node: Node, operator: str) -> None:
+        allowed = {"rank", "reason", "id"} if operator == "=+" else {"bytes", "ttl", "tag"}
+        defaults = {
+            "rank": "bronze", "reason": "semantic achievement",
+            "bytes": 8, "ttl": 64, "tag": "obscura",
+        }
+        seen: set[str] = set()
+        children = node.children or []
+        if node.kind != "map" or len(children) % 2:
+            return
+        for offset in range(0, len(children), 2):
+            key_node, value_node = children[offset], children[offset + 1]
+            if key_node.kind != "literal" or not isinstance(key_node.value, str):
+                continue
+            key = key_node.value
+            if key not in allowed:
+                self._report(node, "RPR-T0018", f"operator '{operator}' does not accept specification field '{key}'")
+                continue
+            if key in seen:
+                self._report(key_node, "RPR-T0018", f"duplicate ZDMO specification field '{key}'")
+                continue
+            seen.add(key)
+            if value_node.kind != "literal":
+                continue
+            value = value_node.value
+            if operator == "=+":
+                if key == "rank" and value not in {"bronze", "silver", "gold", "obscura", "diamond"}:
+                    self._report(value_node, "RPR-T0018", "medal rank must be bronze, silver, gold, obscura, or diamond")
+                elif key in {"reason", "id"}:
+                    limit = 256 if key == "reason" else 128
+                    if not isinstance(value, str) or not 1 <= len(value) <= limit:
+                        self._report(value_node, "RPR-T0018", f"medal {key} must contain 1..{limit} characters")
+            else:
+                if key == "bytes" and (type(value) is not int or not 1 <= value <= 64):
+                    self._report(value_node, "RPR-T0018", "Obscura bytes must be a whole number from 1 to 64")
+                elif key == "ttl" and (type(value) is not int or not 1 <= value <= 1_000_000):
+                    self._report(value_node, "RPR-T0018", "Obscura ttl must be a whole number from 1 to 1000000")
+                elif key == "tag" and (not isinstance(value, str) or not 1 <= len(value) <= 128):
+                    self._report(value_node, "RPR-T0018", "Obscura tag must contain 1..128 characters")
 
     def _call(self, node: Node) -> str:
         children = node.children or []
