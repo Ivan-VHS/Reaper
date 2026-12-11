@@ -238,6 +238,8 @@ def member_value(value: Any, name: str, tick: int) -> Any:
     if isinstance(value, dict):
         if name in value:
             return value[name]
+        if name == "length":
+            return len(value)
         raise KeyError(name)
     if isinstance(value, str) and name == "length":
         return len(value)
