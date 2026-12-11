@@ -125,6 +125,29 @@ class ParserTests(unittest.TestCase):
         with self.assertRaisesRegex(ParseError, "needs a 'recover' or 'finally'"):
             parse('attempt { emit "body" }')
 
+    def test_list_and_map_literals_parse_into_distinct_nodes(self) -> None:
+        tree = parse(
+            'make values := [1, 2, 3]\n'
+            'make metadata := {"name": "Reaper", "version": 1}\n'
+        )
+        found: list[object] = []
+
+        def visit(node: object) -> None:
+            if getattr(node, "kind", None) in {"list", "map"}:
+                found.append(node)
+            for child in getattr(node, "children", None) or []:
+                visit(child)
+
+        visit(tree)
+        self.assertEqual([node.kind for node in found], ["list", "map"])
+        self.assertEqual(len(found[0].children or []), 3)
+        self.assertEqual(len(found[1].children or []), 4)
+
+    def test_nested_collection_literals_parse(self) -> None:
+        parse(
+            'make value := [1, {"inner": [2, 3]}, 4]\n'
+        )
+
 
 class OperatorRegistryTests(unittest.TestCase):
     def test_catalog_has_666_unique_round_trippable_ids(self) -> None:
