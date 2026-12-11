@@ -88,10 +88,10 @@ static uint32_t hit_test(RguiWin32Session *session, int x, int y) {
         double bottom;
         if ((node->flags & (RGUI_NODE_VISIBLE | RGUI_NODE_ENABLED)) !=
             (RGUI_NODE_VISIBLE | RGUI_NODE_ENABLED) || !is_button_kind(node->kind)) continue;
-        left = session->frames[index - 1u].x * session->scale_x;
-        top = session->frames[index - 1u].y * session->scale_y;
-        right = (session->frames[index - 1u].x + session->frames[index - 1u].width) * session->scale_x;
-        bottom = (session->frames[index - 1u].y + session->frames[index - 1u].height) * session->scale_y;
+        left = session->frames[index].x * session->scale_x;
+        top = session->frames[index].y * session->scale_y;
+        right = (session->frames[index].x + session->frames[index].width) * session->scale_x;
+        bottom = (session->frames[index].y + session->frames[index].height) * session->scale_y;
         if ((double)x >= left && (double)x < right &&
             (double)y >= top && (double)y < bottom) return node->id;
     }
@@ -120,10 +120,13 @@ static int resolve_document_layout(RguiWin32Session *session) {
         int progress = 0;
         for (index = 0u; index < session->document->node_count; ++index) {
             const RguiNode *parent = &session->document->nodes[index];
+            const RguiComponentDescriptor *descriptor = rgui_component_find(parent->kind);
             RguiLayoutItem children[RGUI_MAX_NODES];
             size_t child_count = 0u;
             size_t child_index;
             if (resolved[index] == 0u) continue;
+            if (descriptor == NULL) return 0;
+            if ((descriptor->flags & RGUI_COMPONENT_CONTAINER) == 0u) continue;
             if (rgui_layout_children(session->document, parent->id,
                                      &session->frames[index], children,
                                      RGUI_MAX_NODES, &child_count) != RGUI_STATUS_OK) {
