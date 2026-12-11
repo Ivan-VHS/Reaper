@@ -27,7 +27,7 @@ export craft action_valid(page, action) {
 
 export craft command_decision(page, action, capability_granted, confirmed) {
     when not action_valid(page, action) { yield "deny-unknown-action" }
-    make effect := "read"
+    vary effect := "read"
     when action == "create-local" or action == "save-preferences" { change effect := "write" }
     when action == "preview-create" or action == "preview-change" or action == "preview-restore" { change effect := "plan" }
     yield core["authorize_action"](effect, "application", capability_granted, confirmed)
