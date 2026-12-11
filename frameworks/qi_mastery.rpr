@@ -1,0 +1,183 @@
+# QI Mastery v1 — evidence-gated Reaper fluency.
+# Profile: [domain_scores, [verified_artifacts, checks_passed, checks_failed, reviews]]
+# Domain order: syntax, flow, semantics, contracts, verification, recovery, stewardship.
+# The module computes software mastery and work budgets; it does not model physical force.
+
+export make FRAMEWORK_ID := "reaper.qi-mastery"
+export make FRAMEWORK_VERSION := "1.0.0"
+export make DOMAIN_COUNT := 7
+
+craft qi_nonnegative_integer(value) {
+    yield kind(value) == "number" and value >= 0 and value % 1 == 0
+}
+
+craft qi_score_valid(value) {
+    yield kind(value) == "number" and value >= 0 and value <= 100
+}
+
+craft qi_balance_valid(balance) {
+    yield kind(balance) == "number" and balance >= 0 and balance <= 100
+}
+
+export craft qi_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 2 {
+        yield false
+    }
+    when kind(profile[0]) != "list" or size(profile[0]) != DOMAIN_COUNT {
+        yield false
+    }
+    when kind(profile[1]) != "list" or size(profile[1]) != 4 {
+        yield false
+    }
+    each score in profile[0] {
+        when not qi_score_valid(score) { yield false }
+    }
+    each evidence_value in profile[1] {
+        when not qi_nonnegative_integer(evidence_value) { yield false }
+    }
+    when profile[1][3] > profile[1][0] { yield false }
+    yield true
+}
+
+craft qi_raw_force(domains) {
+    yield domains[0] * 0.10 +
+        domains[1] * 0.15 +
+        domains[2] * 0.20 +
+        domains[3] * 0.15 +
+        domains[4] * 0.20 +
+        domains[5] * 0.10 +
+        domains[6] * 0.10
+}
+
+craft qi_evidence_confidence(evidence) {
+    make artifact_count := evidence[0]
+    make checks_passed := evidence[1]
+    make checks_failed := evidence[2]
+    make review_count := evidence[3]
+
+    vary coverage := artifact_count / 10
+    when coverage > 1 { change coverage := 1 }
+
+    make check_count := checks_passed + checks_failed
+    vary test_ratio := 0
+    when check_count > 0 {
+        change test_ratio := checks_passed / check_count
+    }
+
+    vary review_ratio := 0
+    when artifact_count > 0 {
+        change review_ratio := review_count / artifact_count
+    }
+
+    yield coverage * (test_ratio * 70 + review_ratio * 30)
+}
+
+craft qi_tier(score) {
+    when score < 20 { yield "seed" }
+    when score < 40 { yield "syntax" }
+    when score < 60 { yield "craft" }
+    when score < 80 { yield "architect" }
+    when score < 95 { yield "master" }
+    yield "sage"
+}
+
+export craft qi_derive_force(profile) {
+    when not qi_profile_valid(profile) {
+        yield [false, 0, 0, 0, "invalid", "profile-invalid"]
+    }
+    make raw_force := qi_raw_force(profile[0])
+    make confidence := qi_evidence_confidence(profile[1])
+    make effective_force := raw_force * confidence / 100
+    yield [true, raw_force, confidence, effective_force, qi_tier(effective_force), "evidence-gated"]
+}
+
+export craft qi_action_cost(action, complexity) {
+    when kind(complexity) != "number" or complexity % 1 != 0 or complexity < 1 or complexity > 5 {
+        yield [false, 0, "complexity-out-of-range"]
+    }
+    vary base_cost := 0
+    when action == "inspect" { change base_cost := 1 }
+    when action == "compose" { change base_cost := 2 }
+    when action == "verify" { change base_cost := 3 }
+    when action == "refactor" { change base_cost := 4 }
+    when action == "synthesize" { change base_cost := 5 }
+    when base_cost == 0 { yield [false, 0, "unknown-action"] }
+    yield [true, base_cost * complexity, "cost-ready"]
+}
+
+export craft qi_deduct_force(balance, action, complexity) {
+    when not qi_balance_valid(balance) {
+        yield [false, balance, 0, "balance-out-of-range"]
+    }
+    make cost := qi_action_cost(action, complexity)
+    when not cost[0] { yield [false, balance, 0, cost[2]] }
+    when balance < cost[1] { yield [false, balance, cost[1], "reserve-insufficient"] }
+    yield [true, balance - cost[1], cost[1], "deducted"]
+}
+
+export craft qi_restore_force(balance, verified_units) {
+    when not qi_balance_valid(balance) {
+        yield [false, balance, 0, "balance-out-of-range"]
+    }
+    when not qi_nonnegative_integer(verified_units) or verified_units < 1 or verified_units > 10 {
+        yield [false, balance, 0, "verified-units-out-of-range"]
+    }
+    vary credit := verified_units * 2
+    make available_room := 100 - balance
+    when credit > available_room { change credit := available_room }
+    yield [true, balance + credit, credit, "restored"]
+}
+
+craft qi_required_force(action) {
+    when action == "inspect" { yield 0 }
+    when action == "compose" { yield 10 }
+    when action == "verify" { yield 25 }
+    when action == "refactor" { yield 40 }
+    when action == "synthesize" { yield 60 }
+    yield -1
+}
+
+export craft qi_capability_gate(profile, action, complexity, balance) {
+    when not qi_profile_valid(profile) {
+        yield [false, 0, 0, 0, balance, "profile-invalid"]
+    }
+    when not qi_balance_valid(balance) {
+        yield [false, 0, 0, 0, balance, "balance-out-of-range"]
+    }
+    make mastery := qi_derive_force(profile)
+    make cost := qi_action_cost(action, complexity)
+    make required := qi_required_force(action)
+    when not cost[0] {
+        yield [false, required, mastery[3], 0, balance, cost[2]]
+    }
+    when required < 0 {
+        yield [false, 0, mastery[3], cost[1], balance, "unknown-action"]
+    }
+    when mastery[3] < required {
+        yield [false, required, mastery[3], cost[1], balance, "mastery-below-threshold"]
+    }
+    when balance < cost[1] {
+        yield [false, required, mastery[3], cost[1], balance, "reserve-insufficient"]
+    }
+    yield [true, required, mastery[3], cost[1], balance - cost[1], "admitted"]
+}
+
+export craft qi_domain_names() {
+    yield ["syntax", "flow", "semantics", "contracts", "verification", "recovery", "stewardship"]
+}
+
+export craft qi_profile_summary(profile) {
+    make mastery := qi_derive_force(profile)
+    when not mastery[0] { yield [false, "profile-invalid"] }
+    yield [
+        true,
+        FRAMEWORK_ID,
+        FRAMEWORK_VERSION,
+        qi_domain_names(),
+        profile[0],
+        mastery[1],
+        mastery[2],
+        mastery[3],
+        mastery[4]
+    ]
+}
