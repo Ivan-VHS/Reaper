@@ -577,7 +577,6 @@ def _resolve_dimension(preferred: float, minimum: float, maximum: float,
 def resolve_project_layout(project: dict[str, Any]) -> dict[int, tuple[float, float, float, float]]:
     """Resolve all nodes using the same six layout rules as the C17 core."""
     validate_project(project)
-    resolve_project_layout(project)
     nodes = project["nodes"]
     by_id = {node["id"]: node for node in nodes}
     root_id = project["root_id"]
