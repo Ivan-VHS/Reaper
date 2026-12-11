@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from reaper.lsp import LspServer
+from reaper.formatter import format_document
 
 
 class LspFormattingTests(unittest.TestCase):
