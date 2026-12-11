@@ -92,37 +92,35 @@ def contrast_ratio(foreground: str, background: str) -> float:
 
 
 def _install_semantic_status_tokens() -> None:
-    """Apply the canonical 22-color system to every persisted theme name."""
+    """Install the warm industrial-glass roles without collapsing status meaning."""
+    light_tokens = {
+        "bg": "#F1EAE0", "surface": "#FBF7F0", "elevated": "#E8DED0",
+        "fg": "#201913", "secondary": "#4B3B2D", "muted": "#625140",
+        "heading": "#201913", "blue": "#80502C", "blue_hover": "#704323",
+        "on_blue": "#FFFFFF", "red": "#9F3F34", "red_hover": "#87332A",
+        "on_red": "#FFFFFF", "border": "#CCBDAA", "focus": "#70471F",
+        "selection": "#E8D5B8", "selection_fg": "#201913", "disabled": "#655645",
+        "glass": "#FBF7F0", "glass_elevated": "#E8DED0", "glass_border": "#CCBDAA",
+        "gold_glint": "#81521D", "progress_track": "#DED3C4", "progress_fill": "#A87538",
+        "success": "#376A48", "warning": "#795523", "error": "#923D34", "info": "#305D72",
+        "brand": "#80502C", "brand_hover": "#704323", "on_brand": "#FFFFFF",
+        "brand_secondary": "#62502F", "on_brand_secondary": "#FFFFFF",
+    }
+    dark_tokens = {
+        "bg": "#0C0B09", "surface": "#181511", "elevated": "#25201A",
+        "fg": "#F3EDE4", "secondary": "#D8C9B6", "muted": "#B3A18D",
+        "heading": "#F3EDE4", "blue": "#E8BE76", "blue_hover": "#F1D39A",
+        "on_blue": "#21180F", "red": "#E8897D", "red_hover": "#F1A197",
+        "on_red": "#210F0D", "border": "#5A4937", "focus": "#E8BE76",
+        "selection": "#403326", "selection_fg": "#F3EDE4", "disabled": "#8D7B69",
+        "glass": "#181511", "glass_elevated": "#25201A", "glass_border": "#5A4937",
+        "gold_glint": "#E8BE76", "progress_track": "#3C332A", "progress_fill": "#E8BE76",
+        "success": "#8FC6A0", "warning": "#E8BE76", "error": "#E8897D", "info": "#86B9D5",
+        "brand": "#E8BE76", "brand_hover": "#F1D39A", "on_brand": "#21180F",
+        "brand_secondary": "#B08A55", "on_brand_secondary": "#160F08",
+    }
     for theme_name, palette in PALETTES.items():
-        light = theme_name in {"light", "dawn", "sunset"}
-        if light:
-            palette.update({
-                "bg": "#FCFBF7", "surface": "#FFFFFF", "elevated": "#F2F2F0",
-                "fg": "#0A0A0A", "secondary": "#2E2E2E", "muted": "#4A4A4A",
-                "heading": "#0A0A0A", "blue": "#FFE600", "blue_hover": "#E09F00", "on_blue": "#0A0A0A",
-                "red": "#FFC400", "red_hover": "#E09F00", "on_red": "#0A0A0A",
-                "border": "#D4D4D4", "focus": "#0A0A0A",
-                "selection": "#FFF9B0", "selection_fg": "#0A0A0A", "disabled": "#4A4A4A",
-                "glass": "#FFFFFF", "glass_elevated": "#F2F2F0", "glass_border": "#D4D4D4",
-                "gold_glint": "#A66A00", "progress_track": "#E5E3DC", "progress_fill": "#FFE600",
-                "success": "#4A4A4A", "warning": "#0A0A0A", "error": "#0A0A0A", "info": "#2E2E2E",
-                "brand": "#FFE600", "brand_hover": "#E09F00", "on_brand": "#0A0A0A",
-                "brand_secondary": "#CCA000", "on_brand_secondary": "#0A0A0A",
-            })
-        else:
-            palette.update({
-                "bg": "#050505", "surface": "#141414", "elevated": "#1F1F1F",
-                "fg": "#FFFFFF", "secondary": "#F5EED6", "muted": "#D4D4D4",
-                "heading": "#FFFFFF", "blue": "#FFE600", "blue_hover": "#E09F00", "on_blue": "#0A0A0A",
-                "red": "#FFC400", "red_hover": "#E09F00", "on_red": "#0A0A0A",
-                "border": "#4A4A4A", "focus": "#F7FF00",
-                "selection": "#2E2E2E", "selection_fg": "#FFFFFF", "disabled": "#737373",
-                "glass": "#141414", "glass_elevated": "#1F1F1F", "glass_border": "#4A4A4A",
-                "gold_glint": "#FFE600", "progress_track": "#2E2E2E", "progress_fill": "#FFE600",
-                "success": "#CCA000", "warning": "#FFC400", "error": "#A66A00", "info": "#F5EED6",
-                "brand": "#FFE600", "brand_hover": "#E09F00", "on_brand": "#0A0A0A",
-                "brand_secondary": "#CCA000", "on_brand_secondary": "#0A0A0A",
-            })
+        palette.update(light_tokens if theme_name in {"light", "dawn", "sunset"} else dark_tokens)
 
 
 def palette_contrast_issues(palette: dict[str, str]) -> list[str]:
@@ -281,7 +279,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     root._dak_palette = dict(palette)  # type: ignore[attr-defined]
     try:
         root.configure(background=palette["bg"])
-        root.option_add("*Font", ("Segoe UI", 50))
+        root.option_add("*Font", ("Segoe UI", 10))
         for key, value in {
             "*Text.background": palette["surface"], "*Text.foreground": palette["fg"],
             "*Text.insertBackground": palette["fg"], "*Text.selectBackground": palette["selection"],
@@ -300,12 +298,12 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
             style.theme_use("clam")
     except tk.TclError:
         pass
-    style.configure(".", font=("Segoe UI", 50), background=palette["bg"], foreground=palette["fg"])
+    style.configure(".", font=("Segoe UI", 10), background=palette["bg"], foreground=palette["fg"])
     style.configure("TFrame", background=palette["bg"])
     style.configure("Pane.TFrame", background=palette["surface"])
     style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
-    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 90, "bold"))
-    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 55, "bold"), padding=(4, 5))
+    style.configure("Title.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 21, "bold"))
+    style.configure("Section.TLabel", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 12, "bold"), padding=(4, 5))
     style.configure("Muted.TLabel", background=palette["bg"], foreground=palette["muted"])
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
@@ -351,10 +349,10 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
         "Treeview", background=palette["surface"], fieldbackground=palette["surface"],
         foreground=palette["fg"], rowheight=42, bordercolor=palette["border"], relief="flat",
     )
-    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 50, "bold"), padding=(9, 9))
+    style.configure("Treeview.Heading", background=palette["elevated"], foreground=palette["fg"], font=("Segoe UI", 10, "bold"), padding=(9, 9))
     style.map("Treeview", background=[("selected", palette["selection"])], foreground=[("selected", palette["selection_fg"])])
     style.configure("TLabelFrame", background=palette["bg"], foreground=palette["fg"], bordercolor=palette["border"])
-    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 25, "bold"))
+    style.configure("TLabelFrame.Label", background=palette["bg"], foreground=palette["heading"], font=("Segoe UI", 10, "bold"))
     style.configure("TSeparator", background=palette["border"])
     style.configure("Horizontal.TProgressbar", background=palette["brand"], troughcolor=palette["elevated"])
     _paint_native_widgets(root, palette)
