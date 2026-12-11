@@ -1,6 +1,6 @@
-# Six Reaper application foundations for DAK
+# Reaper application shells and product foundations
 
-This directory contains six independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications.
+This directory contains six core Reaper-language application foundations plus three separately scoped Reaper shell/policy workspaces. They are starter foundations with deterministic domain functions and local demonstrations, not completed or installable applications.
 
 | Product | Responsibility |
 |---|---|
@@ -10,10 +10,13 @@ This directory contains six independent Reaper-language application foundations.
 | PePe | File and digital-asset organization |
 | Hyper-kinetic Charge | Read-only telemetry and safe performance recommendations |
 | Judo | Permission review and security-posture reporting |
+| Reaper Studio Experience | Design-system profiles, responsive constructors and evidence-governed evolution |
+| VHS Foundry | Language intake, adapter registry, provenance and sandbox-gated execution planning |
+| MEMENTO | Local-first reminder, digest and attention-policy workspace |
 
 ## Layout and ownership
 
-Each product owns its own directory and versioned application contract:
+Six core product foundations own their domain directories and versioned application contracts. The repository also contains Reaper Studio Experience, VHS Foundry and the MEMENTO policy workspace; these have separate shell contracts and remain at their declared foundation/partial maturity:
 
 - `domain.rpr` — pure, deterministic domain and policy functions;
 - `main.rpr` — local demonstration entry point;
