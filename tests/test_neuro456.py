@@ -211,5 +211,56 @@ emit size(report["state"])
         )
 
 
+
+    def test_state_patch_requires_declared_state_write(self) -> None:
+        source = '''
+import "__NEURO456_LIBRARY__" as neuro
+
+craft undeclared_write(context) {
+    yield {"value": "not committed", "state_patch": {"secret": "value"}}
+}
+make registration := neuro.register(
+    "n456.undeclared", "state.test", undeclared_write, 0, ["pure"], [], nothing
+)
+make report := neuro.dispatch("state.test", {})
+emit report["status"]
+emit report["state_committed"]
+emit size(report["state"])
+emit report["results"][0]["status"]
+'''
+        self.assertEqual(
+            self.run_source(source),
+            ["degraded", "false", "0", "failed"],
+        )
+
+    def test_state_is_hidden_without_state_read_effect(self) -> None:
+        source = '''
+import "__NEURO456_LIBRARY__" as neuro
+
+craft seed_state(context) {
+    yield {"value": "seeded", "state_patch": {"secret": "hidden"}}
+}
+craft inspect_without_read(context) {
+    yield size(context["state"])
+}
+make writer := neuro.register(
+    "n456.seed", "state.seed", seed_state, 0,
+    ["pure", "state.write"], [], nothing
+)
+make reader := neuro.register(
+    "n456.no_read", "state.inspect", inspect_without_read, 0,
+    ["pure"], [], nothing
+)
+make seeded := neuro.dispatch("state.seed", {})
+make report := neuro.dispatch("state.inspect", {})
+emit report["value"]
+emit size(report["state"])
+'''
+        expected = ["0", "1"]
+        for engine in ("treewalk", "vm"):
+            with self.subTest(engine=engine):
+                self.assertEqual(self.run_source(source, engine), expected)
+
+
 if __name__ == "__main__":
     unittest.main()
