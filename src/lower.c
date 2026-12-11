@@ -149,7 +149,7 @@ static int lower_node(
             ReaperIrNode constant = {
                 REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64,
                 REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, value,
-                line, column, source_start, source_end
+                line, column, node->byte_start, node->byte_end
             };
             return append_node(output, capacity, length, constant,
                                result, error, ast_index);
@@ -157,7 +157,7 @@ static int lower_node(
         ReaperIrNode zero = {
             REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64,
             REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, 0,
-            line, column, source_start, source_end
+            line, column, node->byte_start, node->byte_end
         };
         uint32_t zero_index = 0u, operand_index = 0u;
         if (!append_node(output, capacity, length, zero,
@@ -168,7 +168,7 @@ static int lower_node(
         ReaperIrNode negate = {
             REAPER_IR_OP_SUB_I64, REAPER_IR_TYPE_I64,
             zero_index, operand_index, 0,
-            line, column, source_start, source_end
+            line, column, node->byte_start, node->byte_end
         };
         return append_node(output, capacity, length, negate,
                            result, error, ast_index);
