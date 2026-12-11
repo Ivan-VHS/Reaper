@@ -3,7 +3,8 @@ import "../reaper_ecosystem/portfolio_v1.rpr" as ecosystem
 
 make rows := ecosystem["portfolio_catalog"]()
 assert(ecosystem["validate_portfolio"](rows), "ecosystem portfolio is invalid")
-assert(ecosystem["portfolio_source_count"](rows) == 8960, "tracked source inventory changed")
+assert(ecosystem["portfolio_tracked_file_count"](rows) == 8960, "tracked file inventory changed")
+assert(ecosystem["portfolio_source_file_count"](rows) == 4134, "recognized source file inventory changed")
 assert(ecosystem["portfolio_rpr_count"](rows) == 1098, "Reaper source inventory changed")
 assert(ecosystem["migration_boundary"]("C17") == "retain-native-target-behind-versioned-abi", "native C boundary was weakened")
 emit "REAPER_ECOSYSTEM_PORTFOLIO_V1:PASS"
