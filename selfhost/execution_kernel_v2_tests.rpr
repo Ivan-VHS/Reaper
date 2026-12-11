@@ -2,7 +2,7 @@
 import "execution_kernel.rpr" as kernel
 import "compiler.rpr" as compiler
 
-make source := "craft add(left, right) {\n    yield left + right\n}\n\ncraft factorial(value) {\n    when value <= 1 {\n        yield 1\n    } otherwise {\n        yield value * factorial(value - 1)\n    }\n}\n\nvary total := 0\neach item in [1, 2, 3, 4] {\n    change total := total + item\n}\n\nmatch total {\n    case 9 {\n        emit add(total, 1)\n    }\n    case 10 {\n        emit add(total, 2)\n    }\n    otherwise {\n        emit 0\n    }\n}\n\nemit factorial(5)\n\ndefer {\n    emit 1\n}\ndefer {\n    emit 2\n}\nemit 99\n"
+make source := "craft add(left, right) {\n    yield left + right\n}\n\ncraft factorial(value) {\n    when value <= 1 {\n        yield 1\n    } otherwise {\n        yield value * factorial(value - 1)\n    }\n}\n\nvary total := 0\neach item in [1, 2, 3, 4] {\n    change total := total + item\n}\n\nmatch total {\n    case 9 {\n        emit add(total, 1)\n    }\n    case 10 {\n        emit add(total, 2)\n    }\n    otherwise {\n        emit 0\n    }\n}\n\nemit factorial(5)\n\nvary cleanup_value := 7\ndefer {\n    emit cleanup_value\n}\ndefer {\n    emit 1\n}\ndefer {\n    emit 2\n}\nemit 99\n"
 make compiled := compiler["compile_source"](source, "memory:execution-kernel-v2")
 assert(compiled[0] == "OK", "each/match/defer/craft program did not compile")
 assert(compiled[1][6][0] == "reaper.ir.v1", "v2 lowering did not preserve the canonical IR schema")
@@ -13,7 +13,7 @@ make executed := kernel["kernel_run"](source, "memory:execution-kernel-v2", 2000
 assert(executed[0] == "OK", "shared IR VM did not execute execution-kernel v2")
 assert(executed[1][0] == "reaper.execution-result.v2", "execution result envelope mismatch")
 assert(executed[1][2][0] == "reaper.vm-result.v2", "VM result schema mismatch")
-assert(executed[1][2][1] == [12, 120, 99, 2, 1], "each/match/recursion/defer output or LIFO order mismatch")
+assert(executed[1][2][1] == [12, 120, 99, 2, 1, 7], "each/match/recursion/defer output or LIFO order mismatch")
 assert(executed[1][2][3] > 0, "VM instruction accounting is missing")
 
 make native := kernel["kernel_emit_native"](source, "memory:execution-kernel-v2-native")
@@ -23,6 +23,10 @@ assert(native[1][3][0] == "reaper.native-assembly.v2", "native v2 artifact schem
 assert(native[1][3][1] == "x86_64-sysv-elf", "native target mismatch")
 assert(size(native[1][3][2]) > 1000, "native backend output is unexpectedly small")
 assert(native[1][3][2][0] != "", "native assembly body is empty")
+
+make single_block_defer := kernel["kernel_run"]("vary stored := 4\ndefer { emit stored }\nemit stored\n", "memory:single-block-defer", 100, 8)
+assert(single_block_defer[0] == "OK", "single-block deferred cleanup did not execute")
+assert(single_block_defer[1][2][1] == [4, 4], "single-block defer lost memory-slot effects or execution order")
 
 make invalid_each := compiler["compile_source"]("each item in 3 { emit item }\n", "memory:invalid-each")
 assert(invalid_each[0] == "ERR" and invalid_each[1] == "RPR-E3120", "each accepted a non-array iterable")
