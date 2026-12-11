@@ -20,10 +20,17 @@ from .accessible_input import (
 class JoystickStudio(tk.Toplevel):
     """A large-control, block-oriented authoring mode sharing Reaper's real parser."""
 
-    def __init__(self, master: tk.Misc, on_insert: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        master: tk.Misc,
+        on_insert: Callable[[str], None],
+        on_close: Callable[[], None] | None = None,
+    ) -> None:
         super().__init__(master)
         self.master = master
         self.on_insert = on_insert
+        self.on_close = on_close
+        self._closed = False
         self.title("Reaper Studio · Джойстик")
         self.geometry("1040x760")
         self.minsize(900, 680)
@@ -380,6 +387,9 @@ class JoystickStudio(tk.Toplevel):
         self.close()
 
     def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
         self._scan_enabled = False
         for job in (self._scan_job, self._poll_job):
             if job is not None:
@@ -387,4 +397,7 @@ class JoystickStudio(tk.Toplevel):
                     self.after_cancel(job)
                 except tk.TclError:
                     pass
+        self._reader.close()
+        if self.on_close is not None:
+            self.on_close()
         self.destroy()
