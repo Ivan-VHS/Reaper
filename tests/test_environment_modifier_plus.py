@@ -107,12 +107,18 @@ class EnvironmentModifierPlusTests(unittest.TestCase):
 
     def test_budget_above_approval_ceiling_is_blocked(self) -> None:
         expression = (
-            'envplus["environment_modifier_build_plan"]('
-            'envplus["environment_modifier_default_state"](), '
-            'envplus["environment_modifier_new_task"]("large", [], "reference-runtime", [], [2000, 256, 100000, 1000000, 67108864, 64], "larger step budget"), '
-            '[[], [], [1500, 256, 100000, 1000000, 67108864, 64], ["allow-budget-growth"], "host-review"])[4]'
+            'make state := ["reaper.environment-modifier-plus.v1", "reference-runtime", ["cap.console.emit"], [1000, 256, 100000, 1000000, 67108864, 64], 0, ["deny-implicit-host-effects"], "ready"]\\n'
+            'make task := envplus["environment_modifier_new_task"]("larger", [], "reference-runtime", [], [2000, 256, 100000, 1000000, 67108864, 64], "larger step budget")\\n'
+            'make approval := [[], [], [1500, 256, 100000, 1000000, 67108864, 64], ["allow-budget-growth"], "host-review"]\\n'
+            'emit envplus["environment_modifier_build_plan"](state, task, approval)[4]'
         )
-        self.assertEqual(self.run_expression(expression), ["blocked"])
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "check.rpr"
+            source = f'import "{self.module.as_posix()}" as envplus\\n' + expression + "\\n"
+            entry.write_text(source, encoding="utf-8")
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, str(entry))
+        self.assertEqual(output, ["blocked"])
 
     def test_profile_switch_requires_explicit_approval(self) -> None:
         expression = (
