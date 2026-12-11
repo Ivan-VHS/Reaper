@@ -372,20 +372,20 @@ craft compiler_analyze_expression(source, node, symbols) {
     yield compiler_error("RPR-E3105", "expression form is not supported by the current compiler slice: " ++ kind, node[1])
 }
 
-craft compiler_analyze_statement(source, node, symbols, loop_depth) {
+craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id, in_defer) {
     make kind := node[0]
     make span := compiler_node_span(source, node)
     make source_length := size(source)
     make token := node[1]
     make unit_type := "unit"
 
-    craft analyze_block(block_node, input_symbols, active_loop_depth) {
+    craft analyze_block(block_node, input_symbols, active_loop_depth, active_function_id, active_defer) {
         vary current_symbols := input_symbols
         vary typed_children := []
         vary effects := []
         vary index := 0
         loop while index < size(block_node[3]) {
-            make statement := compiler_analyze_statement(source, block_node[3][index], current_symbols, active_loop_depth)
+            make statement := compiler_analyze_statement(source, block_node[3][index], current_symbols, active_loop_depth, active_function_id, active_defer)
             when statement[0] != "OK" { yield statement }
             change current_symbols := statement[2]
             change typed_children := push(typed_children, statement[1])
@@ -456,12 +456,12 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth) {
         when condition[1][1][1] != "bool" and condition[1][1][1] != "i64" {
             yield compiler_error("RPR-E3110", "when condition must be bool or i64", token)
         }
-        make yes_block := analyze_block(node[3][1], symbols, loop_depth)
+        make yes_block := analyze_block(node[3][1], symbols, loop_depth, function_id, in_defer)
         when yes_block[0] != "OK" { yield yes_block }
         vary children := [condition[1], yes_block[1]]
         vary effects := yes_block[3]
         when size(node[3]) > 2 {
-            make no_block := analyze_block(node[3][2], symbols, loop_depth)
+            make no_block := analyze_block(node[3][2], symbols, loop_depth, function_id, in_defer)
             when no_block[0] != "OK" { yield no_block }
             change children := push(children, no_block[1])
             each effect in no_block[3] {
@@ -481,16 +481,129 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth) {
         when condition[1][1][1] != "bool" and condition[1][1][1] != "i64" {
             yield compiler_error("RPR-E3111", "loop condition must be bool or i64", token)
         }
-        make body := analyze_block(node[3][1], symbols, loop_depth + 1)
+        make body := analyze_block(node[3][1], symbols, loop_depth + 1, function_id, in_defer)
         when body[0] != "OK" { yield body }
         make typed := compiler_typed_node("while", unit_type, nothing, body[3], span, nothing, [condition[1], body[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed loop", token) }
         yield ["OK", typed[1], symbols]
     }
 
+    when kind == "each" {
+        make iterable := compiler_analyze_expression(source, node[3][0], symbols)
+        when iterable[0] != "OK" { yield iterable }
+        when iterable[1][1][0] != "compound" or iterable[1][1][1] != "Array" {
+            yield compiler_error("RPR-E3120", "each requires an Array<i64> iterable in execution kernel v2", token)
+        }
+        make name := node[2]
+        make duplicate := compiler_symbol_find(symbols, name)
+        when duplicate[0] == "OK" {
+            yield compiler_error("RPR-E3102", "each iteration name conflicts with an existing binding: " ++ name, token)
+        }
+        make binding_id := "each:" ++ name ++ ":" ++ compiler_int_text(token[2]) ++ ":" ++ compiler_int_text(token[3])
+        make iteration_symbol := [binding_id, name, "i64", false]
+        make body_symbols := push(symbols, iteration_symbol)
+        make body := analyze_block(node[3][1], body_symbols, loop_depth + 1, function_id, in_defer)
+        when body[0] != "OK" { yield body }
+        make typed := compiler_typed_node("each", unit_type, binding_id, body[3], span, name, [iterable[1], body[1]], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed each", token) }
+        yield ["OK", typed[1], symbols]
+    }
+
+    when kind == "match" {
+        make subject := compiler_analyze_expression(source, node[3][0], symbols)
+        when subject[0] != "OK" { yield subject }
+        when subject[1][1][1] != "i64" and subject[1][1][1] != "bool" {
+            yield compiler_error("RPR-E3125", "match subject must be i64 or bool", token)
+        }
+        vary typed_arms := []
+        vary seen_patterns := []
+        vary has_otherwise := false
+        vary arm_index := 1
+        loop while arm_index < size(node[3]) {
+            make arm := node[3][arm_index]
+            when arm[0] == "case" {
+                when has_otherwise {
+                    yield compiler_error("RPR-E3126", "otherwise must be the final match arm", arm[1])
+                }
+                when arm[2][0] != "literal" {
+                    yield compiler_error("RPR-E3127", "match patterns in execution kernel v2 must be scalar literals", arm[1])
+                }
+                make pattern := compiler_analyze_expression(source, arm[2], symbols)
+                when pattern[0] != "OK" { yield pattern }
+                when pattern[1][1][1] != subject[1][1][1] {
+                    yield compiler_error("RPR-E3128", "match pattern type must equal subject type", arm[1])
+                }
+                each previous in seen_patterns {
+                    when previous == pattern[1][5] {
+                        yield compiler_error("RPR-E3129", "duplicate match pattern", arm[1])
+                    }
+                }
+                change seen_patterns := push(seen_patterns, pattern[1][5])
+                make body := analyze_block(arm[3][0], symbols, loop_depth, function_id, in_defer)
+                when body[0] != "OK" { yield body }
+                make typed_arm := compiler_typed_node("case", unit_type, nothing, body[3], compiler_node_span(source, arm), pattern[1][5], [pattern[1], body[1]], source_length)
+                when typed_arm[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed match case", arm[1]) }
+                change typed_arms := push(typed_arms, typed_arm[1])
+            } otherwise {
+                when arm[0] == "case_else" {
+                    when has_otherwise {
+                        yield compiler_error("RPR-E3126", "match can contain only one otherwise arm", arm[1])
+                    }
+                    change has_otherwise := true
+                    make body := analyze_block(arm[3][0], symbols, loop_depth, function_id, in_defer)
+                    when body[0] != "OK" { yield body }
+                    make typed_arm := compiler_typed_node("case_else", unit_type, nothing, body[3], compiler_node_span(source, arm), nothing, [body[1]], source_length)
+                    when typed_arm[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed otherwise arm", arm[1]) }
+                    change typed_arms := push(typed_arms, typed_arm[1])
+                }
+            }
+            change arm_index := arm_index + 1
+        }
+        vary children := [subject[1]]
+        each arm in typed_arms { change children := push(children, arm) }
+        make typed_match := compiler_typed_node("match", unit_type, nothing, [], span, nothing, children, source_length)
+        when typed_match[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed match", token) }
+        yield ["OK", typed_match[1], symbols]
+    }
+
+    when kind == "defer" {
+        make body := analyze_block(node[3][0], symbols, 0, function_id, true)
+        when body[0] != "OK" { yield body }
+        make typed_defer := compiler_typed_node("defer", unit_type, nothing, body[3], span, nothing, [body[1]], source_length)
+        when typed_defer[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed defer", token) }
+        yield ["OK", typed_defer[1], symbols]
+    }
+
+    when kind == "function" {
+        make function_name := node[2][0]
+        make function_symbol := compiler_symbol_find(symbols, function_name)
+        when function_symbol[0] != "OK" or function_symbol[1][2] != "function" {
+            yield compiler_error("RPR-E3130", "craft function was not predeclared", token)
+        }
+        vary function_symbols := symbols
+        vary parameter_bindings := []
+        vary parameter_index := 0
+        each parameter_name in node[2][1] {
+            make parameter_id := "param:" ++ function_name ++ ":" ++ compiler_int_text(parameter_index)
+            make parameter_symbol := [parameter_id, parameter_name, "i64", false]
+            make parameter_duplicate := compiler_symbol_find(function_symbols, parameter_name)
+            when parameter_duplicate[0] == "OK" {
+                yield compiler_error("RPR-E3131", "duplicate function parameter: " ++ parameter_name, token)
+            }
+            change function_symbols := push(function_symbols, parameter_symbol)
+            change parameter_bindings := push(parameter_bindings, parameter_id)
+            change parameter_index := parameter_index + 1
+        }
+        make function_body := analyze_block(node[3][0], function_symbols, 0, function_name, false)
+        when function_body[0] != "OK" { yield function_body }
+        make typed_function := compiler_typed_node("function", unit_type, function_symbol[1][0], [], span, [function_name, parameter_bindings], [function_body[1]], source_length)
+        when typed_function[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed function", token) }
+        yield ["OK", typed_function[1], symbols]
+    }
+
     when kind == "break" or kind == "continue" {
-        when loop_depth <= 0 {
-            yield compiler_error("RPR-E3112", kind ++ " is only valid inside a loop", token)
+        when loop_depth <= 0 or in_defer {
+            yield compiler_error("RPR-E3112", kind ++ " is only valid inside an active loop body", token)
         }
         make typed := compiler_typed_node(kind, unit_type, nothing, [], span, nothing, [], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct loop-control node", token) }
@@ -498,7 +611,20 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth) {
     }
 
     when kind == "yield" {
-        yield compiler_error("RPR-E3108", "yield is only valid inside a craft function; function lowering is not in this compiler slice", token)
+        when function_id == nothing or in_defer {
+            yield compiler_error("RPR-E3108", "yield is valid only inside a craft function and cannot escape a defer body", token)
+        }
+        when size(node[3]) == 0 {
+            yield compiler_error("RPR-E3132", "execution kernel v2 functions must yield an i64 value", token)
+        }
+        make returned := compiler_analyze_expression(source, node[3][0], symbols)
+        when returned[0] != "OK" { yield returned }
+        when returned[1][1][1] != "i64" {
+            yield compiler_error("RPR-E3132", "execution kernel v2 craft functions return i64 values", token)
+        }
+        make typed_yield := compiler_typed_node("yield", unit_type, nothing, [], span, function_id, [returned[1]], source_length)
+        when typed_yield[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed function return", token) }
+        yield ["OK", typed_yield[1], symbols]
     }
 
     when kind == "expression" {
@@ -518,7 +644,7 @@ craft compiler_analyze_program(source, tree, source_id) {
     vary root_effects := []
     vary index := 0
     loop while index < size(tree[3]) {
-        make statement := compiler_analyze_statement(source, tree[3][index], symbols, 0)
+        make statement := compiler_analyze_statement(source, tree[3][index], symbols, 0, nothing, false)
         when statement[0] != "OK" { yield statement }
         change symbols := statement[2]
         change typed_statements := push(typed_statements, statement[1])
