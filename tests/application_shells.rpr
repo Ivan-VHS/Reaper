@@ -12,6 +12,14 @@ assert(core["component_valid"]("command-palette"), "command palette is registere
 assert(not core["component_valid"]("kernel-scheduler"), "application shell does not claim kernel controls")
 assert(core["component_role"]("notification-center") == "feedback", "notification center role")
 assert(core["component_role"]("navigation-rail") == "navigation", "navigation rail role")
+
+assert(core["desktop_component_valid"]("taskbar"), "taskbar is a known desktop surface")
+assert(core["desktop_component_valid"]("quick-settings"), "quick settings are a known desktop surface")
+assert(core["desktop_component_valid"]("file-picker"), "file picker is a known desktop surface")
+assert(not core["desktop_component_valid"]("kernel-scheduler"), "desktop shell does not expose kernel internals")
+assert(core["desktop_component_role"]("system-tray") == "desktop-navigation", "system tray role")
+assert(core["desktop_component_role"]("audio-control") == "system-control", "audio control role")
+
 assert(core["authorize_action"]("read", "application", true, false) == "allow-read", "read action admitted")
 assert(core["authorize_action"]("write", "application", true, false) == "deny-confirmation-required", "writes require confirmation")
 assert(core["authorize_action"]("delete", "application", true, true) == "allow-confirmed-delete", "confirmed deletion policy")
