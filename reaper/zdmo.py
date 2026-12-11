@@ -268,3 +268,68 @@ def iter_wrapper_roots(values: Iterable[Any]) -> list[Any]:
         if isinstance(value, (MedaledValue, ObscuraValue)):
             roots.append(value.value)
     return roots
+
+
+@dataclass(frozen=True, slots=True)
+class OperatorContract:
+    glyph: str
+    name: str
+    grammar: str
+    type_rule: str
+    operational_semantics: str
+    denotational_semantics: str
+    axioms: tuple[str, ...]
+    effects: tuple[str, ...]
+    ownership: str
+    backends: tuple[str, ...]
+
+
+CONTRACTS = {
+    "+-": OperatorContract(
+        "+-", "Zero Balance", "expression \"+-\" expression",
+        "Number × Number -> i64(0); booleans are excluded",
+        "Check both operands left-to-right; require exact equality; return zero",
+        "The additive identity reached by equality-preserving cancellation",
+        ("left = right", "result = 0", "no mutation", "failure is explicit"),
+        ("pure", "checked"),
+        "scalar; no ownership transfer",
+        ("treewalk", "vm", "native-aot:i64", "c17-core"),
+    ),
+    "--": OperatorContract(
+        "--", "Double Dash", "expression \"--\" expression",
+        "Number × Number -> Number; fixed-width operands must match",
+        "Compute left - (2 * right) with overflow and finiteness checks",
+        "A paired debit of two equal right-hand units from the left balance",
+        ("result = left - 2*right", "left-to-right", "no mutation", "overflow traps"),
+        ("pure", "checked"),
+        "scalar; no ownership transfer",
+        ("treewalk", "vm", "native-aot:i64", "c17-core"),
+    ),
+    "=+": OperatorContract(
+        "=+", "Medal Assignment", "expression \"=+\" medal-specification",
+        "T × MedalSpec -> Medaled<T>",
+        "Evaluate value then specification; validate rank/id/reason; create immutable witness",
+        "Attach a provenance-bearing achievement witness without changing the payload",
+        ("payload is preserved", "medal is immutable", "metadata is validated", "no implicit reflection"),
+        ("allocate", "provenance"),
+        "owned immutable wrapper; payload remains shared",
+        ("treewalk", "vm", "c17-core:i64-record", "native-aot:unsupported"),
+    ),
+    "=$=": OperatorContract(
+        "=$=", "Obscura Accretion", "expression \"=$=\" obscura-specification",
+        "T × ObscuraSpec -> Obscura<T>",
+        "Reserve at most 64 bytes in a capped pool; attach an expiry tick; release on expiry or scope teardown",
+        "A value paired with a finite-lived scratch reservation and an auditable receipt",
+        ("pool has byte and entry caps", "ttl is positive", "reservation expires deterministically", "release is idempotent"),
+        ("allocate", "mutate-pool", "bounded-resource"),
+        "pool-owned scratch bytes; wrapper is tracked; expiry releases storage",
+        ("treewalk", "vm", "c17-core:bounded-pool", "native-aot:unsupported"),
+    ),
+}
+
+
+def operator_contract(glyph: str) -> OperatorContract:
+    try:
+        return CONTRACTS[glyph]
+    except KeyError as error:
+        raise KeyError(f"unknown ZDMO operator: {glyph}") from error
