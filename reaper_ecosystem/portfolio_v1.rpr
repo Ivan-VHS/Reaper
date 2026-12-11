@@ -1,0 +1,102 @@
+# Reaper Ecosystem Portfolio v1.
+# One canonical Reaper source layer across the nine connected Ivan-VHS repositories.
+# Native implementations remain behind explicit, versioned adapters.
+
+export make ECOSYSTEM_PORTFOLIO_SCHEMA := "reaper.ecosystem-portfolio.v1"
+export make ECOSYSTEM_PORTFOLIO_VERSION := 1
+
+# Row: [repository, namespace, domain, source_languages, maturity,
+#       tracked_files, recognized_source_files, existing_rpr_files].
+export craft portfolio_catalog() {
+    yield [
+        ["Ivan-VHS/Reaper", "std.core", "language-compiler-runtime", ["Reaper", "Python", "C17"], "partial", 2518, 1487, 759],
+        ["Ivan-VHS/DAK", "std.system", "operating-system-kernel-services", ["Reaper", "C", "C++", "Assembly", "Python"], "partial", 2863, 1295, 234],
+        ["Ivan-VHS/Pytyliki", "std.hardware", "processor-hardware-native-diagnostics", ["Reaper", "C", "Python", "Rust", "Swift"], "partial", 1191, 551, 26],
+        ["Ivan-VHS/OPlague", "std.inspect", "read-only-security-device-evidence", ["Reaper", "Python", "Rust", "Swift", "C"], "partial", 706, 266, 11],
+        ["Ivan-VHS/VentuSample", "std.audio", "offline-audio-sample-dsp", ["Reaper", "C++", "C", "Python", "Lua"], "partial", 681, 263, 9],
+        ["Ivan-VHS/Kaskad", "std.math.k3", "exact-mathematics-research-evidence", ["Reaper", "C", "Python", "Swift"], "partial", 580, 78, 12],
+        ["Ivan-VHS/Ynifed", "std.repository", "repository-graph-decision-archive", ["Reaper", "Python", "C", "Swift"], "partial", 165, 83, 20],
+        ["Ivan-VHS/MEMENTO", "std.records.rift", "local-first-records-workspace", ["Reaper", "C", "C++", "Swift", "Python"], "partial", 105, 43, 9],
+        ["Ivan-VHS/SAM", "std.merge_queue", "merge-automation-neural-contracts", ["Reaper", "Go", "Python", "C", "C#", "Erlang", "Haskell", "Kotlin", "PHP", "Rust", "Swift", "SQL", "Lua"], "partial", 151, 68, 18]
+    ]
+}
+
+export craft valid_portfolio_row(row) {
+    when kind(row) != "list" or size(row) != 8 { yield false }
+    when kind(row[0]) != "text" or size(row[0]) == 0 { yield false }
+    when kind(row[1]) != "text" or size(row[1]) == 0 { yield false }
+    when kind(row[2]) != "text" or size(row[2]) == 0 { yield false }
+    when kind(row[3]) != "list" or size(row[3]) == 0 { yield false }
+    when row[4] != "implemented" and row[4] != "partial" and
+         row[4] != "contract-only" and row[4] != "planned" { yield false }
+    when kind(row[5]) != "number" or row[5] < 0 or row[5] % 1 != 0 { yield false }
+    when kind(row[6]) != "number" or row[6] < 0 or row[6] % 1 != 0 or row[6] > row[5] { yield false }
+    when kind(row[7]) != "number" or row[7] < 0 or row[7] % 1 != 0 or row[7] > row[6] { yield false }
+    each language in row[3] {
+        when kind(language) != "text" or size(language) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft validate_portfolio(rows) {
+    when kind(rows) != "list" or size(rows) != 9 { yield false }
+    vary seen := []
+    each row in rows {
+        when not valid_portfolio_row(row) { yield false }
+        when contains(seen, row[0]) { yield false }
+        change seen := push(seen, row[0])
+    }
+    yield true
+}
+
+export craft portfolio_tracked_file_count(rows) {
+    when not validate_portfolio(rows) { yield -1 }
+    vary total := 0
+    each row in rows { change total := total + row[5] }
+    yield total
+}
+
+export craft portfolio_source_file_count(rows) {
+    when not validate_portfolio(rows) { yield -1 }
+    vary total := 0
+    each row in rows { change total := total + row[6] }
+    yield total
+}
+
+export craft portfolio_rpr_count(rows) {
+    when not validate_portfolio(rows) { yield -1 }
+    vary total := 0
+    each row in rows { change total := total + row[7] }
+    yield total
+}
+
+# Translation policy: source ownership and execution semantics are never guessed.
+export craft migration_boundary(language) {
+    when language == "Reaper" { yield "canonical-rpr-source" }
+    when language == "C" or language == "C17" or language == "C++" or language == "Assembly" {
+        yield "retain-native-target-behind-versioned-abi"
+    }
+    when language == "Rust" or language == "Go" or language == "Swift" or
+         language == "Java" or language == "C#" or language == "Kotlin" or
+         language == "Erlang" or language == "Haskell" or language == "PHP" {
+        yield "retain-owner-runtime-behind-versioned-adapter"
+    }
+    when language == "Python" or language == "JavaScript" or
+         language == "TypeScript" or language == "Lua" or language == "SQL" {
+        yield "port-domain-logic-preserve-host-effects"
+    }
+    yield "manual-owner-and-license-review"
+}
+
+export craft portfolio_summary() {
+    make rows := portfolio_catalog()
+    yield [
+        ECOSYSTEM_PORTFOLIO_SCHEMA,
+        ECOSYSTEM_PORTFOLIO_VERSION,
+        size(rows),
+        portfolio_tracked_file_count(rows),
+        portfolio_source_file_count(rows),
+        portfolio_rpr_count(rows),
+        "inventory-only-not-a-claim-of-full-transpilation"
+    ]
+}
