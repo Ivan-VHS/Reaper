@@ -352,7 +352,7 @@ class GamepadReader:
         if result != 0:
             return None, False, False
         direction = None
-        if info.dwPOV != 0xFFFFFFFF:
+        if int(info.dwPOV) not in (0x0000FFFF, 0xFFFFFFFF):
             cardinal = ((int(info.dwPOV) + 4500) // 9000) % 4
             direction = ("up", "right", "down", "left")[cardinal]
         else:
