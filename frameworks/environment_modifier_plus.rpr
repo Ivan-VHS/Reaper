@@ -11,7 +11,6 @@ export make ENVIRONMENT_MODIFIER_MAX_FEATURES := 32
 export make ENVIRONMENT_MODIFIER_MAX_CHANGES := 32
 export make ENVIRONMENT_MODIFIER_HARD_LIMITS := [1000000, 256, 100000, 1000000, 67108864, 64]
 export make ENVIRONMENT_MODIFIER_LIMIT_NAMES := ["steps", "call-depth", "collection-items", "text-length", "heap-bytes", "open-resources"]
-# Canonical catalogs
 export craft environment_modifier_catalog() {
     yield [
         ["environment.profile.select", "profile", "reversible", "reviewed", "select a supported execution profile"],
@@ -173,7 +172,6 @@ export craft environment_modifier_new_task(task_id, required_capabilities, prefe
         summary
     ]
 }
-# State, task and approval validation
 export craft environment_modifier_validate_state(state) {
     when kind(state) != "list" or size(state) != 7 {
         yield false
@@ -264,7 +262,6 @@ export craft environment_modifier_validate_approval(approval) {
     }
     yield true
 }
-# Requirement assessment
 export craft environment_modifier_assess(state, task) {
     when not environment_modifier_validate_state(state) or not environment_modifier_validate_task(task) {
         yield nothing
@@ -620,35 +617,38 @@ export craft environment_modifier_audit_valid(record) {
     when kind(record) != "list" or size(record) != 10 { yield false }
     yield record[0] == ENVIRONMENT_MODIFIER_SCHEMA and kind(record[1]) == "text" and kind(record[2]) == "text" and environment_modifier_is_integer(record[3]) and (record[5] == true or record[5] == false) and record[9] == "pure-plan-no-host-effect"
 }
-# Contract note 009: Plans are deterministic for identical state, task and approval inputs.
-# Contract note 010: Monotonic revisions reject stale plans and concurrent overwrite attempts.
-# Contract note 011: Preview computes candidate data and performs no external operation.
-# Contract note 012: Verification runs against the candidate before host integration.
-# Contract note 013: Rollback restores recorded values and increments the environment revision.
-# Contract note 014: Naming an adapter does not install, load or trust that adapter.
-# Contract note 015: Ambient shell, network, filesystem and device access are never implied.
-# Contract note 016: Audit metadata excludes credentials and is not a cryptographic signature.
-# Contract note 017: A capability name is not proof that an adapter is available or healthy.
-# Contract note 018: The heap limit is accounting metadata, not a process memory sandbox.
-# Contract note 019: Device simulation uses a fake backend and never touches physical hardware.
-# Contract note 020: A planned compiler feature cannot become executable through approval alone.
-# Contract note 021: Feature registry rows do not prove native backend parity.
-# Contract note 022: Profile switching requires a supported destination and host approval.
-# Contract note 023: Budget permission is insufficient when a value exceeds its ceiling.
-# Contract note 024: Capability approval is insufficient when the requested identifier is unknown.
-# Contract note 025: Accepted partial features are recorded as explicit state metadata.
-# Contract note 026: A no-change plan does not advance the environment revision.
-# Contract note 027: Blocked plans cannot be previewed or applied.
-# Contract note 028: Approval-required plans cannot mutate the active environment state.
-# Contract note 029: The host binds approval to a user, session, task and exact plan digest.
-# Contract note 030: Production adapters should use compare-and-swap for concurrent updates.
-# Contract note 031: Production hosts preserve the prior state until verification succeeds.
-# Contract note 032: Adapters require fake-backend tests before real effects are enabled.
-# Contract note 033: Filesystem writes require confined paths and atomic replacement.
-# Contract note 034: Process execution requires an argument-vector broker and bounded lifetime.
-# Contract note 035: Network access requires explicit policy and a controlled transport adapter.
-# Contract note 036: Native library loading requires trusted paths and user consent.
-# Contract note 037: Package installation requires provenance, integrity and rollback checks.
-# Contract note 038: Resource limits remain active regardless of the selected syntax profile.
-# Contract note 039: Syntax profiles cannot silently change module behavior or permissions.
-# Contract note 040: Unknown state shapes are rejected instead of silently normalized.
+export craft environment_modifier_capability_details(identifier) {
+    yield environment_modifier_find_row(environment_modifier_capability_catalog(), identifier)
+}
+export craft environment_modifier_feature_details(identifier) {
+    yield environment_modifier_find_row(environment_modifier_feature_catalog(), identifier)
+}
+export craft environment_modifier_task_coverage(state, task) {
+    make assessment := environment_modifier_assess(state, task)
+    yield assessment != nothing and environment_modifier_is_ready(assessment)
+}
+export craft environment_modifier_plan_operation_kinds(plan) {
+    when not environment_modifier_validate_plan(plan) { yield [] }
+    vary kinds := []
+    each operation in plan[5] { change kinds := push(kinds, operation[0]) }
+    yield unique(kinds)
+}
+export craft environment_modifier_plan_requires_host_commit(plan) {
+    when not environment_modifier_validate_plan(plan) { yield false }
+    yield size(plan[5]) > 0
+}
+export craft environment_modifier_revision_matches(state, expected) {
+    yield environment_modifier_validate_state(state) and environment_modifier_is_integer(expected) and state[4] == expected
+}
+export craft environment_modifier_plan_has_operation(plan, operation_name) {
+    when not environment_modifier_validate_plan(plan) { yield false }
+    yield contains(environment_modifier_plan_operation_kinds(plan), operation_name)
+}
+export craft environment_modifier_plan_feature_count(plan) {
+    when not environment_modifier_validate_plan(plan) { yield -1 }
+    yield size(plan[15])
+}
+export craft environment_modifier_plan_pending_count(plan) {
+    when not environment_modifier_validate_plan(plan) { yield -1 }
+    yield size(plan[6])
+}
