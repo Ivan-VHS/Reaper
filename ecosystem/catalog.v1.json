@@ -1,0 +1,200 @@
+{
+  "schema": "reaper.ecosystem-catalog.v1",
+  "version": "1.0.0",
+  "snapshot_date": "2026-12-11",
+  "repository_scope": "Ivan-VHS repositories accessible through the connected GitHub account at snapshot time",
+  "branch": "main",
+  "repository_count": 9,
+  "total_file_count": 8960,
+  "total_reaper_source_count": 1098,
+  "language": {
+    "name": "Reaper",
+    "source_extension": ".rpr",
+    "flow_operator": "::",
+    "policy": "One canonical grammar and semantic core; domain behavior is exposed through versioned modules and explicit adapters.",
+    "foreign_source_policy": "Preserve source ownership, language, licence, ABI, execution model and security boundary. A Reaper contract adapter is not a wholesale port of the source implementation."
+  },
+  "maturity_legend": {
+    "implemented": "The owning source implementation and this Reaper path are both executable and verified for the stated behavior.",
+    "partial": "A bounded implementation exists, but full domain or backend parity is not established.",
+    "contract-only": "Reaper validates and executes the typed boundary contract; the foreign domain engine is not invoked by this module.",
+    "planned": "Design only; no executable adapter is shipped."
+  },
+  "repositories": [
+    {
+      "id": "reaper",
+      "name": "Reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "file_count": 2518,
+      "reaper_source_count": 759,
+      "role": "Canonical language, compiler, reference runtime, typed IR, backend contracts and orchestration.",
+      "adapter_maturity": "partial",
+      "adapters": [
+        {
+          "namespace": "std.core",
+          "module": "ecosystem/core/result.rpr",
+          "contract": "reaper.result-envelope.v1",
+          "maturity": "contract-only"
+        },
+        {
+          "namespace": "std.compiler",
+          "module": "ecosystem/reaper/compiler.rpr",
+          "contract": "reaper.build-contract.v1",
+          "maturity": "contract-only"
+        }
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "name": "Pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "file_count": 1191,
+      "reaper_source_count": 26,
+      "role": "C11 native mechanisms, fixed-width arithmetic, processor diagnostics, bounded memory and hardware-facing primitives.",
+      "adapter_maturity": "contract-only",
+      "adapters": [
+        {
+          "namespace": "std.native",
+          "module": "ecosystem/pytyliki/native.rpr",
+          "contract": "pytyliki.native-primitives.v1",
+          "maturity": "contract-only"
+        }
+      ]
+    },
+    {
+      "id": "oplague",
+      "name": "OPlague",
+      "repository": "Ivan-VHS/OPlague",
+      "file_count": 706,
+      "reaper_source_count": 11,
+      "role": "Read-only device/package inventory, evidence, platform manifests and local inspection.",
+      "adapter_maturity": "contract-only",
+      "adapters": [
+        {
+          "namespace": "std.inspect",
+          "module": "ecosystem/oplague/inspection.rpr",
+          "contract": "oplage.device-snapshot.v1",
+          "maturity": "contract-only"
+        }
+      ]
+    },
+    {
+      "id": "ventusample",
+      "name": "VentuSample",
+      "repository": "Ivan-VHS/VentuSample",
+      "file_count": 681,
+      "reaper_source_count": 9,
+      "role": "Offline audio generation, sample processing, DSP, musical timebase and production workflows.",
+      "adapter_maturity": "contract-only",
+      "adapters": [
+        {
+          "namespace": "std.audio",
+          "module": "ecosystem/ventusample/audio.rpr",
+          "contract": "ventusample.offline-audio-request.v1",
+          "maturity": "contract-only"
+        }
+      ]
+    },
+    {
+      "id": "dak",
+      "name": "DAK",
+      "repository": "Ivan-VHS/DAK",
+      "file_count": 2863,
+      "reaper_source_count": 234,
+      "role": "Operating system, kernel, boot, services, native desktop, storage and compatibility boundaries.",
+      "adapter_maturity": "contract-only",
+      "adapters": [
+        {
+          "namespace": "std.system",
+          "module": "ecosystem/dak/system.rpr",
+          "contract": "dak.system-request.v1",
+          "maturity": "contract-only"
+        }
+      ]
+    },
+    {
+      "id": "kaskad",
+      "name": "Kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "file_count": 580,
+      "reaper_source_count": 12,
+      "role": "Exact finite arithmetic, mathematical research records and reproducible evidence.",
+      "adapter_maturity": "contract-only",
+      "adapters": [
+        {
+          "namespace": "std.math.exact",
+          "module": "ecosystem/kaskad/math.rpr",
+          "contract": "kaskad.rational.v1",
+          "maturity": "contract-only"
+        }
+      ]
+    },
+    {
+      "id": "ynifed",
+      "name": "Ynifed",
+      "repository": "Ivan-VHS/Ynifed",
+      "file_count": 165,
+      "reaper_source_count": 20,
+      "role": "Repository graph, decision archive, timeline and bounded contract analysis.",
+      "adapter_maturity": "contract-only",
+      "adapters": [
+        {
+          "namespace": "std.repository",
+          "module": "ecosystem/ynifed/repository.rpr",
+          "contract": "ynifed.repository-graph.v1",
+          "maturity": "contract-only"
+        }
+      ]
+    },
+    {
+      "id": "memento",
+      "name": "MEMENTO",
+      "repository": "Ivan-VHS/MEMENTO",
+      "file_count": 105,
+      "reaper_source_count": 9,
+      "role": "Local-first RIFT records, tasks, notes, alerts and workspace lifecycle.",
+      "adapter_maturity": "contract-only",
+      "adapters": [
+        {
+          "namespace": "std.records.rift",
+          "module": "ecosystem/memento/rift.rpr",
+          "contract": "memento.rift-record.v1",
+          "maturity": "contract-only"
+        }
+      ]
+    },
+    {
+      "id": "sam",
+      "name": "SAM",
+      "repository": "Ivan-VHS/SAM",
+      "file_count": 151,
+      "reaper_source_count": 18,
+      "role": "Neural-system catalog, cognitive operations, memory ledger, orchestration and evidence contracts.",
+      "adapter_maturity": "contract-only",
+      "adapters": [
+        {
+          "namespace": "std.neuro",
+          "module": "ecosystem/sam/neuro.rpr",
+          "contract": "sam.neural-event.v1",
+          "maturity": "contract-only"
+        }
+      ]
+    }
+  ],
+  "total_adapter_modules": 10,
+  "promotion_gates": [
+    "source ownership and licence verification",
+    "versioned typed contract and stable errors",
+    "explicit effect and host-capability admission",
+    "bounded resources and cancellation behavior",
+    "domain-specific positive, negative and boundary tests",
+    "target ABI and numerical conformance",
+    "reproducible build and independent review"
+  ],
+  "non_goals": [
+    "mechanical renaming of C/C++/Rust/Go/Python/Swift/Lua or shell sources into .rpr",
+    "claiming that parsing or validating a request invokes a foreign native engine",
+    "ambient filesystem, network, process, device, kernel or real-time audio privileges",
+    "treating a hash or local metric as proof of signer trust or a security verdict"
+  ]
+}
