@@ -1,0 +1,641 @@
+# Reaper Shape Records v1.
+# Eighteen data forms with different topologies, ordering rules and invariants.
+# The module is pure: it validates and constructs values; it performs no I/O.
+
+export make RECORD_FORMS_SCHEMA := "reaper.record-forms.v1"
+export make RECORD_FORMS_VERSION := 1
+export make RECORD_FORMS_COUNT := 18
+
+export craft rf_text(value, limit) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= limit
+}
+
+export craft rf_integer(value) {
+    yield kind(value) == "number" and value % 1 == 0
+}
+
+export craft rf_nonnegative(value) {
+    yield rf_integer(value) and value >= 0
+}
+
+export craft rf_positive(value) {
+    yield rf_integer(value) and value > 0
+}
+
+export craft rf_number(value) {
+    yield kind(value) == "number"
+}
+
+export craft rf_hash(value) {
+    yield kind(value) == "text" and size(value) == 64
+}
+
+export craft rf_unique_text(values, limit) {
+    when kind(values) != "list" or size(values) > limit { yield false }
+    make seen := {}
+    each value in values {
+        when not rf_text(value, 128) { yield false }
+        when value in seen { yield false }
+        change seen[value] := true
+    }
+    yield true
+}
+
+export craft rf_has_vertex(vertices, wanted) {
+    each vertex in vertices {
+        when vertex["id"] == wanted { yield true }
+    }
+    yield false
+}
+
+export craft rf_has_account(accounts, wanted) {
+    yield wanted in accounts
+}
+
+export craft rf_record_kind(record, expected) {
+    when kind(record) != "map" { yield false }
+    when not ("kind" in record) { yield false }
+    yield record["kind"] == expected
+}
+
+export craft rf_sample_rows_valid(rows) {
+    when kind(rows) != "list" or size(rows) > 100000 { yield false }
+    vary previous := -1
+    each row in rows {
+        when kind(row) != "list" or size(row) != 3 { yield false }
+        when not rf_nonnegative(row[0]) or row[0] <= previous { yield false }
+        when not rf_number(row[1]) { yield false }
+        when not rf_text(row[2], 24) { yield false }
+        change previous := row[0]
+    }
+    yield true
+}
+
+# 01 — Ribbon: a monotonic event ribbon; records are clocked beats, not rows.
+export craft ribbon_make(clock, watermark, beats) {
+    yield {
+        "kind": "ribbon",
+        "clock": clock,
+        "watermark": watermark,
+        "beats": beats
+    }
+}
+
+export craft ribbon_valid(value) {
+    when not rf_record_kind(value, "ribbon") { yield false }
+    when not (value["clock"] == "logical" or value["clock"] == "monotonic" or value["clock"] == "wall") { yield false }
+    when not rf_nonnegative(value["watermark"]) { yield false }
+    when kind(value["beats"]) != "list" or size(value["beats"]) == 0 or size(value["beats"]) > 8192 { yield false }
+    vary previous := -1
+    each beat in value["beats"] {
+        when kind(beat) != "list" or size(beat) != 4 { yield false }
+        when not rf_nonnegative(beat[0]) or beat[0] <= previous { yield false }
+        when not rf_text(beat[1], 96) or not rf_text(beat[2], 96) { yield false }
+        when not (kind(beat[3]) == "map" or kind(beat[3]) == "list" or kind(beat[3]) == "text") { yield false }
+        change previous := beat[0]
+    }
+    yield value["watermark"] >= previous
+}
+
+# 02 — Braid: independent lanes, joined by an explicit synchronization policy.
+export craft braid_make(join, lanes) {
+    yield {
+        "kind": "braid",
+        "join": join,
+        "lanes": lanes
+    }
+}
+
+export craft braid_valid(value) {
+    when not rf_record_kind(value, "braid") { yield false }
+    when not (value["join"] == "barrier" or value["join"] == "zip" or value["join"] == "race") { yield false }
+    when kind(value["lanes"]) != "list" or size(value["lanes"]) < 2 or size(value["lanes"]) > 256 { yield false }
+    vary lane_ids := []
+    each lane in value["lanes"] {
+        when kind(lane) != "map" or not ("id" in lane) or not ("steps" in lane) { yield false }
+        when not rf_text(lane["id"], 96) or kind(lane["steps"]) != "list" or size(lane["steps"]) == 0 { yield false }
+        change lane_ids := lane_ids ++ [lane["id"]]
+        when not rf_unique_text(lane_ids, 256) { yield false }
+        when not rf_sample_rows_valid(lane["steps"]) { yield false }
+    }
+    yield true
+}
+
+# 03 — Constellation: a typed graph with explicit vertices and arcs.
+export craft constellation_make(vertices, arcs, directed) {
+    yield {
+        "kind": "constellation",
+        "vertices": vertices,
+        "arcs": arcs,
+        "directed": directed
+    }
+}
+
+export craft constellation_valid(value) {
+    when not rf_record_kind(value, "constellation") { yield false }
+    when kind(value["directed"]) != "bool" { yield false }
+    when kind(value["vertices"]) != "list" or size(value["vertices"]) == 0 or size(value["vertices"]) > 16384 { yield false }
+    when kind(value["arcs"]) != "list" or size(value["arcs"]) > 65536 { yield false }
+    vary ids := []
+    each vertex in value["vertices"] {
+        when kind(vertex) != "map" or not ("id" in vertex) or not ("role" in vertex) { yield false }
+        when not rf_text(vertex["id"], 128) or not rf_text(vertex["role"], 64) { yield false }
+        change ids := ids ++ [vertex["id"]]
+        when not rf_unique_text(ids, 16384) { yield false }
+    }
+    vary seen_arcs := {}
+    each arc in value["arcs"] {
+        when kind(arc) != "list" or size(arc) != 3 { yield false }
+        when not rf_text(arc[0], 128) or not rf_text(arc[1], 128) or not rf_text(arc[2], 64) { yield false }
+        when arc[0] == arc[1] or not (arc[0] in ids) or not (arc[1] in ids) { yield false }
+        make arc_key := arc[0] ++ ">" ++ arc[1] ++ ":" ++ arc[2]
+        when arc_key in seen_arcs { yield false }
+        change seen_arcs[arc_key] := true
+    }
+    yield true
+}
+
+# 04 — Lattice: sparse coordinate storage; empty cells cost nothing.
+export craft lattice_make(width, height, cells) {
+    yield {
+        "kind": "lattice",
+        "extent": [width, height],
+        "cells": cells
+    }
+}
+
+export craft lattice_valid(value) {
+    when not rf_record_kind(value, "lattice") { yield false }
+    when kind(value["extent"]) != "list" or size(value["extent"]) != 2 { yield false }
+    when not rf_positive(value["extent"][0]) or not rf_positive(value["extent"][1]) { yield false }
+    when kind(value["cells"]) != "list" or size(value["cells"]) > 100000 { yield false }
+    make seen := {}
+    each cell in value["cells"] {
+        when kind(cell) != "list" or size(cell) != 4 { yield false }
+        when not rf_nonnegative(cell[0]) or not rf_nonnegative(cell[1]) { yield false }
+        when cell[0] >= value["extent"][0] or cell[1] >= value["extent"][1] { yield false }
+        when not rf_text(cell[2], 48) or not rf_number(cell[3]) or cell[3] < 0 { yield false }
+        make coordinate := text(cell[0]) ++ ":" ++ text(cell[1])
+        when coordinate in seen { yield false }
+        change seen[coordinate] := true
+    }
+    yield true
+}
+
+# 05 — Ledger: double-entry postings. A posting always names both sides.
+export craft ledger_make(unit, accounts, postings) {
+    yield {
+        "kind": "ledger",
+        "unit": unit,
+        "accounts": accounts,
+        "postings": postings
+    }
+}
+
+export craft ledger_valid(value) {
+    when not rf_record_kind(value, "ledger") { yield false }
+    when not rf_text(value["unit"], 16) { yield false }
+    when not rf_unique_text(value["accounts"], 4096) or size(value["accounts"]) < 2 { yield false }
+    when kind(value["postings"]) != "list" or size(value["postings"]) > 100000 { yield false }
+    vary entry_ids := []
+    each posting in value["postings"] {
+        when kind(posting) != "list" or size(posting) != 5 { yield false }
+        when not rf_text(posting[0], 128) or not rf_text(posting[1], 128) or not rf_text(posting[2], 128) { yield false }
+        when posting[1] == posting[2] or not rf_has_account(value["accounts"], posting[1]) or not rf_has_account(value["accounts"], posting[2]) { yield false }
+        when not rf_number(posting[3]) or posting[3] <= 0 { yield false }
+        when not rf_text(posting[4], 256) { yield false }
+        change entry_ids := entry_ids ++ [posting[0]]
+        when not rf_unique_text(entry_ids, 100000) { yield false }
+    }
+    yield true
+}
+
+# 06 — Delta: sparse operations against a known revision; no full-object rewrite.
+export craft delta_make(base_revision, patches) {
+    yield {
+        "kind": "delta",
+        "base_revision": base_revision,
+        "patches": patches
+    }
+}
+
+export craft delta_valid(value) {
+    when not rf_record_kind(value, "delta") { yield false }
+    when not rf_nonnegative(value["base_revision"]) { yield false }
+    when kind(value["patches"]) != "list" or size(value["patches"]) == 0 or size(value["patches"]) > 8192 { yield false }
+    vary touched := {}
+    each patch in value["patches"] {
+        when kind(patch) != "list" or size(patch) != 4 { yield false }
+        when not (patch[0] == "set" or patch[0] == "drop" or patch[0] == "insert" or patch[0] == "increment") { yield false }
+        when kind(patch[1]) != "list" or size(patch[1]) == 0 { yield false }
+        each segment in patch[1] {
+            when not rf_text(segment, 128) { yield false }
+        }
+        make path_key := text(patch[1])
+        when path_key in touched { yield false }
+        change touched[path_key] := true
+        when patch[0] == "increment" and not rf_number(patch[2]) { yield false }
+        when patch[0] == "drop" and patch[2] != nothing { yield false }
+    }
+    yield true
+}
+
+# 07 — Chronicle: bitemporal facts, separating when a fact was true from when it was observed.
+export craft chronicle_make(facts, observed_through) {
+    yield {
+        "kind": "chronicle",
+        "facts": facts,
+        "observed_through": observed_through
+    }
+}
+
+export craft chronicle_valid(value) {
+    when not rf_record_kind(value, "chronicle") { yield false }
+    when not rf_nonnegative(value["observed_through"]) { yield false }
+    when kind(value["facts"]) != "list" or size(value["facts"]) > 100000 { yield false }
+    each fact in value["facts"] {
+        when kind(fact) != "list" or size(fact) != 6 { yield false }
+        when not rf_text(fact[0], 128) or not rf_text(fact[1], 128) { yield false }
+        when not rf_nonnegative(fact[3]) or not rf_nonnegative(fact[5]) { yield false }
+        when fact[4] != nothing and (not rf_nonnegative(fact[4]) or fact[4] < fact[3]) { yield false }
+        when fact[5] > value["observed_through"] { yield false }
+    }
+    yield true
+}
+
+# 08 — Statewheel: explicit guarded transitions instead of a linear status field.
+export craft statewheel_make(start, terminal, moves) {
+    yield {
+        "kind": "statewheel",
+        "start": start,
+        "terminal": terminal,
+        "moves": moves
+    }
+}
+
+export craft statewheel_valid(value) {
+    when not rf_record_kind(value, "statewheel") { yield false }
+    when not rf_text(value["start"], 96) { yield false }
+    when not rf_unique_text(value["terminal"], 512) or size(value["terminal"]) == 0 { yield false }
+    when kind(value["moves"]) != "list" or size(value["moves"]) == 0 or size(value["moves"]) > 8192 { yield false }
+    when value["start"] in value["terminal"] { yield false }
+    vary transition_keys := []
+    each move in value["moves"] {
+        when kind(move) != "list" or size(move) != 4 { yield false }
+        when not rf_text(move[0], 96) or not rf_text(move[1], 96) or not rf_text(move[2], 96) or not rf_text(move[3], 256) { yield false }
+        when move[0] in value["terminal"] { yield false }
+        make transition_key := move[0] ++ ":" ++ move[1]
+        change transition_keys := transition_keys ++ [transition_key]
+        when not rf_unique_text(transition_keys, 8192) { yield false }
+    }
+    yield true
+}
+
+# 09 — Decision grid: priority + predicates + route; tie-breaking is explicit.
+export craft decision_grid_make(inputs, rules, fallback) {
+    yield {
+        "kind": "decision-grid",
+        "inputs": inputs,
+        "rules": rules,
+        "fallback": fallback
+    }
+}
+
+export craft decision_grid_valid(value) {
+    when not rf_record_kind(value, "decision-grid") { yield false }
+    when not rf_unique_text(value["inputs"], 128) or size(value["inputs"]) == 0 { yield false }
+    when kind(value["rules"]) != "list" or size(value["rules"]) == 0 or size(value["rules"]) > 4096 { yield false }
+    when not rf_text(value["fallback"], 256) { yield false }
+    vary priorities := []
+    each rule in value["rules"] {
+        when kind(rule) != "list" or size(rule) != 4 { yield false }
+        when not rf_integer(rule[0]) or kind(rule[1]) != "map" { yield false }
+        when not rf_text(rule[2], 256) or not rf_text(rule[3], 256) { yield false }
+        change priorities := priorities ++ [text(rule[0])]
+        when not rf_unique_text(priorities, 4096) { yield false }
+        each field in keys(rule[1]) {
+            when not (field in value["inputs"]) { yield false }
+        }
+    }
+    yield true
+}
+
+# 10 — Proof net: claims are linked to evidence by typed support/refute edges.
+export craft proof_net_make(claims, evidence, links) {
+    yield {
+        "kind": "proof-net",
+        "claims": claims,
+        "evidence": evidence,
+        "links": links
+    }
+}
+
+export craft proof_net_valid(value) {
+    when not rf_record_kind(value, "proof-net") { yield false }
+    when kind(value["claims"]) != "list" or size(value["claims"]) == 0 or size(value["claims"]) > 4096 { yield false }
+    when kind(value["evidence"]) != "list" or size(value["evidence"]) > 8192 { yield false }
+    when kind(value["links"]) != "list" or size(value["links"]) > 16384 { yield false }
+    vary claim_ids := []
+    each claim in value["claims"] {
+        when kind(claim) != "list" or size(claim) != 3 { yield false }
+        when not rf_text(claim[0], 128) or not rf_text(claim[1], 2048) { yield false }
+        when not (claim[2] == "proposed" or claim[2] == "supported" or claim[2] == "disputed" or claim[2] == "rejected") { yield false }
+        change claim_ids := claim_ids ++ [claim[0]]
+        when not rf_unique_text(claim_ids, 4096) { yield false }
+    }
+    vary evidence_ids := []
+    each evidence in value["evidence"] {
+        when kind(evidence) != "list" or size(evidence) != 4 { yield false }
+        when not rf_text(evidence[0], 128) or not rf_text(evidence[1], 64) or not rf_text(evidence[2], 768) or not rf_hash(evidence[3]) { yield false }
+        change evidence_ids := evidence_ids ++ [evidence[0]]
+        when not rf_unique_text(evidence_ids, 8192) { yield false }
+        when evidence[0] in claim_ids { yield false }
+    }
+    each link in value["links"] {
+        when kind(link) != "list" or size(link) != 3 { yield false }
+        when not (link[0] in claim_ids) or not (link[1] in evidence_ids) { yield false }
+        when not (link[2] == "supports" or link[2] == "refutes" or link[2] == "qualifies") { yield false }
+    }
+    yield true
+}
+
+# 11 — Spectrum: channel-oriented time series with independent clocks.
+export craft spectrum_make(signals, watermark) {
+    yield {
+        "kind": "spectrum",
+        "signals": signals,
+        "watermark": watermark
+    }
+}
+
+export craft spectrum_valid(value) {
+    when not rf_record_kind(value, "spectrum") { yield false }
+    when not rf_nonnegative(value["watermark"]) { yield false }
+    when kind(value["signals"]) != "list" or size(value["signals"]) == 0 or size(value["signals"]) > 1024 { yield false }
+    vary signal_ids := []
+    each signal in value["signals"] {
+        when kind(signal) != "list" or size(signal) != 3 { yield false }
+        when not rf_text(signal[0], 128) or not rf_text(signal[1], 24) or not rf_sample_rows_valid(signal[2]) { yield false }
+        change signal_ids := signal_ids ++ [signal[0]]
+        when not rf_unique_text(signal_ids, 1024) { yield false }
+        when size(signal[2]) > 0 and signal[2][size(signal[2]) - 1][0] > value["watermark"] { yield false }
+    }
+    yield true
+}
+
+# 12 — Reservoir: resource budgets plus signed movements and an auditable quota.
+export craft reservoir_make(quotas, movements) {
+    yield {
+        "kind": "reservoir",
+        "quotas": quotas,
+        "movements": movements
+    }
+}
+
+export craft reservoir_valid(value) {
+    when not rf_record_kind(value, "reservoir") { yield false }
+    when kind(value["quotas"]) != "list" or size(value["quotas"]) == 0 or size(value["quotas"]) > 2048 { yield false }
+    when kind(value["movements"]) != "list" or size(value["movements"]) > 32768 { yield false }
+    vary quota_ids := []
+    each quota in value["quotas"] {
+        when kind(quota) != "list" or size(quota) != 5 { yield false }
+        when not rf_text(quota[0], 96) or not rf_text(quota[1], 48) { yield false }
+        when not rf_nonnegative(quota[2]) or not rf_nonnegative(quota[3]) or not rf_nonnegative(quota[4]) { yield false }
+        when quota[3] + quota[4] > quota[2] { yield false }
+        change quota_ids := quota_ids ++ [quota[0]]
+        when not rf_unique_text(quota_ids, 2048) { yield false }
+    }
+    each movement in value["movements"] {
+        when kind(movement) != "list" or size(movement) != 4 { yield false }
+        when not (movement[0] in quota_ids) or not rf_number(movement[1]) or movement[1] == 0 { yield false }
+        when not rf_text(movement[2], 128) or not rf_nonnegative(movement[3]) { yield false }
+    }
+    yield true
+}
+
+# 13 — Capsule: payload guarded by grants, denials, expiry and explicit budgets.
+export craft capsule_make(principal, capabilities, forbidden, budget, expires, payload) {
+    yield {
+        "kind": "capsule",
+        "principal": principal,
+        "capabilities": capabilities,
+        "forbidden": forbidden,
+        "budget": budget,
+        "expires": expires,
+        "payload": payload
+    }
+}
+
+export craft capsule_valid(value) {
+    when not rf_record_kind(value, "capsule") { yield false }
+    when not rf_text(value["principal"], 128) { yield false }
+    when not rf_unique_text(value["capabilities"], 256) or not rf_unique_text(value["forbidden"], 256) { yield false }
+    each capability in value["capabilities"] {
+        when capability in value["forbidden"] { yield false }
+    }
+    when kind(value["budget"]) != "map" or not ("steps" in value["budget"]) or not ("bytes" in value["budget"]) { yield false }
+    when not rf_positive(value["budget"]["steps"]) or not rf_positive(value["budget"]["bytes"]) { yield false }
+    when not rf_nonnegative(value["expires"]) { yield false }
+    yield "payload" in value
+}
+
+# 14 — Mesh: replica versions with vector clocks and deterministic merge policy.
+export craft mesh_make(peers, versions, merge) {
+    yield {
+        "kind": "mesh",
+        "peers": peers,
+        "versions": versions,
+        "merge": merge
+    }
+}
+
+export craft mesh_valid(value) {
+    when not rf_record_kind(value, "mesh") { yield false }
+    when not (value["merge"] == "lww" or value["merge"] == "counter" or value["merge"] == "set-union") { yield false }
+    when kind(value["peers"]) != "list" or size(value["peers"]) < 2 or size(value["peers"]) > 256 { yield false }
+    when kind(value["versions"]) != "list" or size(value["versions"]) > 65536 { yield false }
+    vary peer_ids := []
+    each peer in value["peers"] {
+        when kind(peer) != "list" or size(peer) != 3 { yield false }
+        when not rf_text(peer[0], 96) or not rf_nonnegative(peer[1]) or kind(peer[2]) != "map" { yield false }
+        change peer_ids := peer_ids ++ [peer[0]]
+        when not rf_unique_text(peer_ids, 256) { yield false }
+        each clock_peer in keys(peer[2]) {
+            when not (clock_peer in peer_ids) and not rf_nonnegative(peer[2][clock_peer]) { yield false }
+            when not rf_nonnegative(peer[2][clock_peer]) { yield false }
+        }
+    }
+    vary version_keys := []
+    each version in value["versions"] {
+        when kind(version) != "list" or size(version) != 5 { yield false }
+        when not rf_text(version[0], 256) or not (version[1] in peer_ids) or not rf_positive(version[2]) { yield false }
+        when kind(version[4]) != "bool" { yield false }
+        make version_key := version[0] ++ ":" ++ version[1] ++ ":" ++ text(version[2])
+        change version_keys := version_keys ++ [version_key]
+        when not rf_unique_text(version_keys, 65536) { yield false }
+    }
+    yield true
+}
+
+# 15 — Lens: a declarative projection and filter plan, separate from stored data.
+export craft lens_make(source, pick, predicates, order, take) {
+    yield {
+        "kind": "lens",
+        "source": source,
+        "pick": pick,
+        "predicates": predicates,
+        "order": order,
+        "take": take
+    }
+}
+
+export craft lens_valid(value) {
+    when not rf_record_kind(value, "lens") { yield false }
+    when not rf_text(value["source"], 256) { yield false }
+    when not rf_unique_text(value["pick"], 256) or size(value["pick"]) == 0 { yield false }
+    when not rf_unique_text(value["order"], 128) { yield false }
+    when not rf_positive(value["take"]) or value["take"] > 1000000 { yield false }
+    when kind(value["predicates"]) != "list" or size(value["predicates"]) > 256 { yield false }
+    each predicate in value["predicates"] {
+        when kind(predicate) != "list" or size(predicate) != 3 { yield false }
+        when not rf_text(predicate[0], 256) { yield false }
+        when not (predicate[1] == "eq" or predicate[1] == "ne" or predicate[1] == "gt" or predicate[1] == "gte" or predicate[1] == "lt" or predicate[1] == "lte" or predicate[1] == "contains") { yield false }
+    }
+    yield true
+}
+
+# 16 — Route: hop-by-hop delivery semantics; fallback is not hidden retry logic.
+export craft route_make(source, steps, delivery, fallback) {
+    yield {
+        "kind": "route",
+        "source": source,
+        "steps": steps,
+        "delivery": delivery,
+        "fallback": fallback
+    }
+}
+
+export craft route_valid(value) {
+    when not rf_record_kind(value, "route") { yield false }
+    when not rf_text(value["source"], 128) { yield false }
+    when not (value["delivery"] == "at-most-once" or value["delivery"] == "at-least-once" or value["delivery"] == "exactly-once") { yield false }
+    when not rf_unique_text(value["fallback"], 128) { yield false }
+    when kind(value["steps"]) != "list" or size(value["steps"]) == 0 or size(value["steps"]) > 4096 { yield false }
+    vary previous := -1
+    each hop in value["steps"] {
+        when kind(hop) != "list" or size(hop) != 4 { yield false }
+        when not rf_positive(hop[0]) or hop[0] <= previous { yield false }
+        when not rf_text(hop[1], 128) or not rf_text(hop[2], 128) or not rf_text(hop[3], 256) { yield false }
+        change previous := hop[0]
+    }
+    yield true
+}
+
+# 17 — Checkpoint: content-addressed pages plus a declared consistency boundary.
+export craft checkpoint_make(generation, root, parent, pages, consistency) {
+    yield {
+        "kind": "checkpoint",
+        "generation": generation,
+        "root": root,
+        "parent": parent,
+        "pages": pages,
+        "consistency": consistency
+    }
+}
+
+export craft checkpoint_valid(value) {
+    when not rf_record_kind(value, "checkpoint") { yield false }
+    when not rf_positive(value["generation"]) or not rf_hash(value["root"]) { yield false }
+    when value["parent"] != nothing and not rf_hash(value["parent"]) { yield false }
+    when not (value["consistency"] == "atomic" or value["consistency"] == "quiescent" or value["consistency"] == "eventual") { yield false }
+    when kind(value["pages"]) != "list" or size(value["pages"]) == 0 or size(value["pages"]) > 65536 { yield false }
+    vary previous := -1
+    each page in value["pages"] {
+        when kind(page) != "list" or size(page) != 3 { yield false }
+        when not rf_nonnegative(page[0]) or page[0] <= previous { yield false }
+        when not rf_hash(page[1]) or not rf_positive(page[2]) { yield false }
+        change previous := page[0]
+    }
+    yield true
+}
+
+# 18 — Mosaic: chunked columnar or row-major storage with sparse byte ranges.
+export craft mosaic_make(layout, columns, chunks) {
+    yield {
+        "kind": "mosaic",
+        "layout": layout,
+        "columns": columns,
+        "chunks": chunks
+    }
+}
+
+export craft mosaic_valid(value) {
+    when not rf_record_kind(value, "mosaic") { yield false }
+    when not (value["layout"] == "columnar" or value["layout"] == "row-major" or value["layout"] == "sparse") { yield false }
+    when kind(value["columns"]) != "list" or size(value["columns"]) == 0 or size(value["columns"]) > 1024 { yield false }
+    when kind(value["chunks"]) != "list" or size(value["chunks"]) == 0 or size(value["chunks"]) > 65536 { yield false }
+    vary column_names := []
+    each column in value["columns"] {
+        when kind(column) != "list" or size(column) != 2 { yield false }
+        when not rf_text(column[0], 128) or not rf_text(column[1], 32) { yield false }
+        change column_names := column_names ++ [column[0]]
+        when not rf_unique_text(column_names, 1024) { yield false }
+    }
+    vary previous_end := -1
+    each chunk in value["chunks"] {
+        when kind(chunk) != "list" or size(chunk) != 5 { yield false }
+        when not rf_nonnegative(chunk[0]) or not rf_positive(chunk[1]) { yield false }
+        when chunk[0] < previous_end { yield false }
+        when not (chunk[2] == "raw" or chunk[2] == "delta" or chunk[2] == "rle" or chunk[2] == "dict") { yield false }
+        when not rf_positive(chunk[3]) or not rf_hash(chunk[4]) { yield false }
+        change previous_end := chunk[0] + chunk[1]
+    }
+    yield true
+}
+
+# One strict entrypoint for consumers that dispatch by the form discriminator.
+export craft record_form_valid(value) {
+    when kind(value) != "map" or not ("kind" in value) { yield false }
+    when value["kind"] == "ribbon" { yield ribbon_valid(value) }
+    when value["kind"] == "braid" { yield braid_valid(value) }
+    when value["kind"] == "constellation" { yield constellation_valid(value) }
+    when value["kind"] == "lattice" { yield lattice_valid(value) }
+    when value["kind"] == "ledger" { yield ledger_valid(value) }
+    when value["kind"] == "delta" { yield delta_valid(value) }
+    when value["kind"] == "chronicle" { yield chronicle_valid(value) }
+    when value["kind"] == "statewheel" { yield statewheel_valid(value) }
+    when value["kind"] == "decision-grid" { yield decision_grid_valid(value) }
+    when value["kind"] == "proof-net" { yield proof_net_valid(value) }
+    when value["kind"] == "spectrum" { yield spectrum_valid(value) }
+    when value["kind"] == "reservoir" { yield reservoir_valid(value) }
+    when value["kind"] == "capsule" { yield capsule_valid(value) }
+    when value["kind"] == "mesh" { yield mesh_valid(value) }
+    when value["kind"] == "lens" { yield lens_valid(value) }
+    when value["kind"] == "route" { yield route_valid(value) }
+    when value["kind"] == "checkpoint" { yield checkpoint_valid(value) }
+    when value["kind"] == "mosaic" { yield mosaic_valid(value) }
+    yield false
+}
+
+export craft record_form_catalog() {
+    yield [
+        {"kind": "ribbon", "form": "monotonic event ribbon", "advantage": "append-only ordered events"},
+        {"kind": "braid", "form": "parallel lanes", "advantage": "explicit synchronization without flattening"},
+        {"kind": "constellation", "form": "typed graph", "advantage": "direct dependency and relationship traversal"},
+        {"kind": "lattice", "form": "sparse coordinate grid", "advantage": "empty space consumes no records"},
+        {"kind": "ledger", "form": "double-entry postings", "advantage": "every transfer has two accountable sides"},
+        {"kind": "delta", "form": "sparse patch stream", "advantage": "store only changed paths"},
+        {"kind": "chronicle", "form": "bitemporal facts", "advantage": "separate valid time from observation time"},
+        {"kind": "statewheel", "form": "guarded transition wheel", "advantage": "legal state changes are explicit"},
+        {"kind": "decision-grid", "form": "priority rule matrix", "advantage": "deterministic policy conflict handling"},
+        {"kind": "proof-net", "form": "claim/evidence graph", "advantage": "traceable support, refutation and qualification"},
+        {"kind": "spectrum", "form": "channel time series", "advantage": "independent clocks and watermarks"},
+        {"kind": "reservoir", "form": "quota plus movement journal", "advantage": "separate reserved, consumed and remaining capacity"},
+        {"kind": "capsule", "form": "capability envelope", "advantage": "explicit grants, denials, expiry and budgets"},
+        {"kind": "mesh", "form": "replica/vector-clock set", "advantage": "merge policy is data, not an assumption"},
+        {"kind": "lens", "form": "declarative projection", "advantage": "separate read model from stored structure"},
+        {"kind": "route", "form": "delivery-aware hop chain", "advantage": "delivery guarantees and fallbacks are visible"},
+        {"kind": "checkpoint", "form": "content-addressed page set", "advantage": "incremental snapshots and lineage"},
+        {"kind": "mosaic", "form": "typed chunk layout", "advantage": "columnar, row-major or sparse packing"}
+    ]
+}
