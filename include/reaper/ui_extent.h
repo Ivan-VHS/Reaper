@@ -48,6 +48,8 @@ int reaper_ui_intervals_overlap(double first_start, double first_end, double sec
 
 /* Reduced motion wins over eco visuals; eco visuals cap retained motion at 80 ms. */
 int reaper_ui_motion_duration(unsigned int requested_ms, int reduce_motion, int eco_visuals, unsigned int *effective_ms);
+/* Resolve a logical hit target large enough to meet a physical-pixel minimum. */
+int reaper_ui_accessible_target_extent(double preferred_logical, double display_scale, double minimum_physical_px, double *resolved_logical);
 int reaper_ui_breakpoint_for_width(double viewport_width, ReaperUiBreakpoint *breakpoint);
 
 /* Plan a stable, row-major grid. Without wrapping, columns equals item_count. */
