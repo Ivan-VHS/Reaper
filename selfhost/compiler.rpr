@@ -471,7 +471,7 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
         make binding_id := "binding:" ++ name ++ ":" ++ compiler_int_text(token[2]) ++ ":" ++ compiler_int_text(token[3])
         make symbol := [binding_id, name, value[1][1][1], node[2][1]]
         make next_symbols := push(symbols, symbol)
-        make typed := compiler_typed_node("declare", unit_type, binding_id, [], span, [name, node[2][1]], [value[1]], source_length)
+        make typed := compiler_typed_node("declare", unit_type, binding_id, value[1][3], span, [name, node[2][1]], [value[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed declaration", token) }
         yield ["OK", typed[1], next_symbols]
     }
@@ -490,7 +490,7 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
         when value[1][1][1] != found[1][2] {
             yield compiler_error("RPR-E3104", "assignment type mismatch for " ++ name, token)
         }
-        make typed := compiler_typed_node("change", unit_type, found[1][0], [], span, name, [value[1]], source_length)
+        make typed := compiler_typed_node("change", unit_type, found[1][0], value[1][3], span, name, [value[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed assignment", token) }
         yield ["OK", typed[1], symbols]
     }
@@ -498,7 +498,8 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
     when kind == "emit" {
         make value := compiler_analyze_expression(source, node[3][0], symbols)
         when value[0] != "OK" { yield value }
-        make typed := compiler_typed_node("emit", unit_type, nothing, ["io"], span, nothing, [value[1]], source_length)
+        make emit_effects := compiler_effect_union(value[1][3], ["io"])
+        make typed := compiler_typed_node("emit", unit_type, nothing, emit_effects, span, nothing, [value[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed emit", token) }
         yield ["OK", typed[1], symbols]
     }
@@ -694,7 +695,7 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
         when returned[1][1][1] != "i64" {
             yield compiler_error("RPR-E3132", "execution kernel v2 craft functions return i64 values", token)
         }
-        make typed_yield := compiler_typed_node("yield", unit_type, nothing, [], span, function_id, [returned[1]], source_length)
+        make typed_yield := compiler_typed_node("yield", unit_type, nothing, returned[1][3], span, function_id, [returned[1]], source_length)
         when typed_yield[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed function return", token) }
         yield ["OK", typed_yield[1], symbols]
     }
@@ -702,7 +703,7 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
     when kind == "expression" {
         make value := compiler_analyze_expression(source, node[3][0], symbols)
         when value[0] != "OK" { yield value }
-        make typed := compiler_typed_node("expression", value[1][1][1], nothing, [], span, nothing, [value[1]], source_length)
+        make typed := compiler_typed_node("expression", value[1][1][1], nothing, value[1][3], span, nothing, [value[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed expression statement", token) }
         yield ["OK", typed[1], symbols]
     }
