@@ -22,6 +22,7 @@ from .gui_builder_project import (
     load_project,
     new_project,
     save_project,
+    resolve_project_layout,
     validate_project,
 )
 
@@ -311,33 +312,7 @@ class RguiDesignerWindow(tk.Toplevel):
         self._drag_component = None
 
     def _absolute_frames(self) -> dict[int, tuple[float, float, float, float]]:
-        by_id = {node["id"]: node for node in self.project["nodes"]}
-        root_id = self.project["root_id"]
-        result: dict[int, tuple[float, float, float, float]] = {}
-        root = by_id[root_id]
-        rf = root["frame"]
-        result[root_id] = (float(rf["x"]), float(rf["y"]), float(rf["width"]), float(rf["height"]))
-        pending = [node for node in self.project["nodes"] if node["id"] != root_id]
-        for _pass in range(len(pending) + 1):
-            remaining = []
-            progress = False
-            for node in pending:
-                parent = result.get(node["parent_id"])
-                if parent is None:
-                    remaining.append(node)
-                    continue
-                frame = node["frame"]
-                result[node["id"]] = (
-                    parent[0] + float(frame["x"]),
-                    parent[1] + float(frame["y"]),
-                    float(frame["width"]),
-                    float(frame["height"]),
-                )
-                progress = True
-            pending = remaining
-            if not pending or not progress:
-                break
-        return result
+        return resolve_project_layout(self.project)
 
     def _render_all(self) -> None:
         self._draw_canvas()
@@ -395,10 +370,11 @@ class RguiDesignerWindow(tk.Toplevel):
         for y in range(int(root_box[1] + grid), int(root_box[3]), grid):
             self.canvas.create_line(root_box[0], y, root_box[2], y, fill=theme["border"], dash=(1, 6))
 
+        absolute_frames = self._absolute_frames()
         for node in self.project["nodes"]:
             if node["id"] == self.project["root_id"] or not node.get("visible", True):
                 continue
-            absolute = self._absolute_frames().get(node["id"])
+            absolute = absolute_frames.get(node["id"])
             if absolute is None:
                 continue
             x, y, w, h = absolute
@@ -566,7 +542,7 @@ class RguiDesignerWindow(tk.Toplevel):
             "max_height": 1000000,
             "gap": 0,
             "grid_columns": 0,
-            "dock_edge": "none",
+            "dock_edge": "left" if parent["layout"] == "dock" else "none",
             "visible": True,
             "enabled": True,
             "text": component.replace("_", " ").title() if component in {"button", "label"} else "",
@@ -583,6 +559,7 @@ class RguiDesignerWindow(tk.Toplevel):
         mutation()
         try:
             validate_project(self.project)
+            resolve_project_layout(self.project)
         except Exception:
             previous = self.history.undo()
             if previous is not None:
