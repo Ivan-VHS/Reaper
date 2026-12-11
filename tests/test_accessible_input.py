@@ -30,6 +30,15 @@ class AccessibleInputTests(unittest.TestCase):
         self.assertIn("craft double_", source)
         parse(source, "<joystick-test>")
 
+    def test_every_field_choice_generates_parseable_source(self) -> None:
+        for spec in block_specs():
+            for field in spec.fields:
+                for choice in field.choices:
+                    with self.subTest(block=spec.kind, field=field.key, choice=choice):
+                        block = create_block(spec.kind)
+                        set_block_field(block, field.key, choice)
+                        parse(render_program([block]), "<joystick-choice-test>")
+
     def test_generated_program_executes_on_the_reference_runtime(self) -> None:
         blocks = [create_block(spec.kind) for spec in block_specs()]
         output: list[str] = []
