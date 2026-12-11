@@ -51,8 +51,6 @@ class JoystickStudio(tk.Toplevel):
         self.bind("<Left>", lambda _event: self._focus_step(-1), add="+")
         self.bind("<Down>", lambda _event: self._focus_step(1), add="+")
         self.bind("<Right>", lambda _event: self._focus_step(1), add="+")
-        self.bind("<space>", self._activate_focused, add="+")
-        self.bind("<Return>", self._activate_focused, add="+")
         self.bind("<Escape>", lambda _event: (self.close(), "break")[1], add="+")
         self.after(80, self._focus_first_button)
         self._poll_job = self.after(50, self._poll_gamepad)
@@ -63,6 +61,11 @@ class JoystickStudio(tk.Toplevel):
         style.configure("JoystickAction.TButton", font=("Segoe UI", 12, "bold"), padding=(12, 10))
         style.configure("JoystickTitle.TLabel", font=("Segoe UI", 18, "bold"))
         style.configure("JoystickHelp.TLabel", font=("Segoe UI", 11))
+
+    def _bind_action_button(self, button: ttk.Button) -> None:
+        """Let switch users activate a focused control with one deliberate press."""
+        button.bind("<space>", lambda _event, target=button: (target.invoke(), "break")[1])
+        button.bind("<Return>", lambda _event, target=button: (target.invoke(), "break")[1])
 
     def _build(self) -> None:
         root = ttk.Frame(self, padding=14)
@@ -101,6 +104,7 @@ class JoystickStudio(tk.Toplevel):
                 style="Joystick.TButton",
                 command=lambda kind=spec.kind: self.add_block(kind),
             )
+            self._bind_action_button(button)
             button.grid(row=index // 2, column=index % 2, sticky="nsew", padx=3, pady=4)
             self._add_buttons.append(button)
         add_grid.columnconfigure(0, weight=1)
@@ -112,10 +116,12 @@ class JoystickStudio(tk.Toplevel):
         self._previous_button = ttk.Button(
             navigation, text="← Предыдущий", style="JoystickAction.TButton", command=lambda: self.select_relative(-1)
         )
+        self._bind_action_button(self._previous_button)
         self._previous_button.pack(side="left", fill="x", expand=True, padx=(0, 3))
         self._next_button = ttk.Button(
             navigation, text="Следующий →", style="JoystickAction.TButton", command=lambda: self.select_relative(1)
         )
+        self._bind_action_button(self._next_button)
         self._next_button.pack(side="left", fill="x", expand=True, padx=(3, 0))
         ttk.Label(palette, textvariable=self._position, style="JoystickHelp.TLabel").pack(anchor="w", pady=(8, 0))
 
@@ -124,14 +130,17 @@ class JoystickStudio(tk.Toplevel):
         self._up_button = ttk.Button(
             reorder, text="Поднять блок", style="JoystickAction.TButton", command=lambda: self.move_current(-1)
         )
+        self._bind_action_button(self._up_button)
         self._up_button.pack(side="left", fill="x", expand=True, padx=(0, 3))
         self._down_button = ttk.Button(
             reorder, text="Опустить блок", style="JoystickAction.TButton", command=lambda: self.move_current(1)
         )
+        self._bind_action_button(self._down_button)
         self._down_button.pack(side="left", fill="x", expand=True, padx=(3, 0))
         self._remove_button = ttk.Button(
             palette, text="Удалить выбранный блок", style="JoystickAction.TButton", command=self.remove_current
         )
+        self._bind_action_button(self._remove_button)
         self._remove_button.pack(fill="x", pady=(6, 0))
 
         ttk.Label(inspector, text="3. НАСТРОЙТЕ ВЫБРАННЫЙ БЛОК", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 8))
@@ -160,18 +169,22 @@ class JoystickStudio(tk.Toplevel):
         self._scan_button = ttk.Button(
             footer, text="Включить автосканирование", style="JoystickAction.TButton", command=self.toggle_scan
         )
+        self._bind_action_button(self._scan_button)
         self._scan_button.pack(side="left", padx=(0, 5))
         self._check_button = ttk.Button(
             footer, text="Проверить код", style="JoystickAction.TButton", command=self.check_code
         )
+        self._bind_action_button(self._check_button)
         self._check_button.pack(side="left", padx=5)
         self._insert_button = ttk.Button(
             footer, text="Вставить в редактор", style="JoystickAction.TButton", command=self.insert_code
         )
+        self._bind_action_button(self._insert_button)
         self._insert_button.pack(side="left", padx=5)
         self._close_button = ttk.Button(
             footer, text="Закрыть", style="JoystickAction.TButton", command=self.close
         )
+        self._bind_action_button(self._close_button)
         self._close_button.pack(side="right")
         ttk.Label(root, textvariable=self._status, wraplength=970).pack(anchor="w", pady=(8, 0))
 
@@ -294,6 +307,7 @@ class JoystickStudio(tk.Toplevel):
                     style="Joystick.TButton",
                     command=lambda key=field_spec.key: self._cycle_field(key),
                 )
+                self._bind_action_button(button)
                 button.pack(fill="x", pady=4)
                 self._field_buttons.append(button)
         else:
