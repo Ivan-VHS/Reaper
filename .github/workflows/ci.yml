@@ -101,6 +101,16 @@ jobs:
         run: python -m unittest tests.test_conformance -v
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Validate Reaper legacy-retirement gate
+        run: python -m reaper --check migration/legacy_retirement_gate.rpr
+      - name: Execute legacy-retirement gate on reference runtime
+        run: |
+          python -m reaper migration/legacy_retirement_gate.rpr | tee legacy-retirement-treewalk.txt
+          grep -qx "Reaper legacy-retirement gate vectors passed" legacy-retirement-treewalk.txt
+      - name: Execute legacy-retirement gate on VM
+        run: |
+          python -m reaper --engine vm migration/legacy_retirement_gate.rpr | tee legacy-retirement-vm.txt
+          grep -qx "Reaper legacy-retirement gate vectors passed" legacy-retirement-vm.txt
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
       - name: Validate Semantic Vocabulary Engine v1 example
