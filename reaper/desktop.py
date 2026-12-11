@@ -333,14 +333,11 @@ class ReaperStudio(tk.Tk):
 
     def _insert_joystick_source(self, source: str) -> None:
         """Insert validated visual output at the caret without executing it."""
-        existing = self.editor.get("1.0", "end-1c")
-        if existing and not existing.endswith("\n"):
-            separator = "\n\n"
-        elif existing:
-            separator = "\n"
-        else:
-            separator = ""
-        self.editor.insert("insert", separator + source + "\n")
+        before = self.editor.get("1.0", "insert")
+        after = self.editor.get("insert", "end-1c")
+        prefix = "" if not before or before.endswith("\n") else "\n"
+        suffix = "" if not after or after.startswith("\n") else "\n"
+        self.editor.insert("insert", prefix + source + suffix)
         self._input_mode.set("keyboard")
         self.editor.focus_set()
         self._schedule_highlight()
