@@ -535,7 +535,15 @@ export craft environment_modifier_preview(state, plan) {
     when plan[4] == "blocked" or plan[4] == "approval_required" { yield nothing }
     when plan[4] == "no_change" { yield [state, ["preview", "no-change", true]] }
     vary flags := state[5]
-    each feature_id in plan[15] { change flags := push(flags, "accept-partial:" ++ feature_id) }
+    each feature_id in plan[15] {
+        make feature := environment_modifier_find_row(environment_modifier_feature_catalog(), feature_id)
+        when feature[2] == "opt-in" {
+            change flags := push(flags, "accept-opt-in:" ++ feature_id)
+        }
+        otherwise {
+            change flags := push(flags, "accept-partial:" ++ feature_id)
+        }
+    }
     make candidate := [ENVIRONMENT_MODIFIER_SCHEMA, plan[8], plan[9], plan[10], state[4] + 1, unique(flags), "ready"]
     when not environment_modifier_validate_state(candidate) { yield nothing }
     yield [candidate, ["preview", "candidate-valid", true]]
@@ -612,14 +620,6 @@ export craft environment_modifier_audit_valid(record) {
     when kind(record) != "list" or size(record) != 10 { yield false }
     yield record[0] == ENVIRONMENT_MODIFIER_SCHEMA and kind(record[1]) == "text" and kind(record[2]) == "text" and environment_modifier_is_integer(record[3]) and (record[5] == true or record[5] == false) and record[9] == "pure-plan-no-host-effect"
 }
-# Contract note 001: Requests describe behavior and never create permission by themselves.
-# Contract note 002: Only a trusted host can authenticate who approved a capability.
-# Contract note 003: A target profile must exist in the foundational Environment catalog.
-# Contract note 004: This planner never changes Reaper grammar or evaluation semantics.
-# Contract note 005: All resource changes remain under the six global hard ceilings.
-# Contract note 006: Denied capabilities remain denied after preview and rollback.
-# Contract note 007: Physical hardware is outside generic automatic environment adaptation.
-# Contract note 008: Partial feature support remains visible in state and audit records.
 # Contract note 009: Plans are deterministic for identical state, task and approval inputs.
 # Contract note 010: Monotonic revisions reject stale plans and concurrent overwrite attempts.
 # Contract note 011: Preview computes candidate data and performs no external operation.
