@@ -269,6 +269,42 @@ craft parse_program(tokens) {
         yield ["each", token, name[1], [iterable, body]]
     }
 
+    craft parse_match(token) {
+        make subject := parse_bp(1)
+        when failed { yield subject }
+        make open := consume("{", "expected '{' after match value")
+        when failed { yield open }
+        vary arms := []
+        skip_newlines()
+        loop while not failed and peek()[0] != "}" and peek()[0] != "EOF" {
+            when peek()[0] == "CASE" {
+                make case_token := advance()
+                make pattern := parse_bp(1)
+                when failed { yield pattern }
+                make body := parse_block()
+                when failed { yield body }
+                change arms := push(arms, ["case", case_token, pattern, [body]])
+            } otherwise {
+                when peek()[0] == "OTHERWISE" {
+                    make otherwise_token := advance()
+                    make otherwise_body := parse_block()
+                    when failed { yield otherwise_body }
+                    change arms := push(arms, ["case_else", otherwise_token, nothing, [otherwise_body]])
+                } otherwise {
+                    yield fail("expected 'case' or 'otherwise' in match body", peek())
+                }
+            }
+            skip_newlines()
+        }
+        when not failed and peek()[0] != "}" {
+            yield fail("expected '}' after match arms", peek())
+        }
+        when not failed { make close := advance() }
+        vary children := [subject]
+        each arm in arms { change children := push(children, arm) }
+        yield ["match", token, nothing, children]
+    }
+
     craft parse_while(token) {
         make while_token := consume("WHILE", "expected 'while' after 'loop'")
         when failed { yield while_token }
@@ -364,6 +400,18 @@ craft parse_program(tokens) {
         when kind == "LOOP" {
             make token := advance()
             yield parse_while(token)
+        }
+
+        when kind == "MATCH" {
+            make token := advance()
+            yield parse_match(token)
+        }
+
+        when kind == "DEFER" {
+            make token := advance()
+            make body := parse_block()
+            when failed { yield body }
+            yield ["defer", token, nothing, [body]]
         }
 
         when kind == "BREAK" {
