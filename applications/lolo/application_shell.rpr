@@ -28,7 +28,7 @@ export craft action_valid(page, action) {
 
 export craft command_decision(page, action, capability_granted, confirmed) {
     when not action_valid(page, action) { yield "deny-unknown-action" }
-    make effect := "read"
+    vary effect := "read"
     when action == "create-local" or action == "edit-local" or action == "edit-draft" or action == "save-draft" or action == "enqueue-draft" or action == "cancel-local" or action == "archive" or action == "save-preferences" { change effect := "write" }
     when action == "create-draft" or action == "preview-enqueue" or action == "discard-preview" or action == "preview-export" or action == "preview-policy" { change effect := "plan" }
     yield core["authorize_action"](effect, "application", capability_granted, confirmed)
