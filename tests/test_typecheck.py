@@ -234,6 +234,19 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertIn("RPR-T0008", [item.code for item in result.diagnostics])
 
+    def test_zdmo_rejects_invalid_literal_metadata_and_unknown_fields(self):
+        invalid_rank = check_source('make award := 7 =+ {rank: "platinum"}')
+        self.assertFalse(invalid_rank.ok)
+        self.assertIn("RPR-T0018", [item.code for item in invalid_rank.diagnostics])
+
+        invalid_pool = check_source('make hidden := 7 =$= {bytes: 128, ttl: 4, tag: "shadow"}')
+        self.assertFalse(invalid_pool.ok)
+        self.assertIn("RPR-T0018", [item.code for item in invalid_pool.diagnostics])
+
+        unknown_field = check_source('make award := 7 =+ {rank: "gold", secret: "x"}')
+        self.assertFalse(unknown_field.ok)
+        self.assertIn("RPR-T0018", [item.code for item in unknown_field.diagnostics])
+
     def test_zdmo_rejects_non_map_metadata(self):
         result = check_source('make award := 7 =+ "gold"')
         self.assertFalse(result.ok)
