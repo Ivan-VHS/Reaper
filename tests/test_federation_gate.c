@@ -54,6 +54,10 @@ int main(void) {
     assert(reaper_federation_evaluate(&candidate, &decision) == REAPER_FEDERATION_INVALID_REPOSITORY);
 
     candidate = valid_candidate();
+    candidate.repository = "../Reaper";
+    assert(reaper_federation_evaluate(&candidate, &decision) == REAPER_FEDERATION_INVALID_REPOSITORY);
+
+    candidate = valid_candidate();
     candidate.contract_sha256 = "not-a-hash";
     assert(reaper_federation_evaluate(&candidate, &decision) == REAPER_FEDERATION_INVALID_DIGEST);
 
