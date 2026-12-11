@@ -210,8 +210,8 @@ when_statement      = "when", expression, block,
 each_statement      = "each", pattern, "in", expression, block ;
 while_statement     = "loop", "while", expression, block ;
 
-guard_statement     = "guard", [ "(" ], expression, [ ")" ],
-                      "else", block ;
+guard_statement     = "guard", expression, "else", block
+                     | "guard", "(", expression, ")", "else", block ;
 
 with_statement      = "with", "(",
                       expression, "as", pattern, ")",
@@ -261,7 +261,8 @@ pattern_list        = pattern, { ",", pattern }, [ "," ] ;
 map_pattern_fields  = map_pattern_field,
                       { ",", map_pattern_field } ;
 map_pattern_field   = IDENT, ":", pattern ;
-range_pattern       = expression, ( "..=" | "..<" ), expression ;
+range_pattern       = range_bound, ( "..=" | "..<" ), range_bound ;
+range_bound         = literal | IDENT ;
 ~~~
 
 Pattern rules:
@@ -346,9 +347,9 @@ lambda_expression   = "craft", "(", [ parameter_list ], ")",
 do_expression       = "do", block ;
 
 literal             = NUMBER | STRING | "true" | "false" | "nothing" ;
-assignment_target   = IDENT | member_target | index_target ;
-member_target       = assignment_target, ".", IDENT ;
-index_target        = assignment_target, "[", expression, "]" ;
+assignment_target   = IDENT, { member_target_suffix | index_target_suffix } ;
+member_target_suffix = ".", IDENT ;
+index_target_suffix  = "[", expression, "]" ;
 type_expression     = qualified_name, [ "<", type_list, ">" ],
                       [ "?" ]
                     | "&", [ "vary" ], type_expression
