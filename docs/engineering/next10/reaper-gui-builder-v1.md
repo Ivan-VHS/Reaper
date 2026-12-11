@@ -1,7 +1,7 @@
 # NEXT-10 — Reaper GUI Builder v1
 
-**Task:** \`reaper-gui-builder-v1\`  
-**Repository:** \`Ivan-VHS/Reaper\`  
+**Task:** `reaper-gui-builder-v1`  
+**Repository:** `Ivan-VHS/Reaper`  
 **Last updated:** 2026-12-11  
 **Execution mode:** rolling forecast; statuses reflect this branch only.
 
@@ -22,8 +22,8 @@
 
 ### Known
 - Reaper uses C17 for required native implementation anchors.
-- \`ui_extent\` already provides geometry, scaling, breakpoints and motion helpers.
-- The repository has CMake/CTest integration and Reaper \`.rpr\` modules.
+- `ui_extent` already provides geometry, scaling, breakpoints and motion helpers.
+- The repository has CMake/CTest integration and Reaper `.rpr` modules.
 - RGUI core source and regression test files have been added to this feature branch.
 
 ### Inferred
