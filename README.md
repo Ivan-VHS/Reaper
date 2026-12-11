@@ -19,6 +19,16 @@ Reaper is a programming language for expressing ordered data transformations, ty
 The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
 
 
+## REAPER 456 // NEUROFABRIC
+
+**456 is Reaper's cognitive execution standard** for registering, composing and governing neurofunctions and automations. Its four execution phases, five orchestration roles and six runtime guarantees are implemented in the reference runtime.
+
+- [456 NeuroFabric v1 — architecture, contracts and API](docs/REAPER_456_NEUROFABRIC_V1.md)
+- [Runnable `.rpr` pipeline](examples/neuro456_pipeline.rpr)
+- Source API: `stdlib/neuro456.rpr`
+
+The reference implementation provides deterministic event routing, dependency ordering, payload schemas, host-controlled effect capabilities, transactional state patches and bounded run tracing. It is an orchestration substrate, not a neural-network inference engine. Native C17 and VM-independent ABI parity are not yet claimed.
+
 ## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.
