@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/affect-profile.v1.schema.json",
+  "title": "VHS Affect Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "profile_id",
+    "warmth",
+    "intensity",
+    "restraint",
+    "clarity",
+    "selection",
+    "semantic_lock",
+    "deterministic_preview"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.affect-profile.v1"
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_-]*$"
+    },
+    "warmth": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "intensity": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "restraint": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "clarity": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "selection": {
+      "const": "user_explicit"
+    },
+    "semantic_lock": {
+      "const": true
+    },
+    "deterministic_preview": {
+      "const": true
+    }
+  }
+}
