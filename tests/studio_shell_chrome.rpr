@@ -20,3 +20,10 @@ assert(chrome["command_surface_decision"]("command-palette", "search-local", "st
 assert(chrome["command_surface_decision"]("command-palette", "run-shell", "studio_session", true, true) == "deny-unknown-action", "arbitrary shell execution is rejected")
 assert(chrome["command_surface_decision"]("taskbar", "save-layout", "studio_session", true, false) == "deny-confirmation", "layout persistence requires confirmation")
 emit "REAPER_STUDIO_CHROME:PASS"
+
+make manifest := chrome["shell_manifest"]()
+assert(manifest["schema"] == "vhs.application-shell.v1", "Studio shell manifest schema")
+assert(manifest["layout"] == "language-workbench", "Studio is a language workbench")
+assert(size(manifest["navigation"]) == 10, "Studio navigation is complete")
+assert(manifest["panels"][0]["dock"] == "center", "Editor owns the center surface")
+assert(manifest["interaction"]["minimum_target_px"] == 44, "Studio shell exposes accessible targets")
