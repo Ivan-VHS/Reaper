@@ -159,7 +159,7 @@ class Neuro456:
             raise Neuro456Error("schema.allow_extra must be boolean")
         normalized_properties: dict[str, str] = {}
         for field, type_name in properties.items():
-            if type_name not in self._TYPE_NAMES:
+            if not isinstance(type_name, str) or type_name not in self._TYPE_NAMES:
                 raise Neuro456Error(
                     f"schema field '{field}' has unsupported type '{type_name}'"
                 )
@@ -401,7 +401,10 @@ class Neuro456:
                         "function_id": function_id,
                         "event": event_name,
                         "payload": copy.deepcopy(safe_payload),
-                        "state": copy.deepcopy(working_state),
+                        "state": (
+                            copy.deepcopy(working_state)
+                            if "state.read" in record["effects"] else {}
+                        ),
                         "previous": copy.deepcopy(previous),
                         "signals": copy.deepcopy(signals),
                     }
@@ -419,6 +422,10 @@ class Neuro456:
                         if not isinstance(patch_value, dict):
                             raise Neuro456Error(f"{function_id}: state_patch must be a map")
                         patch = patch_value
+                        if patch and "state.write" not in record["effects"]:
+                            raise Neuro456Error(
+                                f"{function_id}: state_patch requires declared state.write effect"
+                            )
                         new_signals = safe_result.get("signals", [])
                         if not isinstance(new_signals, list):
                             raise Neuro456Error(f"{function_id}: signals must be a list")
