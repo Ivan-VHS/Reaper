@@ -5,13 +5,13 @@
   "captured_from": "main",
   "snapshot_tree_sha": "5bc613ade5c9d561745d9ced99a6746120b54d11",
   "captured_on": "2026-12-11",
-  "inventory_scope": "Tracked repository-owned source files with recognized programming-language extensions; generated and third-party ownership is not inferred.",
+  "inventory_scope": "Tracked repository-owned source files using recognized general-purpose and repository DSL extensions. Generated and third-party ownership is not inferred. Embedded scripts inside declarative workflow/config files require separate review.",
   "target_language": "Reaper",
   "target_extension": ".rpr",
   "summary": {
-    "tracked_source_files": 1492,
-    "existing_reaper_files": 753,
-    "legacy_files": 739,
+    "tracked_source_files": 1501,
+    "existing_reaper_files": 755,
+    "legacy_files": 746,
     "by_language": {
       "Python": 455,
       "Shell": 4,
@@ -20,8 +20,15 @@
       "C": 174,
       "C header": 77,
       "Reaper": 753,
+      "HTML/UI markup": 2,
+      "RFS DSL": 1,
+      "HARW DSL": 2,
+      "GodRa DSL": 1,
+      "Reaper Ukrainian profile": 1,
+      "Reaper Russian profile": 1,
       "Swift": 4,
       "Assembly": 4,
+      "QCS DSL": 1,
       "Java": 2,
       "Lua": 3
     }
@@ -393,6 +400,15 @@
       "bytes": 6454,
       "extension": ".py",
       "language": "Python",
+      "role": "application",
+      "migration_status": "legacy-unmigrated"
+    },
+    {
+      "path": "docs/resource-allocation-500-uah.html",
+      "blob_sha": "13ff6bbc563929c96ee69c94dd18d1b1459d4e14",
+      "bytes": 11556,
+      "extension": ".html",
+      "language": "HTML/UI markup",
       "role": "application",
       "migration_status": "legacy-unmigrated"
     },
@@ -1045,6 +1061,15 @@
       "migration_status": "existing-reaper-source"
     },
     {
+      "path": "examples/block-pulse.rfs",
+      "blob_sha": "59c60deca5e72c157a83b2d89ad7066a4ec4e42c",
+      "bytes": 1335,
+      "extension": ".rfs",
+      "language": "RFS DSL",
+      "role": "example",
+      "migration_status": "legacy-unmigrated"
+    },
+    {
       "path": "examples/computation_models.rpr",
       "blob_sha": "a8a851e85785ce5f68da33181db936185567dc03",
       "bytes": 833,
@@ -1052,6 +1077,15 @@
       "language": "Reaper",
       "role": "example",
       "migration_status": "existing-reaper-source"
+    },
+    {
+      "path": "examples/cpu_telemetry.harw",
+      "blob_sha": "26e0c2a2cb8564f2634f9fa941aa47adeb201d09",
+      "bytes": 193,
+      "extension": ".harw",
+      "language": "HARW DSL",
+      "role": "example",
+      "migration_status": "legacy-unmigrated"
     },
     {
       "path": "examples/dak_cross_platform_shell.rpr",
@@ -1504,6 +1538,15 @@
       "migration_status": "existing-reaper-source"
     },
     {
+      "path": "examples/godra_nijenhuis.gdr",
+      "blob_sha": "82d14ad3df5f1192c340c6d3692fc12449101037",
+      "bytes": 221,
+      "extension": ".gdr",
+      "language": "GodRa DSL",
+      "role": "example",
+      "migration_status": "legacy-unmigrated"
+    },
+    {
       "path": "examples/hc_crg_policy_conformance.rpr",
       "blob_sha": "b49fdc9cbdd3e6544c98ed802696091fcdf2612c",
       "bytes": 2228,
@@ -1518,6 +1561,24 @@
       "bytes": 168,
       "extension": ".rpr",
       "language": "Reaper",
+      "role": "example",
+      "migration_status": "existing-reaper-source"
+    },
+    {
+      "path": "examples/ka_basics.ka",
+      "blob_sha": "ad5ceb5b1b98744c26751a70e6e4a3d0387b55b1",
+      "bytes": 246,
+      "extension": ".ka",
+      "language": "Reaper Ukrainian profile",
+      "role": "example",
+      "migration_status": "existing-reaper-source"
+    },
+    {
+      "path": "examples/lithos_flow_ru.most",
+      "blob_sha": "df06b99fd466a685ee68df01eaef3263506ef773",
+      "bytes": 2824,
+      "extension": ".most",
+      "language": "Reaper Russian profile",
       "role": "example",
       "migration_status": "existing-reaper-source"
     },
@@ -1891,6 +1952,15 @@
       "migration_status": "existing-reaper-source"
     },
     {
+      "path": "examples/qcs_irq.qcs",
+      "blob_sha": "158c351ba087bbd83f99cab1d8704b4e05cd9791",
+      "bytes": 208,
+      "extension": ".qcs",
+      "language": "QCS DSL",
+      "role": "example",
+      "migration_status": "legacy-unmigrated"
+    },
+    {
       "path": "examples/reaper_architecture.py",
       "blob_sha": "62b1b462f0ebef12b28712ad368181b6578e81de",
       "bytes": 3625,
@@ -2042,6 +2112,15 @@
       "language": "Reaper",
       "role": "example",
       "migration_status": "existing-reaper-source"
+    },
+    {
+      "path": "examples/typed_values.harw",
+      "blob_sha": "ef201614cbd3b6db2b860730429e8ed09f069de5",
+      "bytes": 413,
+      "extension": ".harw",
+      "language": "HARW DSL",
+      "role": "example",
+      "migration_status": "legacy-unmigrated"
     },
     {
       "path": "examples/uncertainty_intervals.rpr",
@@ -3714,6 +3793,15 @@
       "bytes": 14601,
       "extension": ".js",
       "language": "JavaScript",
+      "role": "application",
+      "migration_status": "legacy-unmigrated"
+    },
+    {
+      "path": "kontexa/web/index.html",
+      "blob_sha": "73a2c86a30594f9526c987bb6e32a38a7de4888b",
+      "bytes": 21972,
+      "extension": ".html",
+      "language": "HTML/UI markup",
       "role": "application",
       "migration_status": "legacy-unmigrated"
     },
