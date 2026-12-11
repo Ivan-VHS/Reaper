@@ -9,7 +9,9 @@
 
 The first connected-account inventory contains nine repositories and 8,960 tracked file entries, of which 1,098 already use the `.rpr` extension. The inventory is recorded in `reaper_ecosystem/portfolio_v1.rpr` and checked by `examples/ecosystem_portfolio_smoke.rpr`.
 
-The phase-one contracts are added in each domain repository under `reaper_ecosystem/domain_contract_v1.rpr`. They provide executable, bounded Reaper policy for the owning domain; they do not replace native implementations or assert that every source file has been translated.
+The phase-one contracts are added in each domain repository under `reaper_ecosystem/domain_contract_v1.rpr`, with executable smoke programs in `reaper_ecosystem/domain_contract_smoke_v1.rpr`. They provide executable, bounded Reaper policy for the owning domain; they do not replace native implementations or assert that every source file has been translated.
+
+The source inventory in `reaper_ecosystem/source_inventory.v1.json` classifies 4,134 recognized source files across the nine repositories: 1,098 are already `.rpr`, and 3,036 remain in other implementation languages. The inventory records extension counts per repository; it is an inventory, not proof of successful porting.
 
 ## Ownership and backend rules
 
@@ -27,6 +29,7 @@ C, C++, assembly, Rust, Go, Swift, Java-family and other owner runtimes remain n
 
 ## Verification
 
+The central file inventory is tested by `tests/test_ecosystem_portfolio.py`, which reconciles the repository totals and per-language counts with the executable portfolio. 
 Run the central contract with:
 
 ```sh
