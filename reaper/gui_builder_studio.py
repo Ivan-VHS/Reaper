@@ -77,6 +77,7 @@ class RguiDesignerWindow(tk.Toplevel):
         self.transient(master)
         self.project = new_project()
         self.history = ProjectHistory(self.project)
+        self._saved_snapshot = copy.deepcopy(self.project)
         self.project_path: Path | None = None
         self.selected_id: int | None = None
         self._drag_state: dict[str, object] | None = None
@@ -92,6 +93,7 @@ class RguiDesignerWindow(tk.Toplevel):
         self._selected_label = tk.StringVar(value="Nothing selected")
         self._build_shell()
         self._render_all()
+        self.protocol("WM_DELETE_WINDOW", self._close_window)
         if project_path is not None:
             self.open_project(project_path)
 
@@ -341,6 +343,25 @@ class RguiDesignerWindow(tk.Toplevel):
         self._draw_canvas()
         self._refresh_inspector()
         self._update_status()
+        self._update_window_title()
+
+    def _update_window_title(self) -> None:
+        title = self.project.get("metadata", {}).get("title", "Untitled Reaper Application")
+        dirty = self.project != self._saved_snapshot
+        self.title(f"{title}{' *' if dirty else ''} · RGUI Studio")
+
+    def _close_window(self) -> None:
+        if self.project != self._saved_snapshot:
+            choice = messagebox.askyesnocancel(
+                "Unsaved RGUI project",
+                "Save changes before closing the visual designer?",
+                parent=self,
+            )
+            if choice is None:
+                return
+            if choice and not self.save_project_dialog():
+                return
+        self.destroy()
 
     def _draw_canvas(self) -> None:
         if not hasattr(self, "canvas"):
@@ -741,6 +762,7 @@ class RguiDesignerWindow(tk.Toplevel):
             return
         self.project = new_project()
         self.history = ProjectHistory(self.project)
+        self._saved_snapshot = copy.deepcopy(self.project)
         self.project_path = None
         self.selected_id = None
         self._render_all()
@@ -761,6 +783,7 @@ class RguiDesignerWindow(tk.Toplevel):
             return
         self.project = copy.deepcopy(project)
         self.history = ProjectHistory(self.project)
+        self._saved_snapshot = copy.deepcopy(self.project)
         self.project_path = Path(path)
         self.selected_id = None
         title = project.get("metadata", {}).get("title", "RGUI Application")
@@ -768,7 +791,7 @@ class RguiDesignerWindow(tk.Toplevel):
         self._render_all()
         self._status_var.set(f"Opened {self.project_path}")
 
-    def save_project_dialog(self) -> None:
+    def save_project_dialog(self) -> bool:
         path = self.project_path
         if path is None:
             chosen = filedialog.asksaveasfilename(
@@ -777,16 +800,19 @@ class RguiDesignerWindow(tk.Toplevel):
                 filetypes=(("RGUI projects", "*.rgui.json"), ("JSON files", "*.json")),
             )
             if not chosen:
-                return
+                return False
             path = Path(chosen)
         try:
             self.project["metadata"]["title"] = self._title_var.get() or "Reaper Application"
             save_project(self.project, path)
         except (OSError, GuiBuilderProjectError) as exc:
             messagebox.showerror("Cannot save RGUI project", str(exc), parent=self)
-            return
+            return False
         self.project_path = Path(path)
+        self._saved_snapshot = copy.deepcopy(self.project)
+        self._render_all()
         self._status_var.set(f"Saved {self.project_path}")
+        return True
 
     def export_c(self) -> None:
         path = filedialog.asksaveasfilename(
@@ -827,3 +853,22 @@ class RguiDesignerWindow(tk.Toplevel):
             f"Executable created:\n{result.executable}\n\nCompiler: {result.compiler}",
             parent=self,
         )
+
+
+def main() -> int:
+    """Open RGUI Studio as a standalone desktop application."""
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="reaper-gui-builder", description="Open the Reaper visual GUI Builder.")
+    parser.add_argument("project", nargs="?", help="optional .rgui.json project to open")
+    args = parser.parse_args()
+    root = tk.Tk()
+    root.withdraw()
+    designer = RguiDesignerWindow(root, args.project)
+    designer.bind("<Destroy>", lambda event: root.destroy() if event.widget is designer else None, add="+")
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
