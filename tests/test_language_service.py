@@ -182,11 +182,14 @@ class LspAdapterTests(unittest.TestCase):
         server.dispatch({"method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "version": 1, "text": source}
         }})
-        completion = server.dispatch({"jsonrpc": "2.0", "id": 90,
-            "method": "textDocument/completion",
-            "params": {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}}})
-        labels = [item["label"] for item in completion["result"]["items"]]
-        self.assertTrue({"+-", "--", "=+", "=$="}.issubset(set(labels)))
+        lines = source.splitlines()
+        for row, glyph in enumerate(("+-", "--", "=+", "=$=")):
+            column = lines[row].index(glyph) + 1
+            completion = server.dispatch({"jsonrpc": "2.0", "id": 90 + row,
+                "method": "textDocument/completion",
+                "params": {"textDocument": {"uri": uri}, "position": {"line": row, "character": column}}})
+            labels = [item["label"] for item in completion["result"]["items"]]
+            self.assertIn(glyph, labels)
         hover = server.dispatch({"jsonrpc": "2.0", "id": 91,
             "method": "textDocument/hover",
             "params": {"textDocument": {"uri": uri}, "position": {"line": 3, "character": 8}}})
