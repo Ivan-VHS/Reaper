@@ -1,0 +1,309 @@
+# Reaper-authored native backend v1.
+# Input is verified reaper.ir.v1; output is GNU assembler source for x86-64
+# System V ELF. An external assembler/linker creates the final executable.
+# Supported IR is intentionally explicit: i64/bool scalar data, checked
+# arithmetic, comparisons, memory slots, branches, jumps and integer emit.
+
+import "ir_core.rpr" as ir
+
+craft native_unsigned_text(value) {
+    when value == 0 { yield "0" }
+    vary remaining := value
+    vary output := ""
+    loop while remaining > 0 {
+        make digit := remaining % 10
+        vary character := "0"
+        when digit == 1 { change character := "1" }
+        when digit == 2 { change character := "2" }
+        when digit == 3 { change character := "3" }
+        when digit == 4 { change character := "4" }
+        when digit == 5 { change character := "5" }
+        when digit == 6 { change character := "6" }
+        when digit == 7 { change character := "7" }
+        when digit == 8 { change character := "8" }
+        when digit == 9 { change character := "9" }
+        change output := character ++ output
+        change remaining := remaining // 10
+    }
+    yield output
+}
+
+craft native_integer_text(value) {
+    when value == -9223372036854775808 { yield "-9223372036854775808" }
+    when value < 0 { yield "-" ++ native_unsigned_text(0 - value) }
+    yield native_unsigned_text(value)
+}
+
+craft native_find_name(names, name) {
+    vary index := 0
+    loop while index < size(names) {
+        when names[index] == name { yield index }
+        change index := index + 1
+    }
+    yield -1
+}
+
+craft native_offset(names, name) {
+    make index := native_find_name(names, name)
+    when index < 0 { yield -1 }
+    yield 16 + index * 8
+}
+
+craft native_value_type(module, value_name) {
+    each block in module[3] {
+        each instruction in block[1] {
+            when instruction[1] == value_name and (
+                instruction[0] == "const" or instruction[0] == "copy" or
+                instruction[0] == "load" or instruction[0] == "add" or
+                instruction[0] == "sub" or instruction[0] == "mul" or
+                instruction[0] == "div" or instruction[0] == "mod" or
+                instruction[0] == "compare"
+            ) {
+                yield ["OK", instruction[3]]
+            }
+        }
+    }
+    yield ["ERR", "RPR-NATIVE-VALUE", "native IR value has no typed producer: " ++ value_name]
+}
+
+craft native_collect_names(module) {
+    vary names := []
+    each block in module[3] {
+        each instruction in block[1] {
+            when instruction[1] != nothing and native_find_name(names, instruction[1]) < 0 {
+                change names := push(names, instruction[1])
+            }
+        }
+    }
+    yield names
+}
+
+craft native_instruction(module, instruction, names, site) {
+    make opcode := instruction[0]
+    make destination := instruction[1]
+    make operands := instruction[2]
+    make destination_offset := native_offset(names, destination)
+
+    when opcode == "alloc" {
+        when destination_offset < 0 { yield ["ERR", "RPR-NATIVE-ALLOC", "allocation slot was not assigned a frame location"] }
+        yield ["OK", "    movq $0, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"]
+    }
+
+    when opcode == "const" {
+        when destination_offset < 0 { yield ["ERR", "RPR-NATIVE-CONST", "constant destination has no frame location"] }
+        when instruction[3] != "i64" and instruction[3] != "bool" {
+            yield ["ERR", "RPR-NATIVE-TYPE", "native v1 supports i64 and bool constants only"]
+        }
+        make literal := native_integer_text(operands[0])
+        yield ["OK", "    movabsq $" ++ literal ++ ", %rax\n    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"]
+    }
+
+    when opcode == "copy" or opcode == "load" {
+        make source_offset := native_offset(names, operands[0])
+        when destination_offset < 0 or source_offset < 0 {
+            yield ["ERR", "RPR-NATIVE-REFERENCE", "copy/load references an unknown frame value"]
+        }
+        yield ["OK", "    movq -" ++ native_integer_text(source_offset) ++ "(%rbp), %rax\n    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"]
+    }
+
+    when opcode == "store" {
+        make source_offset := native_offset(names, operands[0])
+        when destination_offset < 0 or source_offset < 0 {
+            yield ["ERR", "RPR-NATIVE-REFERENCE", "store references an unknown frame value"]
+        }
+        yield ["OK", "    movq -" ++ native_integer_text(source_offset) ++ "(%rbp), %rax\n    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"]
+    }
+
+    when opcode == "add" or opcode == "sub" or opcode == "mul" {
+        make left_offset := native_offset(names, operands[0])
+        make right_offset := native_offset(names, operands[1])
+        when destination_offset < 0 or left_offset < 0 or right_offset < 0 {
+            yield ["ERR", "RPR-NATIVE-REFERENCE", "arithmetic references an unknown frame value"]
+        }
+        vary operation := "addq"
+        when opcode == "sub" { change operation := "subq" }
+        when opcode == "mul" { change operation := "imulq" }
+        yield ["OK",
+            "    movq -" ++ native_integer_text(left_offset) ++ "(%rbp), %rax\n" ++
+            "    " ++ operation ++ " -" ++ native_integer_text(right_offset) ++ "(%rbp), %rax\n" ++
+            "    jo .Lreaper_overflow\n" ++
+            "    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"
+        ]
+    }
+
+    when opcode == "div" or opcode == "mod" {
+        make left_offset := native_offset(names, operands[0])
+        make right_offset := native_offset(names, operands[1])
+        when destination_offset < 0 or left_offset < 0 or right_offset < 0 {
+            yield ["ERR", "RPR-NATIVE-REFERENCE", "division references an unknown frame value"]
+        }
+        make suffix := native_integer_text(site)
+        when opcode == "div" {
+            yield ["OK",
+                "    movq -" ++ native_integer_text(right_offset) ++ "(%rbp), %rcx\n" ++
+                "    testq %rcx, %rcx\n" ++
+                "    je .Lreaper_divzero\n" ++
+                "    movq -" ++ native_integer_text(left_offset) ++ "(%rbp), %rax\n" ++
+                "    cmpq $-1, %rcx\n" ++
+                "    jne .Lreaper_div_ready_" ++ suffix ++ "\n" ++
+                "    movabsq $-9223372036854775808, %rdx\n" ++
+                "    cmpq %rdx, %rax\n" ++
+                "    je .Lreaper_overflow\n" ++
+                ".Lreaper_div_ready_" ++ suffix ++ ":\n" ++
+                "    cqto\n" ++
+                "    idivq %rcx\n" ++
+                "    testq %rdx, %rdx\n" ++
+                "    je .Lreaper_div_done_" ++ suffix ++ "\n" ++
+                "    testq %rdx, %rdx\n" ++
+                "    js .Lreaper_div_rem_neg_" ++ suffix ++ "\n" ++
+                "    testq %rcx, %rcx\n" ++
+                "    js .Lreaper_div_adjust_" ++ suffix ++ "\n" ++
+                "    jmp .Lreaper_div_done_" ++ suffix ++ "\n" ++
+                ".Lreaper_div_rem_neg_" ++ suffix ++ ":\n" ++
+                "    testq %rcx, %rcx\n" ++
+                "    jns .Lreaper_div_adjust_" ++ suffix ++ "\n" ++
+                "    jmp .Lreaper_div_done_" ++ suffix ++ "\n" ++
+                ".Lreaper_div_adjust_" ++ suffix ++ ":\n" ++
+                "    decq %rax\n" ++
+                ".Lreaper_div_done_" ++ suffix ++ ":\n" ++
+                "    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"
+            ]
+        }
+        yield ["OK",
+            "    movq -" ++ native_integer_text(right_offset) ++ "(%rbp), %rcx\n" ++
+            "    testq %rcx, %rcx\n" ++
+            "    je .Lreaper_divzero\n" ++
+            "    movq -" ++ native_integer_text(left_offset) ++ "(%rbp), %rax\n" ++
+            "    cmpq $-1, %rcx\n" ++
+            "    jne .Lreaper_mod_ready_" ++ suffix ++ "\n" ++
+            "    movabsq $-9223372036854775808, %rdx\n" ++
+            "    cmpq %rdx, %rax\n" ++
+            "    je .Lreaper_mod_min_" ++ suffix ++ "\n" ++
+            ".Lreaper_mod_ready_" ++ suffix ++ ":\n" ++
+            "    cqto\n" ++
+            "    idivq %rcx\n" ++
+            "    movq %rdx, %rax\n" ++
+            "    testq %rax, %rax\n" ++
+            "    je .Lreaper_mod_done_" ++ suffix ++ "\n" ++
+            "    testq %rax, %rax\n" ++
+            "    js .Lreaper_mod_rem_neg_" ++ suffix ++ "\n" ++
+            "    testq %rcx, %rcx\n" ++
+            "    js .Lreaper_mod_adjust_" ++ suffix ++ "\n" ++
+            "    jmp .Lreaper_mod_done_" ++ suffix ++ "\n" ++
+            ".Lreaper_mod_rem_neg_" ++ suffix ++ ":\n" ++
+            "    testq %rcx, %rcx\n" ++
+            "    jns .Lreaper_mod_adjust_" ++ suffix ++ "\n" ++
+            "    jmp .Lreaper_mod_done_" ++ suffix ++ "\n" ++
+            ".Lreaper_mod_adjust_" ++ suffix ++ ":\n" ++
+            "    addq %rcx, %rax\n" ++
+            "    jmp .Lreaper_mod_done_" ++ suffix ++ "\n" ++
+            ".Lreaper_mod_min_" ++ suffix ++ ":\n" ++
+            "    xorq %rax, %rax\n" ++
+            ".Lreaper_mod_done_" ++ suffix ++ ":\n" ++
+            "    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"
+        ]
+    }
+
+    when opcode == "compare" {
+        make left_offset := native_offset(names, operands[0])
+        make right_offset := native_offset(names, operands[1])
+        when destination_offset < 0 or left_offset < 0 or right_offset < 0 {
+            yield ["ERR", "RPR-NATIVE-REFERENCE", "comparison references an unknown frame value"]
+        }
+        vary condition := "sete"
+        when operands[2] == "!=" { change condition := "setne" }
+        when operands[2] == "<" { change condition := "setl" }
+        when operands[2] == "<=" { change condition := "setle" }
+        when operands[2] == ">" { change condition := "setg" }
+        when operands[2] == ">=" { change condition := "setge" }
+        yield ["OK",
+            "    movq -" ++ native_integer_text(left_offset) ++ "(%rbp), %rax\n" ++
+            "    cmpq -" ++ native_integer_text(right_offset) ++ "(%rbp), %rax\n" ++
+            "    " ++ condition ++ " %al\n" ++
+            "    movzbq %al, %rax\n" ++
+            "    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"
+        ]
+    }
+
+    when opcode == "emit" {
+        make value_type := native_value_type(module, operands[0])
+        when value_type[0] != "OK" { yield value_type }
+        when value_type[1] != "i64" and value_type[1] != "bool" {
+            yield ["ERR", "RPR-NATIVE-EMIT-TYPE", "native emit currently supports i64 and bool only"]
+        }
+        make value_offset := native_offset(names, operands[0])
+        when value_offset < 0 { yield ["ERR", "RPR-NATIVE-EMIT", "emit references an unknown frame value"] }
+        yield ["OK",
+            "    movq -" ++ native_integer_text(value_offset) ++ "(%rbp), %rsi\n" ++
+            "    leaq .Lreaper_format(%rip), %rdi\n" ++
+            "    xorl %eax, %eax\n" ++
+            "    call printf@PLT\n" ++
+            "    testl %eax, %eax\n" ++
+            "    js .Lreaper_ioerror\n"
+        ]
+    }
+
+    when opcode == "jump" {
+        yield ["OK", "    jmp .Lreaper_block_" ++ native_integer_text(operands[0]) ++ "\n"]
+    }
+
+    when opcode == "branch" {
+        make condition_offset := native_offset(names, operands[0])
+        when condition_offset < 0 { yield ["ERR", "RPR-NATIVE-BRANCH", "branch condition has no frame location"] }
+        yield ["OK",
+            "    movq -" ++ native_integer_text(condition_offset) ++ "(%rbp), %rax\n" ++
+            "    testq %rax, %rax\n" ++
+            "    jne .Lreaper_block_" ++ native_integer_text(operands[1]) ++ "\n" ++
+            "    jmp .Lreaper_block_" ++ native_integer_text(operands[2]) ++ "\n"
+        ]
+    }
+
+    when opcode == "return" {
+        when size(operands) != 0 {
+            yield ["ERR", "RPR-NATIVE-RETURN", "native v1 entry point supports unit return only"]
+        }
+        yield ["OK", "    xorl %eax, %eax\n    leave\n    ret\n"]
+    }
+
+    when opcode == "drop" { yield ["OK", "    # drop: scalar value has no owned runtime resource\n"] }
+    yield ["ERR", "RPR-NATIVE-OPCODE", "opcode has no native x86-64 lowering: " ++ opcode]
+}
+
+export craft native_emit(module, source_length) {
+    make valid := ir["ir_module_validate"](module, source_length)
+    when valid[0] != "OK" {
+        yield ["ERR", "RPR-NATIVE-IR", "native backend refused unverified IR", valid]
+    }
+
+    make names := native_collect_names(module)
+    make frame_size := ((8 + size(names) * 8 + 15) // 16) * 16
+    vary output := ".section .rodata\n.Lreaper_format:\n    .string \"%lld\\n\"\n\n.section .text\n.globl main\n.type main, @function\nmain:\n    pushq %rbp\n    movq %rsp, %rbp\n    subq $" ++ native_integer_text(frame_size) ++ ", %rsp\n    jmp .Lreaper_block_" ++ native_integer_text(module[2]) ++ "\n"
+
+    vary site := 0
+    each block in module[3] {
+        change output := output ++ "\n.Lreaper_block_" ++ native_integer_text(block[0]) ++ ":\n"
+        each instruction in block[1] {
+            make emitted := native_instruction(module, instruction, names, site)
+            when emitted[0] != "OK" { yield emitted }
+            change output := output ++ emitted[1]
+            change site := site + 1
+            when size(output) > 4000000 {
+                yield ["ERR", "RPR-NATIVE-SIZE", "native assembly exceeds the 4 MiB output limit"]
+            }
+        }
+    }
+
+    change output := output ++
+        "\n.Lreaper_overflow:\n    movl $2, %eax\n    leave\n    ret\n" ++
+        ".Lreaper_divzero:\n    movl $3, %eax\n    leave\n    ret\n" ++
+        ".Lreaper_ioerror:\n    movl $4, %eax\n    leave\n    ret\n" ++
+        ".size main, .-main\n.section .note.GNU-stack,\"\",@progbits\n"
+
+    yield ["OK", ["reaper.native-assembly.v1", "x86_64-sysv-elf", output, names, frame_size]]
+}
+
+export native_collect_names
+export native_integer_text
+export native_emit
+
+emit "SELFHOST_NATIVE_BACKEND_READY"
