@@ -8,6 +8,7 @@
   <title>Kontexa — Context Translation Workspace</title>
   <link rel="stylesheet" href="/assets/app.css">
   <link rel="stylesheet" href="/assets/cognition.css">
+  <link rel="stylesheet" href="/assets/linguistics.css">
 </head>
 <body>
   <div class="shell">
@@ -25,6 +26,7 @@
         <span class="nav-caption nav-caption-spaced">INTELLIGENCE</span>
         <button class="nav-item" data-view="insights"><span class="nav-icon">◇</span> Карта документа</button>
         <button class="nav-item" data-view="report"><span class="nav-icon">▤</span> Контроль качества</button>
+        <button class="nav-item" data-view="linguistics"><span class="nav-icon">∑</span> Языковая лаборатория</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="privacy-card"><span class="privacy-icon">◈</span><div><strong>Локальный контроль</strong><small>Документы не сохраняются на сервере Kontexa. Внешний запрос идёт только к выбранному вами провайдеру.</small></div></div>
@@ -91,6 +93,51 @@
 
       <section class="view" id="view-insights"><div class="section-heading"><div><div class="eyebrow">GLOBAL DOCUMENT CONTEXT GRAPH</div><h1>Карта документа</h1><p>Структура, сущности, термины и защищённые фрагменты исходного текста.</p></div><span class="view-badge">LOCAL ANALYSIS</span></div><div id="insights-content" class="insights-grid"><div class="insight-card empty-insight">Загрузите документ и нажмите «Анализ», чтобы построить карту контекста.</div></div></section>
 
+      <section class="view" id="view-linguistics">
+        <div class="linguistics-heading"><div><div class="eyebrow">MULTILINGUAL LANGUAGE WORKBENCH</div><h1>Языковая лаборатория</h1><p>Локальные операции над Unicode и корпусом, модельный лингвистический анализ, редактура, перевод и региональная адаптация — в одном рабочем пространстве.</p></div><div class="linguistics-toolbar"><button id="linguistics-use-source">Загрузить оригинал</button><button id="linguistics-use-target">Загрузить перевод</button></div></div>
+        <div class="linguistics-layout">
+          <section class="linguistics-card"><h2>Текстовая обработка и лингвистический анализ</h2><p>Быстрые операции выполняются локально; расширенный анализ использует настроенный провайдер.</p>
+            <div class="linguistics-field"><label for="linguistics-operation">ОПЕРАЦИЯ</label><select id="linguistics-operation"><option>Загрузка каталога…</option></select></div>
+            <div class="linguistics-grid-2" id="linguistics-ai-options">
+              <div class="linguistics-field"><label for="linguistics-source-language">SOURCE LANGUAGE</label><input id="linguistics-source-language" value="Auto-detect"></div>
+              <div class="linguistics-field"><label for="linguistics-target-language">TARGET LANGUAGE</label><input id="linguistics-target-language" value="English"></div>
+              <div class="linguistics-field"><label for="linguistics-locale">TARGET LOCALE</label><input id="linguistics-locale" placeholder="uk-UA, en-US, ar-SA"></div>
+              <div class="linguistics-field"><label for="linguistics-domain">DOMAIN</label><input id="linguistics-domain" placeholder="Software, legal, medical…"></div>
+              <div class="linguistics-field"><label for="linguistics-style">STYLE / REGISTER</label><input id="linguistics-style" value="Faithful, clear, professional"></div>
+              <div class="linguistics-field"><label for="linguistics-context">SURROUNDING CONTEXT</label><input id="linguistics-context" placeholder="Audience, paragraph, terminology…"></div>
+            </div>
+            <div id="linguistics-local-options">
+              <div class="linguistics-grid-2" id="linguistics-normalize-options" hidden><div class="linguistics-field"><label for="linguistics-normalization">UNICODE NORMALIZATION</label><select id="linguistics-normalization"><option>NFC</option><option>NFD</option><option>NFKC</option><option>NFKD</option></select></div></div>
+              <div class="linguistics-grid-2" id="linguistics-translit-options" hidden><div class="linguistics-field"><label for="linguistics-translit-profile">TRANSLITERATION PROFILE</label><select id="linguistics-translit-profile"><option value="ukrainian_2010">Ukrainian 2010</option><option value="russian_gost">Russian GOST-style</option></select></div><div class="linguistics-field"><label for="linguistics-translit-direction">DIRECTION</label><select id="linguistics-translit-direction"><option value="to_latin">Cyrillic → Latin</option><option value="to_cyrillic">Latin → Cyrillic (approximate)</option></select></div></div>
+              <div class="linguistics-grid-2" id="linguistics-concordance-options" hidden><div class="linguistics-field"><label for="linguistics-query">SEARCH TERM</label><input id="linguistics-query" placeholder="Exact word or phrase"></div><div class="linguistics-field"><label for="linguistics-context-chars">CONTEXT CHARACTERS</label><input id="linguistics-context-chars" type="number" min="0" max="300" value="80"></div></div>
+              <div class="linguistics-grid-2" id="linguistics-unicode-options" hidden><div class="linguistics-field"><label for="linguistics-unicode-limit">CODE POINTS TO INSPECT</label><input id="linguistics-unicode-limit" type="number" min="1" max="2000" value="500"></div></div>
+            </div>
+            <div class="linguistics-field"><label id="linguistics-source-label" for="linguistics-input">SOURCE TEXT</label><textarea id="linguistics-input" placeholder="Вставьте фрагмент или загрузите текст из редактора…"></textarea></div>
+            <div class="linguistics-actions"><button class="primary" id="linguistics-run">Запустить анализ</button><button id="linguistics-copy" disabled>Копировать</button><button id="linguistics-export" disabled>Экспорт JSON</button><button id="linguistics-apply" disabled>Перенести в перевод</button></div>
+            <div class="linguistics-status" id="linguistics-status" role="status" aria-live="polite">Загружаем каталог операций…</div>
+            <div class="linguistics-result-meta" id="linguistics-metadata">Ожидается результат</div>
+            <textarea class="linguistics-result-text" id="linguistics-result-text" hidden readonly aria-label="Текстовый результат"></textarea><pre class="linguistics-result-box" id="linguistics-result">Результат появится здесь.</pre>
+          </section>
+          <div>
+            <section class="linguistics-card"><h2>Локали и письменность</h2><p>Предпросмотр чисел, валют, дат, часовых поясов, plural-категорий и направления письма.</p>
+              <div class="linguistics-field"><label for="locale-code">LOCALE</label><input id="locale-code" value="uk-UA"></div>
+              <div class="linguistics-grid-2">
+                <div class="linguistics-field"><label for="locale-amount">NUMBER</label><input id="locale-amount" type="number" value="12345.67" step="0.01"></div>
+                <div class="linguistics-field"><label for="locale-currency">CURRENCY</label><select id="locale-currency"><option>UAH</option><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>PLN</option></select></div>
+                <div class="linguistics-field"><label for="locale-date">DATE</label><input id="locale-date" type="date"></div>
+                <div class="linguistics-field"><label for="locale-timezone">TIME ZONE</label><input id="locale-timezone" value="Europe/Kyiv" placeholder="Europe/Kyiv"></div>
+                <div class="linguistics-field"><label for="locale-direction">TEXT DIRECTION</label><select id="locale-direction"><option value="ltr">Left to right</option><option value="rtl">Right to left</option></select></div>
+                <div class="linguistics-field"><label for="locale-writing">WRITING MODE</label><select id="locale-writing"><option value="horizontal-tb">Horizontal</option><option value="vertical-rl">Vertical, right to left</option><option value="vertical-lr">Vertical, left to right</option></select></div>
+              </div>
+              <button class="primary" id="locale-render">Предпросмотр локали</button><div class="locale-preview" id="locale-preview" style="margin-top:12px" dir="ltr"></div><div class="linguistics-status" id="locale-status"></div>
+            </section>
+            <section class="linguistics-card" style="margin-top:14px"><h2>Ограничения речевого контура</h2><p id="linguistics-speech-note">Проверяем подключение каталога.</p>
+              <div class="linguistics-disclaimer">Распознавание аудио и синтез речи пока не подключены. Фонетический анализ, редактирование расшифровки, субтитры и адаптация дубляжа работают как текстовые операции. Таймкоды и аудиосинхронизация не выдумываются.</div>
+            </section>
+          </div>
+        </div>
+      </section>
+
       <section class="view" id="view-report"><div class="section-heading"><div><div class="eyebrow">CONSISTENCY & SEMANTIC QA</div><h1>Контроль качества</h1><p>Проверяемые инварианты отдельно от эвристических предупреждений.</p></div><button class="toolbar-button" id="download-report">↓ Отчёт JSON</button></div><div id="report-content" class="report-content"><div class="insight-card empty-insight">Отчёт появится после перевода документа.</div></div></section>
 
       <section class="view" id="view-history"><div class="section-heading"><div><div class="eyebrow">LOCAL SESSION ARCHIVE</div><h1>История</h1><p>Последние документы хранятся в текущем профиле браузера.</p></div><button class="toolbar-button" id="clear-history">Очистить историю</button></div><div id="history-content" class="history-list"><div class="empty-state">История пока пуста.</div></div></section>
@@ -103,5 +150,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/app.js" defer></script>
   <script src="/assets/cognition.js" defer></script>
+  <script src="/assets/linguistics.js" defer></script>
 </body>
 </html>

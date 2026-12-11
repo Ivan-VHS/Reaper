@@ -43,6 +43,14 @@ Kontexa may be installed as a standalone Python distribution (`python -m pip ins
 - Ambiguity, negation, reference, semantic and tone checks are review signals; they are not mathematical proofs of correctness.
 - Cancellation is cooperative between provider calls; an in-flight request cannot be forcefully interrupted and remains bounded by the configured timeout. Process shutdown may wait for it to complete or time out.
 
+## Linguistics workbench v0.3
+
+The local language service exposes GET /api/linguistics/catalog and POST /api/linguistics. Deterministic routes cover Unicode profiling and normalization, tokenization, lexical/script statistics, transliteration and concordance. Provider-assisted routes cover the language tasks listed in kontexa/linguistics.py and require the user's configured provider. Model-task input is capped at 20,000 characters; the existing long-document translation limit remains 60,000 Unicode code points.
+
+Linguistic model output is structured, bounded, evidence-oriented and marked for editorial review. Reverse transliteration is explicitly approximate; regex tokenization and sentence segmentation do not claim language-specific morphological correctness. The locale preview uses browser Intl/ICU data.
+
+Speech recognition and synthesis are not shipped adapters in this release. Transcript cleanup, phonetic text analysis, subtitle formatting and dubbing adaptation are text-only; exact audio timing and lip synchronization are not claimed.
+
 ## Distribution
 
 Standalone application:
