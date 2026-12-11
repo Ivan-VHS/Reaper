@@ -324,7 +324,11 @@ class ReaperStudio(tk.Tk):
             except tk.TclError:
                 pass
         self._input_mode.set("joystick")
-        self._joystick_window = JoystickStudio(self, on_insert=self._insert_joystick_source)
+        self._joystick_window = JoystickStudio(
+            self,
+            on_insert=self._insert_joystick_source,
+            on_close=self._on_joystick_closed,
+        )
         self.status.set("Режим «Джойстик»: собирайте программу из готовых блоков.")
 
     def _insert_joystick_source(self, source: str) -> None:
@@ -342,6 +346,14 @@ class ReaperStudio(tk.Tk):
         self._schedule_highlight()
         self._update_cursor_status()
         self.status.set("Блоки преобразованы в исходный код Reaper и вставлены в редактор. Запуск — только вручную.")
+
+    def _on_joystick_closed(self) -> None:
+        self._joystick_window = None
+        self._input_mode.set("keyboard")
+        try:
+            self.editor.focus_set()
+        except tk.TclError:
+            pass
 
     def show_command_palette(self) -> None:
         """Open a searchable, keyboard-first palette for frequent Studio actions."""
