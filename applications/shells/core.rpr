@@ -8,6 +8,36 @@ export craft component_valid(component) {
     yield component == "application-frame" or component == "navigation-rail" or component == "sidebar" or component == "inspector" or component == "title-bar" or component == "window-controls" or component == "tab-strip" or component == "toolbar" or component == "command-palette" or component == "global-search" or component == "breadcrumb" or component == "status-bar" or component == "context-menu" or component == "dialog" or component == "modal" or component == "tooltip" or component == "notification-center" or component == "progress-view" or component == "empty-state" or component == "error-state" or component == "split-view" or component == "table-view" or component == "list-view" or component == "grid-view" or component == "preview-pane" or component == "properties-pane" or component == "filter-bar" or component == "quick-access" or component == "workspace-switcher" or component == "activity-history" or component == "settings-panel" or component == "theme-selector" or component == "accessibility-controls" or component == "keyboard-shortcuts" or component == "undo-history" or component == "task-queue" or component == "help-panel"
 }
 
+
+export craft desktop_component_valid(component) {
+    when kind(component) != "text" {
+        yield false
+    }
+    yield component == "start-menu" or component == "app-launcher" or component == "taskbar" or component == "dock" or component == "menu-bar" or component == "system-tray" or component == "notification-drawer" or component == "quick-settings" or component == "global-desktop-search" or component == "window-switcher" or component == "snap-layout" or component == "virtual-desktops" or component == "desktop-icons" or component == "widget-board" or component == "calendar-popup" or component == "lock-screen" or component == "wallpaper-picker" or component == "file-picker" or component == "folder-tree" or component == "file-list" or component == "file-preview" or component == "network-control" or component == "audio-control" or component == "brightness-control" or component == "bluetooth-control" or component == "battery-indicator" or component == "keyboard-layout-indicator" or component == "accessibility-panel" or component == "system-settings-center"
+}
+
+export craft desktop_component_role(component) {
+    when not desktop_component_valid(component) {
+        yield "unknown"
+    }
+    when component == "taskbar" or component == "dock" or component == "menu-bar" or component == "system-tray" or component == "start-menu" or component == "app-launcher" or component == "window-switcher" or component == "virtual-desktops" {
+        yield "desktop-navigation"
+    }
+    when component == "quick-settings" or component == "network-control" or component == "audio-control" or component == "brightness-control" or component == "bluetooth-control" or component == "battery-indicator" or component == "keyboard-layout-indicator" {
+        yield "system-control"
+    }
+    when component == "notification-drawer" or component == "calendar-popup" {
+        yield "system-feedback"
+    }
+    when component == "lock-screen" or component == "wallpaper-picker" or component == "system-settings-center" or component == "accessibility-panel" {
+        yield "system-preferences"
+    }
+    when component == "file-picker" or component == "folder-tree" or component == "file-list" or component == "file-preview" {
+        yield "file-navigation"
+    }
+    yield "desktop-surface"
+}
+
 export craft component_role(component) {
     when component == "navigation-rail" or component == "sidebar" or component == "workspace-switcher" or component == "quick-access" {
         yield "navigation"
