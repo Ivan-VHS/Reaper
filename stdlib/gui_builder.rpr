@@ -1,0 +1,74 @@
+# Reaper GUI Builder v1 — source-level contracts.
+# Native catalogue and bounded layout execution live in reaper_gui_builder (C17).
+# This module owns language-level validation and capability dispatch policy.
+
+export craft rgui_component_name_valid(name) {
+    when kind(name) != "text" {
+        yield false
+    }
+    when size(name) < 1 or size(name) > 48 {
+        yield false
+    }
+    yield true
+}
+
+export craft rgui_layout_valid(layout, columns, gap) {
+    when kind(layout) != "text" or kind(columns) != "number" or kind(gap) != "number" {
+        yield false
+    }
+    when layout != "absolute" and layout != "horizontal" and layout != "vertical" and layout != "grid" and layout != "dock" and layout != "flow" {
+        yield false
+    }
+    when columns < 0 or columns > 128 or gap < 0 or gap > 256 {
+        yield false
+    }
+    when layout == "grid" and columns == 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft rgui_node_contract_valid(id, parent_id, component_name, width, height) {
+    when kind(id) != "number" or kind(parent_id) != "number" or kind(width) != "number" or kind(height) != "number" {
+        yield false
+    }
+    when not rgui_component_name_valid(component_name) {
+        yield false
+    }
+    when id < 1 or parent_id < 0 or id == parent_id {
+        yield false
+    }
+    when width < 0 or height < 0 or width > 1000000 or height > 1000000 {
+        yield false
+    }
+    yield true
+}
+
+export craft rgui_system_action_decision(capability_granted, privileged, confirmed) {
+    when kind(capability_granted) != "boolean" or kind(privileged) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-authority"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when privileged == true and confirmed != true {
+        yield "deny-confirmation"
+    }
+    yield "dispatch-rgui-service"
+}
+
+export craft rgui_build_decision(source_valid, backend_available, confirmed) {
+    when kind(source_valid) != "boolean" or kind(backend_available) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-build-request"
+    }
+    when source_valid != true {
+        yield "deny-invalid-design"
+    }
+    when backend_available != true {
+        yield "deny-missing-render-backend"
+    }
+    when confirmed != true {
+        yield "deny-build-confirmation"
+    }
+    yield "dispatch-rgui-build"
+}
