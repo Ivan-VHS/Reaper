@@ -187,10 +187,27 @@ static int valid_frame(const RguiRect *frame) {
         finite_between(frame->height, 0.0, RGUI_GEOMETRY_MAX);
 }
 
+static int valid_action_name(const char *action) {
+    return action != NULL &&
+        (action[0] == '\0' ||
+         strcmp(action, "show-message") == 0 ||
+         strcmp(action, "close-window") == 0);
+}
+
 static int valid_node(const RguiNode *node) {
     const uint32_t known_flags = RGUI_NODE_VISIBLE | RGUI_NODE_ENABLED;
-    return node != NULL && node->id != 0u &&
-        node->kind > 0 && node->kind < RGUI_COMPONENT_COUNT &&
+    const RguiComponentDescriptor *descriptor;
+    if (node == NULL || node->id == 0u ||
+        node->kind <= 0 || node->kind >= RGUI_COMPONENT_COUNT) return 0;
+    descriptor = rgui_component_find(node->kind);
+    if (descriptor == NULL ||
+        memchr(node->text, '\0', sizeof(node->text)) == NULL ||
+        memchr(node->on_click, '\0', sizeof(node->on_click)) == NULL ||
+        memchr(node->event_message, '\0', sizeof(node->event_message)) == NULL ||
+        !valid_action_name(node->on_click)) return 0;
+    if (node->on_click[0] != '\0' &&
+        (descriptor->flags & RGUI_COMPONENT_INTERACTIVE) == 0u) return 0;
+    return
         node->child_layout >= RGUI_LAYOUT_ABSOLUTE && node->child_layout < RGUI_LAYOUT_COUNT &&
         node->dock_edge >= RGUI_DOCK_NONE && node->dock_edge <= RGUI_DOCK_FILL &&
         (node->flags & ~known_flags) == 0u &&
