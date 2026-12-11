@@ -530,7 +530,10 @@
     "native_aot": "i64 lowering implemented for +- and --; =+ and =$= remain explicitly unsupported",
     "static_type_producer": "not yet implemented for all ZDMO types",
     "proof_checker": "not implemented; invariants are executable checks, not theorem-prover certificates",
-    "quantum_hott_ctfe_and_general_macro_systems": "research axes only; not claimed as shipped features"
+    "quantum_hott_ctfe_and_general_macro_systems": "research axes only; not claimed as shipped features",
+    "static_typechecker": "implemented for numeric operands, Medaled<T>/Obscura<T> wrapper types, member whitelists and literal metadata bounds",
+    "language_server": "implemented operator hover, glyph-aware completion and formatting-preservation coverage",
+    "map_literals": "reference parser, tree-walk runtime, stack IR and VM now support square-bracket lists and brace map literals required by ZDMO metadata"
   },
   "compatibility": {
     "prefix_double_dash": "the previously specified prefix class-composition marker remains reserved and is not implemented by this infix production",
