@@ -224,9 +224,11 @@ export craft sgm_menu(id, label, x, y, width, height, orientation, children) {
 export craft sgm_dialog(id, label, x, y, width, height, modal, dismissible, children) {
     when not sgm_boolean(modal) or not sgm_boolean(dismissible) or not sgm_children_valid(children) { yield ["ERR", "SGM032 invalid dialog contract"] }
     when size(children) < 2 { yield ["ERR", "SGM033 dialog needs title and content nodes"] }
+    vary dialog_role := "region"
+    when modal { change dialog_role := "dialog" }
     yield sgm_node(id, "system_dialog", "elevated", [x,y,width,height],
         ["elevated","text","border",1,12,1,1], [modal,dismissible],
-        children, [if modal "dialog" else "region",label,true,true],
+        children, [dialog_role,label,true,true],
         ["focus_trap_host_owned","escape_policy_host_owned","explicit_modality"],
         "system.dialog.native_host")
 }
