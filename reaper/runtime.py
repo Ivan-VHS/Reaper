@@ -595,7 +595,9 @@ class Interpreter:
                     right = FixedInteger(right, fixed_type)
             if left != right:
                 raise self._error(token, "'+-' cannot reach zero: the two balances differ")
-            return FixedInteger(0, fixed_type) if fixed_type is not None else 0
+            if fixed_type is not None:
+                return FixedInteger(0, fixed_type)
+            return 0.0 if isinstance(left, float) or isinstance(right, float) else 0
         if operator == "--":
             if not (self._is_number(left) and self._is_number(right)):
                 raise self._error(token, "'--' requires two numeric operands")
