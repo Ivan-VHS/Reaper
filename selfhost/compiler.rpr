@@ -296,6 +296,23 @@ craft compiler_analyze_expression(source, node, symbols) {
         yield ["OK", typed[1]]
     }
 
+    when kind == "list" {
+        vary typed_items := []
+        vary item_index := 0
+        loop while item_index < size(node[3]) {
+            make item := compiler_analyze_expression(source, node[3][item_index], symbols)
+            when item[0] != "OK" { yield item }
+            when item[1][1][1] != "i64" {
+                yield compiler_error("RPR-E3120", "each currently requires a homogeneous Array<i64>", node[3][item_index][1])
+            }
+            change typed_items := push(typed_items, item[1])
+            change item_index := item_index + 1
+        }
+        make typed := compiler_typed_node("list", "Array<i64>", nothing, [], span, nothing, typed_items, source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed array literal", node[1]) }
+        yield ["OK", typed[1]]
+    }
+
     when kind == "binary" {
         make operator := node[2]
         when operator != "+" and operator != "-" and operator != "*" and operator != "//" and operator != "%" and operator != "==" and operator != "!=" and operator != "<" and operator != "<=" and operator != ">" and operator != ">=" {
@@ -321,6 +338,35 @@ craft compiler_analyze_expression(source, node, symbols) {
         make typed := compiler_typed_node("binary", "i64", nothing, [], span, operator, [left[1], right[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed binary expression", node[1]) }
         yield ["OK", typed[1]]
+    }
+
+    when kind == "call" {
+        when size(node[3]) == 0 or node[3][0][0] != "name" {
+            yield compiler_error("RPR-E3121", "only direct statically resolved craft calls are supported", node[1])
+        }
+        make function_name := node[3][0][2]
+        make found_function := compiler_symbol_find(symbols, function_name)
+        when found_function[0] != "OK" or found_function[1][2] != "function" {
+            yield compiler_error("RPR-E3122", "call target is not a declared craft function: " ++ function_name, node[1])
+        }
+        make parameters := found_function[1][4]
+        when size(node[3]) - 1 != size(parameters) {
+            yield compiler_error("RPR-E3123", "function call argument count does not match its declaration", node[1])
+        }
+        vary arguments := []
+        vary argument_index := 1
+        loop while argument_index < size(node[3]) {
+            make argument := compiler_analyze_expression(source, node[3][argument_index], symbols)
+            when argument[0] != "OK" { yield argument }
+            when argument[1][1][1] != "i64" {
+                yield compiler_error("RPR-E3124", "craft function arguments must be i64 in execution kernel v2", node[3][argument_index][1])
+            }
+            change arguments := push(arguments, argument[1])
+            change argument_index := argument_index + 1
+        }
+        make typed_call := compiler_typed_node("call", "i64", nothing, [], span, function_name, arguments, source_length)
+        when typed_call[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed call", node[1]) }
+        yield ["OK", typed_call[1]]
     }
 
     yield compiler_error("RPR-E3105", "expression form is not supported by the current compiler slice: " ++ kind, node[1])
