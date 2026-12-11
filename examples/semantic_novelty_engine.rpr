@@ -1,0 +1,20 @@
+# Reaper Semantic Novelty Engine SNE-12 v1.
+import "../stdlib/semantic_novelty.rpr" as sne
+
+make window := sne["native_window_create"]([
+    "mora.main", "Mora", 1440, 900, 960, 640,
+    ["desktop.window.create"]
+])
+make visible_window := sne["native_window_transition"](window, "show", 0, 0)
+
+make service := sne["service_create"]([
+    "indexer", "1.0", ["service.manager.control"], []
+])
+make service_starting := sne["service_transition"](service, "start")
+
+emit sne["pain_score"](8000, 6000, 4000)
+emit sne["concept_prediction"](9000, 1500, 8, 5, 7000)[3]
+emit sne["taste_enhance"]([9500, 8000, 7000], [3, 2, 1])[1]
+emit sne["price_durability"]([129900, 70000, 500, 1200, 2000])[3]
+emit visible_window[4]
+emit service_starting[5]
