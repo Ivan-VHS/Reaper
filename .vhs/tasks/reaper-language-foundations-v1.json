@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-language-foundations-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c"],
+  "rationale": "Reaper implements the language-facing semantic contracts and C17 provides bounded native analyzers with regression tests."
+}
