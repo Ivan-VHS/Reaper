@@ -402,11 +402,13 @@ class TypeChecker:
                         return "Text"
                 self._report(node, "RPR-T0008", f"Obscura<{payload_type}> has no member '{field}'")
                 return ANY
-            if field == "length" and (
-                owner_type in {"Text", "Map", "List"}
-                or (owner_type.startswith("List[") and owner_type.endswith("]"))
-            ):
-                return "Int"
+            if field == "length":
+                if owner_type == "Text" or owner_type == "List" or (
+                    owner_type.startswith("List[") and owner_type.endswith("]")
+                ):
+                    return "Int"
+                if owner_type == "Map":
+                    return ANY
             if owner_type == "Medal":
                 fields = {"id": "Text", "rank": "Text", "reason": "Text", "source": "Text", "issued_at": "Int"}
                 if field in fields:
