@@ -6,6 +6,11 @@ on:
     paths:
       - "selfhost/compiler.rpr"
       - "selfhost/compiler_pipeline.rpr"
+      - "selfhost/runtime_core.rpr"
+      - "selfhost/vm_core.rpr"
+      - "selfhost/native_backend_core.rpr"
+      - "selfhost/execution_kernel.rpr"
+      - "selfhost/execution_kernel_tests.rpr"
       - "selfhost/compiler_c17_smoke.rpr"
       - "tests/test_selfhost_c17_codegen.py"
       - "selfhost/typed_ir.rpr"
@@ -48,6 +53,8 @@ jobs:
         run: python -m reaper selfhost/typed_ir_tests.rpr
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
+      - name: Execute Reaper-authored runtime, VM and x86-64 backend conformance
+        run: python -m reaper selfhost/execution_kernel_tests.rpr
       - name: Compile and execute the generated C17 control-flow program
         run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
       - name: Execute generic, constraint and interface checks
