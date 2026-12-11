@@ -3,9 +3,7 @@
 # It extends the foundational Environment contract; it does not create a second runtime.
 # Plans are data. A trusted host adapter remains responsible for authenticating approvals
 # and applying OS, filesystem, process, network, FFI or device effects.
-
 import "foundation.rpr" as foundation
-
 export make ENVIRONMENT_MODIFIER_SCHEMA := "reaper.environment-modifier-plus.v1"
 export make ENVIRONMENT_MODIFIER_VERSION := 1
 export make ENVIRONMENT_MODIFIER_MAX_CAPABILITIES := 64
@@ -13,11 +11,7 @@ export make ENVIRONMENT_MODIFIER_MAX_FEATURES := 32
 export make ENVIRONMENT_MODIFIER_MAX_CHANGES := 32
 export make ENVIRONMENT_MODIFIER_HARD_LIMITS := [1000000, 256, 100000, 1000000, 67108864, 64]
 export make ENVIRONMENT_MODIFIER_LIMIT_NAMES := ["steps", "call-depth", "collection-items", "text-length", "heap-bytes", "open-resources"]
-
-# ---------------------------------------------------------------------------
 # Canonical catalogs
-# ---------------------------------------------------------------------------
-
 export craft environment_modifier_catalog() {
     yield [
         ["environment.profile.select", "profile", "reversible", "reviewed", "select a supported execution profile"],
@@ -28,7 +22,6 @@ export craft environment_modifier_catalog() {
         ["environment.adapter.bind", "adapter", "host-owned", "explicit", "describe an adapter binding without loading it"]
     ]
 }
-
 export craft environment_modifier_capability_catalog() {
     yield [
         ["cap.console.emit", "console", "low", "baseline", "write to the configured output sink"],
@@ -45,7 +38,6 @@ export craft environment_modifier_capability_catalog() {
         ["cap.package.install", "package", "critical", "host", "install verified packages through a package broker"]
     ]
 }
-
 export craft environment_modifier_feature_catalog() {
     yield [
         ["feature.reference.runtime", "runtime", "implemented", "bounded tree-walk reference execution"],
@@ -58,22 +50,6 @@ export craft environment_modifier_feature_catalog() {
         ["feature.studio.dap", "tooling", "partial", "debug adapter support is bounded"]
     ]
 }
-
-export craft environment_modifier_workflow() {
-    yield [
-        ["draft", "request recorded"],
-        ["analyzed", "requirements classified"],
-        ["planned", "a deterministic modifier plan exists"],
-        ["approval_required", "a trusted host decision is pending"],
-        ["approved", "required approvals were supplied by the caller"],
-        ["previewed", "the candidate state was computed without host effects"],
-        ["verified", "candidate state satisfies the declared task contract"],
-        ["committed", "the host accepted the state transition"],
-        ["rolled_back", "the prior profile and limits were restored"],
-        ["rejected", "the request or plan failed a guard"]
-    ]
-}
-
 craft environment_modifier_find_row(rows, identifier) {
     vary found := nothing
     each row in rows {
@@ -83,29 +59,20 @@ craft environment_modifier_find_row(rows, identifier) {
     }
     yield found
 }
-
 craft environment_modifier_is_integer(value) {
     yield kind(value) == "number" and value % 1 == 0
 }
-
 craft environment_modifier_valid_text(value, maximum) {
     yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
 }
-
 craft environment_modifier_profile_supported(profile_id) {
     make profile := environment_modifier_find_row(foundation["foundation_environment_profiles"](), profile_id)
     yield profile != nothing and profile[5] != "planned" and foundation["foundation_validate_environment"](profile_id)
 }
-
 craft environment_modifier_capability_known(identifier) {
     make row := environment_modifier_find_row(environment_modifier_capability_catalog(), identifier)
     yield row != nothing and row[3] != "never"
 }
-
-craft environment_modifier_feature_known(identifier) {
-    yield environment_modifier_find_row(environment_modifier_feature_catalog(), identifier) != nothing
-}
-
 craft environment_modifier_valid_identifier_list(values, catalog, maximum) {
     when kind(values) != "list" or size(values) > maximum {
         yield false
@@ -126,7 +93,6 @@ craft environment_modifier_valid_identifier_list(values, catalog, maximum) {
     }
     yield valid
 }
-
 craft environment_modifier_valid_capabilities(values) {
     when kind(values) != "list" or size(values) > ENVIRONMENT_MODIFIER_MAX_CAPABILITIES {
         yield false
@@ -145,11 +111,9 @@ craft environment_modifier_valid_capabilities(values) {
     }
     yield valid
 }
-
 craft environment_modifier_valid_features(values) {
     yield environment_modifier_valid_identifier_list(values, environment_modifier_feature_catalog(), ENVIRONMENT_MODIFIER_MAX_FEATURES)
 }
-
 craft environment_modifier_valid_limits(values) {
     when kind(values) != "list" or size(values) != 6 {
         yield false
@@ -164,7 +128,6 @@ craft environment_modifier_valid_limits(values) {
     }
     yield valid
 }
-
 craft environment_modifier_replace_at(values, index, replacement) {
     when kind(values) != "list" or index < 0 or index >= size(values) {
         yield nothing
@@ -180,28 +143,6 @@ craft environment_modifier_replace_at(values, index, replacement) {
     }
     yield result
 }
-
-craft environment_modifier_limit_index(name) {
-    vary found := -1
-    each index in range(0, size(ENVIRONMENT_MODIFIER_LIMIT_NAMES)) {
-        when ENVIRONMENT_MODIFIER_LIMIT_NAMES[index] == name {
-            change found := index
-        }
-    }
-    yield found
-}
-
-export craft environment_modifier_limit_name(index) {
-    when not environment_modifier_is_integer(index) or index < 0 or index >= 6 {
-        yield ""
-    }
-    yield ENVIRONMENT_MODIFIER_LIMIT_NAMES[index]
-}
-
-export craft environment_modifier_default_limits() {
-    yield ENVIRONMENT_MODIFIER_HARD_LIMITS
-}
-
 export craft environment_modifier_default_state() {
     yield [
         ENVIRONMENT_MODIFIER_SCHEMA,
@@ -213,7 +154,6 @@ export craft environment_modifier_default_state() {
         "ready"
     ]
 }
-
 export craft environment_modifier_default_approval() {
     yield [
         [],
@@ -223,7 +163,6 @@ export craft environment_modifier_default_approval() {
         ""
     ]
 }
-
 export craft environment_modifier_new_task(task_id, required_capabilities, preferred_profile, required_features, requested_limits, summary) {
     yield [
         task_id,
@@ -234,11 +173,7 @@ export craft environment_modifier_new_task(task_id, required_capabilities, prefe
         summary
     ]
 }
-
-# ---------------------------------------------------------------------------
 # State, task and approval validation
-# ---------------------------------------------------------------------------
-
 export craft environment_modifier_validate_state(state) {
     when kind(state) != "list" or size(state) != 7 {
         yield false
@@ -268,7 +203,6 @@ export craft environment_modifier_validate_state(state) {
     }
     yield state[6] == "ready"
 }
-
 export craft environment_modifier_validate_task(task) {
     when kind(task) != "list" or size(task) != 6 {
         yield false
@@ -293,7 +227,6 @@ export craft environment_modifier_validate_task(task) {
     }
     yield true
 }
-
 export craft environment_modifier_validate_approval(approval) {
     when kind(approval) != "list" or size(approval) != 5 {
         yield false
@@ -331,27 +264,20 @@ export craft environment_modifier_validate_approval(approval) {
     }
     yield true
 }
-
-# ---------------------------------------------------------------------------
 # Requirement assessment
-# ---------------------------------------------------------------------------
-
 export craft environment_modifier_assess(state, task) {
     when not environment_modifier_validate_state(state) or not environment_modifier_validate_task(task) {
         yield nothing
     }
-
     vary missing_capabilities := []
     vary missing_limits := []
     vary conditional_features := []
     vary blocked_features := []
-
     each capability in task[1] {
         when not contains(state[2], capability) {
             change missing_capabilities := push(missing_capabilities, capability)
         }
     }
-
     each index in range(0, 6) {
         when task[4][index] > state[3][index] {
             change missing_limits := push(
@@ -360,7 +286,6 @@ export craft environment_modifier_assess(state, task) {
             )
         }
     }
-
     each feature_id in task[3] {
         make feature := environment_modifier_find_row(environment_modifier_feature_catalog(), feature_id)
         when feature == nothing {
@@ -378,7 +303,6 @@ export craft environment_modifier_assess(state, task) {
             }
         }
     }
-
     yield [
         missing_capabilities,
         missing_limits,
@@ -388,7 +312,6 @@ export craft environment_modifier_assess(state, task) {
         state[1] == task[2]
     ]
 }
-
 export craft environment_modifier_is_ready(assessment) {
     when kind(assessment) != "list" or size(assessment) != 6 {
         yield false
@@ -400,7 +323,6 @@ export craft environment_modifier_is_ready(assessment) {
         and assessment[4]
         and assessment[5]
 }
-
 export craft environment_modifier_explain_assessment(assessment) {
     when kind(assessment) != "list" or size(assessment) != 6 {
         yield ["invalid-assessment"]
@@ -429,11 +351,7 @@ export craft environment_modifier_explain_assessment(assessment) {
     }
     yield reasons
 }
-
-# ---------------------------------------------------------------------------
 # Deterministic plan construction
-# ---------------------------------------------------------------------------
-
 export craft environment_modifier_build_plan(state, task, approval) {
     when not environment_modifier_validate_state(state) {
         yield nothing
@@ -444,7 +362,6 @@ export craft environment_modifier_build_plan(state, task, approval) {
     when not environment_modifier_validate_approval(approval) {
         yield nothing
     }
-
     vary operations := []
     vary pending := []
     vary blocked := []
@@ -452,7 +369,6 @@ export craft environment_modifier_build_plan(state, task, approval) {
     vary target_capabilities := state[2]
     vary target_limits := state[3]
     vary accepted_features := []
-
     when task[2] != state[1] {
         when not environment_modifier_profile_supported(task[2]) {
             change blocked := push(blocked, "unsupported-profile:" ++ task[2])
@@ -467,7 +383,6 @@ export craft environment_modifier_build_plan(state, task, approval) {
             }
         }
     }
-
     each capability in task[1] {
         when not contains(target_capabilities, capability) {
             make capability_row := environment_modifier_find_row(environment_modifier_capability_catalog(), capability)
@@ -490,9 +405,7 @@ export craft environment_modifier_build_plan(state, task, approval) {
             }
         }
     }
-
     change target_capabilities := unique(target_capabilities)
-
     each index in range(0, 6) {
         when task[4][index] > state[3][index] {
             when task[4][index] > approval[2][index] {
@@ -516,7 +429,6 @@ export craft environment_modifier_build_plan(state, task, approval) {
             }
         }
     }
-
     each feature_id in task[3] {
         make feature := environment_modifier_find_row(environment_modifier_feature_catalog(), feature_id)
         when feature == nothing {
@@ -544,11 +456,9 @@ export craft environment_modifier_build_plan(state, task, approval) {
             }
         }
     }
-
     when size(operations) > ENVIRONMENT_MODIFIER_MAX_CHANGES {
         change blocked := push(blocked, "too-many-modifications")
     }
-
     vary plan_status := "no_change"
     when size(blocked) > 0 {
         change plan_status := "blocked"
@@ -563,7 +473,6 @@ export craft environment_modifier_build_plan(state, task, approval) {
             }
         }
     }
-
     yield [
         ENVIRONMENT_MODIFIER_SCHEMA,
         "envplus:" ++ task[0] ++ ":" ++ text(state[4]),
@@ -583,7 +492,6 @@ export craft environment_modifier_build_plan(state, task, approval) {
         accepted_features
     ]
 }
-
 export craft environment_modifier_validate_operation(operation) {
     when kind(operation) != "list" or size(operation) < 3 {
         yield false
@@ -610,45 +518,137 @@ export craft environment_modifier_validate_operation(operation) {
     }
     yield false
 }
-
 export craft environment_modifier_validate_plan(plan) {
-    when kind(plan) != "list" or size(plan) != 16 {
-        yield false
-    }
-    when plan[0] != ENVIRONMENT_MODIFIER_SCHEMA {
-        yield false
-    }
-    when not environment_modifier_valid_text(plan[1], 256) {
-        yield false
-    }
-    when not environment_modifier_is_integer(plan[2]) or plan[2] < 0 {
-        yield false
-    }
-    when not environment_modifier_valid_text(plan[3], 128) {
-        yield false
-    }
-    when not contains(["no_change", "ready", "approval_required", "blocked"], plan[4]) {
-        yield false
-    }
-    when kind(plan[5]) != "list" or size(plan[5]) > ENVIRONMENT_MODIFIER_MAX_CHANGES {
-        yield false
-    }
-    each operation in plan[5] {
-        when not environment_modifier_validate_operation(operation) {
-            yield false
-        }
-    }
-    when kind(plan[6]) != "list" or kind(plan[7]) != "list" {
-        yield false
-    }
-    when not environment_modifier_profile_supported(plan[8]) or not environment_modifier_valid_capabilities(plan[9]) {
-        yield false
-    }
-    when not environment_modifier_valid_limits(plan[10]) {
-        yield false
-    }
-    when not environment_modifier_profile_supported(plan[11]) or not environment_modifier_valid_capabilities(plan[12]) {
-        yield false
-    }
-    when not environment_modifier_valid_limits(plan[13]) or kind(plan[14]) != "list" {
-        yield false
+    when kind(plan) != "list" or size(plan) != 16 or plan[0] != ENVIRONMENT_MODIFIER_SCHEMA { yield false }
+    when not environment_modifier_valid_text(plan[1], 256) or not environment_modifier_is_integer(plan[2]) or plan[2] < 0 { yield false }
+    when not environment_modifier_valid_text(plan[3], 128) or not contains(["no_change", "ready", "approval_required", "blocked"], plan[4]) { yield false }
+    when kind(plan[5]) != "list" or size(plan[5]) > ENVIRONMENT_MODIFIER_MAX_CHANGES or kind(plan[6]) != "list" or kind(plan[7]) != "list" { yield false }
+    each operation in plan[5] { when not environment_modifier_validate_operation(operation) { yield false } }
+    when not environment_modifier_profile_supported(plan[8]) or not environment_modifier_valid_capabilities(plan[9]) or not environment_modifier_valid_limits(plan[10]) { yield false }
+    when not environment_modifier_profile_supported(plan[11]) or not environment_modifier_valid_capabilities(plan[12]) or not environment_modifier_valid_limits(plan[13]) { yield false }
+    when kind(plan[14]) != "list" or not environment_modifier_valid_features(plan[15]) { yield false }
+    yield true
+}
+export craft environment_modifier_preview(state, plan) {
+    when not environment_modifier_validate_state(state) or not environment_modifier_validate_plan(plan) { yield nothing }
+    when state[4] != plan[2] or state[1] != plan[11] or state[2] != plan[12] or state[3] != plan[13] or state[5] != plan[14] { yield nothing }
+    when plan[4] == "blocked" or plan[4] == "approval_required" { yield nothing }
+    when plan[4] == "no_change" { yield [state, ["preview", "no-change", true]] }
+    vary flags := state[5]
+    each feature_id in plan[15] { change flags := push(flags, "accept-partial:" ++ feature_id) }
+    make candidate := [ENVIRONMENT_MODIFIER_SCHEMA, plan[8], plan[9], plan[10], state[4] + 1, unique(flags), "ready"]
+    when not environment_modifier_validate_state(candidate) { yield nothing }
+    yield [candidate, ["preview", "candidate-valid", true]]
+}
+export craft environment_modifier_apply_plan(state, plan) {
+    make preview := environment_modifier_preview(state, plan)
+    when preview == nothing { yield nothing }
+    yield preview[0]
+}
+export craft environment_modifier_verify(state, task) {
+    make assessment := environment_modifier_assess(state, task)
+    when assessment == nothing { yield [false, ["invalid-state-or-task"], nothing] }
+    make reasons := environment_modifier_explain_assessment(assessment)
+    yield [size(reasons) == 0, reasons, assessment]
+}
+export craft environment_modifier_rollback(state, plan) {
+    when not environment_modifier_validate_state(state) or not environment_modifier_validate_plan(plan) { yield nothing }
+    when plan[4] != "ready" or state[4] != plan[2] + 1 { yield nothing }
+    when state[1] != plan[8] or state[2] != plan[9] or state[3] != plan[10] { yield nothing }
+    make restored := [ENVIRONMENT_MODIFIER_SCHEMA, plan[11], plan[12], plan[13], state[4] + 1, plan[14], "ready"]
+    when not environment_modifier_validate_state(restored) { yield nothing }
+    yield restored
+}
+export craft environment_modifier_summary(plan) {
+    when not environment_modifier_validate_plan(plan) { yield ["invalid-plan"] }
+    yield ["plan:" ++ plan[1], "task:" ++ plan[3], "status:" ++ plan[4], "operations:" ++ text(size(plan[5])), "pending:" ++ text(size(plan[6])), "blocked:" ++ text(size(plan[7]))]
+}
+export craft environment_modifier_transition_allowed(current, next) {
+    when current == "draft" { yield next == "analyzed" or next == "rejected" }
+    when current == "analyzed" { yield next == "planned" or next == "rejected" }
+    when current == "planned" { yield next == "approval_required" or next == "approved" or next == "rejected" }
+    when current == "approval_required" { yield next == "approved" or next == "rejected" }
+    when current == "approved" { yield next == "previewed" or next == "rejected" }
+    when current == "previewed" { yield next == "verified" or next == "rejected" }
+    when current == "verified" { yield next == "committed" or next == "rolled_back" }
+    when current == "committed" { yield next == "rolled_back" }
+    yield false
+}
+export craft environment_modifier_run_cycle(state, task, approval) {
+    make assessment := environment_modifier_assess(state, task)
+    when assessment == nothing { yield ["rejected", nothing, nothing, nothing, [false, ["invalid-input"], nothing]] }
+    make plan := environment_modifier_build_plan(state, task, approval)
+    when plan == nothing { yield ["rejected", assessment, nothing, nothing, [false, ["invalid-approval"], assessment]] }
+    when plan[4] == "blocked" { yield ["blocked", assessment, plan, nothing, [false, plan[7], assessment]] }
+    when plan[4] == "approval_required" { yield ["approval_required", assessment, plan, nothing, [false, plan[6], assessment]] }
+    make preview := environment_modifier_preview(state, plan)
+    when preview == nothing { yield ["rejected", assessment, plan, nothing, [false, ["preview-failed"], assessment]] }
+    make verified := environment_modifier_verify(preview[0], task)
+    when not verified[0] { yield ["verification_failed", assessment, plan, preview, verified] }
+    yield ["prepared", assessment, plan, preview, verified]
+}
+export craft environment_modifier_status(state, task) {
+    make result := environment_modifier_verify(state, task)
+    when result[0] { yield "ready" }
+    when result[2] == nothing { yield "invalid" }
+    when size(result[2][3]) > 0 { yield "blocked" }
+    yield "needs-modification"
+}
+export craft environment_modifier_state_diff(before, after) {
+    when not environment_modifier_validate_state(before) or not environment_modifier_validate_state(after) { yield nothing }
+    vary changes := []
+    when before[1] != after[1] { change changes := push(changes, ["profile", before[1], after[1]]) }
+    each capability in after[2] { when not contains(before[2], capability) { change changes := push(changes, ["capability-added", capability]) } }
+    each capability in before[2] { when not contains(after[2], capability) { change changes := push(changes, ["capability-removed", capability]) } }
+    each index in range(0, 6) { when before[3][index] != after[3][index] { change changes := push(changes, ["limit", ENVIRONMENT_MODIFIER_LIMIT_NAMES[index], before[3][index], after[3][index]]) } }
+    yield changes
+}
+export craft environment_modifier_audit_record(state, task, plan, verification) {
+    when not environment_modifier_validate_state(state) or not environment_modifier_validate_task(task) or not environment_modifier_validate_plan(plan) { yield nothing }
+    when kind(verification) != "list" or size(verification) != 3 { yield nothing }
+    yield [ENVIRONMENT_MODIFIER_SCHEMA, task[0], plan[1], state[4], plan[4], verification[0], size(plan[5]), size(plan[6]), size(plan[7]), "pure-plan-no-host-effect"]
+}
+export craft environment_modifier_audit_valid(record) {
+    when kind(record) != "list" or size(record) != 10 { yield false }
+    yield record[0] == ENVIRONMENT_MODIFIER_SCHEMA and kind(record[1]) == "text" and kind(record[2]) == "text" and environment_modifier_is_integer(record[3]) and (record[5] == true or record[5] == false) and record[9] == "pure-plan-no-host-effect"
+}
+# Contract note 001: Requests describe behavior and never create permission by themselves.
+# Contract note 002: Only a trusted host can authenticate who approved a capability.
+# Contract note 003: A target profile must exist in the foundational Environment catalog.
+# Contract note 004: This planner never changes Reaper grammar or evaluation semantics.
+# Contract note 005: All resource changes remain under the six global hard ceilings.
+# Contract note 006: Denied capabilities remain denied after preview and rollback.
+# Contract note 007: Physical hardware is outside generic automatic environment adaptation.
+# Contract note 008: Partial feature support remains visible in state and audit records.
+# Contract note 009: Plans are deterministic for identical state, task and approval inputs.
+# Contract note 010: Monotonic revisions reject stale plans and concurrent overwrite attempts.
+# Contract note 011: Preview computes candidate data and performs no external operation.
+# Contract note 012: Verification runs against the candidate before host integration.
+# Contract note 013: Rollback restores recorded values and increments the environment revision.
+# Contract note 014: Naming an adapter does not install, load or trust that adapter.
+# Contract note 015: Ambient shell, network, filesystem and device access are never implied.
+# Contract note 016: Audit metadata excludes credentials and is not a cryptographic signature.
+# Contract note 017: A capability name is not proof that an adapter is available or healthy.
+# Contract note 018: The heap limit is accounting metadata, not a process memory sandbox.
+# Contract note 019: Device simulation uses a fake backend and never touches physical hardware.
+# Contract note 020: A planned compiler feature cannot become executable through approval alone.
+# Contract note 021: Feature registry rows do not prove native backend parity.
+# Contract note 022: Profile switching requires a supported destination and host approval.
+# Contract note 023: Budget permission is insufficient when a value exceeds its ceiling.
+# Contract note 024: Capability approval is insufficient when the requested identifier is unknown.
+# Contract note 025: Accepted partial features are recorded as explicit state metadata.
+# Contract note 026: A no-change plan does not advance the environment revision.
+# Contract note 027: Blocked plans cannot be previewed or applied.
+# Contract note 028: Approval-required plans cannot mutate the active environment state.
+# Contract note 029: The host binds approval to a user, session, task and exact plan digest.
+# Contract note 030: Production adapters should use compare-and-swap for concurrent updates.
+# Contract note 031: Production hosts preserve the prior state until verification succeeds.
+# Contract note 032: Adapters require fake-backend tests before real effects are enabled.
+# Contract note 033: Filesystem writes require confined paths and atomic replacement.
+# Contract note 034: Process execution requires an argument-vector broker and bounded lifetime.
+# Contract note 035: Network access requires explicit policy and a controlled transport adapter.
+# Contract note 036: Native library loading requires trusted paths and user consent.
+# Contract note 037: Package installation requires provenance, integrity and rollback checks.
+# Contract note 038: Resource limits remain active regardless of the selected syntax profile.
+# Contract note 039: Syntax profiles cannot silently change module behavior or permissions.
+# Contract note 040: Unknown state shapes are rejected instead of silently normalized.
