@@ -21,6 +21,10 @@ The root [README](../README.md) describes the language, current implementation m
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
 - [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.
 - [Language grammar v1](REAPER_LANGUAGE_GRAMMAR_V1.md) — lexer profile and accepted grammar.
+- [Expanded grammar v2 proposal](REAPER_GRAMMAR_V2_EXPANDED_RU.md) — opt-in expressive profile with typed delimiters, aggregates, match, resource scopes and explicit semantic/lowering gates; specification only.
+- [Syntax v2 Task 01](REAPER_SYNTAX_V2_TASK_01_LEXICAL_AND_OPERATORS_RU.md) — lexical forms, operators, precedence and evaluation contracts.
+- [Syntax v2 Task 02](REAPER_SYNTAX_V2_TASK_02_DELIMITERS_AND_AGGREGATES_RU.md) — parentheses, brackets, braces, tuples, slices, maps, records, lambdas and block expressions.
+- [Syntax v2 Task 03](REAPER_SYNTAX_V2_TASK_03_CONTROL_AND_COMPOSITION_RU.md) — match, guard, scoped resources, defer, recovery and transactions.
 - [KA — Код українською v1](KA_UKRAINIAN_CODING_PROFILE_V1.md) — Ukrainian Reaper syntax profile, `.ka` extension, exact keyword aliases and Unicode identifiers.
 - [Features and maturity](FEATURES.md) — implemented, partial, experimental and planned language surfaces.
 - [Conformance corpus](../conformance/README.md) — versioned positive/negative cases, expected behavior and stable diagnostics.
