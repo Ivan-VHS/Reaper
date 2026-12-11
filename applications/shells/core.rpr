@@ -1,0 +1,159 @@
+# Reaper Application Shell Core v1.
+# This module owns portable shell policy. Native hosts own pixels, input and OS effects.
+
+export craft component_valid(component) {
+    when kind(component) != "text" {
+        yield false
+    }
+    yield component == "application-frame" or component == "navigation-rail" or component == "sidebar" or component == "inspector" or component == "title-bar" or component == "window-controls" or component == "tab-strip" or component == "toolbar" or component == "command-palette" or component == "global-search" or component == "breadcrumb" or component == "status-bar" or component == "context-menu" or component == "dialog" or component == "modal" or component == "tooltip" or component == "notification-center" or component == "progress-view" or component == "empty-state" or component == "error-state" or component == "split-view" or component == "table-view" or component == "list-view" or component == "grid-view" or component == "preview-pane" or component == "properties-pane" or component == "filter-bar" or component == "quick-access" or component == "workspace-switcher" or component == "activity-history" or component == "settings-panel" or component == "theme-selector" or component == "accessibility-controls" or component == "keyboard-shortcuts" or component == "undo-history" or component == "task-queue" or component == "help-panel"
+}
+
+export craft component_role(component) {
+    when component == "navigation-rail" or component == "sidebar" or component == "workspace-switcher" or component == "quick-access" {
+        yield "navigation"
+    }
+    when component == "title-bar" or component == "window-controls" or component == "application-frame" or component == "tab-strip" or component == "toolbar" {
+        yield "chrome"
+    }
+    when component == "command-palette" or component == "global-search" or component == "filter-bar" {
+        yield "discovery"
+    }
+    when component == "notification-center" or component == "status-bar" or component == "progress-view" or component == "task-queue" {
+        yield "feedback"
+    }
+    when component == "dialog" or component == "modal" or component == "context-menu" or component == "tooltip" {
+        yield "interaction"
+    }
+    when component == "accessibility-controls" or component == "theme-selector" or component == "keyboard-shortcuts" {
+        yield "preferences"
+    }
+    when component == "undo-history" or component == "activity-history" {
+        yield "recovery"
+    }
+    when component_valid(component) {
+        yield "content"
+    }
+    yield "unknown"
+}
+
+export craft authorize_action(effect, session, capability_granted, confirmed) {
+    when kind(effect) != "text" or kind(session) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-authority"
+    }
+    when session != "application" {
+        yield "deny-session-scope"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when effect == "read" {
+        yield "allow-read"
+    }
+    when effect == "write" and confirmed == true {
+        yield "allow-confirmed-write"
+    }
+    when effect == "delete" and confirmed == true {
+        yield "allow-confirmed-delete"
+    }
+    when effect == "export" and confirmed == true {
+        yield "allow-confirmed-export"
+    }
+    when effect == "plan" {
+        yield "allow-preview-only"
+    }
+    when effect == "external" or effect == "network" or effect == "privileged" or effect == "device" or effect == "process" {
+        yield "deny-host-adapter-required"
+    }
+    when effect == "write" or effect == "delete" or effect == "export" {
+        yield "deny-confirmation-required"
+    }
+    yield "deny-unknown-effect"
+}
+
+export craft navigation_entry_valid(entry) {
+    when kind(entry) != "list" or size(entry) != 4 {
+        yield false
+    }
+    when kind(entry[0]) != "text" or kind(entry[1]) != "text" or kind(entry[2]) != "boolean" or kind(entry[3]) != "text" {
+        yield false
+    }
+    when entry[0] == "" or entry[1] == "" or entry[3] == "" {
+        yield false
+    }
+    yield true
+}
+
+export craft window_state_valid(state) {
+    when kind(state) != "list" or size(state) != 7 {
+        yield false
+    }
+    when kind(state[0]) != "text" or kind(state[1]) != "number" or kind(state[2]) != "number" or kind(state[3]) != "number" or kind(state[4]) != "number" {
+        yield false
+    }
+    when kind(state[5]) != "boolean" or kind(state[6]) != "boolean" {
+        yield false
+    }
+    when state[0] == "" or state[1] < 0 or state[2] < 0 or state[3] < 320 or state[4] < 240 or state[3] > 16384 or state[4] > 16384 {
+        yield false
+    }
+    yield true
+}
+
+export craft layout_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 {
+        yield false
+    }
+    when profile[0] != "balanced" and profile[0] != "focus" and profile[0] != "review" and profile[0] != "compact" {
+        yield false
+    }
+    when kind(profile[1]) != "boolean" or kind(profile[2]) != "boolean" or kind(profile[3]) != "boolean" or kind(profile[4]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+export craft motion_duration(requested_ms, reduce_motion, eco_mode) {
+    when kind(requested_ms) != "number" or kind(reduce_motion) != "boolean" or kind(eco_mode) != "boolean" {
+        yield 0
+    }
+    when requested_ms < 0 or requested_ms > 60000 {
+        yield 0
+    }
+    when reduce_motion == true {
+        yield 0
+    }
+    when eco_mode == true and requested_ms > 80 {
+        yield 80
+    }
+    when requested_ms > 380 {
+        yield 380
+    }
+    yield requested_ms
+}
+
+export craft search_query_valid(query) {
+    when kind(query) != "text" {
+        yield false
+    }
+    yield size(query) >= 1 and size(query) <= 512
+}
+
+export craft notification_valid(item) {
+    when kind(item) != "list" or size(item) != 5 {
+        yield false
+    }
+    when kind(item[0]) != "text" or kind(item[1]) != "text" or kind(item[2]) != "text" or kind(item[3]) != "number" or kind(item[4]) != "boolean" {
+        yield false
+    }
+    when item[0] == "" or item[1] == "" or item[3] < 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft collection_view_valid(view) {
+    when kind(view) != "text" {
+        yield false
+    }
+    yield view == "list" or view == "table" or view == "grid" or view == "split" or view == "preview"
+}
