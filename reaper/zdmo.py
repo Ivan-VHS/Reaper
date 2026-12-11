@@ -287,7 +287,7 @@ class OperatorContract:
 CONTRACTS = {
     "+-": OperatorContract(
         "+-", "Zero Balance", "expression \"+-\" expression",
-        "Number × Number -> i64(0); booleans are excluded",
+        "Number × Number -> numeric zero; booleans are excluded",
         "Check both operands left-to-right; require exact equality; return zero",
         "The additive identity reached by equality-preserving cancellation",
         ("left = right", "result = 0", "no mutation", "failure is explicit"),
