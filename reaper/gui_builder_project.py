@@ -531,11 +531,14 @@ def load_project(path: str | os.PathLike[str]) -> dict[str, Any]:
         project = json.loads(raw, object_pairs_hook=_unique_object)
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise GuiBuilderProjectError(f"cannot read RGUI project {source}: {exc}") from exc
-    return validate_project(project)
+    validate_project(project)
+    resolve_project_layout(project)
+    return project
 
 
 def save_project(project: dict[str, Any], path: str | os.PathLike[str]) -> Path:
     validate_project(project)
+    resolve_project_layout(project)
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     encoded = json.dumps(project, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
@@ -574,6 +577,7 @@ def _resolve_dimension(preferred: float, minimum: float, maximum: float,
 def resolve_project_layout(project: dict[str, Any]) -> dict[int, tuple[float, float, float, float]]:
     """Resolve all nodes using the same six layout rules as the C17 core."""
     validate_project(project)
+    resolve_project_layout(project)
     nodes = project["nodes"]
     by_id = {node["id"]: node for node in nodes}
     root_id = project["root_id"]
@@ -775,7 +779,9 @@ class ProjectHistory:
         self.limit = limit
         self._undo: list[dict[str, Any]] = []
         self._redo: list[dict[str, Any]] = []
-        self._current = copy.deepcopy(validate_project(initial))
+        validate_project(initial)
+        resolve_project_layout(initial)
+        self._current = copy.deepcopy(initial)
 
     @property
     def can_undo(self) -> bool:
@@ -792,7 +798,9 @@ class ProjectHistory:
         self._redo.clear()
 
     def replace(self, project: dict[str, Any], *, record: bool = True) -> None:
-        candidate = copy.deepcopy(validate_project(project))
+        validate_project(project)
+        resolve_project_layout(project)
+        candidate = copy.deepcopy(project)
         if record:
             self.record()
         self._current = candidate
