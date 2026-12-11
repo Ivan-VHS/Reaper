@@ -196,4 +196,3 @@ export vm_table_get
 export vm_table_set
 export vm_execute
 
-emit "SELFHOST_VM_CORE_READY"
