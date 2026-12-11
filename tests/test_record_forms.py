@@ -60,7 +60,7 @@ INVALID = [
     'forms["mesh_valid"](forms["mesh_make"]([["node-a", 1, {"node-a": 1}], ["node-b", 1, {"node-b": 1}]], [["key", "unknown-peer", 1, "v", false]], "lww"))',
     'forms["lens_valid"](forms["lens_make"]("users", ["id"], [["active", "regex-anything", true]], [], 10))',
     'forms["route_valid"](forms["route_make"]("ingress", [[2, "auth", "store", "ok"], [1, "ingress", "auth", "ok"]], "at-least-once", []))',
-    'forms["checkpoint_valid"](forms["checkpoint_make"](1, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", nothing, [[0, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 0]], "atomic"))',
+    'forms["checkpoint_valid"](forms["checkpoint_make"](1, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", nothing, [[0, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 100], [50, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", 10]], "atomic"))',
     'forms["mosaic_valid"](forms["mosaic_make"]("columnar", [["id", "u64"]], [[0, 100, "raw", 1024, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"], [50, 10, "delta", 128, "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]]))',
 ]
 
