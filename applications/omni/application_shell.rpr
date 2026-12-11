@@ -1,0 +1,36 @@
+# Omni — unified workspace and service overview shell.
+import "../shells/core.rpr" as core
+
+export craft app_id() { yield "omni" }
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "overview" or page == "workspaces" or page == "registry" or page == "services" or page == "events" or page == "resources" or page == "permissions" or page == "recovery" or page == "diagnostics" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "permissions" { yield "omni.permissions.read" }
+    when page == "recovery" { yield "omni.recovery.read" }
+    when page == "settings" { yield "omni.preferences.write" }
+    yield "omni.workspace.read"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "overview" or page == "services" or page == "resources" or page == "events" or page == "diagnostics" { yield action == "list" or action == "inspect" or action == "filter" or action == "refresh-local" }
+    when page == "registry" or page == "workspaces" { yield action == "list" or action == "inspect" or action == "preview-create" or action == "create-local" }
+    when page == "permissions" { yield action == "list" or action == "inspect" or action == "preview-change" }
+    when page == "recovery" { yield action == "list" or action == "inspect" or action == "preview-restore" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    make effect := "read"
+    when action == "create-local" or action == "save-preferences" { change effect := "write" }
+    when action == "preview-create" or action == "preview-change" or action == "preview-restore" { change effect := "plan" }
+    yield core["authorize_action"](effect, "application", capability_granted, confirmed)
+}
+
+export craft external_service_launch() { yield "not-available-from-shell-policy" }
