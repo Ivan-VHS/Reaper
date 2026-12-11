@@ -1,0 +1,623 @@
+# Reaper-native migration of the Ivan-VHS HTML surface inventory.
+# HTML paths are retained as deployment/export locations; these scenes are the
+# canonical semantic source. The native host owns rendering and capability grants.
+import "native_ui_scene_v1.rpr" as ui
+
+export make WEB_SURFACE_MIGRATION_SCHEMA := "reaper.web-surface-migration.v1"
+export make WEB_SURFACE_MIGRATION_VERSION := 1
+
+# 01 — Shared 500 UAH allocation simulator (one source, eight repository paths).
+export craft scene_budget_500_uah() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "budget.500uah", "Распределение 500 грн",
+        "web", 360, 560, "budget-light", "document",
+        [
+            ui["ui_node"]("budget.root", "", "window", "root", "Симулятор распределения бюджета", "", "visible", 0, "budget.session"),
+            ui["ui_node"]("budget.header", "budget.root", "header", "topbar", "Распределение 500 гривен", "", "visible", 0, ""),
+            ui["ui_node"]("budget.total", "budget.root", "budget_summary", "primary", "Общий бюджет и остаток", "", "visible", 0, "budget.total"),
+            ui["ui_node"]("budget.preset", "budget.root", "select", "toolbar", "Шаблон распределения", "budget.preset", "visible", 1, "budget.preset"),
+            ui["ui_node"]("budget.categories", "budget.root", "list", "primary", "Категории расходов", "", "visible", 0, "budget.categories"),
+            ui["ui_node"]("budget.category.food", "budget.categories", "budget_category", "primary", "Еда", "", "visible", 0, "budget.food"),
+            ui["ui_node"]("budget.category.transport", "budget.categories", "budget_category", "primary", "Транспорт", "", "visible", 0, "budget.transport"),
+            ui["ui_node"]("budget.category.reserve", "budget.categories", "budget_category", "primary", "Резерв", "", "visible", 0, "budget.reserve"),
+            ui["ui_node"]("budget.chart", "budget.root", "chart", "secondary", "Состав бюджета", "", "visible", 0, "budget.chart"),
+            ui["ui_node"]("budget.legend", "budget.root", "budget_legend", "secondary", "Легенда категорий", "", "visible", 0, "budget.legend"),
+            ui["ui_node"]("budget.reset", "budget.root", "button", "toolbar", "Сбросить распределение", "budget.reset", "visible", 2, ""),
+            ui["ui_node"]("budget.status", "budget.root", "status_bar", "status", "Состояние распределения и остаток", "", "visible", 0, "budget.status")
+        ],
+        [
+            ui["ui_action"]("budget.preset", "select", "ui.write", false, "", "budget.preset"),
+            ui["ui_action"]("budget.category.adjust", "adjust", "ui.write", false, "", "budget.category"),
+            ui["ui_action"]("budget.reset", "reset", "ui.write", false, "Ctrl+R", "budget.reset")
+        ]
+    ]
+}
+
+# 02 — DAK desktop: home, system pulse, spaces, quick settings and dock.
+export craft scene_dak_desktop_home() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "dak.desktop.home", "DAK Desktop · Mora",
+        "desktop", 760, 560, "dak-noir-yellow", "sidebar",
+        [
+            ui["ui_node"]("dak.desktop.root", "", "window", "root", "Рабочий стол DAK", "", "visible", 0, "dak.desktop.session"),
+            ui["ui_node"]("dak.desktop.topbar", "dak.desktop.root", "header", "topbar", "Строка состояния и контекста", "", "visible", 0, ""),
+            ui["ui_node"]("dak.desktop.brand", "dak.desktop.topbar", "brand", "topbar", "DAK Studio", "", "visible", 0, "brand.dak"),
+            ui["ui_node"]("dak.desktop.search", "dak.desktop.topbar", "search", "toolbar", "Поиск и команды", "desktop.search", "visible", 1, "desktop.query"),
+            ui["ui_node"]("dak.desktop.theme", "dak.desktop.topbar", "button", "toolbar", "Переключить тему", "desktop.theme", "visible", 2, "theme.mode"),
+            ui["ui_node"]("dak.desktop.notifications", "dak.desktop.topbar", "button", "toolbar", "Уведомления", "desktop.notifications", "visible", 3, "notifications.unread"),
+            ui["ui_node"]("dak.desktop.navigation", "dak.desktop.root", "navigation", "navigation", "Главная навигация", "", "visible", 0, ""),
+            ui["ui_node"]("dak.desktop.nav.home", "dak.desktop.navigation", "nav_item", "navigation", "Обзор", "desktop.nav.home", "selected", 4, ""),
+            ui["ui_node"]("dak.desktop.nav.files", "dak.desktop.navigation", "nav_item", "navigation", "Файлы", "desktop.nav.files", "visible", 5, ""),
+            ui["ui_node"]("dak.desktop.nav.news", "dak.desktop.navigation", "nav_item", "navigation", "Новости", "desktop.nav.news", "visible", 6, ""),
+            ui["ui_node"]("dak.desktop.nav.apps", "dak.desktop.navigation", "nav_item", "navigation", "Приложения", "desktop.nav.apps", "visible", 7, ""),
+            ui["ui_node"]("dak.desktop.nav.system", "dak.desktop.navigation", "nav_item", "navigation", "Система", "desktop.nav.system", "visible", 8, ""),
+            ui["ui_node"]("dak.desktop.content", "dak.desktop.root", "workspace_grid", "content", "Домашнее рабочее пространство", "", "visible", 0, ""),
+            ui["ui_node"]("dak.desktop.welcome", "dak.desktop.content", "header", "primary", "Добро пожаловать в DAK", "", "visible", 0, ""),
+            ui["ui_node"]("dak.desktop.pulse", "dak.desktop.content", "metric_grid", "primary", "Пульс системы", "", "visible", 0, "system.pulse"),
+            ui["ui_node"]("dak.desktop.recent", "dak.desktop.content", "list", "primary", "Недавние пространства", "", "visible", 0, "workspace.recent"),
+            ui["ui_node"]("dak.desktop.network", "dak.desktop.content", "stat_card", "secondary", "Сеть и активность", "", "visible", 0, "system.network"),
+            ui["ui_node"]("dak.desktop.quick", "dak.desktop.root", "quick_settings", "overlay", "Быстрые настройки", "", "collapsed", 0, "settings.quick"),
+            ui["ui_node"]("dak.desktop.notifications.panel", "dak.desktop.root", "notification_panel", "overlay", "Панель уведомлений", "", "collapsed", 0, "notifications.items"),
+            ui["ui_node"]("dak.desktop.dock", "dak.desktop.root", "dock", "dock", "Панель избранных приложений", "", "visible", 0, "apps.pinned"),
+            ui["ui_node"]("dak.desktop.command", "dak.desktop.root", "command_palette", "overlay", "Палитра команд", "", "hidden", 0, "commands.search")
+        ],
+        [
+            ui["ui_action"]("desktop.search", "open", "ui.read", false, "Ctrl+K", "command.palette"),
+            ui["ui_action"]("desktop.theme", "toggle", "system.settings", false, "", "settings.theme"),
+            ui["ui_action"]("desktop.notifications", "toggle", "ui.read", false, "", "notifications.panel"),
+            ui["ui_action"]("desktop.nav.home", "navigate", "ui.navigate", false, "Alt+1", "desktop.home"),
+            ui["ui_action"]("desktop.nav.files", "navigate", "filesystem.read", false, "", "desktop.files"),
+            ui["ui_action"]("desktop.nav.news", "navigate", "network.read", false, "", "desktop.news"),
+            ui["ui_action"]("desktop.nav.apps", "navigate", "ui.read", false, "", "desktop.apps"),
+            ui["ui_action"]("desktop.nav.system", "navigate", "system.settings", false, "", "desktop.system"),
+            ui["ui_action"]("desktop.open.pytyliki", "launch", "ui.launch", true, "", "app.pytyliki"),
+            ui["ui_action"]("desktop.open.reaper", "launch", "ui.launch", true, "", "app.reaper"),
+            ui["ui_action"]("desktop.open.oplague", "launch", "ui.launch", true, "", "app.oplague"),
+            ui["ui_action"]("desktop.open.ventusample", "launch", "ui.launch", true, "", "app.ventusample")
+        ]
+    ]
+}
+
+# 03 — Editorial newsroom: local filters, source freshness and article reader.
+export craft scene_dak_newsroom() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "dak.newsroom", "Вечерний курьер",
+        "desktop", 680, 520, "paper-edition", "tabs",
+        [
+            ui["ui_node"]("news.root", "", "window", "root", "Редакция новостей DAK", "", "visible", 0, "newsroom.session"),
+            ui["ui_node"]("news.masthead", "news.root", "header", "topbar", "Вечерний курьер", "", "visible", 0, ""),
+            ui["ui_node"]("news.dateline", "news.root", "status_bar", "status", "Дата выпуска и статус обновления", "", "visible", 0, "newsroom.freshness"),
+            ui["ui_node"]("news.tabs", "news.root", "tab_bar", "navigation", "Разделы новостей", "", "visible", 0, "newsroom.categories"),
+            ui["ui_node"]("news.search", "news.root", "search", "toolbar", "Найти материал", "news.search", "visible", 1, "news.query"),
+            ui["ui_node"]("news.unread", "news.root", "filter", "toolbar", "Только непрочитанные", "news.unread", "visible", 2, "news.filters.unread"),
+            ui["ui_node"]("news.saved", "news.root", "filter", "toolbar", "Сохранённые материалы", "news.saved", "visible", 3, "news.filters.saved"),
+            ui["ui_node"]("news.refresh", "news.root", "button", "toolbar", "Обновить ленту", "news.refresh", "visible", 4, "newsroom.refresh"),
+            ui["ui_node"]("news.sources", "news.root", "source_list", "secondary", "Источники публикаций", "", "visible", 0, "newsroom.sources"),
+            ui["ui_node"]("news.feed", "news.root", "news_feed", "content", "Лента публикаций", "", "visible", 0, "newsroom.articles"),
+            ui["ui_node"]("news.reader", "news.root", "dialog", "dialog", "Просмотр статьи", "", "hidden", 0, "newsroom.article"),
+            ui["ui_node"]("news.original", "news.reader", "link", "dialog", "Открыть оригинал у издателя", "news.original", "visible", 5, "newsroom.article.url")
+        ],
+        [
+            ui["ui_action"]("news.search", "filter", "ui.read", false, "/", "news.query"),
+            ui["ui_action"]("news.unread", "filter", "ui.read", false, "", "news.unread"),
+            ui["ui_action"]("news.saved", "filter", "ui.read", false, "", "news.saved"),
+            ui["ui_action"]("news.refresh", "refresh", "network.read", false, "", "news.sources"),
+            ui["ui_action"]("news.article.open", "open", "ui.read", false, "Enter", "news.reader"),
+            ui["ui_action"]("news.article.close", "dismiss", "ui", false, "Escape", "news.reader"),
+            ui["ui_action"]("news.original", "open", "network.read", false, "", "article.publisher")
+        ]
+    ]
+}
+
+# 04 — Desktop demo: app launcher, workspaces, window layer and local notes.
+export craft scene_dak_demo_home() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "dak.demo.home", "DAK Desktop · Demo",
+        "desktop", 720, 520, "imperial-noir", "rail",
+        [
+            ui["ui_node"]("demo.root", "", "window", "root", "Демонстрация рабочего стола DAK", "", "visible", 0, "demo.session"),
+            ui["ui_node"]("demo.topbar", "demo.root", "header", "topbar", "Верхняя панель и часы", "", "visible", 0, "clock.local"),
+            ui["ui_node"]("demo.rail", "demo.root", "navigation", "navigation", "Боковая панель", "", "visible", 0, ""),
+            ui["ui_node"]("demo.home", "demo.rail", "nav_item", "navigation", "Главная", "demo.nav.home", "selected", 1, ""),
+            ui["ui_node"]("demo.apps", "demo.rail", "nav_item", "navigation", "Приложения", "demo.nav.apps", "visible", 2, ""),
+            ui["ui_node"]("demo.workspace", "demo.rail", "nav_item", "navigation", "Рабочие пространства", "demo.nav.workspace", "visible", 3, ""),
+            ui["ui_node"]("demo.settings", "demo.rail", "nav_item", "navigation", "Настройки", "demo.nav.settings", "visible", 4, ""),
+            ui["ui_node"]("demo.app_grid", "demo.root", "workspace_grid", "content", "Каталог приложений", "", "visible", 0, "demo.apps"),
+            ui["ui_node"]("demo.files", "demo.app_grid", "app_tile", "content", "Abriganza — файлы и архивы", "demo.open.files", "visible", 5, "app.abriganza"),
+            ui["ui_node"]("demo.notes", "demo.app_grid", "app_tile", "content", "Poi — заметки", "demo.open.notes", "visible", 6, "app.poi"),
+            ui["ui_node"]("demo.reaper", "demo.app_grid", "app_tile", "content", "Reaper — язык и инструменты", "demo.open.reaper", "visible", 7, "app.reaper"),
+            ui["ui_node"]("demo.audio", "demo.app_grid", "app_tile", "content", "VentuSample — аудио и DSP", "demo.open.audio", "visible", 8, "app.ventusample"),
+            ui["ui_node"]("demo.layouts", "demo.root", "segmented_control", "toolbar", "Режимы рабочего пространства", "demo.layout", "visible", 9, "demo.layout"),
+            ui["ui_node"]("demo.window_layer", "demo.root", "window_layer", "overlay", "Окна приложений", "", "visible", 0, "demo.windows"),
+            ui["ui_node"]("demo.note", "demo.root", "textarea", "drawer", "Локальная заметка", "demo.note.save", "visible", 10, "demo.note")
+        ],
+        [
+            ui["ui_action"]("demo.nav.home", "navigate", "ui.navigate", false, "Alt+1", "demo.home"),
+            ui["ui_action"]("demo.nav.apps", "navigate", "ui.navigate", false, "Alt+2", "demo.apps"),
+            ui["ui_action"]("demo.nav.workspace", "navigate", "ui.navigate", false, "Alt+3", "demo.workspace"),
+            ui["ui_action"]("demo.nav.settings", "navigate", "system.settings", false, "", "demo.settings"),
+            ui["ui_action"]("demo.open.files", "launch", "ui.launch", true, "", "app.abriganza"),
+            ui["ui_action"]("demo.open.notes", "launch", "ui.launch", true, "", "app.poi"),
+            ui["ui_action"]("demo.open.reaper", "launch", "ui.launch", true, "", "app.reaper"),
+            ui["ui_action"]("demo.open.audio", "launch", "ui.launch", true, "", "app.ventusample"),
+            ui["ui_action"]("demo.layout", "select", "ui.write", false, "", "demo.layout"),
+            ui["ui_action"]("demo.note.save", "save", "ui.write", false, "Ctrl+S", "demo.note")
+        ]
+    ]
+}
+
+# 05 — Mora home preview: app windows, local data, productivity and media surfaces.
+export craft scene_dak_demo_mora_home() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "dak.demo.mora_home", "Mora · Home and applications",
+        "desktop", 760, 560, "dak-noir-yellow", "rail",
+        [
+            ui["ui_node"]("mora.demo.root", "", "window", "root", "Mora home", "", "visible", 0, "mora.demo.session"),
+            ui["ui_node"]("mora.demo.wallpaper", "mora.demo.root", "surface", "content", "Неподвижный фоновый слой", "", "visible", 0, "wallpaper"),
+            ui["ui_node"]("mora.demo.clock", "mora.demo.root", "status_bar", "topbar", "Часы и дата", "", "visible", 0, "clock.local"),
+            ui["ui_node"]("mora.demo.apps", "mora.demo.root", "workspace_grid", "content", "Сетка приложений Mora", "", "visible", 0, "mora.apps"),
+            ui["ui_node"]("mora.demo.kavun", "mora.demo.apps", "app_tile", "content", "Kavun — галерея и ретушь", "mora.demo.open.kavun", "visible", 1, "app.kavun"),
+            ui["ui_node"]("mora.demo.kabon", "mora.demo.apps", "app_tile", "content", "Ka-bon — расходы и подписки", "mora.demo.open.kabon", "visible", 2, "app.kabon"),
+            ui["ui_node"]("mora.demo.unify", "mora.demo.apps", "app_tile", "content", "Unify — подключённые устройства", "mora.demo.open.unify", "visible", 3, "app.unify"),
+            ui["ui_node"]("mora.demo.gloverty", "mora.demo.apps", "app_tile", "content", "Gloverty — жесты и автоматизация", "mora.demo.open.gloverty", "visible", 4, "app.gloverty"),
+            ui["ui_node"]("mora.demo.po", "mora.demo.apps", "app_tile", "content", "Po — заметки и чтение", "mora.demo.open.po", "visible", 5, "app.po"),
+            ui["ui_node"]("mora.demo.illidia", "mora.demo.apps", "app_tile", "content", "Illidia — библиотека игр", "mora.demo.open.illidia", "visible", 6, "app.illidia"),
+            ui["ui_node"]("mora.demo.cockos", "mora.demo.apps", "app_tile", "content", "Cockos — аудиосреда", "mora.demo.open.cockos", "visible", 7, "app.cockos"),
+            ui["ui_node"]("mora.demo.kabon.window", "mora.demo.root", "dialog", "overlay", "Окно Ka-bon", "", "hidden", 0, "kabon.window"),
+            ui["ui_node"]("mora.demo.kabon.total", "mora.demo.kabon.window", "metric", "primary", "Расходы за сегодня", "", "visible", 0, "kabon.total"),
+            ui["ui_node"]("mora.demo.kabon.add", "mora.demo.kabon.window", "button", "toolbar", "Добавить расход", "mora.demo.kabon.add", "visible", 8, ""),
+            ui["ui_node"]("mora.demo.unify.window", "mora.demo.root", "dialog", "overlay", "Окно Unify", "", "hidden", 0, "unify.devices"),
+            ui["ui_node"]("mora.demo.unify.add", "mora.demo.unify.window", "button", "toolbar", "Добавить устройство", "mora.demo.unify.add", "visible", 9, ""),
+            ui["ui_node"]("mora.demo.retouch", "mora.demo.root", "dialog", "overlay", "Инструменты Kavun", "", "hidden", 0, "kavun.retouch"),
+            ui["ui_node"]("mora.demo.dock", "mora.demo.root", "dock", "dock", "Панель приложений", "", "visible", 0, "mora.pinned")
+        ],
+        [
+            ui["ui_action"]("mora.demo.open.kavun", "launch", "ui.launch", true, "", "app.kavun"),
+            ui["ui_action"]("mora.demo.open.kabon", "launch", "ui.launch", true, "", "app.kabon"),
+            ui["ui_action"]("mora.demo.open.unify", "launch", "ui.launch", true, "", "app.unify"),
+            ui["ui_action"]("mora.demo.open.gloverty", "launch", "ui.launch", true, "", "app.gloverty"),
+            ui["ui_action"]("mora.demo.open.po", "launch", "ui.launch", true, "", "app.po"),
+            ui["ui_action"]("mora.demo.open.illidia", "launch", "ui.launch", true, "", "app.illidia"),
+            ui["ui_action"]("mora.demo.open.cockos", "launch", "ui.launch", true, "", "app.cockos"),
+            ui["ui_action"]("mora.demo.kabon.add", "submit", "ui.write", false, "", "kabon.expense"),
+            ui["ui_action"]("mora.demo.unify.add", "open", "ui.write", false, "", "unify.pairing")
+        ]
+    ]
+}
+
+# 06 — Mora production app shelf and app-detail blade.
+export craft scene_mora_desktop() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "mora.desktop", "Mora · DAK workspace",
+        "desktop", 760, 560, "dak-noir-yellow", "rail",
+        [
+            ui["ui_node"]("mora.root", "", "window", "root", "Рабочий стол Mora", "", "visible", 0, "mora.session"),
+            ui["ui_node"]("mora.brand", "mora.root", "brand", "topbar", "Mora by DAK", "", "visible", 0, ""),
+            ui["ui_node"]("mora.clock", "mora.root", "status_bar", "topbar", "Время и статус сессии", "", "visible", 0, "mora.clock"),
+            ui["ui_node"]("mora.apps", "mora.root", "workspace_grid", "content", "Приложения Mora", "", "visible", 0, "mora.app.catalog"),
+            ui["ui_node"]("mora.cockos", "mora.apps", "app_tile", "content", "Cockos · аудио", "mora.open.cockos", "visible", 1, "app.cockos"),
+            ui["ui_node"]("mora.kavun", "mora.apps", "app_tile", "content", "Kavun · фото и галерея", "mora.open.kavun", "visible", 2, "app.kavun"),
+            ui["ui_node"]("mora.kabon", "mora.apps", "app_tile", "content", "Ka-bon · финансы", "mora.open.kabon", "visible", 3, "app.kabon"),
+            ui["ui_node"]("mora.gloverty", "mora.apps", "app_tile", "content", "Gloverty · жесты", "mora.open.gloverty", "visible", 4, "app.gloverty"),
+            ui["ui_node"]("mora.po", "mora.apps", "app_tile", "content", "Po · заметки", "mora.open.po", "visible", 5, "app.po"),
+            ui["ui_node"]("mora.illidia", "mora.apps", "app_tile", "content", "Illidia · игры", "mora.open.illidia", "visible", 6, "app.illidia"),
+            ui["ui_node"]("mora.unify", "mora.apps", "app_tile", "content", "Unify · устройства", "mora.open.unify", "visible", 7, "app.unify"),
+            ui["ui_node"]("mora.news", "mora.apps", "app_tile", "content", "Вечерний курьер · новости", "mora.open.news", "visible", 8, "app.newsroom"),
+            ui["ui_node"]("mora.detail", "mora.root", "dialog", "overlay", "Подробности выбранного приложения", "", "collapsed", 0, "mora.selected_app"),
+            ui["ui_node"]("mora.detail.open", "mora.detail", "button", "dialog", "Открыть приложение", "mora.detail.open", "visible", 9, "mora.selected_app"),
+            ui["ui_node"]("mora.dock", "mora.root", "dock", "dock", "Закреплённые приложения", "", "visible", 0, "mora.pinned")
+        ],
+        [
+            ui["ui_action"]("mora.open.cockos", "launch", "ui.launch", true, "", "app.cockos"),
+            ui["ui_action"]("mora.open.kavun", "launch", "ui.launch", true, "", "app.kavun"),
+            ui["ui_action"]("mora.open.kabon", "launch", "ui.launch", true, "", "app.kabon"),
+            ui["ui_action"]("mora.open.gloverty", "launch", "ui.launch", true, "", "app.gloverty"),
+            ui["ui_action"]("mora.open.po", "launch", "ui.launch", true, "", "app.po"),
+            ui["ui_action"]("mora.open.illidia", "launch", "ui.launch", true, "", "app.illidia"),
+            ui["ui_action"]("mora.open.unify", "launch", "ui.launch", true, "", "app.unify"),
+            ui["ui_action"]("mora.open.news", "launch", "ui.launch", true, "", "app.newsroom"),
+            ui["ui_action"]("mora.detail.open", "launch", "ui.launch", true, "Enter", "mora.selected_app")
+        ]
+    ]
+}
+
+# 07 — Ivan-VHS systems ecosystem site.
+export craft scene_ecosystem_portal() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "ecosystem.portal", "Ivan-VHS · Systems Ecosystem",
+        "web", 360, 520, "dak-noir-yellow", "document",
+        [
+            ui["ui_node"]("eco.root", "", "window", "root", "Ivan-VHS systems ecosystem", "", "visible", 0, "portal.session"),
+            ui["ui_node"]("eco.header", "eco.root", "header", "topbar", "Systems ecosystem", "", "visible", 0, ""),
+            ui["ui_node"]("eco.nav", "eco.root", "navigation", "navigation", "Главная навигация портала", "", "visible", 0, ""),
+            ui["ui_node"]("eco.overview", "eco.nav", "nav_item", "navigation", "Обзор", "eco.nav.overview", "selected", 1, ""),
+            ui["ui_node"]("eco.projects", "eco.nav", "nav_item", "navigation", "Проекты", "eco.nav.projects", "visible", 2, ""),
+            ui["ui_node"]("eco.architecture", "eco.nav", "nav_item", "navigation", "Архитектура", "eco.nav.architecture", "visible", 3, ""),
+            ui["ui_node"]("eco.principles", "eco.nav", "nav_item", "navigation", "Принципы", "eco.nav.principles", "visible", 4, ""),
+            ui["ui_node"]("eco.resources", "eco.nav", "nav_item", "navigation", "Ресурсы", "eco.nav.resources", "visible", 5, ""),
+            ui["ui_node"]("eco.hero", "eco.root", "header", "primary", "Build close to the metal", "", "visible", 0, ""),
+            ui["ui_node"]("eco.search", "eco.root", "search", "toolbar", "Поиск по проектам", "eco.search", "visible", 6, "portal.project.query"),
+            ui["ui_node"]("eco.projects.grid", "eco.root", "workspace_grid", "content", "Шесть проектов с разделёнными ролями", "", "visible", 0, "portal.projects"),
+            ui["ui_node"]("eco.federation", "eco.root", "chart", "secondary", "Карта федерации проектов", "", "visible", 0, "portal.federation"),
+            ui["ui_node"]("eco.boundaries", "eco.root", "list", "secondary", "Границы и ответственность", "", "visible", 0, "portal.boundaries"),
+            ui["ui_node"]("eco.resources.list", "eco.root", "source_list", "footer", "Документация и ресурсы", "", "visible", 0, "portal.resources")
+        ],
+        [
+            ui["ui_action"]("eco.nav.overview", "navigate", "ui.navigate", false, "Alt+1", "portal.overview"),
+            ui["ui_action"]("eco.nav.projects", "navigate", "ui.navigate", false, "Alt+2", "portal.projects"),
+            ui["ui_action"]("eco.nav.architecture", "navigate", "ui.navigate", false, "Alt+3", "portal.architecture"),
+            ui["ui_action"]("eco.nav.principles", "navigate", "ui.navigate", false, "Alt+4", "portal.principles"),
+            ui["ui_action"]("eco.nav.resources", "navigate", "ui.navigate", false, "Alt+5", "portal.resources"),
+            ui["ui_action"]("eco.search", "filter", "ui.read", false, "/", "portal.project.query")
+        ]
+    ]
+}
+
+# 08 — Local-first workspace portal and repository launcher.
+export craft scene_mora_workspace_portal() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "mora.workspace_portal", "Mora · Рабочее пространство",
+        "web", 360, 520, "midnight-blue", "document",
+        [
+            ui["ui_node"]("workspace.root", "", "window", "root", "Портал рабочего пространства Mora", "", "visible", 0, "workspace.session"),
+            ui["ui_node"]("workspace.header", "workspace.root", "header", "topbar", "Mora workspace", "", "visible", 0, ""),
+            ui["ui_node"]("workspace.clock", "workspace.root", "status_bar", "status", "Локальные часы и дата", "", "visible", 0, "clock.local"),
+            ui["ui_node"]("workspace.search", "workspace.root", "search", "toolbar", "Поиск приложений и проектов", "workspace.search", "visible", 1, "workspace.query"),
+            ui["ui_node"]("workspace.host", "workspace.root", "evidence_badge", "secondary", "Статус локального хоста", "", "visible", 0, "host.status"),
+            ui["ui_node"]("workspace.apps", "workspace.root", "workspace_grid", "content", "Подключённые проекты", "", "visible", 0, "workspace.projects"),
+            ui["ui_node"]("workspace.reaper", "workspace.apps", "app_tile", "content", "Reaper", "workspace.open.reaper", "visible", 2, "project.reaper"),
+            ui["ui_node"]("workspace.dak", "workspace.apps", "app_tile", "content", "DAK", "workspace.open.dak", "visible", 3, "project.dak"),
+            ui["ui_node"]("workspace.pytyliki", "workspace.apps", "app_tile", "content", "Pytyliki", "workspace.open.pytyliki", "visible", 4, "project.pytyliki"),
+            ui["ui_node"]("workspace.oplague", "workspace.apps", "app_tile", "content", "OPlague", "workspace.open.oplague", "visible", 5, "project.oplague"),
+            ui["ui_node"]("workspace.ventusample", "workspace.apps", "app_tile", "content", "VentuSample", "workspace.open.ventusample", "visible", 6, "project.ventusample"),
+            ui["ui_node"]("workspace.kaskad", "workspace.apps", "app_tile", "content", "Kaskad", "workspace.open.kaskad", "visible", 7, "project.kaskad"),
+            ui["ui_node"]("workspace.refresh", "workspace.root", "button", "toolbar", "Обновить состояние проектов", "workspace.refresh", "visible", 8, "workspace.refresh")
+        ],
+        [
+            ui["ui_action"]("workspace.search", "filter", "ui.read", false, "Ctrl+K", "workspace.query"),
+            ui["ui_action"]("workspace.open.reaper", "open", "ui.navigate", false, "", "project.reaper"),
+            ui["ui_action"]("workspace.open.dak", "open", "ui.navigate", false, "", "project.dak"),
+            ui["ui_action"]("workspace.open.pytyliki", "open", "ui.navigate", false, "", "project.pytyliki"),
+            ui["ui_action"]("workspace.open.oplague", "open", "ui.navigate", false, "", "project.oplague"),
+            ui["ui_action"]("workspace.open.ventusample", "open", "ui.navigate", false, "", "project.ventusample"),
+            ui["ui_action"]("workspace.open.kaskad", "open", "ui.navigate", false, "", "project.kaskad"),
+            ui["ui_action"]("workspace.refresh", "refresh", "ui.read", false, "", "workspace.projects")
+        ]
+    ]
+}
+
+# 09 — Mobile blackline: phone controls, session status and touch-first app library.
+export craft scene_dak_mobile_blackline() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "dak.mobile.blackline", "DAK ANTHEM · Blackline",
+        "mobile", 320, 520, "dak-blackline", "gesture",
+        [
+            ui["ui_node"]("blackline.root", "", "window", "root", "Мобильная оболочка DAK Blackline", "", "visible", 0, "mobile.session"),
+            ui["ui_node"]("blackline.status", "blackline.root", "status_bar", "mobile_status", "Время, сеть и заряд батареи", "", "visible", 0, "system.status"),
+            ui["ui_node"]("blackline.home", "blackline.root", "surface", "mobile_content", "Домашний экран", "", "visible", 0, ""),
+            ui["ui_node"]("blackline.profile", "blackline.home", "button", "mobile_content", "Профиль пользователя", "blackline.profile", "visible", 1, "user.profile"),
+            ui["ui_node"]("blackline.apps", "blackline.home", "workspace_grid", "mobile_content", "Избранные приложения", "", "visible", 0, "mobile.apps"),
+            ui["ui_node"]("blackline.activity", "blackline.home", "list", "mobile_content", "Журнал активности", "", "visible", 0, "mobile.activity"),
+            ui["ui_node"]("blackline.controls", "blackline.root", "quick_settings", "overlay", "Центр управления", "", "collapsed", 0, "mobile.controls"),
+            ui["ui_node"]("blackline.brightness", "blackline.controls", "slider", "mobile_controls", "Яркость дисплея", "blackline.brightness", "visible", 2, "display.brightness"),
+            ui["ui_node"]("blackline.volume", "blackline.controls", "slider", "mobile_controls", "Громкость", "blackline.volume", "visible", 3, "audio.volume"),
+            ui["ui_node"]("blackline.theme", "blackline.controls", "switch", "mobile_controls", "Тёмная тема", "blackline.theme", "visible", 4, "theme.dark"),
+            ui["ui_node"]("blackline.motion", "blackline.controls", "switch", "mobile_controls", "Уменьшить движение", "blackline.motion", "visible", 5, "accessibility.reduce_motion"),
+            ui["ui_node"]("blackline.note", "blackline.root", "textarea", "drawer", "Локальная заметка сессии", "blackline.note.save", "visible", 6, "mobile.note"),
+            ui["ui_node"]("blackline.boot", "blackline.root", "button", "mobile_navigation", "Открыть DAK session", "blackline.boot", "visible", 7, "mobile.boot")
+        ],
+        [
+            ui["ui_action"]("blackline.profile", "open", "ui.read", false, "", "profile"),
+            ui["ui_action"]("blackline.brightness", "adjust", "system.settings", false, "", "display.brightness"),
+            ui["ui_action"]("blackline.volume", "adjust", "system.settings", false, "", "audio.volume"),
+            ui["ui_action"]("blackline.theme", "toggle", "system.settings", false, "", "theme.dark"),
+            ui["ui_action"]("blackline.motion", "toggle", "system.settings", false, "", "accessibility.reduce_motion"),
+            ui["ui_action"]("blackline.note.save", "save", "ui.write", false, "Ctrl+S", "mobile.note"),
+            ui["ui_action"]("blackline.boot", "command", "ui.launch", true, "Enter", "mobile.session")
+        ]
+    ]
+}
+
+# 10 — Standard mobile home, app library and control panel.
+export craft scene_dak_mobile_home() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "dak.mobile.home", "DAK ANTHEM · Mobile",
+        "mobile", 320, 520, "dak-blackline", "gesture",
+        [
+            ui["ui_node"]("mobile.root", "", "window", "root", "Мобильный рабочий стол DAK", "", "visible", 0, "mobile.session"),
+            ui["ui_node"]("mobile.clock", "mobile.root", "status_bar", "mobile_status", "Часы и статус устройства", "", "visible", 0, "system.status"),
+            ui["ui_node"]("mobile.home", "mobile.root", "surface", "mobile_content", "Домашняя страница", "", "visible", 0, ""),
+            ui["ui_node"]("mobile.profile", "mobile.home", "button", "mobile_content", "Профиль", "mobile.profile", "visible", 1, "user.profile"),
+            ui["ui_node"]("mobile.favorites", "mobile.home", "workspace_grid", "mobile_content", "Быстрый доступ", "", "visible", 0, "mobile.favorites"),
+            ui["ui_node"]("mobile.library", "mobile.root", "dialog", "overlay", "Библиотека приложений", "", "collapsed", 0, "mobile.apps"),
+            ui["ui_node"]("mobile.search", "mobile.library", "search", "toolbar", "Поиск в библиотеке", "mobile.search", "visible", 2, "mobile.query"),
+            ui["ui_node"]("mobile.all_apps", "mobile.library", "list", "mobile_content", "Все приложения", "", "visible", 0, "mobile.apps"),
+            ui["ui_node"]("mobile.settings", "mobile.root", "quick_settings", "overlay", "Панель управления", "", "collapsed", 0, "mobile.settings"),
+            ui["ui_node"]("mobile.theme", "mobile.settings", "switch", "mobile_controls", "Тема оформления", "mobile.theme", "visible", 3, "theme.mode"),
+            ui["ui_node"]("mobile.motion", "mobile.settings", "switch", "mobile_controls", "Снижение анимации", "mobile.motion", "visible", 4, "accessibility.reduce_motion"),
+            ui["ui_node"]("mobile.toast", "mobile.root", "toast_region", "overlay", "Сообщения состояния", "", "visible", 0, "mobile.toast")
+        ],
+        [
+            ui["ui_action"]("mobile.profile", "open", "ui.read", false, "", "profile"),
+            ui["ui_action"]("mobile.search", "filter", "ui.read", false, "Ctrl+K", "mobile.query"),
+            ui["ui_action"]("mobile.theme", "toggle", "system.settings", false, "", "theme.mode"),
+            ui["ui_action"]("mobile.motion", "toggle", "system.settings", false, "", "accessibility.reduce_motion"),
+            ui["ui_action"]("mobile.open.library", "open", "ui.read", false, "", "mobile.library"),
+            ui["ui_action"]("mobile.open.settings", "open", "system.settings", false, "", "mobile.settings")
+        ]
+    ]
+}
+
+# 11 — Hardware Performance Suite. Descriptors are read-only-first, never a driver write grant.
+export craft scene_dak_hardware_catalog() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "dak.hardware.catalog", "DAK Hardware Performance Suite",
+        "web", 360, 520, "dak-noir-yellow", "document",
+        [
+            ui["ui_node"]("hardware.root", "", "window", "root", "Каталог аппаратных инструментов DAK", "", "visible", 0, "hardware.catalog"),
+            ui["ui_node"]("hardware.header", "hardware.root", "header", "topbar", "Hardware Performance Suite", "", "visible", 0, ""),
+            ui["ui_node"]("hardware.policy", "hardware.root", "evidence_badge", "status", "Read-only first · versioned hardware catalog", "", "visible", 0, "hardware.policy"),
+            ui["ui_node"]("hardware.device.atlas", "hardware.root", "hardware_panel", "content", "Device Atlas — PCI, USB, ACPI и Hardware IDs", "hardware.open.device_atlas", "visible", 1, "hardware.device_atlas"),
+            ui["ui_node"]("hardware.driver.capture", "hardware.root", "hardware_panel", "content", "Driver Capture — экспорт Driver Store", "hardware.open.driver_capture", "visible", 2, "hardware.driver_capture"),
+            ui["ui_node"]("hardware.driver.scout", "hardware.root", "hardware_panel", "content", "Driver Scout — исследование драйверов", "hardware.open.driver_scout", "visible", 3, "hardware.driver_scout"),
+            ui["ui_node"]("hardware.driver.lab", "hardware.root", "hardware_panel", "content", "Driver Lab — лаборатория драйверов", "hardware.open.driver_lab", "visible", 4, "hardware.driver_lab"),
+            ui["ui_node"]("hardware.driver.graph", "hardware.root", "hardware_panel", "content", "Driver Graph — граф зависимостей", "hardware.open.driver_graph", "visible", 5, "hardware.driver_graph"),
+            ui["ui_node"]("hardware.driver.restore", "hardware.root", "hardware_panel", "content", "Driver Restore — восстановление пакетов", "hardware.open.driver_restore", "visible", 6, "hardware.driver_restore"),
+            ui["ui_node"]("hardware.firmware", "hardware.root", "hardware_panel", "content", "Firmware Atlas — сведения о прошивке", "hardware.open.firmware", "visible", 7, "hardware.firmware"),
+            ui["ui_node"]("hardware.uefi", "hardware.root", "hardware_panel", "content", "UEFI Guard — проверка загрузки", "hardware.open.uefi", "visible", 8, "hardware.uefi"),
+            ui["ui_node"]("hardware.pcie", "hardware.root", "hardware_panel", "content", "PCIe Scope — топология шин", "hardware.open.pcie", "visible", 9, "hardware.pcie"),
+            ui["ui_node"]("hardware.gpu", "hardware.root", "hardware_panel", "content", "GPU Deck — графический процессор", "hardware.open.gpu", "visible", 10, "hardware.gpu"),
+            ui["ui_node"]("hardware.cpu", "hardware.root", "hardware_panel", "content", "CPU Lab — процессорные данные", "hardware.open.cpu", "visible", 11, "hardware.cpu"),
+            ui["ui_node"]("hardware.memory", "hardware.root", "hardware_panel", "content", "Memory Lens — память", "hardware.open.memory", "visible", 12, "hardware.memory"),
+            ui["ui_node"]("hardware.storage", "hardware.root", "hardware_panel", "content", "Storage Pulse — накопители", "hardware.open.storage", "visible", 13, "hardware.storage"),
+            ui["ui_node"]("hardware.thermal", "hardware.root", "hardware_panel", "content", "Thermal Core — температурные датчики", "hardware.open.thermal", "visible", 14, "hardware.thermal"),
+            ui["ui_node"]("hardware.gameframe", "hardware.root", "hardware_panel", "content", "GameFrame — метрики игр", "hardware.open.gameframe", "visible", 15, "hardware.gameframe")
+        ],
+        [
+            ui["ui_action"]("hardware.open.device_atlas", "open", "device.read", false, "", "hardware.device_atlas"),
+            ui["ui_action"]("hardware.open.driver_capture", "open", "filesystem.read", false, "", "hardware.driver_capture"),
+            ui["ui_action"]("hardware.open.driver_scout", "open", "device.read", false, "", "hardware.driver_scout"),
+            ui["ui_action"]("hardware.open.driver_lab", "open", "device.read", false, "", "hardware.driver_lab"),
+            ui["ui_action"]("hardware.open.driver_graph", "open", "device.read", false, "", "hardware.driver_graph"),
+            ui["ui_action"]("hardware.open.driver_restore", "open", "filesystem.read", false, "", "hardware.driver_restore"),
+            ui["ui_action"]("hardware.open.firmware", "open", "device.read", false, "", "hardware.firmware"),
+            ui["ui_action"]("hardware.open.uefi", "open", "device.read", false, "", "hardware.uefi"),
+            ui["ui_action"]("hardware.open.pcie", "open", "device.read", false, "", "hardware.pcie"),
+            ui["ui_action"]("hardware.open.gpu", "open", "device.read", false, "", "hardware.gpu"),
+            ui["ui_action"]("hardware.open.cpu", "open", "device.read", false, "", "hardware.cpu"),
+            ui["ui_action"]("hardware.open.memory", "open", "device.read", false, "", "hardware.memory"),
+            ui["ui_action"]("hardware.open.storage", "open", "device.read", false, "", "hardware.storage"),
+            ui["ui_action"]("hardware.open.thermal", "open", "device.read", false, "", "hardware.thermal"),
+            ui["ui_action"]("hardware.open.gameframe", "open", "device.read", false, "", "hardware.gameframe")
+        ]
+    ]
+}
+
+# 12 — Unified Flow portal: ownership, integration and evidence-led release flow.
+export craft scene_ecosystem_portal_landing() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "ecosystem.portal_landing", "Ivan-VHS Portal · Unified Flow",
+        "web", 360, 520, "midnight-blue", "document",
+        [
+            ui["ui_node"]("portal.root", "", "window", "root", "Ivan-VHS ecosystem portal", "", "visible", 0, "portal.session"),
+            ui["ui_node"]("portal.header", "portal.root", "header", "topbar", "Ivan-VHS Ecosystem Portal", "", "visible", 0, ""),
+            ui["ui_node"]("portal.hero", "portal.root", "header", "primary", "One ecosystem. Clear ownership. Verifiable flow.", "", "visible", 0, ""),
+            ui["ui_node"]("portal.repositories", "portal.root", "workspace_grid", "content", "Шесть доменов — одна карта", "", "visible", 0, "portal.repositories"),
+            ui["ui_node"]("portal.integrations", "portal.root", "chart", "content", "Проверяемые интеграции", "", "visible", 0, "portal.integrations"),
+            ui["ui_node"]("portal.release", "portal.root", "timeline", "content", "Поток выпуска: package, validate, prepare, verify", "", "visible", 0, "portal.release"),
+            ui["ui_node"]("portal.surfaces", "portal.root", "list", "secondary", "Mora и Portal", "", "visible", 0, "portal.surfaces"),
+            ui["ui_node"]("portal.evidence", "portal.root", "source_list", "footer", "Свидетельства и исходный код", "", "visible", 0, "portal.evidence"),
+            ui["ui_node"]("portal.source", "portal.root", "link", "footer", "Открыть исходный репозиторий DAK", "portal.open.source", "visible", 1, "portal.github")
+        ],
+        [
+            ui["ui_action"]("portal.open.source", "open", "network.read", false, "", "repository.dak")
+        ]
+    ]
+}
+
+# 13 — Kontexa: translation, semantic audit, timeline, glossary and quality report.
+export craft scene_kontexa_workspace() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "kontexa.workspace", "Kontexa · Context Translation Workspace",
+        "desktop", 840, 620, "kontexa-charcoal", "sidebar",
+        [
+            ui["ui_node"]("kontexa.root", "", "window", "root", "Kontexa translation workspace", "", "visible", 0, "kontexa.session"),
+            ui["ui_node"]("kontexa.sidebar", "kontexa.root", "navigation", "sidebar", "Рабочая навигация Kontexa", "", "visible", 0, ""),
+            ui["ui_node"]("kontexa.translate.nav", "kontexa.sidebar", "nav_item", "sidebar", "Перевод", "kontexa.view.translate", "selected", 1, ""),
+            ui["ui_node"]("kontexa.glossary.nav", "kontexa.sidebar", "nav_item", "sidebar", "Глоссарий", "kontexa.view.glossary", "visible", 2, ""),
+            ui["ui_node"]("kontexa.history.nav", "kontexa.sidebar", "nav_item", "sidebar", "История", "kontexa.view.history", "visible", 3, ""),
+            ui["ui_node"]("kontexa.insights.nav", "kontexa.sidebar", "nav_item", "sidebar", "Карта документа", "kontexa.view.insights", "visible", 4, ""),
+            ui["ui_node"]("kontexa.report.nav", "kontexa.sidebar", "nav_item", "sidebar", "Контроль качества", "kontexa.view.report", "visible", 5, ""),
+            ui["ui_node"]("kontexa.header", "kontexa.root", "header", "topbar", "Смысловая мастерская", "", "visible", 0, ""),
+            ui["ui_node"]("kontexa.source.language", "kontexa.root", "select", "toolbar", "Язык оригинала", "kontexa.language.source", "visible", 6, "translation.source_language"),
+            ui["ui_node"]("kontexa.target.language", "kontexa.root", "select", "toolbar", "Язык перевода", "kontexa.language.target", "visible", 7, "translation.target_language"),
+            ui["ui_node"]("kontexa.style", "kontexa.root", "select", "toolbar", "Стиль перевода", "kontexa.style", "visible", 8, "translation.style"),
+            ui["ui_node"]("kontexa.domain", "kontexa.root", "select", "toolbar", "Предметная область", "kontexa.domain", "visible", 9, "translation.domain"),
+            ui["ui_node"]("kontexa.source", "kontexa.root", "translation_editor", "primary", "Исходный текст", "kontexa.source.edit", "visible", 10, "translation.source"),
+            ui["ui_node"]("kontexa.import", "kontexa.root", "button", "toolbar", "Импортировать документ", "kontexa.file.import", "visible", 11, "translation.import"),
+            ui["ui_node"]("kontexa.analyze", "kontexa.root", "button", "toolbar", "Проанализировать документ", "kontexa.analyze", "visible", 12, "translation.analysis"),
+            ui["ui_node"]("kontexa.translate", "kontexa.root", "button", "toolbar", "Выполнить перевод", "kontexa.translate", "visible", 13, "translation.run"),
+            ui["ui_node"]("kontexa.output", "kontexa.root", "translation_editor", "secondary", "Результат перевода", "kontexa.output.edit", "visible", 14, "translation.output"),
+            ui["ui_node"]("kontexa.timeline", "kontexa.root", "timeline", "secondary", "Контрапунктная хронология", "", "visible", 0, "translation.timeline"),
+            ui["ui_node"]("kontexa.semantic", "kontexa.root", "quality_report", "secondary", "Семантический аудит и зазоры", "", "visible", 0, "translation.semantic_audit"),
+            ui["ui_node"]("kontexa.contract", "kontexa.root", "table", "secondary", "Резонанс-контракт и тональная память", "", "visible", 0, "translation.editorial_contract"),
+            ui["ui_node"]("kontexa.glossary", "kontexa.root", "glossary_table", "content", "Терминологический глоссарий", "", "hidden", 0, "translation.glossary"),
+            ui["ui_node"]("kontexa.insights", "kontexa.root", "document_map", "content", "Карта структуры документа", "", "hidden", 0, "translation.insights"),
+            ui["ui_node"]("kontexa.report", "kontexa.root", "quality_report", "content", "Отчёт проверки качества", "", "hidden", 0, "translation.report"),
+            ui["ui_node"]("kontexa.history", "kontexa.root", "history_list", "content", "История переводов", "", "hidden", 0, "translation.history"),
+            ui["ui_node"]("kontexa.provider", "kontexa.root", "provider_settings", "dialog", "Настройки провайдера", "kontexa.settings.open", "collapsed", 15, "provider.settings")
+        ],
+        [
+            ui["ui_action"]("kontexa.view.translate", "navigate", "ui.navigate", false, "Alt+1", "view.translate"),
+            ui["ui_action"]("kontexa.view.glossary", "navigate", "ui.navigate", false, "Alt+2", "view.glossary"),
+            ui["ui_action"]("kontexa.view.history", "navigate", "ui.navigate", false, "Alt+3", "view.history"),
+            ui["ui_action"]("kontexa.view.insights", "navigate", "ui.navigate", false, "Alt+4", "view.insights"),
+            ui["ui_action"]("kontexa.view.report", "navigate", "ui.navigate", false, "Alt+5", "view.report"),
+            ui["ui_action"]("kontexa.language.source", "select", "ui.write", false, "", "translation.source_language"),
+            ui["ui_action"]("kontexa.language.target", "select", "ui.write", false, "", "translation.target_language"),
+            ui["ui_action"]("kontexa.style", "select", "ui.write", false, "", "translation.style"),
+            ui["ui_action"]("kontexa.domain", "select", "ui.write", false, "", "translation.domain"),
+            ui["ui_action"]("kontexa.source.edit", "adjust", "ui.write", false, "", "translation.source"),
+            ui["ui_action"]("kontexa.file.import", "import", "filesystem.read", false, "Ctrl+O", "translation.import"),
+            ui["ui_action"]("kontexa.analyze", "analyze", "ui.read", false, "Ctrl+Enter", "translation.analysis"),
+            ui["ui_action"]("kontexa.translate", "submit", "ai.invoke", true, "Ctrl+Shift+Enter", "translation.run"),
+            ui["ui_action"]("kontexa.output.edit", "adjust", "ui.write", false, "", "translation.output"),
+            ui["ui_action"]("kontexa.settings.open", "open", "system.settings", false, "", "provider.settings")
+        ]
+    ]
+}
+
+# 14 — Kaskad mathematical research corpus and evidence navigation.
+export craft scene_kaskad_research_site() {
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"], "kaskad.research_site", "Kaskad · Mathematics, made traceable",
+        "web", 360, 520, "kaskad-jade", "document",
+        [
+            ui["ui_node"]("kaskad.root", "", "window", "root", "Kaskad mathematical research corpus", "", "visible", 0, "kaskad.session"),
+            ui["ui_node"]("kaskad.header", "kaskad.root", "header", "topbar", "Mathematics, made traceable", "", "visible", 0, ""),
+            ui["ui_node"]("kaskad.nav", "kaskad.root", "navigation", "navigation", "Навигация математического корпуса", "", "visible", 0, ""),
+            ui["ui_node"]("kaskad.vision", "kaskad.nav", "nav_item", "navigation", "Идея и основания", "kaskad.nav.vision", "selected", 1, ""),
+            ui["ui_node"]("kaskad.k3", "kaskad.nav", "nav_item", "navigation", "K3 core", "kaskad.nav.k3", "visible", 2, ""),
+            ui["ui_node"]("kaskad.research", "kaskad.nav", "nav_item", "navigation", "Исследования", "kaskad.nav.research", "visible", 3, ""),
+            ui["ui_node"]("kaskad.theories", "kaskad.nav", "nav_item", "navigation", "Теории", "kaskad.nav.theories", "visible", 4, ""),
+            ui["ui_node"]("kaskad.evidence", "kaskad.nav", "nav_item", "navigation", "Свидетельства", "kaskad.nav.evidence", "visible", 5, ""),
+            ui["ui_node"]("kaskad.hero", "kaskad.root", "header", "primary", "Mathematics, made traceable", "", "visible", 0, ""),
+            ui["ui_node"]("kaskad.constellation", "kaskad.root", "canvas", "content", "Геометрическая карта математических структур", "", "visible", 0, "kaskad.constellation"),
+            ui["ui_node"]("kaskad.definitions", "kaskad.root", "research_section", "content", "Определения и объекты", "", "visible", 0, "kaskad.definitions"),
+            ui["ui_node"]("kaskad.relations", "kaskad.root", "research_section", "content", "Явные отношения и структуры", "", "visible", 0, "kaskad.relations"),
+            ui["ui_node"]("kaskad.proofs", "kaskad.root", "proof_record", "content", "Доказательства и границы проверки", "", "visible", 0, "kaskad.proofs"),
+            ui["ui_node"]("kaskad.evidence.records", "kaskad.root", "source_list", "secondary", "Воспроизводимые вычислительные свидетельства", "", "visible", 0, "kaskad.evidence")
+        ],
+        [
+            ui["ui_action"]("kaskad.nav.vision", "navigate", "ui.navigate", false, "Alt+1", "kaskad.vision"),
+            ui["ui_action"]("kaskad.nav.k3", "navigate", "ui.navigate", false, "Alt+2", "kaskad.k3"),
+            ui["ui_action"]("kaskad.nav.research", "navigate", "ui.navigate", false, "Alt+3", "kaskad.research"),
+            ui["ui_action"]("kaskad.nav.theories", "navigate", "ui.navigate", false, "Alt+4", "kaskad.theories"),
+            ui["ui_action"]("kaskad.nav.evidence", "navigate", "ui.navigate", false, "Alt+5", "kaskad.evidence")
+        ]
+    ]
+}
+
+export craft ui_scene_ids() {
+    yield [
+        "budget.500uah", "dak.desktop.home", "dak.newsroom", "dak.demo.home",
+        "dak.demo.mora_home", "mora.desktop", "ecosystem.portal",
+        "mora.workspace_portal", "dak.mobile.blackline", "dak.mobile.home",
+        "dak.hardware.catalog", "ecosystem.portal_landing", "kontexa.workspace",
+        "kaskad.research_site"
+    ]
+}
+
+export craft ui_scene_for(scene_id) {
+    when scene_id == "budget.500uah" { yield scene_budget_500_uah() }
+    when scene_id == "dak.desktop.home" { yield scene_dak_desktop_home() }
+    when scene_id == "dak.newsroom" { yield scene_dak_newsroom() }
+    when scene_id == "dak.demo.home" { yield scene_dak_demo_home() }
+    when scene_id == "dak.demo.mora_home" { yield scene_dak_demo_mora_home() }
+    when scene_id == "mora.desktop" { yield scene_mora_desktop() }
+    when scene_id == "ecosystem.portal" { yield scene_ecosystem_portal() }
+    when scene_id == "mora.workspace_portal" { yield scene_mora_workspace_portal() }
+    when scene_id == "dak.mobile.blackline" { yield scene_dak_mobile_blackline() }
+    when scene_id == "dak.mobile.home" { yield scene_dak_mobile_home() }
+    when scene_id == "dak.hardware.catalog" { yield scene_dak_hardware_catalog() }
+    when scene_id == "ecosystem.portal_landing" { yield scene_ecosystem_portal_landing() }
+    when scene_id == "kontexa.workspace" { yield scene_kontexa_workspace() }
+    when scene_id == "kaskad.research_site" { yield scene_kaskad_research_site() }
+    yield nothing
+}
+
+export craft ui_scene_registry() {
+    yield [
+        scene_budget_500_uah(), scene_dak_desktop_home(), scene_dak_newsroom(),
+        scene_dak_demo_home(), scene_dak_demo_mora_home(), scene_mora_desktop(),
+        scene_ecosystem_portal(), scene_mora_workspace_portal(),
+        scene_dak_mobile_blackline(), scene_dak_mobile_home(),
+        scene_dak_hardware_catalog(), scene_ecosystem_portal_landing(),
+        scene_kontexa_workspace(), scene_kaskad_research_site()
+    ]
+}
+
+# [repository, original HTML path, Git blob SHA, Reaper scene ID, source role].
+# Identical budget HTML files are intentionally mapped to one Reaper scene.
+export craft ui_migration_source_map() {
+    yield [
+        ["Pytyliki", "docs/resource-allocation-500-uah.html", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "budget.500uah", "shared"],
+        ["Reaper", "docs/resource-allocation-500-uah.html", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "budget.500uah", "shared"],
+        ["Reaper", "kontexa/web/index.html", "73a2c86a30594f9526c987bb6e32a38a7de4888b", "kontexa.workspace", "application"],
+        ["OPlague", "docs/resource-allocation-500-uah.html", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "budget.500uah", "shared"],
+        ["VentuSample", "docs/resource-allocation-500-uah.html", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "budget.500uah", "shared"],
+        ["DAK", "desktop/index.html", "d28af51d7e0b24f80cc4ef1a6d76e49f4d6b906e", "dak.desktop.home", "shell"],
+        ["DAK", "desktop/newsroom/index.html", "135c651705fb29d4695b641c5fd92655c7fa0d80", "dak.newsroom", "application"],
+        ["DAK", "ecosystem/desktop-demo/index.html", "9fdcdb3db52d49d30517d5720da1374e353d38eb", "dak.demo.home", "demo"],
+        ["DAK", "ecosystem/desktop-demo/mora-home.html", "0c1207542d2659c1ca870e0383190bdf56fc5f4d", "dak.demo.mora_home", "demo"],
+        ["DAK", "ecosystem/mora/index.html", "a3004c4fafdfffb56252467dcd39244489f2743d", "mora.desktop", "shell"],
+        ["DAK", "ecosystem/portal/site/index.html", "f451d167f2fef067b32f06988481d59cdc019bb3", "ecosystem.portal", "portal"],
+        ["DAK", "index.html", "aaa8edb0e79fe52f4a8eb181d174b0b7e160cfb2", "mora.workspace_portal", "portal"],
+        ["DAK", "mobile-dak/blackline.html", "cca76e061f3381ff8a605a407fcf96808361b96a", "dak.mobile.blackline", "mobile"],
+        ["DAK", "mobile-dak/index.html", "5ae9b1cc99b88ab563c5a5d6208be2361962000d", "dak.mobile.home", "mobile"],
+        ["DAK", "mora/hardware/index.html", "642a4338954d02c3bce782256eb77fc75498b638", "dak.hardware.catalog", "catalog"],
+        ["DAK", "portal/index.html", "235893e51e5f69d06d48fbe29bd686b4f94f1810", "ecosystem.portal_landing", "portal"],
+        ["DAK", "projects/oplague/docs/resource-allocation-500-uah.html", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "budget.500uah", "shared"],
+        ["DAK", "projects/pytyliki/docs/resource-allocation-500-uah.html", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "budget.500uah", "shared"],
+        ["DAK", "projects/reaper/docs/resource-allocation-500-uah.html", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "budget.500uah", "shared"],
+        ["DAK", "projects/ventusample/docs/resource-allocation-500-uah.html", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "budget.500uah", "shared"],
+        ["Kaskad", "site/index.html", "d3fab66ace2131ead1d1e5666da746b03bf229b0", "kaskad.research_site", "application"]
+    ]
+}
+
+export craft ui_migration_source_count() {
+    yield size(ui_migration_source_map())
+}
+
+export craft ui_migration_contract_valid() {
+    make scenes := ui_scene_registry()
+    when size(scenes) != 14 { yield false }
+    when not ui["ui_scene_registry_report"](scenes)[0] == "OK" { yield false }
+    each scene in scenes {
+        when not ui["ui_scene_valid"](scene) { yield false }
+    }
+
+    make sources := ui_migration_source_map()
+    when size(sources) != 21 { yield false }
+    vary paths := []
+    each source in sources {
+        when kind(source) != "list" or size(source) != 5 { yield false }
+        when size(source[0]) == 0 or size(source[1]) == 0 or size(source[2]) != 40 {
+            yield false
+        }
+        when ui_scene_for(source[3]) == nothing { yield false }
+        make key := source[0] ++ "/" ++ source[1]
+        when contains(paths, key) { yield false }
+        change paths := push(paths, key)
+    }
+    yield true
+}
+
+export craft ui_migration_route(repository, path) {
+    each source in ui_migration_source_map() {
+        when source[0] == repository and source[1] == path {
+            yield ["OK", source[3], source[2], ui_scene_for(source[3])]
+        }
+    }
+    yield ["ERR", "HTML source path is not registered"]
+}
+
+export craft ui_migration_report() {
+    make scenes := ui_scene_registry()
+    make report := ui["ui_scene_registry_report"](scenes)
+    when report[0] != "OK" { yield report }
+    yield [
+        "OK",
+        [
+            ["schema", WEB_SURFACE_MIGRATION_SCHEMA],
+            ["version", WEB_SURFACE_MIGRATION_VERSION],
+            ["html_paths", ui_migration_source_count()],
+            ["unique_native_scenes", size(scenes)],
+            ["native_nodes", report[1][1]],
+            ["declared_actions", report[1][2]],
+            ["duplicate_budget_pages", 8],
+            ["rendering_boundary", "native_host_required"],
+            ["source_owner", "Reaper"]
+        ]
+    ]
+}

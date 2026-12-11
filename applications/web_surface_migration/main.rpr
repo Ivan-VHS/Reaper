@@ -1,0 +1,18 @@
+# Run: python -m reaper applications/web_surface_migration/main.rpr
+import "domain.rpr" as migration
+
+make report := migration["registry_report"]()
+
+emit "REAPER NATIVE UI MIGRATION V1"
+emit "Contract valid: " ++ text(migration["contract_valid"]())
+emit "Unique semantic scenes: " ++ text(migration["scene_count"]())
+emit "Indexed HTML paths: " ++ text(migration["source_path_count"]())
+
+each entry in report[1] {
+    emit entry[0] ++ " = " ++ text(entry[1])
+}
+
+each scene_id in migration["scene_ids"]() {
+    make scene := migration["scene"](scene_id)
+    emit scene_id ++ " | " ++ scene[2] ++ " | nodes=" ++ text(size(scene[8]))
+}
