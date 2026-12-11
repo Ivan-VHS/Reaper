@@ -144,6 +144,8 @@ export craft gelu(value) {
     when not valid_number(value) {
         yield ["ERR", "RPR-AI-ACT-0006: gelu input is invalid"]
     }
+    when value >= 10 { yield ["OK", value] }
+    when value <= -10 { yield ["OK", 0] }
     make cubic := value * value * value
     make argument := 0.7978845608 * (value + 0.044715 * cubic)
     make activation := tanh(argument)
@@ -172,10 +174,15 @@ export craft softmax(values) {
     vary denominator := 0
     change index := 0
     loop while index < size(values) {
-        make item := exp_bounded(values[index] - maximum)
-        when item[0] != "OK" { yield item }
-        change exponentials := push(exponentials, item[1])
-        change denominator := denominator + item[1]
+        make delta := values[index] - maximum
+        vary exponential_value := 0
+        when delta >= -10 {
+            make item := exp_bounded(delta)
+            when item[0] != "OK" { yield item }
+            change exponential_value := item[1]
+        }
+        change exponentials := push(exponentials, exponential_value)
+        change denominator := denominator + exponential_value
         change index := index + 1
     }
     when denominator <= 0 or not valid_number(denominator) {
@@ -334,6 +341,9 @@ export craft mse_loss(prediction, target) {
 export craft log_bounded(value) {
     when not valid_number(value) or value <= 0 {
         yield ["ERR", "RPR-AI-MATH-0010: log input must be positive and bounded"]
+    }
+    when value < 0.00000001 {
+        yield ["ERR", "RPR-AI-MATH-0011: log input must be in [1e-8, 1000000]"]
     }
     vary scaled := value
     vary exponent := 0
