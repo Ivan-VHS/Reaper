@@ -1,0 +1,665 @@
+# Reaper AI Primitives v1.
+# Deterministic, bounded numerical building blocks for the Reaper reference runtime.
+# Pure functions only: no files, network, model downloads, clocks, devices or implicit FFI.
+
+export make AI_PRIMITIVES_SCHEMA := "reaper.ai-primitives.v1"
+export make AI_MAX_VECTOR := 65536
+export make AI_MAX_MATRIX_ROWS := 4096
+export make AI_MAX_NUMERIC := 1000000
+
+export craft valid_number(value) {
+    yield kind(value) == "number" and value == value and
+        value >= -AI_MAX_NUMERIC and value <= AI_MAX_NUMERIC
+}
+
+export craft validate_vector(values, label) {
+    when kind(values) != "list" {
+        yield "RPR-AI-VEC-0001: " ++ label ++ " must be a list"
+    }
+    when size(values) < 1 or size(values) > AI_MAX_VECTOR {
+        yield "RPR-AI-VEC-0002: " ++ label ++ " length is outside 1..65536"
+    }
+    vary index := 0
+    loop while index < size(values) {
+        when not valid_number(values[index]) {
+            yield "RPR-AI-VEC-0003: " ++ label ++ " contains an invalid number"
+        }
+        change index := index + 1
+    }
+    yield ""
+}
+
+export craft validate_matrix(matrix, label) {
+    when kind(matrix) != "list" {
+        yield "RPR-AI-MAT-0001: " ++ label ++ " must be a list of rows"
+    }
+    when size(matrix) < 1 or size(matrix) > AI_MAX_MATRIX_ROWS {
+        yield "RPR-AI-MAT-0002: " ++ label ++ " row count is outside 1..4096"
+    }
+    when kind(matrix[0]) != "list" or size(matrix[0]) < 1 {
+        yield "RPR-AI-MAT-0003: " ++ label ++ " rows must be non-empty lists"
+    }
+    when size(matrix[0]) > AI_MAX_VECTOR {
+        yield "RPR-AI-MAT-0004: " ++ label ++ " column count exceeds the limit"
+    }
+    vary row := 0
+    loop while row < size(matrix) {
+        when kind(matrix[row]) != "list" or size(matrix[row]) != size(matrix[0]) {
+            yield "RPR-AI-MAT-0005: " ++ label ++ " must be rectangular"
+        }
+        make row_error := validate_vector(matrix[row], label)
+        when row_error != "" {
+            yield row_error
+        }
+        change row := row + 1
+    }
+    when size(matrix) * size(matrix[0]) > AI_MAX_VECTOR {
+        yield "RPR-AI-MAT-0006: " ++ label ++ " element count exceeds the limit"
+    }
+    yield ""
+}
+
+export craft exp_bounded(value) {
+    when not valid_number(value) or value < -10 or value > 10 {
+        yield ["ERR", "RPR-AI-MATH-0001: exp input must be finite and inside [-10, 10]"]
+    }
+    make negative := value < 0
+    make magnitude := value
+    when negative {
+        change magnitude := 0 - value
+    }
+    vary term := 1
+    vary total := 1
+    vary index := 1
+    loop while index <= 32 {
+        change term := term * magnitude / index
+        change total := total + term
+        when not valid_number(total) {
+            yield ["ERR", "RPR-AI-MATH-0002: exp series exceeded the numeric bound"]
+        }
+        change index := index + 1
+    }
+    when negative {
+        yield ["OK", 1 / total]
+    }
+    yield ["OK", total]
+}
+
+export craft sigmoid(value) {
+    when not valid_number(value) or value < -10 or value > 10 {
+        yield ["ERR", "RPR-AI-ACT-0001: sigmoid input is outside [-10, 10]"]
+    }
+    make exponential := exp_bounded(0 - value)
+    when exponential[0] != "OK" {
+        yield exponential
+    }
+    yield ["OK", 1 / (1 + exponential[1])]
+}
+
+export craft tanh(value) {
+    when not valid_number(value) {
+        yield ["ERR", "RPR-AI-ACT-0002: tanh input is invalid"]
+    }
+    when value >= 5 {
+        yield ["OK", 0.9999092043]
+    }
+    when value <= -5 {
+        yield ["OK", -0.9999092043]
+    }
+    make logistic := sigmoid(2 * value)
+    when logistic[0] != "OK" {
+        yield logistic
+    }
+    yield ["OK", 2 * logistic[1] - 1]
+}
+
+export craft relu(value) {
+    when not valid_number(value) {
+        yield ["ERR", "RPR-AI-ACT-0003: relu input is invalid"]
+    }
+    when value > 0 { yield ["OK", value] }
+    yield ["OK", 0]
+}
+
+export craft leaky_relu(value, slope) {
+    when not valid_number(value) or not valid_number(slope) or slope < 0 or slope > 1 {
+        yield ["ERR", "RPR-AI-ACT-0004: leaky_relu input or slope is invalid"]
+    }
+    when value >= 0 { yield ["OK", value] }
+    yield ["OK", value * slope]
+}
+
+export craft elu(value, alpha) {
+    when not valid_number(value) or not valid_number(alpha) or alpha <= 0 or alpha > 10 {
+        yield ["ERR", "RPR-AI-ACT-0005: elu input or alpha is invalid"]
+    }
+    when value >= 0 { yield ["OK", value] }
+    when value < -10 { yield ["OK", -alpha] }
+    make exponential := exp_bounded(value)
+    when exponential[0] != "OK" { yield exponential }
+    yield ["OK", alpha * (exponential[1] - 1)]
+}
+
+export craft gelu(value) {
+    when not valid_number(value) {
+        yield ["ERR", "RPR-AI-ACT-0006: gelu input is invalid"]
+    }
+    make cubic := value * value * value
+    make argument := 0.7978845608 * (value + 0.044715 * cubic)
+    make activation := tanh(argument)
+    when activation[0] != "OK" { yield activation }
+    yield ["OK", 0.5 * value * (1 + activation[1])]
+}
+
+export craft swish(value) {
+    make activation := sigmoid(value)
+    when activation[0] != "OK" { yield activation }
+    yield ["OK", value * activation[1]]
+}
+
+export craft softmax(values) {
+    make input_error := validate_vector(values, "softmax input")
+    when input_error != "" { yield ["ERR", input_error] }
+    vary maximum := values[0]
+    vary index := 1
+    loop while index < size(values) {
+        when values[index] > maximum {
+            change maximum := values[index]
+        }
+        change index := index + 1
+    }
+    vary exponentials := []
+    vary denominator := 0
+    change index := 0
+    loop while index < size(values) {
+        make item := exp_bounded(values[index] - maximum)
+        when item[0] != "OK" { yield item }
+        change exponentials := push(exponentials, item[1])
+        change denominator := denominator + item[1]
+        change index := index + 1
+    }
+    when denominator <= 0 or not valid_number(denominator) {
+        yield ["ERR", "RPR-AI-MATH-0003: softmax denominator is invalid"]
+    }
+    vary probabilities := []
+    change index := 0
+    loop while index < size(exponentials) {
+        change probabilities := push(probabilities, exponentials[index] / denominator)
+        change index := index + 1
+    }
+    yield ["OK", probabilities]
+}
+
+export craft vector_sum(values) {
+    make input_error := validate_vector(values, "sum input")
+    when input_error != "" { yield ["ERR", input_error] }
+    vary total := 0
+    vary index := 0
+    loop while index < size(values) {
+        change total := total + values[index]
+        when not valid_number(total) {
+            yield ["ERR", "RPR-AI-MATH-0004: sum exceeds the numeric bound"]
+        }
+        change index := index + 1
+    }
+    yield ["OK", total]
+}
+
+export craft vector_mean(values) {
+    make total := vector_sum(values)
+    when total[0] != "OK" { yield total }
+    yield ["OK", total[1] / size(values)]
+}
+
+export craft vector_dot(left, right) {
+    make left_error := validate_vector(left, "dot left")
+    when left_error != "" { yield ["ERR", left_error] }
+    make right_error := validate_vector(right, "dot right")
+    when right_error != "" { yield ["ERR", right_error] }
+    when size(left) != size(right) {
+        yield ["ERR", "RPR-AI-MATH-0005: dot-product dimensions differ"]
+    }
+    vary total := 0
+    vary index := 0
+    loop while index < size(left) {
+        change total := total + left[index] * right[index]
+        when not valid_number(total) {
+            yield ["ERR", "RPR-AI-MATH-0006: dot-product exceeds the numeric bound"]
+        }
+        change index := index + 1
+    }
+    yield ["OK", total]
+}
+
+export craft sqrt_bounded(value) {
+    when not valid_number(value) or value < 0 {
+        yield ["ERR", "RPR-AI-MATH-0007: sqrt requires a bounded non-negative value"]
+    }
+    when value == 0 { yield ["OK", 0] }
+    vary guess := value
+    when guess < 1 { change guess := 1 }
+    vary index := 0
+    loop while index < 40 {
+        change guess := 0.5 * (guess + value / guess)
+        change index := index + 1
+    }
+    when not valid_number(guess) {
+        yield ["ERR", "RPR-AI-MATH-0008: sqrt iteration is invalid"]
+    }
+    yield ["OK", guess]
+}
+
+export craft vector_norm(values) {
+    make product := vector_dot(values, values)
+    when product[0] != "OK" { yield product }
+    yield sqrt_bounded(product[1])
+}
+
+export craft cosine_similarity(left, right) {
+    make product := vector_dot(left, right)
+    when product[0] != "OK" { yield product }
+    make left_norm := vector_norm(left)
+    when left_norm[0] != "OK" { yield left_norm }
+    make right_norm := vector_norm(right)
+    when right_norm[0] != "OK" { yield right_norm }
+    when left_norm[1] == 0 or right_norm[1] == 0 {
+        yield ["ERR", "RPR-AI-MATH-0009: cosine similarity is undefined for a zero vector"]
+    }
+    yield ["OK", product[1] / (left_norm[1] * right_norm[1])]
+}
+
+export craft matrix_transpose(matrix) {
+    make matrix_error := validate_matrix(matrix, "transpose input")
+    when matrix_error != "" { yield ["ERR", matrix_error] }
+    vary result := []
+    vary column := 0
+    loop while column < size(matrix[0]) {
+        vary row_values := []
+        vary row := 0
+        loop while row < size(matrix) {
+            change row_values := push(row_values, matrix[row][column])
+            change row := row + 1
+        }
+        change result := push(result, row_values)
+        change column := column + 1
+    }
+    yield ["OK", result]
+}
+
+export craft matrix_matmul(left, right) {
+    make left_error := validate_matrix(left, "matmul left")
+    when left_error != "" { yield ["ERR", left_error] }
+    make right_error := validate_matrix(right, "matmul right")
+    when right_error != "" { yield ["ERR", right_error] }
+    when size(left[0]) != size(right) {
+        yield ["ERR", "RPR-AI-MAT-0007: matrix multiplication dimensions differ"]
+    }
+    make right_columns := matrix_transpose(right)
+    when right_columns[0] != "OK" { yield right_columns }
+    vary output := []
+    vary row := 0
+    loop while row < size(left) {
+        vary output_row := []
+        vary column := 0
+        loop while column < size(right_columns[1]) {
+            make product := vector_dot(left[row], right_columns[1][column])
+            when product[0] != "OK" { yield product }
+            change output_row := push(output_row, product[1])
+            change column := column + 1
+        }
+        change output := push(output, output_row)
+        change row := row + 1
+    }
+    yield ["OK", output]
+}
+
+export craft mse_loss(prediction, target) {
+    make prediction_error := validate_vector(prediction, "prediction")
+    when prediction_error != "" { yield ["ERR", prediction_error] }
+    make target_error := validate_vector(target, "target")
+    when target_error != "" { yield ["ERR", target_error] }
+    when size(prediction) != size(target) {
+        yield ["ERR", "RPR-AI-LOSS-0001: prediction and target widths differ"]
+    }
+    vary total := 0
+    vary index := 0
+    loop while index < size(target) {
+        make difference := prediction[index] - target[index]
+        change total := total + difference * difference
+        change index := index + 1
+    }
+    yield ["OK", total / size(target)]
+}
+
+export craft log_bounded(value) {
+    when not valid_number(value) or value <= 0 {
+        yield ["ERR", "RPR-AI-MATH-0010: log input must be positive and bounded"]
+    }
+    vary scaled := value
+    vary exponent := 0
+    loop while scaled >= 2 {
+        change scaled := scaled / 2
+        change exponent := exponent + 1
+    }
+    loop while scaled < 0.5 {
+        change scaled := scaled * 2
+        change exponent := exponent - 1
+    }
+    make y := (scaled - 1) / (scaled + 1)
+    make y_squared := y * y
+    vary term := y
+    vary total := 0
+    vary denominator := 1
+    loop while denominator <= 39 {
+        change total := total + term / denominator
+        change term := term * y_squared
+        change denominator := denominator + 2
+    }
+    yield ["OK", 2 * total + exponent * 0.69314718056]
+}
+
+export craft cross_entropy_loss(probabilities, targets) {
+    make probability_error := validate_vector(probabilities, "probabilities")
+    when probability_error != "" { yield ["ERR", probability_error] }
+    make target_error := validate_vector(targets, "targets")
+    when target_error != "" { yield ["ERR", target_error] }
+    when size(probabilities) != size(targets) {
+        yield ["ERR", "RPR-AI-LOSS-0002: probability and target widths differ"]
+    }
+    vary total := 0
+    vary index := 0
+    loop while index < size(targets) {
+        when targets[index] < 0 or targets[index] > 1 or
+            probabilities[index] < 0 or probabilities[index] > 1 {
+            yield ["ERR", "RPR-AI-LOSS-0003: cross-entropy values must be probabilities"]
+        }
+        when targets[index] > 0 {
+            make safe_probability := probabilities[index]
+            when safe_probability < 0.00000001 {
+                change safe_probability := 0.00000001
+            }
+            make logarithm := log_bounded(safe_probability)
+            when logarithm[0] != "OK" { yield logarithm }
+            change total := total - targets[index] * logarithm[1]
+        }
+        change index := index + 1
+    }
+    yield ["OK", total]
+}
+
+export craft layer_norm(values, epsilon) {
+    make input_error := validate_vector(values, "layer_norm input")
+    when input_error != "" { yield ["ERR", input_error] }
+    when not valid_number(epsilon) or epsilon <= 0 or epsilon > 1 {
+        yield ["ERR", "RPR-AI-NORM-0001: epsilon must be in (0, 1]"]
+    }
+    make mean_result := vector_mean(values)
+    when mean_result[0] != "OK" { yield mean_result }
+    vary squared_total := 0
+    vary index := 0
+    loop while index < size(values) {
+        make delta := values[index] - mean_result[1]
+        change squared_total := squared_total + delta * delta
+        change index := index + 1
+    }
+    make variance := squared_total / size(values)
+    make deviation := sqrt_bounded(variance + epsilon)
+    when deviation[0] != "OK" { yield deviation }
+    vary normalized := []
+    change index := 0
+    loop while index < size(values) {
+        change normalized := push(normalized, (values[index] - mean_result[1]) / deviation[1])
+        change index := index + 1
+    }
+    yield ["OK", normalized]
+}
+
+export craft scaled_dot_product_attention(query, keys, values) {
+    make query_error := validate_vector(query, "attention query")
+    when query_error != "" { yield ["ERR", query_error] }
+    make key_error := validate_matrix(keys, "attention keys")
+    when key_error != "" { yield ["ERR", key_error] }
+    make value_error := validate_matrix(values, "attention values")
+    when value_error != "" { yield ["ERR", value_error] }
+    when size(query) != size(keys[0]) or size(keys) != size(values) {
+        yield ["ERR", "RPR-AI-ATTN-0001: query/key/value shapes are incompatible"]
+    }
+    make scale := sqrt_bounded(size(query))
+    when scale[0] != "OK" { yield scale }
+    vary logits := []
+    vary key_index := 0
+    loop while key_index < size(keys) {
+        make score := vector_dot(query, keys[key_index])
+        when score[0] != "OK" { yield score }
+        change logits := push(logits, score[1] / scale[1])
+        change key_index := key_index + 1
+    }
+    make weights := softmax(logits)
+    when weights[0] != "OK" { yield weights }
+    vary output := []
+    vary column := 0
+    loop while column < size(values[0]) {
+        vary weighted_total := 0
+        change key_index := 0
+        loop while key_index < size(values) {
+            change weighted_total := weighted_total + weights[1][key_index] * values[key_index][column]
+            change key_index := key_index + 1
+        }
+        change output := push(output, weighted_total)
+        change column := column + 1
+    }
+    yield ["OK", output, weights[1]]
+}
+
+export craft conv1d_valid(values, kernel, stride) {
+    make input_error := validate_vector(values, "conv1d input")
+    when input_error != "" { yield ["ERR", input_error] }
+    make kernel_error := validate_vector(kernel, "conv1d kernel")
+    when kernel_error != "" { yield ["ERR", kernel_error] }
+    when kind(stride) != "number" or stride % 1 != 0 or stride < 1 or stride > size(values) {
+        yield ["ERR", "RPR-AI-CNN-0001: stride must be a positive bounded integer"]
+    }
+    when size(kernel) > size(values) {
+        yield ["ERR", "RPR-AI-CNN-0002: kernel is wider than the input"]
+    }
+    vary output := []
+    vary start := 0
+    loop while start + size(kernel) <= size(values) {
+        vary total := 0
+        vary tap := 0
+        loop while tap < size(kernel) {
+            change total := total + values[start + tap] * kernel[tap]
+            change tap := tap + 1
+        }
+        change output := push(output, total)
+        change start := start + stride
+    }
+    yield ["OK", output]
+}
+
+export craft max_pool1d(values, window, stride) {
+    make input_error := validate_vector(values, "max_pool input")
+    when input_error != "" { yield ["ERR", input_error] }
+    when kind(window) != "number" or kind(stride) != "number" or
+        window % 1 != 0 or stride % 1 != 0 or window < 1 or stride < 1 or window > size(values) {
+        yield ["ERR", "RPR-AI-CNN-0003: pooling window or stride is invalid"]
+    }
+    vary output := []
+    vary start := 0
+    loop while start + window <= size(values) {
+        vary maximum := values[start]
+        vary index := 1
+        loop while index < window {
+            when values[start + index] > maximum {
+                change maximum := values[start + index]
+            }
+            change index := index + 1
+        }
+        change output := push(output, maximum)
+        change start := start + stride
+    }
+    yield ["OK", output]
+}
+
+export craft avg_pool1d(values, window, stride) {
+    make input_error := validate_vector(values, "average_pool input")
+    when input_error != "" { yield ["ERR", input_error] }
+    when kind(window) != "number" or kind(stride) != "number" or
+        window % 1 != 0 or stride % 1 != 0 or window < 1 or stride < 1 or window > size(values) {
+        yield ["ERR", "RPR-AI-CNN-0004: pooling window or stride is invalid"]
+    }
+    vary output := []
+    vary start := 0
+    loop while start + window <= size(values) {
+        vary total := 0
+        vary index := 0
+        loop while index < window {
+            change total := total + values[start + index]
+            change index := index + 1
+        }
+        change output := push(output, total / window)
+        change start := start + stride
+    }
+    yield ["OK", output]
+}
+
+export craft argmax(values) {
+    make input_error := validate_vector(values, "argmax input")
+    when input_error != "" { yield ["ERR", input_error] }
+    vary best_index := 0
+    vary index := 1
+    loop while index < size(values) {
+        when values[index] > values[best_index] {
+            change best_index := index
+        }
+        change index := index + 1
+    }
+    yield ["OK", best_index]
+}
+
+export craft accuracy(predicted, expected) {
+    when kind(predicted) != "list" or kind(expected) != "list" or
+        size(predicted) < 1 or size(predicted) != size(expected) {
+        yield ["ERR", "RPR-AI-METRIC-0001: label lists must be non-empty and equally sized"]
+    }
+    vary matches := 0
+    vary index := 0
+    loop while index < size(predicted) {
+        when predicted[index] == expected[index] {
+            change matches := matches + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", matches / size(predicted)]
+}
+
+export craft nearest_embedding(query, embeddings) {
+    make query_error := validate_vector(query, "retrieval query")
+    when query_error != "" { yield ["ERR", query_error] }
+    make matrix_error := validate_matrix(embeddings, "retrieval embeddings")
+    when matrix_error != "" { yield ["ERR", matrix_error] }
+    when size(query) != size(embeddings[0]) {
+        yield ["ERR", "RPR-AI-RAG-0001: query and embedding dimensions differ"]
+    }
+    vary best_index := -1
+    vary best_score := -2
+    vary index := 0
+    loop while index < size(embeddings) {
+        make score := cosine_similarity(query, embeddings[index])
+        when score[0] == "OK" and score[1] > best_score {
+            change best_score := score[1]
+            change best_index := index
+        }
+        change index := index + 1
+    }
+    when best_index < 0 {
+        yield ["ERR", "RPR-AI-RAG-0002: no comparable non-zero embedding was found"]
+    }
+    yield ["OK", best_index, best_score]
+}
+
+export craft vocab_lookup(token, vocabulary) {
+    when kind(token) != "text" or kind(vocabulary) != "list" {
+        yield ["ERR", "RPR-AI-TOKEN-0001: token and vocabulary are invalid"]
+    }
+    vary index := 0
+    loop while index < size(vocabulary) {
+        when vocabulary[index] == token {
+            yield ["OK", index]
+        }
+        change index := index + 1
+    }
+    yield ["ERR", "RPR-AI-TOKEN-0002: token is not present in the vocabulary"]
+}
+
+export craft adam_scalar(parameter, gradient, first_moment, second_moment,
+    step, learning_rate, beta1, beta2, epsilon) {
+    when not valid_number(parameter) or not valid_number(gradient) or
+        not valid_number(first_moment) or not valid_number(second_moment) {
+        yield ["ERR", "RPR-AI-OPT-0001: Adam state contains an invalid number"]
+    }
+    when kind(step) != "number" or step % 1 != 0 or step < 1 or step > 4096 or
+        not valid_number(learning_rate) or learning_rate <= 0 or learning_rate > 1 or
+        not valid_number(beta1) or beta1 <= 0 or beta1 >= 1 or
+        not valid_number(beta2) or beta2 <= 0 or beta2 >= 1 or
+        not valid_number(epsilon) or epsilon <= 0 {
+        yield ["ERR", "RPR-AI-OPT-0002: Adam hyperparameters are outside their bounds"]
+    }
+    make next_first := beta1 * first_moment + (1 - beta1) * gradient
+    make next_second := beta2 * second_moment + (1 - beta2) * gradient * gradient
+    vary beta1_power := 1
+    vary beta2_power := 1
+    vary index := 0
+    loop while index < step {
+        change beta1_power := beta1_power * beta1
+        change beta2_power := beta2_power * beta2
+        change index := index + 1
+    }
+    make corrected_first := next_first / (1 - beta1_power)
+    make corrected_second := next_second / (1 - beta2_power)
+    make denominator := sqrt_bounded(corrected_second)
+    when denominator[0] != "OK" { yield denominator }
+    make updated := parameter - learning_rate * corrected_first / (denominator[1] + epsilon)
+    when not valid_number(updated) or not valid_number(next_first) or not valid_number(next_second) {
+        yield ["ERR", "RPR-AI-OPT-0003: Adam update exceeded the numeric bound"]
+    }
+    yield ["OK", updated, next_first, next_second]
+}
+
+export craft q_learning_update(current_q, reward, next_max_q, alpha, gamma) {
+    when not valid_number(current_q) or not valid_number(reward) or
+        not valid_number(next_max_q) or not valid_number(alpha) or not valid_number(gamma) or
+        alpha <= 0 or alpha > 1 or gamma < 0 or gamma > 1 {
+        yield ["ERR", "RPR-AI-RL-0001: Q-learning values are outside their bounds"]
+    }
+    yield ["OK", current_q + alpha * (reward + gamma * next_max_q - current_q)]
+}
+
+export craft capability_catalog() {
+    yield [
+        ["numeric", ["exp_bounded", "log_bounded", "sqrt_bounded", "vector_sum", "vector_mean", "vector_dot", "vector_norm", "cosine_similarity"]],
+        ["activations", ["sigmoid", "tanh", "relu", "leaky_relu", "elu", "gelu", "swish", "softmax"]],
+        ["tensor", ["validate_matrix", "matrix_transpose", "matrix_matmul", "layer_norm"]],
+        ["learning", ["mse_loss", "cross_entropy_loss", "adam_scalar", "q_learning_update"]],
+        ["attention", ["scaled_dot_product_attention"]],
+        ["vision", ["conv1d_valid", "max_pool1d", "avg_pool1d"]],
+        ["retrieval", ["nearest_embedding", "vocab_lookup"]],
+        ["metrics", ["argmax", "accuracy"]]
+    ]
+}
+
+export craft validate_capability_catalog(catalog) {
+    when kind(catalog) != "list" or size(catalog) != 8 {
+        yield "RPR-AI-CATALOG-0001: capability catalog must contain eight domains"
+    }
+    vary index := 0
+    loop while index < size(catalog) {
+        when kind(catalog[index]) != "list" or size(catalog[index]) != 2 or
+            kind(catalog[index][0]) != "text" or kind(catalog[index][1]) != "list" or
+            size(catalog[index][1]) == 0 {
+            yield "RPR-AI-CATALOG-0002: domain entry is malformed"
+        }
+        change index := index + 1
+    }
+    yield ""
+}
