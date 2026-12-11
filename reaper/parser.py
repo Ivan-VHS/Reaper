@@ -528,7 +528,7 @@ class Parser:
 
             token = self._advance()
             self._skip_newlines()
-            next_minimum = precedence if operator in {"**", "??"} else precedence + 1
+            next_minimum = precedence if operator in {"**", "??", "=+", "=$="} else precedence + 1
             right = self._expression(next_minimum)
             left = Node(
                 "binary", token, value=operator, children=[left, right],
