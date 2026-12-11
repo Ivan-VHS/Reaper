@@ -186,6 +186,15 @@ craft compiler_effect_has(values, expected) {
     yield false
 }
 
+craft compiler_effect_union(current, additions) {
+    vary merged := current
+    each effect in additions {
+        when not compiler_effect_has(merged, effect) {
+            change merged := push(merged, effect)
+        }
+    }
+    yield merged
+}
 
 craft compiler_typed_node(kind, type_name, binding_id, effects, span, value, children, source_length) {
     yield typed_ast["typed_ast_node_make"](
@@ -495,7 +504,7 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
         make yes_block := analyze_block(node[3][1], symbols, loop_depth, function_id, in_defer)
         when yes_block[0] != "OK" { yield yes_block }
         vary children := [condition[1], yes_block[1]]
-        vary effects := yes_block[3]
+        vary effects := compiler_effect_union(condition[1][3], yes_block[3])
         when size(node[3]) > 2 {
             make no_block := analyze_block(node[3][2], symbols, loop_depth, function_id, in_defer)
             when no_block[0] != "OK" { yield no_block }
@@ -519,7 +528,8 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
         }
         make body := analyze_block(node[3][1], symbols, loop_depth + 1, function_id, in_defer)
         when body[0] != "OK" { yield body }
-        make typed := compiler_typed_node("while", unit_type, nothing, body[3], span, nothing, [condition[1], body[1]], source_length)
+        make loop_effects := compiler_effect_union(condition[1][3], body[3])
+        make typed := compiler_typed_node("while", unit_type, nothing, loop_effects, span, nothing, [condition[1], body[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed loop", token) }
         yield ["OK", typed[1], symbols]
     }
@@ -540,7 +550,8 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
         make body_symbols := push(symbols, iteration_symbol)
         make body := analyze_block(node[3][1], body_symbols, loop_depth + 1, function_id, in_defer)
         when body[0] != "OK" { yield body }
-        make typed := compiler_typed_node("each", unit_type, binding_id, body[3], span, name, [iterable[1], body[1]], source_length)
+        make each_effects := compiler_effect_union(iterable[1][3], body[3])
+        make typed := compiler_typed_node("each", unit_type, binding_id, each_effects, span, name, [iterable[1], body[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed each", token) }
         yield ["OK", typed[1], symbols]
     }
@@ -552,7 +563,7 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
             yield compiler_error("RPR-E3125", "match subject must be i64 or bool", token)
         }
         vary typed_arms := []
-        vary match_effects := []
+        vary match_effects := subject[1][3]
         vary seen_patterns := []
         vary has_otherwise := false
         vary arm_index := 1
