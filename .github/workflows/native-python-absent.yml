@@ -1,0 +1,46 @@
+name: Native Python-absent build
+
+on:
+  push:
+    branches: [migration/reaper-native-python-exit-v1]
+  pull_request:
+    branches: [main]
+    paths:
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - "include/**"
+      - "src/**"
+      - "tools/python_exit_audit/**"
+      - "tests/**"
+      - ".github/workflows/native-python-absent.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-no-python:
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    timeout-minutes: 30
+    steps:
+      - name: Install native build essentials only
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake git ca-certificates
+          rm -rf /var/lib/apt/lists/*
+      - uses: actions/checkout@v4
+      - name: Prove Python is absent
+        run: |
+          if command -v python >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1; then
+            echo "Python unexpectedly exists in the native-only container."
+            exit 1
+          fi
+      - name: Configure without Python discovery
+        run: cmake -S . -B build/no-python -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE
+      - name: Build native targets
+        run: cmake --build build/no-python --parallel 2
+      - name: Run native CTest suite
+        run: ctest --test-dir build/no-python --output-on-failure
+      - name: Inventory remaining Python migration blockers
+        run: git ls-files -z | build/no-python/reaper-python-exit-audit --root .

@@ -526,10 +526,10 @@ endif()
  add_executable(reaper-framework-suite-tests tests/test_framework_suite.c)
  target_link_libraries(reaper-framework-suite-tests PRIVATE reaper_frameworks)
  add_test(NAME native-framework-registry COMMAND reaper-framework-suite-tests)
- find_package(Python3 COMPONENTS Interpreter)
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
   add_test(NAME python-seven-scenario-backend-parity COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_backend_parity_seven)
   set_tests_properties(python-seven-scenario-backend-parity PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
- if(Python3_Interpreter_FOUND)
   add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)
   add_test(NAME python-token-catalog COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_token_catalog.py)
   add_test(NAME python-source-span-contract COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_source_spans.py)
@@ -607,7 +607,45 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 endif()
 
+
+# Native inventory gate for removing Python from the Reaper build and release path.
+add_library(reaper_python_exit_audit STATIC tools/python_exit_audit/audit.c)
+target_include_directories(reaper_python_exit_audit PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/python_exit_audit)
+if(MSVC)
+    target_compile_options(reaper_python_exit_audit PRIVATE /W4)
+else()
+    target_compile_options(reaper_python_exit_audit PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_executable(reaper-python-exit-audit tools/python_exit_audit/main.c)
+target_link_libraries(reaper-python-exit-audit PRIVATE reaper_python_exit_audit)
+if(MSVC)
+    target_compile_options(reaper-python-exit-audit PRIVATE /W4)
+else()
+    target_compile_options(reaper-python-exit-audit PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-python-exit-audit-tests tests/test_python_exit_audit.c)
+    target_link_libraries(reaper-python-exit-audit-tests PRIVATE reaper_python_exit_audit)
+    if(MSVC)
+        target_compile_options(reaper-python-exit-audit-tests PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(reaper-python-exit-audit-tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+    endif()
+    add_test(NAME native-python-exit-audit COMMAND reaper-python-exit-audit-tests)
+    add_test(NAME native-python-exit-audit-self-test
+        COMMAND reaper-python-exit-audit --self-test)
+endif()
+
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
+install(TARGETS reaper-python-exit-audit RUNTIME DESTINATION bin)
+install(TARGETS reaper_python_exit_audit ARCHIVE DESTINATION lib)
+install(FILES tools/python_exit_audit/audit.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)

@@ -1,0 +1,169 @@
+{
+  "schema": "ivan-vhs.python-exit.v1",
+  "version": 1,
+  "owner_runtime": "Reaper",
+  "target_state": "python_absent_build_test_runtime_and_release",
+  "status": "native_audit_gate_added_partial",
+  "migration_rules": [
+    "Migrate behavior rather than mechanically translate Python syntax.",
+    "Do not delete a Python implementation until parity fixtures pass.",
+    "Use Reaper for portable policy and workflows; use native C11, C++20 or Rust adapters for OS, hardware, storage and UI boundaries.",
+    "Prove clean build, test and release with Python absent."
+  ],
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "branch": "migration/reaper-native-python-exit-v1",
+      "current_surface": [
+        "language runtime",
+        "CLI and REPL",
+        "LSP and DAP",
+        "Studio host",
+        "tooling and validators",
+        "tests and examples",
+        "Python package and wheel"
+      ],
+      "target": [
+        "native C17 VM and AOT",
+        "Reaper-authored test and tool runner",
+        "native CLI/LSP/DAP/Studio adapters"
+      ],
+      "status": "native_audit_tool_and_python_absent_ci_added",
+      "blocker": "Current C17 executable is a bounded expression evaluator; Python still defines most public entry points and language execution semantics."
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "branch": "migration/reaper-native-python-exit-v1",
+      "current_surface": [
+        "Python inspection workflows",
+        "CLI and packaging",
+        "desktop bundle containing Python runtime"
+      ],
+      "target": [
+        "Reaper-owned portable inspection rules",
+        "Rust Windows PnP and Authenticode adapters",
+        "native CLI and Rust/Slint desktop"
+      ],
+      "status": "rust_core_python_absent_ci_added",
+      "constraint": "Inspection remains read-only; package payloads are never executed."
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "branch": "migration/reaper-native-python-exit-v1",
+      "current_surface": [
+        "Python exact K3 package",
+        "Python tests and packaging",
+        "Workbench launch path"
+      ],
+      "target": [
+        "Reaper canonical K3 semantics",
+        "C11 checked arithmetic API",
+        "native Workbench and packaging"
+      ],
+      "status": "c11_python_absent_ci_added_root_ctest_enabled",
+      "constraint": "Exact integer/rational semantics and canonical radix-1000 serialization must remain unchanged."
+    },
+    {
+      "repository": "Ivan-VHS/Ynifed",
+      "branch": "migration/reaper-native-python-exit-v1",
+      "current_surface": [
+        "Python decision archive",
+        "Python Ynifed-Core parser/proof prototype",
+        "CLI and packaging"
+      ],
+      "target": [
+        "Reaper contract/workflow modules",
+        "C11 archive API",
+        "versioned external/native SMT adapter",
+        "native Workbench"
+      ],
+      "status": "c11_python_absent_ci_added_root_ctest_enabled",
+      "constraint": "Solver unavailable/unknown/disproved/proved states remain distinct; no unsupported proof claims."
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "branch": "migration/reaper-native-python-exit-v1",
+      "current_surface": [
+        "Python host-side CLI and build tools",
+        "audit/report/image/driver metadata tools",
+        "optional Python UI extras"
+      ],
+      "target": [
+        "Reaper portable policy and orchestration",
+        "C11/C++/Rust OS-specific adapters",
+        "native desktop and build tools"
+      ],
+      "status": "c11_python_absent_ci_added",
+      "constraint": "The early boot path and kernel remain native; Reaper is not introduced into privileged kernel execution."
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "branch": "migration/reaper-native-python-exit-v1",
+      "current_surface": [
+        "Python desktop launcher and PyInstaller release packaging",
+        "possible developer/test tooling requiring inventory"
+      ],
+      "target": [
+        "C11 workstation engine and CLI",
+        "native Qt/Win32 desktop and CMake packaging"
+      ],
+      "status": "c11_python_absent_ci_added",
+      "constraint": "Keep measurement loops native and preserve read-only hardware inspection."
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "current_surface": [
+        "C11 DSP and C++20 engine identified in project overview"
+      ],
+      "target": [
+        "retain native engine; audit Python-only helper scripts and release tooling"
+      ],
+      "status": "cpp20_c11_python_absent_ci_added",
+      "constraint": "Do not introduce Reaper into real-time DSP/audio callback paths."
+    },
+    {
+      "repository": "Ivan-VHS/MEMENTO",
+      "current_surface": [
+        "native C11 RIFT API and Qt 6 desktop identified in project overview"
+      ],
+      "target": [
+        "retain native persistence API; audit tests, generators and release scripts"
+      ],
+      "status": "c11_python_absent_ci_added_root_ctest_enabled"
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "current_surface": [
+        "polyglot adapters and Reaper canonical policy identified in project overview"
+      ],
+      "target": [
+        "retain Reaper policy and existing native/host adapters; audit test and workflow dependencies"
+      ],
+      "status": "c11_go_rust_shell_python_absent_ci_added"
+    }
+  ],
+  "release_gate": {
+    "python_command_available": false,
+    "python_package_manager_available": false,
+    "python_runtime_in_release": false,
+    "python_setup_action_in_ci": false,
+    "native_conformance_complete": false,
+    "clean_python_absent_build_test_release": false,
+    "zero_required_python_sources": false
+  },
+  "native_gates": {
+    "status": "workflows_committed_results_pending",
+    "repositories_with_native_python_absent_workflows": [
+      "Reaper",
+      "OPlague",
+      "Kaskad",
+      "Ynifed",
+      "DAK",
+      "Pytyliki",
+      "VentuSample",
+      "MEMENTO",
+      "SAM"
+    ],
+    "note": "GitHub Actions workflows have been queued for these migration branches. Their pass/fail results must be verified separately."
+  }
+}
