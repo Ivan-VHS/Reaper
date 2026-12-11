@@ -8,7 +8,9 @@
   "source_files": [
     "domain.rpr",
     "main.rpr",
-    "checks.rpr"
+    "checks.rpr",
+    "application_shell.rpr",
+    "application_shell_checks.rpr"
   ],
   "maturity": "foundation",
   "executable_scope": [
@@ -28,7 +30,8 @@
     "native toolkit integration in each owning repository",
     "manual screen-reader, high-DPI and physical-display acceptance",
     "independent self-hosted compiler and runtime conformance",
-    "host-side protected branch and merge evidence"
+    "host-side protected branch and merge evidence",
+    "native application-shell renderer bridge and interaction wiring"
   ],
   "safety": {
     "ambient_filesystem_access": false,

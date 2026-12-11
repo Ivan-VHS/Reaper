@@ -1,0 +1,61 @@
+# Reaper Studio Experience shell.
+# The shared semantic shell contract defines components; the host still renders them.
+import "../shells/core.rpr" as core
+import "domain.rpr" as studio
+
+export craft app_id() {
+    yield "reaper.studio-experience"
+}
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "overview" or page == "profiles" or page == "regions" or page == "components" or page == "dimensions" or page == "spacing" or page == "motion" or page == "responsive" or page == "accessibility" or page == "host-boundaries" or page == "evidence" or page == "evolution" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "evolution" { yield "studio.evolution.review" }
+    when page == "host-boundaries" { yield "studio.host.inspect" }
+    when page == "settings" { yield "studio.preferences.write" }
+    yield "studio.contract.read"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "overview" or page == "profiles" or page == "regions" or page == "components" or page == "dimensions" or page == "spacing" or page == "motion" or page == "responsive" or page == "accessibility" or page == "host-boundaries" or page == "evidence" {
+        yield action == "inspect" or action == "preview" or action == "validate" or action == "compare" or action == "export-report"
+    }
+    when page == "evolution" {
+        yield action == "inspect" or action == "preview-proposal" or action == "validate-proposal" or action == "request-review" or action == "promote-stage"
+    }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when capability_granted != true { yield "deny-capability" }
+    when action == "preview" or action == "preview-proposal" { yield "allow-preview-only" }
+    when action == "validate" or action == "validate-proposal" { yield "request-pure-contract-validation" }
+    when action == "request-review" or action == "promote-stage" or action == "save-preferences" {
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "request-human-reviewed-host-operation"
+    }
+    when action == "export-report" {
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "allow-confirmed-report-export"
+    }
+    yield "allow-read-only"
+}
+
+export craft contract_state() {
+    yield studio["contract_valid"]()
+}
+
+export craft render_host_state() {
+    yield "native-rendering-host-adapter-required"
+}
+
+export craft ambient_effects_allowed() {
+    yield false
+}

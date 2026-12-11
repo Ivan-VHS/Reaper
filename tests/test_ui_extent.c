@@ -59,6 +59,38 @@ int main(void) {
     assert(columns == 1u && rows == 2u && flag == 1);
     assert(!reaper_ui_grid_plan(0u, 80.0, 8.0, 300.0, 1, &columns, &rows, &flag));
 
+    {
+        ReaperUiShellLayout shell = {0.0, 0.0, 0.0, REAPER_UI_BREAKPOINT_NARROW, 0, 0, 999u};
+        assert(reaper_ui_resolve_shell_layout(760.0, 720.0, 1, 0, &shell));
+        assert(shell.breakpoint == REAPER_UI_BREAKPOINT_NARROW);
+        assert(shell.compact_navigation == 1 && shell.sidebar_width == 0.0);
+        assert(shell.inspector_visible == 0 && shell.inspector_width == 0.0);
+        assert(shell.motion_duration_ms == 80u && shell.content_width == 760.0);
+
+        assert(reaper_ui_resolve_shell_layout(1024.0, 768.0, 1, 0, &shell));
+        assert(shell.breakpoint == REAPER_UI_BREAKPOINT_MEDIUM);
+        assert(shell.sidebar_width == 208.0 && shell.inspector_visible == 0);
+        assert(shell.content_width == 816.0);
+
+        assert(reaper_ui_resolve_shell_layout(1600.0, 900.0, 1, 0, &shell));
+        assert(shell.breakpoint == REAPER_UI_BREAKPOINT_WIDE);
+        assert(shell.sidebar_width == 240.0 && shell.inspector_width == 300.0);
+        assert(shell.inspector_visible == 1 && shell.content_width == 1060.0);
+
+        assert(reaper_ui_resolve_shell_layout(1600.0, 900.0, 0, 1, &shell));
+        assert(shell.inspector_visible == 0 && shell.inspector_width == 0.0);
+        assert(shell.motion_duration_ms == 0u);
+
+        {
+            const ReaperUiShellLayout previous = shell;
+            assert(!reaper_ui_resolve_shell_layout(319.0, 900.0, 0, 0, &shell));
+            assert(shell.content_width == previous.content_width);
+            assert(!reaper_ui_resolve_shell_layout(1600.0, 900.0, 2, 0, &shell));
+            assert(shell.content_width == previous.content_width);
+            assert(!reaper_ui_resolve_shell_layout(1600.0, 900.0, 0, 0, NULL));
+        }
+    }
+
     puts("Reaper UI extent tests passed.");
     return 0;
 }

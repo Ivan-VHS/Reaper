@@ -1,0 +1,18 @@
+# Reaper MEMENTO shell policy tests.
+import "application_shell.rpr" as shell
+import "policy.rpr" as policy
+
+assert(shell["app_id"]() == "reaper.memento", "MEMENTO product identity")
+assert(shell["page_valid"]("dependencies") and shell["page_valid"]("digest"), "MEMENTO pages")
+assert(not shell["page_valid"]("remote-sync"), "remote sync route is not offered")
+assert(shell["command_decision"]("notes", "preview-change", true, false) == "allow-preview-only", "note change preview")
+assert(shell["command_decision"]("notes", "save-local", true, false) == "deny-confirmation-required", "local write confirmation")
+assert(shell["command_decision"]("notes", "save-local", true, true) == "request-local-transaction", "local transaction route")
+assert(policy["evaluate_memento_record"](["done", 0, 40, 0, true, false]) == ["completed", "none", 0], "completed record")
+assert(policy["evaluate_memento_record"](["active", -5, 50, 0, true, false]) == ["overdue", "return_now", 90], "overdue priority")
+assert(policy["evaluate_memento_record"](["active", 30, 50, 3, true, false]) == ["friction", "replan", 0], "repeated snooze")
+assert(not shell["notification_projection"](100, 200, 200, false), "expiry edge is exclusive")
+assert(shell["hidden_clock_allowed"]() == false, "now is explicit")
+assert(shell["background_polling_allowed"]() == false, "no silent polling")
+
+emit "REAPER_MEMENTO_SHELL:PASS"
