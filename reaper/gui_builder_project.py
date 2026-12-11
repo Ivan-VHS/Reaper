@@ -463,6 +463,31 @@ def validate_project(project: Any) -> dict[str, Any]:
             raise GuiBuilderProjectError(f"component {node['id']} has a non-container parent")
         if node["id"] == node["parent_id"]:
             raise GuiBuilderProjectError(f"component {node['id']} cannot parent itself")
+    seen_ids = {root_id}
+    for node in nodes:
+        if node["id"] == root_id:
+            continue
+        if node["parent_id"] not in seen_ids:
+            raise GuiBuilderProjectError(
+                f"parent {node['parent_id']} must be serialized before child {node['id']}"
+            )
+        seen_ids.add(node["id"])
+        parent = by_id[node["parent_id"]]
+        edge = node.get("dock_edge", "none")
+        if parent["layout"] == "dock":
+            if edge == "none":
+                raise GuiBuilderProjectError(f"component {node['id']} needs a dock edge")
+        elif edge != "none":
+            raise GuiBuilderProjectError(f"component {node['id']} has a dock edge outside a dock parent")
+
+    for parent in nodes:
+        if parent["layout"] != "dock":
+            continue
+        children = [node for node in nodes if node["parent_id"] == parent["id"]]
+        fill = [index for index, node in enumerate(children) if node.get("dock_edge") == "fill"]
+        if len(fill) > 1 or (fill and fill[0] != len(children) - 1):
+            raise GuiBuilderProjectError(f"dock container {parent['id']} permits one final fill child")
+
     for node in nodes:
         visited: set[int] = set()
         current = node
@@ -533,6 +558,212 @@ def save_project(project: dict[str, Any], path: str | os.PathLike[str]) -> Path:
                 pass
         raise
     return destination
+
+
+def _resolve_dimension(preferred: float, minimum: float, maximum: float,
+                      available: float, field: str) -> float:
+    if available < minimum:
+        raise GuiBuilderProjectError(f"{field} cannot meet its minimum size in this layout")
+    resolved = preferred if preferred > 0 else available
+    resolved = max(minimum, min(maximum, resolved))
+    if resolved > available:
+        raise GuiBuilderProjectError(f"{field} exceeds the available layout space")
+    return resolved
+
+
+def resolve_project_layout(project: dict[str, Any]) -> dict[int, tuple[float, float, float, float]]:
+    """Resolve all nodes using the same six layout rules as the C17 core."""
+    validate_project(project)
+    nodes = project["nodes"]
+    by_id = {node["id"]: node for node in nodes}
+    root_id = project["root_id"]
+    viewport = project["viewport"]
+    frames: dict[int, tuple[float, float, float, float]] = {
+        root_id: (0.0, 0.0, float(viewport["width"]), float(viewport["height"]))
+    }
+    for parent in nodes:
+        parent_id = parent["id"]
+        available = frames.get(parent_id)
+        if available is None:
+            continue
+        children = [node for node in nodes if node["parent_id"] == parent_id]
+        if not children:
+            continue
+        x, y, width, height = available
+        layout = parent["layout"]
+        gap = float(parent.get("gap", 0))
+        if layout == "absolute":
+            for child in children:
+                frame = child["frame"]
+                child_width = float(frame["width"])
+                child_height = float(frame["height"])
+                if not (child["min_width"] <= child_width <= child["max_width"]):
+                    raise GuiBuilderProjectError(f"component {child['id']} violates its absolute width limits")
+                if not (child["min_height"] <= child_height <= child["max_height"]):
+                    raise GuiBuilderProjectError(f"component {child['id']} violates its absolute height limits")
+                frames[child["id"]] = (
+                    x + float(frame["x"]), y + float(frame["y"]),
+                    child_width, child_height,
+                )
+            continue
+
+        if layout in {"horizontal", "vertical"}:
+            horizontal = layout == "horizontal"
+            main_available = width if horizontal else height
+            cross_available = height if horizontal else width
+            total_gaps = gap * max(0, len(children) - 1)
+            fixed_total = 0.0
+            flexible_count = 0
+            for child in children:
+                preferred = float(child["frame"]["width" if horizontal else "height"])
+                minimum = float(child["min_width" if horizontal else "min_height"])
+                maximum = float(child["max_width" if horizontal else "max_height"])
+                if preferred <= 0:
+                    flexible_count += 1
+                else:
+                    fixed_total += max(minimum, min(maximum, preferred))
+            if fixed_total + total_gaps > main_available:
+                raise GuiBuilderProjectError(f"{layout} container {parent_id} overflows its main axis")
+            flexible_size = (
+                (main_available - fixed_total - total_gaps) / flexible_count
+                if flexible_count else 0.0
+            )
+            cursor = x if horizontal else y
+            for child in children:
+                frame = child["frame"]
+                preferred_main = float(frame["width" if horizontal else "height"])
+                min_main = float(child["min_width" if horizontal else "min_height"])
+                max_main = float(child["max_width" if horizontal else "max_height"])
+                preferred_cross = float(frame["height" if horizontal else "width"])
+                min_cross = float(child["min_height" if horizontal else "min_width"])
+                max_cross = float(child["max_height" if horizontal else "max_width"])
+                main_size = _resolve_dimension(
+                    preferred_main, min_main, max_main,
+                    main_available if preferred_main > 0 else flexible_size,
+                    f"component {child['id']} main axis",
+                )
+                cross_size = _resolve_dimension(
+                    preferred_cross, min_cross, max_cross, cross_available,
+                    f"component {child['id']} cross axis",
+                )
+                if horizontal:
+                    frames[child["id"]] = (cursor, y, main_size, cross_size)
+                else:
+                    frames[child["id"]] = (x, cursor, cross_size, main_size)
+                cursor += main_size + gap
+            continue
+
+        if layout in {"grid", "flow"}:
+            columns = int(parent.get("grid_columns", 0))
+            if columns == 0:
+                if layout == "flow":
+                    minimum_width = max(
+                        [160.0, *(float(child["min_width"]) for child in children)]
+                    )
+                    columns = max(1, math.floor((width + gap) / (minimum_width + gap)))
+                else:
+                    columns = max(1, math.ceil(math.sqrt(len(children))))
+            columns = min(columns, len(children))
+            rows = math.ceil(len(children) / columns)
+            horizontal_gaps = gap * max(0, columns - 1)
+            vertical_gaps = gap * max(0, rows - 1)
+            if horizontal_gaps > width or vertical_gaps > height:
+                raise GuiBuilderProjectError(f"{layout} container {parent_id} overflows its gap budget")
+            cell_width = (width - horizontal_gaps) / columns
+            cell_height = (height - vertical_gaps) / rows
+            for index, child in enumerate(children):
+                frame = child["frame"]
+                child_width = _resolve_dimension(
+                    float(frame["width"]), float(child["min_width"]),
+                    float(child["max_width"]), cell_width,
+                    f"component {child['id']} width",
+                )
+                child_height = _resolve_dimension(
+                    float(frame["height"]), float(child["min_height"]),
+                    float(child["max_height"]), cell_height,
+                    f"component {child['id']} height",
+                )
+                column = index % columns
+                row = index // columns
+                frames[child["id"]] = (
+                    x + column * (cell_width + gap),
+                    y + row * (cell_height + gap),
+                    child_width, child_height,
+                )
+            continue
+
+        if layout == "dock":
+            remaining_x, remaining_y = x, y
+            remaining_width, remaining_height = width, height
+            for index, child in enumerate(children):
+                edge = child["dock_edge"]
+                frame = child["frame"]
+                result = [remaining_x, remaining_y, remaining_width, remaining_height]
+                if edge in {"left", "right"}:
+                    size = _resolve_dimension(
+                        float(frame["width"]), float(child["min_width"]),
+                        float(child["max_width"]), remaining_width,
+                        f"component {child['id']} dock width",
+                    )
+                    cross = _resolve_dimension(
+                        0.0, float(child["min_height"]), float(child["max_height"]),
+                        remaining_height, f"component {child['id']} dock height",
+                    )
+                    result[2], result[3] = size, cross
+                    if edge == "right":
+                        result[0] = remaining_x + remaining_width - size
+                    remaining_width -= size
+                    if edge == "left":
+                        remaining_x += size
+                elif edge in {"top", "bottom"}:
+                    size = _resolve_dimension(
+                        float(frame["height"]), float(child["min_height"]),
+                        float(child["max_height"]), remaining_height,
+                        f"component {child['id']} dock height",
+                    )
+                    cross = _resolve_dimension(
+                        0.0, float(child["min_width"]), float(child["max_width"]),
+                        remaining_width, f"component {child['id']} dock width",
+                    )
+                    result[2], result[3] = cross, size
+                    if edge == "bottom":
+                        result[1] = remaining_y + remaining_height - size
+                    remaining_height -= size
+                    if edge == "top":
+                        remaining_y += size
+                elif edge == "fill":
+                    result[2] = _resolve_dimension(
+                        0.0, float(child["min_width"]), float(child["max_width"]),
+                        remaining_width, f"component {child['id']} fill width",
+                    )
+                    result[3] = _resolve_dimension(
+                        0.0, float(child["min_height"]), float(child["max_height"]),
+                        remaining_height, f"component {child['id']} fill height",
+                    )
+                else:
+                    raise GuiBuilderProjectError(f"component {child['id']} has no dock edge")
+                frames[child["id"]] = tuple(result)
+                if index + 1 < len(children) and edge != "fill":
+                    if edge in {"left", "right"}:
+                        if remaining_width < gap:
+                            raise GuiBuilderProjectError(f"dock container {parent_id} has no horizontal gap space")
+                        if edge == "left":
+                            remaining_x += gap
+                        remaining_width -= gap
+                    else:
+                        if remaining_height < gap:
+                            raise GuiBuilderProjectError(f"dock container {parent_id} has no vertical gap space")
+                        if edge == "top":
+                            remaining_y += gap
+                        remaining_height -= gap
+            continue
+
+        raise GuiBuilderProjectError(f"unsupported layout mode: {layout}")
+
+    if len(frames) != len(nodes):
+        missing = sorted(set(by_id) - set(frames))
+        raise GuiBuilderProjectError(f"layout could not resolve component IDs: {missing}")
+    return frames
 
 
 class ProjectHistory:
