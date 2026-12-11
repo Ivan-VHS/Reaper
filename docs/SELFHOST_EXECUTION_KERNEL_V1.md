@@ -1,6 +1,6 @@
 # Reaper self-hosted execution kernel v1
 
-**Status:** experimental Reaper-authored execution slice; acceptance fixture added.  
+**Status:** historical v1 slice; superseded by the expanded experimental execution-kernel v2. See [SELFHOST_EXECUTION_KERNEL_V2.md](SELFHOST_EXECUTION_KERNEL_V2.md).  
 **Entrypoint:** `selfhost/execution_kernel.rpr`  
 **Input contract:** verified `reaper.ir.v1` from `selfhost/compiler.rpr`.
 
