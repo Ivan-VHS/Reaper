@@ -46,6 +46,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Developer experience
 
+- [Accessible input modes v1](REAPER_ACCESSIBLE_INPUT_MODES_V1.md) — full keyboard editing and a joystick / single-switch visual block authoring mode that generates canonical Reaper source.
 - [Studio Adaptive Experience v1](STUDIO_ADAPTIVE_EXPERIENCE_V1.md) — 25 executable Reaper policy contracts for contextual UI, spatial behavior, multimodal interaction, privacy, snapshots, eco-rendering and WAL-gated rollback.
 - [Studio Dimension Constructors v1](STUDIO_DIMENSION_CONSTRUCTORS_V1.md) — twenty Reaper-native semantic UI constructors with C17 geometry primitives, accessibility, responsive layout and host capability boundaries.
 - [Studio Experience Engine 2026](REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md) — shared Studio shell, semantic view model and evidence-governed experience evolution.
