@@ -847,7 +847,7 @@ craft compiler_lower_linear_module(typed_module) {
 }
 
 craft compiler_typed_node_has_cfg(node) {
-    when node[0] == "when" or node[0] == "while" or node[0] == "each" or node[0] == "match" or node[0] == "function" or node[0] == "defer" { yield true }
+    when node[0] == "when" or node[0] == "while" or node[0] == "each" or node[0] == "match" or node[0] == "function" or node[0] == "defer" or node[0] == "list" or node[0] == "call" { yield true }
     each child in node[6] {
         when compiler_typed_node_has_cfg(child) { yield true }
     }
