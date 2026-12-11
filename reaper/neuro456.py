@@ -27,7 +27,7 @@ class Neuro456:
     """Per-interpreter registry and deterministic execution fabric.
 
     The default capability set is intentionally local and low-risk. A trusted
-    embedding host may provide additional capability labels at construction;
+    embedding host may provide a replacement capability allow-list at construction;
     Reaper source code cannot grant itself capabilities.
     """
 
