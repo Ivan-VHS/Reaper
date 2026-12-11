@@ -64,7 +64,7 @@
         },
         "snapshot_tree_sha": {
           "type": "string",
-          "pattern": "^[0-9a-f]{40}$"
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
         },
         "tracked_source_files": {
           "type": "integer",
