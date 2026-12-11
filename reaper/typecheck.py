@@ -362,6 +362,62 @@ class TypeChecker:
             return binding.type_name if binding else ANY
         if node.kind == "list":
             return f"List[{self._unify_all([self._expression(item) for item in children])}]"
+        if node.kind == "map":
+            if len(children) % 2:
+                self._report(node, "RPR-T0008", "map literal must contain key/value pairs")
+                return ANY
+            for offset in range(0, len(children), 2):
+                key_type = self._expression(children[offset])
+                self._expression(children[offset + 1])
+                if key_type not in {"Text", ANY}:
+                    self._report(children[offset], "RPR-T0008", f"map keys must be Text, not {key_type}")
+            return "Map"
+        if node.kind == "member":
+            owner_type = self._expression(children[0])
+            parts = self._generic_parts(owner_type)
+            field = str(node.value)
+            if parts and parts[0] == "Medaled" and len(parts[1]) == 1:
+                payload_type = parts[1][0]
+                fields = {
+                    "value": payload_type, "medal": "Medal",
+                    "rank": "Text", "reason": "Text", "medal_id": "Text",
+                }
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"Medaled<{payload_type}> has no member '{field}'")
+                return ANY
+            if parts and parts[0] == "Obscura" and len(parts[1]) == 1:
+                payload_type = parts[1][0]
+                fields = {
+                    "value": payload_type, "receipt": "ObscuraReceipt",
+                    "obscura": "ObscuraReceipt", "live": "Bool",
+                    "medal": "Medal", "rank": "Text", "reason": "Text",
+                    "medal_id": "Text",
+                }
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"Obscura<{payload_type}> has no member '{field}'")
+                return ANY
+            if owner_type == "Medal":
+                fields = {"id": "Text", "rank": "Text", "reason": "Text", "source": "Text", "issued_at": "Int"}
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"Medal has no member '{field}'")
+                return ANY
+            if owner_type == "ObscuraReceipt":
+                fields = {
+                    "id": "Int", "bytes": "Int", "tag": "Text",
+                    "created_at": "Int", "expires_at": "Int",
+                    "active": "Bool", "live": "Bool",
+                }
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"ObscuraReceipt has no member '{field}'")
+                return ANY
+            if owner_type in {ANY, "Map"}:
+                return ANY
+            self._report(node, "RPR-T0008", f"member access is not defined for type {owner_type}")
+            return ANY
         if node.kind == "index":
             collection_type = self._expression(children[0])
             index_type = self._expression(children[1])
@@ -397,6 +453,38 @@ class TypeChecker:
                 if left != "Int" or right != "Int":
                     self._report(node, "RPR-T0004", f"inclusive range requires Int bounds, got {left} and {right}")
                 return "Range[Int]"
+            if operator in {"+-", "--"}:
+                right_literal = _integer_literal_value(children[1])
+                left_literal = _integer_literal_value(children[0])
+                if is_fixed_integer_type(left) and right == "Int" and right_literal is not None:
+                    if fixed_integer_fits(right_literal, left):
+                        right = left
+                    else:
+                        self._report(node, "RPR-T0011", f"integer literal is outside the {left} range")
+                        return ANY
+                elif is_fixed_integer_type(right) and left == "Int" and left_literal is not None:
+                    if fixed_integer_fits(left_literal, right):
+                        left = right
+                    else:
+                        self._report(node, "RPR-T0011", f"integer literal is outside the {right} range")
+                        return ANY
+                if not self._numeric(left) or not self._numeric(right):
+                    self._report(node, "RPR-T0004", f"operator '{operator}' requires numeric operands, got {left} and {right}")
+                    return ANY
+                if (is_fixed_integer_type(left) or is_fixed_integer_type(right)) and left != right:
+                    self._report(node, "RPR-T0012", f"operator '{operator}' requires matching fixed-width types, got {left} and {right}")
+                    return ANY
+                if ANY in {left, right} or "Number" in {left, right}:
+                    return "Number"
+                if "Float" in {left, right}:
+                    return "Float"
+                return left if is_fixed_integer_type(left) else right if is_fixed_integer_type(right) else "Int"
+            if operator in {"=+", "=$="}:
+                if right not in {"Map", ANY}:
+                    self._report(node, "RPR-T0008", f"operator '{operator}' requires a specification map, not {right}")
+                    return ANY
+                wrapper = "Medaled" if operator == "=+" else "Obscura"
+                return f"{wrapper}<{left}>"
             if operator in {"+", "-", "*", "/", "//", "%", "**"}:
                 right_literal = _integer_literal_value(children[1])
                 left_literal = _integer_literal_value(children[0])
