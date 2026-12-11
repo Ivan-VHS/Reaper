@@ -366,6 +366,16 @@ craft parse_program(tokens) {
             yield parse_while(token)
         }
 
+        when kind == "BREAK" {
+            make token := advance()
+            yield ["break", token, nothing, []]
+        }
+
+        when kind == "CONTINUE" {
+            make token := advance()
+            yield ["continue", token, nothing, []]
+        }
+
         make expression := parse_bp(1)
         when failed { yield expression }
         yield ["expression", expression[1], nothing, [expression]]
