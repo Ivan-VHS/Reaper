@@ -1,0 +1,31 @@
+# Unified Reaper-written execution kernel.
+# The compiler produces verified reaper.ir.v1; the VM and native backend
+# consume that exact verified module contract.
+
+import "compiler.rpr" as compiler
+import "vm_core.rpr" as vm
+import "native_backend_core.rpr" as native
+
+export craft kernel_compile(source, source_id) {
+    yield compiler["compile_source"](source, source_id)
+}
+
+export craft kernel_run(source, source_id, max_steps, max_outputs) {
+    make compiled := compiler["compile_source"](source, source_id)
+    when compiled[0] != "OK" { yield compiled }
+    make module := compiled[1][8]
+    make executed := vm["vm_execute"](module, size(source), max_steps, max_outputs)
+    when executed[0] != "OK" { yield executed }
+    yield ["OK", ["reaper.execution-result.v1", compiled[1], executed[1]]]
+}
+
+export craft kernel_emit_native(source, source_id) {
+    make compiled := compiler["compile_source"](source, source_id)
+    when compiled[0] != "OK" { yield compiled }
+    make module := compiled[1][8]
+    make assembly := native["native_emit"](module, size(source))
+    when assembly[0] != "OK" { yield assembly }
+    yield ["OK", ["reaper.native-artifact.v1", source_id, module, assembly[1]]]
+}
+
+emit "SELFHOST_EXECUTION_KERNEL_READY"
