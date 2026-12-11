@@ -121,6 +121,8 @@ Run with the project's normal C17 test configuration:
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
 cmake --build build --target reaper-gui-builder-tests
 ctest --test-dir build --output-on-failure -R native-gui-builder-core
+python -m reaper --check stdlib/gui_builder.rpr
+python -m reaper --check examples/gui_builder/file_manager_policy.rpr
 ```
 
 ## 9. Explicit non-claims and next integration gates
