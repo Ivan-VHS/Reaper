@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "repository-gui-shell-federation-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c"],
+  "rationale": "Reaper owns the shared semantic GUI vocabulary, per-product view contracts and capability admission policy; C17 owns bounded responsive pane geometry for native presentation hosts. Rendering, OS services and domain algorithms remain in their owning repositories."
+}
