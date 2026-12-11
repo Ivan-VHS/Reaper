@@ -329,7 +329,7 @@ export craft persona_groom(base_profile, explicit_preferences, blend_bps) {
     when not persona_profile_valid(base_profile) or not persona_profile_valid(explicit_preferences) or not sne_bps(blend_bps) { yield nothing }
     vary result := []
     each index in range(0, 5) {
-        make value := (base_profile[index] * (SNE_BPS - blend_bps) + explicit_preferences[index] * blend_bps) / SNE_BPS
+        make value := (base_profile[index] * (SNE_BPS - blend_bps) + explicit_preferences[index] * blend_bps + 5000) // SNE_BPS
         change result := push(result, value)
     }
     yield ["reaper.persona-grooming.v1", result]
@@ -347,7 +347,7 @@ export craft taste_enhance(scores_bps, weights_bps) {
         change total_weight := total_weight + weights_bps[index]
     }
     when total_weight == 0 { yield nothing }
-    yield ["reaper.taste-enhancer.v1", (weighted + total_weight / 2) / total_weight, size(scores_bps)]
+    yield ["reaper.taste-enhancer.v1", (weighted + total_weight // 2) // total_weight, size(scores_bps)]
 }
 
 # SNE-12: conservative arithmetic stress test; amounts use the smallest currency unit.
