@@ -29,7 +29,7 @@ The fixed point is monotone and finite, so mutually recursive functions are supp
 
 ## Target and budget contract
 
-The target record contains a target triple, pointer size/alignment, calling convention and ABI version. `dabi64` v1 is accepted only for x86-64 with eight-byte pointers and eight-byte pointer alignment. `host-c` is a separate structural calling-convention label. Passing this check does not assert that a linker, native backend or host ABI adapter exists.
+The verifier applies explicit v1 admission bounds before graph traversal: at most 4,096 functions, 16,384 call edges, 4,096 regions, 4,096 resources and 4,096 ownership events. The target record contains a target triple, pointer size/alignment, calling convention and ABI version. `dabi64` v1 is accepted only for x86-64 with eight-byte pointers and eight-byte pointer alignment. `host-c` is a separate structural calling-convention label. Passing this check does not assert that a linker, native backend or host ABI adapter exists.
 
 The budget contains ceilings and caller-supplied static estimates for steps, memory bytes, wall-time milliseconds and child-process count. Exact-boundary values pass; an estimate above any ceiling fails. These estimates are not runtime measurements or worst-case execution-time proofs.
 

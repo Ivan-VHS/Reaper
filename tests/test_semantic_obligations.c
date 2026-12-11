@@ -90,6 +90,18 @@ static void missing_capability_unknown_effect_and_unknown_callee_fail_closed(voi
     assert(error.code == REAPER_SEMANTIC_ERROR_CALL);
 }
 
+static void module_tables_are_bounded_before_traversal(void) {
+    ReaperSemanticContract contract = valid_contract();
+    ReaperSemanticError error;
+    contract.function_count = 4097u;
+    assert(!reaper_semantic_contract_verify(&contract, NULL, 0u, &error));
+    assert(error.code == REAPER_SEMANTIC_ERROR_MODULE);
+    contract = valid_contract();
+    contract.ownership_event_count = 4097u;
+    assert(!reaper_semantic_contract_verify(&contract, NULL, 0u, &error));
+    assert(error.code == REAPER_SEMANTIC_ERROR_MODULE);
+}
+
 static void target_abi_and_output_capacity_are_checked(void) {
     ReaperSemanticContract contract = valid_contract();
     ReaperSemanticError error;
@@ -280,6 +292,7 @@ int main(void) {
     undeclared_transitive_effect_is_rejected();
     missing_capability_unknown_effect_and_unknown_callee_fail_closed();
     target_abi_and_output_capacity_are_checked();
+    module_tables_are_bounded_before_traversal();
     budget_limits_are_inclusive_and_overruns_rejected();
     borrow_exclusivity_and_end_lifetime_are_enforced();
     borrowed_reads_and_writes_require_matching_authority();
@@ -287,6 +300,6 @@ int main(void) {
     shared_borrowed_resources_cannot_mutate_or_mutably_reborrow();
     region_escape_and_unconsumed_owner_are_rejected();
     region_cycles_and_duplicate_ids_are_rejected();
-    puts("semantic obligations v1: 11 groups passed");
+    puts("semantic obligations v1: 12 groups passed");
     return 0;
 }

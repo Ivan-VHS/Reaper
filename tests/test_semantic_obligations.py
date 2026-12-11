@@ -66,6 +66,13 @@ class SemanticObligationsTests(unittest.TestCase):
         with self.assertRaisesRegex(SemanticObligationError, "RPR-SEM-0004"):
             analyze_semantic_obligations(self.contract(functions=(FunctionEffects(1, (), (), (77,)),)))
 
+    def test_contract_collections_are_bounded_before_analysis(self):
+        function = FunctionEffects(1)
+        with self.assertRaisesRegex(SemanticObligationError, "function count exceeds"):
+            analyze_semantic_obligations(self.contract(functions=(function,) * 4097))
+        with self.assertRaisesRegex(SemanticObligationError, "ownership event count exceeds"):
+            analyze_semantic_obligations(self.contract(ownership_events=(OwnershipEvent(10, "read"),) * 4097))
+
     def test_budget_exact_boundary_passes_and_overrun_fails(self):
         budget = ResourceBudget(10, 100, 50, 2, 10, 100, 50, 2)
         analyze_semantic_obligations(self.contract(budget=budget))

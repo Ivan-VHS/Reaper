@@ -14,6 +14,11 @@ SEMANTIC_OBLIGATIONS_VERSION: Final = 1
 UINT32_MAX: Final = (1 << 32) - 1
 UINT64_MAX: Final = (1 << 64) - 1
 NO_ID: Final = UINT32_MAX
+MAX_FUNCTIONS: Final = 4096
+MAX_CALL_EDGES: Final = 16384
+MAX_REGIONS: Final = 4096
+MAX_RESOURCES: Final = 4096
+MAX_OWNERSHIP_EVENTS: Final = 4096
 
 EFFECTS: Final = (
     "file.read", "file.write", "process", "clock",
@@ -181,8 +186,11 @@ def _effect_closure(
     functions: tuple[FunctionEffects, ...],
     granted: frozenset[str],
 ) -> SemanticAnalysis:
+    if len(functions) > MAX_FUNCTIONS:
+        _fail("RPR-SEM-0001", "$.functions", f"function count exceeds {MAX_FUNCTIONS}")
     by_id: dict[int, FunctionEffects] = {}
     inferred: dict[int, set[str]] = {}
+    total_edges = 0
     for index, function in enumerate(functions):
         path = f"$.functions[{index}]"
         if not isinstance(function, FunctionEffects):
@@ -194,6 +202,9 @@ def _effect_closure(
         _effect_tuple(function.declared_effects, f"{path}.declared_effects")
         if not isinstance(function.calls, tuple):
             _fail("RPR-SEM-0004", f"{path}.calls", "calls must be an immutable tuple")
+        total_edges += len(function.calls)
+        if total_edges > MAX_CALL_EDGES:
+            _fail("RPR-SEM-0004", "$.functions", f"call edge count exceeds {MAX_CALL_EDGES}")
         call_ids: set[int] = set()
         for call_index, callee_id in enumerate(function.calls):
             _uint(callee_id, UINT32_MAX - 1, f"{path}.calls[{call_index}]")
@@ -242,6 +253,8 @@ def _effect_closure(
 
 
 def _validate_regions(regions: tuple[MemoryRegion, ...]) -> dict[int, int | None]:
+    if len(regions) > MAX_REGIONS:
+        _fail("RPR-SEM-0008", "$.regions", f"region count exceeds {MAX_REGIONS}")
     parents: dict[int, int | None] = {}
     for index, region in enumerate(regions):
         path = f"$.regions[{index}]"
@@ -281,6 +294,10 @@ def _validate_ownership(
     resources: tuple[Resource, ...],
     events: tuple[OwnershipEvent, ...],
 ) -> None:
+    if len(resources) > MAX_RESOURCES:
+        _fail("RPR-SEM-0009", "$.resources", f"resource count exceeds {MAX_RESOURCES}")
+    if len(events) > MAX_OWNERSHIP_EVENTS:
+        _fail("RPR-SEM-0009", "$.ownership_events", f"ownership event count exceeds {MAX_OWNERSHIP_EVENTS}")
     parents = _validate_regions(regions)
     resources_by_id: dict[int, Resource] = {}
     states: dict[int, str] = {}
