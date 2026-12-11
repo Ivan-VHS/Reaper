@@ -323,20 +323,20 @@ craft compiler_analyze_expression(source, node, symbols) {
     yield compiler_error("RPR-E3105", "expression form is not supported by the current compiler slice: " ++ kind, node[1])
 }
 
-craft compiler_analyze_statement(source, node, symbols) {
+craft compiler_analyze_statement(source, node, symbols, loop_depth) {
     make kind := node[0]
     make span := compiler_node_span(source, node)
     make source_length := size(source)
     make token := node[1]
     make unit_type := "unit"
 
-    craft analyze_block(block_node, input_symbols) {
+    craft analyze_block(block_node, input_symbols, active_loop_depth) {
         vary current_symbols := input_symbols
         vary typed_children := []
         vary effects := []
         vary index := 0
         loop while index < size(block_node[3]) {
-            make statement := compiler_analyze_statement(source, block_node[3][index], current_symbols)
+            make statement := compiler_analyze_statement(source, block_node[3][index], current_symbols, active_loop_depth)
             when statement[0] != "OK" { yield statement }
             change current_symbols := statement[2]
             change typed_children := push(typed_children, statement[1])
@@ -407,12 +407,12 @@ craft compiler_analyze_statement(source, node, symbols) {
         when condition[1][1][1] != "bool" and condition[1][1][1] != "i64" {
             yield compiler_error("RPR-E3110", "when condition must be bool or i64", token)
         }
-        make yes_block := analyze_block(node[3][1], symbols)
+        make yes_block := analyze_block(node[3][1], symbols, loop_depth)
         when yes_block[0] != "OK" { yield yes_block }
         vary children := [condition[1], yes_block[1]]
         vary effects := yes_block[3]
         when size(node[3]) > 2 {
-            make no_block := analyze_block(node[3][2], symbols)
+            make no_block := analyze_block(node[3][2], symbols, loop_depth)
             when no_block[0] != "OK" { yield no_block }
             change children := push(children, no_block[1])
             each effect in no_block[3] {
@@ -432,10 +432,19 @@ craft compiler_analyze_statement(source, node, symbols) {
         when condition[1][1][1] != "bool" and condition[1][1][1] != "i64" {
             yield compiler_error("RPR-E3111", "loop condition must be bool or i64", token)
         }
-        make body := analyze_block(node[3][1], symbols)
+        make body := analyze_block(node[3][1], symbols, loop_depth + 1)
         when body[0] != "OK" { yield body }
         make typed := compiler_typed_node("while", unit_type, nothing, body[3], span, nothing, [condition[1], body[1]], source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed loop", token) }
+        yield ["OK", typed[1], symbols]
+    }
+
+    when kind == "break" or kind == "continue" {
+        when loop_depth <= 0 {
+            yield compiler_error("RPR-E3112", kind ++ " is only valid inside a loop", token)
+        }
+        make typed := compiler_typed_node(kind, unit_type, nothing, [], span, nothing, [], source_length)
+        when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct loop-control node", token) }
         yield ["OK", typed[1], symbols]
     }
 
@@ -460,7 +469,7 @@ craft compiler_analyze_program(source, tree, source_id) {
     vary root_effects := []
     vary index := 0
     loop while index < size(tree[3]) {
-        make statement := compiler_analyze_statement(source, tree[3][index], symbols)
+        make statement := compiler_analyze_statement(source, tree[3][index], symbols, 0)
         when statement[0] != "OK" { yield statement }
         change symbols := statement[2]
         change typed_statements := push(typed_statements, statement[1])
@@ -688,6 +697,7 @@ craft compiler_lower_cfg_module(typed_module) {
     vary temporary_counter := 0
     vary slot_counter := 0
     vary bindings := []
+    vary loop_stack := []
     vary current_terminated := false
 
     craft fresh_temp() {
@@ -898,6 +908,7 @@ craft compiler_lower_cfg_module(typed_module) {
             make loop_branch := terminate_block(compiler_instruction("branch", nothing, [condition[1], body_block_id, exit_block_id], "unit", span))
             when loop_branch[0] != "OK" { yield loop_branch }
 
+            change loop_stack := push(loop_stack, [condition_block_id, exit_block_id])
             make selected_body := select_block(body_block_id)
             vary body_index := 0
             loop while body_index < size(node[6][1][6]) and not current_terminated {
@@ -910,7 +921,26 @@ craft compiler_lower_cfg_module(typed_module) {
                 when repeat[0] != "OK" { yield repeat }
             }
 
+            vary outer_loop_stack := []
+            vary loop_index := 0
+            loop while loop_index < size(loop_stack) - 1 {
+                change outer_loop_stack := push(outer_loop_stack, loop_stack[loop_index])
+                change loop_index := loop_index + 1
+            }
+            change loop_stack := outer_loop_stack
             make selected_exit := select_block(exit_block_id)
+            yield ["OK", true]
+        }
+
+        when kind == "break" or kind == "continue" {
+            when size(loop_stack) == 0 {
+                yield ["ERR", "RPR-E4107", kind ++ " reached CFG lowering without an active loop", 1, 1]
+            }
+            make targets := loop_stack[size(loop_stack) - 1]
+            vary target_block := targets[1]
+            when kind == "continue" { change target_block := targets[0] }
+            make transfer := terminate_block(compiler_instruction("jump", nothing, [target_block], "unit", span))
+            when transfer[0] != "OK" { yield transfer }
             yield ["OK", true]
         }
 
