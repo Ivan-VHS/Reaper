@@ -32,6 +32,19 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Reaper GUI Builder: immutable component catalogue, typed design tree and native layouts.
+add_library(reaper_gui_builder STATIC src/gui_builder.c)
+target_include_directories(reaper_gui_builder PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_gui_builder PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(UNIX)
+    target_link_libraries(reaper_gui_builder PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_gui_builder PRIVATE /W4)
+else()
+    target_compile_options(reaper_gui_builder PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Independent C17 leaf modules with explicit public ownership boundaries.
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -607,9 +620,17 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 endif()
 
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-gui-builder-tests tests/test_gui_builder.c)
+    target_link_libraries(reaper-gui-builder-tests PRIVATE reaper_gui_builder)
+    reaper_enable_native_test_assertions(reaper-gui-builder-tests)
+    add_test(NAME native-gui-builder-core COMMAND reaper-gui-builder-tests)
+endif()
+
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
+install(TARGETS reaper_gui_builder ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
