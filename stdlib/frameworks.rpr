@@ -1,5 +1,6 @@
 # Reaper standard-library facade for the ten-framework suite.
 import "../frameworks/family.rpr" as suite
+import "../frameworks/environment_modifier_plus.rpr" as environment_modifier_plus
 
 export make framework_names := suite["framework_names"]
 
@@ -18,3 +19,5 @@ export craft get_framework(name) {
 export craft framework_available(name) {
     yield suite["framework_get"](name) != nothing
 }
+
+export environment_modifier_plus
