@@ -105,12 +105,15 @@ craft native_collect_names(module) {
                 change names := push(names, instruction[1])
             }
             when instruction[0] == "array" {
-                change names := push(names, native_array_length_slot(instruction[1]))
-                vary item_index := 0
-                loop while item_index < size(instruction[2]) {
+                # Backing frame slots are laid out in reverse item order and
+                # followed by the length header. This makes [header+8+i*8]
+                # a contiguous, bounds-checkable array view.
+                vary item_index := size(instruction[2]) - 1
+                loop while item_index >= 0 {
                     change names := push(names, native_array_item_slot(instruction[1], item_index))
-                    change item_index := item_index + 1
+                    change item_index := item_index - 1
                 }
+                change names := push(names, native_array_length_slot(instruction[1]))
             }
         }
     }
