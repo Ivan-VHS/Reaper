@@ -1,0 +1,45 @@
+# Layer contract: Arrays & Data Structures.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "data-structures",
+        "Arrays & Data Structures",
+        "Array layouts, collections, indexes, buffers, trees and dependency graphs.",
+        "domains/technical_vocabulary/layers/data-structures.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0162",
+            "RPR-TVT-0163",
+            "RPR-TVT-0164",
+            "RPR-TVT-0165",
+            "RPR-TVT-0166",
+            "RPR-TVT-0167",
+            "RPR-TVT-0168",
+            "RPR-TVT-0169",
+            "RPR-TVT-0170",
+            "RPR-TVT-0171",
+            "RPR-TVT-0172",
+            "RPR-TVT-0173"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "data-structures" or layer[5] != "metadata_only" or size(layer[6]) != 12 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}
