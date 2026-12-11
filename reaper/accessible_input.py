@@ -205,6 +205,25 @@ class GamepadInput:
     cancel: bool = False
 
 
+class _XInputGamepad(ctypes.Structure):
+    _fields_ = [
+        ("wButtons", ctypes.c_uint16),
+        ("bLeftTrigger", ctypes.c_uint8),
+        ("bRightTrigger", ctypes.c_uint8),
+        ("sThumbLX", ctypes.c_int16),
+        ("sThumbLY", ctypes.c_int16),
+        ("sThumbRX", ctypes.c_int16),
+        ("sThumbRY", ctypes.c_int16),
+    ]
+
+
+class _XInputState(ctypes.Structure):
+    _fields_ = [
+        ("dwPacketNumber", ctypes.c_uint32),
+        ("Gamepad", _XInputGamepad),
+    ]
+
+
 class _JoyInfoEx(ctypes.Structure):
     _fields_ = [
         ("dwSize", ctypes.c_uint32),
@@ -226,7 +245,7 @@ class _JoyInfoEx(ctypes.Structure):
 class GamepadReader:
     """Read a standard gamepad when a built-in or optional host backend exists.
 
-    Windows uses the system WinMM joystick API. Other platforms may use pygame
+    Windows uses XInput or the system WinMM joystick API. Other platforms may use pygame
     when it is already installed. A missing device is a normal, non-error state.
     """
 
@@ -236,6 +255,7 @@ class GamepadReader:
     def __init__(self) -> None:
         self.backend = "нужен экранный ввод или клавиатура"
         self._winmm: Any = None
+        self._xinput: Any = None
         self._pygame: Any = None
         self._joystick: Any = None
         self._previous: set[str] = set()
@@ -243,10 +263,22 @@ class GamepadReader:
 
     @property
     def available(self) -> bool:
-        return self._winmm is not None or self._joystick is not None
+        return self._xinput is not None or self._winmm is not None or self._joystick is not None
 
     def _open_backend(self) -> None:
         if sys.platform == "win32":
+            for library_name in ("xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll"):
+                try:
+                    xinput = ctypes.WinDLL(library_name)
+                    xinput.XInputGetState.argtypes = [ctypes.c_uint, ctypes.POINTER(_XInputState)]
+                    xinput.XInputGetState.restype = ctypes.c_uint
+                    probe = _XInputState()
+                    if xinput.XInputGetState(0, ctypes.byref(probe)) == 0:
+                        self._xinput = xinput
+                        self.backend = "XInput Game Controller"
+                        return
+                except (AttributeError, OSError, TypeError, ValueError):
+                    continue
             try:
                 winmm = ctypes.WinDLL("winmm", use_last_error=True)
                 winmm.joyGetPosEx.argtypes = [ctypes.c_uint, ctypes.POINTER(_JoyInfoEx)]
@@ -293,6 +325,28 @@ class GamepadReader:
             return "up" if y > 0 else "down"
         return None
 
+    def _read_xinput(self) -> tuple[str | None, bool, bool]:
+        state = _XInputState()
+        if self._xinput.XInputGetState(0, ctypes.byref(state)) != 0:
+            return None, False, False
+        pad = state.Gamepad
+        buttons = int(pad.wButtons)
+        direction = None
+        for mask, name in (
+            (0x0001, "up"),
+            (0x0002, "down"),
+            (0x0004, "left"),
+            (0x0008, "right"),
+        ):
+            if buttons & mask:
+                direction = name
+                break
+        if direction is None:
+            x = self._CENTER + int(pad.sThumbLX)
+            y = self._CENTER - int(pad.sThumbLY)
+            direction = self._direction_from_axes(x, y)
+        return direction, bool(buttons & 0x1000), bool(buttons & 0x2000)
+
     def _read_windows(self) -> tuple[str | None, bool, bool]:
         info = _JoyInfoEx()
         info.dwSize = ctypes.sizeof(_JoyInfoEx)
@@ -333,12 +387,15 @@ class GamepadReader:
         self._joystick = None
         self._pygame = None
         self._winmm = None
+        self._xinput = None
         self._previous.clear()
 
     def poll(self) -> GamepadInput:
         """Return edge-triggered input so a held button never activates repeatedly."""
         try:
-            if self._winmm is not None:
+            if self._xinput is not None:
+                direction, select, cancel = self._read_xinput()
+            elif self._winmm is not None:
                 direction, select, cancel = self._read_windows()
             elif self._joystick is not None:
                 direction, select, cancel = self._read_pygame()
