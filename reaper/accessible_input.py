@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import ctypes
 import json
-import re
 import sys
 from dataclasses import dataclass, field
 from typing import Any
@@ -75,8 +74,6 @@ BLOCK_SPECS: tuple[BlockSpec, ...] = (
 )
 
 _BLOCKS_BY_KIND = {spec.kind: spec for spec in BLOCK_SPECS}
-_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-
 
 def block_specs() -> tuple[BlockSpec, ...]:
     """Return the immutable palette definition used by the visual editor."""
