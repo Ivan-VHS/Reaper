@@ -97,15 +97,24 @@ export craft gm_line(id, label, x1, y1, x2, y2, stroke_role, stroke_width) {
     vary top := y1
     vary right := x2
     vary bottom := y2
-    when x2 < x1 {\n        change left := x2\n        change right := x1\n    }
-    when y2 < y1 {\n        change top := y2\n        change bottom := y1\n    }
+    when x2 < x1 {
+        change left := x2
+        change right := x1
+    }
+    when y2 < y1 {
+        change top := y2
+        change bottom := y1
+    }
     yield gm_blueprint(id,"line","border",[left,top,right-left,bottom-top],["none","none",stroke_role,stroke_width,0,1,0],[x1,y1,x2,y2],[],["separator",label,false,true],["vector","endpoints_preserved"],"graphics.vector.line")
 }
 export craft gm_divider(id, label, x, y, length, axis, stroke_role, stroke_width) {
     when not contains(["horizontal","vertical"],axis) or not gm_number_between(length,0.1,GRAPHICS_MINIMUMS_MAX_EXTENT) { yield ["ERR","GM007 invalid divider axis or length"] }
     vary w := length
     vary h := 0
-    when axis == "vertical" {\n        change w := 0\n        change h := length\n    }
+    when axis == "vertical" {
+        change w := 0
+        change h := length
+    }
     yield gm_blueprint(id,"divider","border",[x,y,w,h],["none","none",stroke_role,stroke_width,0,1,0],[axis],[],["separator",label,false,true],["vector","axis_explicit"],"graphics.vector.divider")
 }
 
