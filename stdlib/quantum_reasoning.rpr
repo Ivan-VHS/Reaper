@@ -1,0 +1,126 @@
+# Reaper Quantum Reasoning Engine v1.
+# Deterministic candidate-state reasoning; not a quantum-hardware simulator.
+# Candidate = [candidate_id, non-negative_weight, proposition, confidence].
+# State = [schema, state_id, phase, candidates, evidence_ids, selected_id, generation, policy, revision].
+
+export make QRE_STATE_SCHEMA := "reaper.quantum-state.v1"
+export make QRE_EVIDENCE_SCHEMA := "reaper.quantum-evidence.v1"
+export make QRE_REFLECTION_SCHEMA := "reaper.quantum-reflection.v1"
+
+export craft qre_candidate_valid(candidate) {
+    when kind(candidate) != "list" or size(candidate) != 4 { yield false }
+    when kind(candidate[0]) != "text" or size(candidate[0]) == 0 { yield false }
+    when kind(candidate[1]) != "number" or not is_finite(candidate[1]) or candidate[1] < 0 { yield false }
+    when kind(candidate[3]) != "number" or not is_finite(candidate[3]) or candidate[3] < 0 or candidate[3] > 1 { yield false }
+    yield true
+}
+
+export craft qre_state_valid(state) {
+    when kind(state) != "list" or size(state) != 9 { yield false }
+    when state[0] != QRE_STATE_SCHEMA { yield false }
+    when kind(state[1]) != "text" or size(state[1]) == 0 { yield false }
+    when not contains(["superposed", "observed", "collapsed"], state[2]) { yield false }
+    when kind(state[3]) != "list" or size(state[3]) == 0 { yield false }
+    when kind(state[4]) != "list" or kind(state[6]) != "number" or state[6] < 0 { yield false }
+    when state[7] != "deterministic-max" or kind(state[8]) != "text" { yield false }
+    vary identifiers := []
+    vary total := 0
+    each candidate in state[3] {
+        when not qre_candidate_valid(candidate) { yield false }
+        when contains(identifiers, candidate[0]) { yield false }
+        change identifiers := push(identifiers, candidate[0])
+        change total := total + candidate[1]
+    }
+    when total <= 0 { yield false }
+    each evidence_id in state[4] {
+        when kind(evidence_id) != "text" or size(evidence_id) == 0 { yield false }
+    }
+    when state[2] == "collapsed" and (kind(state[5]) != "text" or not contains(identifiers, state[5])) { yield false }
+    when state[2] != "collapsed" and state[5] != nothing { yield false }
+    yield true
+}
+
+export craft qre_state_make(state_id, candidates, revision) {
+    make state := [QRE_STATE_SCHEMA, state_id, "superposed", candidates, [], nothing, 0, "deterministic-max", revision]
+    when not qre_state_valid(state) { yield nothing }
+    yield state
+}
+
+craft qre_candidate_index(candidates, identifier) {
+    vary index := 0
+    each candidate in candidates {
+        when candidate[0] == identifier { yield index }
+        change index := index + 1
+    }
+    yield -1
+}
+
+craft qre_likelihood_find(rows, identifier) {
+    each row in rows {
+        when kind(row) != "list" or size(row) != 2 { yield nothing }
+        when row[0] == identifier { yield row }
+    }
+    yield nothing
+}
+
+export craft qre_evidence_valid(state, evidence) {
+    when not qre_state_valid(state) { yield false }
+    when kind(evidence) != "list" or size(evidence) != 4 { yield false }
+    when evidence[0] != QRE_EVIDENCE_SCHEMA { yield false }
+    when kind(evidence[1]) != "text" or size(evidence[1]) == 0 { yield false }
+    when kind(evidence[2]) != "list" or size(evidence[2]) != size(state[3]) { yield false }
+    when kind(evidence[3]) != "text" or size(evidence[3]) == 0 { yield false }
+    when contains(state[4], evidence[1]) or state[2] == "collapsed" { yield false }
+    vary seen := []
+    each row in evidence[2] {
+        when kind(row) != "list" or size(row) != 2 { yield false }
+        when kind(row[0]) != "text" or contains(seen, row[0]) { yield false }
+        when kind(row[1]) != "number" or not is_finite(row[1]) or row[1] < 0 { yield false }
+        when qre_candidate_index(state[3], row[0]) < 0 { yield false }
+        change seen := push(seen, row[0])
+    }
+    yield true
+}
+
+export craft qre_observe(state, evidence) {
+    when not qre_evidence_valid(state, evidence) { yield nothing }
+    vary updated := []
+    vary total := 0
+    each candidate in state[3] {
+        make likelihood := qre_likelihood_find(evidence[2], candidate[0])
+        when likelihood == nothing { yield nothing }
+        make weight := candidate[1] * likelihood[1]
+        change total := total + weight
+        change updated := push(updated, [candidate[0], weight, candidate[2], candidate[3]])
+    }
+    when total <= 0 { yield nothing }
+    yield [QRE_STATE_SCHEMA, state[1], "observed", updated, push(state[4], evidence[1]), nothing, state[6], state[7], evidence[3]]
+}
+
+export craft qre_reflection(state) {
+    when not qre_state_valid(state) { yield nothing }
+    vary total := 0
+    each candidate in state[3] { change total := total + candidate[1] }
+    when total <= 0 { yield nothing }
+    vary distribution := []
+    each candidate in state[3] {
+        change distribution := push(distribution, [candidate[0], candidate[1] / total, candidate[2], candidate[3]])
+    }
+    yield [QRE_REFLECTION_SCHEMA, state[1], state[2], distribution, state[4], state[8]]
+}
+
+export craft qre_collapse(state) {
+    when not qre_state_valid(state) or state[2] == "collapsed" { yield nothing }
+    make first := state[3][0]
+    vary selected := first
+    each candidate in state[3] {
+        when candidate[1] > selected[1] { change selected := candidate }
+    }
+    yield [QRE_STATE_SCHEMA, state[1], "collapsed", state[3], state[4], selected[0], state[6] + 1, state[7], state[8]]
+}
+
+export craft qre_reopen(state, revision) {
+    when not qre_state_valid(state) or state[2] != "collapsed" { yield nothing }
+    when kind(revision) != "text" or size(revision) == 0 { yield nothing }
+    yield [QRE_STATE_SCHEMA, state[1], "superposed", state[3], state[4], nothing, state[6] + 1, state[7], revision]
+}
