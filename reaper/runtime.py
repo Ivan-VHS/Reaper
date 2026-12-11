@@ -574,6 +574,15 @@ class Interpreter:
         if operator == "+-":
             if not (self._is_number(left) and self._is_number(right)):
                 raise self._error(token, "'+-' requires two numeric operands")
+            if (
+                (isinstance(left, float) and not math.isfinite(left))
+                or (isinstance(right, float) and not math.isfinite(right))
+            ):
+                raise self._error(token, "'+-' requires finite numeric operands")
+            left_fixed = getattr(left, "type_name", None)
+            right_fixed = getattr(right, "type_name", None)
+            if (left_fixed is not None or right_fixed is not None) and left_fixed != right_fixed:
+                raise self._error(token, "'+-' requires matching fixed-width integer types")
             if left != right:
                 raise self._error(token, "'+-' cannot reach zero: the two balances differ")
             return 0
@@ -582,7 +591,7 @@ class Interpreter:
                 raise self._error(token, "'--' requires two numeric operands")
             fixed_type = getattr(left, "type_name", None)
             right_type = getattr(right, "type_name", None)
-            if fixed_type is not None and right_type != fixed_type:
+            if (fixed_type is not None or right_type is not None) and right_type != fixed_type:
                 raise self._error(token, "'--' requires matching fixed-width integer types")
             try:
                 result = left - (right * 2)
