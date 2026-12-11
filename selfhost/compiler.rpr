@@ -953,18 +953,17 @@ craft compiler_lower_cfg_module(typed_module) {
         when target_depth < 0 or target_depth > size(defer_scopes) {
             yield ["ERR", "invalid defer unwind depth", target_depth]
         }
-        loop while size(defer_scopes) > target_depth and not current_terminated {
-            make scope_index := size(defer_scopes) - 1
+        # Emit cleanups without mutating the compile-time lexical stack. A
+        # terminated branch may have sibling CFG branches still to be lowered.
+        vary scope_index := size(defer_scopes) - 1
+        loop while scope_index >= target_depth and not current_terminated {
             make actions := defer_scopes[scope_index]
             vary action_index := size(actions) - 1
             loop while action_index >= 0 and not current_terminated {
                 make ignored_action := lower_block(actions[action_index])
                 change action_index := action_index - 1
             }
-            when not current_terminated {
-                make popped := defer_scope_pop()
-                when popped[0] != "OK" { yield popped }
-            }
+            change scope_index := scope_index - 1
         }
         yield ["OK", true]
     }
