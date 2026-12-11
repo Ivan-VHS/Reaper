@@ -576,6 +576,9 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
 
     when kind == "function" {
         make function_name := node[2][0]
+        when size(node[2][1]) > 6 {
+            yield compiler_error("RPR-E3133", "execution kernel v2 supports at most six i64 function parameters", token)
+        }
         make function_symbol := compiler_symbol_find(symbols, function_name)
         when function_symbol[0] != "OK" or function_symbol[1][2] != "function" {
             yield compiler_error("RPR-E3130", "craft function was not predeclared", token)
