@@ -33,12 +33,17 @@ craft apologist_named_checks_valid(checks) {
     yield true
 }
 
+craft apologist_budget_value_valid(value) {
+    when kind(value) != "number" or not is_finite(value) or value < 0 { yield false }
+    yield value // 1 == value
+}
+
 export craft apologist_function_valid(contract) {
     when kind(contract) != "list" or size(contract) != 10 or contract[0] != AP_FUNCTION_SCHEMA { yield false }
     when kind(contract[1]) != "text" or size(contract[1]) == 0 or kind(contract[2]) != "list" { yield false }
     when not contains(["any", "number", "text", "boolean", "list", "map", "craft", "resource", "nothing"], contract[3]) { yield false }
     when kind(contract[4]) != "list" or kind(contract[5]) != "list" or kind(contract[6]) != "list" { yield false }
-    when kind(contract[7]) != "list" or size(contract[7]) != 2 or kind(contract[7][0]) != "number" or kind(contract[7][1]) != "number" or contract[7][0] < 0 or contract[7][1] < 0 { yield false }
+    when kind(contract[7]) != "list" or size(contract[7]) != 2 or not apologist_budget_value_valid(contract[7][0]) or not apologist_budget_value_valid(contract[7][1]) { yield false }
     when contract[8] != nothing and (kind(contract[8]) != "text" or size(contract[8]) == 0) { yield false }
     when not contains(["none", "preserve", "consume-once", "bounded"], contract[9]) { yield false }
     vary parameter_names := []
@@ -107,7 +112,7 @@ export craft apologist_directive_valid(directive) {
     when not contains(["function", "parameter"], directive[2]) { yield false }
     when kind(directive[3]) != "text" or size(directive[3]) == 0 { yield false }
     when not contains(["preflight", "bind", "invoke", "postflight"], directive[4]) { yield false }
-    when kind(directive[5]) != "list" or kind(directive[6]) != "number" or directive[6] < 0 { yield false }
+    when kind(directive[5]) != "list" or not apologist_budget_value_valid(directive[6]) { yield false }
     yield true
 }
 
