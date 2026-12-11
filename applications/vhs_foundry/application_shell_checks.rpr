@@ -1,0 +1,17 @@
+# VHS Foundry shell regressions.
+import "application_shell.rpr" as shell
+
+assert(shell["app_id"]() == "vhs.foundry", "foundry identity")
+assert(shell["page_valid"]("adapters") and shell["page_valid"]("conformance"), "adapter and conformance pages")
+assert(shell["page_valid"]("execution") and shell["page_valid"]("provenance"), "execution and provenance pages")
+assert(not shell["page_valid"]("shell-command"), "arbitrary shell route rejected")
+assert(shell["command_decision"]("adapters", "preview-import", true, false, false, false, false, false) == "allow-preview-only", "adapter import remains metadata preview")
+assert(shell["command_decision"]("execution", "validate-admission", true, false, false, true, true, true) == "DENY_UNVERIFIED_ADAPTER", "unverified adapter denied")
+assert(shell["command_decision"]("execution", "validate-admission", true, false, true, true, false, true) == "NEEDS_USER_CONSENT", "consent must be explicit")
+assert(shell["command_decision"]("execution", "request-execution", true, false, true, true, true, true) == "deny-confirmation-required", "execution needs confirmation")
+assert(shell["command_decision"]("execution", "request-execution", true, true, true, true, true, true) == "EXECUTION_ELIGIBLE", "validated and consented execution can be requested")
+assert(shell["imported_code_execution_on_ingest"]() == false, "source never executes on import")
+assert(shell["unsandboxed_execution_allowed"]() == false, "unsandboxed code execution denied")
+assert(shell["fallback_after_sandbox_failure"]() == "deny-execution", "sandbox failure is fail-closed")
+
+emit "VHS_FOUNDRY_SHELL:PASS"
