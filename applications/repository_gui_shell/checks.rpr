@@ -1,0 +1,41 @@
+# Deterministic checks for the nine-repository GUI shell contract.
+import "../../frameworks/repository_gui_shell.rpr" as shell
+
+assert(shell["gui_shell_contract_valid"](), "repository GUI shell contract must be valid")
+assert(size(shell["gui_product_profiles"]()) == 9, "all nine repositories must have a GUI profile")
+assert(size(shell["gui_component_catalog"]()) == 28, "shared semantic controls must be registered")
+assert(size(shell["gui_shell_regions"]()) == 12, "all shell regions must be registered")
+assert(shell["gui_product_profile_valid"](shell["gui_product_profile"]("dak")), "DAK profile must be valid")
+assert(shell["gui_product_profile"]("missing") == nothing, "unknown product profile must not be fabricated")
+assert(shell["gui_screen_enabled"]("kaskad", "proofs"), "Kaskad proof workspace is enabled")
+assert(not shell["gui_screen_enabled"]("kaskad", "devices"), "Kaskad must not gain an OS device page")
+assert(shell["gui_screen_enabled"]("sam", "queue"), "SAM queue workspace is enabled")
+assert(shell["gui_screen_enabled"]("memento", "timeline"), "MEMENTO timeline is enabled")
+assert(not shell["gui_screen_enabled"]("oplague", "driver_installer"), "OPlague must not gain an installer page")
+
+make nodes := shell["gui_shell_nodes"]("reaper")
+assert(size(nodes) == 13, "semantic shell tree must have thirteen stable nodes")
+assert(shell["gui_shell_nodes_valid"]("pytyliki"), "Pytyliki semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("oplague"), "OPlague semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("ventusample"), "VentuSample semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("dak"), "DAK semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("kaskad"), "Kaskad semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("ynifed"), "Ynifed semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("memento"), "MEMENTO semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("sam"), "SAM semantic tree must validate")
+assert(not shell["gui_shell_nodes_valid"]("unknown"), "unknown tree must fail closed")
+
+assert(shell["gui_component_valid"]("button", "Save", 44, 44, true), "minimum interactive target is accepted")
+assert(not shell["gui_component_valid"]("icon_button", "", 44, 44, true), "interactive controls need an accessible name")
+assert(not shell["gui_component_valid"]("button", "Tiny", 32, 32, true), "undersized focusable control is rejected")
+assert(shell["gui_component_valid"]("card", "Summary", 160, 100, false), "non-interactive card may use its own dimensions")
+
+assert(shell["gui_action_admission"]("ui.navigate", "ui.navigate", "ui.navigate", "user_session", false, true) == "dispatch-host-adapter", "navigation routes only through a ready host")
+assert(shell["gui_action_admission"]("file.delete", "file.delete", "file.delete", "user_session", false, true) == "deny-confirmation", "destructive file action needs confirmation")
+assert(shell["gui_action_admission"]("file.delete", "file.delete", "file.delete", "user_session", true, false) == "deny-host-adapter-unavailable", "missing host adapter must fail closed")
+assert(shell["gui_action_admission"]("driver.install", "driver.install", "driver.install", "user_session", true, true) == "deny-forbidden-effect", "driver installation is never dispatched by shared UI policy")
+assert(shell["gui_action_admission"]("queue.auto_merge", "queue.auto_merge", "queue.auto_merge", "user_session", true, true) == "deny-unknown-action", "GUI may not bypass SAM queue host policy")
+assert(shell["gui_action_admission"]("ui.inspect", "ui.inspect", "device.inspect", "user_session", false, true) == "deny-capability", "capabilities must match the requested operation")
+assert(shell["gui_action_admission"]("ui.inspect", "ui.inspect", "ui.inspect", "kernel", false, true) == "deny-scope-or-capability", "application UI cannot claim kernel scope")
+
+emit "REPOSITORY_GUI_SHELL_V1:PASS"
