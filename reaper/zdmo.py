@@ -82,6 +82,9 @@ class ObscuraPool:
     def reserve(self, value: Any, specification: Any, tick: int, memory: Any) -> ObscuraValue:
         if not isinstance(specification, dict):
             raise ZDMOError("=$= expects an Obscura specification map")
+        unknown = [key for key in specification if key not in {"bytes", "ttl", "tag"}]
+        if unknown:
+            raise ZDMOError(f"=$= does not accept specification field {unknown[0]!r}")
         byte_count = specification.get("bytes", 8)
         ttl = specification.get("ttl", 64)
         tag = specification.get("tag", "obscura")
@@ -164,6 +167,9 @@ def issue_medal(
 ) -> MedaledValue:
     if not isinstance(specification, dict):
         raise ZDMOError("=+ expects a medal specification map")
+    unknown = [key for key in specification if key not in {"rank", "reason", "id"}]
+    if unknown:
+        raise ZDMOError(f"=+ does not accept specification field {unknown[0]!r}")
     rank = specification.get("rank", "bronze")
     reason = specification.get("reason", "semantic achievement")
     medal_id = specification.get("id", f"zdmo-{serial}")
