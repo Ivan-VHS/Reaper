@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "realization-kernel-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["c", "reaper"],
+  "rationale": "Reaper owns cross-project realization policy and orchestration. C17 provides a bounded native lifecycle engine with real execute, post-verify, rollback and global seal callbacks; it does not replace Reaper semantics or invent domain implementations."
+}
