@@ -14,6 +14,7 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 from .gui_builder_project import (
     COMPONENT_DIMENSIONS,
     COMPONENT_NAMES,
+    CONTAINER_COMPONENTS,
     DEFAULT_THEME,
     GuiBuilderProjectError,
     ProjectHistory,
@@ -472,7 +473,7 @@ class RguiDesignerWindow(tk.Toplevel):
         else:
             frame["x"] = max(-1000000, min(1000000, float(original["x"]) + dx))
             frame["y"] = max(-1000000, min(1000000, float(original["y"]) + dy))
-        self._drag_state["moved"] = abs(dx) > 1 or abs(dy) > 1
+        self._drag_state["moved"] = abs(dx) > 0 or abs(dy) > 0
         self._draw_canvas()
 
     def _canvas_release(self, _event: tk.Event) -> None:
@@ -509,18 +510,7 @@ class RguiDesignerWindow(tk.Toplevel):
             messagebox.showwarning("RGUI capacity", "A project supports at most 128 components.", parent=self)
             return
         parent = self._selected_node()
-        if not parent or parent["component"] not in {
-            "panel", "card", "group_box", "stack", "split_view", "scroll_view",
-            "tabs", "navigation_rail", "toolbar", "menu", "context_menu", "dialog",
-            "modal_dialog", "desktop", "application_window", "desktop_shell", "taskbar",
-            "dock", "start_menu", "app_launcher", "system_tray", "notification_center",
-            "quick_settings", "widget_panel", "lock_screen", "login_screen",
-            "window_switcher", "virtual_desktop", "snap_layout", "status_bar",
-            "window_titlebar", "control_panel", "file_browser", "settings_page",
-            "settings_group", "settings_card", "accessibility_panel",
-            "performance_dashboard", "sensor_dashboard", "security_dashboard",
-            "terminal_tabs",
-        }:
+        if not parent or parent["component"] not in CONTAINER_COMPONENTS:
             parent = next(n for n in self.project["nodes"] if n["id"] == self.project["root_id"])
         dimensions = COMPONENT_DIMENSIONS[component]
         parent_id = int(parent["id"])
