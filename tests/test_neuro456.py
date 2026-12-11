@@ -54,7 +54,7 @@ craft brand(context) {
 
 make first := neuro.register(
     "n456.normalize", "message.received", normalize, 20,
-    ["pure"], [],
+    ["pure", "state.write"], [],
     {"required": ["message"], "properties": {"message": "text"}}
 )
 make second := neuro.register(
