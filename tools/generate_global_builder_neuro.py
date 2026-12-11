@@ -69,7 +69,6 @@ def load_catalog() -> dict:
         raise ValueError("function IDs must be contiguous and ordered")
     return data
 
-
 def c_string(value: str) -> str:
     return json.dumps(value, ensure_ascii=True)
 
