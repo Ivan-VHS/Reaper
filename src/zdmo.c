@@ -161,7 +161,11 @@ ReaperZdmoStatus reaper_zdmo_obscura_reserve(
     size_t tag_length;
 
     if (pool == NULL || tag == NULL || allocation_id == NULL ||
-        byte_count == 0u || byte_count > 64u || ttl_ticks == 0u) {
+        byte_count == 0u || byte_count > 64u || ttl_ticks == 0u ||
+        pool->max_bytes > REAPER_ZDMO_MAX_POOL_BYTES ||
+        pool->max_entries > REAPER_ZDMO_MAX_POOL_ENTRIES ||
+        pool->active_entries > pool->max_entries ||
+        pool->used_bytes > pool->max_bytes) {
         return REAPER_ZDMO_INVALID_ARGUMENT;
     }
 
@@ -211,7 +215,8 @@ ReaperZdmoStatus reaper_zdmo_obscura_release(
     uint32_t allocation_id
 )
 {
-    if (pool == NULL || allocation_id == 0u) {
+    if (pool == NULL || allocation_id == 0u ||
+        pool->max_entries > REAPER_ZDMO_MAX_POOL_ENTRIES) {
         return REAPER_ZDMO_INVALID_ARGUMENT;
     }
 
@@ -235,7 +240,7 @@ size_t reaper_zdmo_obscura_expire(
 {
     size_t released = 0u;
 
-    if (pool == NULL) {
+    if (pool == NULL || pool->max_entries > REAPER_ZDMO_MAX_POOL_ENTRIES) {
         return 0u;
     }
 
@@ -258,7 +263,7 @@ void reaper_zdmo_obscura_destroy(ReaperZdmoObscuraPool *pool)
         return;
     }
 
-    for (size_t index = 0u; index < pool->max_entries; ++index) {
+    for (size_t index = 0u; index < REAPER_ZDMO_MAX_POOL_ENTRIES; ++index) {
         if (pool->entries[index].active) {
             free(pool->entries[index].storage);
         }
