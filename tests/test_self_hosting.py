@@ -95,5 +95,11 @@ class SelfHostingBootstrapTests(unittest.TestCase):
     def test_reaper_written_repository_os_contract_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/repository_os.rpr", "SELFHOST_REPOSITORY_OS_OK")
 
+    def test_reaper_execution_kernel_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program(
+            "selfhost/execution_kernel_tests.rpr",
+            "SELFHOST_EXECUTION_KERNEL_TESTS_OK",
+        )
+
 if __name__ == "__main__":
     unittest.main()
