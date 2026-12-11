@@ -11,6 +11,9 @@ extern "C" {
 #define RGUI_MAX_NODES 128u
 #define RGUI_GEOMETRY_MAX 1000000.0
 #define RGUI_MAX_GAP 256.0
+#define RGUI_NODE_TEXT_CAPACITY 128u
+#define RGUI_NODE_ACTION_CAPACITY 64u
+#define RGUI_NODE_MESSAGE_CAPACITY 513u
 
 typedef enum {
     RGUI_CATEGORY_CORE = 0,
@@ -288,6 +291,9 @@ typedef struct {
     double min_height;
     double max_width;
     double max_height;
+    char text[RGUI_NODE_TEXT_CAPACITY];
+    char on_click[RGUI_NODE_ACTION_CAPACITY];
+    char event_message[RGUI_NODE_MESSAGE_CAPACITY];
 } RguiNode;
 
 typedef struct {
