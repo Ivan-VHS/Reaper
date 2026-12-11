@@ -85,3 +85,15 @@ The branch `feat/selfhost-execution-kernel-v1` adds a Reaper-authored execution 
 - `selfhost/native_backend_core.rpr` emits GNU assembler text for x86-64 System V ELF from that same verified IR. A host assembler/linker still creates the executable.
 
 This remains an experimental feature slice, not a complete self-hosted compiler or native object toolchain. Functions/calls, aggregate and text backend lowering, additional architectures, object writing/relocations and a Python-free bootstrap are not claimed. Conformance is wired into CI; a green source-level fixture or a generated assembly string alone is not a completed native qualification.
+
+
+### Experimental execution-kernel v2
+
+The execution-kernel v2 increment extends the same verified-IR path rather than introducing a second parser/runtime:
+- `each` iterates homogeneous fixed `Array<i64>` literals through explicit `array_len`/`array_get` IR operations and CFG edges;
+- `match` supports scalar literal cases and an optional final `otherwise`, lowered to comparisons and branches;
+- `defer` registers lexical cleanup blocks and emits LIFO cleanup on block exit, `yield`, `break` and `continue`;
+- top-level `craft` functions use a module function table, isolated VM frames, up to six `i64` arguments, direct calls and recursion;
+- the native x86-64 System V emitter consumes the same module and emits frame-based argument/return/call and fixed-array operations.
+
+The exact executable limits and conformance fixtures are recorded in [SELFHOST_EXECUTION_KERNEL_V2.md](SELFHOST_EXECUTION_KERNEL_V2.md). This is still an experimental feature slice: the Python interpreter remains the bootstrap host, the native backend emits assembly source rather than object files, and the function/array/match subset is not full language parity.
