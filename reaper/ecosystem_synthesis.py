@@ -5,6 +5,7 @@ never imports, compiles, loads or executes code from peer repositories.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -78,6 +79,8 @@ def validate_registry(data: Any) -> int:
         participants = pattern.get("repositories")
         if not isinstance(participants, list) or len(participants) < 2:
             raise ValueError(f"{identifier}: at least two repositories are required")
+        if any(not isinstance(item, str) or not item for item in participants):
+            raise ValueError(f"{identifier}: repository references must be non-empty strings")
         if len(set(participants)) != len(participants):
             raise ValueError(f"{identifier}: repository references must be unique")
         unknown = set(participants) - repository_ids
@@ -120,8 +123,9 @@ def build_synthesis_plan(pattern_id: str, registry: dict[str, Any] | None = None
     if pattern is None:
         raise KeyError(f"unknown synthesis pattern: {pattern_id}")
 
+    pattern = copy.deepcopy(pattern)
     by_id = {item["id"]: item for item in data["repositories"]}
-    participants = [by_id[item] for item in pattern["repositories"]]
+    participants = [copy.deepcopy(by_id[item]) for item in pattern["repositories"]]
     payload = {
         "schema": PLAN_SCHEMA,
         "registry_version": data["version"],
