@@ -254,6 +254,16 @@ export craft sgm_progress_line(id, label, x, y, width, height, completed, total)
         ["determinate_only","host_announces_value","measured_counters_only"],
         "system.progress.host")
 }
+export craft sgm_tab(id, label, x, y, width, height, selected, enabled) {
+    when not sgm_boolean(selected) or not sgm_boolean(enabled) { yield ["ERR", "SGM036 invalid tab state"] }
+    vary fill := "transparent"
+    when selected { change fill := "selection" }
+    yield sgm_node(id, "system_tab", "surface", [x,y,width,height],
+        [fill,"text","border",1,4,1,0], [selected,enabled],
+        [], ["tab",label,true,enabled],
+        ["controlled_selection","keyboard_navigation","host_dispatch_only"],
+        "system.navigation.tab_host")
+}
 export craft sgm_tab_strip(id, label, x, y, width, height, orientation, children) {
     when not contains(["horizontal","vertical"],orientation) or not sgm_children_valid(children) { yield ["ERR", "SGM036 invalid tab strip"] }
     yield sgm_node(id, "tab_strip", "surface", [x,y,width,height],
@@ -295,14 +305,14 @@ export craft sgm_catalog() {
         ["input_line","sgm_input_line"],["switch","sgm_switch"],["toolbar","sgm_toolbar"],["status_bar","sgm_status_bar"],
         ["panel","sgm_panel"],["list_row","sgm_list_row"],["menu_item","sgm_menu_item"],["menu","sgm_menu"],
         ["dialog","sgm_dialog"],["notification","sgm_notification"],["progress_line","sgm_progress_line"],
-        ["tab_strip","sgm_tab_strip"],["navigation_rail","sgm_navigation_rail"],["separator","sgm_separator"],
+        ["tab","sgm_tab"],["tab_strip","sgm_tab_strip"],["navigation_rail","sgm_navigation_rail"],["separator","sgm_separator"],
         ["scene","sgm_scene"],["scene_packet","sgm_scene_packet"]
     ]
 }
 export craft sgm_contract_valid() {
     when SYSTEM_GRAPHICS_VERSION != 1 { yield false }
     make items := sgm_catalog()
-    when size(items) != 23 { yield false }
+    when size(items) != 24 { yield false }
     vary names := []
     vary calls := []
     each item in items {
