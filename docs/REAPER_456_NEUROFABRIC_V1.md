@@ -73,7 +73,7 @@ Other operations are \`neuro.catalog()\`, \`neuro.inspect()\`, \`neuro.enable(id
 
 ## Handler context
 
-A handler receives a detached map containing:
+A handler receives a detached map containing. The `state` field is populated only when the handler declares `state.read`; otherwise it is an empty map. A non-empty `state_patch` is accepted only when the handler declares `state.write`.
 
 | Field | Meaning |
 |---|---|
@@ -103,6 +103,8 @@ The keys \`value\`, \`state_patch\`, \`signals\`, and \`halt\` activate the cont
 ## Determinism and failure model
 
 The selected dependency closure is topologically sorted. Among currently ready handlers, higher priority executes first; equal priorities are ordered by ID. Dependencies always execute before dependents.
+
+State access is explicit at the handler boundary: `state.read` exposes the detached current state snapshot; `state.write` authorizes a returned non-empty `state_patch`. Declaring an effect is not a substitute for a host capability: every declared effect must also be present in the interpreter's capability set.
 
 A handler is denied when its declared effects are not present in the host-injected capability set. By default only \`pure\`, \`state.read\`, and \`state.write\` are granted. Reaper source cannot expand this set. A trusted embedder can pass \`neuro456_capabilities\` when constructing \`Interpreter\`.
 
