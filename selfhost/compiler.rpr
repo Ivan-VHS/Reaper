@@ -364,7 +364,7 @@ craft compiler_analyze_expression(source, node, symbols) {
             change arguments := push(arguments, argument[1])
             change argument_index := argument_index + 1
         }
-        make typed_call := compiler_typed_node("call", "i64", nothing, [], span, function_name, arguments, source_length)
+        make typed_call := compiler_typed_node("call", "i64", nothing, ["io", "alloc", "panic"], span, function_name, arguments, source_length)
         when typed_call[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed call", node[1]) }
         yield ["OK", typed_call[1]]
     }
