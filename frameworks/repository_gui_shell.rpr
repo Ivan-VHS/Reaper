@@ -1,0 +1,219 @@
+# Repository GUI Shell Federation v1.
+# Reaper owns shared UI semantics and admission policy; local hosts own rendering and effects.
+export make REPOSITORY_GUI_SHELL_SCHEMA := "reaper.repository-gui-shell.v1"
+export make REPOSITORY_GUI_SHELL_VERSION := 1
+
+export craft gui_product_profiles() {
+    yield [
+        ["reaper", "Reaper Studio", "#A78BFA", "language_workbench", "Source editor and project workspace", "Types, diagnostics, symbols and debugger", "Source -> AST -> typed IR -> runtime", "Reaper owns language semantics; the host owns drawing, input and desktop effects", ["home", "editor", "project", "symbols", "diagnostics", "debugger", "graph", "settings", "help"]],
+        ["pytyliki", "Pytyliki Station", "#55C9B5", "native_system_workstation", "Processor, memory and bounded measurement workspace", "Capability, source and evidence inspector", "CPU facts -> topology -> measurement -> evidence", "Read-only discovery; bounded native actions require explicit host capabilities", ["overview", "processors", "isa", "benchmarks", "memory", "telemetry", "source_review", "qcs", "trace", "snapshots", "reports", "settings"]],
+        ["oplague", "OPlague Workbench", "#FFD700", "device_evidence_workbench", "Read-only device and package inventory", "INF, archive, PE/COFF and compatibility inspector", "Device -> hardware identity -> package metadata -> evidence", "Never install, load, extract, execute or mutate device and driver payloads", ["overview", "configurations", "drivers", "packages", "dll_inspector", "compatibility", "snapshots", "evidence", "history", "settings"]],
+        ["ventusample", "VentuSample Studio", "#B79BF4", "offline_audio_studio", "Samples, generator recipe and arrangement timeline", "Signal chain, routing, mastering and render evidence", "Sources -> generator -> DSP chain -> offline render", "UI stays outside audio callbacks; render work runs through bounded offline workers", ["overview", "generator", "samples", "arrangement", "plugin_rack", "audio_matrix", "spectrum", "mastering", "presets", "render_queue", "telemetry", "settings"]],
+        ["dak", "DAK Desktop Shell", "#FFD400", "operating_system_desktop", "Desktop, application launcher, sessions and workspaces", "Window, process, device, policy and recovery context", "Workspace -> host windows -> policy -> session snapshot", "Host desktop, kernel window services and compositor are separate maturity boundaries", ["desktop", "start_menu", "task_switcher", "files", "notifications", "quick_settings", "settings", "accessibility", "security", "devices", "processes", "network", "power"]],
+        ["kaskad", "Kaskad Research Workspace", "#D5BD83", "mathematical_research_workspace", "Foundations, definitions, theory and research corpus", "Claims, proof obligations, counterexamples and computational evidence", "Source -> claim -> evidence kind -> review", "Mathematical source remains authoritative; computation is not proof and no OS shell is implied", ["research_home", "foundations", "theory", "definitions", "claim_graph", "proofs", "counterexamples", "computational_evidence", "crosswalks", "review", "publications", "settings"]],
+        ["ynifed", "Ynifed Decision Archive", "#C4A7E7", "decision_context_archive", "Decision capture, alternatives and durable snapshots", "Relations, timelines, lifecycle and provenance inspector", "Capture -> snapshot -> relation graph -> audit", "Archive and YNI contracts are domain-owned; peer repositories remain independently owned", ["capture", "snapshots", "alternatives", "timeline", "graph", "audit", "analysis", "export"]],
+        ["memento", "MEMENTO RIFT", "#E7C66A", "local_first_memory_workspace", "Capture, stickers, inbox and context timeline", "Links, lifecycle, reminders and capsule state", "Local state -> history -> notification projection -> capsule", "Persistent domain state is independent of visibility and transient presentation state", ["capture", "inbox", "stickers", "timeline", "graph", "notifications", "archive", "search", "settings"]],
+        ["sam", "SAM Control Plane", "#8FC7E8", "merge_governance_workspace", "Repository fleet, pull requests and merge queue", "Checks, reviews, policy gates, risk and audit", "Repository -> PR evidence -> eligibility -> auto-merge request", "The UI may inspect and plan; only the admitted host adapter requests auto-merge and never bypasses review or checks", ["fleet", "queue", "checks", "reviews", "policy", "risk_graph", "attempts", "audit", "settings"]]
+    ]
+}
+
+export craft gui_product_profile(product_id) {
+    when kind(product_id) != "text" { yield nothing }
+    each profile in gui_product_profiles() {
+        when profile[0] == product_id { yield profile }
+    }
+    yield nothing
+}
+
+export craft gui_product_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 9 { yield false }
+    vary index := 0
+    loop while index < 8 {
+        when kind(profile[index]) != "text" or size(trim(profile[index])) == 0 { yield false }
+        change index := index + 1
+    }
+    when kind(profile[8]) != "list" or size(profile[8]) == 0 { yield false }
+    each screen in profile[8] {
+        when kind(screen) != "text" or size(trim(screen)) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft gui_screen_enabled(product_id, screen_id) {
+    make profile := gui_product_profile(product_id)
+    when profile == nothing or kind(screen_id) != "text" { yield false }
+    yield contains(profile[8], screen_id)
+}
+
+export craft gui_screens_allowed(product_id, required_screens) {
+    when kind(required_screens) != "list" or size(required_screens) == 0 { yield false }
+    each screen in required_screens {
+        when not gui_screen_enabled(product_id, screen) { yield false }
+    }
+    yield true
+}
+
+export craft gui_shell_regions() {
+    yield ["shell", "global_rail", "workspace_sidebar", "command_header", "context_toolbar", "section_primary", "section_inspector", "graph_mode", "transient_layer", "bottom_drawer", "status_bar", "accessibility_layer"]
+}
+
+# Shared semantic primitives. Native hosts map these roles to their own widget toolkits.
+# Record: [id, interactive, minimum_width, minimum_height, semantic_role].
+export craft gui_component_catalog() {
+    yield [
+        ["window", false, 0, 0, "window_surface"],
+        ["title_bar", true, 44, 44, "window_chrome"],
+        ["button", true, 44, 44, "command"],
+        ["icon_button", true, 44, 44, "command_with_accessible_name"],
+        ["text_field", true, 160, 44, "text_input"],
+        ["search_field", true, 180, 44, "search_input"],
+        ["checkbox", true, 44, 44, "boolean_input"],
+        ["radio_group", true, 44, 44, "exclusive_choice"],
+        ["switch", true, 44, 44, "boolean_setting"],
+        ["slider", true, 120, 44, "numeric_range"],
+        ["select", true, 120, 44, "single_choice"],
+        ["tabs", true, 44, 44, "navigation"],
+        ["tree", true, 120, 44, "hierarchical_navigation"],
+        ["table", true, 160, 44, "structured_records"],
+        ["card", false, 120, 80, "grouped_information"],
+        ["dialog", true, 280, 160, "modal_interaction"],
+        ["toast", false, 180, 48, "transient_announcement"],
+        ["progress", false, 80, 12, "task_progress"],
+        ["spinner", false, 24, 24, "indeterminate_progress"],
+        ["menu", true, 120, 44, "command_collection"],
+        ["tooltip", false, 80, 24, "contextual_description"],
+        ["split_pane", true, 120, 120, "resizable_layout"],
+        ["scroll_area", true, 80, 80, "bounded_content_viewport"],
+        ["status_bar", false, 120, 24, "system_status"],
+        ["notification_center", true, 220, 120, "notification_collection"],
+        ["command_palette", true, 320, 200, "searchable_command_surface"],
+        ["file_picker", true, 320, 240, "host_file_dialog"],
+        ["context_menu", true, 120, 44, "contextual_commands"]
+    ]
+}
+
+export craft gui_component_valid(component_id, accessible_name, width, height, focusable, visible_focus) {
+    when kind(component_id) != "text" or kind(accessible_name) != "text" { yield false }
+    when size(trim(component_id)) == 0 or size(trim(accessible_name)) == 0 { yield false }
+    when kind(width) != "number" or kind(height) != "number" or kind(focusable) != "boolean" or kind(visible_focus) != "boolean" { yield false }
+    when width < 0 or height < 0 or width > 1000000 or height > 1000000 { yield false }
+    vary found := false
+    vary minimum_width := 0
+    vary minimum_height := 0
+    vary interactive := false
+    each component in gui_component_catalog() {
+        when component[0] == component_id {
+            change found := true
+            change minimum_width := component[2]
+            change minimum_height := component[3]
+            change interactive := component[1]
+        }
+    }
+    when not found { yield false }
+    when width < minimum_width or height < minimum_height { yield false }
+    when focusable != interactive { yield false }
+    when focusable and not visible_focus { yield false }
+    when not focusable and visible_focus { yield false }
+    yield true
+}
+
+# The semantic tree is stable across products; profile-specific screens provide its content.
+# Node record: [id, parent_id, component, region, accessible_name, action, state, focus_order].
+export craft gui_shell_nodes(product_id) {
+    make profile := gui_product_profile(product_id)
+    when profile == nothing { yield nothing }
+    yield [
+        ["gui.root", "", "application_shell", "shell", profile[1], "", "visible", 0],
+        ["gui.rail", "gui.root", "navigation_rail", "global_rail", "Global destinations", "Ctrl+1..9", "visible", 1],
+        ["gui.sidebar", "gui.root", "workspace_sidebar", "workspace_sidebar", "Workspace navigation", "Ctrl+B", "visible", 2],
+        ["gui.header", "gui.root", "command_header", "command_header", "Current scope and commands", "", "visible", 3],
+        ["gui.palette", "gui.header", "command_palette", "command_header", "Command palette", "Ctrl+K", "closed", 4],
+        ["gui.toolbar", "gui.root", "context_toolbar", "context_toolbar", "Context actions", "", "visible", 5],
+        ["gui.primary", "gui.root", "primary_surface", "section_primary", profile[4], "", "visible", 6],
+        ["gui.inspector", "gui.root", "context_inspector", "section_inspector", profile[5], "Ctrl+I", "visible", 7],
+        ["gui.graph", "gui.root", "relation_graph", "graph_mode", profile[6], "Ctrl+Shift+G", "available", 8],
+        ["gui.notifications", "gui.root", "notification_center", "transient_layer", "Notifications", "Ctrl+N", "collapsed", 9],
+        ["gui.drawer", "gui.root", "output_drawer", "bottom_drawer", "Output, progress and diagnostics", "Ctrl+J", "collapsed", 10],
+        ["gui.status", "gui.root", "status_bar", "status_bar", "Status and measurements", "", "visible", 0],
+        ["gui.accessibility", "gui.root", "accessibility_layer", "accessibility_layer", "Accessibility preferences and focus support", "", "available", 0]
+    ]
+}
+
+export craft gui_shell_nodes_valid(product_id) {
+    make nodes := gui_shell_nodes(product_id)
+    when kind(nodes) != "list" or size(nodes) != 13 { yield false }
+    vary known_ids := []
+    vary focus_orders := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 8 { yield false }
+        when kind(node[0]) != "text" or kind(node[2]) != "text" or kind(node[3]) != "text" or kind(node[4]) != "text" or kind(node[6]) != "text" { yield false }
+        when size(trim(node[0])) == 0 or size(trim(node[2])) == 0 or size(trim(node[4])) == 0 { yield false }
+        when contains(known_ids, node[0]) { yield false }
+        when node[1] != "" and not contains(known_ids, node[1]) { yield false }
+        when not contains(gui_shell_regions(), node[3]) { yield false }
+        when kind(node[7]) != "number" or node[7] < 0 or node[7] % 1 != 0 { yield false }
+        when node[7] > 0 {
+            when contains(focus_orders, node[7]) { yield false }
+            change focus_orders := push(focus_orders, node[7])
+        }
+        change known_ids := push(known_ids, node[0])
+    }
+    yield true
+}
+
+export craft gui_keyboard_contract() {
+    yield [
+        ["command_palette", "Ctrl+K", "Search commands available in the current product"],
+        ["workspace_sidebar", "Ctrl+B", "Toggle workspace navigation"],
+        ["workspace_search", "Ctrl+Shift+F", "Search the current project or archive"],
+        ["graph_mode", "Ctrl+Shift+G", "Open the product source-linked graph"],
+        ["output_drawer", "Ctrl+J", "Toggle output, progress and diagnostics"],
+        ["context_inspector", "Ctrl+I", "Toggle the selected item's inspector"],
+        ["dismiss_surface", "Esc", "Close a transient surface and return focus"]
+    ]
+}
+
+export craft gui_action_admission(action_id, granted_capability, required_capability, scope, confirmed, host_adapter_ready) {
+    when kind(action_id) != "text" or kind(granted_capability) != "text" or kind(required_capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" or kind(host_adapter_ready) != "boolean" {
+        yield "deny-invalid-request"
+    }
+    when contains(["driver.install", "driver.remove", "firmware.write", "register.write", "kernel.call", "external.upload", "network.write", "dll.load", "dll.inject", "archive.execute"], action_id) {
+        yield "deny-forbidden-effect"
+    }
+    when not contains(["ui.navigate", "ui.search", "ui.inspect", "ui.save_preferences", "window.configure", "window.focus", "clipboard.read", "clipboard.write", "notification.dismiss", "file.open", "file.copy", "file.move", "file.delete", "settings.apply", "process.inspect", "device.inspect", "evidence.export.local", "audio.render.offline", "research.compute.bounded", "queue.inspect", "queue.plan", "system.poweroff", "system.restart", "account.signout"], action_id) {
+        yield "deny-unknown-action"
+    }
+    when size(trim(required_capability)) == 0 or scope != "user_session" { yield "deny-scope-or-capability" }
+    when granted_capability != required_capability { yield "deny-capability" }
+    when contains(["file.delete", "settings.apply", "system.poweroff", "system.restart", "account.signout"], action_id) and confirmed != true {
+        yield "deny-confirmation"
+    }
+    when host_adapter_ready != true { yield "deny-host-adapter-unavailable" }
+    yield "dispatch-host-adapter"
+}
+
+export craft gui_shell_contract_valid() {
+    when REPOSITORY_GUI_SHELL_VERSION != 1 { yield false }
+    when size(gui_product_profiles()) != 9 { yield false }
+    when size(gui_component_catalog()) != 28 { yield false }
+    when size(gui_keyboard_contract()) != 7 { yield false }
+    each profile in gui_product_profiles() {
+        when not gui_product_profile_valid(profile) { yield false }
+        when not gui_shell_nodes_valid(profile[0]) { yield false }
+    }
+    yield true
+}
+
+export craft gui_shell_report() {
+    yield [
+        ["schema", REPOSITORY_GUI_SHELL_SCHEMA],
+        ["products", size(gui_product_profiles())],
+        ["components", size(gui_component_catalog())],
+        ["regions", size(gui_shell_regions())],
+        ["keyboard_contracts", size(gui_keyboard_contract())],
+        ["semantic_nodes_per_product", 13],
+        ["native_rendering", "owned_by_product_host"],
+        ["host_effects", "capability_gated_and_not_performed_by_this_contract"],
+        ["contract", "valid"]
+    ]
+}
