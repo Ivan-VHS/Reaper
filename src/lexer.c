@@ -549,7 +549,8 @@ static int is_pair_operator(const char *source)
         "<<",
         ">>",
         "&=",
-        "|="
+        "|=",
+        "+-", "--", "=+"
     };
     const size_t operator_count = sizeof operators / sizeof operators[0];
 
@@ -852,36 +853,38 @@ int reaper_lex(
 
         const size_t operator_column = column;
 
-        if (cursor[0] == '=' && cursor[1] == '            const char candidate[] = {
-                cursor[0],
-                cursor[1],
-                cursor[2],
-                '\0'
-            };
+        /* The three-byte Obscura sigil is executable syntax, not a catalog-only glyph. */
+        if (cursor[0] == '=' && cursor[1] == 36 && cursor[2] == '=') {
+            if (!append_token(
+                    out, REAPER_TOK_OPERATOR, cursor, 3u,
+                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                    line, operator_column,
+                    (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                    &token_limit_exceeded)) {
+                goto out_of_memory;
+            }
+            cursor += 3;
+            column += 3u;
+            continue;
+        }
 
+        if (cursor[0] != '\\0' && cursor[1] != '\\0' && cursor[2] != '\\0') {
+            const char candidate[] = { cursor[0], cursor[1], cursor[2], '\\0' };
             if (!starts_structural_punctuation(cursor[0]) &&
                 reaper_token_catalog_lookup(candidate) != NULL) {
                 if (!append_token(
-                        out,
-                        REAPER_TOK_CATALOG_OPERATOR,
-                        cursor,
-                        3u,
-                        (size_t)(cursor - source),
-                        (size_t)(cursor - source) + 3u,
-                        line,
-                        operator_column,
-                        (size_t)(cursor - source),
-                        (size_t)(cursor - source) + 3u,
+                        out, REAPER_TOK_CATALOG_OPERATOR, cursor, 3u,
+                        (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
+                        line, operator_column,
+                        (size_t)(cursor - source), (size_t)(cursor - source) + 3u,
                         &token_limit_exceeded)) {
                     goto out_of_memory;
                 }
-
                 cursor += 3;
                 column += 3u;
                 continue;
             }
         }
-
         if (matches_rfs_word_operator(cursor, "<-root", 6u) ||
             matches_rfs_word_operator(cursor, "^core", 5u)) {
             const size_t operator_length = cursor[0] == '<' ? 6u : 5u;
