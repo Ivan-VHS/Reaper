@@ -1543,7 +1543,7 @@ craft compiler_optimize_ir(module, source_length) {
         yield ["ERR", "RPR-E4201", "optimizer input failed IR verification", 1, 1, valid]
     }
 
-    when size(module[3]) != 1 {
+    when size(module) == 5 or size(module[3]) != 1 {
         vary total_instructions := 0
         each block in module[3] {
             change total_instructions := total_instructions + size(block[1])
