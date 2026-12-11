@@ -24,6 +24,8 @@ make reflection := quantum["qre_reflection"](observed)
 assert(reflection[0] == quantum["QRE_REFLECTION_SCHEMA"] and size(reflection[3]) == 2, "reflection must expose a normalized hypothesis distribution")
 make collapsed := quantum["qre_collapse"](observed)
 assert(collapsed[2] == "collapsed" and collapsed[5] == "south", "highest posterior score must win deterministically")
+make reopened := quantum["qre_reopen"](collapsed, "evidence-r2")
+assert(reopened[2] == "superposed" and reopened[6] == collapsed[6] + 1, "reopening must advance the reasoning generation")
 
 # 2. Syntax <-> semantic projections and compiler-state transitions.
 make node := semantic["ss_node_make"]("node-1", "binary", "operate", "number", ["pure"], [4, 9], "+", [])
@@ -61,6 +63,8 @@ assert(not conservation["isolation_conserves"](sealed, widened), "isolation wide
 make ledger := conservation["stream_ledger_make"]("events-1", "source-r7", 2)
 make ledger_one := conservation["stream_ledger_record"](ledger, "event-a", true)
 make ledger_two := conservation["stream_ledger_record"](ledger_one, "event-b", false)
+make duplicate_event := conservation["stream_ledger_record"](ledger_two, "event-b", true)
+assert(duplicate_event == nothing, "duplicate stream event IDs must be rejected")
 assert(ledger_two[7] == "complete" and ledger_two[4] == 2 and ledger_two[5] == 1, "stream ledger must distinguish consumed from emitted items")
 assert(conservation["stream_ledger_conserves"](ledger, ledger_two), "stream progress must preserve the original event prefix")
 
