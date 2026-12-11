@@ -44,7 +44,7 @@ class NativeCompilerTests(unittest.TestCase):
             compiler = find_c_compiler()
         except NativeToolchainError:
             self.skipTest("GCC-compatible C compiler is not installed")
-        source = "emit 24 +- 24\\nemit 17 -- 5\\n"
+        source = "emit 24 +- 24\nemit 17 -- 5\n"
         with tempfile.TemporaryDirectory(prefix="reaper-zdmo-native-") as folder:
             executable = build_executable(
                 source,
@@ -56,7 +56,7 @@ class NativeCompilerTests(unittest.TestCase):
                 [str(executable)], capture_output=True, text=True, check=False
             )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "0\\n7\\n")
+        self.assertEqual(result.stdout, "0\n7\n")
 
     def test_emits_deterministic_c17(self) -> None:
         first = compile_source(PROGRAM, "native.rpr")
