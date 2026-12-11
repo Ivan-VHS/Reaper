@@ -1,0 +1,34 @@
+# Judo — permission review and security-posture workspace.
+import "../shells/core.rpr" as core
+
+export craft app_id() { yield "judo" }
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "overview" or page == "permissions" or page == "applications" or page == "trust" or page == "policies" or page == "isolation" or page == "incidents" or page == "remediation" or page == "audit" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "remediation" { yield "judo.remediation.plan" }
+    when page == "audit" { yield "judo.audit.read" }
+    yield "judo.security.read"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "overview" or page == "permissions" or page == "applications" or page == "trust" or page == "policies" or page == "isolation" or page == "incidents" or page == "audit" { yield action == "list" or action == "inspect" or action == "filter" or action == "export-report" }
+    when page == "remediation" { yield action == "list" or action == "inspect" or action == "preview-remediation" or action == "confirm-remediation" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    make effect := "read"
+    when action == "preview-remediation" { change effect := "plan" }
+    when action == "confirm-remediation" or action == "save-preferences" { change effect := "write" }
+    when action == "export-report" { change effect := "export" }
+    yield core["authorize_action"](effect, "application", capability_granted, confirmed)
+}
+
+export craft direct_policy_enforcement_allowed() { yield false }
