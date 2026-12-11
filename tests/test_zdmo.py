@@ -18,6 +18,10 @@ class ZDMOOperatorTests(unittest.TestCase):
         with self.assertRaisesRegex(Exception, r"\+\-.*balances differ"):
             self.run_source("emit 24 +- 23")
 
+    def test_zero_balance_preserves_integer_or_float_zero(self) -> None:
+        self.assertEqual(self.run_source("emit 24 +- 24"), ["0"])
+        self.assertEqual(self.run_source("emit 24.0 +- 24"), ["0.0"])
+
     def test_double_dash_is_one_paired_debit(self) -> None:
         self.assertEqual(self.run_source("emit 17 -- 5"), ["7"])
         self.assertEqual(self.run_source("emit 8 -- 0"), ["8"])
