@@ -1,0 +1,98 @@
+# Reaper Shape Records — runnable 18-form example.
+# Each form has its own topology and validator.
+import "../stdlib/record_forms.rpr" as records
+
+make ribbon := records["ribbon_make"](
+    "logical", 2,
+    [[1, "ui", "open", {}], [2, "ui", "close", {}]]
+)
+make braid := records["braid_make"](
+    "barrier",
+    [
+        {"id": "cpu", "steps": [[1, "decode", {}], [2, "execute", {}]]},
+        {"id": "gpu", "steps": [[1, "upload", {}], [2, "draw", {}]]}
+    ]
+)
+make constellation := records["constellation_make"](
+    [{"id": "source", "role": "input"}, {"id": "sink", "role": "output"}],
+    [["source", "sink", "feeds"]],
+    true
+)
+make lattice := records["lattice_make"](4, 3, [[0, 0, "A", 1], [3, 2, "B", 0.5]])
+make ledger := records["ledger_make"](
+    "USD", ["cash", "revenue"],
+    [["post-1", "cash", "revenue", 125, "sale"]]
+)
+make delta := records["delta_make"](
+    7,
+    [["set", ["user", "name"], "Ada", 7], ["drop", ["user", "temporary"], nothing, 7]]
+)
+make chronicle := records["chronicle_make"](
+    [["user:1", "city", "Dnipro", 1, 10, 4]],
+    5
+)
+make statewheel := records["statewheel_make"](
+    "draft", ["published"],
+    [["draft", "review", "approved", "policy.editor"], ["approved", "publish", "published", "policy.release"]]
+)
+make decision_grid := records["decision_grid_make"](
+    ["tier", "amount"],
+    [[10, {"tier": "gold"}, "approve", "priority client"], [20, {"tier": "silver"}, "review", "manual review"]],
+    "deny"
+)
+make proof_net := records["proof_net_make"](
+    [["claim-1", "x equals x", "supported"]],
+    [["evidence-1", "test", "tests/proof.rpr", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]],
+    [["claim-1", "evidence-1", "supports"]]
+)
+make spectrum := records["spectrum_make"](
+    [["cpu", "percent", [[1, 20, "good"], [2, 25, "good"]]], ["memory", "mb", [[1, 128, "good"], [2, 132, "good"]]]],
+    2
+)
+make reservoir := records["reservoir_make"](
+    [["heap", "bytes", 100, 40, 25]],
+    [["heap", 10, "reserve", 1], ["heap", -5, "release", 2]]
+)
+make capsule := records["capsule_make"](
+    "build.bot", ["repo.read", "artifact.write"], ["shell.exec"],
+    {"steps": 1000, "bytes": 65536}, 500, {"target": "release"}
+)
+make mesh := records["mesh_make"](
+    [["node-a", 1, {"node-a": 1}], ["node-b", 1, {"node-a": 1, "node-b": 1}]],
+    [["user.name", "node-a", 1, "Ada", false]],
+    "lww"
+)
+make lens := records["lens_make"](
+    "users", ["id", "name"], [["active", "eq", true]], ["name"], 100
+)
+make route := records["route_make"](
+    "ingress",
+    [[1, "ingress", "auth", "token-present"], [2, "auth", "store", "allowed"]],
+    "at-least-once",
+    ["dead-letter"]
+)
+make checkpoint := records["checkpoint_make"](
+    4,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    nothing,
+    [[0, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 1024]],
+    "atomic"
+)
+make mosaic := records["mosaic_make"](
+    "columnar",
+    [["id", "u64"], ["label", "utf8"]],
+    [[0, 100, "raw", 1024, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],
+     [100, 100, "delta", 256, "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]]
+)
+
+make all_records := [
+    ribbon, braid, constellation, lattice, ledger, delta,
+    chronicle, statewheel, decision_grid, proof_net, spectrum,
+    reservoir, capsule, mesh, lens, route, checkpoint, mosaic
+]
+
+each item in all_records {
+    assert(records["record_form_valid"](item), "record form contract failed")
+}
+
+emit "Reaper Shape Records: 18/18 forms validated"
