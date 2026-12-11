@@ -66,8 +66,10 @@ RguiNativeStatus rgui_native_open_surface(const RguiNativeHostV1 *host,
 }
 
 void rgui_native_close_surface(const RguiNativeHostV1 *host, void *surface) {
+    /* Teardown must remain possible after a runtime capability has been revoked. */
     if (host == NULL || surface == NULL || host->destroy_surface == NULL) return;
-    if (rgui_native_host_validate(host) != RGUI_NATIVE_STATUS_OK) return;
+    if (host->struct_size != (uint32_t)sizeof(*host) ||
+        host->abi_version != RGUI_NATIVE_HOST_ABI_V1) return;
     host->destroy_surface(host->context, surface);
 }
 
