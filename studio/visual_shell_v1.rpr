@@ -1,0 +1,256 @@
+# Reaper Native Visual Shell v1
+# Contracts and state descriptors only; native adapters own actual rasterization.
+# The canonical 22-token values remain in design-system/ivhs-color-system-v1.json.
+
+export craft triad22_contract() {
+    yield ["ivhs.triad22.v1", 22, "design-system/ivhs-color-system-v1.json"]
+}
+
+export craft triad22_token_reference(token_id) {
+    when kind(token_id) != "number" {
+        yield ["ERR", "VIS-E001", "token id must be numeric"]
+    }
+    when token_id < 1 or token_id > 22 or token_id % 1 != 0 {
+        yield ["ERR", "VIS-E002", "token id is outside canonical Triad 22"]
+    }
+    yield ["OK", "ivhs.triad22.v1", token_id, "design-system/ivhs-color-system-v1.json"]
+}
+
+export craft semantic_palette_valid(tokens) {
+    when kind(tokens) != "list" or size(tokens) != 22 {
+        yield false
+    }
+    vary expected_id := 1
+    each token in tokens {
+        when kind(token) != "list" or size(token) != 3 {
+            yield false
+        }
+        when kind(token[0]) != "number" or kind(token[1]) != "text" or kind(token[2]) != "text" {
+            yield false
+        }
+        when token[0] != expected_id or token[1] == "" or token[2] == "" {
+            yield false
+        }
+        change expected_id := expected_id + 1
+    }
+    yield true
+}
+
+export craft oklch_valid(lightness, chroma, hue_degrees) {
+    when kind(lightness) != "number" or kind(chroma) != "number" or kind(hue_degrees) != "number" {
+        yield false
+    }
+    yield lightness >= 0 and lightness <= 1 and chroma >= 0 and chroma <= 0.4 and hue_degrees >= 0 and hue_degrees <= 360
+}
+
+export craft canonical_lightness(raw_lightness) {
+    when kind(raw_lightness) != "number" or raw_lightness < 0 or raw_lightness > 1 {
+        yield ["ERR", "VIS-E003", "lightness must be in the closed unit interval"]
+    }
+    make inverse := 1 - raw_lightness
+    make denominator := raw_lightness * raw_lightness + inverse * inverse
+    yield ["OK", raw_lightness * raw_lightness / denominator]
+}
+
+export craft couple_chroma(lightness, chroma) {
+    when not oklch_valid(lightness, chroma, 0) {
+        yield ["ERR", "VIS-E004", "invalid perceptual color coordinates"]
+    }
+    make mid_distance := 2 * lightness - 1
+    yield ["OK", chroma * (1 - mid_distance * mid_distance)]
+}
+
+export craft forge_tint(base_oklch, lightness_offset) {
+    when kind(base_oklch) != "list" or size(base_oklch) != 3 or kind(lightness_offset) != "number" {
+        yield ["ERR", "VIS-E005", "tint input shape is invalid"]
+    }
+    when not oklch_valid(base_oklch[0], base_oklch[1], base_oklch[2]) or lightness_offset < -1 or lightness_offset > 1 {
+        yield ["ERR", "VIS-E006", "tint input is outside the supported range"]
+    }
+    make next_lightness := base_oklch[0] + lightness_offset
+    when next_lightness < 0 {
+        change next_lightness := 0
+    }
+    when next_lightness > 1 {
+        change next_lightness := 1
+    }
+    make chroma_result := couple_chroma(next_lightness, base_oklch[1])
+    yield ["OK", [next_lightness, chroma_result[1], base_oklch[2]]]
+}
+
+export craft forge_shade(base_oklch, chroma_scale) {
+    when kind(base_oklch) != "list" or size(base_oklch) != 3 or kind(chroma_scale) != "number" {
+        yield ["ERR", "VIS-E007", "shade input shape is invalid"]
+    }
+    when not oklch_valid(base_oklch[0], base_oklch[1], base_oklch[2]) or chroma_scale < 0 or chroma_scale > 1 {
+        yield ["ERR", "VIS-E008", "shade input is outside the supported range"]
+    }
+    make shade_lightness := base_oklch[0] * chroma_scale
+    make shade_chroma := couple_chroma(shade_lightness, base_oklch[1] * chroma_scale)
+    yield ["OK", [shade_lightness, shade_chroma[1], base_oklch[2]]]
+}
+
+export craft hue_torsion(base_hue, angular_offset) {
+    when kind(base_hue) != "number" or kind(angular_offset) != "number" {
+        yield ["ERR", "VIS-E009", "hue torsion requires numeric angles"]
+    }
+    when base_hue < 0 or base_hue > 360 or angular_offset < -360 or angular_offset > 360 {
+        yield ["ERR", "VIS-E010", "hue torsion angle is outside its domain"]
+    }
+    make next_hue := (base_hue + angular_offset) % 360
+    when next_hue < 0 {
+        change next_hue := next_hue + 360
+    }
+    yield ["OK", next_hue]
+}
+
+export craft contrast_floor(text_class) {
+    when text_class == "body" {
+        yield 75
+    }
+    when text_class == "large" {
+        yield 60
+    }
+    when text_class == "decorative" {
+        yield 45
+    }
+    yield 0
+}
+
+export craft contrast_gate(apca_lc, text_class) {
+    when kind(apca_lc) != "number" or contrast_floor(text_class) == 0 {
+        yield ["ERR", "VIS-E011", "unknown contrast class or invalid APCA value"]
+    }
+    make floor := contrast_floor(text_class)
+    when apca_lc >= floor or apca_lc <= 0 - floor {
+        yield ["OK", true, floor]
+    }
+    yield ["ERR", "VIS-E012", "APCA threshold not met", floor]
+}
+
+export craft color_vision_gate(delta_e76) {
+    when kind(delta_e76) != "list" or size(delta_e76) != 3 {
+        yield ["ERR", "VIS-E013", "three deficiency simulation results are required"]
+    }
+    each distance in delta_e76 {
+        when kind(distance) != "number" or distance <= 3 {
+            yield ["ERR", "VIS-E014", "CVD pair separation must exceed Delta E 3.0"]
+        }
+    }
+    yield ["OK", true, "Delta-E76"]
+}
+
+export craft glass_material(data_density, background_luminance, motion_speed, focused) {
+    when kind(focused) != "boolean" or data_density < 0 or data_density > 1 or background_luminance < 0 or background_luminance > 1 or motion_speed < 0 or motion_speed > 1 {
+        yield ["ERR", "VIS-E015", "glass inputs are outside the normalized domain"]
+    }
+    make ior := 1 + 0.45 * data_density
+    make blur := 18 * (0.6 * background_luminance + 0.4 * motion_speed)
+    make edge := 0.24
+    when focused {
+        change edge := 0.72
+    }
+    make emission := 0.12 + 0.28 * data_density
+    yield ["OK", ior, blur, edge, emission, "host-renderer-required"]
+}
+
+export craft button_material(state, focused, reduce_motion) {
+    when kind(focused) != "boolean" or kind(reduce_motion) != "boolean" {
+        yield ["ERR", "VIS-E016", "button flags must be boolean"]
+    }
+    when state == "idle" {
+        yield ["OK", 1, 0.20, 0, 1, 0, focused]
+    }
+    when state == "hover" {
+        make lift := 2
+        when reduce_motion {
+            change lift := 0
+        }
+        yield ["OK", 1, 0.40, lift, 1.10, 0, focused]
+    }
+    when state == "pressed" {
+        make scale := 0.96
+        when reduce_motion {
+            change scale := 1
+        }
+        yield ["OK", scale, 0.80, 0, 0.80, 1, focused]
+    }
+    when state == "disabled" {
+        yield ["OK", 1, 0.03, 0, 0, 0, false]
+    }
+    yield ["ERR", "VIS-E017", "unknown button state"]
+}
+
+export craft typography_contract(role, base_size, ratio) {
+    when kind(base_size) != "number" or kind(ratio) != "number" or base_size < 8 or base_size > 96 {
+        yield ["ERR", "VIS-E018", "typography base size is invalid"]
+    }
+    when not (ratio >= 1.249 and ratio <= 1.251) and not (ratio >= 1.332 and ratio <= 1.334) {
+        yield ["ERR", "VIS-E019", "modular scale must be 1.25 or 1.333"]
+    }
+    when role == "display" {
+        yield ["OK", base_size * ratio * ratio * ratio, 900, "Black"]
+    }
+    when role == "heading" {
+        yield ["OK", base_size * ratio * ratio, 700, "Bold"]
+    }
+    when role == "body" {
+        yield ["OK", base_size, 500, "Medium"]
+    }
+    when role == "caption" {
+        yield ["OK", base_size / ratio, 400, "Regular"]
+    }
+    yield ["ERR", "VIS-E020", "unknown typographic role"]
+}
+
+export craft spring_contract(mass, stiffness, damping) {
+    when kind(mass) != "number" or kind(stiffness) != "number" or kind(damping) != "number" {
+        yield ["ERR", "VIS-E021", "spring coefficients must be numeric"]
+    }
+    when mass < 0.05 or mass > 100 or stiffness < 0 or stiffness > 10000 or damping < 0 or damping > 500 {
+        yield ["ERR", "VIS-E022", "spring coefficients exceed stable bounds"]
+    }
+    yield ["OK", mass, stiffness, damping, "C17-semi-implicit-integrator"]
+}
+
+export craft frame_budget(frame_time_us, target_fps) {
+    when kind(frame_time_us) != "number" {
+        yield ["ERR", "VIS-E023", "frame time must be numeric"]
+    }
+    when target_fps == 60 and frame_time_us <= 16666 {
+        yield ["OK", "full-fidelity", 16666]
+    }
+    when target_fps == 120 and frame_time_us <= 8333 {
+        yield ["OK", "full-fidelity", 8333]
+    }
+    when target_fps == 60 {
+        yield ["OK", "degrade-lod", 16666]
+    }
+    when target_fps == 120 {
+        yield ["OK", "degrade-lod", 8333]
+    }
+    yield ["ERR", "VIS-E024", "only 60 Hz and 120 Hz budgets are canonical"]
+}
+
+export craft adjudicate_layout_balance(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 7 {
+        yield ["ERR", "VIS-E025", "layout snapshot requires seven bounded fields"]
+    }
+    when snapshot[0] < 1 or snapshot[1] < 1 or snapshot[2] < 0 or snapshot[3] < 1 or snapshot[4] < 0 or snapshot[5] < 0 or snapshot[6] < 24 {
+        yield ["ERR", "VIS-E026", "layout geometry violates minimum constraints"]
+    }
+    when snapshot[6] < 44 {
+        yield ["ERR", "VIS-E027", "interactive target is below the recommended 44 px"]
+    }
+    yield ["OK", "layout-invariants-valid"]
+}
+
+export craft render_adjudication(layout_valid, native_glass_capability, frame_decision) {
+    when kind(layout_valid) != "boolean" or kind(native_glass_capability) != "boolean" or kind(frame_decision) != "text" {
+        yield ["ERR", "VIS-E028", "render adjudication inputs are invalid"]
+    }
+    when layout_valid and native_glass_capability and frame_decision == "full-fidelity" {
+        yield ["OK", "native-volumetric-adapter", "renderer-capability-confirmed"]
+    }
+    yield ["OK", "opaque-native-fallback", "preserve-contrast-and-frame-budget"]
+}
