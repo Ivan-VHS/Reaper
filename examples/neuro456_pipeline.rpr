@@ -1,0 +1,55 @@
+# Reaper 456 NeuroFabric: a two-stage event pipeline.
+# Run from the repository root:
+#   python -m reaper examples/neuro456_pipeline.rpr
+#
+# Or from this file's folder, the module path remains relative to this file.
+
+import "../stdlib/neuro456.rpr" as neuro
+
+craft normalize_message(context) {
+    make message := context["payload"]["message"]
+    yield {
+        "value": message ++ " | normalized",
+        "state_patch": {"normalized": true},
+        "signals": ["message.normalized"]
+    }
+}
+
+craft add_456_signature(context) {
+    yield {
+        "value": context["previous"] ++ " | REAPER 456",
+        "state_patch": {"brand": "REAPER 456"},
+        "signals": ["neurofabric.completed"]
+    }
+}
+
+make first := neuro.register(
+    "n456.normalize",
+    "message.received",
+    normalize_message,
+    20,
+    ["pure"],
+    [],
+    {"required": ["message"], "properties": {"message": "text"}}
+)
+
+make second := neuro.register(
+    "n456.brand",
+    "message.received",
+    add_456_signature,
+    10,
+    ["pure", "state.write"],
+    ["n456.normalize"],
+    nothing
+)
+
+make result := neuro.dispatch(
+    "message.received",
+    {"message": "Reaper"}
+)
+
+emit result["protocol"]
+emit result["status"]
+emit result["value"]
+emit result["state"]["brand"]
+emit result["signals"]
