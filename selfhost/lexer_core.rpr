@@ -37,6 +37,8 @@ craft keyword_kind(word) {
  when word == "import" { yield "IMPORT" }
  when word == "export" { yield "EXPORT" }
  when word == "as" { yield "AS" }
+ when word == "break" { yield "BREAK" }
+ when word == "continue" { yield "CONTINUE" }
  yield "IDENT"
 }
 
