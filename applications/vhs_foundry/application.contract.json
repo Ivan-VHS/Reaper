@@ -8,7 +8,9 @@
   "source_files": [
     "domain.rpr",
     "main.rpr",
-    "checks.rpr"
+    "checks.rpr",
+    "application_shell.rpr",
+    "application_shell_checks.rpr"
   ],
   "maturity": "foundation",
   "executable_scope": [
@@ -27,7 +29,8 @@
     "Reaper typed-AST and full program frontend completion",
     "production VHS-IR producer, full typed CFG verifier and backend integration",
     "language-specific differential conformance suites",
-    "workspace import, project editing, adapter management and execution views in the GUI"
+    "workspace import, project editing, adapter management and execution views in the GUI",
+    "native application-shell renderer bridge and interaction wiring"
   ],
   "safety": {
     "ambient_filesystem_access": false,
