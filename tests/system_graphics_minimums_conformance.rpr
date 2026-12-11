@@ -1,6 +1,6 @@
 # Reaper-native conformance for system graphical minimums v1.
 assert(sgm["sgm_contract_valid"](), "system graphics catalogue contract must be valid")
-assert(size(sgm["sgm_catalog"]()) == 23, "expected 23 system graphical minimums")
+assert(size(sgm["sgm_catalog"]()) == 24, "expected 23 system graphical minimums")
 assert(sgm["sgm_report"]()[0] == "reaper.system-graphics-minimums.v1", "system graphics schema mismatch")
 
 make caption := sgm["sgm_text_line"]("test.caption", "Workspace caption", 16, 12, 300, 28, "System workspace", "primary", "semibold", true)
@@ -35,8 +35,8 @@ make item_text := sgm["sgm_text_line"]("test.item.text", "File name", 8, 8, 200,
 make list_row := sgm["sgm_list_row"]("test.list.row", "Project file", 0, 0, 280, 44, true, false, [item_text[1]])
 make menu_item := sgm["sgm_menu_item"]("test.menu.open", "Open project", 0, 0, 240, 40, "project.open", false, true, "Ctrl+O")
 make menu := sgm["sgm_menu"]("test.menu", "File menu", 0, 0, 240, 320, "vertical", [menu_item[1]])
-make tab_a := graphics["gm_tab"]("test.tab.a", "General", 0, 0, 100, 40, true, true)
-make tab_b := graphics["gm_tab"]("test.tab.b", "Advanced", 100, 0, 100, 40, false, true)
+make tab_a := sgm["sgm_tab"]("test.tab.a", "General", 0, 0, 100, 40, true, true)
+make tab_b := sgm["sgm_tab"]("test.tab.b", "Advanced", 100, 0, 100, 40, false, true)
 make tab_strip := sgm["sgm_tab_strip"]("test.tabs", "Settings tabs", 0, 0, 240, 40, "horizontal", [tab_a[1], tab_b[1]])
 make navigation := sgm["sgm_navigation_rail"]("test.nav", "Navigation", 0, 0, 72, 400, [list_row[1]])
 make divider := sgm["sgm_separator"]("test.separator", "Section separator", 0, 0, 180, 1, "horizontal")
