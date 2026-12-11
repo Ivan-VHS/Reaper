@@ -72,3 +72,16 @@ The existing Python test harness only launches these `.rpr` programs through the
 - Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
 - Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
 - Move the CLI, diagnostics, semantic analysis and compiler pipeline into Reaper in dependency order.
+
+
+### Experimental execution-kernel slice
+
+The branch `feat/selfhost-execution-kernel-v1` adds a Reaper-authored execution slice alongside the earlier bootstrap stages:
+
+- `selfhost/lexer_core.rpr` and `selfhost/program_parser_core.rpr` recognize `break` and `continue`; the self-hosted semantic pass rejects either statement outside a loop with `RPR-E3112`.
+- `selfhost/compiler.rpr` lowers these statements to explicit CFG jumps: `break` to the active loop exit and `continue` to its condition block.
+- `selfhost/runtime_core.rpr` provides checked signed-i64 arithmetic and comparison semantics.
+- `selfhost/vm_core.rpr` interprets verified `reaper.ir.v1` with separate value and storage tables plus instruction/output budgets.
+- `selfhost/native_backend_core.rpr` emits GNU assembler text for x86-64 System V ELF from that same verified IR. A host assembler/linker still creates the executable.
+
+This remains an experimental feature slice, not a complete self-hosted compiler or native object toolchain. Functions/calls, aggregate and text backend lowering, additional architectures, object writing/relocations and a Python-free bootstrap are not claimed. Conformance is wired into CI; a green source-level fixture or a generated assembly string alone is not a completed native qualification.
