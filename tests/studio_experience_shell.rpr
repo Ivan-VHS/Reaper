@@ -1,6 +1,13 @@
 import "../studio/experience_shell.rpr" as shell
 
 assert(shell["page_valid"]("editor"), "editor page is part of Studio shell")
+
+assert(shell["component_valid"]("command-palette"), "Studio reuses shared command palette")
+assert(shell["component_valid"]("taskbar"), "Studio recognizes DAK desktop chrome")
+assert(shell["component_role"]("notification-center") == "feedback", "Studio component role is shared")
+assert(shell["authorize_shell_action"]("write", true, false) == "deny-confirmation-required", "shared mutation approval applies to Studio")
+assert(shell["authorize_shell_action"]("process", true, true) == "deny-host-adapter-required", "Studio process launch remains host-owned")
+
 assert(shell["page_valid"]("conformance"), "conformance page is part of Studio shell")
 assert(not shell["page_valid"]("device-control"), "Studio shell rejects unrelated system control")
 assert(shell["command_decision"]("editor", "check", "studio_session", true, false) == "dispatch-studio-service", "check command routes to language service")
