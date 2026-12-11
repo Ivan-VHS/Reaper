@@ -19,6 +19,7 @@ No DOM or retained widget tree is mutated by the contract layer. The host consum
 ## Canonical color contract
 
 - The existing 22-token Triad file remains the single source of truth. This feature does not duplicate its HEX values or create a parallel token catalog.
+- The Reaper validator consumes a small parsed projection of each palette entry in the source order: `[number, name, hex, group, role]`. It checks all 22 sequential IDs and field shapes; the JSON file remains the actual source of values, and no derived HEX palette is stored in the `.rpr` module.
 - Color calculations use OKLCH/OKLab as their perceptual working representation. sRGB conversion exists only at the display boundary.
 - The C17 converter preserves lightness and hue while reducing chroma by a deterministic 28-step binary search when the requested color is outside the sRGB gamut.
 - The Reaper module accepts only the normalized OKLCH domain L in [0,1], C in [0,0.4], and hue in [0,360].
