@@ -151,7 +151,7 @@ export craft gm_progress(id, label, x, y, w, h, completed, total) {
 }
 export craft gm_badge(id, label, x, y, w, h, status_role) {
     when not contains(["success","warning","error","info","muted","brand"],status_role) { yield ["ERR","GM015 invalid badge status"] }
-    yield gm_blueprint(id,"badge",status_role,[x,y,w,h],[status_role,"text","none",0,512,1,0],[label],[],["status",label,false,true],["status_text_required","color_not_only_signal"],"graphics.badge.host")
+    yield gm_blueprint(id,"badge",status_role,[x,y,w,h],[status_role,"text","none",0,12,1,0],[label],[],["status",label,false,true],["status_text_required","color_not_only_signal"],"graphics.badge.host")
 }
 export craft gm_menu_item(id, label, x, y, w, h, command_key, selected, enabled) {
     when not gm_text_valid(command_key) or not gm_bool(selected) or not gm_bool(enabled) { yield ["ERR","GM016 invalid menu item"] }
