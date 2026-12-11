@@ -461,7 +461,9 @@ static RguiStatus layout_absolute(const RguiDocument *document, const RguiNode *
         };
         if (!valid_frame(&frame) ||
             !finite_between(frame.x + frame.width, -RGUI_GEOMETRY_MAX, RGUI_GEOMETRY_MAX) ||
-            !finite_between(frame.y + frame.height, -RGUI_GEOMETRY_MAX, RGUI_GEOMETRY_MAX)) {
+            !finite_between(frame.y + frame.height, -RGUI_GEOMETRY_MAX, RGUI_GEOMETRY_MAX) ||
+            !finite_between(frame.width, child->min_width, child->max_width) ||
+            !finite_between(frame.height, child->min_height, child->max_height)) {
             return RGUI_STATUS_INVALID_GEOMETRY;
         }
         items[index].id = child->id;
@@ -592,6 +594,7 @@ static RguiStatus layout_dock(const RguiDocument *document, const RguiNode *pare
         const RguiNode *child = &document->nodes[children[index]];
         RguiRect frame = remaining;
         double primary_size;
+        double cross_size;
         RguiStatus status;
         switch (child->dock_edge) {
             case RGUI_DOCK_LEFT:
@@ -599,7 +602,11 @@ static RguiStatus layout_dock(const RguiDocument *document, const RguiNode *pare
                 status = resolve_size(child->frame.width, child->min_width, child->max_width,
                                        remaining.width, &primary_size);
                 if (status != RGUI_STATUS_OK) return status;
+                status = resolve_size(0.0, child->min_height, child->max_height,
+                                      remaining.height, &cross_size);
+                if (status != RGUI_STATUS_OK) return status;
                 frame.width = primary_size;
+                frame.height = cross_size;
                 if (child->dock_edge == RGUI_DOCK_RIGHT) frame.x = remaining.x + remaining.width - primary_size;
                 remaining.width -= primary_size;
                 if (child->dock_edge == RGUI_DOCK_LEFT) remaining.x += primary_size;
@@ -609,13 +616,22 @@ static RguiStatus layout_dock(const RguiDocument *document, const RguiNode *pare
                 status = resolve_size(child->frame.height, child->min_height, child->max_height,
                                        remaining.height, &primary_size);
                 if (status != RGUI_STATUS_OK) return status;
+                status = resolve_size(0.0, child->min_width, child->max_width,
+                                      remaining.width, &cross_size);
+                if (status != RGUI_STATUS_OK) return status;
                 frame.height = primary_size;
+                frame.width = cross_size;
                 if (child->dock_edge == RGUI_DOCK_BOTTOM) frame.y = remaining.y + remaining.height - primary_size;
                 remaining.height -= primary_size;
                 if (child->dock_edge == RGUI_DOCK_TOP) remaining.y += primary_size;
                 break;
             case RGUI_DOCK_FILL:
-                frame = remaining;
+                status = resolve_size(0.0, child->min_width, child->max_width,
+                                      remaining.width, &frame.width);
+                if (status != RGUI_STATUS_OK) return status;
+                status = resolve_size(0.0, child->min_height, child->max_height,
+                                      remaining.height, &frame.height);
+                if (status != RGUI_STATUS_OK) return status;
                 break;
             default:
                 return RGUI_STATUS_INVALID_LAYOUT;
