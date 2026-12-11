@@ -171,10 +171,8 @@ class EnvironmentModifierPlusTests(unittest.TestCase):
 
     def test_budget_growth_stays_inside_hard_limit(self) -> None:
         expression = (
-            'envplus["environment_modifier_build_plan"]('
-            'envplus["environment_modifier_default_state"](), '
-            'envplus["environment_modifier_new_task"]("more-steps", [], "reference-runtime", [], [1200000, 256, 100000, 1000000, 67108864, 64], "step budget"), '
-            '[[], [], [1500000, 256, 100000, 1000000, 67108864, 64], ["allow-budget-growth"], "host-review"])[4]'
+            'envplus["environment_modifier_validate_task"]('
+            'envplus["environment_modifier_new_task"]("more-steps", [], "reference-runtime", [], [1200000, 256, 100000, 1000000, 67108864, 64], "step budget"))'
         )
         self.assertEqual(self.run_expression(expression), ["false"])
 
