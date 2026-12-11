@@ -640,6 +640,24 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
 craft compiler_analyze_program(source, tree, source_id) {
     make source_length := size(source)
     vary symbols := []
+
+    # Predeclare all top-level functions so direct calls can be resolved before
+    # the function body is lowered, including self-recursive calls.
+    vary predeclare_index := 0
+    loop while predeclare_index < size(tree[3]) {
+        make declaration := tree[3][predeclare_index]
+        when declaration[0] == "function" {
+            make function_name := declaration[2][0]
+            make duplicate := compiler_symbol_find(symbols, function_name)
+            when duplicate[0] == "OK" {
+                yield compiler_error("RPR-E3102", "duplicate function declaration: " ++ function_name, declaration[1])
+            }
+            make function_id := "function:" ++ function_name ++ ":" ++ compiler_int_text(declaration[1][2]) ++ ":" ++ compiler_int_text(declaration[1][3])
+            change symbols := push(symbols, [function_id, function_name, "function", false, declaration[2][1]])
+        }
+        change predeclare_index := predeclare_index + 1
+    }
+
     vary typed_statements := []
     vary root_effects := []
     vary index := 0
@@ -829,7 +847,7 @@ craft compiler_lower_linear_module(typed_module) {
 }
 
 craft compiler_typed_node_has_cfg(node) {
-    when node[0] == "when" or node[0] == "while" { yield true }
+    when node[0] == "when" or node[0] == "while" or node[0] == "each" or node[0] == "match" or node[0] == "function" or node[0] == "defer" { yield true }
     each child in node[6] {
         when compiler_typed_node_has_cfg(child) { yield true }
     }
