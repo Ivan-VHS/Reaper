@@ -242,7 +242,8 @@ export craft frontier_grammar_validate(grammar) {
             yield ["ERR", "RPR-FRONTIER-1027", "production left side must be a declared nonterminal"]
         }
         each rhs_name in production[1] {
-            when frontier_grammar_symbol_find(symbols, rhs_name)[0] != "OK" {
+            make rhs_symbol := frontier_grammar_symbol_find(symbols, rhs_name)
+            when rhs_symbol[0] != "OK" {
                 yield ["ERR", "RPR-FRONTIER-1028", "production references an unknown symbol"]
             }
         }
