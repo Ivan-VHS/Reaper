@@ -15,11 +15,12 @@ make occurs := frontier["frontier_type_unify"](
     []
 )
 assert(occurs[0] == "ERR", "occurs check accepted an infinite type")
-assert(frontier["frontier_type_unify"](
+make different_types := frontier["frontier_type_unify"](
     frontier["frontier_type_atom"]("i32"),
     frontier["frontier_type_atom"]("Text"),
     []
-)[0] == "ERR", "different primitive types unified")
+)
+assert(different_types[0] == "ERR", "different primitive types unified")
 
 make hierarchy := [["i32", "Number"], ["i64", "Number"], ["Number", "Any"]]
 assert(frontier["frontier_variance_accepts"](hierarchy, "covariant", "Number", "i32"), "covariance failed")
@@ -63,14 +64,16 @@ assert(limited[0] == "INCONCLUSIVE", "step-budget exhaustion was reported as saf
 make effect_contract := ["FUNCTION_EFFECTS", "read_config", ["fs.read"], ["filesystem.read.config"]]
 make manifest := ["CAPABILITY_MANIFEST", ["filesystem.read.config"]]
 assert(frontier["frontier_effect_contract_check"](effect_contract, manifest)[0] == "GRANTED", "compatible capability manifest rejected")
-assert(frontier["frontier_borrow_contract_check"]([
+make shared_borrows := frontier["frontier_borrow_contract_check"]([
     ["buffer", "reader-a", "region-a", false],
     ["buffer", "reader-b", "region-a", false]
-])[0] == "OK", "compatible shared borrows rejected")
-assert(frontier["frontier_borrow_contract_check"]([
+])
+assert(shared_borrows[0] == "OK", "compatible shared borrows rejected")
+make conflicting_borrows := frontier["frontier_borrow_contract_check"]([
     ["buffer", "writer", "region-a", true],
     ["buffer", "reader", "region-a", false]
-])[0] == "ERROR", "conflicting mutable borrow accepted")
+])
+assert(conflicting_borrows[0] == "ERROR", "conflicting mutable borrow accepted")
 
 make signature := types["function_signature"](
     "add",
@@ -79,7 +82,9 @@ make signature := types["function_signature"](
     [],
     []
 )
-assert(frontier["frontier_signature_check"](signature)[0] == "OK", "valid generic/effect signature rejected")
-assert(frontier["frontier_decidability_boundary"]("halting")[0] == "UNDECIDABLE_GENERAL_CASE", "halting problem boundary missing")
+make signature_result := frontier["frontier_signature_check"](signature)
+assert(signature_result[0] == "OK", "valid generic/effect signature rejected")
+make halting_boundary := frontier["frontier_decidability_boundary"]("halting")
+assert(halting_boundary[0] == "UNDECIDABLE_GENERAL_CASE", "halting problem boundary missing")
 
 emit "SELFHOST_LANGUAGE_FRONTIER_OK"
