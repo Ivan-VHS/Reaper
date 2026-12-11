@@ -585,10 +585,24 @@ static void test_rfs01_operator_lexing(void)
     reaper_tokens_free(&tokens);
 }
 
+static void test_zdmo_operators(void)
+{
+    const char *source = "24 +- 24 17 -- 5 8 =+ 2 7 =$= 1\n";
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+    assert(reaper_lex(source, &tokens, &error));
+    assert(has(&tokens, "+-", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "--", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "=+", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "=$=", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+}
+
 int main(void)
 {
     test_nested_brackets_precede_catalogue_operators();
     test_program();
+    test_zdmo_operators();
     test_token_byte_spans();
     test_escape();
     test_bad_escape();
@@ -605,7 +619,7 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: 14 groups passed");
+    puts("native lexer tests: 15 groups passed");
     return 0;
 }
 int main(void){test_program();test_escape();test_bad_escape();test_unterminated();test_most_surface();test_most_operator_family();test_most_russian_vocabulary();test_most_extended_aliases();test_source_offsets_are_utf8_bytes();test_utf8_columns_count_codepoints();puts("native lexer tests: 9 groups passed");return 0;}
