@@ -29,8 +29,7 @@ class SystemGraphicsMinimumsTests(unittest.TestCase):
             )
             entry = root / "system_graphics_minimums_entry.rpr"
             source = (
-                'import "frameworks/system_graphics_minimums.rpr" as sgm\n'
-                'import "frameworks/graphics_minimums.rpr" as graphics\n\n'
+                'import "frameworks/system_graphics_minimums.rpr" as sgm\n\n'
                 + fixture.read_text(encoding="utf-8")
             )
             entry.write_text(source, encoding="utf-8")
