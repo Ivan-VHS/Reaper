@@ -83,6 +83,12 @@ class ZDMOOperatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "entry budget"):
             pool.reserve("second", {"bytes": 1}, 1, memory)
 
+    def test_runtime_rejects_unknown_metadata_fields(self) -> None:
+        with self.assertRaisesRegex(Exception, "does not accept specification field"):
+            self.run_source('emit 7 =+ {rank: "gold", hidden: "not allowed"}')
+        with self.assertRaisesRegex(Exception, "does not accept specification field"):
+            self.run_source('emit 7 =$= {bytes: 8, hidden: 1}')
+
     def test_medal_is_a_typed_immutable_value(self) -> None:
         output = self.run_source(
             'make award := 5 =+ {rank: "diamond", reason: "verified"}\n'
