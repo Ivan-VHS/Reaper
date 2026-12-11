@@ -81,4 +81,3 @@ assert(runtime_mod_check == ["OK", 2], "runtime floor-modulo mismatch")
 assert(runtime_checked_binary("div", 1, 0)[0] == "ERR", "runtime division by zero was accepted")
 assert(runtime_checked_binary("add", 9223372036854775807, 1)[0] == "ERR", "runtime overflow was accepted")
 assert(runtime_compare(">=", 9, 9) == ["OK", true], "runtime comparison mismatch")
-emit "SELFHOST_RUNTIME_CORE_OK"
