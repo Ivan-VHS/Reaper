@@ -146,3 +146,91 @@ int reaper_ui_grid_plan(size_t item_count, double minimum_item_width, double gap
     else *horizontal_overflow = (double)item_count * minimum_item_width + (double)(item_count - 1u) * gap > available_width;
     return 1;
 }
+
+
+static ReaperUiRect ui_shell_rect(double x, double y, double width, double height) {
+    ReaperUiRect rect;
+    rect.x = x;
+    rect.y = y;
+    rect.width = width;
+    rect.height = height;
+    return rect;
+}
+
+int reaper_ui_shell_layout(double viewport_width, double viewport_height,
+                           int request_sidebar, int request_inspector,
+                           int request_bottom_drawer, double drawer_preferred_height,
+                           ReaperUiShellLayout *layout) {
+    ReaperUiShellLayout result = {0};
+    ReaperUiBreakpoint breakpoint;
+    double rail_width = 0.0;
+    double sidebar_width = 0.0;
+    double inspector_width = 0.0;
+    double content_x;
+    double content_width;
+    double header_height = 56.0;
+    double status_height = 28.0;
+    double content_height;
+    double drawer_height = 0.0;
+    double primary_width;
+
+    if (layout == NULL ||
+        !finite_between(viewport_width, 320.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(viewport_height, 240.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(drawer_preferred_height, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        (request_sidebar != 0 && request_sidebar != 1) ||
+        (request_inspector != 0 && request_inspector != 1) ||
+        (request_bottom_drawer != 0 && request_bottom_drawer != 1)) {
+        return 0;
+    }
+    if (!reaper_ui_breakpoint_for_width(viewport_width, &breakpoint)) return 0;
+
+    if (breakpoint == REAPER_UI_BREAKPOINT_WIDE) {
+        rail_width = 64.0;
+        if (request_sidebar) sidebar_width = 240.0;
+        if (request_inspector) inspector_width = 296.0;
+    } else if (breakpoint == REAPER_UI_BREAKPOINT_MEDIUM) {
+        rail_width = 56.0;
+        if (request_sidebar && viewport_width >= 1024.0) sidebar_width = 216.0;
+        /* The inspector becomes a sheet at medium widths. */
+    }
+
+    content_x = rail_width + sidebar_width;
+    content_width = viewport_width - content_x;
+    if (content_width < 320.0) {
+        sidebar_width = 0.0;
+        content_x = rail_width;
+        content_width = viewport_width - content_x;
+    }
+    if (inspector_width > 0.0 && content_width - inspector_width < 320.0) {
+        inspector_width = 0.0;
+    }
+    primary_width = content_width - inspector_width;
+    content_height = viewport_height - header_height - status_height;
+
+    if (request_bottom_drawer && viewport_height >= 520.0) {
+        const double maximum_drawer = viewport_height * 0.35;
+        drawer_height = drawer_preferred_height;
+        if (drawer_height < 96.0) drawer_height = 96.0;
+        if (drawer_height > maximum_drawer) drawer_height = maximum_drawer;
+        if (content_height - drawer_height < 240.0) drawer_height = 0.0;
+    }
+
+    result.navigation_rail = ui_shell_rect(0.0, 0.0, rail_width, viewport_height);
+    result.workspace_sidebar = ui_shell_rect(rail_width, 0.0, sidebar_width, viewport_height);
+    result.command_header = ui_shell_rect(content_x, 0.0, content_width, header_height);
+    result.primary = ui_shell_rect(content_x, header_height, primary_width,
+                                   content_height - drawer_height);
+    result.inspector = ui_shell_rect(content_x + primary_width, header_height,
+                                     inspector_width, content_height - drawer_height);
+    result.bottom_drawer = ui_shell_rect(content_x, viewport_height - status_height - drawer_height,
+                                         content_width, drawer_height);
+    result.status_bar = ui_shell_rect(content_x, viewport_height - status_height,
+                                      content_width, status_height);
+    result.breakpoint = breakpoint;
+    result.sidebar_collapsed = sidebar_width == 0.0;
+    result.inspector_collapsed = inspector_width == 0.0;
+    result.bottom_drawer_collapsed = drawer_height == 0.0;
+    *layout = result;
+    return 1;
+}
