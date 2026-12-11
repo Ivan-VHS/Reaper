@@ -34,7 +34,7 @@
     },
     "snapshot_tree_sha": {
       "type": "string",
-      "pattern": "^[0-9a-f]{40}$"
+      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
     },
     "captured_on": {
       "type": "string",
@@ -108,7 +108,7 @@
           },
           "blob_sha": {
             "type": "string",
-            "pattern": "^[0-9a-f]{40}$"
+            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
           },
           "bytes": {
             "type": [
