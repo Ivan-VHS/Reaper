@@ -1,6 +1,6 @@
-# Reaper-authored VM for reaper.ir.v1.
-# Runtime model: bounded SSA value table + explicit memory-slot table.
-# This VM executes the same verified basic-block IR emitted by compiler.rpr.
+# Reaper-authored VM for the shared verified reaper.ir.v1 contract.
+# Function frames are isolated. Outputs and instruction budget are shared by
+# all recursive calls. Array literals are immutable fixed-length i64 vectors.
 
 import "ir_core.rpr" as ir
 import "runtime_core.rpr" as runtime
@@ -35,21 +35,34 @@ craft vm_table_remove(table, name) {
     yield output
 }
 
-export craft vm_execute(module, source_length, max_steps, max_outputs) {
-    when max_steps < 1 or max_outputs < 0 {
-        yield ["ERR", "RPR-VM-LIMIT", "max_steps must be positive and max_outputs must be non-negative"]
+craft vm_function_find(module, name) {
+    when name == module[1] {
+        yield ["OK", [name, [], module[2], "unit"]]
     }
+    when size(module) == 5 {
+        each function_record in module[4] {
+            when function_record[0] == name { yield ["OK", function_record] }
+        }
+    }
+    yield ["ERR", "RPR-VM-FUNCTION", "unknown craft function: " ++ name]
+}
 
-    make verified := ir["ir_module_validate"](module, source_length)
-    when verified[0] != "OK" {
-        yield ["ERR", "RPR-VM-IR", "VM refused unverified IR", verified]
+craft vm_run_function(module, function_name, arguments, source_length, max_steps, max_outputs, inherited_outputs, inherited_steps, depth) {
+    when depth > 64 {
+        yield ["ERR", "RPR-VM-DEPTH", "maximum craft call depth exceeded"]
+    }
+    make function_found := vm_function_find(module, function_name)
+    when function_found[0] != "OK" { yield function_found }
+    make function_record := function_found[1]
+    when size(arguments) != size(function_record[1]) {
+        yield ["ERR", "RPR-VM-ARITY", "craft call argument count does not match function signature"]
     }
 
     vary values := []
     vary memory := []
-    vary outputs := []
-    vary current_block := module[2]
-    vary steps := 0
+    vary outputs := inherited_outputs
+    vary current_block := function_record[2]
+    vary steps := inherited_steps
     vary result := nothing
     vary finished := false
 
@@ -60,6 +73,14 @@ export craft vm_execute(module, source_length, max_steps, max_outputs) {
 
         when opcode == "const" {
             change values := vm_table_set(values, destination, operands[0])
+            yield ["OK", false]
+        }
+
+        when opcode == "arg" {
+            when operands[0] >= size(arguments) {
+                yield ["ERR", "RPR-VM-ARG", "function argument index is outside the call frame"]
+            }
+            change values := vm_table_set(values, destination, arguments[operands[0]])
             yield ["OK", false]
         }
 
@@ -111,6 +132,56 @@ export craft vm_execute(module, source_length, max_steps, max_outputs) {
             yield ["OK", false]
         }
 
+        when opcode == "array" {
+            vary items := []
+            each item_name in operands {
+                make item := vm_table_get(values, item_name)
+                when item[0] != "OK" { yield item }
+                change items := push(items, item[1])
+            }
+            change values := vm_table_set(values, destination, items)
+            yield ["OK", false]
+        }
+
+        when opcode == "array_len" {
+            make array_value := vm_table_get(values, operands[0])
+            when array_value[0] != "OK" { yield array_value }
+            change values := vm_table_set(values, destination, size(array_value[1]))
+            yield ["OK", false]
+        }
+
+        when opcode == "array_get" {
+            make array_value := vm_table_get(values, operands[0])
+            when array_value[0] != "OK" { yield array_value }
+            make index_value := vm_table_get(values, operands[1])
+            when index_value[0] != "OK" { yield index_value }
+            when index_value[1] < 0 or index_value[1] >= size(array_value[1]) {
+                yield ["ERR", "RPR-VM-BOUNDS", "array index is outside the array"]
+            }
+            change values := vm_table_set(values, destination, array_value[1][index_value[1]])
+            yield ["OK", false]
+        }
+
+        when opcode == "call" {
+            vary call_arguments := []
+            each argument_name in operands[1] {
+                make argument_value := vm_table_get(values, argument_name)
+                when argument_value[0] != "OK" { yield argument_value }
+                change call_arguments := push(call_arguments, argument_value[1])
+            }
+            make called := vm_run_function(
+                module, operands[0], call_arguments, source_length,
+                max_steps, max_outputs, outputs, steps, depth + 1
+            )
+            when called[0] != "OK" {
+                yield ["ERR", called[1], called[2]]
+            }
+            change outputs := called[2]
+            change steps := called[3]
+            change values := vm_table_set(values, destination, called[1])
+            yield ["OK", false]
+        }
+
         when opcode == "emit" {
             make value := vm_table_get(values, operands[0])
             when value[0] != "OK" { yield value }
@@ -157,7 +228,7 @@ export craft vm_execute(module, source_length, max_steps, max_outputs) {
             yield ["OK", false]
         }
 
-        yield ["ERR", "RPR-VM-OPCODE", "opcode is outside self-hosted VM v1: " ++ opcode]
+        yield ["ERR", "RPR-VM-OPCODE", "opcode is outside self-hosted VM v2: " ++ opcode]
     }
 
     loop while not finished {
@@ -190,10 +261,29 @@ export craft vm_execute(module, source_length, max_steps, max_outputs) {
         }
     }
 
-    yield ["OK", ["reaper.vm-result.v1", outputs, result, steps]]
+    yield ["OK", result, outputs, steps]
+}
+
+export craft vm_execute(module, source_length, max_steps, max_outputs) {
+    when max_steps < 1 or max_outputs < 0 {
+        yield ["ERR", "RPR-VM-LIMIT", "max_steps must be positive and max_outputs must be non-negative"]
+    }
+
+    make verified := ir["ir_module_validate"](module, source_length)
+    when verified[0] != "OK" {
+        yield ["ERR", "RPR-VM-IR", "VM refused unverified IR", verified]
+    }
+
+    make executed := vm_run_function(
+        module, module[1], [], source_length,
+        max_steps, max_outputs, [], 0, 0
+    )
+    when executed[0] != "OK" { yield executed }
+    yield ["OK", ["reaper.vm-result.v2", executed[2], executed[1], executed[3]]]
 }
 
 export vm_table_get
 export vm_table_set
+export vm_function_find
+export vm_run_function
 export vm_execute
-
