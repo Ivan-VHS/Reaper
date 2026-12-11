@@ -25,10 +25,13 @@ assert(shell["gui_shell_nodes_valid"]("memento"), "MEMENTO semantic tree must va
 assert(shell["gui_shell_nodes_valid"]("sam"), "SAM semantic tree must validate")
 assert(not shell["gui_shell_nodes_valid"]("unknown"), "unknown tree must fail closed")
 
-assert(shell["gui_component_valid"]("button", "Save", 44, 44, true), "minimum interactive target is accepted")
-assert(not shell["gui_component_valid"]("icon_button", "", 44, 44, true), "interactive controls need an accessible name")
-assert(not shell["gui_component_valid"]("button", "Tiny", 32, 32, true), "undersized focusable control is rejected")
-assert(shell["gui_component_valid"]("card", "Summary", 160, 100, false), "non-interactive card may use its own dimensions")
+assert(shell["gui_component_valid"]("button", "Save", 44, 44, true, true), "minimum interactive target is accepted")
+assert(not shell["gui_component_valid"]("icon_button", "", 44, 44, true, true), "interactive controls need an accessible name")
+assert(not shell["gui_component_valid"]("button", "Tiny", 32, 32, true, true), "undersized focusable control is rejected")
+assert(shell["gui_component_valid"]("card", "Summary", 160, 100, false, false), "non-interactive card may use its own dimensions")
+assert(not shell["gui_component_valid"]("button", "Save", 44, 44, true, false), "focusable controls need visible focus")
+assert(not shell["gui_component_valid"]("unknown", "Unknown", 44, 44, false, false), "unregistered controls are rejected")
+assert(not shell["gui_component_valid"]("card", "Summary", 160, 100, true, true), "non-interactive cards cannot enter focus order")
 
 assert(shell["gui_action_admission"]("ui.navigate", "ui.navigate", "ui.navigate", "user_session", false, true) == "dispatch-host-adapter", "navigation routes only through a ready host")
 assert(shell["gui_action_admission"]("file.delete", "file.delete", "file.delete", "user_session", false, true) == "deny-confirmation", "destructive file action needs confirmation")
