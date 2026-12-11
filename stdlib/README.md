@@ -36,3 +36,16 @@ Import bounded game-command and simulation-profile validators with:
     emit valid
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
+
+## Quantum Semantic Runtime v1
+
+Import the modular reasoning and runtime-contract facade with:
+
+    import "stdlib/quantum_semantic_runtime.rpr" as qsr
+    emit qsr["qsr_module_catalog"]()
+
+The facade groups deterministic hypothesis-space reasoning, semantic/syntax projections,
+allocation observations, logical lifecycle generations, isolation and stream ledgers, and
+function/parameter directives. These are source-level contracts over the current reference
+runtime; consult `docs/QUANTUM_SEMANTIC_RUNTIME_V1.md` for the exact implementation and
+host/compiler qualification boundaries.
