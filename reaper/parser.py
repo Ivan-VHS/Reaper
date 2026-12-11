@@ -36,7 +36,8 @@ _PRECEDENCE = {
     "AND": 3,
     "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
     "++": 5, "..": 5,
-    "+": 6, "-": 6,
+    "+": 6, "-": 6, "+-": 6, "--": 6,
+    "=+": 2, "=$=": 2,
     "*": 7, "/": 7, "//": 7, "%": 7,
     "**": 8,
 }
@@ -499,6 +500,15 @@ class Parser:
                 left = Node(
                     "index", token, children=[left, index],
                     span=Span.cover(left.span, token.span, closing.span),
+                )
+                continue
+
+            if self._match("."):
+                token = self._previous()
+                member = self._consume("IDENT", "expected a member name after '.'")
+                left = Node(
+                    "member", token, value=member.value, children=[left],
+                    end_token=member,
                 )
                 continue
 
