@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "semantic-novelty-engine-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper",
+    "python"
+  ],
+  "rationale": "Reaper owns semantic contracts; C17 provides bounded numerical primitives, while Python tests the reference interpreter and module integration."
+}
