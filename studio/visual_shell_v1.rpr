@@ -22,13 +22,13 @@ export craft semantic_palette_valid(tokens) {
     }
     vary expected_id := 1
     each token in tokens {
-        when kind(token) != "list" or size(token) != 3 {
+        when kind(token) != "list" or size(token) != 5 {
             yield false
         }
-        when kind(token[0]) != "number" or kind(token[1]) != "text" or kind(token[2]) != "text" {
+        when kind(token[0]) != "number" or kind(token[1]) != "text" or kind(token[2]) != "text" or kind(token[3]) != "text" or kind(token[4]) != "text" {
             yield false
         }
-        when token[0] != expected_id or token[1] == "" or token[2] == "" {
+        when token[0] != expected_id or token[1] == "" or size(token[2]) != 7 or token[3] == "" or token[4] == "" {
             yield false
         }
         change expected_id := expected_id + 1
@@ -141,7 +141,10 @@ export craft color_vision_gate(delta_e76) {
 }
 
 export craft glass_material(data_density, background_luminance, motion_speed, focused) {
-    when kind(focused) != "boolean" or data_density < 0 or data_density > 1 or background_luminance < 0 or background_luminance > 1 or motion_speed < 0 or motion_speed > 1 {
+    when kind(data_density) != "number" or kind(background_luminance) != "number" or kind(motion_speed) != "number" or kind(focused) != "boolean" {
+        yield ["ERR", "VIS-E029", "glass numeric inputs and focus flag must be valid"]
+    }
+    when data_density < 0 or data_density > 1 or background_luminance < 0 or background_luminance > 1 or motion_speed < 0 or motion_speed > 1 {
         yield ["ERR", "VIS-E015", "glass inputs are outside the normalized domain"]
     }
     make ior := 1 + 0.45 * data_density
@@ -214,8 +217,8 @@ export craft spring_contract(mass, stiffness, damping) {
 }
 
 export craft frame_budget(frame_time_us, target_fps) {
-    when kind(frame_time_us) != "number" {
-        yield ["ERR", "VIS-E023", "frame time must be numeric"]
+    when kind(frame_time_us) != "number" or kind(target_fps) != "number" {
+        yield ["ERR", "VIS-E023", "frame time and target fps must be numeric"]
     }
     when target_fps == 60 and frame_time_us <= 16666 {
         yield ["OK", "full-fidelity", 16666]
@@ -235,6 +238,11 @@ export craft frame_budget(frame_time_us, target_fps) {
 export craft adjudicate_layout_balance(snapshot) {
     when kind(snapshot) != "list" or size(snapshot) != 7 {
         yield ["ERR", "VIS-E025", "layout snapshot requires seven bounded fields"]
+    }
+    each value in snapshot {
+        when kind(value) != "number" {
+            yield ["ERR", "VIS-E030", "layout dimensions must be numeric"]
+        }
     }
     when snapshot[0] < 1 or snapshot[1] < 1 or snapshot[2] < 0 or snapshot[3] < 1 or snapshot[4] < 0 or snapshot[5] < 0 or snapshot[6] < 24 {
         yield ["ERR", "VIS-E026", "layout geometry violates minimum constraints"]
