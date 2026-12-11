@@ -101,5 +101,11 @@ class SelfHostingBootstrapTests(unittest.TestCase):
             "SELFHOST_EXECUTION_KERNEL_TESTS_OK",
         )
 
+    def test_reaper_execution_kernel_v2_runs_on_the_reference_runtime(self) -> None:
+        self._run_selfhost_program(
+            "selfhost/execution_kernel_v2_tests.rpr",
+            "SELFHOST_EXECUTION_KERNEL_V2_OK",
+        )
+
 if __name__ == "__main__":
     unittest.main()
