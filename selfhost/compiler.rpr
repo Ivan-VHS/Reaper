@@ -594,6 +594,11 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
                     change has_otherwise := true
                     make body := analyze_block(arm[3][0], symbols, loop_depth, function_id, in_defer)
                     when body[0] != "OK" { yield body }
+                    each effect in body[3] {
+                        when not compiler_effect_has(match_effects, effect) {
+                            change match_effects := push(match_effects, effect)
+                        }
+                    }
                     make typed_arm := compiler_typed_node("case_else", unit_type, nothing, body[3], compiler_node_span(source, arm), nothing, [body[1]], source_length)
                     when typed_arm[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed otherwise arm", arm[1]) }
                     change typed_arms := push(typed_arms, typed_arm[1])
@@ -603,7 +608,7 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
         }
         vary children := [subject[1]]
         each arm in typed_arms { change children := push(children, arm) }
-        make typed_match := compiler_typed_node("match", unit_type, nothing, [], span, nothing, children, source_length)
+        make typed_match := compiler_typed_node("match", unit_type, nothing, match_effects, span, nothing, children, source_length)
         when typed_match[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed match", token) }
         yield ["OK", typed_match[1], symbols]
     }
