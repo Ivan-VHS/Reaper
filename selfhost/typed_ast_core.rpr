@@ -5,7 +5,7 @@
 # This module validates Typed AST structure; it does not infer types or resolve names.
 
 craft typed_ast_kind_supported(kind) {
-    yield kind == "program" or kind == "block" or kind == "declare" or kind == "change" or kind == "emit" or kind == "yield" or kind == "function" or kind == "when" or kind == "each" or kind == "while" or kind == "import" or kind == "export" or kind == "expression" or kind == "literal" or kind == "name" or kind == "unary" or kind == "binary" or kind == "call" or kind == "index" or kind == "list" or kind == "break" or kind == "continue"
+    yield kind == "program" or kind == "block" or kind == "declare" or kind == "change" or kind == "emit" or kind == "yield" or kind == "function" or kind == "when" or kind == "each" or kind == "while" or kind == "import" or kind == "export" or kind == "expression" or kind == "literal" or kind == "name" or kind == "unary" or kind == "binary" or kind == "call" or kind == "index" or kind == "list" or kind == "break" or kind == "continue" or kind == "match" or kind == "case" or kind == "case_else" or kind == "defer"
 }
 
 craft typed_ast_type_shape_valid(type_value) {
@@ -14,7 +14,7 @@ craft typed_ast_type_shape_valid(type_value) {
     when size(type_value[1]) == 0 { yield false }
 
     when type_value[0] == "primitive" {
-        when type_value[1] != "unit" and type_value[1] != "bool" and type_value[1] != "char" and type_value[1] != "text" and type_value[1] != "never" and type_value[1] != "unknown" and type_value[1] != "i8" and type_value[1] != "i16" and type_value[1] != "i32" and type_value[1] != "i64" and type_value[1] != "i128" and type_value[1] != "u8" and type_value[1] != "u16" and type_value[1] != "u32" and type_value[1] != "u64" and type_value[1] != "u128" and type_value[1] != "f32" and type_value[1] != "f64" {
+        when type_value[1] != "unit" and type_value[1] != "bool" and type_value[1] != "char" and type_value[1] != "text" and type_value[1] != "never" and type_value[1] != "unknown" and type_value[1] != "i8" and type_value[1] != "i16" and type_value[1] != "i32" and type_value[1] != "i64" and type_value[1] != "i128" and type_value[1] != "u8" and type_value[1] != "u16" and type_value[1] != "u32" and type_value[1] != "u64" and type_value[1] != "u128" and type_value[1] != "f32" and type_value[1] != "f64" and type_value[1] != "function" {
             yield false
         }
         when size(type_value[2]) != 0 or size(type_value[3]) != 0 { yield false }
