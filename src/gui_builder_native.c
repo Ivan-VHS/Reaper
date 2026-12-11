@@ -6,6 +6,59 @@ static int valid_color(uint32_t color) {
     return (color & 0xFF000000u) == 0u;
 }
 
+static size_t find_node_index(const RguiDocument *document, uint32_t id) {
+    size_t index;
+    for (index = 0u; index < document->node_count; ++index) {
+        if (document->nodes[index].id == id) return index;
+    }
+    return RGUI_MAX_NODES;
+}
+
+static RguiNativeStatus resolve_document_frames(
+    const RguiDocument *document,
+    RguiRect frames[RGUI_MAX_NODES]
+) {
+    unsigned char resolved[RGUI_MAX_NODES] = {0};
+    size_t root_index = find_node_index(document, document->root_id);
+    size_t pass;
+    size_t index;
+    if (root_index == RGUI_MAX_NODES) return RGUI_NATIVE_STATUS_INVALID_ARGUMENT;
+    frames[root_index] = (RguiRect){0.0, 0.0, document->viewport_width, document->viewport_height};
+    resolved[root_index] = 1u;
+    for (pass = 0u; pass < document->node_count; ++pass) {
+        int progress = 0;
+        for (index = 0u; index < document->node_count; ++index) {
+            const RguiNode *parent = &document->nodes[index];
+            const RguiComponentDescriptor *descriptor;
+            RguiLayoutItem children[RGUI_MAX_NODES];
+            size_t child_count = 0u;
+            size_t child_index;
+            if (resolved[index] == 0u) continue;
+            descriptor = rgui_component_find(parent->kind);
+            if (descriptor == NULL) return RGUI_NATIVE_STATUS_INVALID_ARGUMENT;
+            if ((descriptor->flags & RGUI_COMPONENT_CONTAINER) == 0u) continue;
+            if (rgui_layout_children(document, parent->id, &frames[index],
+                                     children, RGUI_MAX_NODES, &child_count) != RGUI_STATUS_OK) {
+                return RGUI_NATIVE_STATUS_INVALID_ARGUMENT;
+            }
+            for (child_index = 0u; child_index < child_count; ++child_index) {
+                size_t node_index = find_node_index(document, children[child_index].id);
+                if (node_index == RGUI_MAX_NODES) return RGUI_NATIVE_STATUS_INVALID_ARGUMENT;
+                if (resolved[node_index] == 0u) {
+                    frames[node_index] = children[child_index].frame;
+                    resolved[node_index] = 1u;
+                    progress = 1;
+                }
+            }
+        }
+        if (!progress) break;
+    }
+    for (index = 0u; index < document->node_count; ++index) {
+        if (resolved[index] == 0u) return RGUI_NATIVE_STATUS_INVALID_ARGUMENT;
+    }
+    return RGUI_NATIVE_STATUS_OK;
+}
+
 RguiNativeStatus rgui_native_theme_validate(const RguiNativeThemeV1 *theme) {
     if (theme == NULL) return RGUI_NATIVE_STATUS_INVALID_ARGUMENT;
     if (theme->struct_size != (uint32_t)sizeof(*theme) ||
@@ -78,6 +131,7 @@ RguiNativeStatus rgui_native_render_document(const RguiNativeHostV1 *host,
                                              const RguiDocument *document,
                                              const RguiNativeThemeV1 *theme) {
     RguiNativeStatus status;
+    RguiRect frames[RGUI_MAX_NODES];
     size_t index;
     if (surface == NULL || document == NULL) return RGUI_NATIVE_STATUS_INVALID_ARGUMENT;
     status = rgui_native_host_validate(host);
@@ -87,6 +141,8 @@ RguiNativeStatus rgui_native_render_document(const RguiNativeHostV1 *host,
     if (rgui_document_validate(document) != RGUI_STATUS_OK) {
         return RGUI_NATIVE_STATUS_INVALID_ARGUMENT;
     }
+    status = resolve_document_frames(document, frames);
+    if (status != RGUI_NATIVE_STATUS_OK) return status;
     if (host->begin_frame(host->context, surface, theme) != 0) {
         return RGUI_NATIVE_STATUS_HOST_FAILURE;
     }
@@ -102,7 +158,7 @@ RguiNativeStatus rgui_native_render_document(const RguiNativeHostV1 *host,
         command.node_id = node->id;
         command.component = node->kind;
         command.flags = node->flags;
-        command.frame = node->frame;
+        command.frame = frames[index];
         command.caption = node->text[0] != '\0' ? node->text : descriptor->name;
         command.action_name = node->on_click;
         command.action_message = node->event_message;
