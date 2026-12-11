@@ -891,6 +891,8 @@ craft compiler_lower_cfg_module(typed_module) {
     vary slot_counter := 0
     vary bindings := []
     vary loop_stack := []
+    vary defer_scopes := []
+    vary functions := []
     vary current_terminated := false
 
     craft fresh_temp() {
@@ -935,10 +937,45 @@ craft compiler_lower_cfg_module(typed_module) {
         yield ["OK", true]
     }
 
+    craft defer_scope_pop() {
+        when size(defer_scopes) == 0 { yield ["ERR", "defer scope stack is empty"] }
+        vary remaining := []
+        vary index := 0
+        loop while index < size(defer_scopes) - 1 {
+            change remaining := push(remaining, defer_scopes[index])
+            change index := index + 1
+        }
+        change defer_scopes := remaining
+        yield ["OK", true]
+    }
+
+    craft unwind_defers(target_depth) {
+        when target_depth < 0 or target_depth > size(defer_scopes) {
+            yield ["ERR", "invalid defer unwind depth", target_depth]
+        }
+        loop while size(defer_scopes) > target_depth and not current_terminated {
+            make scope_index := size(defer_scopes) - 1
+            make actions := defer_scopes[scope_index]
+            vary action_index := size(actions) - 1
+            loop while action_index >= 0 and not current_terminated {
+                make ignored_action := lower_block(actions[action_index])
+                change action_index := action_index - 1
+            }
+            when not current_terminated {
+                make popped := defer_scope_pop()
+                when popped[0] != "OK" { yield popped }
+            }
+        }
+        yield ["OK", true]
+    }
+
     craft lower_expression(node) {
         make kind := node[0]
         make span := node[4]
         make result_type := node[1][1]
+        when node[1][0] == "compound" and node[1][1] == "Array" {
+            change result_type := "Array<i64>"
+        }
 
         when kind == "literal" {
             make destination := fresh_temp()
@@ -955,6 +992,32 @@ craft compiler_lower_cfg_module(typed_module) {
             make destination := fresh_temp()
             make loaded := append_instruction(compiler_instruction("load", destination, [found[1]], result_type, span))
             when loaded[0] != "OK" { yield loaded }
+            yield ["OK", destination]
+        }
+
+        when kind == "list" {
+            vary items := []
+            each child in node[6] {
+                make item := lower_expression(child)
+                when item[0] != "OK" { yield item }
+                change items := push(items, item[1])
+            }
+            make destination := fresh_temp()
+            make emitted := append_instruction(compiler_instruction("array", destination, items, "Array<i64>", span))
+            when emitted[0] != "OK" { yield emitted }
+            yield ["OK", destination]
+        }
+
+        when kind == "call" {
+            vary arguments := []
+            each child in node[6] {
+                make argument := lower_expression(child)
+                when argument[0] != "OK" { yield argument }
+                change arguments := push(arguments, argument[1])
+            }
+            make destination := fresh_temp()
+            make called := append_instruction(compiler_instruction("call", destination, [node[5], arguments], result_type, span))
+            when called[0] != "OK" { yield called }
             yield ["OK", destination]
         }
 
@@ -1001,9 +1064,58 @@ craft compiler_lower_cfg_module(typed_module) {
         yield ["ERR", "RPR-E4104", "typed expression has no CFG lowering", 1, 1, kind]
     }
 
+    craft lower_block(block_node) {
+        make original_depth := size(defer_scopes)
+        change defer_scopes := push(defer_scopes, [])
+        vary index := 0
+        loop while index < size(block_node[6]) and not current_terminated {
+            make lowered := lower_statement(block_node[6][index])
+            when lowered[0] != "OK" { yield lowered }
+            change index := index + 1
+        }
+
+        when not current_terminated {
+            make actions := defer_scopes[original_depth]
+            vary action_index := size(actions) - 1
+            loop while action_index >= 0 and not current_terminated {
+                make ignored_action := lower_block(actions[action_index])
+                change action_index := action_index - 1
+            }
+        }
+
+        when size(defer_scopes) > original_depth {
+            make popped := defer_scope_pop()
+            when popped[0] != "OK" { yield popped }
+        }
+        yield ["OK", true]
+    }
+
     craft lower_statement(node) {
         make kind := node[0]
         make span := node[4]
+
+        when kind == "function" {
+            yield ["OK", true]
+        }
+
+        when kind == "defer" {
+            when size(defer_scopes) == 0 {
+                yield ["ERR", "RPR-E4108", "defer must be registered inside a lexical block", 1, 1]
+            }
+            make last_scope := size(defer_scopes) - 1
+            vary updated_scopes := []
+            vary scope_index := 0
+            loop while scope_index < size(defer_scopes) {
+                when scope_index == last_scope {
+                    change updated_scopes := push(updated_scopes, push(defer_scopes[scope_index], node[6][0]))
+                } otherwise {
+                    change updated_scopes := push(updated_scopes, defer_scopes[scope_index])
+                }
+                change scope_index := scope_index + 1
+            }
+            change defer_scopes := updated_scopes
+            yield ["OK", true]
+        }
 
         when kind == "declare" {
             make value := lower_expression(node[6][0])
@@ -1038,6 +1150,16 @@ craft compiler_lower_cfg_module(typed_module) {
             yield ["OK", true]
         }
 
+        when kind == "yield" {
+            make value := lower_expression(node[6][0])
+            when value[0] != "OK" { yield value }
+            make cleaned := unwind_defers(0)
+            when cleaned[0] != "OK" { yield cleaned }
+            make returned := terminate_block(compiler_instruction("return", nothing, [value[1]], "i64", span))
+            when returned[0] != "OK" { yield returned }
+            yield ["OK", true]
+        }
+
         when kind == "expression" {
             make ignored := lower_expression(node[6][0])
             when ignored[0] != "OK" { yield ignored }
@@ -1059,12 +1181,8 @@ craft compiler_lower_cfg_module(typed_module) {
             when branched[0] != "OK" { yield branched }
 
             make selected_yes := select_block(yes_block_id)
-            vary branch_index := 0
-            loop while branch_index < size(node[6][1][6]) and not current_terminated {
-                make yes_lowered := lower_statement(node[6][1][6][branch_index])
-                when yes_lowered[0] != "OK" { yield yes_lowered }
-                change branch_index := branch_index + 1
-            }
+            make yes_lowered := lower_block(node[6][1])
+            when yes_lowered[0] != "OK" { yield yes_lowered }
             when not current_terminated {
                 make yes_jump := terminate_block(compiler_instruction("jump", nothing, [join_block_id], "unit", span))
                 when yes_jump[0] != "OK" { yield yes_jump }
@@ -1072,18 +1190,64 @@ craft compiler_lower_cfg_module(typed_module) {
 
             when has_else {
                 make selected_no := select_block(no_block_id)
-                change branch_index := 0
-                loop while branch_index < size(node[6][2][6]) and not current_terminated {
-                    make no_lowered := lower_statement(node[6][2][6][branch_index])
-                    when no_lowered[0] != "OK" { yield no_lowered }
-                    change branch_index := branch_index + 1
-                }
+                make no_lowered := lower_block(node[6][2])
+                when no_lowered[0] != "OK" { yield no_lowered }
                 when not current_terminated {
                     make no_jump := terminate_block(compiler_instruction("jump", nothing, [join_block_id], "unit", span))
                     when no_jump[0] != "OK" { yield no_jump }
                 }
             }
 
+            make selected_join := select_block(join_block_id)
+            yield ["OK", true]
+        }
+
+        when kind == "match" {
+            make subject := lower_expression(node[6][0])
+            when subject[0] != "OK" { yield subject }
+            make join_block_id := fresh_block()
+            vary has_otherwise := false
+            vary arm_index := 1
+            loop while arm_index < size(node[6]) and not current_terminated {
+                make arm := node[6][arm_index]
+                when arm[0] == "case" {
+                    when has_otherwise {
+                        yield ["ERR", "RPR-E4109", "otherwise arm must be final during match lowering", 1, 1]
+                    }
+                    make pattern := lower_expression(arm[6][0])
+                    when pattern[0] != "OK" { yield pattern }
+                    make compared := fresh_temp()
+                    make comparison := append_instruction(compiler_instruction("compare", compared, [subject[1], pattern[1], "=="], "bool", arm[4]))
+                    when comparison[0] != "OK" { yield comparison }
+                    make arm_block_id := fresh_block()
+                    make next_block_id_for_match := fresh_block()
+                    make branch := terminate_block(compiler_instruction("branch", nothing, [compared, arm_block_id, next_block_id_for_match], "unit", arm[4]))
+                    when branch[0] != "OK" { yield branch }
+                    make selected_arm := select_block(arm_block_id)
+                    make body := lower_block(arm[6][1])
+                    when body[0] != "OK" { yield body }
+                    when not current_terminated {
+                        make join := terminate_block(compiler_instruction("jump", nothing, [join_block_id], "unit", arm[4]))
+                        when join[0] != "OK" { yield join }
+                    }
+                    make selected_next := select_block(next_block_id_for_match)
+                } otherwise {
+                    when arm[0] == "case_else" {
+                        change has_otherwise := true
+                        make body := lower_block(arm[6][0])
+                        when body[0] != "OK" { yield body }
+                        when not current_terminated {
+                            make join := terminate_block(compiler_instruction("jump", nothing, [join_block_id], "unit", arm[4]))
+                            when join[0] != "OK" { yield join }
+                        }
+                    }
+                }
+                change arm_index := arm_index + 1
+            }
+            when not has_otherwise and not current_terminated {
+                make fallback := terminate_block(compiler_instruction("jump", nothing, [join_block_id], "unit", span))
+                when fallback[0] != "OK" { yield fallback }
+            }
             make selected_join := select_block(join_block_id)
             yield ["OK", true]
         }
@@ -1101,18 +1265,93 @@ craft compiler_lower_cfg_module(typed_module) {
             make loop_branch := terminate_block(compiler_instruction("branch", nothing, [condition[1], body_block_id, exit_block_id], "unit", span))
             when loop_branch[0] != "OK" { yield loop_branch }
 
-            change loop_stack := push(loop_stack, [condition_block_id, exit_block_id])
+            change loop_stack := push(loop_stack, [condition_block_id, exit_block_id, size(defer_scopes)])
             make selected_body := select_block(body_block_id)
-            vary body_index := 0
-            loop while body_index < size(node[6][1][6]) and not current_terminated {
-                make body_lowered := lower_statement(node[6][1][6][body_index])
-                when body_lowered[0] != "OK" { yield body_lowered }
-                change body_index := body_index + 1
-            }
+            make body_lowered := lower_block(node[6][1])
+            when body_lowered[0] != "OK" { yield body_lowered }
             when not current_terminated {
                 make repeat := terminate_block(compiler_instruction("jump", nothing, [condition_block_id], "unit", span))
                 when repeat[0] != "OK" { yield repeat }
             }
+
+            vary outer_loop_stack := []
+            vary loop_index := 0
+            loop while loop_index < size(loop_stack) - 1 {
+                change outer_loop_stack := push(outer_loop_stack, loop_stack[loop_index])
+                change loop_index := loop_index + 1
+            }
+            change loop_stack := outer_loop_stack
+            make selected_exit := select_block(exit_block_id)
+            yield ["OK", true]
+        }
+
+        when kind == "each" {
+            make array_value := lower_expression(node[6][0])
+            when array_value[0] != "OK" { yield array_value }
+            make length_value := fresh_temp()
+            make length_instruction := append_instruction(compiler_instruction("array_len", length_value, [array_value[1]], "i64", span))
+            when length_instruction[0] != "OK" { yield length_instruction }
+            make counter_slot := fresh_slot()
+            make counter_alloc := append_instruction(compiler_instruction("alloc", counter_slot, [], "slot:i64", span))
+            when counter_alloc[0] != "OK" { yield counter_alloc }
+            make zero_value := fresh_temp()
+            make zero_instruction := append_instruction(compiler_instruction("const", zero_value, [0], "i64", span))
+            when zero_instruction[0] != "OK" { yield zero_instruction }
+            make counter_store := append_instruction(compiler_instruction("store", counter_slot, [zero_value], "unit", span))
+            when counter_store[0] != "OK" { yield counter_store }
+
+            make condition_block_id := fresh_block()
+            make body_block_id := fresh_block()
+            make increment_block_id := fresh_block()
+            make exit_block_id := fresh_block()
+            make enter_loop := terminate_block(compiler_instruction("jump", nothing, [condition_block_id], "unit", span))
+            when enter_loop[0] != "OK" { yield enter_loop }
+
+            make selected_condition := select_block(condition_block_id)
+            make counter_value := fresh_temp()
+            make counter_load := append_instruction(compiler_instruction("load", counter_value, [counter_slot], "i64", span))
+            when counter_load[0] != "OK" { yield counter_load }
+            make in_bounds := fresh_temp()
+            make compare_length := append_instruction(compiler_instruction("compare", in_bounds, [counter_value, length_value, "<"], "bool", span))
+            when compare_length[0] != "OK" { yield compare_length }
+            make loop_branch := terminate_block(compiler_instruction("branch", nothing, [in_bounds, body_block_id, exit_block_id], "unit", span))
+            when loop_branch[0] != "OK" { yield loop_branch }
+
+            change loop_stack := push(loop_stack, [increment_block_id, exit_block_id, size(defer_scopes)])
+            make selected_body := select_block(body_block_id)
+            make body_index_value := fresh_temp()
+            make body_index_load := append_instruction(compiler_instruction("load", body_index_value, [counter_slot], "i64", span))
+            when body_index_load[0] != "OK" { yield body_index_load }
+            make item_value := fresh_temp()
+            make item_instruction := append_instruction(compiler_instruction("array_get", item_value, [array_value[1], body_index_value], "i64", span))
+            when item_instruction[0] != "OK" { yield item_instruction }
+            make item_slot := fresh_slot()
+            make item_alloc := append_instruction(compiler_instruction("alloc", item_slot, [], "slot:i64", span))
+            when item_alloc[0] != "OK" { yield item_alloc }
+            change bindings := compiler_temp_bind(bindings, node[2], item_slot)
+            make item_store := append_instruction(compiler_instruction("store", item_slot, [item_value], "unit", span))
+            when item_store[0] != "OK" { yield item_store }
+            make body_lowered := lower_block(node[6][1])
+            when body_lowered[0] != "OK" { yield body_lowered }
+            when not current_terminated {
+                make next_iteration := terminate_block(compiler_instruction("jump", nothing, [increment_block_id], "unit", span))
+                when next_iteration[0] != "OK" { yield next_iteration }
+            }
+
+            make selected_increment := select_block(increment_block_id)
+            make old_counter := fresh_temp()
+            make old_counter_load := append_instruction(compiler_instruction("load", old_counter, [counter_slot], "i64", span))
+            when old_counter_load[0] != "OK" { yield old_counter_load }
+            make one := fresh_temp()
+            make one_instruction := append_instruction(compiler_instruction("const", one, [1], "i64", span))
+            when one_instruction[0] != "OK" { yield one_instruction }
+            make next_counter := fresh_temp()
+            make increment := append_instruction(compiler_instruction("add", next_counter, [old_counter, one], "i64", span))
+            when increment[0] != "OK" { yield increment }
+            make increment_store := append_instruction(compiler_instruction("store", counter_slot, [next_counter], "unit", span))
+            when increment_store[0] != "OK" { yield increment_store }
+            make repeat := terminate_block(compiler_instruction("jump", nothing, [condition_block_id], "unit", span))
+            when repeat[0] != "OK" { yield repeat }
 
             vary outer_loop_stack := []
             vary loop_index := 0
@@ -1130,6 +1369,8 @@ craft compiler_lower_cfg_module(typed_module) {
                 yield ["ERR", "RPR-E4107", kind ++ " reached CFG lowering without an active loop", 1, 1]
             }
             make targets := loop_stack[size(loop_stack) - 1]
+            make cleaned := unwind_defers(targets[2])
+            when cleaned[0] != "OK" { yield cleaned }
             vary target_block := targets[1]
             when kind == "continue" { change target_block := targets[0] }
             make transfer := terminate_block(compiler_instruction("jump", nothing, [target_block], "unit", span))
@@ -1140,19 +1381,51 @@ craft compiler_lower_cfg_module(typed_module) {
         yield ["ERR", "RPR-E4104", "typed statement has no CFG lowering", 1, 1, kind]
     }
 
-    vary top_index := 0
-    loop while top_index < size(root[6]) and not current_terminated {
-        make lowered := lower_statement(root[6][top_index])
-        when lowered[0] != "OK" { yield lowered }
-        change top_index := top_index + 1
-    }
-
+    make main_lowered := lower_block(root)
+    when main_lowered[0] != "OK" { yield main_lowered }
     when not current_terminated {
         make final_return := terminate_block(compiler_instruction("return", nothing, [], "unit", [source_length, source_length]))
         when final_return[0] != "OK" { yield final_return }
     }
 
-    make module := ["reaper.ir.v1", "main", 0, blocks]
+    each statement in root[6] {
+        when statement[0] == "function" {
+            make function_entry := fresh_block()
+            make selected_function := select_block(function_entry)
+            change bindings := []
+            change loop_stack := []
+            change defer_scopes := []
+
+            make function_name := statement[5][0]
+            make parameter_bindings := statement[5][1]
+            vary parameter_index := 0
+            loop while parameter_index < size(parameter_bindings) {
+                make argument_value := fresh_temp()
+                make argument_instruction := append_instruction(compiler_instruction("arg", argument_value, [parameter_index], "i64", statement[4]))
+                when argument_instruction[0] != "OK" { yield argument_instruction }
+                make parameter_slot := fresh_slot()
+                make parameter_alloc := append_instruction(compiler_instruction("alloc", parameter_slot, [], "slot:i64", statement[4]))
+                when parameter_alloc[0] != "OK" { yield parameter_alloc }
+                change bindings := compiler_temp_bind(bindings, parameter_bindings[parameter_index], parameter_slot)
+                make parameter_store := append_instruction(compiler_instruction("store", parameter_slot, [argument_value], "unit", statement[4]))
+                when parameter_store[0] != "OK" { yield parameter_store }
+                change parameter_index := parameter_index + 1
+            }
+
+            make function_body := lower_block(statement[6][0])
+            when function_body[0] != "OK" { yield function_body }
+            when not current_terminated {
+                make default_return := fresh_temp()
+                make default_zero := append_instruction(compiler_instruction("const", default_return, [0], "i64", statement[4]))
+                when default_zero[0] != "OK" { yield default_zero }
+                make default_terminator := terminate_block(compiler_instruction("return", nothing, [default_return], "i64", statement[4]))
+                when default_terminator[0] != "OK" { yield default_terminator }
+            }
+            change functions := push(functions, [function_name, parameter_bindings, function_entry, "i64"])
+        }
+    }
+
+    make module := ["reaper.ir.v1", "main", 0, blocks, functions]
     make valid := ir["ir_module_validate"](module, source_length)
     when valid[0] != "OK" {
         yield ["ERR", "RPR-E4105", "CFG lowering failed IR verification", 1, 1, valid]
