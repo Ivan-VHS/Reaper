@@ -1,0 +1,64 @@
+# Layer contract: Memory & Allocators.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "memory-management",
+        "Memory & Allocators",
+        "Memory ownership, allocation strategies, address spaces, garbage collection and memory faults.",
+        "domains/technical_vocabulary/layers/memory-management.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0011",
+            "RPR-TVT-0055",
+            "RPR-TVT-0056",
+            "RPR-TVT-0058",
+            "RPR-TVT-0100",
+            "RPR-TVT-0101",
+            "RPR-TVT-0102",
+            "RPR-TVT-0103",
+            "RPR-TVT-0104",
+            "RPR-TVT-0105",
+            "RPR-TVT-0106",
+            "RPR-TVT-0107",
+            "RPR-TVT-0108",
+            "RPR-TVT-0109",
+            "RPR-TVT-0110",
+            "RPR-TVT-0111",
+            "RPR-TVT-0112",
+            "RPR-TVT-0113",
+            "RPR-TVT-0114",
+            "RPR-TVT-0115",
+            "RPR-TVT-0116",
+            "RPR-TVT-0117",
+            "RPR-TVT-0118",
+            "RPR-TVT-0119",
+            "RPR-TVT-0120",
+            "RPR-TVT-0121",
+            "RPR-TVT-0122",
+            "RPR-TVT-0123",
+            "RPR-TVT-0124",
+            "RPR-TVT-0125",
+            "RPR-TVT-0126"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "memory-management" or layer[5] != "metadata_only" or size(layer[6]) != 31 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}

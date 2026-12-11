@@ -1,0 +1,29 @@
+# Generated Reaper vocabulary module. Regenerate from the canonical source catalog.
+# Metadata only: this file does not implement the technology named by the term.
+
+export craft vocabulary_term_module() {
+    yield [
+        "reaper.technical-vocabulary.term.v1",
+        "RPR-TVT-0242",
+        "каскадные таблицы стилей",
+        "каскадные таблицы стилей (CSS)",
+        ["CSS"],
+        "web-frontend",
+        "Web Runtime & Frontend",
+        "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0242.rpr",
+        "metadata_only",
+        "catalog_contract",
+        242
+    ]
+}
+
+export craft vocabulary_term_module_valid() {
+    make item := vocabulary_term_module()
+    when kind(item) != "list" {
+        yield false
+    }
+    when size(item) != 11 {
+        yield false
+    }
+    yield item[0] == "reaper.technical-vocabulary.term.v1" and item[1] == "RPR-TVT-0242" and item[5] == "web-frontend" and item[7] == "domains/technical_vocabulary/modules/web-frontend/rpr-tvt-0242.rpr" and item[8] == "metadata_only"
+}
