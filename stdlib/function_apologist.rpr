@@ -1,0 +1,156 @@
+# Reaper Hyper-Modular Function and Parameter Directives v1.
+# "Apologist" is the contract-advocate layer: it validates explicit obligations before invocation.
+# It does not add grammar keywords or silently wrap untrusted host calls.
+
+export make AP_PARAMETER_SCHEMA := "reaper.parameter-directive.v1"
+export make AP_FUNCTION_SCHEMA := "reaper.function-directive.v1"
+export make AP_DIRECTIVE_SCHEMA := "reaper.directive-node.v1"
+
+export craft apologist_parameter_valid(parameter) {
+    when kind(parameter) != "list" or size(parameter) != 6 or parameter[0] != AP_PARAMETER_SCHEMA { yield false }
+    when kind(parameter[1]) != "text" or size(parameter[1]) == 0 { yield false }
+    when not contains(["any", "number", "text", "boolean", "list", "map", "craft", "resource", "nothing"], parameter[2]) { yield false }
+    when not contains(["value", "borrow", "borrow_mut", "take", "share"], parameter[3]) { yield false }
+    when kind(parameter[4]) != "boolean" or kind(parameter[5]) != "text" or size(parameter[5]) == 0 { yield false }
+    yield true
+}
+
+export craft apologist_parameter_make(name, type_name, passing, nullable, role) {
+    make parameter := [AP_PARAMETER_SCHEMA, name, type_name, passing, nullable, role]
+    when not apologist_parameter_valid(parameter) { yield nothing }
+    yield parameter
+}
+
+craft apologist_named_checks_valid(checks) {
+    when kind(checks) != "list" { yield false }
+    vary identifiers := []
+    each check in checks {
+        when kind(check) != "list" or size(check) != 2 { yield false }
+        when kind(check[0]) != "text" or size(check[0]) == 0 or contains(identifiers, check[0]) { yield false }
+        when kind(check[1]) != "text" or size(check[1]) == 0 { yield false }
+        change identifiers := push(identifiers, check[0])
+    }
+    yield true
+}
+
+export craft apologist_function_valid(contract) {
+    when kind(contract) != "list" or size(contract) != 10 or contract[0] != AP_FUNCTION_SCHEMA { yield false }
+    when kind(contract[1]) != "text" or size(contract[1]) == 0 or kind(contract[2]) != "list" { yield false }
+    when not contains(["any", "number", "text", "boolean", "list", "map", "craft", "resource", "nothing"], contract[3]) { yield false }
+    when kind(contract[4]) != "list" or kind(contract[5]) != "list" or kind(contract[6]) != "list" { yield false }
+    when kind(contract[7]) != "list" or size(contract[7]) != 2 or kind(contract[7][0]) != "number" or kind(contract[7][1]) != "number" or contract[7][0] < 0 or contract[7][1] < 0 { yield false }
+    when contract[8] != nothing and (kind(contract[8]) != "text" or size(contract[8]) == 0) { yield false }
+    when not contains(["none", "preserve", "consume-once", "bounded"], contract[9]) { yield false }
+    vary parameter_names := []
+    each parameter in contract[2] {
+        when not apologist_parameter_valid(parameter) or contains(parameter_names, parameter[1]) { yield false }
+        change parameter_names := push(parameter_names, parameter[1])
+    }
+    vary effects := []
+    each effect in contract[4] {
+        when not contains(["pure", "state", "memory", "resource", "stream", "io", "filesystem", "process", "network", "clock", "native", "concurrency"], effect) { yield false }
+        when contains(effects, effect) { yield false }
+        change effects := push(effects, effect)
+    }
+    when contains(effects, "pure") and size(effects) != 1 { yield false }
+    when not apologist_named_checks_valid(contract[5]) or not apologist_named_checks_valid(contract[6]) { yield false }
+    yield true
+}
+
+export craft apologist_function_make(identifier, parameters, result_type, effects, preconditions, postconditions, allocation_budget, isolation_id, stream_policy) {
+    make contract := [AP_FUNCTION_SCHEMA, identifier, parameters, result_type, effects, preconditions, postconditions, allocation_budget, isolation_id, stream_policy]
+    when not apologist_function_valid(contract) { yield nothing }
+    yield contract
+}
+
+export craft apologist_type_matches(type_name, value, nullable) {
+    when value == nothing and nullable { yield true }
+    when type_name == "any" { yield true }
+    when type_name == "number" { yield kind(value) == "number" }
+    when type_name == "text" { yield kind(value) == "text" }
+    when type_name == "boolean" { yield kind(value) == "boolean" }
+    when type_name == "list" { yield kind(value) == "list" }
+    when type_name == "map" { yield kind(value) == "map" }
+    when type_name == "craft" { yield kind(value) == "craft" }
+    when type_name == "resource" { yield kind(value) == "resource" }
+    when type_name == "nothing" { yield kind(value) == "nothing" }
+    yield false
+}
+
+export craft apologist_check_arguments(contract, arguments) {
+    when not apologist_function_valid(contract) or kind(arguments) != "list" { yield [false, "RPR-A1001", "invalid-contract-or-arguments", -1] }
+    when size(arguments) != size(contract[2]) { yield [false, "RPR-A1002", "argument-count-mismatch", size(arguments)] }
+    vary index := 0
+    each argument in arguments {
+        make parameter := contract[2][index]
+        when not apologist_type_matches(parameter[2], argument, parameter[4]) {
+            yield [false, "RPR-A1003", "parameter-type-mismatch:" ++ parameter[1], index]
+        }
+        change index := index + 1
+    }
+    yield [true, "RPR-A0000", "arguments-accepted", size(arguments)]
+}
+
+export craft apologist_effects_allowed(contract, requested_effects) {
+    when not apologist_function_valid(contract) or kind(requested_effects) != "list" { yield false }
+    vary seen := []
+    each effect in requested_effects {
+        when kind(effect) != "text" or contains(seen, effect) or not contains(contract[4], effect) { yield false }
+        change seen := push(seen, effect)
+    }
+    yield true
+}
+
+export craft apologist_directive_valid(directive) {
+    when kind(directive) != "list" or size(directive) != 7 or directive[0] != AP_DIRECTIVE_SCHEMA { yield false }
+    when kind(directive[1]) != "text" or size(directive[1]) == 0 { yield false }
+    when not contains(["function", "parameter"], directive[2]) { yield false }
+    when kind(directive[3]) != "text" or size(directive[3]) == 0 { yield false }
+    when not contains(["preflight", "bind", "invoke", "postflight"], directive[4]) { yield false }
+    when kind(directive[5]) != "list" or kind(directive[6]) != "number" or directive[6] < 0 { yield false }
+    yield true
+}
+
+export craft apologist_directive_make(identifier, target_kind, target_id, phase, payload, order) {
+    make directive := [AP_DIRECTIVE_SCHEMA, identifier, target_kind, target_id, phase, payload, order]
+    when not apologist_directive_valid(directive) { yield nothing }
+    yield directive
+}
+
+export craft apologist_directive_stack_valid(contract, directives) {
+    when not apologist_function_valid(contract) or kind(directives) != "list" { yield false }
+    vary identifiers := []
+    vary previous_order := -1
+    each directive in directives {
+        when not apologist_directive_valid(directive) { yield false }
+        when contains(identifiers, directive[1]) or directive[6] <= previous_order { yield false }
+        when directive[2] == "function" and directive[3] != contract[1] { yield false }
+        when directive[2] == "parameter" {
+            vary found := false
+            each parameter in contract[2] {
+                when directive[3] == parameter[1] { change found := true }
+            }
+            when not found { yield false }
+        }
+        change identifiers := push(identifiers, directive[1])
+        change previous_order := directive[6]
+    }
+    yield true
+}
+
+export craft apologist_justify(contract) {
+    when not apologist_function_valid(contract) { yield nothing }
+    yield [
+        "reaper.function-justification.v1",
+        contract[1],
+        size(contract[2]),
+        contract[3],
+        contract[4],
+        contract[5],
+        contract[6],
+        contract[7],
+        contract[8],
+        contract[9],
+        "explicit-contract-only"
+    ]
+}
