@@ -1058,12 +1058,6 @@ rpr_cleanup:
                 self._fail(node, "malformed unary expression")
             operator = str(node.value)
             operand = children[0]
-            if operator in {"=+", "=$="}:
-                self._fail(
-                    node,
-                    f"operator '{operator}' requires the managed wrapper runtime; "
-                    "native AOT does not yet support medal/Obscura object ownership",
-                )
             if operator in {"-", "MINUS"} and operand.kind == "literal" and operand.value == (1 << 63):
                 return "INT64_MIN", _I64
             expression, operand_type = self._compile_expression(operand, scope)
@@ -1087,6 +1081,12 @@ rpr_cleanup:
                 self._fail(node, "malformed binary expression")
             operator = str(node.value)
             left_node, right_node = children
+            if operator in {"=+", "=$="}:
+                self._fail(
+                    node,
+                    f"operator '{operator}' requires the managed wrapper runtime; "
+                    "native AOT does not yet support medal/Obscura object ownership",
+                )
             if operator in {"AND", "OR"}:
                 left, left_type, left_prelude = self._capture_expression(left_node, scope)
                 if left_type not in {_I64, _BOOL} and not is_fixed_integer_type(left_type):
