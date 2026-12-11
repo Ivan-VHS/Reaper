@@ -604,11 +604,17 @@ class Interpreter:
                 )
             except ZDMOError as error:
                 raise self._error(token, str(error)) from error
+            self.memory.track(result)
             self._medal_serial += 1
             return result
         if operator == "=$=":
             try:
-                return self.obscura.reserve(left, right, self.steps, self.memory)
+                result = self.obscura.reserve(left, right, self.steps, self.memory)
+                try:
+                    return self.memory.track(result)
+                except Exception:
+                    self.obscura.release(result.receipt.allocation_id, self.memory)
+                    raise
             except ZDMOError as error:
                 raise self._error(token, str(error)) from error
         if operator == "..":
