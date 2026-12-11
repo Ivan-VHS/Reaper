@@ -51,7 +51,7 @@ class SelfHostedExecutionKernelV2Tests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(executed.returncode, 0, executed.stderr)
-            self.assertEqual(executed.stdout, "12\n120\n99\n2\n1\n")
+            self.assertEqual(executed.stdout, "12\n120\n99\n2\n1\n7\n")
 
 
 if __name__ == "__main__":
