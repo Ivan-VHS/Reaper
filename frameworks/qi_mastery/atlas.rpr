@@ -1,0 +1,180 @@
+# QI Mastery Technical Atlas v1.
+# Skill rows inherit their discipline's domain, complexity, reserve cost and mastery threshold.
+# This catalogue describes competence profiles; it does not claim every named backend exists.
+
+import "../qi_mastery.rpr" as qi
+
+export make ATLAS_ID := "reaper.qi-mastery.atlas"
+export make ATLAS_VERSION := "1.0.0"
+
+export craft qi_atlas_families() {
+    yield [
+        ["compiler_frontend", 2, 3, 3, 15, ["compiler", "compiler_frontend", "lexer", "tokenizer", "parser", "abstract_syntax_tree", "ast", "semantic_analysis", "symbol_table", "type_checking", "type_inference", "static_typing", "dynamic_typing", "strong_typing", "weak_typing", "source_to_source_transpiler", "frontend_diagnostics", "source_spans"]],
+        ["middle_end_ir", 4, 4, 4, 25, ["middle_end", "intermediate_representation", "ir_generator", "llvm_ir", "bytecode", "control_flow_graph", "cfg", "static_single_assignment", "ssa", "alias_analysis", "constant_folding", "constant_propagation", "dead_code_elimination", "function_inlining", "loop_unrolling", "simd_vectorization", "auto_vectorization", "speculative_execution", "branch_prediction", "ir_verifier"]],
+        ["native_backend_arch", 4, 5, 5, 40, ["native_backend", "native_codegen", "target_architecture", "instruction_set_architecture", "isa", "x86", "x86_64", "amd64", "arm", "arm64", "aarch64", "risc_v", "webassembly", "wasm", "wasi", "cross_compilation", "assembler", "disassembler", "machine_code", "opcode", "operand", "processor_registers", "register_allocation"]],
+        ["linker_loader_formats", 4, 4, 4, 40, ["linker", "static_linking", "dynamic_linking", "shared_libraries", "so_library", "dll_library", "dylib_library", "global_offset_table", "got", "procedure_linkage_table", "plt", "program_loader", "elf", "pe_format", "mach_o", "executable_file", "debug_symbols", "dwarf", "pdb", "code_segment", "data_segment", "bss_segment"]],
+        ["runtime_vm_execution", 2, 3, 3, 20, ["runtime", "interpreter", "virtual_machine", "vm", "jit_compilation", "aot_compilation", "call_stack", "stack_pointer", "instruction_pointer", "heap_runtime", "transpiler_pipeline", "bytecode_dispatch", "execution_trace", "runtime_limits", "module_loader", "repl"]],
+        ["optimization_cache_cpu", 4, 4, 4, 35, ["compiler_optimization", "instruction_cache", "data_cache", "cache_coherence", "cache_miss", "cache_hit", "memory_alignment", "struct_padding", "endianness", "big_endian", "little_endian", "pipeline_scheduling", "register_pressure", "hot_path_optimization", "profile_guided_optimization"]],
+        ["memory_allocators", 6, 5, 5, 45, ["memory_management", "manual_memory_management", "automatic_memory_management", "garbage_collector", "reference_counting", "tracing_gc", "generational_gc", "stop_the_world", "memory_leak", "dangling_pointer", "null_pointer_dereference", "buffer_overflow", "stack_overflow", "system_allocator", "memory_arenas", "object_pool", "stack_allocator", "bump_allocator", "jemalloc", "tcmalloc", "mimalloc", "virtual_address_space", "physical_memory", "page_table", "tlb", "page_fault", "mmap", "memory_mapped_files"]],
+        ["kernel_os_processes", 6, 5, 5, 50, ["system_calls", "interrupts", "context_switch", "kernel_mode", "user_mode", "protection_rings", "ring_0", "ring_3", "process_scheduler", "preemptive_multitasking", "cooperative_multitasking", "process", "thread", "system_environment", "system_services", "background_daemons", "task_manager", "process_tree", "pid", "ppid", "zombie_process", "orphan_process", "os_signals", "stdin", "stdout", "stderr", "pipes", "unix_domain_sockets", "shared_memory"]],
+        ["concurrency_async", 3, 5, 5, 45, ["green_threads", "coroutines", "fibers", "asynchronous_programming", "event_loop", "nonblocking_io", "epoll", "kqueue", "iocp", "io_uring", "thread_synchronization", "mutex", "semaphore", "spinlock", "atomic_operations", "memory_barriers", "race_condition", "deadlock", "livelock", "lock_free_structures", "wait_free_structures", "transactional_memory", "message_passing", "actor_model"]],
+        ["system_arrays_structures", 1, 3, 3, 20, ["system_array", "system_data_array", "contiguous_memory_block", "multidimensional_arrays", "row_major_order", "column_major_order", "array_slices", "dynamic_array", "vector", "ring_buffer", "hash_map", "btree", "red_black_tree", "trie", "dependency_graph", "array_bounds", "array_stride", "array_views"]],
+        ["desktop_system_surface", 1, 3, 3, 20, ["system", "system_tray", "taskbar_tray_icon", "tray_applet", "system_status_indicator", "system_notifications", "resource_monitor", "desktop_shell", "background_service", "desktop_demo", "live_demo", "demo_presentation", "prototype", "mvp", "client_side_code", "server_side_code"]],
+        ["network_transport_protocols", 6, 4, 4, 40, ["network_stack", "application_layer", "transport_layer", "network_layer", "link_layer", "physical_layer", "localhost", "loopback", "tcp", "udp", "quic", "http_1_1", "http_2", "http_3", "https", "tls_ssl", "tls_handshake", "security_certificates", "websocket", "grpc", "protocol_buffers", "protobuf", "unix_socket", "endpoint", "payload", "request_headers", "http_status_codes"]],
+        ["web_application_runtime", 1, 4, 4, 30, ["rest_api", "graphql", "sessions", "cookies", "jwt", "oauth", "cors", "csp", "client_side_rendering", "csr", "server_side_rendering", "ssr", "static_site_generation", "ssg", "incremental_static_regeneration", "isr", "hydration", "islands_architecture", "single_page_application", "spa", "progressive_web_app", "pwa", "service_workers", "web_workers", "local_storage", "session_storage", "indexeddb", "browser_cache", "dom", "virtual_dom", "shadow_dom", "css", "javascript_engine", "v8", "spidermonkey", "javascriptcore", "node_js", "deno", "bun"]],
+        ["cloud_serverless_edge", 6, 5, 5, 55, ["cloud_upload", "cloud_offloading", "serverless_compute", "faas", "ipless_compute", "edge_workers", "cloudflare_workers", "aws_lambda", "google_cloud_functions", "azure_functions", "vercel_functions", "netlify_functions", "serverless_containers", "aws_fargate", "google_cloud_run", "azure_container_apps", "cold_start", "warm_start", "scale_to_zero", "autoscaling", "serverless_database", "neon", "planetscale", "supabase", "cockroachdb_serverless", "dynamodb"]],
+        ["cloud_storage_consistency", 6, 4, 4, 45, ["object_storage", "buckets", "s3_compatible_storage", "multipart_upload", "presigned_urls", "cloud_sync", "cloud_backup", "snapshots", "data_replication", "data_consistency", "cap_theorem", "eventual_consistency", "strong_consistency", "distributed_cache", "in_memory_cache", "cdn", "edge_computing", "load_balancing"]],
+        ["infra_routing_mesh", 6, 5, 5, 55, ["reverse_proxy", "nginx", "envoy", "haproxy", "traefik", "caddy", "api_gateway", "service_mesh", "istio", "linkerd", "service_discovery", "service_registry", "ipless_routing", "vpc", "software_defined_networking", "sdn", "traffic_tunneling", "wireguard", "cloudflare_tunnel", "tailscale", "zero_trust", "end_to_end_encryption", "e2ee", "secrets_management", "hashicorp_vault", "cloud_environment_variables"]],
+        ["infra_iac_containers", 6, 5, 5, 60, ["infrastructure_as_code", "iac", "terraform", "opentofu", "pulumi", "ansible", "cloudformation", "declarative_configuration", "imperative_configuration", "idempotency", "containerization", "docker", "containerd", "podman", "container_image", "image_layers", "container_registry", "container_orchestration", "kubernetes", "k8s", "pod", "cluster_node", "cluster", "namespace", "deployment", "kubernetes_service", "ingress", "persistent_volume", "kubernetes_operator", "helm_chart"]],
+        ["quality_ci_observability", 4, 4, 4, 35, ["continuous_integration", "ci", "continuous_delivery", "cd", "build_pipeline", "build_artifacts", "unit_tests", "integration_tests", "end_to_end_tests", "e2e_tests", "load_testing", "fuzzing", "sast", "dast", "static_analysis", "dynamic_analysis", "profiling", "flamegraph", "tracing", "distributed_tracing", "opentelemetry", "application_metrics", "log_aggregation", "observability", "prometheus", "grafana", "elk_stack", "loki", "alerting"]],
+        ["reliability_delivery", 5, 4, 4, 35, ["sla", "slo", "sli", "fault_tolerance", "high_availability", "disaster_recovery", "chaos_engineering", "blue_green_deployment", "canary_release", "feature_flags", "staging_environment", "development_environment", "production_environment", "sandbox_environment", "autoscaling_policy", "rollback_strategy", "health_checks", "release_gate"]],
+        ["architecture_messaging", 3, 5, 5, 45, ["monolithic_architecture", "microservices_architecture", "event_driven_architecture", "eda", "message_broker", "apache_kafka", "rabbitmq", "nats", "redis", "event_streaming", "message_queue", "distributed_system", "architecture_boundary", "service_contract", "api_contract"]],
+        ["versioning_governance_docs", 5, 3, 3, 20, ["git", "version_control", "branching", "merging", "conflict_resolution", "release_tags", "semantic_versioning", "semver", "software_licensing", "open_source", "proprietary_software", "system_documentation", "openapi", "swagger", "api_specification", "code_review", "change_log", "migration_guide"]],
+        ["presentation_product_surface", 1, 2, 2, 10, ["demo", "presentation", "staging_demo", "prototyping", "minimum_viable_product", "developer_experience", "client_server_contract", "api_documentation"]]
+    ]
+}
+
+export craft qi_atlas_family_count() {
+    yield size(qi_atlas_families())
+}
+
+export craft qi_atlas_skill_count() {
+    vary total := 0
+    each family in qi_atlas_families() {
+        when kind(family) == "list" and size(family) == 6 and kind(family[5]) == "list" {
+            change total := total + size(family[5])
+        }
+    }
+    yield total
+}
+
+export craft qi_atlas_family_valid(family) {
+    when kind(family) != "list" or size(family) != 6 { yield false }
+    when kind(family[0]) != "text" or size(family[0]) == 0 { yield false }
+    when kind(family[1]) != "number" or family[1] < 0 or family[1] > 6 { yield false }
+    when kind(family[2]) != "number" or family[2] < 1 or family[2] > 5 { yield false }
+    when kind(family[3]) != "number" or family[3] < 1 or family[3] > 5 { yield false }
+    when kind(family[4]) != "number" or family[4] < 0 or family[4] > 100 { yield false }
+    when kind(family[5]) != "list" or size(family[5]) == 0 { yield false }
+    each skill in family[5] {
+        when kind(skill) != "text" or size(skill) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft qi_atlas_valid() {
+    make families := qi_atlas_families()
+    when kind(families) != "list" or size(families) == 0 { yield false }
+    vary seen_families := []
+    vary seen_skills := []
+    each family in families {
+        when not qi_atlas_family_valid(family) { yield false }
+        when contains(seen_families, family[0]) { yield false }
+        change seen_families := push(seen_families, family[0])
+        each skill in family[5] {
+            when contains(seen_skills, skill) { yield false }
+            change seen_skills := push(seen_skills, skill)
+        }
+    }
+    yield true
+}
+
+export craft qi_atlas_find(skill_id) {
+    when kind(skill_id) != "text" or size(skill_id) == 0 {
+        yield [false, "invalid-skill-id"]
+    }
+    each family in qi_atlas_families() {
+        each skill in family[5] {
+            when skill == skill_id {
+                yield [
+                    true,
+                    skill,
+                    family[0],
+                    family[1],
+                    family[2],
+                    family[3],
+                    family[4]
+                ]
+            }
+        }
+    }
+    yield [false, "skill-not-found"]
+}
+
+export craft qi_atlas_family_skills(family_id) {
+    each family in qi_atlas_families() {
+        when family[0] == family_id {
+            yield [true, family[5]]
+        }
+    }
+    yield [false, []]
+}
+
+export craft qi_atlas_skills_for_domain(domain_index) {
+    when kind(domain_index) != "number" or domain_index < 0 or domain_index > 6 {
+        yield [false, []]
+    }
+    vary skills := []
+    each family in qi_atlas_families() {
+        when family[1] == domain_index {
+            each skill in family[5] {
+                change skills := push(skills, skill)
+            }
+        }
+    }
+    yield [true, skills]
+}
+
+export craft qi_atlas_gate(profile, reserve, skill_id) {
+    when not qi["qi_profile_valid"](profile) {
+        yield [false, "profile-invalid"]
+    }
+    when not qi["qi_balance_valid"](reserve) {
+        yield [false, "reserve-invalid"]
+    }
+    make skill := qi_atlas_find(skill_id)
+    when not skill[0] {
+        yield [false, skill[1]]
+    }
+    make mastery := qi["qi_derive_force"](profile)
+    make domain_score := profile[0][skill[3]]
+    make cost := skill[5] * skill[4]
+    when domain_score < skill[6] {
+        yield [false, "discipline-threshold", skill[6], domain_score, cost, reserve]
+    }
+    when mastery[3] < skill[6] {
+        yield [false, "evidence-mastery-threshold", skill[6], mastery[3], cost, reserve]
+    }
+    when reserve < cost {
+        yield [false, "reserve-insufficient", skill[6], mastery[3], cost, reserve]
+    }
+    yield [true, skill[1], skill[2], skill[3], skill[6], cost, reserve - cost]
+}
+
+export craft qi_atlas_report(profile) {
+    when not qi["qi_profile_valid"](profile) {
+        yield [false, "profile-invalid"]
+    }
+    make mastery := qi["qi_derive_force"](profile)
+    vary domain_rows := []
+    vary index := 0
+    each domain in qi["qi_domain_names"]() {
+        make domain_skills := qi_atlas_skills_for_domain(index)
+        change domain_rows := push(domain_rows, [
+            domain,
+            profile[0][index],
+            size(domain_skills[1])
+        ])
+        change index := index + 1
+    }
+    yield [
+        true,
+        ATLAS_ID,
+        ATLAS_VERSION,
+        qi_atlas_family_count(),
+        qi_atlas_skill_count(),
+        mastery[3],
+        mastery[4],
+        domain_rows
+    ]
+}

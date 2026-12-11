@@ -29,6 +29,11 @@ The root [README](../README.md) describes the language, current implementation m
 
 The Python tree-walk runtime is a temporary compatibility implementation and differential oracle. It is not the semantic authority. Native C17, typed IR, VM and self-hosting milestones remain independently gated.
 
+## QI Mastery and technical disciplines
+
+- [QI Mastery v1](QI_MASTERY_SYSTEM_V1.md) — evidence-gated Reaper fluency score, seven mastery domains, reserve deduction/recovery and capability thresholds.
+- [QI Mastery Technical Atlas v1](QI_MASTERY_TECHNICAL_ATLAS_V1.md) — 22 Reaper-native discipline families and 483 unique skills spanning compiler, native, system, network, web, cloud and delivery engineering.
+
 ## Compiler and runtime
 
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
