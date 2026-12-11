@@ -179,7 +179,7 @@ endif()
 set(_reaper_static_leaf_targets
     reaper_locale_tag reaper_capability_suite reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
-    reaper_architecture reaper_snapshot_audit
+    reaper_architecture reaper_snapshot_audit reaper_global_builder_neuro
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -260,7 +260,7 @@ endif()
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_core
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_global_builder_neuro reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
