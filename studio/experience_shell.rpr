@@ -1,5 +1,7 @@
 # Reaper Studio 2026 — language-workbench shell policy.
 # The shell renders state and dispatches commands; compiler/runtime stay UI-independent.
+import "../applications/shells/core.rpr" as shared_shell
+
 
 export craft page_valid(page) {
     when kind(page) != "text" {
@@ -272,4 +274,19 @@ export craft motion_duration(requested_ms, reduced_motion, eco_mode) {
         yield 380
     }
     yield requested_ms
+}
+
+export craft component_valid(component) {
+    yield shared_shell["component_valid"](component) or shared_shell["desktop_component_valid"](component)
+}
+
+export craft component_role(component) {
+    when shared_shell["component_valid"](component) {
+        yield shared_shell["component_role"](component)
+    }
+    yield shared_shell["desktop_component_role"](component)
+}
+
+export craft authorize_shell_action(effect, capability_granted, confirmed) {
+    yield shared_shell["authorize_action"](effect, "application", capability_granted, confirmed)
 }
