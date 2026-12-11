@@ -217,9 +217,14 @@ rpr_lf_status rpr_lf_grammar_analyze(
                         suffix_nullable = false;
                         break;
                     }
-                    (void)rpr_lf_add_first(
-                        follow_sets, symbol_count, target, item, &changed
-                    );
+                    for (size_t symbol = 0u; symbol < symbol_count; ++symbol) {
+                        const size_t source_index = item * symbol_count + symbol;
+                        const size_t target_index = target * symbol_count + symbol;
+                        if (first_sets[source_index] && !follow_sets[target_index]) {
+                            follow_sets[target_index] = true;
+                            changed = true;
+                        }
+                    }
                     if (!nullable[item]) {
                         suffix_nullable = false;
                         break;
