@@ -56,10 +56,6 @@ def _read_catalog(path: Path) -> dict[str, Any]:
     return value
 
 
-def default_catalog_path() -> Path:
-    return Path(__file__).resolve().parent.parent / "ecosystem" / "catalog.v1.json"
-
-
 def load_catalog(path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
     """Load and structurally validate the versioned ecosystem catalog."""
     catalog_path = Path(path) if path is not None else default_catalog_path()
