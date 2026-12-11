@@ -537,10 +537,6 @@ class TypeChecker:
 
     def _validate_zdmo_spec(self, node: Node, operator: str) -> None:
         allowed = {"rank", "reason", "id"} if operator == "=+" else {"bytes", "ttl", "tag"}
-        defaults = {
-            "rank": "bronze", "reason": "semantic achievement",
-            "bytes": 8, "ttl": 64, "tag": "obscura",
-        }
         seen: set[str] = set()
         children = node.children or []
         if node.kind != "map" or len(children) % 2:
@@ -561,7 +557,10 @@ class TypeChecker:
                 continue
             value = value_node.value
             if operator == "=+":
-                if key == "rank" and value not in {"bronze", "silver", "gold", "obscura", "diamond"}:
+                if key == "rank" and (
+                    not isinstance(value, str)
+                    or value not in {"bronze", "silver", "gold", "obscura", "diamond"}
+                ):
                     self._report(value_node, "RPR-T0018", "medal rank must be bronze, silver, gold, obscura, or diamond")
                 elif key in {"reason", "id"}:
                     limit = 256 if key == "reason" else 128
