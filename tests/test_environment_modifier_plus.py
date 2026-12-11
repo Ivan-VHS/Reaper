@@ -107,14 +107,14 @@ class EnvironmentModifierPlusTests(unittest.TestCase):
 
     def test_budget_above_approval_ceiling_is_blocked(self) -> None:
         expression = (
-            'make state := ["reaper.environment-modifier-plus.v1", "reference-runtime", ["cap.console.emit"], [1000, 256, 100000, 1000000, 67108864, 64], 0, ["deny-implicit-host-effects"], "ready"]\\n'
-            'make task := envplus["environment_modifier_new_task"]("larger", [], "reference-runtime", [], [2000, 256, 100000, 1000000, 67108864, 64], "larger step budget")\\n'
-            'make approval := [[], [], [1500, 256, 100000, 1000000, 67108864, 64], ["allow-budget-growth"], "host-review"]\\n'
+            'make state := ["reaper.environment-modifier-plus.v1", "reference-runtime", ["cap.console.emit"], [1000, 256, 100000, 1000000, 67108864, 64], 0, ["deny-implicit-host-effects"], "ready"]\n'
+            'make task := envplus["environment_modifier_new_task"]("larger", [], "reference-runtime", [], [2000, 256, 100000, 1000000, 67108864, 64], "larger step budget")\n'
+            'make approval := [[], [], [1500, 256, 100000, 1000000, 67108864, 64], ["allow-budget-growth"], "host-review"]\n'
             'emit envplus["environment_modifier_build_plan"](state, task, approval)[4]'
         )
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / "check.rpr"
-            source = f'import "{self.module.as_posix()}" as envplus\\n' + expression + "\\n"
+            source = f'import "{self.module.as_posix()}" as envplus\n' + expression + "\n"
             entry.write_text(source, encoding="utf-8")
             output: list[str] = []
             Interpreter(output=output.append).run(source, str(entry))
@@ -135,20 +135,20 @@ class EnvironmentModifierPlusTests(unittest.TestCase):
 
     def test_stale_plan_is_rejected(self) -> None:
         expression = (
-            'make state := envplus["environment_modifier_default_state"]()\\n'
+            'make state := envplus["environment_modifier_default_state"]()\n'
             'make task := envplus["environment_modifier_new_task"]("read", ["cap.filesystem.read"], "reference-runtime", [], '
             + self.limits
-            + ', "read-only task")\\n'
+            + ', "read-only task")\n'
             'make approval := [["cap.filesystem.read"], [], '
             + self.limits
-            + ', ["allow-capability-grants"], "host-review"]\\n'
-            'make plan := envplus["environment_modifier_build_plan"](state, task, approval)\\n'
-            'make next := envplus["environment_modifier_apply_plan"](state, plan)\\n'
+            + ', ["allow-capability-grants"], "host-review"]\n'
+            'make plan := envplus["environment_modifier_build_plan"](state, task, approval)\n'
+            'make next := envplus["environment_modifier_apply_plan"](state, plan)\n'
             'emit envplus["environment_modifier_preview"](next, plan) == nothing'
         )
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / "check.rpr"
-            source = f'import "{self.module.as_posix()}" as envplus\\n' + expression + "\\n"
+            source = f'import "{self.module.as_posix()}" as envplus\n' + expression + "\n"
             entry.write_text(source, encoding="utf-8")
             output: list[str] = []
             Interpreter(output=output.append).run(source, str(entry))
@@ -156,20 +156,20 @@ class EnvironmentModifierPlusTests(unittest.TestCase):
 
     def test_opt_in_feature_requires_capability_and_acceptance(self) -> None:
         expression = (
-            'make state := envplus["environment_modifier_default_state"]()\\n'
+            'make state := envplus["environment_modifier_default_state"]()\n'
             'make task := envplus["environment_modifier_new_task"]("ffi", ["cap.native.ffi"], "reference-runtime", ["feature.native.ffi"], '
             + self.limits
-            + ', "trusted native bridge")\\n'
+            + ', "trusted native bridge")\n'
             'make approval := [["cap.native.ffi"], [], '
             + self.limits
-            + ', ["allow-capability-grants", "allow-opt-in-features"], "host-review"]\\n'
-            'make cycle := envplus["environment_modifier_run_cycle"](state, task, approval)\\n'
-            'emit cycle[0]\\n'
+            + ', ["allow-capability-grants", "allow-opt-in-features"], "host-review"]\n'
+            'make cycle := envplus["environment_modifier_run_cycle"](state, task, approval)\n'
+            'emit cycle[0]\n'
             'emit cycle[4][0]'
         )
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / "check.rpr"
-            source = f'import "{self.module.as_posix()}" as envplus\\n' + expression + "\\n"
+            source = f'import "{self.module.as_posix()}" as envplus\n' + expression + "\n"
             entry.write_text(source, encoding="utf-8")
             output: list[str] = []
             Interpreter(output=output.append).run(source, str(entry))
