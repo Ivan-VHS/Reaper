@@ -71,6 +71,19 @@ export craft rf_sample_rows_valid(rows) {
     yield true
 }
 
+export craft rf_braid_steps_valid(rows) {
+    when kind(rows) != "list" or size(rows) == 0 or size(rows) > 100000 { yield false }
+    vary previous := -1
+    each row in rows {
+        when kind(row) != "list" or size(row) != 3 { yield false }
+        when not rf_nonnegative(row[0]) or row[0] <= previous { yield false }
+        when not rf_text(row[1], 96) { yield false }
+        when not (kind(row[2]) == "map" or kind(row[2]) == "list" or kind(row[2]) == "text") { yield false }
+        change previous := row[0]
+    }
+    yield true
+}
+
 # 01 — Ribbon: a monotonic event ribbon; records are clocked beats, not rows.
 export craft ribbon_make(clock, watermark, beats) {
     yield {
@@ -116,7 +129,7 @@ export craft braid_valid(value) {
         when not rf_text(lane["id"], 96) or kind(lane["steps"]) != "list" or size(lane["steps"]) == 0 { yield false }
         change lane_ids := lane_ids ++ [lane["id"]]
         when not rf_unique_text(lane_ids, 256) { yield false }
-        when not rf_sample_rows_valid(lane["steps"]) { yield false }
+        when not rf_braid_steps_valid(lane["steps"]) { yield false }
     }
     yield true
 }
@@ -461,7 +474,6 @@ export craft mesh_valid(value) {
         change peer_ids := peer_ids ++ [peer[0]]
         when not rf_unique_text(peer_ids, 256) { yield false }
         each clock_peer in keys(peer[2]) {
-            when not (clock_peer in peer_ids) and not rf_nonnegative(peer[2][clock_peer]) { yield false }
             when not rf_nonnegative(peer[2][clock_peer]) { yield false }
         }
     }
