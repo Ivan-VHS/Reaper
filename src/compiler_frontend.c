@@ -99,7 +99,7 @@ static int supported_unary_operator(const char *text) {
     return text != NULL && (strcmp(text, "+") == 0 || strcmp(text, "-") == 0);
 }
 
-int reaper_compiler_ir_lower_ast_to_hir(
+static int lower_ast_to_hir_staged(
     const ReaperAst *ast,
     const char *source_name,
     ReaperCompilerIrNode *output,
@@ -304,4 +304,41 @@ int reaper_compiler_ir_lower_ast_to_hir(
         return 0;
     }
     return 1;
+}
+ 
+int reaper_compiler_ir_lower_ast_to_hir(
+    const ReaperAst *ast,
+    const char *source_name,
+    ReaperCompilerIrNode *output,
+    size_t output_capacity,
+    ReaperCompilerIrModule *hir,
+    ReaperCompilerIrError *error
+) {
+    ReaperCompilerIrNode *staged;
+    int success;
+
+    if (hir != NULL) memset(hir, 0, sizeof(*hir));
+    if (error != NULL) memset(error, 0, sizeof(*error));
+    if (ast == NULL || output == NULL || hir == NULL ||
+        ast->items == NULL || ast->length == 0u ||
+        ast->length > REAPER_COMPILER_IR_MAX_NODES ||
+        output_capacity < ast->length) {
+        return frontend_fail(error, 0u, source_name, 0u, 0u,
+            "invalid AST lowering arguments or output capacity");
+    }
+
+    staged = (ReaperCompilerIrNode *)calloc(ast->length, sizeof(*staged));
+    if (staged == NULL) {
+        return frontend_fail(error, 0u, source_name, 0u, 0u,
+            "unable to allocate bounded HIR staging buffer");
+    }
+
+    success = lower_ast_to_hir_staged(
+        ast, source_name, staged, ast->length, hir, error);
+    if (success) {
+        memcpy(output, staged, ast->length * sizeof(*output));
+        hir->nodes = output;
+    }
+    free(staged);
+    return success;
 }
