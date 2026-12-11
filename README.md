@@ -149,6 +149,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 - [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
 - [Studio guide](docs/REAPER_IDE.md)
 - [Graphics Minimums v1](docs/GRAPHICS_MINIMUMS_V1.md) — portable Reaper-native visual atoms and scene packets.
+- [System Graphics Minimums v1](docs/SYSTEM_GRAPHICS_MINIMUMS_V1.md) — window, row, text-line and button contracts for native system interfaces.
 - [Documentation index](docs/README.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
