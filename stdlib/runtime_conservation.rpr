@@ -1,0 +1,267 @@
+# Reaper Runtime Conservation Suite v1.
+# Allocation reports use the existing reference-runtime heap ledger.
+# Isolation and stream records are policy ledgers; they are not OS sandboxing or stream replay.
+
+export make ALLOC_SCHEMA := "reaper.allocation-audit.v1"
+export make LIFE_SCHEMA := "reaper.lifecycle.v1"
+export make ISOLATION_SCHEMA := "reaper.isolation-contract.v1"
+export make STREAM_LEDGER_SCHEMA := "reaper.stream-ledger.v1"
+
+# Counters and budgets are finite, non-negative whole numbers.
+craft conservation_counter_valid(value) {
+    when kind(value) != "number" or not is_finite(value) or value < 0 { yield false }
+    yield value // 1 == value
+}
+
+# Allocation snapshot = [schema, label, used_bytes, objects, heap_limit, open_resources, resource_limit, byte_budget, object_budget, resource_budget].
+export craft allocation_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 10 or snapshot[0] != ALLOC_SCHEMA { yield false }
+    when kind(snapshot[1]) != "text" or size(snapshot[1]) == 0 { yield false }
+    vary index := 2
+    loop while index < 10 {
+        when not conservation_counter_valid(snapshot[index]) { yield false }
+        change index := index + 1
+    }
+    when snapshot[2] > snapshot[4] or snapshot[5] > snapshot[6] { yield false }
+    yield true
+}
+
+export craft allocation_measure(label, byte_budget, object_budget, resource_budget) {
+    when kind(label) != "text" or size(label) == 0 { yield nothing }
+    when not conservation_counter_valid(byte_budget) { yield nothing }
+    when not conservation_counter_valid(object_budget) { yield nothing }
+    when not conservation_counter_valid(resource_budget) { yield nothing }
+    make heap := heap_stats()
+    make resources := resource_stats()
+    when kind(heap) != "map" or kind(resources) != "map" { yield nothing }
+    make snapshot := [
+        ALLOC_SCHEMA,
+        label,
+        get(heap, "used_bytes", -1),
+        get(heap, "objects", -1),
+        get(heap, "limit_bytes", -1),
+        get(resources, "open_files", -1),
+        get(resources, "limit", -1),
+        byte_budget,
+        object_budget,
+        resource_budget
+    ]
+    when not allocation_snapshot_valid(snapshot) { yield nothing }
+    yield snapshot
+}
+
+export craft allocation_check(snapshot) {
+    when not allocation_snapshot_valid(snapshot) { yield nothing }
+    vary violations := []
+    when snapshot[2] > snapshot[7] { change violations := push(violations, "byte-budget-exceeded") }
+    when snapshot[3] > snapshot[8] { change violations := push(violations, "object-budget-exceeded") }
+    when snapshot[5] > snapshot[9] { change violations := push(violations, "resource-budget-exceeded") }
+    when snapshot[2] > snapshot[4] { change violations := push(violations, "runtime-heap-limit-exceeded") }
+    when snapshot[5] > snapshot[6] { change violations := push(violations, "runtime-resource-limit-exceeded") }
+    yield [ALLOC_SCHEMA, size(violations) == 0, violations, snapshot[2], snapshot[3], snapshot[5], snapshot[7], snapshot[8], snapshot[9]]
+}
+
+export craft allocation_delta_valid(before, after, max_added_bytes, max_added_objects) {
+    when not allocation_snapshot_valid(before) or not allocation_snapshot_valid(after) { yield false }
+    when before[1] != after[1] or not conservation_counter_valid(max_added_bytes) or not conservation_counter_valid(max_added_objects) { yield false }
+    vary byte_delta := after[2] - before[2]
+    vary object_delta := after[3] - before[3]
+    when byte_delta < 0 { change byte_delta := 0 }
+    when object_delta < 0 { change object_delta := 0 }
+    yield byte_delta <= max_added_bytes and object_delta <= max_added_objects
+}
+
+export craft allocation_region_begin() {
+    yield region_begin()
+}
+
+export craft allocation_region_end(token) {
+    when kind(token) != "number" or token < 1 { yield nothing }
+    yield region_end(token)
+}
+
+export craft allocation_collect() {
+    yield heap_collect()
+}
+
+# Lifecycle = [schema, identity, status, generation, reason, generation_lineage, revision].
+export craft lifecycle_valid(state) {
+    when kind(state) != "list" or size(state) != 7 or state[0] != LIFE_SCHEMA { yield false }
+    when kind(state[1]) != "text" or size(state[1]) == 0 { yield false }
+    when not contains(["alive", "dying", "dead", "reborn"], state[2]) { yield false }
+    when not conservation_counter_valid(state[3]) or kind(state[5]) != "list" or not conservation_counter_valid(state[6]) { yield false }
+    when kind(state[4]) != "text" or size(state[4]) == 0 { yield false }
+    when size(state[5]) == 0 or state[3] != size(state[5]) - 1 { yield false }
+    vary expected_generation := 0
+    each generation in state[5] {
+        when not conservation_counter_valid(generation) or generation != expected_generation { yield false }
+        change expected_generation := expected_generation + 1
+    }
+    yield true
+}
+
+export craft lifecycle_birth(identity) {
+    when kind(identity) != "text" or size(identity) == 0 { yield nothing }
+    yield [LIFE_SCHEMA, identity, "alive", 0, "birth", [0], 0]
+}
+
+export craft lifecycle_begin_death(state, reason) {
+    when not lifecycle_valid(state) or state[2] != "alive" { yield nothing }
+    when kind(reason) != "text" or size(reason) == 0 { yield nothing }
+    yield [LIFE_SCHEMA, state[1], "dying", state[3], reason, state[5], state[6] + 1]
+}
+
+export craft lifecycle_commit_death(state) {
+    when not lifecycle_valid(state) or state[2] != "dying" { yield nothing }
+    yield [LIFE_SCHEMA, state[1], "dead", state[3], state[4], state[5], state[6] + 1]
+}
+
+export craft lifecycle_reborn(state, reason) {
+    when not lifecycle_valid(state) or state[2] != "dead" { yield nothing }
+    when kind(reason) != "text" or size(reason) == 0 { yield nothing }
+    make next_generation := state[3] + 1
+    yield [LIFE_SCHEMA, state[1], "reborn", next_generation, reason, push(state[5], next_generation), state[6] + 1]
+}
+
+export craft lifecycle_activate(state) {
+    when not lifecycle_valid(state) or state[2] != "reborn" { yield nothing }
+    yield [LIFE_SCHEMA, state[1], "alive", state[3], "reborn-activated", state[5], state[6] + 1]
+}
+
+# Isolation = [schema, id, parent_id, owner, domain, effects, capabilities, sealed, revision].
+craft isolation_string_set_valid(values) {
+    when kind(values) != "list" { yield false }
+    vary unique := []
+    each value in values {
+        when kind(value) != "text" or size(value) == 0 or contains(unique, value) { yield false }
+        change unique := push(unique, value)
+    }
+    yield true
+}
+
+export craft isolation_valid(contract) {
+    when kind(contract) != "list" or size(contract) != 9 or contract[0] != ISOLATION_SCHEMA { yield false }
+    when kind(contract[1]) != "text" or size(contract[1]) == 0 { yield false }
+    when contract[2] != nothing and (kind(contract[2]) != "text" or size(contract[2]) == 0) { yield false }
+    when kind(contract[3]) != "text" or size(contract[3]) == 0 or kind(contract[4]) != "text" or size(contract[4]) == 0 { yield false }
+    when not isolation_string_set_valid(contract[5]) or not isolation_string_set_valid(contract[6]) { yield false }
+    when kind(contract[7]) != "boolean" or kind(contract[8]) != "number" or contract[8] < 0 { yield false }
+    yield true
+}
+
+export craft isolation_make(identifier, parent_id, owner, domain, effects, capabilities) {
+    make contract := [ISOLATION_SCHEMA, identifier, parent_id, owner, domain, effects, capabilities, false, 0]
+    when not isolation_valid(contract) { yield nothing }
+    yield contract
+}
+
+export craft isolation_seal(contract) {
+    when not isolation_valid(contract) { yield nothing }
+    yield [ISOLATION_SCHEMA, contract[1], contract[2], contract[3], contract[4], contract[5], contract[6], true, contract[8] + 1]
+}
+
+export craft isolation_conserves(before, after) {
+    when not isolation_valid(before) or not isolation_valid(after) { yield false }
+    when before[1] != after[1] or before[2] != after[2] or before[3] != after[3] or before[4] != after[4] { yield false }
+    when before[8] > after[8] { yield false }
+    when before[7] and not after[7] { yield false }
+    each effect in after[5] {
+        when not contains(before[5], effect) { yield false }
+    }
+    each capability in after[6] {
+        when not contains(before[6], capability) { yield false }
+    }
+    yield true
+}
+
+export craft isolation_child_within(parent, child) {
+    when not isolation_valid(parent) or not isolation_valid(child) { yield false }
+    when child[2] != parent[1] { yield false }
+    each effect in child[5] {
+        when not contains(parent[5], effect) { yield false }
+    }
+    each capability in child[6] {
+        when not contains(parent[6], capability) { yield false }
+    }
+    yield true
+}
+
+# Stream ledger = [schema, stream_id, source_revision, total, consumed, emitted, last_item_id, status, events].
+# Event = [item_id, zero_based_ordinal, emitted_boolean]. The host StreamValue itself remains fused and single-use.
+export craft stream_ledger_valid(ledger) {
+    when kind(ledger) != "list" or size(ledger) != 9 or ledger[0] != STREAM_LEDGER_SCHEMA { yield false }
+    when kind(ledger[1]) != "text" or size(ledger[1]) == 0 or kind(ledger[2]) != "text" or size(ledger[2]) == 0 { yield false }
+    when not conservation_counter_valid(ledger[3]) or not conservation_counter_valid(ledger[4]) or ledger[4] > ledger[3] { yield false }
+    when not conservation_counter_valid(ledger[5]) or ledger[5] > ledger[4] or kind(ledger[8]) != "list" { yield false }
+    when not contains(["ready", "open", "complete", "closed-early"], ledger[7]) { yield false }
+    when size(ledger[8]) != ledger[4] { yield false }
+    vary identifiers := []
+    vary emitted_count := 0
+    vary ordinal := 0
+    each event in ledger[8] {
+        when kind(event) != "list" or size(event) != 3 { yield false }
+        when kind(event[0]) != "text" or size(event[0]) == 0 or contains(identifiers, event[0]) { yield false }
+        when event[1] != ordinal or kind(event[2]) != "boolean" { yield false }
+        when event[2] { change emitted_count := emitted_count + 1 }
+        change identifiers := push(identifiers, event[0])
+        change ordinal := ordinal + 1
+    }
+    when emitted_count != ledger[5] { yield false }
+    when ledger[4] == 0 and ledger[6] != nothing { yield false }
+    when ledger[4] > 0 and ledger[6] != ledger[8][ledger[4] - 1][0] { yield false }
+    when ledger[7] == "ready" and ledger[4] != 0 { yield false }
+    when ledger[7] == "complete" and ledger[4] != ledger[3] { yield false }
+    when ledger[7] == "closed-early" and ledger[4] >= ledger[3] { yield false }
+    when ledger[7] == "open" and (ledger[4] == 0 or ledger[4] >= ledger[3]) { yield false }
+    yield true
+}
+
+export craft stream_ledger_make(identifier, source_revision, total) {
+    make ledger := [STREAM_LEDGER_SCHEMA, identifier, source_revision, total, 0, 0, nothing, "ready", []]
+    when not stream_ledger_valid(ledger) { yield nothing }
+    yield ledger
+}
+
+craft stream_item_seen(events, wanted_id) {
+    each event in events {
+        when kind(event) == "list" and size(event) == 3 and event[0] == wanted_id { yield true }
+    }
+    yield false
+}
+
+export craft stream_ledger_record(ledger, item_id, emitted) {
+    when not stream_ledger_valid(ledger) or not contains(["ready", "open"], ledger[7]) { yield nothing }
+    when kind(item_id) != "text" or size(item_id) == 0 or kind(emitted) != "boolean" { yield nothing }
+    when ledger[4] >= ledger[3] or stream_item_seen(ledger[8], item_id) { yield nothing }
+    make ordinal := ledger[4]
+    make next_consumed := ordinal + 1
+    vary next_emitted := ledger[5]
+    when emitted { change next_emitted := next_emitted + 1 }
+    vary next_status := "open"
+    when next_consumed == ledger[3] { change next_status := "complete" }
+    make event := [item_id, ordinal, emitted]
+    make updated := [STREAM_LEDGER_SCHEMA, ledger[1], ledger[2], ledger[3], next_consumed, next_emitted, item_id, next_status, push(ledger[8], event)]
+    when not stream_ledger_valid(updated) { yield nothing }
+    yield updated
+}
+
+
+export craft stream_ledger_close_early(ledger) {
+    when not stream_ledger_valid(ledger) or not contains(["ready", "open"], ledger[7]) { yield nothing }
+    when ledger[4] >= ledger[3] { yield nothing }
+    yield [STREAM_LEDGER_SCHEMA, ledger[1], ledger[2], ledger[3], ledger[4], ledger[5], ledger[6], "closed-early", ledger[8]]
+}
+
+export craft stream_ledger_conserves(before, after) {
+    when not stream_ledger_valid(before) or not stream_ledger_valid(after) { yield false }
+    when before[1] != after[1] or before[2] != after[2] or before[3] != after[3] or before[4] > after[4] { yield false }
+    when size(before[8]) > size(after[8]) { yield false }
+    vary index := 0
+    loop while index < size(before[8]) {
+        when before[8][index][0] != after[8][index][0] or before[8][index][1] != after[8][index][1] or before[8][index][2] != after[8][index][2] { yield false }
+        change index := index + 1
+    }
+    when before[7] == "complete" and after[7] != "complete" { yield false }
+    when before[7] == "closed-early" and (after[7] != "closed-early" or size(before[8]) != size(after[8])) { yield false }
+    yield true
+}
