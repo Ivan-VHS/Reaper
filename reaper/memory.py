@@ -7,6 +7,7 @@ from typing import Any, Iterable
 
 from .errors import ReaperRuntimeError
 from .result import ErrorValue, RequestContext, ResultValue
+from .zdmo import Medal, MedaledValue, ObscuraReceipt, ObscuraValue, ZeroBalance
 
 
 class HeapLimitError(ReaperRuntimeError):
@@ -47,7 +48,10 @@ class MemoryManager:
         visited: set[int] = set()
         while pending:
             current = pending.pop()
-            if not isinstance(current, (ResultValue, RequestContext, ErrorValue, list, dict, bytearray)):
+            if not isinstance(current, (
+                ResultValue, RequestContext, ErrorValue, list, dict, bytearray,
+                Medal, MedaledValue, ObscuraReceipt, ObscuraValue, ZeroBalance,
+            )):
                 continue
             identity = id(current)
             if identity in visited or identity in self.allocations:
@@ -72,6 +76,12 @@ class MemoryManager:
                 pending.extend(current.values())
             elif isinstance(current, list):
                 pending.extend(current)
+            elif isinstance(current, MedaledValue):
+                pending.append(current.value)
+                pending.append(current.medal)
+            elif isinstance(current, ObscuraValue):
+                pending.append(current.value)
+                pending.append(current.receipt)
         return value
 
     def release(self, value: Any) -> bool:
@@ -146,8 +156,14 @@ class MemoryManager:
                 pending.append(value.value if value.succeeded else value.error)
                 if value.context is not None:
                     pending.append(value.context)
-            elif isinstance(value, (RequestContext, ErrorValue)):
+            elif isinstance(value, (RequestContext, ErrorValue, Medal, ObscuraReceipt, ZeroBalance)):
                 pass
+            elif isinstance(value, MedaledValue):
+                pending.append(value.value)
+                pending.append(value.medal)
+            elif isinstance(value, ObscuraValue):
+                pending.append(value.value)
+                pending.append(value.receipt)
             elif value.__class__.__name__ in {"UserFunction", "BytecodeFunction"}:
                 pending.append(value.closure)
         return marked
