@@ -16,7 +16,7 @@ export craft kernel_run(source, source_id, max_steps, max_outputs) {
     make module := compiled[1][8]
     make executed := vm["vm_execute"](module, size(source), max_steps, max_outputs)
     when executed[0] != "OK" { yield executed }
-    yield ["OK", ["reaper.execution-result.v1", compiled[1], executed[1]]]
+    yield ["OK", ["reaper.execution-result.v2", compiled[1], executed[1]]]
 }
 
 export craft kernel_emit_native(source, source_id) {
@@ -25,6 +25,6 @@ export craft kernel_emit_native(source, source_id) {
     make module := compiled[1][8]
     make assembly := native["native_emit"](module, size(source))
     when assembly[0] != "OK" { yield assembly }
-    yield ["OK", ["reaper.native-artifact.v1", source_id, module, assembly[1]]]
+    yield ["OK", ["reaper.native-artifact.v2", source_id, module, assembly[1]]]
 }
 
