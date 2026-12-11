@@ -31,7 +31,7 @@ assert(invalid_call[0] == "ERR" and invalid_call[1] == "RPR-E3123", "function ca
 make missing_return := compiler["compile_source"]("craft no_return(value) { emit value }\n", "memory:missing-return")
 assert(missing_return[0] == "ERR" and missing_return[1] == "RPR-E3134", "function without a guaranteed return was accepted")
 
-make invalid_defer_exit := compiler["compile_source"]("loop while true { defer { break } break }\n", "memory:invalid-defer-exit")
+make invalid_defer_exit := compiler["compile_source"]("loop while true {\n defer { break }\n break\n}\n", "memory:invalid-defer-exit")
 assert(invalid_defer_exit[0] == "ERR" and invalid_defer_exit[1] == "RPR-E3112", "defer body was allowed to escape its cleanup scope")
 
 emit "SELFHOST_EXECUTION_KERNEL_V2_OK"
