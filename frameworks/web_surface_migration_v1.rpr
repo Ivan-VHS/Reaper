@@ -574,10 +574,6 @@ export craft ui_migration_contract_valid() {
     when size(scenes) != 14 { yield false }
     when not ui["ui_scene_registry_report"](scenes)[0] == "OK" { yield false }
     each scene in scenes {
-        when scene[0] != WEB_SURFACE_MIGRATION_SCHEMA and
-            not ui["ui_scene_valid"](scene) {
-            yield false
-        }
         when not ui["ui_scene_valid"](scene) { yield false }
     }
 
