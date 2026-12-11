@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-application-shell-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["c", "python", "reaper"],
+  "rationale": "Reaper owns shared Studio navigation policy while C17 provides display-scaled accessible hit-target geometry and Python runs executable shell regression."
+}
