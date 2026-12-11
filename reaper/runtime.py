@@ -34,6 +34,7 @@ from pathlib import Path
 from .debugger import RuntimeDebugger
 from .ffi import CAbiLibrary, NativeFunction, PytylikiBridge
 from .memory import HeapLimitError, MemoryManager, RegionError
+from .zdmo import ObscuraPool, ZDMOError, display as zdmo_display, issue_medal, member_value as zdmo_member
 from .capsule import CapsuleStore
 from .modules import ModuleError, ModuleLoader
 from .maza import MazaManager
@@ -235,6 +236,8 @@ class Interpreter:
         self.globals = Environment()
         self.allow_native_ffi = allow_native_ffi
         self.memory = MemoryManager(max_heap_bytes=max_heap_bytes)
+        self.obscura = ObscuraPool(max_bytes=min(4096, max(1, max_heap_bytes // 64)))
+        self._medal_serial = 1
         self.resources = ResourceManager(max_open=max_open_resources)
         self.module_loader = ModuleLoader(self)
         self.maza = MazaManager(self, maza_poll_interval_ms)
@@ -258,7 +261,7 @@ class Interpreter:
         self._install_builtins()
 
     def _memory_roots(self) -> list[Any]:
-        roots: list[Any] = [self.globals, self.module_loader.cache, *self.maza.roots()]
+        roots: list[Any] = [self.globals, self.module_loader.cache, *self.maza.roots(), *self.obscura.roots()]
         if self._current_environment is not None:
             roots.append(self._current_environment)
         return roots
@@ -298,6 +301,7 @@ class Interpreter:
             raise ReaperRuntimeError(f"{filename}: continue can only be used inside a loop") from signal
         finally:
             self.resources.close_all()
+            self.obscura.close(self.memory)
             for library in reversed(self._ffi_libraries):
                 library.close()
             self._ffi_libraries.clear()
@@ -324,6 +328,7 @@ class Interpreter:
                 syntax_mode=token.syntax_mode,
                 details={"max_steps": self.max_steps},
             )
+        self.obscura.expire(self.steps, self.memory)
         self.maza.poll()
 
     def _check_collection_size(self, values: Any, token: Token) -> Any:
@@ -494,6 +499,12 @@ class Interpreter:
                 except TypeError as error:
                     raise self._error(node.token, f"dictionary key is not hashable: {error}") from error
             return self.memory.track(result)
+        if node.kind == "member":
+            owner = self._evaluate(children[0], environment)
+            try:
+                return zdmo_member(owner, node.value, self.steps)
+            except KeyError as error:
+                raise self._error(node.token, f"unknown member '{node.value}'") from error
         if node.kind == "index":
             collection = self._evaluate(children[0], environment)
             index = self._evaluate(children[1], environment)
@@ -560,6 +571,46 @@ class Interpreter:
         raise self._error(token, "unary '-' expects a number")
 
     def _binary(self, operator: str, left: Any, right: Any, token: Token) -> Any:
+        if operator == "+-":
+            if not (self._is_number(left) and self._is_number(right)):
+                raise self._error(token, "'+-' requires two numeric operands")
+            if left != right:
+                raise self._error(token, "'+-' cannot reach zero: the two balances differ")
+            return 0
+        if operator == "--":
+            if not (self._is_number(left) and self._is_number(right)):
+                raise self._error(token, "'--' requires two numeric operands")
+            fixed_type = getattr(left, "type_name", None)
+            right_type = getattr(right, "type_name", None)
+            if fixed_type is not None and right_type != fixed_type:
+                raise self._error(token, "'--' requires matching fixed-width integer types")
+            try:
+                result = left - (right * 2)
+            except (ArithmeticError, TypeError, ValueError) as error:
+                raise self._error(token, f"'--' arithmetic failed: {error}") from error
+            if isinstance(result, float) and not math.isfinite(result):
+                raise self._error(token, "'--' produced a non-finite number")
+            if fixed_type is not None:
+                if not fixed_integer_fits(result, fixed_type):
+                    raise self._error(token, f"'--' result overflows {fixed_type}")
+                return FixedInteger(result, fixed_type)
+            return result
+        if operator == "=+":
+            try:
+                result = issue_medal(
+                    left, right, self.steps,
+                    f"{self.filename}:{token.line}:{token.column}",
+                    self._medal_serial,
+                )
+            except ZDMOError as error:
+                raise self._error(token, str(error)) from error
+            self._medal_serial += 1
+            return result
+        if operator == "=$=":
+            try:
+                return self.obscura.reserve(left, right, self.steps, self.memory)
+            except ZDMOError as error:
+                raise self._error(token, str(error)) from error
         if operator == "..":
             if type(left) is not int or type(right) is not int:
                 raise self._error(token, "'...' inclusive ranges require whole-number bounds")
@@ -1757,6 +1808,9 @@ class Interpreter:
         return value
 
     def _display(self, value: Any) -> str:
+        zdmo_text = zdmo_display(value)
+        if zdmo_text is not None:
+            return zdmo_text
         if isinstance(value, result_profile.ResultValue):
             if value.succeeded:
                 return f"ok({self._display(value.value)})"
