@@ -187,6 +187,43 @@ static void test_dock_layout(void) {
     assert(items[2].frame.width == 690.0 && items[2].frame.height == 540.0);
 }
 
+static void test_absolute_and_dock_constraints(void) {
+    RguiDocument document;
+    RguiNode node;
+    RguiLayoutItem items[4];
+    RguiRect viewport = {0.0, 0.0, 400.0, 300.0};
+    size_t written = 0u;
+
+    assert(rgui_document_init(&document, 1u, RGUI_COMPONENT_APPLICATION_WINDOW, 400.0, 300.0) ==
+           RGUI_STATUS_OK);
+    add_child(&document, 2u, 1u, RGUI_COMPONENT_BUTTON, 60.0, 24.0);
+    document.nodes[1].min_width = 80.0;
+    assert(rgui_layout_children(&document, 1u, &viewport, items, 4u, &written) ==
+           RGUI_STATUS_INVALID_GEOMETRY);
+
+    assert(rgui_document_init(&document, 10u, RGUI_COMPONENT_APPLICATION_WINDOW, 400.0, 300.0) ==
+           RGUI_STATUS_OK);
+    document.nodes[0].child_layout = RGUI_LAYOUT_DOCK;
+    document.nodes[0].gap = 10.0;
+
+    assert(rgui_node_init(&node, 11u, 10u, RGUI_COMPONENT_PANEL) == RGUI_STATUS_OK);
+    node.dock_edge = RGUI_DOCK_LEFT;
+    node.frame.width = 100.0;
+    node.max_height = 100.0;
+    assert(rgui_document_add(&document, &node) == RGUI_STATUS_OK);
+
+    assert(rgui_node_init(&node, 12u, 10u, RGUI_COMPONENT_PANEL) == RGUI_STATUS_OK);
+    node.dock_edge = RGUI_DOCK_FILL;
+    node.max_width = 120.0;
+    assert(rgui_document_add(&document, &node) == RGUI_STATUS_OK);
+
+    assert(rgui_layout_children(&document, 10u, &viewport, items, 4u, &written) == RGUI_STATUS_OK);
+    assert(written == 2u);
+    assert(items[0].frame.width == 100.0 && items[0].frame.height == 100.0);
+    assert(items[1].frame.x == 110.0);
+    assert(items[1].frame.width == 120.0 && items[1].frame.height == 300.0);
+}
+
 static void test_layout_failures(void) {
     RguiDocument document;
     RguiLayoutItem item;
@@ -213,6 +250,7 @@ int main(void) {
     test_grid_layout();
     test_vertical_and_flow_layout();
     test_dock_layout();
+    test_absolute_and_dock_constraints();
     test_layout_failures();
     puts("Reaper GUI Builder tests passed.");
     return 0;
