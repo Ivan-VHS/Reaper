@@ -358,7 +358,8 @@ RguiStatus rgui_document_validate(const RguiDocument *document) {
         const RguiNode *node = &document->nodes[index];
         const RguiComponentDescriptor *descriptor = rgui_component_find(node->kind);
         size_t other;
-        if (!valid_node(node) || descriptor == NULL) return RGUI_STATUS_INVALID_GEOMETRY;
+        if (descriptor == NULL) return RGUI_STATUS_UNKNOWN_COMPONENT;
+        if (!valid_node(node)) return RGUI_STATUS_INVALID_GEOMETRY;
         for (other = index + 1u; other < document->node_count; ++other) {
             if (node->id == document->nodes[other].id) return RGUI_STATUS_DUPLICATE_ID;
         }
@@ -424,8 +425,8 @@ RguiStatus rgui_document_add(RguiDocument *document, const RguiNode *node) {
     if (document == NULL || node == NULL) return RGUI_STATUS_INVALID_ARGUMENT;
     status = rgui_document_validate(document);
     if (status != RGUI_STATUS_OK) return status;
-    if (!valid_node(node)) return RGUI_STATUS_INVALID_GEOMETRY;
     if (rgui_component_find(node->kind) == NULL) return RGUI_STATUS_UNKNOWN_COMPONENT;
+    if (!valid_node(node)) return RGUI_STATUS_INVALID_GEOMETRY;
     if (find_node_index(document, node->id) != RGUI_MAX_NODES) return RGUI_STATUS_DUPLICATE_ID;
     if (document->node_count >= RGUI_MAX_NODES) return RGUI_STATUS_CAPACITY;
     parent_index = find_node_index(document, node->parent_id);
@@ -714,7 +715,7 @@ const char *rgui_status_name(RguiStatus status) {
         "capability_required",
         "confirmation_required"
     };
-    if (status < RGUI_STATUS_OK || (size_t)status >= sizeof(names) / sizeof(names[0])) {
+    if ((int)status < 0 || (size_t)status >= sizeof(names) / sizeof(names[0])) {
         return "unknown_status";
     }
     return names[(size_t)status];
