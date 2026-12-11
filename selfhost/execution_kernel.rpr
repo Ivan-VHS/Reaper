@@ -28,4 +28,3 @@ export craft kernel_emit_native(source, source_id) {
     yield ["OK", ["reaper.native-artifact.v1", source_id, module, assembly[1]]]
 }
 
-emit "SELFHOST_EXECUTION_KERNEL_READY"
