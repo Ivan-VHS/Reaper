@@ -1,0 +1,88 @@
+# Kaskad Chromatic Harmony circular-geometry adapter for Reaper.
+# OKLab matrix conversion and gamut mapping remain canonical in Kaskad.
+# This module never assigns or rewrites domain status colours.
+
+export make API_VERSION := "1.0.0"
+export make MODEL_CATALOGUE := "KCH-1 / 53 models"
+
+craft wrap_hue(value) {
+    when kind(value) != "number" {
+        yield ["err", ["KCH-E001", "hue must be a finite number"]]
+    }
+    make wrapped := value % 360
+    when wrapped < 0 {
+        yield wrapped + 360
+    }
+    yield wrapped
+}
+
+craft absolute(value) {
+    when value < 0 {
+        yield 0 - value
+    }
+    yield value
+}
+
+export craft hue_distance(left, right) {
+    make first := wrap_hue(left)
+    make second := wrap_hue(right)
+    when kind(first) == "list" or kind(second) == "list" {
+        yield ["err", ["KCH-E001", "invalid hue input"]]
+    }
+    make difference := absolute(first - second)
+    when difference > 180 {
+        yield 360 - difference
+    }
+    yield difference
+}
+
+export craft scheme_offsets(name) {
+    when name == "analogous" { yield [-30, 0, 30] }
+    when name == "complementary" { yield [0, 180] }
+    when name == "triadic" { yield [0, 120, 240] }
+    when name == "square" or name == "tetradic" { yield [0, 90, 180, 270] }
+    when name == "split_complementary" { yield [0, 150, 210] }
+    when name == "monochromatic" { yield [] }
+    yield ["err", ["KCH-E002", "unknown harmony scheme: " ++ text(name)]]
+}
+
+export craft scheme_targets(base_hue, scheme) {
+    make base := wrap_hue(base_hue)
+    when kind(base) == "list" { yield base }
+    make offsets := scheme_offsets(scheme)
+    when kind(offsets) != "list" { yield offsets }
+    vary targets := []
+    each offset in offsets {
+        make target := wrap_hue(base + offset)
+        change targets := push(targets, target)
+    }
+    yield targets
+}
+
+export craft ordered_angular_error(expected, observed) {
+    when kind(expected) != "list" or kind(observed) != "list" {
+        yield ["err", ["KCH-E003", "expected and observed hues must be lists"]]
+    }
+    when size(expected) == 0 or size(expected) != size(observed) {
+        yield ["err", ["KCH-E004", "hue lists must have equal non-zero length"]]
+    }
+    vary total := 0.0
+    vary index := 0
+    each target in expected {
+        make distance := hue_distance(target, observed[index])
+        when kind(distance) == "list" { yield distance }
+        change total := total + distance
+        change index := index + 1
+    }
+    yield total / size(expected)
+}
+
+export craft validate_signal_contract(signal, semantic_label, glyph) {
+    when kind(signal) != "text" or kind(semantic_label) != "text" or kind(glyph) != "text" {
+        yield ["err", ["KCH-E005", "signal, label and glyph must be text values"]]
+    }
+    when size(trim(semantic_label)) == 0 or size(trim(glyph)) == 0 {
+        yield ["err", ["KCH-E006", "status requires a label and glyph"]]
+    }
+    yield ["ok", [signal, semantic_label, glyph]]
+}
