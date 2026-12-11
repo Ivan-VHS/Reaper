@@ -372,6 +372,42 @@ craft compiler_analyze_expression(source, node, symbols) {
     yield compiler_error("RPR-E3105", "expression form is not supported by the current compiler slice: " ++ kind, node[1])
 }
 
+craft compiler_ast_block_returns(block_node) {
+    each statement in block_node[3] {
+        when compiler_ast_statement_returns(statement) { yield true }
+    }
+    yield false
+}
+
+craft compiler_ast_statement_returns(statement) {
+    when statement[0] == "yield" { yield true }
+    when statement[0] == "when" {
+        when size(statement[3]) < 3 { yield false }
+        yield compiler_ast_block_returns(statement[3][1]) and compiler_ast_block_returns(statement[3][2])
+    }
+    when statement[0] == "match" {
+        vary has_otherwise := false
+        vary all_arms_return := true
+        vary arm_index := 1
+        loop while arm_index < size(statement[3]) {
+            make arm := statement[3][arm_index]
+            when arm[0] == "case_else" {
+                change has_otherwise := true
+                when not compiler_ast_block_returns(arm[3][0]) {
+                    change all_arms_return := false
+                }
+            } otherwise {
+                when not compiler_ast_block_returns(arm[3][0]) {
+                    change all_arms_return := false
+                }
+            }
+            change arm_index := arm_index + 1
+        }
+        yield has_otherwise and all_arms_return
+    }
+    yield false
+}
+
 craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id, in_defer) {
     make kind := node[0]
     make span := compiler_node_span(source, node)
@@ -596,6 +632,9 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
             change function_symbols := push(function_symbols, parameter_symbol)
             change parameter_bindings := push(parameter_bindings, parameter_id)
             change parameter_index := parameter_index + 1
+        }
+        when not compiler_ast_block_returns(node[3][0]) {
+            yield compiler_error("RPR-E3134", "craft function must yield on every statically checked path", token)
         }
         make function_body := analyze_block(node[3][0], function_symbols, 0, function_name, false)
         when function_body[0] != "OK" { yield function_body }
