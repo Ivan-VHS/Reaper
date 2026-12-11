@@ -1205,6 +1205,11 @@ craft compiler_lower_cfg_module(typed_module) {
         when kind == "match" {
             make subject := lower_expression(node[6][0])
             when subject[0] != "OK" { yield subject }
+            make subject_slot := fresh_slot()
+            make subject_alloc := append_instruction(compiler_instruction("alloc", subject_slot, [], "slot:i64", span))
+            when subject_alloc[0] != "OK" { yield subject_alloc }
+            make subject_store := append_instruction(compiler_instruction("store", subject_slot, [subject[1]], "unit", span))
+            when subject_store[0] != "OK" { yield subject_store }
             make join_block_id := fresh_block()
             vary has_otherwise := false
             vary arm_index := 1
@@ -1214,10 +1219,13 @@ craft compiler_lower_cfg_module(typed_module) {
                     when has_otherwise {
                         yield ["ERR", "RPR-E4109", "otherwise arm must be final during match lowering", 1, 1]
                     }
+                    make current_subject := fresh_temp()
+                    make subject_load := append_instruction(compiler_instruction("load", current_subject, [subject_slot], "i64", arm[4]))
+                    when subject_load[0] != "OK" { yield subject_load }
                     make pattern := lower_expression(arm[6][0])
                     when pattern[0] != "OK" { yield pattern }
                     make compared := fresh_temp()
-                    make comparison := append_instruction(compiler_instruction("compare", compared, [subject[1], pattern[1], "=="], "bool", arm[4]))
+                    make comparison := append_instruction(compiler_instruction("compare", compared, [current_subject, pattern[1], "=="], "bool", arm[4]))
                     when comparison[0] != "OK" { yield comparison }
                     make arm_block_id := fresh_block()
                     make next_block_id_for_match := fresh_block()
@@ -1288,9 +1296,19 @@ craft compiler_lower_cfg_module(typed_module) {
         when kind == "each" {
             make array_value := lower_expression(node[6][0])
             when array_value[0] != "OK" { yield array_value }
+            make array_slot := fresh_slot()
+            make array_alloc := append_instruction(compiler_instruction("alloc", array_slot, [], "slot:i64", span))
+            when array_alloc[0] != "OK" { yield array_alloc }
+            make array_store := append_instruction(compiler_instruction("store", array_slot, [array_value[1]], "unit", span))
+            when array_store[0] != "OK" { yield array_store }
             make length_value := fresh_temp()
             make length_instruction := append_instruction(compiler_instruction("array_len", length_value, [array_value[1]], "i64", span))
             when length_instruction[0] != "OK" { yield length_instruction }
+            make length_slot := fresh_slot()
+            make length_alloc := append_instruction(compiler_instruction("alloc", length_slot, [], "slot:i64", span))
+            when length_alloc[0] != "OK" { yield length_alloc }
+            make length_store := append_instruction(compiler_instruction("store", length_slot, [length_value], "unit", span))
+            when length_store[0] != "OK" { yield length_store }
             make counter_slot := fresh_slot()
             make counter_alloc := append_instruction(compiler_instruction("alloc", counter_slot, [], "slot:i64", span))
             when counter_alloc[0] != "OK" { yield counter_alloc }
@@ -1311,8 +1329,11 @@ craft compiler_lower_cfg_module(typed_module) {
             make counter_value := fresh_temp()
             make counter_load := append_instruction(compiler_instruction("load", counter_value, [counter_slot], "i64", span))
             when counter_load[0] != "OK" { yield counter_load }
+            make current_length := fresh_temp()
+            make length_load := append_instruction(compiler_instruction("load", current_length, [length_slot], "i64", span))
+            when length_load[0] != "OK" { yield length_load }
             make in_bounds := fresh_temp()
-            make compare_length := append_instruction(compiler_instruction("compare", in_bounds, [counter_value, length_value, "<"], "bool", span))
+            make compare_length := append_instruction(compiler_instruction("compare", in_bounds, [counter_value, current_length, "<"], "bool", span))
             when compare_length[0] != "OK" { yield compare_length }
             make loop_branch := terminate_block(compiler_instruction("branch", nothing, [in_bounds, body_block_id, exit_block_id], "unit", span))
             when loop_branch[0] != "OK" { yield loop_branch }
@@ -1322,8 +1343,11 @@ craft compiler_lower_cfg_module(typed_module) {
             make body_index_value := fresh_temp()
             make body_index_load := append_instruction(compiler_instruction("load", body_index_value, [counter_slot], "i64", span))
             when body_index_load[0] != "OK" { yield body_index_load }
+            make current_array := fresh_temp()
+            make array_load := append_instruction(compiler_instruction("load", current_array, [array_slot], "Array<i64>", span))
+            when array_load[0] != "OK" { yield array_load }
             make item_value := fresh_temp()
-            make item_instruction := append_instruction(compiler_instruction("array_get", item_value, [array_value[1], body_index_value], "i64", span))
+            make item_instruction := append_instruction(compiler_instruction("array_get", item_value, [current_array, body_index_value], "i64", span))
             when item_instruction[0] != "OK" { yield item_instruction }
             make item_slot := fresh_slot()
             make item_alloc := append_instruction(compiler_instruction("alloc", item_slot, [], "slot:i64", span))
