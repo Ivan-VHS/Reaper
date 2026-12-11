@@ -174,6 +174,24 @@ class LspAdapterTests(unittest.TestCase):
             [("build", "file:///a.rpr"), ("build_pack", "file:///b.rpr")],
         )
 
+    def test_zdmo_operators_have_completion_and_hover(self):
+        server = LspServer()
+        self.addCleanup(server.service.shutdown)
+        uri = "file:///zdmo.rpr"
+        source = "emit 24 +- 24\nemit 17 -- 5\nemit 7 =+ {rank: \"gold\"}\nemit 7 =$= {bytes: 8}"
+        server.dispatch({"method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "version": 1, "text": source}
+        }})
+        completion = server.dispatch({"jsonrpc": "2.0", "id": 90,
+            "method": "textDocument/completion",
+            "params": {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}}})
+        labels = [item["label"] for item in completion["result"]["items"]]
+        self.assertTrue({"+-", "--", "=+", "=$="}.issubset(set(labels)))
+        hover = server.dispatch({"jsonrpc": "2.0", "id": 91,
+            "method": "textDocument/hover",
+            "params": {"textDocument": {"uri": uri}, "position": {"line": 3, "character": 8}}})
+        self.assertIn("Obscura Accretion", hover["result"]["contents"]["value"])
+
     def test_open_publishes_diagnostics_and_symbols(self):
         self.server.dispatch({"method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": "file:///x.rpr", "version": 1, "text": "make value := ("}
