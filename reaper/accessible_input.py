@@ -323,6 +323,18 @@ class GamepadReader:
         cancel = bool(joystick.get_numbuttons() > 1 and joystick.get_button(1))
         return direction, select, cancel
 
+    def close(self) -> None:
+        """Release an optional joystick handle without shutting down the host app."""
+        if self._joystick is not None:
+            try:
+                self._joystick.quit()
+            except (OSError, RuntimeError, AttributeError):
+                pass
+        self._joystick = None
+        self._pygame = None
+        self._winmm = None
+        self._previous.clear()
+
     def poll(self) -> GamepadInput:
         """Return edge-triggered input so a held button never activates repeatedly."""
         try:
