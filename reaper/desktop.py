@@ -98,7 +98,7 @@ class ReaperStudio(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("Treeview", rowheight=42)
+        style.configure("Treeview", rowheight=44)
         try:
             installed = {family.casefold(): family for family in tkfont.families(self)}
         except tk.TclError:
@@ -108,7 +108,7 @@ class ReaperStudio(tk.Tk):
             "Segoe UI Semibold",
         )
         style.configure("PaneTitle.TLabel", font=(heading_font, 12))
-        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
+        style.configure("Toolbar.TButton", padding=(14, 14), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
         """Paint the shared white-blue-red identity without changing editor layout."""
