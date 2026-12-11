@@ -7,13 +7,19 @@ export make LIFE_SCHEMA := "reaper.lifecycle.v1"
 export make ISOLATION_SCHEMA := "reaper.isolation-contract.v1"
 export make STREAM_LEDGER_SCHEMA := "reaper.stream-ledger.v1"
 
+# Counters and budgets are finite, non-negative whole numbers.
+craft conservation_counter_valid(value) {
+    when kind(value) != "number" or not is_finite(value) or value < 0 { yield false }
+    yield value // 1 == value
+}
+
 # Allocation snapshot = [schema, label, used_bytes, objects, heap_limit, open_resources, resource_limit, byte_budget, object_budget, resource_budget].
 export craft allocation_snapshot_valid(snapshot) {
     when kind(snapshot) != "list" or size(snapshot) != 10 or snapshot[0] != ALLOC_SCHEMA { yield false }
     when kind(snapshot[1]) != "text" or size(snapshot[1]) == 0 { yield false }
     vary index := 2
     loop while index < 10 {
-        when kind(snapshot[index]) != "number" or snapshot[index] < 0 { yield false }
+        when not conservation_counter_valid(snapshot[index]) { yield false }
         change index := index + 1
     }
     when snapshot[2] > snapshot[4] or snapshot[5] > snapshot[6] { yield false }
@@ -22,9 +28,9 @@ export craft allocation_snapshot_valid(snapshot) {
 
 export craft allocation_measure(label, byte_budget, object_budget, resource_budget) {
     when kind(label) != "text" or size(label) == 0 { yield nothing }
-    when kind(byte_budget) != "number" or byte_budget < 0 { yield nothing }
-    when kind(object_budget) != "number" or object_budget < 0 { yield nothing }
-    when kind(resource_budget) != "number" or resource_budget < 0 { yield nothing }
+    when not conservation_counter_valid(byte_budget) { yield nothing }
+    when not conservation_counter_valid(object_budget) { yield nothing }
+    when not conservation_counter_valid(resource_budget) { yield nothing }
     make heap := heap_stats()
     make resources := resource_stats()
     when kind(heap) != "map" or kind(resources) != "map" { yield nothing }
@@ -57,8 +63,7 @@ export craft allocation_check(snapshot) {
 
 export craft allocation_delta_valid(before, after, max_added_bytes, max_added_objects) {
     when not allocation_snapshot_valid(before) or not allocation_snapshot_valid(after) { yield false }
-    when before[1] != after[1] or kind(max_added_bytes) != "number" or kind(max_added_objects) != "number" { yield false }
-    when max_added_bytes < 0 or max_added_objects < 0 { yield false }
+    when before[1] != after[1] or not conservation_counter_valid(max_added_bytes) or not conservation_counter_valid(max_added_objects) { yield false }
     vary byte_delta := after[2] - before[2]
     vary object_delta := after[3] - before[3]
     when byte_delta < 0 { change byte_delta := 0 }
@@ -84,9 +89,14 @@ export craft lifecycle_valid(state) {
     when kind(state) != "list" or size(state) != 7 or state[0] != LIFE_SCHEMA { yield false }
     when kind(state[1]) != "text" or size(state[1]) == 0 { yield false }
     when not contains(["alive", "dying", "dead", "reborn"], state[2]) { yield false }
-    when kind(state[3]) != "number" or state[3] < 0 or kind(state[5]) != "list" or kind(state[6]) != "number" or state[6] < 0 { yield false }
+    when not conservation_counter_valid(state[3]) or kind(state[5]) != "list" or not conservation_counter_valid(state[6]) { yield false }
     when kind(state[4]) != "text" or size(state[4]) == 0 { yield false }
-    when size(state[5]) == 0 or state[5][size(state[5]) - 1] != state[3] { yield false }
+    when size(state[5]) == 0 or state[3] != size(state[5]) - 1 { yield false }
+    vary expected_generation := 0
+    each generation in state[5] {
+        when not conservation_counter_valid(generation) or generation != expected_generation { yield false }
+        change expected_generation := expected_generation + 1
+    }
     yield true
 }
 
@@ -181,8 +191,8 @@ export craft isolation_child_within(parent, child) {
 export craft stream_ledger_valid(ledger) {
     when kind(ledger) != "list" or size(ledger) != 9 or ledger[0] != STREAM_LEDGER_SCHEMA { yield false }
     when kind(ledger[1]) != "text" or size(ledger[1]) == 0 or kind(ledger[2]) != "text" or size(ledger[2]) == 0 { yield false }
-    when kind(ledger[3]) != "number" or ledger[3] < 0 or kind(ledger[4]) != "number" or ledger[4] < 0 or ledger[4] > ledger[3] { yield false }
-    when kind(ledger[5]) != "number" or ledger[5] < 0 or ledger[5] > ledger[4] or kind(ledger[8]) != "list" { yield false }
+    when not conservation_counter_valid(ledger[3]) or not conservation_counter_valid(ledger[4]) or ledger[4] > ledger[3] { yield false }
+    when not conservation_counter_valid(ledger[5]) or ledger[5] > ledger[4] or kind(ledger[8]) != "list" { yield false }
     when not contains(["ready", "open", "complete", "closed-early"], ledger[7]) { yield false }
     when size(ledger[8]) != ledger[4] { yield false }
     vary identifiers := []
