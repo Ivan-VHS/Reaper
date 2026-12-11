@@ -91,9 +91,9 @@ export craft native_window_create(spec) {
     when not sne_integer(spec[4]) or not sne_integer(spec[5]) { yield nothing }
     when spec[4] < 64 or spec[5] < 64 or spec[2] < spec[4] or spec[3] < spec[5] { yield nothing }
     when spec[2] > 16384 or spec[3] > 16384 { yield nothing }
-    when kind(spec[6]) != "list" or size(spec[6]) == 0 or size(spec[6]) > 8 { yield nothing }
-    when not sne_text_list_valid(spec[6], 8) { yield nothing }
-    when not sne_has(spec[6], "desktop.window.create") { yield nothing }
+    when kind(spec[6]) != "list" or size(spec[6]) != 1 { yield nothing }
+    when not sne_text_list_valid(spec[6], 1) { yield nothing }
+    when spec[6][0] != "desktop.window.create" { yield nothing }
     yield ["reaper.native-window.state.v1", spec[0], spec[1], 0, "created", spec[2], spec[3], spec[4], spec[5], spec[6]]
 }
 
@@ -104,7 +104,8 @@ export craft native_window_transition(window, event, next_width, next_height) {
     when not sne_integer(window[3]) or window[3] < 0 or window[3] >= 4294967295 { yield nothing }
     when not sne_integer(window[5]) or not sne_integer(window[6]) or not sne_integer(window[7]) or not sne_integer(window[8]) { yield nothing }
     when window[7] < 64 or window[8] < 64 or window[5] < window[7] or window[6] < window[8] or window[5] > 16384 or window[6] > 16384 { yield nothing }
-    when not sne_text_list_valid(window[9], 8) or not sne_has(window[9], "desktop.window.create") { yield nothing }
+    when kind(window[9]) != "list" or size(window[9]) != 1 or not sne_text_list_valid(window[9], 1) { yield nothing }
+    when window[9][0] != "desktop.window.create" { yield nothing }
     when window[4] != "created" and window[4] != "visible" and window[4] != "hidden" and window[4] != "closed" { yield nothing }
     when kind(event) != "text" { yield nothing }
     when event == "close" and window[4] == "closed" { yield nothing }
@@ -131,8 +132,9 @@ export craft service_create(spec) {
     when kind(spec) != "list" or size(spec) != 4 { yield nothing }
     when kind(spec[0]) != "text" or size(spec[0]) == 0 { yield nothing }
     when kind(spec[1]) != "text" or size(spec[1]) == 0 { yield nothing }
-    when not sne_text_list_valid(spec[2], 8) or size(spec[2]) == 0 { yield nothing }
-    when not sne_has(spec[2], "service.manager.control") { yield nothing }
+    when kind(spec[2]) != "list" or size(spec[2]) != 1 { yield nothing }
+    when not sne_text_list_valid(spec[2], 1) { yield nothing }
+    when spec[2][0] != "service.manager.control" { yield nothing }
     when not sne_text_list_valid(spec[3], 16) or sne_has(spec[3], spec[0]) { yield nothing }
     yield ["reaper.service-contract.v1", spec[0], spec[1], spec[2], spec[3], "stopped", 0]
 }
@@ -141,7 +143,8 @@ export craft service_transition(service, event) {
     when kind(service) != "list" or size(service) != 7 { yield nothing }
     when service[0] != "reaper.service-contract.v1" or kind(event) != "text" { yield nothing }
     when kind(service[1]) != "text" or size(service[1]) == 0 or kind(service[2]) != "text" or size(service[2]) == 0 { yield nothing }
-    when not sne_text_list_valid(service[3], 8) or not sne_has(service[3], "service.manager.control") { yield nothing }
+    when kind(service[3]) != "list" or size(service[3]) != 1 or not sne_text_list_valid(service[3], 1) { yield nothing }
+    when service[3][0] != "service.manager.control" { yield nothing }
     when not sne_text_list_valid(service[4], 16) or sne_has(service[4], service[1]) { yield nothing }
     when not sne_integer(service[6]) or service[6] < 0 or service[6] >= 4294967295 { yield nothing }
     when service[5] != "stopped" and service[5] != "starting" and service[5] != "running" and service[5] != "stopping" and service[5] != "failed" { yield nothing }
