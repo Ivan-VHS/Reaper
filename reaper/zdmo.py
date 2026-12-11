@@ -167,7 +167,7 @@ def issue_medal(
     rank = specification.get("rank", "bronze")
     reason = specification.get("reason", "semantic achievement")
     medal_id = specification.get("id", f"zdmo-{serial}")
-    if rank not in {"bronze", "silver", "gold", "obscura", "diamond"}:
+    if not isinstance(rank, str) or rank not in {"bronze", "silver", "gold", "obscura", "diamond"}:
         raise ZDMOError("=+ rank must be bronze, silver, gold, obscura, or diamond")
     if not isinstance(reason, str) or not 1 <= len(reason) <= 256:
         raise ZDMOError("=+ reason must contain 1..256 characters")
