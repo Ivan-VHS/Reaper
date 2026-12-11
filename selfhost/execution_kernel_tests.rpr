@@ -4,7 +4,7 @@ import "vm_core.rpr" as vm
 import "native_backend_core.rpr" as native
 import "compiler.rpr" as compiler
 
-make loop_source := "vary cursor := 0\nvary total := 0\nloop while cursor < 10 {\n change cursor := cursor + 1\n when cursor == 3 {\n  continue\n }\n when cursor == 6 {\n  break\n }\n change total := total + cursor\n}\nemit total\n"
+make loop_source := "vary cursor := 0\nvary total := 0\nloop while cursor < 10 {\n change cursor := cursor + 1\n when cursor == 3 {\n  continue\n }\n when cursor == 6 {\n  break\n }\n change total := total + cursor\n}\nemit total\nvary numerator := -7\nvary divisor := 3\nemit numerator // divisor\nemit numerator % divisor\n"
 
 make compiled := compiler["compile_source"](loop_source, "memory:execution-kernel-loop")
 assert(compiled[0] == "OK", "break/continue program did not compile")
@@ -12,7 +12,7 @@ assert(compiled[1][6][0] == "reaper.ir.v1", "compiler did not produce canonical 
 make run_result := kernel["kernel_run"](loop_source, "memory:execution-kernel-loop", 2000, 16)
 assert(run_result[0] == "OK", "Reaper VM did not execute break/continue CFG")
 assert(run_result[1][2][0] == "reaper.vm-result.v1", "VM result schema mismatch")
-assert(run_result[1][2][1] == [12], "break/continue execution result mismatch")
+assert(run_result[1][2][1] == [12, -3, 2], "break/continue or integer arithmetic execution mismatch")
 assert(run_result[1][2][2] == nothing, "unit program result must be nothing")
 assert(run_result[1][2][3] > 0, "VM instruction accounting is missing")
 
