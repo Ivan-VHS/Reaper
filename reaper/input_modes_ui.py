@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import ttk
 from tkinter.scrolledtext import ScrolledText
 from typing import Callable
 
@@ -366,23 +366,20 @@ class JoystickStudio(tk.Toplevel):
     def check_code(self) -> None:
         source = render_program(self._blocks)
         valid, message = validate_generated_source(source)
-        self._status.set(message)
-        if valid:
-            messagebox.showinfo("Проверка Reaper", message, parent=self)
-        else:
-            messagebox.showwarning("Нужно добавить блоки", message, parent=self)
+        self._status.set(
+            message if valid else f"{message} Добавьте или настройте блоки, затем проверьте снова."
+        )
 
     def insert_code(self) -> None:
         source = render_program(self._blocks)
         valid, message = validate_generated_source(source)
         if not valid:
-            self._status.set(message)
-            messagebox.showwarning("Код пока не готов", message, parent=self)
+            self._status.set(f"{message} Исправьте программу перед вставкой.")
             return
         try:
             self.on_insert(source)
         except Exception as error:
-            messagebox.showerror("Не удалось вставить код", str(error), parent=self)
+            self._status.set(f"Не удалось вставить код: {error}")
             return
         self.close()
 
