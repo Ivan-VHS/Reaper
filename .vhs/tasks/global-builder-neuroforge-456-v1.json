@@ -7,6 +7,7 @@
   "primary_language": "reaper",
   "selected_languages": [
     "c",
+    "python",
     "reaper"
   ],
   "rationale": "Reaper owns all 456 builder automations and their contracts; C17 supplies the bounded deterministic ranking and preview engine."
