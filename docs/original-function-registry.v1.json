@@ -1,0 +1,166 @@
+{
+  "schema": "ivan-vhs.original-function-registry.v1",
+  "status": "phase-0-partial",
+  "source_of_truth": "Reaper/docs/ORIGINAL_FUNCTIONS_PROGRAM.md",
+  "audit_scope": {
+    "repositories_reviewed": [
+      "Ivan-VHS/Reaper",
+      "Ivan-VHS/Pytyliki",
+      "Ivan-VHS/OPlague",
+      "Ivan-VHS/VentuSample",
+      "Ivan-VHS/DAK",
+      "Ivan-VHS/Kaskad",
+      "Ivan-VHS/Ynifed",
+      "Ivan-VHS/MEMENTO",
+      "Ivan-VHS/SAM"
+    ],
+    "inspected_surfaces": [
+      "README.md",
+      "selected root build manifests",
+      "selected language manifests"
+    ],
+    "source_level_audit_complete": false,
+    "transitive_dependency_audit_complete": false
+  },
+  "projects": [
+    {
+      "repo": "Ivan-VHS/Reaper",
+      "observed": [
+        "Python reference runtime",
+        "partial C17 native backend",
+        "CMake"
+      ],
+      "target": [
+        "RNR",
+        "FlowIR/KORA"
+      ],
+      "priority": "critical",
+      "status": "target-defined"
+    },
+    {
+      "repo": "Ivan-VHS/Pytyliki",
+      "observed": [
+        "Python/Tkinter desktop host",
+        "PyInstaller packaging",
+        "optional Reaper native bridge"
+      ],
+      "target": [
+        "PWH",
+        "native Win32 host",
+        "first-party packager"
+      ],
+      "priority": "high",
+      "status": "target-defined"
+    },
+    {
+      "repo": "Ivan-VHS/OPlague",
+      "observed": [
+        "Slint 1.19",
+        "slint-build",
+        "Python workbench",
+        "Windows PnP and Authenticode contracts"
+      ],
+      "target": [
+        "OPL Core",
+        "OPL View Runtime"
+      ],
+      "priority": "high",
+      "status": "target-defined"
+    },
+    {
+      "repo": "Ivan-VHS/VentuSample",
+      "observed": [
+        "Qt 6 desktop target",
+        "src/compat/pytyliki-dsp",
+        "optional Reaper integration"
+      ],
+      "target": [
+        "VDK",
+        "VNS"
+      ],
+      "priority": "critical",
+      "status": "target-defined"
+    },
+    {
+      "repo": "Ivan-VHS/DAK",
+      "observed": [
+        "Node.js test host",
+        "browser/PWA APIs",
+        "UEFI/BIOS and device standards"
+      ],
+      "target": [
+        "DAK Driver Model",
+        "DAK Async Ring",
+        "DAK Guard VM",
+        "DAK Module Runtime",
+        "DAK Tensor Fabric"
+      ],
+      "priority": "critical",
+      "status": "target-defined"
+    },
+    {
+      "repo": "Ivan-VHS/Kaskad",
+      "observed": [
+        "Python exact reference package",
+        "C11 function-access/search targets",
+        "CMake"
+      ],
+      "target": [
+        "K3K"
+      ],
+      "priority": "high",
+      "status": "target-defined"
+    },
+    {
+      "repo": "Ivan-VHS/Ynifed",
+      "observed": [
+        "optional z3-solver >=4.13,<5",
+        "Python package",
+        "C11 YNI"
+      ],
+      "target": [
+        "YPC",
+        "native YNI archive"
+      ],
+      "priority": "high",
+      "status": "target-defined"
+    },
+    {
+      "repo": "Ivan-VHS/MEMENTO",
+      "observed": [
+        "Qt 6 desktop",
+        "SQLite archive",
+        "first-party Reaper integration"
+      ],
+      "target": [
+        "RSE",
+        "MORA host surface"
+      ],
+      "priority": "high",
+      "status": "target-defined"
+    },
+    {
+      "repo": "Ivan-VHS/SAM",
+      "observed": [
+        "GitHub CLI",
+        "jq",
+        "PostgreSQL",
+        "multiple external language toolchains",
+        "GitHub API"
+      ],
+      "target": [
+        "SPK",
+        "provider-neutral SCM adapter"
+      ],
+      "priority": "high",
+      "status": "target-defined"
+    }
+  ],
+  "invariants": [
+    "Do not copy third-party implementation code.",
+    "Keep standard ABIs, formats and protocols at interoperability boundaries.",
+    "Do not claim hardware support based on a simulation.",
+    "Do not remove dependencies until call sites and tests are migrated.",
+    "Formal proof results remain PROVEN, REFUTED or UNKNOWN."
+  ]
+}
