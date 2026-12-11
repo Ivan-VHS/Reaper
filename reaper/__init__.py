@@ -77,6 +77,12 @@ from .semantic_ir import (
     analyze_expression_source, lower_expression as lower_semantic_ir,
     typecheck_ir, verify_semantic_ir,
 )
+from .semantic_obligations import (
+    FunctionEffects, MemoryRegion, OwnershipEvent, Resource, ResourceBudget,
+    SemanticAnalysis as SemanticObligationAnalysis, SemanticObligationContract,
+    SemanticObligationError, TargetABI, analyze_semantic_obligations,
+    verify_semantic_obligations,
+)
 from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
 from .vhs_ir_v2 import (
     ExecutionResult as VHSIRExecutionResult,
@@ -138,6 +144,9 @@ __all__ = [
     "IRDiagnostic", "IRTypeChecker", "IRTypeCheckResult", "lower_semantic_ir",
     "typecheck_ir", "verify_semantic_ir", "SemanticAnalysisResult",
     "analyze_expression_source",
+    "TargetABI", "FunctionEffects", "MemoryRegion", "Resource", "OwnershipEvent",
+    "ResourceBudget", "SemanticObligationContract", "SemanticObligationError",
+    "SemanticObligationAnalysis", "analyze_semantic_obligations", "verify_semantic_obligations",
     "VirtualMachine", "assemble_bytecode", "ModuleCycleError", "ModuleError",
     "VHSIRDiagnostic", "VHSIRExecutionError", "VHSIRExecutionResult",
     "VHSIRVerificationReport", "verify_vhs_ir_module", "execute_vhs_ir_module",
