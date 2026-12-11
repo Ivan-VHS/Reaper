@@ -552,6 +552,7 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
             yield compiler_error("RPR-E3125", "match subject must be i64 or bool", token)
         }
         vary typed_arms := []
+        vary match_effects := []
         vary seen_patterns := []
         vary has_otherwise := false
         vary arm_index := 1
