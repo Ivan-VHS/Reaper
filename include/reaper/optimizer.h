@@ -19,9 +19,16 @@ typedef struct {
 } ReaperOptimizationReport;
 
 /*
- * Run verified optimizer passes to a fixed point. The current pass set
- * includes checked constant folding. The pass budget is bounded to 1..64.
- * Input and output may alias. A budget exhausted before convergence fails.
+ * Optimize a verified, topologically ordered IR module.
+ *
+ * The current pass set performs checked constant folding. Because every
+ * operand references an earlier node, one forward pass reaches closure for
+ * this pass set; a budget of one is sufficient. The bounded budget remains
+ * in the API for compatibility with future multi-pass pipelines.
+ *
+ * A private workspace preserves input/output data when validation or a
+ * transformation fails. Output is published only after post-verification.
+ * Input and output may alias.
  */
 int reaper_ir_optimize_fixed_point(
     const ReaperIrModule *input,
@@ -34,7 +41,8 @@ int reaper_ir_optimize_fixed_point(
 );
 
 /*
- * Fold ADD_I64, SUB_I64, MUL_I64 and DIV_I64 nodes whose operands are both CONST_I64.
+ * Fold supported constant i64 unary, arithmetic and bitwise operations,
+ * including checked shifts, when their operands are CONST_I64.
  * The input module is verified before optimization. Output storage is
  * caller-owned and must hold at least input->length nodes. Input and output
  * may alias. Arithmetic never invokes undefined behavior or silently wraps.
