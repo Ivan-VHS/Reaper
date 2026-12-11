@@ -94,7 +94,7 @@ craft fail(context) {
     throw "intentional 456 failure"
 }
 make first := neuro.register(
-    "n456.prepare", "transaction.test", prepare, 20, ["pure"], [], nothing
+    "n456.prepare", "transaction.test", prepare, 20, ["pure", "state.write"], [], nothing
 )
 make second := neuro.register(
     "n456.fail", "transaction.test", fail, 10, ["pure"], ["n456.prepare"], nothing
