@@ -51,6 +51,33 @@ craft native_offset(names, name) {
     yield 16 + index * 8
 }
 
+craft native_array_length_slot(destination) {
+    yield "__array_len_" ++ destination
+}
+
+craft native_array_item_slot(destination, index) {
+    yield "__array_item_" ++ destination ++ "_" ++ native_integer_text(index)
+}
+
+craft native_register_name(index) {
+    when index == 0 { yield "%rdi" }
+    when index == 1 { yield "%rsi" }
+    when index == 2 { yield "%rdx" }
+    when index == 3 { yield "%rcx" }
+    when index == 4 { yield "%r8" }
+    when index == 5 { yield "%r9" }
+    yield ""
+}
+
+craft native_function_find(module, name) {
+    when size(module) == 5 {
+        each function_record in module[4] {
+            when function_record[0] == name { yield ["OK", function_record] }
+        }
+    }
+    yield ["ERR", "RPR-NATIVE-FUNCTION", "unknown native craft function: " ++ name]
+}
+
 craft native_value_type(module, value_name) {
     each block in module[3] {
         each instruction in block[1] {
@@ -59,7 +86,9 @@ craft native_value_type(module, value_name) {
                 instruction[0] == "load" or instruction[0] == "add" or
                 instruction[0] == "sub" or instruction[0] == "mul" or
                 instruction[0] == "div" or instruction[0] == "mod" or
-                instruction[0] == "compare"
+                instruction[0] == "compare" or instruction[0] == "arg" or
+                instruction[0] == "array" or instruction[0] == "array_len" or
+                instruction[0] == "array_get" or instruction[0] == "call"
             ) {
                 yield ["OK", instruction[3]]
             }
@@ -74,6 +103,14 @@ craft native_collect_names(module) {
         each instruction in block[1] {
             when instruction[1] != nothing and native_find_name(names, instruction[1]) < 0 {
                 change names := push(names, instruction[1])
+            }
+            when instruction[0] == "array" {
+                change names := push(names, native_array_length_slot(instruction[1]))
+                vary item_index := 0
+                loop while item_index < size(instruction[2]) {
+                    change names := push(names, native_array_item_slot(instruction[1], item_index))
+                    change item_index := item_index + 1
+                }
             }
         }
     }
@@ -100,12 +137,94 @@ craft native_instruction(module, instruction, names, site) {
         yield ["OK", "    movabsq $" ++ literal ++ ", %rax\n    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"]
     }
 
+    when opcode == "arg" {
+        make register := native_register_name(operands[0])
+        when register == "" { yield ["ERR", "RPR-NATIVE-ARITY", "x86-64 System V native backend supports up to six i64 parameters"] }
+        when destination_offset < 0 { yield ["ERR", "RPR-NATIVE-ARG", "argument destination has no frame location"] }
+        yield ["OK", "    movq " ++ register ++ ", -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"]
+    }
+
     when opcode == "copy" or opcode == "load" {
         make source_offset := native_offset(names, operands[0])
         when destination_offset < 0 or source_offset < 0 {
             yield ["ERR", "RPR-NATIVE-REFERENCE", "copy/load references an unknown frame value"]
         }
         yield ["OK", "    movq -" ++ native_integer_text(source_offset) ++ "(%rbp), %rax\n    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"]
+    }
+
+    when opcode == "array" {
+        make length_slot := native_offset(names, native_array_length_slot(destination))
+        when destination_offset < 0 or length_slot < 0 {
+            yield ["ERR", "RPR-NATIVE-ARRAY", "array storage was not assigned a frame location"]
+        }
+        vary output := "    movq $" ++ native_integer_text(size(operands)) ++ ", -" ++ native_integer_text(length_slot) ++ "(%rbp)\n"
+        change output := output ++ "    leaq -" ++ native_integer_text(length_slot) ++ "(%rbp), %rax\n"
+        change output := output ++ "    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"
+        vary item_index := 0
+        loop while item_index < size(operands) {
+            make item_offset := native_offset(names, operands[item_index])
+            make storage_offset := native_offset(names, native_array_item_slot(destination, item_index))
+            when item_offset < 0 or storage_offset < 0 {
+                yield ["ERR", "RPR-NATIVE-ARRAY", "array element has no native frame location"]
+            }
+            change output := output ++ "    movq -" ++ native_integer_text(item_offset) ++ "(%rbp), %rax\n"
+            change output := output ++ "    movq %rax, -" ++ native_integer_text(storage_offset) ++ "(%rbp)\n"
+            change item_index := item_index + 1
+        }
+        yield ["OK", output]
+    }
+
+    when opcode == "array_len" {
+        make array_offset := native_offset(names, operands[0])
+        when destination_offset < 0 or array_offset < 0 {
+            yield ["ERR", "RPR-NATIVE-ARRAY", "array length references an unknown value"]
+        }
+        yield ["OK",
+            "    movq -" ++ native_integer_text(array_offset) ++ "(%rbp), %rax\n" ++
+            "    movq (%rax), %rax\n" ++
+            "    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"
+        ]
+    }
+
+    when opcode == "array_get" {
+        make array_offset := native_offset(names, operands[0])
+        make index_offset := native_offset(names, operands[1])
+        when destination_offset < 0 or array_offset < 0 or index_offset < 0 {
+            yield ["ERR", "RPR-NATIVE-ARRAY", "array index references an unknown value"]
+        }
+        yield ["OK",
+            "    movq -" ++ native_integer_text(array_offset) ++ "(%rbp), %rdx\n" ++
+            "    movq -" ++ native_integer_text(index_offset) ++ "(%rbp), %rcx\n" ++
+            "    cmpq $0, %rcx\n" ++
+            "    jl .Lreaper_bounds\n" ++
+            "    cmpq (%rdx), %rcx\n" ++
+            "    jae .Lreaper_bounds\n" ++
+            "    movq 8(%rdx,%rcx,8), %rax\n" ++
+            "    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"
+        ]
+    }
+
+    when opcode == "call" {
+        make function_found := native_function_find(module, operands[0])
+        when function_found[0] != "OK" { yield function_found }
+        when size(operands[1]) > 6 {
+            yield ["ERR", "RPR-NATIVE-ARITY", "x86-64 System V native backend supports up to six i64 arguments"]
+        }
+        when destination_offset < 0 { yield ["ERR", "RPR-NATIVE-CALL", "call result has no frame location"] }
+        vary output := ""
+        vary argument_index := 0
+        loop while argument_index < size(operands[1]) {
+            make argument_offset := native_offset(names, operands[1][argument_index])
+            make register := native_register_name(argument_index)
+            when argument_offset < 0 or register == "" {
+                yield ["ERR", "RPR-NATIVE-CALL", "call argument has no native frame location"]
+            }
+            change output := output ++ "    movq -" ++ native_integer_text(argument_offset) ++ "(%rbp), " ++ register ++ "\n"
+            change argument_index := argument_index + 1
+        }
+        change output := output ++ "    call .Lreaper_fn_" ++ native_integer_text(function_found[1][2]) ++ "\n"
+        change output := output ++ "    movq %rax, -" ++ native_integer_text(destination_offset) ++ "(%rbp)\n"
+        yield ["OK", output]
     }
 
     when opcode == "store" {
@@ -261,8 +380,10 @@ craft native_instruction(module, instruction, names, site) {
     }
 
     when opcode == "return" {
-        when size(operands) != 0 {
-            yield ["ERR", "RPR-NATIVE-RETURN", "native v1 entry point supports unit return only"]
+        when size(operands) == 1 {
+            make value_offset := native_offset(names, operands[0])
+            when value_offset < 0 { yield ["ERR", "RPR-NATIVE-RETURN", "return value has no native frame location"] }
+            yield ["OK", "    movq -" ++ native_integer_text(value_offset) ++ "(%rbp), %rax\n    leave\n    ret\n"]
         }
         yield ["OK", "    xorl %eax, %eax\n    leave\n    ret\n"]
     }
@@ -280,6 +401,17 @@ export craft native_emit(module, source_length) {
     make names := native_collect_names(module)
     make frame_size := ((8 + size(names) * 8 + 15) // 16) * 16
     vary output := ".section .rodata\n.Lreaper_format:\n    .string \"%lld\\n\"\n\n.section .text\n.globl main\n.type main, @function\nmain:\n    pushq %rbp\n    movq %rsp, %rbp\n    subq $" ++ native_integer_text(frame_size) ++ ", %rsp\n    jmp .Lreaper_block_" ++ native_integer_text(module[2]) ++ "\n"
+
+    when size(module) == 5 {
+        each function_record in module[4] {
+            change output := output ++
+                "\n.Lreaper_fn_" ++ native_integer_text(function_record[2]) ++ ":\n" ++
+                "    pushq %rbp\n" ++
+                "    movq %rsp, %rbp\n" ++
+                "    subq $" ++ native_integer_text(frame_size) ++ ", %rsp\n" ++
+                "    jmp .Lreaper_block_" ++ native_integer_text(function_record[2]) ++ "\n"
+        }
+    }
 
     vary site := 0
     each block in module[3] {
@@ -299,11 +431,11 @@ export craft native_emit(module, source_length) {
         "\n.Lreaper_overflow:\n    movl $2, %eax\n    leave\n    ret\n" ++
         ".Lreaper_divzero:\n    movl $3, %eax\n    leave\n    ret\n" ++
         ".Lreaper_ioerror:\n    movl $4, %eax\n    leave\n    ret\n" ++
+        ".Lreaper_bounds:\n    movl $5, %eax\n    leave\n    ret\n" ++
         ".size main, .-main\n.section .note.GNU-stack,\"\",@progbits\n"
 
-    yield ["OK", ["reaper.native-assembly.v1", "x86_64-sysv-elf", output, names, frame_size]]
+    yield ["OK", ["reaper.native-assembly.v2", "x86_64-sysv-elf", output, names, frame_size]]
 }
-
 export native_collect_names
 export native_integer_text
 export native_emit
