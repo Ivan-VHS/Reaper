@@ -83,8 +83,8 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],;")
+    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+"}
+    _ONE_CHAR = set("+-*/%<>(){}[],;.")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
@@ -362,6 +362,15 @@ class Lexer:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
         triplet = self.source[self.index:self.index + 3]
+        # ZDMO's allocation sigil is a real executable token, not a catalog glyph.
+        if triplet == "=$=":
+            for _ in range(3):
+                self._advance()
+            self._append_token(Token(
+                "=$=", triplet, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
         # A catalogue lexeme must not swallow adjacent delimiters that close
         # a currently open list, call, or block (for example, []] or ]]]).
         if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
