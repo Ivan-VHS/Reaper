@@ -1,0 +1,58 @@
+# Run: python -m reaper applications/web_surface_migration/checks.rpr
+import "domain.rpr" as migration
+import "../../frameworks/native_ui_scene_v1.rpr" as ui
+
+assert(migration["contract_valid"](), "all migrated scenes and source routes must validate")
+assert(migration["scene_count"]() == 14, "fourteen unique page surfaces must be defined")
+assert(migration["source_path_count"]() == 21, "all twenty-one HTML paths must be accounted for")
+
+each scene_id in migration["scene_ids"]() {
+    make scene := migration["scene"](scene_id)
+    assert(scene != nothing, "every registered scene must resolve")
+    assert(migration["scene_valid"](scene_id), "every registered scene must pass the native UI contract")
+    assert(ui["ui_scene_node_count"](scene) > 0, "every scene must contain semantic components")
+    assert(ui["ui_scene_action_count"](scene) > 0, "every scene must expose its action contract")
+}
+
+make mobile_layout := migration["resolve_layout"]("dak.mobile.home", 390, 844, 1000, true)
+assert(mobile_layout[0] == "OK", "mobile layout must resolve")
+assert(mobile_layout[1][2] == "narrow" and mobile_layout[1][3] == 1, "phone layout must use one-column narrow mode")
+assert(mobile_layout[1][8] == true, "reduced motion must be preserved in the resolved layout")
+
+make desktop_layout := migration["resolve_layout"]("dak.desktop.home", 1440, 900, 1000, false)
+assert(desktop_layout[0] == "OK", "desktop layout must resolve")
+assert(desktop_layout[1][2] == "wide" and desktop_layout[1][3] == 3, "wide desktop must expose three layout columns")
+
+make budget_route := migration["route"]("DAK", "projects/reaper/docs/resource-allocation-500-uah.html")
+assert(budget_route[0] == "OK" and budget_route[1] == "budget.500uah", "duplicate budget HTML must route to the one shared scene")
+make mora_route := migration["route"]("DAK", "ecosystem/mora/index.html")
+assert(mora_route[0] == "OK" and mora_route[1] == "mora.desktop", "Mora must route to its dedicated scene")
+make kontexa_route := migration["route"]("Reaper", "kontexa/web/index.html")
+assert(kontexa_route[0] == "OK" and kontexa_route[1] == "kontexa.workspace", "Kontexa must route to its dedicated scene")
+make unknown_route := migration["route"]("DAK", "not-a-real-page.html")
+assert(unknown_route[0] == "ERR", "unknown source paths must fail closed")
+
+make theme_action := migration["authorize_action"]("dak.mobile.blackline", "blackline.theme", ["system.settings"], false)
+assert(theme_action[0] == "ALLOW", "granted system theme changes must be permitted")
+
+make translation_unconfirmed := migration["authorize_action"]("kontexa.workspace", "kontexa.translate", ["ai.invoke"], false)
+assert(translation_unconfirmed[0] == "CONFIRM", "AI translation must require explicit user confirmation")
+make translation_confirmed := migration["authorize_action"]("kontexa.workspace", "kontexa.translate", ["ai.invoke"], true)
+assert(translation_confirmed[0] == "ALLOW", "confirmed translation with an explicit grant must be permitted")
+make translation_denied := migration["authorize_action"]("kontexa.workspace", "kontexa.translate", ["ui"], true)
+assert(translation_denied[0] == "DENY", "a UI grant must not imply an AI invocation grant")
+
+make hardware_scene := migration["scene"]("dak.hardware.catalog")
+vary hardware_has_write := false
+each action in hardware_scene[9] {
+    when action[2] == "device.write" { change hardware_has_write := true }
+}
+assert(not hardware_has_write, "hardware catalogue must remain read-only and must not grant device writes")
+
+make unsupported := migration["authorize_action"]("dak.desktop.home", "desktop.open.reaper", ["ui.launch"], false)
+assert(unsupported[0] == "CONFIRM", "application launch must stay behind explicit confirmation")
+
+make wrong_viewport := migration["resolve_layout"]("dak.mobile.home", 200, 844, 1000, false)
+assert(wrong_viewport[0] == "ERR", "viewport below scene minimum must be rejected")
+
+emit "REAPER_NATIVE_UI_MIGRATION_V1:PASS"
