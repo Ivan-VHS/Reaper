@@ -649,7 +649,7 @@ craft compiler_analyze_statement(source, node, symbols, loop_depth, function_id,
         }
         make function_body := analyze_block(node[3][0], function_symbols, 0, function_name, false)
         when function_body[0] != "OK" { yield function_body }
-        make typed_function := compiler_typed_node("function", unit_type, function_symbol[1][0], [], span, [function_name, parameter_bindings], [function_body[1]], source_length)
+        make typed_function := compiler_typed_node("function", unit_type, function_symbol[1][0], function_body[3], span, [function_name, parameter_bindings], [function_body[1]], source_length)
         when typed_function[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed function", token) }
         yield ["OK", typed_function[1], symbols]
     }
