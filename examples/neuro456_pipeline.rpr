@@ -28,7 +28,7 @@ make first := neuro.register(
     "message.received",
     normalize_message,
     20,
-    ["pure"],
+    ["pure", "state.write"],
     [],
     {"required": ["message"], "properties": {"message": "text"}}
 )
