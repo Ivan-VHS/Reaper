@@ -622,4 +622,3 @@ int main(void)
     puts("native lexer tests: 15 groups passed");
     return 0;
 }
-int main(void){test_program();test_escape();test_bad_escape();test_unterminated();test_most_surface();test_most_operator_family();test_most_russian_vocabulary();test_most_extended_aliases();test_source_offsets_are_utf8_bytes();test_utf8_columns_count_codepoints();puts("native lexer tests: 9 groups passed");return 0;}
