@@ -5,6 +5,9 @@
   "task_kind": "code",
   "primary_workstream": "domain-integration-engineering",
   "primary_language": "reaper",
-  "selected_languages": ["reaper", "c"],
-  "rationale": "Reaper owns portable application-shell policy and six app-specific route contracts; C17 owns a bounded responsive geometry helper with native regression coverage. Rendering, OS effects and privileged operations remain host responsibilities."
+  "selected_languages": [
+    "reaper",
+    "c"
+  ],
+  "rationale": "Reaper owns portable shell policy and nine app route contracts; C17 supplies bounded responsive geometry while native hosts retain rendering and OS effects."
 }
