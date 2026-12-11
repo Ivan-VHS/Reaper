@@ -227,7 +227,6 @@ craft ir_storage_and_value_validate(module) {
 craft ir_module_validate(module, source_length) {
     when size(module) != 4 and size(module) != 5 { yield ["ERR", "IR module record must have four or five fields"] }
     when module[0] != "reaper.ir.v1" { yield ["ERR", "unsupported IR schema", module[0]] }
-    when size(module) == 5 and not (module[4] is array) { yield ["ERR", "IR function table must be an array"] }
     when size(module[1]) == 0 { yield ["ERR", "IR module name is empty"] }
     when size(module[3]) == 0 { yield ["ERR", "IR module has no basic blocks"] }
 
@@ -320,7 +319,7 @@ craft ir_module_validate(module, source_length) {
 }
 
 craft ir_reachable_blocks(module) {
-    when size(module) != 4 { yield ["ERR", "malformed IR module"] }
+    when size(module) != 4 and size(module) != 5 { yield ["ERR", "malformed IR module"] }
     make entry := ir_find_block(module[3], module[2])
     when entry[0] != "OK" { yield entry }
 
