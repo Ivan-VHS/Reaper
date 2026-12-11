@@ -308,7 +308,7 @@ craft compiler_analyze_expression(source, node, symbols) {
             change typed_items := push(typed_items, item[1])
             change item_index := item_index + 1
         }
-        make typed := compiler_typed_node("list", "Array<i64>", nothing, [], span, nothing, typed_items, source_length)
+        make typed := compiler_typed_node("list", "Array<i64>", nothing, ["alloc"], span, nothing, typed_items, source_length)
         when typed[0] != "OK" { yield compiler_error("RPR-E3199", "could not construct typed array literal", node[1]) }
         yield ["OK", typed[1]]
     }
