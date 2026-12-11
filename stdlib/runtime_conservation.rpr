@@ -59,8 +59,8 @@ export craft allocation_delta_valid(before, after, max_added_bytes, max_added_ob
     when not allocation_snapshot_valid(before) or not allocation_snapshot_valid(after) { yield false }
     when before[1] != after[1] or kind(max_added_bytes) != "number" or kind(max_added_objects) != "number" { yield false }
     when max_added_bytes < 0 or max_added_objects < 0 { yield false }
-    make byte_delta := after[2] - before[2]
-    make object_delta := after[3] - before[3]
+    vary byte_delta := after[2] - before[2]
+    vary object_delta := after[3] - before[3]
     when byte_delta < 0 { change byte_delta := 0 }
     when object_delta < 0 { change object_delta := 0 }
     yield byte_delta <= max_added_bytes and object_delta <= max_added_objects
@@ -218,7 +218,7 @@ export craft stream_ledger_record(ledger, item_id, emitted) {
     when ledger[4] >= ledger[3] or contains(map(ledger[8], stream_event_id), item_id) { yield nothing }
     make ordinal := ledger[4]
     make next_consumed := ordinal + 1
-    make next_emitted := ledger[5]
+    vary next_emitted := ledger[5]
     when emitted { change next_emitted := next_emitted + 1 }
     vary next_status := "open"
     when next_consumed == ledger[3] { change next_status := "complete" }
