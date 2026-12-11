@@ -903,6 +903,8 @@ rpr_cleanup:
             candidate = {
                 "+": "i64.add",
                 "-": "i64.sub",
+                "+-": "i64.zero_balance",
+                "--": "i64.double_dash",
                 "*": "i64.mul",
                 "//": "i64.floor_div",
                 "%": "i64.mod",
@@ -1164,6 +1166,11 @@ rpr_cleanup:
                 return f"(({left}) {operator} ({right}))", _BOOL
             if operator == "++" and left_type == right_type == _STRING:
                 return f"rpr_string_concat({left}, {right})", _STRING
+            if operator in {"+-", "--"}:
+                if left_type != _I64 or right_type != _I64:
+                    self._fail(node, f"operator '{operator}' currently requires matching i64 operands in native AOT")
+                helper = "rpr_zero_balance" if operator == "+-" else "rpr_double_dash"
+                return f"{helper}((int64_t)({left}), (int64_t)({right}))", _I64
             if operator in {"+", "-", "*", "//", "%", "**"}:
                 if left_type == right_type and left_type in {"u8", "u16", "u32", "u64"}:
                     maximum = _C_MAX[left_type]
