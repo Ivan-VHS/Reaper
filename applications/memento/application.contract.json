@@ -1,0 +1,36 @@
+{
+  "schema": "reaper.application.foundation.v1",
+  "id": "reaper.memento",
+  "name": "MEMENTO Attention Workspace",
+  "purpose": "Local-first reminder, dependency and notification policy with explicit-time projections and transactional user actions.",
+  "source_language": "Reaper",
+  "source_format": ".rpr",
+  "source_files": [
+    "policy.rpr",
+    "application_shell.rpr",
+    "application_shell_checks.rpr",
+    "policy.js"
+  ],
+  "maturity": "policy-foundation",
+  "executable_scope": [
+    "bounded reminder-state projection",
+    "explicit-time notification visibility",
+    "local-first page/action contract",
+    "confirmation-gated transaction requests"
+  ],
+  "pending": [
+    "trusted local persistence and inverse snapshot adapter",
+    "host-bound consent and notification scheduler",
+    "native UI bridge for Reaper shell components",
+    "runtime and cross-platform conformance"
+  ],
+  "safety": {
+    "ambient_filesystem_access": false,
+    "ambient_network_access": false,
+    "ambient_process_launch": false,
+    "hidden_clock_access": false,
+    "background_polling": false,
+    "remote_delivery_claims": false,
+    "default_mode": "local-first-read-only"
+  }
+}
