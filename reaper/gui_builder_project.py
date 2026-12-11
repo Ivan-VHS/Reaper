@@ -382,7 +382,7 @@ def _validate_node(node: Any, index: int) -> None:
     component = node["component"]
     if not isinstance(component, str) or component not in COMPONENT_NAMES:
         raise GuiBuilderProjectError(f"{prefix}.component is not in the RGUI component catalogue")
-    if node["layout"] not in ALLOWED_LAYOUTS:
+    if not isinstance(node["layout"], str) or node["layout"] not in ALLOWED_LAYOUTS:
         raise GuiBuilderProjectError(f"{prefix}.layout is unsupported")
     if not isinstance(node["frame"], dict) or set(node["frame"]) != {"x", "y", "width", "height"}:
         raise GuiBuilderProjectError(f"{prefix}.frame must contain x, y, width and height only")
@@ -397,7 +397,7 @@ def _validate_node(node: Any, index: int) -> None:
         raise GuiBuilderProjectError(f"{prefix} has inverted size constraints")
     _finite_number(node.get("gap", 0), f"{prefix}.gap", 0, MAX_GAP)
     _integer(node.get("grid_columns", 0), f"{prefix}.grid_columns", 0, MAX_NODES)
-    if node.get("dock_edge", "none") not in ALLOWED_DOCK_EDGES:
+    if not isinstance(node.get("dock_edge", "none"), str) or node.get("dock_edge", "none") not in ALLOWED_DOCK_EDGES:
         raise GuiBuilderProjectError(f"{prefix}.dock_edge is unsupported")
     for key in ("visible", "enabled"):
         if key in node and not isinstance(node[key], bool):
@@ -406,7 +406,7 @@ def _validate_node(node: Any, index: int) -> None:
     if not isinstance(text, str) or len(text) > MAX_TEXT:
         raise GuiBuilderProjectError(f"{prefix}.text must be text up to {MAX_TEXT} characters")
     action = node.get("on_click", "")
-    if action not in ALLOWED_ACTIONS:
+    if not isinstance(action, str) or action not in ALLOWED_ACTIONS:
         raise GuiBuilderProjectError(f"{prefix}.on_click is not an allowed action")
     message = node.get("event_message", "")
     if not isinstance(message, str) or len(message) > MAX_ACTION_MESSAGE:
@@ -617,6 +617,7 @@ def generate_app_source(project: dict[str, Any]) -> str:
         '#include "reaper/gui_builder.h"',
         '#include "reaper/gui_builder_win32.h"',
         "#include <windows.h>",
+        "#include <stdio.h>",
         "#include <string.h>",
         "",
         "static const RguiNativeThemeV1 APP_THEME = {",
@@ -662,7 +663,8 @@ def generate_app_source(project: dict[str, Any]) -> str:
             f"    node.min_width = {float(node['min_width']):.3f}; node.min_height = {float(node['min_height']):.3f};",
             f"    node.max_width = {float(node['max_width']):.3f}; node.max_height = {float(node['max_height']):.3f};",
             f"    node.gap = {float(node.get('gap', 0)):.3f}; node.grid_columns = {int(node.get('grid_columns', 0))}u;",
-            f"    node.visible = {1 if node.get('visible', True) else 0}u; node.enabled = {1 if node.get('enabled', True) else 0}u;",
+            f"    node.dock_edge = RGUI_DOCK_{node.get('dock_edge', 'none').upper()};",
+            f"    node.flags = {(1 if node.get('visible', True) else 0) | (2 if node.get('enabled', True) else 0)}u;",
             f"    (void)snprintf(node.text, sizeof(node.text), \"%s\", {_c_string(node.get('text', ''))});",
             f"    (void)snprintf(node.on_click, sizeof(node.on_click), \"%s\", {_c_string(node.get('on_click', ''))});",
             f"    (void)snprintf(node.event_message, sizeof(node.event_message), \"%s\", {_c_string(node.get('event_message', ''))});",
