@@ -1,0 +1,84 @@
+# Reaper-native scalar runtime contract v1.
+# Values are bounded signed i64, booleans and unit. This runtime deliberately
+# rejects values outside the compiler's currently verified scalar IR profile.
+
+export craft runtime_i64_valid(value) {
+    yield value >= -9223372036854775808 and value <= 9223372036854775807
+}
+
+export craft runtime_checked_binary(opcode, left, right) {
+    when not runtime_i64_valid(left) or not runtime_i64_valid(right) {
+        yield ["ERR", "RPR-RUNTIME-TYPE", "integer operation requires signed i64 operands"]
+    }
+
+    when opcode == "add" {
+        make result := left + right
+        when not runtime_i64_valid(result) {
+            yield ["ERR", "RPR-RUNTIME-OVERFLOW", "signed i64 addition overflow"]
+        }
+        yield ["OK", result]
+    }
+
+    when opcode == "sub" {
+        make result := left - right
+        when not runtime_i64_valid(result) {
+            yield ["ERR", "RPR-RUNTIME-OVERFLOW", "signed i64 subtraction overflow"]
+        }
+        yield ["OK", result]
+    }
+
+    when opcode == "mul" {
+        make result := left * right
+        when not runtime_i64_valid(result) {
+            yield ["ERR", "RPR-RUNTIME-OVERFLOW", "signed i64 multiplication overflow"]
+        }
+        yield ["OK", result]
+    }
+
+    when opcode == "div" {
+        when right == 0 {
+            yield ["ERR", "RPR-RUNTIME-DIVZERO", "integer division by zero"]
+        }
+        when left == -9223372036854775808 and right == -1 {
+            yield ["ERR", "RPR-RUNTIME-OVERFLOW", "signed i64 division overflow"]
+        }
+        yield ["OK", left // right]
+    }
+
+    when opcode == "mod" {
+        when right == 0 {
+            yield ["ERR", "RPR-RUNTIME-DIVZERO", "integer modulo by zero"]
+        }
+        when left == -9223372036854775808 and right == -1 {
+            yield ["OK", 0]
+        }
+        yield ["OK", left % right]
+    }
+
+    yield ["ERR", "RPR-RUNTIME-OP", "unsupported runtime arithmetic opcode: " ++ opcode]
+}
+
+export craft runtime_compare(operator, left, right) {
+    when operator == "==" { yield ["OK", left == right] }
+    when operator == "!=" { yield ["OK", left != right] }
+    when operator == "<" { yield ["OK", left < right] }
+    when operator == "<=" { yield ["OK", left <= right] }
+    when operator == ">" { yield ["OK", left > right] }
+    when operator == ">=" { yield ["OK", left >= right] }
+    yield ["ERR", "RPR-RUNTIME-COMPARE", "unknown comparison operator: " ++ operator]
+}
+
+export craft runtime_truthy(value) {
+    yield value == true or (value != false and value != 0)
+}
+
+make runtime_add_check := runtime_checked_binary("add", 40, 2)
+assert(runtime_add_check == ["OK", 42], "runtime addition mismatch")
+make runtime_div_check := runtime_checked_binary("div", -7, 3)
+assert(runtime_div_check == ["OK", -3], "runtime floor-division mismatch")
+make runtime_mod_check := runtime_checked_binary("mod", -7, 3)
+assert(runtime_mod_check == ["OK", 2], "runtime floor-modulo mismatch")
+assert(runtime_checked_binary("div", 1, 0)[0] == "ERR", "runtime division by zero was accepted")
+assert(runtime_checked_binary("add", 9223372036854775807, 1)[0] == "ERR", "runtime overflow was accepted")
+assert(runtime_compare(">=", 9, 9) == ["OK", true], "runtime comparison mismatch")
+emit "SELFHOST_RUNTIME_CORE_OK"
