@@ -20,7 +20,7 @@ static uint32_t add_node(Parser *p,ReaperAstKind kind,const char *text,uint32_t 
 }
 static int precedence(const char *s){
  if(!strcmp(s,"::"))return 1;
- if(!strcmp(s,"??"))return 2;
+ if(!strcmp(s,"??")||!strcmp(s,"=+")||!strcmp(s,"=$="))return 2;
  if(!strcmp(s,"or")||!strcmp(s,"||"))return 3;
  if(!strcmp(s,"and")||!strcmp(s,"&&"))return 4;
  if(!strcmp(s,"==")||!strcmp(s,"!="))return 5;
@@ -29,7 +29,7 @@ static int precedence(const char *s){
  if(!strcmp(s,"^"))return 8;
  if(!strcmp(s,"&"))return 9;
  if(!strcmp(s,"<<")||!strcmp(s,">>"))return 10;
- if(!strcmp(s,"+")||!strcmp(s,"-")||!strcmp(s,"+%")||!strcmp(s,"+|"))return 11;
+ if(!strcmp(s,"+")||!strcmp(s,"-")||!strcmp(s,"+-")||!strcmp(s,"--")||!strcmp(s,"+%")||!strcmp(s,"+|"))return 11;
  if(!strcmp(s,"*")||!strcmp(s,"/")||!strcmp(s,"%"))return 12;
  if(!strcmp(s,"**"))return 13;
  return 0;
@@ -75,7 +75,7 @@ static uint32_t parse_bp(Parser *p,int min_bp){
   if(strcmp(op->text,"|")==0&&p->pos+1u<p->tokens->length&&strcmp(p->tokens->items[p->pos+1u].text,">")==0)break;
   int bp=precedence(op->text);if(bp<min_bp||bp==0)break;
   char *name=malloc(strlen(op->text)+1);if(!name){set_error(p,"out of memory parsing operator");--p->depth;return REAPER_AST_NO_NODE;}strcpy(name,op->text);size_t line=op->line,col=op->column;++p->pos;
-  int next=bp+(!strcmp(name,"**")?0:1);uint32_t rhs=parse_bp(p,next);if(rhs==REAPER_AST_NO_NODE){free(name);--p->depth;return rhs;}
+  int next=bp+((!strcmp(name,"**")||!strcmp(name,"=+")||!strcmp(name,"=$="))?0:1);uint32_t rhs=parse_bp(p,next);if(rhs==REAPER_AST_NO_NODE){free(name);--p->depth;return rhs;}
   uint32_t both=add_node(p,REAPER_AST_BINARY,name,lhs,rhs,line,col,p->ast->items[lhs].byte_start,p->ast->items[rhs].byte_end);free(name);if(both==REAPER_AST_NO_NODE){set_error(p,"out of memory building AST");--p->depth;return both;}lhs=both;
  }
  --p->depth;return lhs;
