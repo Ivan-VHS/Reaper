@@ -1,0 +1,1296 @@
+{
+  "schema": "vhs.architecture-consolidation-100.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "profile": {
+    "name": "Reaper",
+    "scope": "General-purpose Reaper language, compiler/runtime, Reaper Studio, developer tooling and ecosystem orchestration.",
+    "guardrails": [
+      "Reaper owns language semantics, general product logic and orchestration.",
+      "Pytyliki owns bounded native mechanisms; DAK owns OS/kernel behavior.",
+      "Reference runtime and native C17/compiler paths have different maturity; do not conflate them."
+    ]
+  },
+  "assessment": {
+    "date": "2026-12-08",
+    "assessed_entries": 100,
+    "verified_count": 0,
+    "ready": false,
+    "note": "Baseline disposition pass: 100 items classified. Declared/present/partial items are not counted closed because relevant tests and current CI were not executed in this checklist rollout."
+  },
+  "threshold": {
+    "minimum_closed": 80,
+    "denominator": 100,
+    "counted_statuses": [
+      "verified",
+      "verified_analog"
+    ]
+  },
+  "entries": [
+    {
+      "number": 1,
+      "group": "Abyssal Core",
+      "title": "Arena allocator",
+      "acceptance": "Bounded deterministic allocation, explicit ownership and capacity-failure tests; GC is not silently introduced.",
+      "id": "001-arena-allocator",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [
+        "reaper/resources.py",
+        "tests/test_runtime_platform.py"
+      ],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 2,
+      "group": "Abyssal Core",
+      "title": "Stable ID generator",
+      "acceptance": "Injected time/entropy, collision policy and deterministic test fixtures; globally unique IDs only where the product is distributed.",
+      "id": "002-stable-id-generator",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 3,
+      "group": "Abyssal Core",
+      "title": "Content hashing",
+      "acceptance": "Versioned BLAKE3/SHA-256 provider for identity/integrity with test vectors; never a home-grown hash.",
+      "id": "003-content-hashing",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [
+        "reaper/maza.py",
+        "tests/test_maza.py"
+      ],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 4,
+      "group": "Abyssal Core",
+      "title": "Panic handler",
+      "acceptance": "Safe fatal-error boundary, bounded diagnostics and opt-in crash dump with secret redaction.",
+      "id": "004-panic-handler",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 5,
+      "group": "Abyssal Core",
+      "title": "Structured event logger",
+      "acceptance": "JSON/logfmt levels, correlation IDs, bounded fields and redaction.",
+      "id": "005-structured-event-logger",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 6,
+      "group": "Abyssal Core",
+      "title": "Configuration manager",
+      "acceptance": "Versioned config and schema validation, defaults and explicit precedence.",
+      "id": "006-configuration-manager",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 7,
+      "group": "Abyssal Core",
+      "title": "Typed Result/error model",
+      "acceptance": "Typed errors at public, FFI and IPC boundaries; no hidden exception crossing.",
+      "id": "007-typed-result-error-model",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [
+        "reaper/runtime.py",
+        "tests/test_language.py"
+      ],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 8,
+      "group": "Abyssal Core",
+      "title": "Injectable time source",
+      "acceptance": "Wall/monotonic clock abstraction and deterministic test clock.",
+      "id": "008-injectable-time-source",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 9,
+      "group": "Abyssal Core",
+      "title": "RNG provider",
+      "acceptance": "Separate OS CSPRNG for secrets from seeded reproducible PRNG for tests/domain generation.",
+      "id": "009-rng-provider",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 10,
+      "group": "Abyssal Core",
+      "title": "Serialization layer",
+      "acceptance": "Versioned text/binary formats with bounded parsing, compatibility and round-trip fixtures.",
+      "id": "010-serialization-layer",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 11,
+      "group": "The Covenant",
+      "title": "Input validation",
+      "acceptance": "Validate all external data: size, encoding, enum, range, structure and resource budgets.",
+      "id": "011-input-validation",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "reaper/typecheck.py",
+        "tests/test_language.py"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 12,
+      "group": "The Covenant",
+      "title": "Secret redaction",
+      "acceptance": "Central mask_secret policy for tokens, credentials, keys and sensitive fields.",
+      "id": "012-secret-redaction",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 13,
+      "group": "The Covenant",
+      "title": "Integrity verification",
+      "acceptance": "Verify hashes/signatures before use; fail closed on mismatch.",
+      "id": "013-integrity-verification",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 14,
+      "group": "The Covenant",
+      "title": "Access control",
+      "acceptance": "RBAC/ACL or a domain-appropriate capability policy with deny-by-default tests.",
+      "id": "014-access-control",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 15,
+      "group": "The Covenant",
+      "title": "Tenant/workspace isolation",
+      "acceptance": "Tenant isolation for services or local workspace/account boundaries for standalone applications.",
+      "id": "015-tenant-workspace-isolation",
+      "applicability": "not_applicable_with_analog",
+      "status": "partial",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Keep the analog explicit and verify it against this acceptance criterion; do not add an irrelevant SaaS/network/UI subsystem."
+    },
+    {
+      "number": 16,
+      "group": "The Covenant",
+      "title": "Audit trail",
+      "acceptance": "Append-only provenance-rich record for critical and irreversible actions.",
+      "id": "016-audit-trail",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 17,
+      "group": "The Covenant",
+      "title": "Rate/resource limiter",
+      "acceptance": "Bound request rate, concurrency, file size, CPU time and queued work.",
+      "id": "017-rate-resource-limiter",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 18,
+      "group": "The Covenant",
+      "title": "Context-safe sanitization",
+      "acceptance": "Contextual HTML escaping, parameterized SQL and structured argv; no generic string stripping.",
+      "id": "018-context-safe-sanitization",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 19,
+      "group": "The Covenant",
+      "title": "Session/token lifecycle",
+      "acceptance": "Create/validate/expire/revoke tokens where identities exist; otherwise define application-session lifecycle.",
+      "id": "019-session-token-lifecycle",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 20,
+      "group": "The Covenant",
+      "title": "Encryption policy",
+      "acceptance": "Reviewed cryptography for sensitive data at rest/in transit; explicitly record when transit is absent.",
+      "id": "020-encryption-policy",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 21,
+      "group": "The Face",
+      "title": "CLI interface",
+      "acceptance": "Documented CLI, stable exit codes, --help, --version and noninteractive operation.",
+      "id": "021-cli-interface",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "reaper/cli.py"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 22,
+      "group": "The Face",
+      "title": "LSP/editor protocol",
+      "acceptance": "LSP for owned languages; otherwise typed editor/diagnostic integration or a documented analog.",
+      "id": "022-lsp-editor-protocol",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [
+        "reaper/language_service.py",
+        "tests/test_language_service.py"
+      ],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 23,
+      "group": "The Face",
+      "title": "API and IPC",
+      "acceptance": "Versioned REST/gRPC/IPC/FFI surface appropriate to the product, with schemas and compatibility tests.",
+      "id": "023-api-and-ipc",
+      "applicability": "conditional",
+      "status": "declared_implemented",
+      "evidence": [
+        "reaper/ffi.py",
+        "tests/test_native.py"
+      ],
+      "analog": "Conditional on product topology; record the actual host/service boundary or a tested local analog.",
+      "next_action": "Confirm whether this capability is required by the deployed product shape; if so, implement/test it, otherwise document and verify the local analog."
+    },
+    {
+      "number": 24,
+      "group": "The Face",
+      "title": "Documentation generator",
+      "acceptance": "Generate API/schema/command reference from source definitions and detect drift in CI.",
+      "id": "024-documentation-generator",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 25,
+      "group": "The Face",
+      "title": "Notification channel",
+      "acceptance": "Typed notifications/events with delivery semantics and user-controlled presentation.",
+      "id": "025-notification-channel",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 26,
+      "group": "The Face",
+      "title": "Progress reporting",
+      "acceptance": "Progress and cancellation for operations that outlast an interactive response.",
+      "id": "026-progress-reporting",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 27,
+      "group": "The Face",
+      "title": "Theme tokens",
+      "acceptance": "Central dark/light semantic tokens where UI exists; state must not be conveyed by color alone.",
+      "id": "027-theme-tokens",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 28,
+      "group": "The Face",
+      "title": "Internationalization",
+      "acceptance": "Locale catalogs, fallback rules and tests for declared supported languages.",
+      "id": "028-internationalization",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "i18n/"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 29,
+      "group": "The Face",
+      "title": "Output formatter",
+      "acceptance": "Stable text/table/JSON/raw modes for humans and automation.",
+      "id": "029-output-formatter",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 30,
+      "group": "The Face",
+      "title": "Interactive workbench",
+      "acceptance": "REPL/TUI/GUI suited to the product; do not force a REPL onto a noninteractive library.",
+      "id": "030-interactive-workbench",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 31,
+      "group": "The Memory",
+      "title": "Schema migrations",
+      "acceptance": "Versioned migrations with upgrade/recovery policy and old-format fixtures.",
+      "id": "031-schema-migrations",
+      "applicability": "conditional",
+      "status": "partial",
+      "evidence": [],
+      "analog": "Conditional on product topology; record the actual host/service boundary or a tested local analog.",
+      "next_action": "Confirm whether this capability is required by the deployed product shape; if so, implement/test it, otherwise document and verify the local analog."
+    },
+    {
+      "number": 32,
+      "group": "The Memory",
+      "title": "Cache abstraction",
+      "acceptance": "Bounded cache with invalidation/capacity policy; remote cache only where justified.",
+      "id": "032-cache-abstraction",
+      "applicability": "not_applicable_with_analog",
+      "status": "partial",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Keep the analog explicit and verify it against this acceptance criterion; do not add an irrelevant SaaS/network/UI subsystem."
+    },
+    {
+      "number": 33,
+      "group": "The Memory",
+      "title": "Job queue",
+      "acceptance": "Bounded queue with cancellation, retry/idempotency and backpressure.",
+      "id": "033-job-queue",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 34,
+      "group": "The Memory",
+      "title": "Event bus",
+      "acceptance": "Typed local/distributed events with explicit order, ownership and failure behavior.",
+      "id": "034-event-bus",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 35,
+      "group": "The Memory",
+      "title": "Persistent state store",
+      "acceptance": "Durable state with atomic writes/transactions, versioning and recovery tests.",
+      "id": "035-persistent-state-store",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "reaper/runtime.py",
+        "reaper/resources.py"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 36,
+      "group": "The Memory",
+      "title": "File service",
+      "acceptance": "Central path/stream/atomic-write abstraction with symlink and traversal defenses.",
+      "id": "036-file-service",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "reaper/modules.py",
+        "tests/test_language.py"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 37,
+      "group": "The Memory",
+      "title": "Compression service",
+      "acceptance": "Gzip/Zstd/domain codec with size limits and decompression-bomb protection.",
+      "id": "037-compression-service",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 38,
+      "group": "The Memory",
+      "title": "Deduplication",
+      "acceptance": "Content/identity deduplication with collision verification and stable semantics.",
+      "id": "038-deduplication",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 39,
+      "group": "The Memory",
+      "title": "Pagination",
+      "acceptance": "Bounded cursors/pagination for large datasets; streaming analog for sequential corpora.",
+      "id": "039-pagination",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 40,
+      "group": "The Memory",
+      "title": "Filtering and search",
+      "acceptance": "Typed filters and indexed/bounded search with deterministic ordering.",
+      "id": "040-filtering-and-search",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 41,
+      "group": "The Pulse",
+      "title": "Metrics instrumentation",
+      "acceptance": "CPU/RAM/latency/domain metrics with units, cardinality bounds and OpenMetrics where appropriate.",
+      "id": "041-metrics-instrumentation",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "src/processor_control.c",
+        "tests/test_processor_control.c"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 42,
+      "group": "The Pulse",
+      "title": "Tracing",
+      "acceptance": "Correlation/spans across processes where present; local span/event trace for standalone tools.",
+      "id": "042-tracing",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 43,
+      "group": "The Pulse",
+      "title": "Health check",
+      "acceptance": "Health command/endpoint reports process/dependency health without leaking secrets.",
+      "id": "043-health-check",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 44,
+      "group": "The Pulse",
+      "title": "Readiness probe",
+      "acceptance": "Separate readiness from liveness, startup/degraded/ready states.",
+      "id": "044-readiness-probe",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 45,
+      "group": "The Pulse",
+      "title": "Graceful shutdown",
+      "acceptance": "Stop admission, drain work, persist safe state and close resources under bounded deadline.",
+      "id": "045-graceful-shutdown",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 46,
+      "group": "The Pulse",
+      "title": "Connection/resource pools",
+      "acceptance": "Bounded DB/network pools where needed; resource-handle reuse analog in local tools.",
+      "id": "046-connection-resource-pools",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 47,
+      "group": "The Pulse",
+      "title": "Buffer pool",
+      "acceptance": "Reuse bounded buffers with ownership and real-time guarantees in audio/kernel paths.",
+      "id": "047-buffer-pool",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 48,
+      "group": "The Pulse",
+      "title": "Lazy loading",
+      "acceptance": "Load expensive assets/indexes/modules only when needed, with safe caching.",
+      "id": "048-lazy-loading",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 49,
+      "group": "The Pulse",
+      "title": "Concurrency control",
+      "acceptance": "Document locks, atomics, cancellation and bounded parallelism; test races.",
+      "id": "049-concurrency-control",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 50,
+      "group": "The Pulse",
+      "title": "Benchmark hooks",
+      "acceptance": "Stable instrumentation and reproducible benchmarks; never launch hidden probes.",
+      "id": "050-benchmark-hooks",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 51,
+      "group": "The Proof",
+      "title": "Unit test runner",
+      "acceptance": "Native unit-test target with deterministic isolated tests and stable failure output.",
+      "id": "051-unit-test-runner",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "tests/test_language.py"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 52,
+      "group": "The Proof",
+      "title": "Integration harness",
+      "acceptance": "Reproducible integration fixtures with controlled dependencies and cleanup.",
+      "id": "052-integration-harness",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "tests/test_federation.py"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 53,
+      "group": "The Proof",
+      "title": "Golden comparator",
+      "acceptance": "Versioned golden outputs with intentional update workflow and clear diffs.",
+      "id": "053-golden-comparator",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 54,
+      "group": "The Proof",
+      "title": "Fuzzing entry points",
+      "acceptance": "Bounded fuzz targets for parsers, serializers, IPC and untrusted inputs.",
+      "id": "054-fuzzing-entry-points",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 55,
+      "group": "The Proof",
+      "title": "Property-based testing",
+      "acceptance": "Invariant-driven generated inputs with recorded seeds and minimized counterexamples.",
+      "id": "055-property-based-testing",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 56,
+      "group": "The Proof",
+      "title": "Mock/fake seams",
+      "acceptance": "Injectable clocks, entropy, storage, transport and hardware interfaces; fakes do not prove physical behavior.",
+      "id": "056-mock-fake-seams",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 57,
+      "group": "The Proof",
+      "title": "Coverage reporter",
+      "acceptance": "Coverage collection with explicit scope; coverage is not a correctness claim.",
+      "id": "057-coverage-reporter",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 58,
+      "group": "The Proof",
+      "title": "Snapshot testing",
+      "acceptance": "Stable snapshots for state, output, reports and serialized compatibility.",
+      "id": "058-snapshot-testing",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 59,
+      "group": "The Proof",
+      "title": "Load-test harness",
+      "acceptance": "Bounded load/stress scripts or deterministic performance tests appropriate to the product.",
+      "id": "059-load-test-harness",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 60,
+      "group": "The Proof",
+      "title": "Fault-injection hooks",
+      "acceptance": "Test-only failure injection for timeouts, storage errors, cancellation and recovery.",
+      "id": "060-fault-injection-hooks",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 61,
+      "group": "The Foundation",
+      "title": "Container/package specification",
+      "acceptance": "Docker for deployable services; reproducible native package/build spec where containers do not fit.",
+      "id": "061-container-package-specification",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 62,
+      "group": "The Foundation",
+      "title": "CI pipeline",
+      "acceptance": "Required CI for formatting, build, tests, security and architecture contracts.",
+      "id": "062-ci-pipeline",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        ".github/workflows/"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 63,
+      "group": "The Foundation",
+      "title": "Task runner",
+      "acceptance": "One documented build/test/lint/format entry point using Make, CMake presets or native runner.",
+      "id": "063-task-runner",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "Makefile"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 64,
+      "group": "The Foundation",
+      "title": "Dependency manifest and lock",
+      "acceptance": "Declared dependencies pinned/locked where supported, with license/provenance inventory.",
+      "id": "064-dependency-manifest-and-lock",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "pyproject.toml",
+        "CMakeLists.txt"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 65,
+      "group": "The Foundation",
+      "title": "Environment parser",
+      "acceptance": "Typed allowlisted environment config with validation and secret-safe diagnostics.",
+      "id": "065-environment-parser",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 66,
+      "group": "The Foundation",
+      "title": "Signal/close handling",
+      "acceptance": "SIGTERM/SIGINT/SIGHUP or equivalent GUI/platform close lifecycle with cancellation and cleanup.",
+      "id": "066-signal-close-handling",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 67,
+      "group": "The Foundation",
+      "title": "PID/singleton lifecycle",
+      "acceptance": "PID ownership for daemons or safe single-instance/session lock for desktop apps.",
+      "id": "067-pid-singleton-lifecycle",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 68,
+      "group": "The Foundation",
+      "title": "Log retention/rotation",
+      "acceptance": "Bounded ring/file logs, rotation and retention for persistent processes.",
+      "id": "068-log-retention-rotation",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 69,
+      "group": "The Foundation",
+      "title": "Backup/restore",
+      "acceptance": "Recoverable backup/restore for persistent state; stateless product documents its analog.",
+      "id": "069-backup-restore",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 70,
+      "group": "The Foundation",
+      "title": "Build version metadata",
+      "acceptance": "Embed semantic version, source revision and build provenance in binaries/reports.",
+      "id": "070-build-version-metadata",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 71,
+      "group": "The Soul",
+      "title": "Extension/plugin mechanism",
+      "acceptance": "Reviewed extension registry/API with versioning and capability checks; never auto-load untrusted code.",
+      "id": "071-extension-plugin-mechanism",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 72,
+      "group": "The Soul",
+      "title": "Scripting/automation engine",
+      "acceptance": "Owned DSL/scripting/workflow surface with explicit effects and quotas.",
+      "id": "072-scripting-automation-engine",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "reaper/lexer.py",
+        "reaper/parser.py",
+        "reaper/runtime.py"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 73,
+      "group": "The Soul",
+      "title": "Asset pipeline",
+      "acceptance": "Validated domain-asset pipeline with provenance and size limits.",
+      "id": "073-asset-pipeline",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 74,
+      "group": "The Soul",
+      "title": "Network policy/transport",
+      "acceptance": "Real client/server where required; otherwise enforce and test local-only/offline behavior.",
+      "id": "074-network-policy-transport",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 75,
+      "group": "The Soul",
+      "title": "Cryptographic primitives",
+      "acceptance": "Reviewed primitives for signatures, key derivation and authenticated encryption.",
+      "id": "075-cryptographic-primitives",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 76,
+      "group": "The Soul",
+      "title": "Domain math engine",
+      "acceptance": "Typed, unit-aware mathematical/numerical core with overflow, precision and reproducibility contracts.",
+      "id": "076-domain-math-engine",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "reaper/research_math_contracts.py"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 77,
+      "group": "The Soul",
+      "title": "UI component library",
+      "acceptance": "Accessible reusable GUI components; CLI/TUI component vocabulary is the non-GUI analog.",
+      "id": "077-ui-component-library",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 78,
+      "group": "The Soul",
+      "title": "Database/storage adapter",
+      "acceptance": "Versioned DB/ORM or domain-native persistence adapter with transactions and migrations.",
+      "id": "078-database-storage-adapter",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 79,
+      "group": "The Soul",
+      "title": "Domain file parsers",
+      "acceptance": "Bounded parsers for owned formats with malformed-input, size and compatibility tests.",
+      "id": "079-domain-file-parsers",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "reaper/modules.py"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 80,
+      "group": "The Soul",
+      "title": "Protocol implementation",
+      "acceptance": "Correct owned MIDI/OSC/IPC/network/device protocol; file export alone is not protocol support.",
+      "id": "080-protocol-implementation",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "include/reaper/processor_control.h",
+        "src/processor_control.c"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 81,
+      "group": "The Craft",
+      "title": "Debug information",
+      "acceptance": "DWARF/PDB or source-mapped stack traces with symbol provenance.",
+      "id": "081-debug-information",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 82,
+      "group": "The Craft",
+      "title": "Hot reload/reconfiguration",
+      "acceptance": "Safe reload or explicit restart-only semantics with rollback/last-known-good.",
+      "id": "082-hot-reload-reconfiguration",
+      "applicability": "conditional",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "Conditional on product topology; record the actual host/service boundary or a tested local analog.",
+      "next_action": "Confirm whether this capability is required by the deployed product shape; if so, implement/test it, otherwise document and verify the local analog."
+    },
+    {
+      "number": 83,
+      "group": "The Craft",
+      "title": "Profiling hooks",
+      "acceptance": "Opt-in perf/pprof/platform profiling with sensitive-data controls.",
+      "id": "083-profiling-hooks",
+      "applicability": "required",
+      "status": "partial",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+    },
+    {
+      "number": 84,
+      "group": "The Craft",
+      "title": "Code generation",
+      "acceptance": "Reproducible generators for schemas/bindings/fixtures with source-of-truth rules.",
+      "id": "084-code-generation",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 85,
+      "group": "The Craft",
+      "title": "Lint/static analysis",
+      "acceptance": "Project-specific lint/static analysis in CI with documented suppressions.",
+      "id": "085-lint-static-analysis",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        ".clang-format"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 86,
+      "group": "The Craft",
+      "title": "Formatting policy",
+      "acceptance": "Pinned formatter and CI check for changed first-party source.",
+      "id": "086-formatting-policy",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        ".editorconfig"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 87,
+      "group": "The Craft",
+      "title": "IDE snippets/templates",
+      "acceptance": "Versioned snippets/templates or editor-independent templates for supported languages.",
+      "id": "087-ide-snippets-templates",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 88,
+      "group": "The Craft",
+      "title": "Architecture diagrams",
+      "acceptance": "Current ownership/lifecycle/data-flow diagrams linked to source and drift checks.",
+      "id": "088-architecture-diagrams",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        ".architecture/"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 89,
+      "group": "The Craft",
+      "title": "Contribution guide",
+      "acceptance": "Contribution, testing, review, security and licensing instructions.",
+      "id": "089-contribution-guide",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "CONTRIBUTING.md"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 90,
+      "group": "The Craft",
+      "title": "License/provenance headers",
+      "acceptance": "Required notices without rewriting third-party or license-exempt generated files.",
+      "id": "090-license-provenance-headers",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "LICENSE"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 91,
+      "group": "The Style",
+      "title": "Naming enforcement",
+      "acceptance": "Automated naming checks aligned with Infernal Style and language conventions.",
+      "id": "091-naming-enforcement",
+      "applicability": "required",
+      "status": "declared_implemented",
+      "evidence": [
+        "docs/INFERNAL_NAMING_STANDARD.md"
+      ],
+      "analog": "",
+      "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+    },
+    {
+      "number": 92,
+      "group": "The Style",
+      "title": "Comment policy",
+      "acceptance": "Useful intent/contract comments; detect stale comments and line-by-line narration.",
+      "id": "092-comment-policy",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 93,
+      "group": "The Style",
+      "title": "Error-message style",
+      "acceptance": "Stable codes, concise clear messages, actionable context and no secret leakage.",
+      "id": "093-error-message-style",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 94,
+      "group": "The Style",
+      "title": "CLI/product banner",
+      "acceptance": "Opt-in CLI banner or equivalent identity surface; never obscure machine output.",
+      "id": "094-cli-product-banner",
+      "applicability": "not_applicable_with_analog",
+      "status": "not_applicable",
+      "evidence": [],
+      "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+      "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+    },
+    {
+      "number": 95,
+      "group": "The Style",
+      "title": "Safe lore easter egg",
+      "acceptance": "Visible opt-in/about-only VHS lore; no telemetry, destructive trigger or startup delay.",
+      "id": "095-safe-lore-easter-egg",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 96,
+      "group": "The Style",
+      "title": "Manifesto reference",
+      "acceptance": "Link governing Ivan-VHS/VHS manifesto from docs without replacing product identity.",
+      "id": "096-manifesto-reference",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 97,
+      "group": "The Style",
+      "title": "Color-vision accessibility",
+      "acceptance": "Never encode state by hue alone; provide labels/icons/patterns/high contrast.",
+      "id": "097-color-vision-accessibility",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 98,
+      "group": "The Style",
+      "title": "Reduced motion",
+      "acceptance": "Honor OS reduced-motion setting; nonvisual products document N/A.",
+      "id": "098-reduced-motion",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 99,
+      "group": "The Style",
+      "title": "Silent/quiet mode",
+      "acceptance": "Quiet mode suppresses non-error output while retaining security/audit events.",
+      "id": "099-silent-quiet-mode",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    },
+    {
+      "number": 100,
+      "group": "The Style",
+      "title": "Safe temporary-data cleanup",
+      "acceptance": "Scoped cleanup of app-owned temp/cache files with path checks, dry-run and recovery safeguards.",
+      "id": "100-safe-temporary-data-cleanup",
+      "applicability": "required",
+      "status": "not_assessed",
+      "evidence": [],
+      "analog": "",
+      "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+    }
+  ]
+}
