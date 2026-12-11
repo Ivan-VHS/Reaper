@@ -6,7 +6,6 @@ Reaper is a language/IDE and developer-workspace product. Mobile visual architec
 ## Read-before-write findings
 - Canonical semantic tokens: `assets/identity/tokens.css`.
 - Existing design identity: `assets/identity/design-map.svg`.
-- Existing native web workspace: `kontexa/web/index.html`, `app.css`, `app.js`, cognition styles/scripts.
 - Native adapter in `docs/visual-system.v1.json`: Tk / Win32.
 
 ## Missing implementation targets
