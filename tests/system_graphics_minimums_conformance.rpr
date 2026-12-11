@@ -1,6 +1,6 @@
 # Reaper-native conformance for system graphical minimums v1.
 assert(sgm["sgm_contract_valid"](), "system graphics catalogue contract must be valid")
-assert(size(sgm["sgm_catalog"]()) == 24, "expected 23 system graphical minimums")
+assert(size(sgm["sgm_catalog"]()) == 24, "expected 24 system graphical minimums")
 assert(sgm["sgm_report"]()[0] == "reaper.system-graphics-minimums.v1", "system graphics schema mismatch")
 
 make caption := sgm["sgm_text_line"]("test.caption", "Workspace caption", 16, 12, 300, 28, "System workspace", "primary", "semibold", true)
