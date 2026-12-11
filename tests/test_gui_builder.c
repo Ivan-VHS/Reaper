@@ -66,7 +66,7 @@ static void test_document_validation(void) {
     assert(rgui_node_init(&node, 5u, 4u, RGUI_COMPONENT_LABEL) == RGUI_STATUS_OK);
     assert(rgui_document_add(&document, &node) == RGUI_STATUS_INVALID_PARENT);
 
-    document.nodes[2].parent_id = 2u;
+    document.nodes[1].parent_id = 4u;
     assert(rgui_document_validate(&document) == RGUI_STATUS_INVALID_PARENT);
 }
 
