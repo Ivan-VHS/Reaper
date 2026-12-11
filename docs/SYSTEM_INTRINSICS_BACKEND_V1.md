@@ -195,3 +195,19 @@ ctest --test-dir build --output-on-failure -R native-intrinsic-backend
 ~~~
 
 The tests cover the exact catalogue size, unique lookups, signature arity, effect and capability denial, target denial, unsafe gates, compile-time metadata routing and existing host ABI operation IDs. They do not claim machine-code emission, real syscalls, hardware memory access, coroutine execution or full source-language integration.
+
+
+## Authorized host execution bridge (v1 extension)
+
+The native C17 API now exposes `reaper_intrinsic_invoke_host`. It composes the previously separate resolver and SystemHost v1 dispatcher for intrinsics whose catalog entry is explicitly marked `SYSTEM_HOST` + `HOST_ABI_ROUTE`.
+
+Execution sequence:
+
+1. Resolve source-level request (signature, target, effects, intrinsic capabilities).
+2. Reject plans without an executable SystemHost operation ID.
+3. Invoke `reaper_system_invoke`, which independently validates host ABI, operation-specific host capability and the one-MiB input/output bounds.
+4. Return host status and produced byte count; output length is initialized to zero on failure.
+
+The bridge does **not** interpret operation payloads, perform raw syscalls, elevate privileges, or implement Pytyliki/platform-adapter intrinsics. Host adapters own operation-specific packet validation and may not retain buffer pointers after dispatch.
+
+Verification adds `native-intrinsic-host-dispatch`: deterministic mock-clock dispatch, missing host-capability denial, and rejection of adapter-only `mem.alloc`. These are host-ABI bridge tests, not OS integration tests.
