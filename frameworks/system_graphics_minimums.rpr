@@ -70,25 +70,28 @@ export craft sgm_title_bar(id, label, x, y, width, height, title, icon_key, acti
 
 export craft sgm_window_controls(id, label, x, y, width, height, can_minimize, can_maximize, can_close, enabled) {
     when not sgm_boolean(can_minimize) or not sgm_boolean(can_maximize) or not sgm_boolean(can_close) or not sgm_boolean(enabled) { yield ["ERR", "SGM013 invalid window control flags"] }
+    when not sgm_number_between(width,40,1000000) or not sgm_number_between(height,32,512) { yield ["ERR", "SGM013 window control extent is invalid"] }
     vary children := []
     vary offset := 0
     when can_minimize {
-        make item := graphics["gm_button"](id ++ ".minimize", "Minimize window", x + offset, y, 40, height, enabled, "secondary")
-        when item[0] != "OK" { yield item }
-        change children := push(children, item[1])
+        make minimize_item := sgm_button(id ++ ".minimize", "Minimize window", x + offset, y, 40, height, "window.minimize", "secondary", enabled, false, false)
+        when minimize_item[0] != "OK" { yield minimize_item }
+        change children := push(children, minimize_item[1])
         change offset := offset + 44
     }
     when can_maximize {
-        make item := graphics["gm_button"](id ++ ".maximize", "Maximize window", x + offset, y, 40, height, enabled, "secondary")
-        when item[0] != "OK" { yield item }
-        change children := push(children, item[1])
+        make maximize_item := sgm_button(id ++ ".maximize", "Maximize window", x + offset, y, 40, height, "window.maximize", "secondary", enabled, false, false)
+        when maximize_item[0] != "OK" { yield maximize_item }
+        change children := push(children, maximize_item[1])
         change offset := offset + 44
     }
     when can_close {
-        make item := graphics["gm_button"](id ++ ".close", "Close window", x + offset, y, 40, height, enabled, "error")
-        when item[0] != "OK" { yield item }
-        change children := push(children, item[1])
+        make close_item := sgm_button(id ++ ".close", "Close window", x + offset, y, 40, height, "window.close", "destructive", enabled, false, false)
+        when close_item[0] != "OK" { yield close_item }
+        change children := push(children, close_item[1])
     }
+    when offset + 40 > width and can_close { yield ["ERR", "SGM013 window control buttons exceed declared width"] }
+    when offset > width { yield ["ERR", "SGM013 window control buttons exceed declared width"] }
     yield sgm_node(id, "window_controls", "toolbar", [x,y,width,height],
         ["transparent","text","none",0,0,1,0], [can_minimize,can_maximize,can_close],
         children, ["toolbar",label,true,enabled],
@@ -226,6 +229,7 @@ export craft sgm_menu(id, label, x, y, width, height, orientation, children) {
 export craft sgm_dialog(id, label, x, y, width, height, modal, dismissible, children) {
     when not sgm_boolean(modal) or not sgm_boolean(dismissible) or not sgm_children_valid(children) { yield ["ERR", "SGM032 invalid dialog contract"] }
     when size(children) < 2 { yield ["ERR", "SGM033 dialog needs title and content nodes"] }
+    when children[0][3] != "text_line" { yield ["ERR", "SGM033 first dialog child must be a title text line"] }
     vary dialog_role := "region"
     when modal { change dialog_role := "dialog" }
     yield sgm_node(id, "system_dialog", "elevated", [x,y,width,height],
