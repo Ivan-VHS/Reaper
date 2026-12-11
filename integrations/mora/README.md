@@ -26,3 +26,7 @@ Use the repository's own trusted setup instructions. The language Semantic Core 
 A future native launcher must validate the manifest, resolve the entry point beneath the trusted installed project root, select an approved runtime, pass arguments without shell interpolation and request operator approval. Registration must never trigger automatic installation or execution.
 
 [Reaper project README](../../README.md) · [DAK repository](https://github.com/Ivan-VHS/DAK)
+
+## Mora window profile
+
+See [window-profile.v1.json](window-profile.v1.json). Mora owns global navigation and task switching; Reaper Studio keeps its editor-first hierarchy. The source editor remains primary, with diagnostics, Semantic Core details, conformance results and debugger context in task-specific side and bottom panels. Build, run and debug actions remain explicit user operations. The profile does not alter Reaper language semantics or claim a new runtime; it remains **specified, not activated**.
