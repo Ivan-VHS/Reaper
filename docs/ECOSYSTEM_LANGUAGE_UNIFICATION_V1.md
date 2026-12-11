@@ -41,7 +41,7 @@ It deliberately uses the current Reaper declaration and call style. The names ab
 
 ## 3. Domain namespace map
 
-The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.json`. The map covers the eight repositories visible to the connected GitHub account on the snapshot date. It is an architectural index based on repository entry points, READMEs and inspected source/contract anchors; it is not a file-by-file port or a claim that every listed capability is complete.
+The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.json`. The map covers the nine repositories visible to the connected GitHub account on the snapshot date. It is an architectural index based on repository entry points, READMEs and inspected source/contract anchors; it is not a file-by-file port or a claim that every listed capability is complete.
 
 | Repository | Proposed Reaper namespace | Adapter state | Canonical responsibility |
 |---|---|---|---|
@@ -53,6 +53,7 @@ The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.j
 | Kaskad | `std.math.k3`, `std.math.exact` | Contract only | Exact finite K3 arithmetic and mathematical evidence |
 | Ynifed | `std.repository`, `std.decision`, `std.contract` | Contract only | Typed repository graph, decision archive and bounded contract checks |
 | MEMENTO | `std.records.rift`, `std.workspace` | Contract only | Typed local task/memo/alert records and workspace lifecycle |
+| SAM | `std.merge_queue`, `std.neuro` | Partial | Merge admission policy and bounded neural contracts |
 
 The namespace identifiers are proposed public names. Reaper's current module loader resolves source paths; this registry does not add a built-in `std.*` resolver or claim these paths can already be imported.
 
@@ -186,3 +187,8 @@ The current native compiler remains a bounded compiler slice as described in [Co
 - [VHS Language Work Router v1](LANGUAGE_WORK_ROUTER_V1.md)
 - [Machine-readable ecosystem domain map](../language/ecosystem-domain-map.v1.json)
 - [Machine-readable schema](../schemas/ecosystem-domain-map.v1.schema.json)
+
+
+## 8. SAM — merge orchestration and neural contracts
+
+Use `std.merge_queue` for deterministic eligibility decisions over CI state, human approval, review-thread resolution, blocking labels, draft state, auto-merge intent and merge method. GitHub API mutations remain in the SAM controller; a passing Reaper policy does not itself merge a pull request. Use `std.neuro` for bounded model and tensor contracts while keeping provider execution and device access behind explicit host adapters.
