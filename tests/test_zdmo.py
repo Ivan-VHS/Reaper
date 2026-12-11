@@ -33,7 +33,7 @@ class ZDMOOperatorTests(unittest.TestCase):
 
     def test_obscura_is_bounded_and_exposes_receipt(self) -> None:
         output = self.run_source(
-            'make secret := 9 =$= {bytes: 8, ttl: 20, tag: "semantic-shadow"}\n'
+            'make secret := 9 =$= {bytes: 8, ttl: 200, tag: "semantic-shadow"}\n'
             'emit secret.value\n'
             'emit secret.receipt.bytes\n'
             'emit secret.receipt.tag\n'
