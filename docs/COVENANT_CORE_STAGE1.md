@@ -86,4 +86,4 @@ These are explicitly unimplemented, not placeholders disguised as working featur
 
 ## Next stage gate
 
-Complete and test three separate host adapters: (1) read-only GitHub collector with least-privilege token handling and revision pinning; (2) durable embedded store with idempotent upserts and indexed search; (3) simple web read-only inventory surface. Then run clean-install, permission, secret-redaction, outage, restart and load tests. Only after that should Stage 1 be called production-ready.
+Complete and test three separate host adapters: (1) read-only GitHub collector with least-privilege token handling and revision pinning; (2) durable embedded graph store with idempotent upserts, indexed search, WAL/MVCC and history (Capsule snapshots are not a substitute); (3) simple web read-only inventory surface. Then run clean-install, permission, secret-redaction, outage, restart and load tests. Only after that should Stage 1 be called production-ready.
