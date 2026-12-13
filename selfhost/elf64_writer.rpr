@@ -448,17 +448,17 @@ export craft elf64_verify_x86_64_rel(bytes) {
         vary name_cursor := name_offset[1]
         vary name_length := 0
         vary name_terminated := false
-        loop while name_cursor < strings_size[1] and name_length <= 255 {
+        loop while name_cursor < strings_size[1] and name_length <= 255 and not name_terminated {
             make character := bytes[strings_offset[1] + name_cursor]
             when character == 0 {
                 change name_terminated := true
-                break
+            } otherwise {
+                when character < 33 or character > 126 {
+                    yield ["ERROR", "RPR-ELF-0122", "ELF symbol name contains a non-printable byte"]
+                }
+                change name_cursor := name_cursor + 1
+                change name_length := name_length + 1
             }
-            when character < 33 or character > 126 {
-                yield ["ERROR", "RPR-ELF-0122", "ELF symbol name contains a non-printable byte"]
-            }
-            change name_cursor := name_cursor + 1
-            change name_length := name_length + 1
         }
         when not name_terminated or name_length == 0 or name_length > 255 {
             yield ["ERROR", "RPR-ELF-0123", "ELF symbol name is empty, oversized or unterminated"]
