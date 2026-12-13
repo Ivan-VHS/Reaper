@@ -546,6 +546,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.dirty: set[str] = set()
             self.events: queue.Queue[tuple[str, str]] = queue.Queue()
             self.current_repo: Repository | None = None
+            self._workspace_revision = 0
             self.lsp_sessions: dict[str, LspSession] = {}
             self.lsp_documents: dict[Path, tuple[str, str, int]] = {}
             self.dap_session: DapSession | None = None
@@ -863,6 +864,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return
             if not self._prepare_workspace_switch(root):
                 return
+            if self.workspace != root:
+                self._workspace_revision += 1
             self.workspace = root
             self.workspace_label.configure(text=str(root))
             self.context_label.set(f"Workspace: {root}\n\nProject folders remain separate. The IDE shares navigation, tasks, tool discovery and Git controls without rewriting their build systems.")
@@ -1339,6 +1342,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             if not messagebox.askyesno(APP_TITLE, f"Start the language server using your current user account?\\n\\n{' '.join(command)}\\nWorkspace: {root}"):
                 return
             self._write_buffer(key, editor)
+            workspace_revision = self._workspace_revision
 
             def worker() -> None:
                 session = None
@@ -1346,6 +1350,10 @@ def launch_gui(workspace: Path | None = None) -> int:
                     session = LspSession(command, root)
                     capabilities = session.start()
                     uri = session.open_document(path, buffer_text, self._language_id(language))
+                    if workspace_revision != self._workspace_revision:
+                        session.shutdown()
+                        self.events.put(("engine", f"Discarded stale LSP startup for {session_key}: workspace changed."))
+                        return
                     self.lsp_sessions[session_key] = session
                     self.lsp_documents[path] = (session_key, uri, 1)
                     self.events.put(("engine", f"LSP {session_key} ready · {command[0]} · {len(capabilities)} server capabilities"))
@@ -1510,6 +1518,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             if not messagebox.askyesno(APP_TITLE, f"Launch this program under the configured debugger?\\n\\n{path}\\nAdapter: {' '.join(command)}"):
                 return
             self._write_buffer(key, editor)
+            workspace_revision = self._workspace_revision
 
             def worker() -> None:
                 session = None
@@ -1523,6 +1532,10 @@ def launch_gui(workspace: Path | None = None) -> int:
                         response = session.set_breakpoints(path, pending_breakpoints)
                         self.events.put(("debug", f"DAP breakpoints loaded\n{json.dumps(response, ensure_ascii=False, indent=2)}"))
                     session.configuration_done()
+                    if workspace_revision != self._workspace_revision:
+                        session.disconnect()
+                        self.events.put(("engine", f"Discarded stale DAP launch for {path}: workspace changed."))
+                        return
                     self.dap_session = session
                     self.events.put(("engine", f"DAP {language} connected · {command[0]} · {len(capabilities)} adapter capabilities"))
                     self.events.put(("debug", f"DAP LAUNCH\nLanguage: {language}\nProgram: {path}\nAdapter: {' '.join(command)}\n\nLaunch is stopped on entry when the adapter supports it."))
