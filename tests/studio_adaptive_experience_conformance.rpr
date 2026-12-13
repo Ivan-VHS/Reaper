@@ -197,6 +197,7 @@ assert(child_capability_result[0] == "OK" and studio_capability_valid(child_capa
 assert(child_capability_result[1][2] == "user:alice" and child_capability_result[1][7] == false, "delegation must preserve owner and remove further delegation")
 assert(studio_capability_attenuate(root_capability, "app:editor", "app:bad", "vault:other", ["read"], 150000, 100000)[0] == "ERR", "resource scope escalation accepted")
 assert(studio_capability_attenuate(root_capability, "app:editor", "app:bad", "vault:project-1", ["delete"], 150000, 100000)[0] == "ERR", "operation escalation accepted")
+assert(studio_capability_attenuate(root_capability, "app:editor", "app:bad", "vault:project-1", ["read"], 150000.5, 100000)[0] == "ERR", "fractional capability expiry accepted")
 assert(studio_capability_attenuate(root_capability, "app:other", "app:bad", "vault:project-1", ["read"], 150000, 100000)[0] == "ERR", "non-holder delegated a capability")
 make revoked_capability := studio_capability_revoke(child_capability_result[1], "user:alice")
 assert(revoked_capability[0] == "OK" and revoked_capability[1][8] == "revoked", "owner revocation failed")
