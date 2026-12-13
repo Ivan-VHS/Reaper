@@ -84,7 +84,7 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],;")
+    _ONE_CHAR = set("+-*/%<>(){}[],;:&")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:

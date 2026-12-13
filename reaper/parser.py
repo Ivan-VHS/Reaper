@@ -139,12 +139,15 @@ class Parser:
         if self._match("MAKE", "VARY"):
             declaration = self._previous()
             name = self._consume("IDENT", "expected a name after declaration")
-            declared_type = None
-            if self._match(":"):
-                declared_type = self._consume("IDENT", "expected a fixed-width type after ':'").value
+            declared_type = self._type_expression() if self._match(":") else None
             self._consume(":=", "expected ':=' after the name or type annotation")
             value = self._expression()
-            return Node("declare", declaration, value=(name.value, declaration.kind == "VARY"), children=[value])
+            metadata = {"declared_type": declared_type} if declared_type is not None else None
+            return Node(
+                "declare", declaration,
+                value=(name.value, declaration.kind == "VARY"),
+                children=[value], metadata=metadata,
+            )
         if self._match("REG"):
             declaration = self._previous()
             name = self._consume("IDENT", "expected a register name after 'reg'")
@@ -355,7 +358,6 @@ class Parser:
             mutable_borrow = True
 
         name = self._consume("IDENT", "expected a type name")
-        type_name = name.value
         arguments: list[str] = []
         if self._match("<"):
             self._skip_newlines()
@@ -364,17 +366,17 @@ class Parser:
             while True:
                 arguments.append(self._type_expression())
                 self._skip_newlines()
-                if not self._match(",", ";"):
+                if not self._match(","):
                     break
                 self._skip_newlines()
-        self._consume(")", "expected ')' after parameters")
-        previous_loop_depth = self.loop_depth
-        self.loop_depth = 0
-        try:
-            body = self._block()
-        finally:
-            self.loop_depth = previous_loop_depth
-        return Node("function", token, value=(name.value, params), children=[body])
+            self._consume(">", "expected '>' after generic type arguments")
+
+        type_name = name.value
+        if arguments:
+            type_name += "<" + ", ".join(arguments) + ">"
+        if borrowed:
+            type_name = ("&mut " if mutable_borrow else "&") + type_name
+        return type_name
 
     def _when(self, token: Token) -> Node:
         condition = self._expression()

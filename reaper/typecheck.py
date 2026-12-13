@@ -31,6 +31,30 @@ ANY = "Any"
 NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
 
+SUPPORTED_EFFECTS = frozenset({
+    "io", "mmio", "irq", "dma", "clock", "process", "network",
+    "unsafe", "alloc", "panic",
+})
+SUPPORTED_TRAITS = frozenset({"Numeric", "Copy", "Clone", "Eq", "Ord", "Display"})
+BUILTIN_EFFECTS: dict[str, str] = {
+    "say": "io", "ask": "io",
+    "file_open": "io", "file_read": "io", "file_write": "io",
+    "file_close": "io", "with_file": "io",
+    "read_json": "io", "write_json": "io",
+    "app_run": "process",
+    "ffi_open": "unsafe", "ffi_bind": "unsafe", "ffi_close": "unsafe",
+    "pytyliki_open": "unsafe",
+    "heap_collect": "alloc", "region_begin": "alloc", "region_end": "alloc",
+    "range": "alloc", "push": "alloc", "map": "alloc", "keep": "alloc",
+    "filter": "alloc", "partition": "alloc", "distribute": "alloc",
+    "proportional_split": "alloc", "chunk": "alloc", "take": "alloc",
+    "drop": "alloc", "flatten": "alloc", "reverse": "alloc", "unique": "alloc",
+    "sorted": "alloc", "sort_by": "alloc", "split": "alloc", "join": "alloc",
+    "replace": "alloc", "trim": "alloc", "lower": "alloc", "upper": "alloc",
+    "maza_status": "network", "maza_links": "network",
+    "maza_refresh": "network", "maza_detach": "network",
+}
+
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "divmod_euclidean": (2, 2), "euclidean_divmod": (2, 2),
     "quotient": (2, 2), "remainder": (2, 2), "is_divisible": (2, 2),
@@ -248,12 +272,14 @@ class TypeChecker:
             return
         if node.kind == "declare":
             name, mutable = node.value[:2]
-            declared_type = node.value[2] if len(node.value) > 2 else None
+            metadata = node.metadata or {}
+            declared_type = metadata.get("declared_type")
+            if declared_type is None and len(node.value) > 2:
+                declared_type = node.value[2]
             value_type = self._expression(children[0])
             if declared_type is not None:
-                if not is_fixed_integer_type(declared_type):
-                    self._report(node, "RPR-T0010", f"unsupported fixed-width integer type '{declared_type}'")
-                else:
+                self._validate_type_expression(declared_type, node)
+                if is_fixed_integer_type(declared_type):
                     literal_value = _integer_literal_value(children[0])
                     if literal_value is not None:
                         if fixed_integer_fits(literal_value, declared_type):
@@ -262,10 +288,20 @@ class TypeChecker:
                             self._report(node, "RPR-T0011", f"integer literal is outside the {declared_type} range")
                             value_type = declared_type
                     elif value_type != declared_type:
-                        self._report(node, "RPR-T0012", f"cannot initialize {declared_type} with {value_type}; use a value of the same fixed-width type")
+                        self._report(
+                            node, "RPR-T0012",
+                            f"cannot initialize {declared_type} with {value_type}; use a value of the same fixed-width type",
+                        )
                         value_type = declared_type
                     else:
                         value_type = declared_type
+                else:
+                    if not self._assignable(declared_type, value_type):
+                        self._report(
+                            node, "RPR-T0012",
+                            f"cannot initialize {declared_type} with {value_type}",
+                        )
+                    value_type = declared_type
             self.scopes[-1][name] = Binding(value_type, mutable)
             return
         if node.kind == "register":

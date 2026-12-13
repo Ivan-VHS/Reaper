@@ -720,7 +720,10 @@ rpr_cleanup:
         if not isinstance(node.value, tuple) or len(node.value) not in {2, 3} or len(self._children(node)) != 1:
             self._fail(node, "malformed make/vary declaration")
         source_name, mutable = node.value[:2]
-        declared_type = node.value[2] if len(node.value) == 3 else None
+        metadata = node.metadata or {}
+        declared_type = metadata.get("declared_type")
+        if declared_type is None and len(node.value) == 3:
+            declared_type = node.value[2]
         if not isinstance(source_name, str) or not isinstance(mutable, bool):
             self._fail(node, "malformed declaration name or mutability")
         if declared_type is not None and not is_fixed_integer_type(declared_type):
