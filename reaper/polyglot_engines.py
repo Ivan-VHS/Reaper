@@ -866,6 +866,54 @@ class TaskEngine:
                          "import runpy", f"runpy.run_path({str(source_path)!r})"),)
         return ()
 
+    @classmethod
+    def plan_fleet(
+        cls,
+        workspace: Path | str,
+        repositories: Iterable[tuple[str, str]],
+        task: str,
+        *,
+        lookup: Callable[[str], str | None] = shutil.which,
+    ) -> tuple[list[tuple[str, Path, tuple[tuple[str, ...], ...]]], list[tuple[str, str]]]:
+        """Build a deterministic task plan for each local repository without running it."""
+        workspace_root = Path(workspace).expanduser().resolve()
+        candidates: list[tuple[str, Path]] = []
+        if (workspace_root / ".git").exists():
+            candidates.append((workspace_root.name, workspace_root))
+        else:
+            for name, folder_name in repositories:
+                repo_root = (workspace_root / folder_name).resolve()
+                try:
+                    repo_root.relative_to(workspace_root)
+                except ValueError:
+                    continue
+                candidates.append((name, repo_root))
+
+        from .polyglot_studio import find_project_root
+
+        planned: list[tuple[str, Path, tuple[tuple[str, ...], ...]]] = []
+        skipped: list[tuple[str, str]] = []
+        for name, repo_root in candidates:
+            if not repo_root.is_dir() or not (repo_root / ".git").exists():
+                skipped.append((name, "not cloned"))
+                continue
+            project_root = find_project_root(repo_root)
+            source = None
+            if name.casefold() == "reaper" and task == "check":
+                candidate = project_root / "examples" / "flow.rpr"
+                if candidate.is_file():
+                    source = candidate
+            try:
+                commands = cls.plan(project_root, task, source, lookup=lookup)
+            except (EngineError, ValueError) as error:
+                skipped.append((name, str(error)))
+                continue
+            if commands:
+                planned.append((name, project_root, commands))
+            else:
+                skipped.append((name, "no safe native task was recognized"))
+        return planned, skipped
+
     @staticmethod
     def _project_type(root: Path, source: Path | str | None = None) -> str:
         if (root / "pyproject.toml").is_file() or (root / "requirements.txt").is_file():
