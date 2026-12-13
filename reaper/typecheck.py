@@ -192,11 +192,20 @@ class TypeChecker:
         self.return_types: list[list[str]] = []
         self.function_stack: list[FunctionInfo] = []
 
-    def check(self, tree: Node) -> TypeCheckResult:
-        self._collect_functions(tree)
+    @staticmethod
+    def _top_level_functions(tree: Node):
         for statement in tree.children or []:
             if statement.kind == "function":
-                self._check_function(statement)
+                yield statement
+            elif statement.kind == "export":
+                children = statement.children or []
+                if children and children[0].kind == "function":
+                    yield children[0]
+
+    def check(self, tree: Node) -> TypeCheckResult:
+        self._collect_functions(tree)
+        for statement in self._top_level_functions(tree):
+            self._check_function(statement)
         self._visit_block_contents(tree)
         from .ownership import check_ownership
         for item in check_ownership(tree, self.filename):
@@ -295,8 +304,7 @@ class TypeChecker:
                     )
 
     def _collect_functions(self, node: Node) -> None:
-        for child in node.children or []:
-            if child.kind == "function":
+        for child in self._top_level_functions(node):
                 name, parameters = child.value
                 metadata = child.metadata or {}
                 parameter_types = tuple(metadata.get("parameter_types", ()))
