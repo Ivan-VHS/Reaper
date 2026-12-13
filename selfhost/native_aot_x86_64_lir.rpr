@@ -4,6 +4,7 @@
 # byte ranges. CFGs, calls, branches, aggregates and runtime operations fail
 # closed until their own allocator/relocation/runtime contracts are present.
 import "typed_lowering.rpr"
+import "type_platform.rpr"
 import "native_aot_x86_64.rpr"
 
 export craft aot_x64_lir_error(code, message, node_id) {
@@ -31,8 +32,16 @@ export craft aot_x64_emit_lir(module) {
     when not checked[0] {
         yield aot_x64_lir_error("RPR-AOT-X64-0101", checked[1] ++ ": " ++ checked[2], -1)
     }
-    when module[3] != "LINUX_X86_64" {
-        yield aot_x64_lir_error("RPR-AOT-X64-0102", "v1 machine emitter supports only the declared Linux x86-64 SysV target", -1)
+    make target := platform_linux_x86_64()
+    make target_check := platform_validate(target)
+    when not target_check[0] {
+        yield aot_x64_lir_error("RPR-AOT-X64-0102", "built-in Linux x86-64 platform descriptor is invalid", -1)
+    }
+    when not platform_process_abi_declared(target) or target[9] != "SYSV_X86_64" or target[8] != "ELF" {
+        yield aot_x64_lir_error("RPR-AOT-X64-0102", "Linux x86-64 target lacks the finalized SysV64/ELF contract", -1)
+    }
+    when module[3] != target[1] {
+        yield aot_x64_lir_error("RPR-AOT-X64-0102", "machine emitter target identity does not match Linux x86-64 SysV", -1)
     }
     when size(module[5]) == 0 or size(module[5]) > 8192 {
         yield aot_x64_lir_error("RPR-AOT-X64-0103", "LIR node count is outside the straight-line emitter limit", -1)
@@ -47,6 +56,9 @@ export craft aot_x64_emit_lir(module) {
         }
         when saw_return {
             yield aot_x64_lir_error("RPR-AOT-X64-0105", "RETURN_ABI must be the final LIR operation", node[1])
+        }
+        when size(node[6]) != 0 {
+            yield aot_x64_lir_error("RPR-AOT-X64-0130", "v1 arithmetic backend accepts only pure operations; effectful LIR needs an explicit runtime binding", node[1])
         }
         when node[2] == "MOV_IMMEDIATE" {
             when node[5] != "i64" or size(node[4]) != 0 {
