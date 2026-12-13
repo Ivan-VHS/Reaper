@@ -93,4 +93,30 @@ make bad_order := elf64["elf64_write_x86_64_rel"](
 assert(bad_order[0] == "ERROR" and bad_order[1] == "RPR-ELF-0025",
        "ELF writer must reject local symbols after global symbols")
 
+make exit_program := elf64["elf64_write_x86_64_exit_exec"](42)
+assert(exit_program[0] == "OK", "Reaper must write a minimal standalone Linux ELF64 executable")
+assert(exit_program[1][0] == "REAPER_ELF64_EXEC_V1", "ET_EXEC artifact schema mismatch")
+assert(exit_program[1][1] == 62 and exit_program[1][2] == 4194424 and
+       exit_program[1][3] == 42,
+       "ET_EXEC machine, entry point or process exit code mismatch")
+make executable_bytes := exit_program[1][4]
+assert(size(executable_bytes) == 132, "minimal ELF64 executable size mismatch")
+make executable_verified := elf64["elf64_verify_x86_64_exit_exec"](executable_bytes)
+assert(executable_verified[0] == "OK", "independent ELF64 ET_EXEC verifier rejected writer output")
+assert(executable_verified[1][2] == 42, "ELF64 ET_EXEC verifier reported wrong exit code")
+
+make zero_exit := elf64["elf64_write_x86_64_exit_exec"](0)
+assert(zero_exit[0] == "OK" and zero_exit[1][3] == 0,
+       "ELF64 executable must accept exit status zero")
+make maximum_exit := elf64["elf64_write_x86_64_exit_exec"](255)
+assert(maximum_exit[0] == "OK" and maximum_exit[1][3] == 255,
+       "ELF64 executable must accept exit status 255")
+make invalid_exit := elf64["elf64_write_x86_64_exit_exec"](256)
+assert(invalid_exit[0] == "ERROR" and invalid_exit[1] == "RPR-ELF-0200",
+       "ELF64 executable must reject exit status outside 0..255")
+
+make short_executable := elf64["elf64_verify_x86_64_exit_exec"]([1, 2, 3])
+assert(short_executable[0] == "ERROR" and short_executable[1] == "RPR-ELF-0210",
+       "ELF64 ET_EXEC verifier must reject truncated input")
+
 emit "SELFHOST_ELF64_WRITER_OK"
