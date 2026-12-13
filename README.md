@@ -19,6 +19,19 @@ Reaper is a programming language for expressing ordered data transformations, ty
 The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
 
 
+## VHS Polyglot Studio
+
+**One local-first IDE shell for the Ivan-VHS project fleet.** Polyglot Studio unifies source editing, project navigation, native build/test/run tasks, local toolchain discovery and Git operations across the ten configured repositories. Each repository keeps its native language semantics, compilers, dependency graph and release contract.
+
+Install the Reaper package and launch the unified IDE with:
+
+~~~sh
+python -m pip install -e .
+reaper-polyglot-studio
+~~~
+
+See [VHS Polyglot Studio v1](docs/POLYGLOT_STUDIO_V1.md) for the language matrix, repository federation, task adapter contract, implemented controls and current capability boundaries.
+
 ## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.
