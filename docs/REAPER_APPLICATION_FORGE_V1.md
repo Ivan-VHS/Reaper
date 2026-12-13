@@ -55,7 +55,7 @@ A Reaper manifest or `.rpr` program cannot grant DAK capabilities. OS, filesyste
 
 Implemented in this bounded increment: requirement validation, dependency-cycle detection, evidence-gap classification, current-commit/target check matching, deterministic repair DAG, bounded scaffold generation and adapters over existing Content Foundry tasks.
 
-Not implemented here: local repository scanning, hash recomputation, signed attestations, arbitrary domain-specific source generation, build/test execution, autonomous repair application, transactional DAK writes, a native DAK GUI or feature parity for the five content applications.
+Not implemented here: local repository scanning, hash recomputation, signed attestations, arbitrary domain-specific source generation, build/test execution, autonomous repair application, transactional DAK writes, a native DAK GUI or full feature parity across the content suite. The audio row remains VentuSample-owned and is not implemented by Reaper.
 
 Next increments:
 
@@ -64,7 +64,7 @@ Next increments:
 3. **PlanIR adapter:** bridge the repair DAG to existing `Prossee`/`Dropaul` planning without duplicating schedulers; retain preconditions, postconditions, budgets, cancellation and audit.
 4. **Generation providers:** connect approved local model/template providers behind deterministic interfaces, output sandboxing, policy checks and compiler/test gates; no remote API is assumed.
 5. **DAK workbench:** present requirements, gaps, repair plan, file diffs and approval gates in the native application shell; stage approved writes transactionally.
-6. **Five content-suite vertical slices:** implement and prove one feature at a time against documented reference workflows, formats and target-specific acceptance fixtures. No suite-wide parity claim before all required features pass.
+6. **Content-suite vertical slices:** route audio implementation to VentuSample; implement other features only within their named canonical owners and prove one feature at a time against documented workflows, formats and target-specific acceptance fixtures. No suite-wide parity claim before all required owner-specific features pass.
 
 ## Verification
 
