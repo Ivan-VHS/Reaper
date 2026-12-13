@@ -38,6 +38,7 @@ int main(void) {
     char raw_digest[65];
     char object_id[REAPER_REPO_DIGEST_HEX_CAPACITY];
     char repeated_id[REAPER_REPO_DIGEST_HEX_CAPACITY];
+    char invalid_digest[REAPER_REPO_DIGEST_HEX_CAPACITY] = "short";
 
     assert(reaper_sha256_buffer("abc", 3u, raw_digest));
     assert(reaper_repo_object_id("abc", 3u, object_id) == REAPER_REPO_FABRIC_OK);
@@ -59,6 +60,9 @@ int main(void) {
         REAPER_REPO_FABRIC_PROVIDER_UNAVAILABLE);
     assert(reaper_repo_attestation_verify("", "abc", 3u,
         raw_digest, signature, sizeof signature, accept_test_signature, NULL) ==
+        REAPER_REPO_FABRIC_INVALID_ARGUMENT);
+    assert(reaper_repo_attestation_verify("release-key", "abc", 3u,
+        invalid_digest, signature, sizeof signature, accept_test_signature, NULL) ==
         REAPER_REPO_FABRIC_INVALID_ARGUMENT);
     return 0;
 }
