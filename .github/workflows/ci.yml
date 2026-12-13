@@ -177,6 +177,15 @@ jobs:
           python -m reaper tests/studio_experience_shell.rpr | tee studio-shell.txt
           grep -qx "REAPER_STUDIO_EXPERIENCE_SHELL:PASS" studio-shell.txt
 
+      - name: Validate and execute Reaper native UI migration
+        run: |
+          python -m reaper --check frameworks/native_ui_scene_v1.rpr
+          python -m reaper --check frameworks/web_surface_migration_v1.rpr
+          python -m reaper --check applications/web_surface_migration/main.rpr
+          python -m reaper --check applications/web_surface_migration/checks.rpr
+          python -m reaper applications/web_surface_migration/checks.rpr | tee native-ui-migration.txt
+          grep -qx "REAPER_NATIVE_UI_MIGRATION_V1:PASS" native-ui-migration.txt
+
       - name: Validate six-repository federation policy
         run: python -m reaper --check federation/ivan-vhs-six-repo.v1.rpr
       - name: Execute six-repository federation graph conformance check
