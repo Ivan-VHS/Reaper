@@ -9,6 +9,7 @@ import "elf64_writer_tests.rpr" as elf64_writer_tests
 import "object_pipeline_tests.rpr" as object_pipeline_tests
 import "x86_64_codegen_tests.rpr" as x86_64_codegen_tests
 import "native_expression_pipeline_tests.rpr" as native_expression_pipeline_tests
+import "sha256_tests.rpr" as sha256_tests
 
 make test_manifest := [
     ["bytecode-vm", "passed"],
@@ -16,10 +17,11 @@ make test_manifest := [
     ["elf64-writer", "passed"],
     ["object-pipeline", "passed"],
     ["x86-64-codegen", "passed"],
-    ["native-expression-pipeline", "passed"]
+    ["native-expression-pipeline", "passed"],
+    ["sha256", "passed"]
 ]
 
-assert(size(test_manifest) == 6, "Reaper test manifest count mismatch")
+assert(size(test_manifest) == 7, "Reaper test manifest count mismatch")
 each test_case in test_manifest {
     assert(test_case[1] == "passed", "Reaper test manifest contains a non-passing test")
 }
