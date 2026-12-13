@@ -130,6 +130,16 @@ static void test_registration_and_provenance(void) {
     assert(reaper_saturation_register_export(&saturation, &spec, &typed_status) ==
         REAPER_SATURATION_PROVENANCE_INVALID);
     assert(reaper_saturation_export_count(&saturation) == 1U);
+
+    {
+        ReaperSaturationExportSpec file_read = export_spec(
+            "pytyliki.fs.read.v1", "read_metadata", no_op,
+            REAPER_SATURATION_MATURITY_VERIFIED,
+            REAPER_SATURATION_TRANSPORT_C_ABI,
+            REAPER_SATURATION_EFFECT_FILESYSTEM_READ, 0U);
+        assert(reaper_saturation_register_export(&saturation, &file_read, NULL) ==
+            REAPER_SATURATION_OK);
+    }
 }
 
 static void test_binding_requires_sealed_verified_contract(void) {
@@ -199,18 +209,8 @@ static void test_typed_invocation_and_effect_consent(void) {
 }
 
 static void test_nonzero_effects_need_explicit_allow_and_grant(void) {
-    ReaperSaturationExportSpec spec = export_spec(
-        "pytyliki.fs.read.v1", "read_metadata", no_op,
-        REAPER_SATURATION_MATURITY_VERIFIED,
-        REAPER_SATURATION_TRANSPORT_C_ABI,
-        REAPER_SATURATION_EFFECT_FILESYSTEM_READ, 0U);
     ReaperSaturationBinding binding;
-    ReaperSaturationImportSpec request;
-
-    assert(reaper_saturation_register_export(&saturation, &spec, NULL) ==
-        REAPER_SATURATION_OK);
-    assert(reaper_saturation_registry_seal(&saturation) == REAPER_SATURATION_OK);
-    request = import_spec("pytyliki.fs.read.v1");
+    ReaperSaturationImportSpec request = import_spec("pytyliki.fs.read.v1");
     assert(reaper_saturation_bind(&saturation, &request, &binding) ==
         REAPER_SATURATION_EFFECT_DENIED);
     request.allowed_effects = REAPER_SATURATION_EFFECT_FILESYSTEM_READ;
