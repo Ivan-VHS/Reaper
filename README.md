@@ -2,7 +2,7 @@
 
 ![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
 
-**IVAN-VHS / IMPERIAL NOIR & GLASS.** This repository is part of an evidence-led engineering portfolio. The shared parent layer unifies contrast, typography and a restrained gold signal; the product's own identity, technical scope and maturity remain authoritative. [Portfolio brand standard](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
+**IVAN-VHS / IMPERIAL NOIR & GLASS.** This repository is part of an evidence-led engineering portfolio. The shared parent layer unifies contrast, typography and a restrained gold signal; the product's own identity, technical scope and maturity remain authoritative. [Portfolio brand standard](docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
 
 
 **A flow-first language, semantic core and multi-surface compiler toolchain.**
