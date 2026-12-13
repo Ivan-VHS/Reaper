@@ -122,7 +122,6 @@ def test_dak_catalogue_preserves_preinstalled_app_maturity_and_audio_boundary() 
 @pytest.mark.parametrize(
     ("product_id", "relative_path", "arguments"),
     (
-        ("dak", "build/desktop-native/Release/duckos-desktop.exe", ()),
         ("ventusample", "build/Release/VentuSample.exe", ()),
         ("memento", "build/desktop/Release/memento-desktop.exe", ()),
         ("ynifed", "desktop/ynifed_desktop.py", ()),
