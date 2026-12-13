@@ -42,6 +42,7 @@ static ReaperTypedStatus no_op(void *context, const ReaperTypedValue *arguments,
     return REAPER_TYPED_OK;
 }
 
+/* Local handlers model a registered provider; this fixture does not link Pytyliki. */
 static ReaperSaturationExportSpec export_spec(
     const char *contract_id,
     const char *operation_name,
@@ -257,6 +258,6 @@ int main(void) {
     test_typed_invocation_and_effect_consent();
     test_binding_record_must_belong_to_registry();
     test_nonzero_effects_need_explicit_allow_and_grant();
-    puts("native mutual saturation tests: 6 groups passed");
+    puts("native mutual saturation tests: 7 groups passed");
     return 0;
 }
