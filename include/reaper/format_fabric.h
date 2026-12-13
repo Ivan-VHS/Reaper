@@ -117,7 +117,9 @@ typedef struct {
     uint8_t reserved[6];
 } ReaperMalbolgeVm;
 
+/* Input callback: 0 supplies one byte, positive means EOF, negative means failure. */
 typedef int (*ReaperMalbolgeReadByte)(void *context, uint8_t *value);
+/* Output callback: 0 means the byte was accepted; any other result is failure. */
 typedef int (*ReaperMalbolgeWriteByte)(void *context, uint8_t value);
 
 typedef struct {
