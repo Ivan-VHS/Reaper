@@ -500,6 +500,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.root.minsize(1180, 760)
             self.workspace: Path | None = None
             self.open_buffers: dict[str, tk.Text] = {}
+            self.buffer_frames: dict[str, ttk.Frame] = {}
             self.dirty: set[str] = set()
             self.events: queue.Queue[tuple[str, str]] = queue.Queue()
             self.current_repo: Repository | None = None
@@ -799,24 +800,8 @@ def launch_gui(workspace: Path | None = None) -> int:
             editor.edit_modified(False)
             editor.bind("<<Modified>>", lambda event, item=key: self._buffer_modified(item))
             self.editor_tabs.add(frame, text=path.name, padding=2)
-            self.editor_tabs.tab(frame, text=path.name, compound="left")
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, state="normal")
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
-            self.editor_tabs.tab(frame, text=path.name)
             self.open_buffers[key] = editor
+            self.buffer_frames[key] = frame
             self.editor_tabs.select(frame)
             self.current_key = key
             lang = detect_language(path)
@@ -841,12 +826,11 @@ def launch_gui(workspace: Path | None = None) -> int:
             if not selected or not self.workspace:
                 return
             for key, editor in self.open_buffers.items():
-                for tab_id in self.editor_tabs.tabs():
-                    if tab_id == selected and self.editor_tabs.tab(tab_id, "text").replace(" ●", "") == Path(key).name:
-                        self.current_key = key
-                        self.language_label.set(f"Language: {detect_language(key)}")
-                        self.context_label.set(f"File: {key}\nLanguage: {detect_language(key)}\nSize limit: {MAX_FILE_BYTES:,} bytes")
-                        return
+                if self.buffer_frames.get(key) is not None and selected == str(self.buffer_frames[key]):
+                    self.current_key = key
+                    self.language_label.set(f"Language: {detect_language(key)}")
+                    self.context_label.set(f"File: {key}\nLanguage: {detect_language(key)}\nSize limit: {MAX_FILE_BYTES:,} bytes")
+                    return
 
         def _current(self) -> tuple[str, tk.Text] | tuple[None, None]:
             if not self.workspace:
@@ -855,9 +839,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             if not selected:
                 return None, None
             for key, editor in self.open_buffers.items():
-                if selected == str(editor.master):
-                    return key, editor
-                if self.editor_tabs.tab(selected, "text").replace(" ●", "") == Path(key).name:
+                if self.buffer_frames.get(key) is not None and selected == str(self.buffer_frames[key]):
                     return key, editor
             return None, None
 
