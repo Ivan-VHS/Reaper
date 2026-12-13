@@ -213,27 +213,31 @@ export craft collect_inventory(manifest) {
                                             change issues := push(issues, ["INVALID_REVISION", id, "repository revision must be text"])
                                         }
 
-                                        # v1 entity:
-                                        # [id, kind, owner, repository, path, version, lifecycle,
-                                        #  contract_ref, dependencies, language, license, build_state,
-                                        #  docs_state, required_env_names, repository_revision]
-                                        change entities := push(entities, [
-                                            id,
-                                            unit_kind,
-                                            owner :: trim(),
-                                            repository_name :: trim(),
-                                            relative_path :: trim() :: replace("\\", "/"),
-                                            version,
-                                            lifecycle_result[0],
-                                            contract_ref,
-                                            dependency_result[0],
-                                            language,
-                                            license,
-                                            build_state,
-                                            docs_state,
-                                            environment_result[0],
-                                            revision
-                                        ])
+                                        when language :: trim() :: lower() != "reaper" {
+                                            change issues := push(issues, ["UNSUPPORTED_LANGUAGE", id, "Stage 1 indexes Reaper units only"])
+                                        } otherwise {
+                                            # v1 entity:
+                                            # [id, kind, owner, repository, path, version, lifecycle,
+                                            #  contract_ref, dependencies, language, license, build_state,
+                                            #  docs_state, required_env_names, repository_revision]
+                                            change entities := push(entities, [
+                                                id,
+                                                unit_kind,
+                                                owner :: trim(),
+                                                repository_name :: trim(),
+                                                relative_path :: trim() :: replace("\\", "/"),
+                                                version,
+                                                lifecycle_result[0],
+                                                contract_ref,
+                                                dependency_result[0],
+                                                language,
+                                                license,
+                                                build_state,
+                                                docs_state,
+                                                environment_result[0],
+                                                revision
+                                            ])
+                                        }
                                     }
                                 }
                             }
