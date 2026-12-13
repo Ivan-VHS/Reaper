@@ -45,6 +45,18 @@ int main(void) {
     assert(reaper_ui_motion_duration(240u, 1, 0, &duration) && duration == 0u);
     assert(reaper_ui_motion_duration(240u, 0, 1, &duration) && duration == 80u);
     assert(reaper_ui_motion_duration(60u, 0, 0, &duration) && duration == 60u);
+
+    assert(reaper_ui_accessible_target_extent(32.0, 1.0, 44.0, &resolved));
+    assert(resolved == 44.0);
+    assert(reaper_ui_accessible_target_extent(40.0, 2.0, 44.0, &resolved));
+    assert(resolved == 40.0);
+    assert(reaper_ui_accessible_target_extent(32.0, 0.5, 44.0, &resolved));
+    assert(resolved == 88.0);
+    resolved = -1.0;
+    assert(!reaper_ui_accessible_target_extent(32.0, 0.0, 44.0, &resolved));
+    assert(resolved == -1.0);
+    assert(!reaper_ui_accessible_target_extent(NAN, 1.0, 44.0, &resolved));
+    assert(resolved == -1.0);
     assert(!reaper_ui_motion_duration(60001u, 0, 0, &duration));
 
     assert(reaper_ui_breakpoint_for_width(820.0, &breakpoint) && breakpoint == REAPER_UI_BREAKPOINT_NARROW);

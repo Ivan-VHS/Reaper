@@ -146,3 +146,21 @@ int reaper_ui_grid_plan(size_t item_count, double minimum_item_width, double gap
     else *horizontal_overflow = (double)item_count * minimum_item_width + (double)(item_count - 1u) * gap > available_width;
     return 1;
 }
+
+
+int reaper_ui_accessible_target_extent(double preferred_logical, double display_scale,
+                                       double minimum_physical_px, double *resolved_logical) {
+    double minimum_logical;
+    double result;
+    if (resolved_logical == NULL ||
+        !finite_between(preferred_logical, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(display_scale, 0.25, 8.0) ||
+        !finite_between(minimum_physical_px, 24.0, 128.0)) return 0;
+
+    minimum_logical = minimum_physical_px / display_scale;
+    if (!isfinite(minimum_logical)) return 0;
+    result = preferred_logical < minimum_logical ? minimum_logical : preferred_logical;
+    if (!finite_between(result, 0.0, REAPER_UI_GEOMETRY_MAX)) return 0;
+    *resolved_logical = result;
+    return 1;
+}
