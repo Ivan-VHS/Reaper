@@ -179,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("language capability inspection cannot be combined with source execution, compilation or audit options")
         try:
             from .language_profile import (
-                LanguageProfileError, capability_catalog, profile_summary, search_capabilities,
+                LanguageProfileError, capability_catalog, search_capabilities,
             )
             if args.language_capabilities:
                 result = capability_catalog()
