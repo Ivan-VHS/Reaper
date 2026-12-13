@@ -111,6 +111,59 @@ int reaper_ui_motion_duration(unsigned int requested_ms, int reduce_motion, int 
     return 1;
 }
 
+
+int reaper_ui_split_plan(double available_width, double requested_panel_width,
+                         double minimum_panel_width, double maximum_panel_width,
+                         double minimum_content_width, double gap, int collapsed,
+                         double *panel_width, double *content_width) {
+    double maximum_available_panel;
+    double effective_maximum;
+    double resolved_panel;
+    double resolved_content;
+
+    if (panel_width == NULL || content_width == NULL ||
+        !finite_between(available_width, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(requested_panel_width, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(minimum_panel_width, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(maximum_panel_width, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(minimum_content_width, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(gap, 0.0, 256.0) ||
+        minimum_panel_width > maximum_panel_width ||
+        (collapsed != 0 && collapsed != 1)) {
+        return 0;
+    }
+
+    if (collapsed) {
+        if (available_width < minimum_content_width) return 0;
+        *panel_width = 0.0;
+        *content_width = available_width;
+        return 1;
+    }
+
+    maximum_available_panel = available_width - gap - minimum_content_width;
+    if (!isfinite(maximum_available_panel) ||
+        maximum_available_panel < minimum_panel_width) {
+        return 0;
+    }
+
+    effective_maximum = maximum_panel_width;
+    if (maximum_available_panel < effective_maximum) {
+        effective_maximum = maximum_available_panel;
+    }
+
+    resolved_panel = clamp_double(requested_panel_width,
+                                  minimum_panel_width,
+                                  effective_maximum);
+    resolved_content = available_width - gap - resolved_panel;
+    if (!isfinite(resolved_content) || resolved_content < minimum_content_width) {
+        return 0;
+    }
+
+    *panel_width = resolved_panel;
+    *content_width = resolved_content;
+    return 1;
+}
+
 int reaper_ui_breakpoint_for_width(double viewport_width, ReaperUiBreakpoint *breakpoint) {
     if (breakpoint == NULL || !finite_between(viewport_width, 0.0, REAPER_UI_GEOMETRY_MAX)) return 0;
     if (viewport_width <= 820.0) *breakpoint = REAPER_UI_BREAKPOINT_NARROW;
