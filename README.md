@@ -42,6 +42,19 @@ emit doubled
 
 A construct not implemented by a particular backend must not be assumed to work merely because it parses in another tool.
 
+## Modern Style System
+
+Reaper includes named, semantics-preserving source presentation profiles: neo-modern, minimal, compact, expressive and classic. They control whitespace density and indentation without creating dialects or changing program behavior.
+
+~~~sh
+reaper-format --list-styles
+reaper-format examples/flow.rpr --style neo-modern
+reaper-format examples/flow.rpr --style minimal --check
+reaper-format examples/flow.rpr --style expressive --write
+~~~
+
+See [Modern Style System v1](docs/STYLE_SYSTEM_V1.md) and [Formatter and local toolchain](docs/FORMATTER_AND_TOOLCHAIN.md).
+
 ## Implementation status
 
 | Surface | Current role | Qualification boundary |
