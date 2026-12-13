@@ -40,6 +40,9 @@ class ReaperCompilerFoundationPrograms(unittest.TestCase):
     def test_reaper_native_object_pipeline_integration(self) -> None:
         self.run_program("selfhost/object_pipeline_tests.rpr", "REAPER_OBJECT_PIPELINE_BOUNDARY_OK")
 
+    def test_reaper_native_x86_64_machine_codegen(self) -> None:
+        self.run_program("selfhost/x86_64_codegen_tests.rpr", "SELFHOST_X86_64_CODEGEN_OK")
+
 
 if __name__ == "__main__":
     unittest.main()
