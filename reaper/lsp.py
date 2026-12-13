@@ -122,7 +122,7 @@ class LspServer:
 
         # Mask strings and comments so examples cannot be selected as edit targets.
         masked = re.sub(
-            r'"(?:\\\\.|[^"\\\\])*"|#.*$',
+            r'"(?:\\.|[^"\\])*"|#.*$',
             lambda match: " " * len(match.group(0)),
             source,
             flags=re.MULTILINE,
@@ -133,8 +133,8 @@ class LspServer:
         }
         keyword_pattern = "|".join(re.escape(item) for item in sorted(spellings, key=len, reverse=True))
         declaration = re.compile(
-            r"\\\\b(?:" + keyword_pattern + r")\\\\s+" + re.escape(function_name) +
-            r"\\\\b(?P<header>[^{}]*)(?P<brace>\\\\{)",
+            r"\\b(?:" + keyword_pattern + r")\\s+" + re.escape(function_name) +
+            r"\\b(?P<header>[^{}]*)(?P<brace>\\{)",
             re.UNICODE,
         )
         match = declaration.search(masked)
@@ -142,7 +142,7 @@ class LspServer:
             return None
         header_start = match.start("header")
         header = source[header_start:match.start("brace")]
-        existing_match = re.search(r"\\\\beffects\\\\s*\\\\((?P<items>[^()]*)\\\\)", header)
+        existing_match = re.search(r"\\beffects\\s*\\((?P<items>[^()]*)\\)", header)
         if existing_match:
             existing = [part.strip() for part in existing_match.group("items").split(",") if part.strip()]
             merged = existing + [item for item in effects if item not in existing]
@@ -159,8 +159,8 @@ class LspServer:
 
         def position(offset):
             prefix_text = source[:offset]
-            line = prefix_text.count("\\\\n")
-            line_text = prefix_text.rsplit("\\\\n", 1)[-1]
+            line = prefix_text.count("\\n")
+            line_text = prefix_text.rsplit("\\n", 1)[-1]
             character = len(line_text.encode("utf-16-le")) // 2
             return {"line": line, "character": character}
 
