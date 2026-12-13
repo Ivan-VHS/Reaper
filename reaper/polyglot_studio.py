@@ -648,6 +648,11 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Definition", self.lsp_definition),
                 ("References", self.lsp_references),
                 ("Diagnostics", self.show_lsp_diagnostics),
+                ("Symbols", self.lsp_document_symbols),
+                ("Workspace Symbols", self.lsp_workspace_symbols),
+                ("Code Actions", self.lsp_code_actions),
+                ("Rename", self.lsp_rename),
+                ("Semantic Tokens", self.lsp_semantic_tokens),
                 ("LSP Format", self.lsp_format_preview),
                 ("DAP Connect", self.connect_dap),
                 ("Breakpoint", self.toggle_breakpoint),
@@ -1482,6 +1487,60 @@ def launch_gui(workspace: Path | None = None) -> int:
             except (StudioError, EngineError) as error:
                 self.log(str(error), pane=self.problems)
 
+        def lsp_document_symbols(self) -> None:
+            try:
+                key, _editor, language, session, uri = self._active_lsp()
+                result = session.document_symbols(uri)
+                self._show_lsp_result(f"LSP DOCUMENT SYMBOLS · {language} · {key}", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
+        def lsp_workspace_symbols(self) -> None:
+            try:
+                _key, _editor, _language, session, _uri = self._active_lsp()
+                query = simpledialog.askstring(APP_TITLE, "Workspace symbol query (empty = list all supported symbols):")
+                if query is None:
+                    return
+                result = session.workspace_symbols(query)
+                self._show_lsp_result("LSP WORKSPACE SYMBOLS", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
+        def lsp_code_actions(self) -> None:
+            try:
+                key, editor, language, session, uri = self._active_lsp()
+                row, _column = self._lsp_position(editor)
+                line_text = editor.get(f"{row + 1}.0", f"{row + 1}.end")
+                end_column = len(line_text.encode("utf-16-le")) // 2
+                range_ = {
+                    "start": {"line": row, "character": 0},
+                    "end": {"line": row, "character": end_column},
+                }
+                result = session.code_actions(uri, range_, session.diagnostics(uri))
+                self._show_lsp_result(f"LSP CODE ACTIONS PREVIEW · {language} · {key}", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
+        def lsp_rename(self) -> None:
+            try:
+                _key, editor, language, session, uri = self._active_lsp()
+                new_name = simpledialog.askstring(APP_TITLE, "Rename symbol to:")
+                if new_name is None:
+                    return
+                row, column = self._lsp_position(editor)
+                result = session.rename(uri, row, column, new_name)
+                self._show_lsp_result(f"LSP RENAME PREVIEW · {language} · {new_name}", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
+        def lsp_semantic_tokens(self) -> None:
+            try:
+                _key, _editor, language, session, uri = self._active_lsp()
+                result = session.semantic_tokens(uri)
+                self._show_lsp_result(f"LSP SEMANTIC TOKENS · {language}", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
         def lsp_format_preview(self) -> None:
             try:
                 _key, _editor, language, session, uri = self._active_lsp()
@@ -1817,7 +1876,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 "FILE: open folder, open file, new file, save, save all.",
                 "PROJECT: bounded text search, explorer, local fleet clone and fetch.",
                 "TASKS: check, build, run, test, lint, analyze, format, clean, package, coverage, security, docs, profile and benchmark.",
-                "LANGUAGE ENGINES: LSP completion/hover/definition/references/diagnostics/format preview; DAP launch, breakpoints, stack, scopes and stepping.",
+                "LANGUAGE ENGINES: LSP completion/hover/definition/references/symbols/code-actions/rename/semantic-tokens/diagnostics/format preview; DAP launch, breakpoints, stack, scopes and stepping.",
                 "GIT: status, diff, log, branch, stage current file, commit staged changes, fetch, fast-forward-only pull and push.",
                 "PROJECT INTELLIGENCE: local dependency graph, project federation map, workspace health and compiler diagnostics.",
                 "SAFETY: shell=False; commands require explicit action; execution, formatting and network steps ask first.",
@@ -1871,6 +1930,11 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("LSP completion", self.lsp_completion),
                 ("LSP hover", self.lsp_hover), ("LSP definition", self.lsp_definition),
                 ("LSP references", self.lsp_references), ("LSP diagnostics", self.show_lsp_diagnostics),
+                ("LSP document symbols", self.lsp_document_symbols),
+                ("LSP workspace symbols", self.lsp_workspace_symbols),
+                ("LSP code actions preview", self.lsp_code_actions),
+                ("LSP rename preview", self.lsp_rename),
+                ("LSP semantic tokens", self.lsp_semantic_tokens),
                 ("LSP formatting preview", self.lsp_format_preview),
                 ("DAP connect", self.connect_dap), ("Toggle breakpoint", self.toggle_breakpoint),
                 ("DAP continue", lambda: self.dap_control("continue")), ("DAP step", lambda: self.dap_control("next")),
