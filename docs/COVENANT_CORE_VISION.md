@@ -84,7 +84,7 @@ The service must fail closed when it cannot verify the source, contract or autho
 | 7 | Runtime contract verification and health protocol | signature, cache, boundary and failure-mode tests |
 | 8 | Expanded provider/language discovery and self-hosting | self-inventory, dependency DAG policy and clean-environment qualification |
 
-A stage is complete only when its tests pass from a clean environment and the report states what remains unsupported. The current Reaper-only commit is a source-level inventory model and fixture, not a completed Stage 1 deployment. It does not claim to be the embedded database, GitHub scanner or web application. Those pieces require explicit host adapters that the current Reaper runtime does not expose.
+A stage is complete only when its tests pass from a clean environment and the report states what remains unsupported. The current Reaper-only commit is a source-level inventory model and fixture, not a completed Stage 1 deployment. Its snapshot boundary is GitHub-only and its accepted source language is Reaper; other language labels are surfaced as unsupported observations. It does not claim to be the embedded database, GitHub scanner or web application. Those pieces require explicit host adapters that the current Reaper runtime does not expose.
 
 ## 8. Non-negotiable invariants
 
