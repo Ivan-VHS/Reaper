@@ -179,6 +179,27 @@ class TaskEngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             self.assertEqual(TaskEngine.plan(temp, "security"), ())
 
+    def test_clang_tidy_requires_and_targets_a_source_file(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "main.c"
+            source.write_text("int main(void) { return 0; }\\n", encoding="utf-8")
+            lookup = lambda name: "/tools/clang-tidy" if name == "clang-tidy" else None
+            plan = TaskEngine.plan(root, "analyze", source, lookup=lookup)
+            self.assertEqual(plan, (("/tools/clang-tidy", str(source.resolve())),))
+
+    def test_python_benchmark_builds_a_complete_argv_plan(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "bench.py"
+            source.write_text("value = sum(range(10))\\n", encoding="utf-8")
+            lookup = lambda name: "/tools/pyperf" if name == "pyperf" else None
+            plan = TaskEngine.plan(root, "benchmark", source, lookup=lookup)
+            self.assertEqual(plan[0][0], "/tools/pyperf")
+            self.assertIn("timeit", plan[0])
+            self.assertIn(f"runpy.run_path({str(source.resolve())!r})", plan[0])
+
+
 
 class DiagnosticsTests(unittest.TestCase):
     def test_normalizes_native_compiler_diagnostics(self) -> None:
