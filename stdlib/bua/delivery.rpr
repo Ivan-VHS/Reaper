@@ -1,11 +1,9 @@
 # BUA delivery domain: quality gates, evidence and reproducible release contracts.
 import "../../frameworks/SWO/src/pipeline.rpr" as workflow
-import "../../frameworks/catalog.rpr" as extension_catalog
 import "../../reaper/frameworks/07-foundation/preflight.rpr" as preflight
 import "../../reaper/frameworks/07-foundation/rollback.rpr" as rollback
 
 export workflow
-export extension_catalog
 export preflight
 export rollback
 
