@@ -667,6 +667,10 @@ class TaskEngine:
 
         name = cls._project_type(project, source)
         python = lookup("python") or lookup("python3") or os.sys.executable
+        if task == "lint" and name == "node" and lookup("npm") and (project / "package.json").is_file():
+            package = _load_json(project / "package.json")
+            if "lint" in package.get("scripts", {}):
+                return ((lookup("npm"), "run", "lint"),)
         if task == "lint":
             choices = {
                 "python": (lookup("ruff"), "check", str(project)),
@@ -674,6 +678,7 @@ class TaskEngine:
                 "go": (lookup("go"), "vet", "./..."),
                 "node": (lookup("npm"), "run", "lint"),
                 "php": (lookup("composer"), "validate", "--no-check-publish"),
+                "csharp": (lookup("dotnet"), "format", "--verify-no-changes"),
                 "java": (lookup("gradle"), "check"),
                 "kotlin": (lookup("gradle"), "check"),
                 "swift": (lookup("swift"), "test"),
@@ -688,9 +693,16 @@ class TaskEngine:
             command = choices.get(name)
             if command and command[0]:
                 return (tuple(command),)
+        if task == "analyze" and name == "node" and lookup("npm") and (project / "package.json").is_file():
+            package = _load_json(project / "package.json")
+            if "typecheck" in package.get("scripts", {}):
+                return ((lookup("npm"), "run", "typecheck"),)
+            if lookup("npx"):
+                return ((lookup("npx"), "tsc", "--noEmit"),)
         if task == "analyze":
             choices = {
                 "python": (lookup("mypy"), str(project)),
+                "csharp": (lookup("dotnet"), "format", "--verify-no-changes"),
                 "rust": (lookup("cargo"), "clippy", "--all-targets"),
                 "go": (lookup("go"), "vet", "./..."),
                 "node": (lookup("npx"), "tsc", "--noEmit"),
@@ -811,7 +823,7 @@ class TaskEngine:
         if (root / "rebar.config").is_file():
             return "erlang"
         if any(root.glob("*.csproj")) or any(root.glob("*.sln")):
-            return "c#"
+            return "csharp"
         if (root / "build.zig").is_file():
             return "zig"
         if (root / "CMakeLists.txt").is_file() or (root / "Makefile").is_file():
