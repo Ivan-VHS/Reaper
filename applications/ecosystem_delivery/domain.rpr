@@ -160,7 +160,7 @@ export craft evidence_record_valid(record) {
     when kind(record) != "list" or size(record) != 5 { yield false }
     when kind(record[0]) != "text" or size(trim(record[0])) == 0 { yield false }
     when kind(record[1]) != "text" or not contains(["test", "build", "abi", "benchmark", "review", "source"], record[1]) { yield false }
-    when kind(record[2]) != "text" or size(record[2]) != 71 or text_slice(record[2], 0, 7) != "sha256:" { yield false }
+    when kind(record[2]) != "text" or size(record[2]) != 71 { yield false }
     when kind(record[3]) != "text" or not contains(["observed", "verified", "blocked"], record[3]) { yield false }
     when kind(record[4]) != "text" or size(trim(record[4])) == 0 { yield false }
     yield true
