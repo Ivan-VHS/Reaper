@@ -81,5 +81,37 @@ class SemanticGraphTests(unittest.TestCase):
             SemanticNode.create("literal", (), "f64", literal=float("nan"))
 
 
+    def test_versioned_projection_round_trips_through_strict_decoder(self):
+        source = SemanticNode.create("literal", (), "i64", literal=21)
+        doubled = SemanticNode.create("multiply", ("i64",), "i64", literal=2)
+        graph = SemanticGraph().add_node(source).add_node(doubled)
+        graph = graph.connect(source.content_id, doubled.content_id, 0)
+
+        restored = SemanticGraph.from_dict(graph.to_dict())
+
+        self.assertEqual(restored, graph)
+        self.assertEqual(restored.to_dict(), graph.to_dict())
+
+    def test_projection_decoder_rejects_unknown_schema_and_extra_fields(self):
+        with self.assertRaisesRegex(ValueError, "unsupported semantic graph schema"):
+            SemanticGraph.from_dict({"schema": "reaper.semantic-graph/v2", "nodes": [], "edges": []})
+
+        with self.assertRaisesRegex(ValueError, "unexpected or missing fields"):
+            SemanticGraph.from_dict({
+                "schema": "reaper.semantic-graph/v1",
+                "nodes": [],
+                "edges": [],
+                "trusted": True,
+            })
+
+    def test_projection_decoder_revalidates_forged_node_identity(self):
+        node = SemanticNode.create("literal", (), "i64", literal=7)
+        projection = SemanticGraph().add_node(node).to_dict()
+        projection["nodes"][0]["id"] = "0" * 64
+
+        with self.assertRaisesRegex(ValueError, "semantic address mismatch"):
+            SemanticGraph.from_dict(projection)
+
+
 if __name__ == "__main__":
     unittest.main()
