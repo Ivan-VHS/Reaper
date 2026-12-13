@@ -158,6 +158,26 @@ Preserve syntax, semantic, IR, runtime and backend contracts when changing the l
 This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
 
 
+## QI Mastery — Reaper technical discipline system
+
+The QI Mastery framework models demonstrated Reaper fluency as an evidence-gated score, a bounded work reserve and a technical skill atlas. The atlas currently contains 22 discipline families and 483 unique skill identifiers spanning compiler stages, native targets, memory, kernels, concurrency, data structures, networking, web runtimes, cloud/edge, infrastructure, CI/CD, observability and delivery.
+
+- [QI Mastery v1](docs/QI_MASTERY_SYSTEM_V1.md)
+- [QI Mastery Technical Atlas v1](docs/QI_MASTERY_TECHNICAL_ATLAS_V1.md)
+- [Reaper-native module](frameworks/qi_mastery.rpr)
+- [Technical skill atlas](frameworks/qi_mastery/atlas.rpr)
+- [Runnable atlas example](examples/qi_mastery_atlas_demo.rpr)
+
+Run the atlas checks from the repository root:
+~~~sh
+python -m reaper --check frameworks/qi_mastery.rpr
+python -m reaper --check frameworks/qi_mastery/atlas.rpr
+python -m reaper tests/qi_mastery_smoke.rpr
+python -m reaper tests/qi_mastery_atlas_smoke.rpr
+~~~
+
+The catalogue expresses learning and capability contracts; it does not claim every listed native, kernel, network or cloud backend is already implemented.
+
 ## New contributor resources
 
 - [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
