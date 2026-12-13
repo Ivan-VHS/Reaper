@@ -43,6 +43,16 @@ make wrong_target := ["LIR_MODULE_V2", lowered[1][3][1], lowered[1][3][2], "WIND
 make rejected_target := aot_x64_emit_lir(wrong_target)
 assert(rejected_target[0] == "ERR" and rejected_target[1] == "RPR-AOT-X64-0102", "the Linux encoder must reject a Windows target")
 
+make effectful_nodes := [
+    lir_node(1, "MOV_IMMEDIATE", 0, [], "i64", [], span_one, 19),
+    lir_node(2, "MOV_IMMEDIATE", 1, [], "i64", [], span_two, 23),
+    lir_node(3, "ADD", 2, [0, 1], "i64", ["io"], span_three, nothing),
+    lir_node(4, "RETURN_ABI", -1, [2], "i64", [], span_four, nothing)
+]
+make effectful_lir := ["LIR_MODULE_V2", "effectful", source_name, "LINUX_X86_64", [], effectful_nodes, lowered[1][3][6]]
+make rejected_effect := aot_x64_emit_lir(effectful_lir)
+assert(rejected_effect[0] == "ERR" and rejected_effect[1] == "RPR-AOT-X64-0130", "unimplemented effects must not be silently erased by native lowering")
+
 make unsupported_nodes := [
     lir_node(1, "MOV_IMMEDIATE", 0, [], "i64", [], span_one, 1),
     lir_node(2, "CALL_ABI", 1, [0], "i64", [], span_two, ["external", "call"]),
