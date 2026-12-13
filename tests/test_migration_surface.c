@@ -14,6 +14,17 @@ static const ReaperMigrationSurface *find_one(const char *path)
     return match;
 }
 
+static void expect_language(
+    const char *path,
+    const char *language_id,
+    ReaperMigrationSurfaceKind kind)
+{
+    const ReaperMigrationSurface *surface = find_one(path);
+    assert(strcmp(surface->language_id, language_id) == 0);
+    assert(surface->kind == kind);
+    assert(surface->execution_enabled == 0);
+}
+
 int main(void)
 {
     const ReaperMigrationSurface *matches[2] = { NULL, NULL };
@@ -36,6 +47,32 @@ int main(void)
     surface = find_one("src/compiler/main.py");
     assert(strcmp(surface->language_id, "python") == 0);
 
+    expect_language("src/native/module.c", "c", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("src/native/module.cpp", "cpp", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("src/managed/App.cs", "csharp", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("web/client.mjs", "javascript", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("web/client.tsx", "typescript", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("src/core/lib.rs", "rust", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("src/service/main.go", "go", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("src/Main.java", "java", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("src/App.kts", "kotlin", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("Sources/App.swift", "swift", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("public/index.php", "php", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("scripts/task.rb", "ruby", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("scripts/build.lua", "lua", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("src/main.zig", "zig", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("src/Logic.lhs", "haskell", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("src/server.hrl", "erlang", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("lib/task.exs", "elixir", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("db/schema.sql", "sql", REAPER_MIGRATION_QUERY_SOURCE);
+    expect_language("scripts/deploy.bash", "bash", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("scripts/policy.psd1", "powershell", REAPER_MIGRATION_EXECUTABLE_SOURCE);
+    expect_language("asm/entry.asm", "assembly", REAPER_MIGRATION_TARGET_ARTIFACT);
+    expect_language("web/index.htm", "html", REAPER_MIGRATION_DOCUMENT_FORMAT);
+    expect_language("web/theme.css", "css", REAPER_MIGRATION_STYLE_FORMAT);
+    expect_language("config/settings.json", "json", REAPER_MIGRATION_DATA_FORMAT);
+    expect_language("config/settings.yml", "yaml", REAPER_MIGRATION_DATA_FORMAT);
+    expect_language("docs/guide.markdown", "markdown", REAPER_MIGRATION_DOCUMENT_FORMAT);
     surface = find_one("src/audio/Engine.CPP");
     assert(strcmp(surface->language_id, "cpp") == 0);
 
