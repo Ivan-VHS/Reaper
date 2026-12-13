@@ -641,6 +641,7 @@ export craft elf64_write_x86_64_print_exit_exec(message_bytes, exit_code) {
         yield ["ERROR", "RPR-ELF-0223", "failed to encode Linux write syscall arguments"]
     }
     change code := elf64_join(code, address_bytes[1])
+    change code := push(code, 186)
     change code := elf64_join(code, length_bytes[1])
     change code := elf64_join(code, [
         15, 5,
@@ -738,7 +739,10 @@ export craft elf64_verify_x86_64_print_exit_exec(bytes) {
         yield ["ERROR", "RPR-ELF-0234", "print/exit syscall machine-code sequence is invalid"]
     }
     make message_address := elf64_read_le(bytes, 132, 8)
-    make message_length := elf64_read_le(bytes, 140, 4)
+    when bytes[140] != 186 {
+        yield ["ERROR", "RPR-ELF-0237", "print syscall is missing the MOV EDX immediate opcode"]
+    }
+    make message_length := elf64_read_le(bytes, 141, 4)
     when message_address[1] != 4194463 or message_length[1] != size(bytes) - 159 or
          message_length[1] == 0 or message_length[1] > 1048576 {
         yield ["ERROR", "RPR-ELF-0235", "print syscall does not reference the bounded embedded message"]
