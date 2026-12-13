@@ -28,7 +28,7 @@ export craft cfg_dom_find_block(blocks, requested) {
 export craft cfg_dom_intersection(left, right) {
     vary result := []
     each value in left {
-        when size(cfg_dom_find_id(right, value)) > 0 and cfg_dom_find_id(right, value)[0] {
+        when cfg_dom_find_id(right, value)[0] {
             change result := push(result, value)
         }
     }
