@@ -13,7 +13,7 @@ The Covenant Core product repository does not exist among the repositories acces
 
 - Keep all product-domain logic added by this increment in Reaper .rpr files.
 - Represent inventory records as a versioned positional sequence because the currently implemented grammar does not yet provide source-level object literals/property access.
-- Use a prebuilt, read-only JSON snapshot as the input boundary. Stable entity IDs are deterministic from provider owner, repository name and a slash-normalized, case-preserving relative path.
+- Use a prebuilt, read-only GitHub JSON snapshot as the input boundary and index Reaper source units only in Stage 1. Stable entity IDs are deterministic from provider owner, repository name and a slash-normalized, case-preserving relative path.
 - Preserve every declared dependency edge. Missing endpoints and cycles are diagnostic records, not reasons to discard graph evidence.
 - Store only the names of required environment variables; never accept or persist their secret values in the entity schema.
 - Add Reaper conformance fixtures and run them in CI through the existing reference runtime.
