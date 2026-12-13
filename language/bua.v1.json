@@ -26,22 +26,150 @@
     "retire legacy APIs only after semantic and backend parity"
   ],
   "domains": [
-    {"id": "language", "contract": "reaper.bua.language.v1", "owns": ["syntax", "name-resolution", "types", "effects", "ast", "ir", "optimizer", "codegen"]},
-    {"id": "runtime", "contract": "reaper.bua.runtime.v1", "owns": ["values", "calls", "closures", "execution", "errors", "lifecycle"]},
-    {"id": "memory", "contract": "reaper.bua.memory.v1", "owns": ["ownership", "allocation", "regions", "quotas", "resource-budgets"]},
-    {"id": "data", "contract": "reaper.bua.data.v1", "owns": ["collections", "schemas", "serialization", "transactions"]},
-    {"id": "modules", "contract": "reaper.bua.modules.v1", "owns": ["imports", "namespaces", "packages", "dependency-resolution", "provenance"]},
-    {"id": "concurrency", "contract": "reaper.bua.concurrency.v1", "owns": ["tasks", "cancellation", "synchronization", "channels", "streams"]},
-    {"id": "io", "contract": "reaper.bua.io.v1", "owns": ["filesystem-adapters", "network-adapters", "process-adapters", "clock-adapters", "device-adapters"]},
-    {"id": "security", "contract": "reaper.bua.security.v1", "owns": ["capabilities", "policies", "trust-boundaries", "secret-references"]},
-    {"id": "interop", "contract": "reaper.bua.interop.v1", "owns": ["c-abi", "dabi64", "ffi", "marshalling", "target-layouts"]},
-    {"id": "diagnostics", "contract": "reaper.bua.diagnostics.v1", "owns": ["source-maps", "spans", "diagnostics", "tracing", "telemetry"]},
-    {"id": "text", "contract": "reaper.bua.text.v1", "owns": ["text-primitives", "locales", "message-formatting"]},
-    {"id": "delivery", "contract": "reaper.bua.delivery.v1", "owns": ["toolchain-profiles", "test-evidence", "quality-gates", "reproducible-builds", "release-manifests"]}
+    {
+      "id": "language",
+      "contract": "reaper.bua.language.v1",
+      "owns": [
+        "syntax",
+        "name-resolution",
+        "types",
+        "effects",
+        "ast",
+        "ir",
+        "optimizer",
+        "codegen"
+      ]
+    },
+    {
+      "id": "runtime",
+      "contract": "reaper.bua.runtime.v1",
+      "owns": [
+        "values",
+        "calls",
+        "closures",
+        "execution",
+        "errors",
+        "lifecycle"
+      ]
+    },
+    {
+      "id": "memory",
+      "contract": "reaper.bua.memory.v1",
+      "owns": [
+        "ownership",
+        "allocation",
+        "regions",
+        "quotas",
+        "resource-budgets"
+      ]
+    },
+    {
+      "id": "data",
+      "contract": "reaper.bua.data.v1",
+      "owns": [
+        "collections",
+        "schemas",
+        "serialization",
+        "transactions"
+      ]
+    },
+    {
+      "id": "modules",
+      "contract": "reaper.bua.modules.v1",
+      "owns": [
+        "imports",
+        "namespaces",
+        "packages",
+        "dependency-resolution",
+        "provenance"
+      ]
+    },
+    {
+      "id": "concurrency",
+      "contract": "reaper.bua.concurrency.v1",
+      "owns": [
+        "tasks",
+        "cancellation",
+        "synchronization",
+        "channels",
+        "streams"
+      ]
+    },
+    {
+      "id": "io",
+      "contract": "reaper.bua.io.v1",
+      "owns": [
+        "filesystem-adapters",
+        "network-adapters",
+        "process-adapters",
+        "clock-adapters",
+        "device-adapters"
+      ]
+    },
+    {
+      "id": "security",
+      "contract": "reaper.bua.security.v1",
+      "owns": [
+        "capabilities",
+        "policies",
+        "trust-boundaries",
+        "secret-references"
+      ]
+    },
+    {
+      "id": "interop",
+      "contract": "reaper.bua.interop.v1",
+      "owns": [
+        "c-abi",
+        "dabi64",
+        "ffi",
+        "marshalling",
+        "target-layouts"
+      ]
+    },
+    {
+      "id": "diagnostics",
+      "contract": "reaper.bua.diagnostics.v1",
+      "owns": [
+        "source-maps",
+        "spans",
+        "diagnostics",
+        "tracing",
+        "telemetry"
+      ]
+    },
+    {
+      "id": "text",
+      "contract": "reaper.bua.text.v1",
+      "owns": [
+        "text-primitives",
+        "locales",
+        "message-formatting"
+      ]
+    },
+    {
+      "id": "delivery",
+      "contract": "reaper.bua.delivery.v1",
+      "owns": [
+        "toolchain-profiles",
+        "test-evidence",
+        "quality-gates",
+        "reproducible-builds",
+        "release-manifests"
+      ]
+    }
   ],
   "legacy_registries": [
-    {"id": "framework-federation", "expected_entries": 20, "mapping": "include/reaper/bua.h"},
-    {"id": "framework-family", "expected_entries": 10, "mapping": "include/reaper/bua.h"}
+    {
+      "id": "framework-federation",
+      "expected_entries": 20,
+      "mapping": "include/reaper/bua.h"
+    },
+    {
+      "id": "framework-family",
+      "expected_entries": 10,
+      "mapping": "include/reaper/bua.h"
+    }
   ],
   "migration_policy": {
     "initial_state": "inventory-only",
@@ -62,5 +190,217 @@
     "audio, game, robotics and processor domain packages",
     "the 66 engineering/governance framework profiles",
     "visual themes, UI kits and product-level workflows"
+  ],
+  "legacy_bindings": [
+    {
+      "id": "codex-no",
+      "name": "CodexNo",
+      "domain": "language",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "joint-baby",
+      "name": "Joint Baby",
+      "domain": "interop",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "correpse",
+      "name": "Correpse",
+      "domain": "modules",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "allocate-purpose",
+      "name": "Allocate Purpose",
+      "domain": "memory",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "collillioi",
+      "name": "Collillioi",
+      "domain": "data",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "aspdoi",
+      "name": "Aspdoi",
+      "domain": "concurrency",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "asjiop",
+      "name": "ASJIOP",
+      "domain": "interop",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "alllll",
+      "name": "ALLLLL",
+      "domain": "language",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "zabor",
+      "name": "Zabor",
+      "domain": "security",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "vjinz",
+      "name": "Vjinz",
+      "domain": "diagnostics",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "supreme-boy",
+      "name": "SupremeBoy",
+      "domain": "delivery",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "chee-now",
+      "name": "CheeNow",
+      "domain": "concurrency",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "humble-bumble",
+      "name": "HumbleBumble",
+      "domain": "runtime",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "hub2",
+      "name": "Hub2",
+      "domain": "runtime",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "kloz",
+      "name": "Kloz",
+      "domain": "modules",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "co",
+      "name": "CO",
+      "domain": "runtime",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "cripplebo",
+      "name": "CrippleBO",
+      "domain": "runtime",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "ripplecripple",
+      "name": "RippleCripple",
+      "domain": "concurrency",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "secator",
+      "name": "Secator",
+      "domain": "security",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "pollatia",
+      "name": "PollATIA",
+      "domain": "diagnostics",
+      "source_registry": "framework-federation",
+      "state": "inventory-only"
+    },
+    {
+      "id": "lokaliza",
+      "name": "Lokaliza",
+      "domain": "text",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    },
+    {
+      "id": "sealise",
+      "name": "Sealise",
+      "domain": "modules",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    },
+    {
+      "id": "blebby",
+      "name": "Blebby",
+      "domain": "modules",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    },
+    {
+      "id": "centen",
+      "name": "Centen",
+      "domain": "memory",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    },
+    {
+      "id": "kaso",
+      "name": "Kaso",
+      "domain": "data",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    },
+    {
+      "id": "shinnn",
+      "name": "Shinnn",
+      "domain": "language",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    },
+    {
+      "id": "porteo",
+      "name": "Porteo",
+      "domain": "runtime",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    },
+    {
+      "id": "portable-bortable",
+      "name": "Portable Bortable",
+      "domain": "interop",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    },
+    {
+      "id": "swo",
+      "name": "SWO",
+      "domain": "delivery",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    },
+    {
+      "id": "scohope",
+      "name": "ScoHOPE",
+      "domain": "runtime",
+      "source_registry": "framework-family",
+      "state": "inventory-only"
+    }
   ]
 }
