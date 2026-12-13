@@ -1,12 +1,13 @@
 # ELF/PE object, linker and loader boundary v1.
-# These are fail-closed contracts, not fake writers or loaders. Serialization
-# follows real target-specific LIR, relocation and symbol implementations.
+# ELF64 x86-64 REL has a narrow Reaper-native .text writer. Relocations,
+# PE/COFF, the linker and loader remain explicit unavailable capabilities.
 import "type_platform.rpr"
+import "elf64_writer.rpr" as elf64
 
 export craft object_pipeline_status() {
     yield [
         "OBJECT_PIPELINE_STATUS_V1",
-        ["ELF64", "planned"],
+        ["ELF64", "partial"],
         ["PE32_PLUS", "planned"],
         ["LINKER", "planned"],
         ["LOADER", "planned"]
@@ -57,7 +58,33 @@ export craft object_write_elf64(request, platform) {
     when request[2] != "ELF" {
         yield [false, "RPR-OBJ-0007", "ELF writer requires an ELF target"]
     }
-    yield [false, "RPR-OBJ-0008", "ELF64 byte serialization and relocation emission are not implemented"]
+    when platform[2] != "x86_64" {
+        yield [false, "RPR-OBJ-0012", "the Reaper ELF64 writer v1 currently supports x86-64 only"]
+    }
+    when size(request[4]) != 1 {
+        yield [false, "RPR-OBJ-0013", "ELF64 writer v1 requires exactly one .text section"]
+    }
+    make text_section := request[4][0]
+    when kind(text_section) != "list" or size(text_section) != 3 or text_section[0] != ".text" {
+        yield [false, "RPR-OBJ-0014", "ELF64 writer v1 requires [.text, machine-code-bytes, alignment]"]
+    }
+    when kind(text_section[2]) != "number" or text_section[2] != 16 {
+        yield [false, "RPR-OBJ-0015", "ELF64 writer v1 requires a 16-byte .text alignment"]
+    }
+    when size(request[6]) != 0 {
+        yield [false, "RPR-OBJ-0016", "ELF64 writer v1 does not yet serialize relocations"]
+    }
+    make object := elf64["elf64_write_x86_64_rel"](text_section[1], request[5])
+    when object[0] != "OK" {
+        yield [false, object[1], object[2]]
+    }
+    yield [true, [
+        "OBJECT_ARTIFACT_V1",
+        request[1],
+        request[2],
+        object[1][2],
+        "verified"
+    ], ""]
 }
 
 export craft object_write_pe32_plus(request, platform) {
@@ -74,11 +101,17 @@ export craft link_request_validate(objects, target_id) {
         yield [false, "RPR-LINK-0001", "link request requires input objects and an explicit target"]
     }
     each object in objects {
-        when size(object) != 4 or object[0] != "OBJECT_ARTIFACT_V1" {
+        when size(object) != 5 or object[0] != "OBJECT_ARTIFACT_V1" {
             yield [false, "RPR-LINK-0002", "link input is not a verified object artifact"]
         }
-        when object[1] != target_id or object[3] != "verified" {
+        when object[1] != target_id or object[4] != "verified" {
             yield [false, "RPR-LINK-0003", "link inputs must share a target and pass object verification"]
+        }
+        when object[2] != "ELF" and object[2] != "PE_COFF" {
+            yield [false, "RPR-LINK-0005", "link input object format is unsupported"]
+        }
+        when kind(object[3]) != "list" or size(object[3]) < 64 {
+            yield [false, "RPR-LINK-0006", "link input does not contain a serialized object payload"]
         }
     }
     yield [true, ["LINK_REQUEST_V1", target_id, objects, "linker_not_implemented"], ""]
