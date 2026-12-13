@@ -88,7 +88,11 @@
         "оригинальный",
         "нестандартный",
         "интернационализированный",
-        "многоязычный"
+        "многоязычный",
+        "программируемый",
+        "метапрограммируемый",
+        "мобильный",
+        "портативный"
       ],
       "summary": "A compact grammatical spine, memorable composition and localized exact aliases without synonym guessing.",
       "capabilities": [
@@ -142,7 +146,12 @@
         "корректный",
         "верифицируемый",
         "контрактный",
-        "прецизионный"
+        "прецизионный",
+        "объектно-ориентированный",
+        "аспектно-ориентированный",
+        "событийно-ориентированный",
+        "обобщённый",
+        "алгебраический"
       ],
       "summary": "Gradual adoption of types and contracts with explicit uncertainty at dynamic and host boundaries.",
       "capabilities": [
@@ -300,7 +309,17 @@
         "потоковый",
         "непрерывный",
         "детерминированный",
-        "верифицируемый"
+        "верифицируемый",
+        "процедурный",
+        "декларативный",
+        "императивный",
+        "линейный",
+        "нелинейный",
+        "рекурсивный",
+        "итеративный",
+        "стохастический",
+        "вероятностный",
+        "статистический"
       ],
       "summary": "Multiple execution paths over one language contract, with optimization gated by verified representations and target evidence.",
       "capabilities": [
@@ -601,7 +620,18 @@
         "сенсорный",
         "мультисенсорный",
         "бионический",
-        "кибернетический"
+        "кибернетический",
+        "двухмерный",
+        "трёхмерный",
+        "четырёхмерный",
+        "многомерный",
+        "гиперпространственный",
+        "фрактальный",
+        "тактовый",
+        "тактильный",
+        "сенсорный",
+        "биологический",
+        "нанотехнологичный"
       ],
       "summary": "Hardware-specific extensions are target-bound and research-qualified; they never silently widen privileges or claim unsupported hardware.",
       "capabilities": [
@@ -777,6 +807,118 @@
             "docs/AESTHETICA.md"
           ],
           "scope": "Visual polish is not a compiler or runtime guarantee."
+        }
+      ]
+    },
+    {
+      "id": "programming_paradigms",
+      "name": "Programming paradigms and composition models",
+      "traits": [
+        "процедурный",
+        "декларативный",
+        "императивный",
+        "функциональный",
+        "объектно-ориентированный",
+        "аспектно-ориентированный",
+        "событийно-ориентированный",
+        "компонентный",
+        "модульный",
+        "комбинированный",
+        "гибридный"
+      ],
+      "summary": "Paradigms are composition tools with one shared semantic core, not separate dialects that disagree about runtime meaning.",
+      "capabilities": [
+        {
+          "id": "paradigms.flow_and_functions",
+          "name": "Functional flow and named procedures",
+          "status": "implemented",
+          "mechanism": "Named craft functions, immutable make bindings, explicit mutation through vary/change and first-argument flow with :: support functional and procedural composition.",
+          "evidence": [
+            "docs/LANGUAGE_CANON.md",
+            "docs/EXPRESSIVE_PRECISION_SYNTAX_V1.md",
+            "reaper/parser.py"
+          ],
+          "scope": "The current runtime is not a complete compiler for every named paradigm."
+        },
+        {
+          "id": "paradigms.object_trait_event_models",
+          "name": "Object, trait and event composition models",
+          "status": "specified",
+          "mechanism": "Future type/trait/event constructs must lower to canonical types and IR with explicit dispatch, state and effect rules.",
+          "evidence": [
+            "language/features.json",
+            "docs/LANGUAGE_CANON.md"
+          ],
+          "scope": "Do not infer full object, trait, aspect or event syntax from reserved vocabulary."
+        }
+      ]
+    },
+    {
+      "id": "mathematics_and_algorithms",
+      "name": "Mathematics, logic and algorithmic models",
+      "traits": [
+        "математический",
+        "логический",
+        "булевый",
+        "бинарный",
+        "троичный",
+        "десятичный",
+        "восьмеричный",
+        "шестнадцатеричный",
+        "позиционный",
+        "непозиционный",
+        "аддитивный",
+        "мультипликативный",
+        "экспоненциальный",
+        "логарифмический",
+        "тригонометрический",
+        "геометрический",
+        "алгебраический",
+        "аналитический",
+        "синтетический",
+        "дедуктивный",
+        "индуктивный",
+        "абдуктивный",
+        "эвристический",
+        "алгоритмический",
+        "детерминированный",
+        "случайный",
+        "псевдослучайный"
+      ],
+      "summary": "Numerical bases, arithmetic semantics and proof-oriented extensions are explicit, versioned and target-qualified.",
+      "capabilities": [
+        {
+          "id": "math.numeric_and_boolean_semantics",
+          "name": "Documented arithmetic and boolean semantics",
+          "status": "partial",
+          "mechanism": "The semantic core defines boolean short-circuiting, integer division, modulo and finite floating-point expectations while backend integer widths and overflow still require parity work.",
+          "evidence": [
+            "language/semantic_core.v1.json",
+            "docs/EARLY_MATHEMATICS_SEMANTICS_V1.md",
+            "docs/LANGUAGE_CANON.md"
+          ],
+          "scope": "This is not a promise that every number base, numeric width or mathematical library is already implemented."
+        },
+        {
+          "id": "math.formal_reasoning_frontend",
+          "name": "GodRa formal reasoning frontend",
+          "status": "partial",
+          "mechanism": "A separate mathematical notation frontend validates bounded formal source and keeps proof obligations explicit.",
+          "evidence": [
+            "docs/GODRA_LANGUAGE_SPEC.md",
+            "src/godra.c"
+          ],
+          "scope": "GodRa is a separate frontend; syntax validation is not a proof of mathematical truth."
+        },
+        {
+          "id": "math.stochastic_runtime",
+          "name": "Seeded stochastic and statistical runtime",
+          "status": "planned",
+          "mechanism": "Future random and statistical APIs must declare entropy source, seed policy, reproducibility and numeric error bounds.",
+          "evidence": [
+            "docs/LANGUAGE_CANON.md"
+          ],
+          "scope": "No implicit nondeterminism or cryptographic-randomness guarantee is provided."
         }
       ]
     }
