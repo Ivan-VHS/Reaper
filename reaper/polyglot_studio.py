@@ -1107,7 +1107,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return True
             count = len(self.dirty)
             prompt = (
-                f"Save {count} modified editor buffer(s) before {action}?\\n\\n"
+                f"Save {count} modified editor buffer(s) before {action}?\n\n"
                 "Declining cancels this action so unsaved source is not mistaken for the on-disk version."
             )
             if not messagebox.askyesno(APP_TITLE, prompt):
