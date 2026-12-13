@@ -101,7 +101,7 @@ PORTFOLIO_PRODUCTS: tuple[PortfolioProduct, ...] = (
             ("cockos", "Cockos audio module", "Legacy audio/recording concept retained for traceability only.", "excluded: audio modules live only in VentuSample"),
             ("concrete-thump", "Concrete Thump", "Legacy beat/chant preparation concept retained for traceability only.", "excluded: audio modules live only in VentuSample"),
             ("kernel", "Kernel and desktop host", "Kernel services, compositor, IPC, drivers and native DABI64 host.", "in progress; not asserted as complete"),
-        )), ("open-repository", "open-workbench"),
+        )), ("open-repository",),
     ),
     PortfolioProduct(
         "pytyliki", "Pytyliki", "Pytyliki", "C11 processor diagnostics and bounded benchmark workbench.",
@@ -307,12 +307,6 @@ def resolve_action(
 
     if action_id == "open-workbench":
         candidates: dict[str, tuple[Path, ...]] = {
-            "dak": (
-                repo / "build/desktop-native/Release/duckos-desktop.exe",
-                repo / "build/desktop-native/duckos-desktop.exe",
-                repo / "build/desktop-native/Release/duckos-desktop",
-                repo / "build/desktop-native/duckos-desktop",
-            ),
             "pytyliki": (
                 repo / "dist/Pytyliki-Workbench.exe",
                 repo / "desktop/pytyliki_desktop.py",
