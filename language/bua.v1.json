@@ -1,0 +1,66 @@
+{
+  "schema": "reaper.bua.v1",
+  "version": "1.0.0",
+  "name": "Base Unified Architecture",
+  "status": "foundational-inventory-and-canonical-entrypoint",
+  "language": "Reaper",
+  "public_entrypoints": {
+    "c_header": "include/reaper/bua.h",
+    "native_implementation": "src/bua.c",
+    "reaper_module": "stdlib/bua.rpr",
+    "design_contract": "docs/BUA_UNIFIED_ARCHITECTURE_V1.md"
+  },
+  "authority": {
+    "language_semantics": "docs/REAPER_SEMANTIC_CORE_V1.md",
+    "grammar": "docs/REAPER_LANGUAGE_GRAMMAR_V1.md",
+    "conformance": "conformance/manifest.v1.json",
+    "bua_domain_catalog": "this-file"
+  },
+  "design_rules": [
+    "one canonical base architecture",
+    "one owner per primitive",
+    "no duplicate runtime, allocator, scheduler, type system or module loader",
+    "legacy framework names resolve through an explicit migration map",
+    "domain-specific application features remain extensions",
+    "host operations require explicit adapters and capabilities",
+    "retire legacy APIs only after semantic and backend parity"
+  ],
+  "domains": [
+    {"id": "language", "contract": "reaper.bua.language.v1", "owns": ["syntax", "name-resolution", "types", "effects", "ast", "ir", "optimizer", "codegen"]},
+    {"id": "runtime", "contract": "reaper.bua.runtime.v1", "owns": ["values", "calls", "closures", "execution", "errors", "lifecycle"]},
+    {"id": "memory", "contract": "reaper.bua.memory.v1", "owns": ["ownership", "allocation", "regions", "quotas", "resource-budgets"]},
+    {"id": "data", "contract": "reaper.bua.data.v1", "owns": ["collections", "schemas", "serialization", "transactions"]},
+    {"id": "modules", "contract": "reaper.bua.modules.v1", "owns": ["imports", "namespaces", "packages", "dependency-resolution", "provenance"]},
+    {"id": "concurrency", "contract": "reaper.bua.concurrency.v1", "owns": ["tasks", "cancellation", "synchronization", "channels", "streams"]},
+    {"id": "io", "contract": "reaper.bua.io.v1", "owns": ["filesystem-adapters", "network-adapters", "process-adapters", "clock-adapters", "device-adapters"]},
+    {"id": "security", "contract": "reaper.bua.security.v1", "owns": ["capabilities", "policies", "trust-boundaries", "secret-references"]},
+    {"id": "interop", "contract": "reaper.bua.interop.v1", "owns": ["c-abi", "dabi64", "ffi", "marshalling", "target-layouts"]},
+    {"id": "diagnostics", "contract": "reaper.bua.diagnostics.v1", "owns": ["source-maps", "spans", "diagnostics", "tracing", "telemetry"]},
+    {"id": "text", "contract": "reaper.bua.text.v1", "owns": ["text-primitives", "locales", "message-formatting"]},
+    {"id": "delivery", "contract": "reaper.bua.delivery.v1", "owns": ["toolchain-profiles", "test-evidence", "quality-gates", "reproducible-builds", "release-manifests"]}
+  ],
+  "legacy_registries": [
+    {"id": "framework-federation", "expected_entries": 20, "mapping": "include/reaper/bua.h"},
+    {"id": "framework-family", "expected_entries": 10, "mapping": "include/reaper/bua.h"}
+  ],
+  "migration_policy": {
+    "initial_state": "inventory-only",
+    "no_mass_deletion": true,
+    "compatibility_required": true,
+    "retirement_gates": [
+      "all legacy imports inventoried",
+      "BUA implementation available for the domain",
+      "positive-negative-boundary regression parity",
+      "treewalk-vm-native conformance",
+      "source-map-and-diagnostic parity",
+      "documented deprecation period",
+      "clean checkout CI"
+    ]
+  },
+  "retained_outside_base": [
+    "application-specific and domain-specific engines",
+    "audio, game, robotics and processor domain packages",
+    "the 66 engineering/governance framework profiles",
+    "visual themes, UI kits and product-level workflows"
+  ]
+}
