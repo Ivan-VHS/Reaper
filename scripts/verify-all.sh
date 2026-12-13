@@ -217,6 +217,7 @@ else
   run_stage "most-function-contracts" "$PYTHON" tools/validate_most_functions.py
   run_stage "engineering-evolution-contract" "$PYTHON" tools/validate_engineering_evolution.py
   run_stage "python-source-compile" "$PYTHON" -m compileall -q reaper tests
+  run_stage "ecosystem-reaper-adapters" "$PYTHON" -m unittest tests.test_ecosystem -v
 
   if run_stage "native-configure" "$CMAKE" -S "$ROOT" -B "$NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON; then
     if run_stage "native-build" "$CMAKE" --build "$NATIVE_BUILD_DIR" --parallel; then

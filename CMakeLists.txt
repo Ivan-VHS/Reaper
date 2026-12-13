@@ -248,10 +248,13 @@ if(MSVC)
 else()
  target_compile_options(reaper_ffi_shared PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
+add_library(reaper_ecosystem_index STATIC src/ecosystem_index.c)
+target_include_directories(reaper_ecosystem_index PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_core
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_core reaper_ecosystem_index
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -286,6 +289,11 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+ add_executable(reaper-ecosystem-index-tests tests/test_ecosystem_index.c)
+ target_link_libraries(reaper-ecosystem-index-tests PRIVATE reaper_ecosystem_index)
+ reaper_enable_native_test_assertions(reaper-ecosystem-index-tests)
+ add_test(NAME native-ecosystem-index-v1 COMMAND reaper-ecosystem-index-tests)
+
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-resource-runtime-abi-tests)
