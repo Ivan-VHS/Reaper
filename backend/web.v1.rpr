@@ -6,6 +6,9 @@ export make REAPER_WEB_BACKEND_SCHEMA := "reaper.web-backend/v1"
 export make REAPER_WEB_BACKEND_VERSION := 1
 export make REAPER_WEB_BACKEND_ROUTE_COUNT := 6
 export make REAPER_WEB_BACKEND_FEATURE_COUNT := 19
+export make REAPER_WEB_BACKEND_NETWORK_BIND_POLICY := "numeric_loopback_only"
+export make REAPER_WEB_BACKEND_PUBLIC_LISTENER := false
+export make REAPER_WEB_BACKEND_EXECUTION_ENABLED_BY_DEFAULT := false
 export make REAPER_WEB_BACKEND_STATUSES := [
     "native_c17",
     "reaper_contract",
@@ -168,6 +171,9 @@ export craft backend_web_contract_validate() {
 }
 
 assert(backend_web_contract_validate(), "Reaper web backend contract must be unique, bounded and capability-gated")
+assert(REAPER_WEB_BACKEND_NETWORK_BIND_POLICY == "numeric_loopback_only", "web backend transport must remain loopback-only")
+assert(not REAPER_WEB_BACKEND_PUBLIC_LISTENER, "public listeners are not part of this local service profile")
+assert(not REAPER_WEB_BACKEND_EXECUTION_ENABLED_BY_DEFAULT, "source execution remains opt-in")
 assert(backend_web_route_find("/healthz")[3] == "none", "liveness must remain unauthenticated")
 assert(backend_web_route_find("/v1/run")[4] == "backend.execute", "runtime execution requires explicit authority")
 assert(backend_web_feature_find("http.transport")[2] == "compatibility", "the current transport remains a compatibility implementation")
