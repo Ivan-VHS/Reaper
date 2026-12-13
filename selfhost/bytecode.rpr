@@ -151,7 +151,7 @@ craft bc_verify_function(function_item) {
     yield ["OK", maximum_depth]
 }
 
-craft bc_verify(module_item) {
+export craft bc_verify(module_item) {
     when size(module_item) != 3 or module_item[0] != "REAPER_BC" or module_item[1] != 1 {
         yield ["ERROR", "unsupported bytecode header or version"]
     }
@@ -576,7 +576,7 @@ export craft bc_execute_function(module_item, function_name, arguments, step_bud
     yield ["ERROR", "RPR-BCX-0062", "bytecode ended without RETURN", pc]
 }
 
-craft bc_compile_expression(expression_result, parameters) {
+export craft bc_compile_expression(expression_result, parameters) {
     when size(expression_result) != 2 or expression_result[0] != "OK" {
         yield ["ERROR", "RPR-E5306 parser result is not successful"]
     }
