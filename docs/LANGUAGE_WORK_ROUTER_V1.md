@@ -2,13 +2,14 @@
 
 **Status:** normative cross-repository task-routing contract  
 **Coordinator:** Reaper  
-**Scope:** Pytyliki, OPlague/OPL, VentuSample/VENTU, Reaper and Ynifed  
+**Core language-federation scope:** Pytyliki, OPlague/OPL, VentuSample/VENTU, Reaper and Ynifed  
+**Global repository scope:** all ten repositories mapped by [Repository–Language Symbiosis Standard v1](REPOSITORY_LANGUAGE_SYMBIOSIS_V1.md)  
 **Machine-readable source:** [`.vhs/language-work-router.v1.json`](../.vhs/language-work-router.v1.json)  
 **Schema:** [`vhs.language-work-router.v1.schema.json`](../schemas/vhs.language-work-router.v1.schema.json)
 
 ## 1. Purpose
 
-This router makes engineering work discoverable and consistently assignable without merging independent language grammars or moving code into a single repository. Every request is classified into three workstreams, then assigned to the repository that owns the canonical artifact being changed.
+This router makes engineering work discoverable and consistently assignable without merging independent language grammars or moving code into a single repository. Every request is classified into three workstreams, then assigned to the repository that owns the canonical artifact being changed. For reciprocal repository/language enrichment across all ten connected repositories, apply the [Repository–Language Symbiosis Standard v1](REPOSITORY_LANGUAGE_SYMBIOSIS_V1.md); this router continues to define the narrower four-language federation and its existing ownership boundaries.
 
 The four-language federation remains four independent language projects: Reaper, VENTU, Pytyliki and OPLAG. OPlague is the device/driver management and evidence workbench around OPL/OPLAG; its inspection languages remain declarative and cannot invoke arbitrary host writes. Ynifed is a supporting decision-context archive, not a fifth executable language.
 
@@ -81,7 +82,7 @@ C is a mandatory implementation anchor, not a replacement for Reaper semantics, 
 
 ## 6. Selection and execution protocol
 
-1. Read this registry, the target repository's `AGENTS.md`, `.vhs/language-profile.v1.json`, local `.vhs/workstream-map.v1.json`, feature matrix, source and tests. Validate the local map against its mirrored `.vhs/workstream-map.v1.schema.json`.
+1. Read this registry, the [Repository–Language Symbiosis Standard v1](REPOSITORY_LANGUAGE_SYMBIOSIS_V1.md), the target repository's `AGENTS.md`, `.vhs/language-profile.v1.json`, local `.vhs/workstream-map.v1.json`, feature matrix, source and tests. Validate the local map against its mirrored `.vhs/workstream-map.v1.schema.json`.
 2. Identify the canonical artifact being changed. A filename extension or matching keyword is only a clue, never sufficient proof of ownership.
 3. Select one primary workstream and one primary repository. Name supporting repositories only when a concrete interface requires them.
 4. Check current maturity. A proposal, schema, catalog, parser, fake backend or contract is not automatically an executable language feature or physical hardware support.
