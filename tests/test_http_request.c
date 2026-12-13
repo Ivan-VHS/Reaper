@@ -28,6 +28,9 @@ int main(void) {
     const char *query = "POST /v1/check?format=json HTTP/1.1";
     const char *options = "OPTIONS * HTTP/1.1";
     const char *extension = "CuStOm_1 /v1/check HTTP/1.1";
+    const unsigned char slash_method[] = {
+        'G', 'E', 'T', 0x5cu, ' ', '/', ' ', 'H', 'T', 'T', 'P', '/', '1', '.', '1', 0u
+    };
     const unsigned char bad_method[] = {
         'b', 'a', 'd', 9u, 'm', 'e', 't', 'h', 'o', 'd', ' ',
         '/', 'h', 'e', 'a', 'l', 't', 'h', 'z', ' ',
@@ -62,6 +65,7 @@ int main(void) {
     assert(strcmp(parsed.target, "/v1/check") == 0);
 
     expect_failure(bad_method, sizeof(bad_method) - 1u, REAPER_HTTP_INVALID_METHOD);
+    expect_failure(slash_method, sizeof(slash_method) - 1u, REAPER_HTTP_INVALID_METHOD);
     expect_failure((const unsigned char *)"GET http://example.test/ HTTP/1.1",
                    strlen("GET http://example.test/ HTTP/1.1"), REAPER_HTTP_INVALID_TARGET);
     expect_failure((const unsigned char *)"GET /healthz#fragment HTTP/1.1",
