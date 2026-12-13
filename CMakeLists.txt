@@ -95,6 +95,7 @@ endfunction()
 
 # The division leaf owns its public C17 API and remains independent of compiler internals.
 add_subdirectory(modules/division)
+add_subdirectory(modules/polyglot)
 
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
@@ -191,7 +192,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_polyglot reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -295,6 +296,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-strict-types-v1-tests PRIVATE reaper_strict_types_v1)
  reaper_enable_native_test_assertions(reaper-strict-types-v1-tests)
  add_test(NAME native-strict-domain-types-v1 COMMAND reaper-strict-types-v1-tests)
+ add_executable(reaper-polyglot-tests modules/polyglot/tests/test_polyglot.c)
+ target_link_libraries(reaper-polyglot-tests PRIVATE reaper_polyglot)
+ reaper_enable_native_test_assertions(reaper-polyglot-tests)
+ add_test(NAME native-polyglot-runtime-bridge-v1 COMMAND reaper-polyglot-tests)
 
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
