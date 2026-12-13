@@ -98,13 +98,19 @@ static void test_invalid_graphs_fail_closed(void) {
     static const uint32_t missing_target[] = {9u};
     static const uint32_t from_zero[] = {1u};
     const ReaperCfgBlock missing[] = {{0u, missing_target, 1u}};
+    static const uint32_t duplicate_edges[] = {1u, 1u};
     const ReaperCfgBlock duplicates[] = {
         {0u, from_zero, 1u},
         {0u, NULL, 0u}
     };
+    const ReaperCfgBlock repeated_successors[] = {
+        {0u, duplicate_edges, 2u},
+        {1u, NULL, 0u}
+    };
     const ReaperCfgBlock valid[] = {{0u, NULL, 0u}};
     const ReaperCfgGraph missing_graph = {missing, 1u, 0u};
     const ReaperCfgGraph duplicate_graph = {duplicates, 2u, 0u};
+    const ReaperCfgGraph repeated_successor_graph = {repeated_successors, 2u, 0u};
     const ReaperCfgGraph missing_entry_graph = {valid, 1u, 7u};
     uint8_t reachable[2], dominators[4], scratch[2];
     size_t stack[2];
@@ -116,6 +122,8 @@ static void test_invalid_graphs_fail_closed(void) {
     assert(error.code == REAPER_CFG_DOMINANCE_ERROR_SUCCESSOR);
     assert(!reaper_cfg_dominators_compute(&duplicate_graph, &workspace, &error));
     assert(error.code == REAPER_CFG_DOMINANCE_ERROR_DUPLICATE_BLOCK);
+    assert(!reaper_cfg_dominators_compute(&repeated_successor_graph, &workspace, &error));
+    assert(error.code == REAPER_CFG_DOMINANCE_ERROR_SUCCESSOR);
     assert(!reaper_cfg_dominators_compute(&missing_entry_graph, &workspace, &error));
     assert(error.code == REAPER_CFG_DOMINANCE_ERROR_ENTRY);
 }
