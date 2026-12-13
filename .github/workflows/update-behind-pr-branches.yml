@@ -55,7 +55,7 @@ jobs:
                 return 1
               fi
               echo "DISPATCH PR #$pr_number: $required_workflow on $head_branch"
-              gh workflow run "$workflow_id" --ref "$head_branch"
+              gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow_id/dispatches" -f "ref=$head_branch"
             done <<< "$required_workflows"
           }
 
