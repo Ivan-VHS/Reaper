@@ -10,7 +10,7 @@ export diagnostic_record
 export tool_result
 
 export craft diagnostics_error(code, message) {
-    yield seam["seam_error"](code, message)
+    yield ["err", [code, message]]
 }
 
 export craft diagnostics_latency_report() {
