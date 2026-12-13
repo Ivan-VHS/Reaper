@@ -61,7 +61,7 @@ The existing Python test harness only launches these `.rpr` programs through the
 | 3 | Canonical IR and verifier | Versioned scalar expression IR and stack verification exist; canonical whole-program IR and full verifier coverage remain open |
 | 4 | Bytecode VM | Reaper-written scalar stack VM executes a verified pure subset with explicit budgets; calls, CFG control flow, aggregate values and host effects remain open |
 | 5 | Optimizer | Bounded scalar constant folding exists; fixed-point passes, equivalence checks and reproducible optimization remain open |
-| 6 | Native code generation | A limited C17 emission path exists as bootstrap evidence; direct Reaper machine-code/object emission, linking and loading are not complete |
+| 6 | Native code generation and objects | Reaper writes a narrow x86-64 ELF64 ET_REL object from a supplied machine-code `.text` byte array and symbol table; instruction selection, relocation records, multiple sections, linking, loading and executable emission remain incomplete |
 | 7 | Bootstrap closure | Not complete; a prebuilt Reaper seed must rebuild the compiler and release without foreign toolchains on a clean host |
 
 ## Non-negotiable rules
@@ -85,6 +85,6 @@ The existing Python test harness only launches these `.rpr` programs through the
 - Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
 - Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
 - Extend the bytecode VM to general functions, branches, loops, calls, aggregate memory and explicit effect opcodes, while preserving verification and budgets.
-- Implement direct target machine-code encoding, ELF/PE object writing, symbol/relocation handling, linking and loading in Reaper; do not route final output through generated C or textual Assembly.
+- Extend the Reaper-native ELF writer with multiple sections, relocation records and independent structural verification; add direct instruction selection/encoding, static linking, executable writing and loading without generated C or textual Assembly.
 - Move the CLI, diagnostics, semantic analysis, test runner, package manager and build/release planner into Reaper in dependency order.
 - Prove the stage-0 → stage-1 → stage-2 self-rebuild from a clean host, then remove Python/C toolchains from the final build and release workflows.
