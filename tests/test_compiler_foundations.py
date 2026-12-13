@@ -28,6 +28,9 @@ class ReaperCompilerFoundationPrograms(unittest.TestCase):
     def test_offline_package_manifest_and_lock_contract(self) -> None:
         self.run_program("selfhost/package_contract.rpr", "SELFHOST_PACKAGE_CONTRACT_OK")
 
+    def test_reaper_native_bounded_bytecode_vm(self) -> None:
+        self.run_program("selfhost/bytecode_vm_tests.rpr", "SELFHOST_BYTECODE_VM_OK")
+
 
 if __name__ == "__main__":
     unittest.main()
