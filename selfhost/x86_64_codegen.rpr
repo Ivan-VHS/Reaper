@@ -360,3 +360,55 @@ export craft x64_codegen_source_elf64(source, platform) {
     }
     yield x64_codegen_elf64(parsed[1], platform)
 }
+
+
+export craft x64_codegen_exit_source_elf64(source, platform) {
+    make platform_result := x64_platform_check(platform)
+    when platform_result[0] != "OK" { yield platform_result }
+    when platform[1] != "LINUX_X86_64" {
+        yield ["ERROR", "RPR-X64-0050", "the direct syscall executable backend currently requires Linux x86-64"]
+    }
+    when kind(source) != "text" or size(source) == 0 or size(source) > 65536 {
+        yield ["ERROR", "RPR-X64-0051", "source must contain 1..65536 characters", 1, 1]
+    }
+    make tokens := lexer["tokenize"](source)
+    when kind(tokens) != "list" or size(tokens) == 0 {
+        yield ["ERROR", "RPR-X64-0052", "Reaper lexer returned an invalid token stream", 1, 1]
+    }
+    vary token_index := 0
+    loop while token_index < size(tokens) {
+        make token := tokens[token_index]
+        when kind(token) == "list" and size(token) == 4 and token[0] == "ERROR" {
+            yield ["ERROR", "RPR-X64-0053", "Reaper lexer rejected the source: " ++ token[1], token[2], token[3]]
+        }
+        change token_index := token_index + 1
+    }
+    make parsed := parser["parse_expression"](tokens)
+    when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
+        when kind(parsed) == "list" and size(parsed) >= 4 {
+            yield ["ERROR", "RPR-X64-0054", "Reaper parser rejected the source: " ++ parsed[1], parsed[2], parsed[3]]
+        }
+        yield ["ERROR", "RPR-X64-0054", "Reaper parser rejected the source", 1, 1]
+    }
+    make value := x64_eval_constant(parsed[1])
+    when value[0] != "OK" { yield value }
+    when value[1] < 0 or value[1] > 255 {
+        yield ["ERROR", "RPR-X64-0055", "Linux process exit expressions must evaluate to an integer in 0..255"]
+    }
+    make executable := elf64["elf64_write_x86_64_exit_exec"](value[1])
+    when executable[0] != "OK" {
+        yield ["ERROR", executable[1], executable[2], 1, 1]
+    }
+    make verified := elf64["elf64_verify_x86_64_exit_exec"](executable[1][4])
+    when verified[0] != "OK" {
+        yield ["ERROR", verified[1], verified[2], 1, 1]
+    }
+    yield ["OK", [
+        "REAPER_NATIVE_EXECUTABLE_V1",
+        platform[1],
+        value[1],
+        executable[1][4],
+        verified[1],
+        "verified"
+    ]]
+}
