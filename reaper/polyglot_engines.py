@@ -772,6 +772,24 @@ class TaskEngine:
             return "go"
         if (root / "package.json").is_file():
             return "node"
+        if (root / "pom.xml").is_file() or (root / "build.gradle").is_file():
+            return "java"
+        if (root / "build.gradle.kts").is_file():
+            return "kotlin"
+        if (root / "Package.swift").is_file():
+            return "swift"
+        if (root / "composer.json").is_file():
+            return "php"
+        if (root / "Gemfile").is_file():
+            return "ruby"
+        if (root / "mix.exs").is_file():
+            return "elixir"
+        if (root / "rebar.config").is_file():
+            return "erlang"
+        if any(root.glob("*.csproj")) or any(root.glob("*.sln")):
+            return "c#"
+        if (root / "build.zig").is_file():
+            return "zig"
         if (root / "CMakeLists.txt").is_file() or (root / "Makefile").is_file():
             return "cmake" if (root / "CMakeLists.txt").is_file() else "c"
         if source is not None:
