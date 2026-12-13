@@ -15,6 +15,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Checkout DAK desktop qualification tools
+        uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/DAK
+          ref: feat/native-desktop-window-qualification
+          path: .dak-qa
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -28,6 +34,12 @@ jobs:
           python -m reaper examples/flow.rpr
       - name: Build standalone desktop application
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
+      - name: Qualify the real Reaper Studio window, DPI and monitor transitions
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
+          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 30
+          if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
       - name: Prepare distributable archive
         shell: pwsh
         run: |
