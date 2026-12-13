@@ -13,14 +13,14 @@
 |---:|---|---|---|---|---|
 | 1 | Inspect both repositories and select canonical owners | Read repo policy, IR API, tests, Kungen methodology and documentation controls | Scope mismatch; retain repository-specific ownership | High | Verified |
 | 2 | Define shared concept and domain boundaries | Separate metaphor, compiler optimization and movement methodology | Metaphor overreach; prohibit physical/medical equivalence claims | High | Verified |
-| 3 | Implement verified native IR compaction | C17 implementation; only single terminal RETURN and explicitly pure operations | Unknown effects; fail closed | High | In progress |
-| 4 | Compose constant folding and compaction | Executable optimizer API and observable removal count | Preserve the existing fixed-point API | High | In progress |
-| 5 | Add positive, negative and boundary tests | Native optimizer regression target | Test fixture source-span and aliasing errors | High | In progress |
-| 6 | Publish Reaper's pass contract | Distinguish native C17 IR from serialized `reaper.ir.v1` and Python VM IR | Avoid claiming full compiler-pipeline parity | High | Predicted |
-| 7 | Publish Kungen's method chapter | THE QUIET FORM, core methodology, safety and practice-mode links | Avoid injury-promoting compression drills | High | Predicted |
-| 8 | Synchronize indexes and glossary | MkDocs strict navigation and existing governance/documentation validators | Broken relative links or nav ordering | High | Predicted |
-| 9 | Run build, tests and documentation checks | Fresh local or CI evidence; inspect all resulting diffs | Remote CI may reveal host-specific defects | Medium | Predicted |
-| 10 | Review pull requests and record unresolved gates | Both PRs, exact CI outcomes and scope-limited completion report | Do not merge or claim verification without evidence | High | Predicted |
+| 3 | Implement verified native IR compaction | C17 implementation preserves terminal RETURN and every possibly trapping checked operation; only total dead computations are removed | Unknown effects; fail closed | High | Implemented; CI pending |
+| 4 | Compose constant folding and compaction | Executable optimizer API and observable removal count | Preserve the existing fixed-point API | High | Implemented; CI pending |
+| 5 | Add positive, negative and boundary tests | Native optimizer regression target; includes trap preservation, source spans, aliasing and malformed RETURN shapes | Test fixture or platform issues | High | Authored; CI pending |
+| 6 | Publish Reaper's pass contract | Distinguish native C17 IR from serialized `reaper.ir.v1` and Python VM IR | Avoid claiming full compiler-pipeline parity | High | Documented |
+| 7 | Publish Kungen's method chapter | THE QUIET FORM, core methodology, safety and practice-mode links | Avoid injury-promoting compression drills | High | Documented in companion PR |
+| 8 | Synchronize indexes and glossary | MkDocs strict navigation, glossary and documentation owner; stale legacy links repaired | Broken relative links or nav ordering | High | Updated; build pending |
+| 9 | Run build, tests and documentation checks | Fresh workflow evidence for the final branch heads | Remote CI may reveal host-specific defects or require workflow approval | Medium | Running / pending |
+| 10 | Review pull requests and record unresolved gates | Reaper PR #843 and Kungen PR #23; report final CI state | Do not merge or claim verification without evidence | High | Open; not merged |
 
 ## Scope and invariants
 
