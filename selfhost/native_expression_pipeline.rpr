@@ -1,0 +1,58 @@
+# Reaper-native expression compilation and execution pipeline v1.
+# The complete expression path is written in Reaper:
+# source -> tokenizer -> Pratt parser -> bytecode lowerer -> verifier -> VM.
+# The host Python interpreter is still the temporary module bootstrap here.
+
+import "lexer.rpr" as lexer
+import "parser.rpr" as parser
+import "bytecode.rpr" as bytecode
+
+export craft native_expression_compile(source, parameters) {
+    when kind(source) != "text" or size(source) == 0 or size(source) > 65536 {
+        yield ["ERROR", "RPR-NEX-0001", "source must contain 1..65536 characters"]
+    }
+    when kind(parameters) != "list" or size(parameters) > 128 {
+        yield ["ERROR", "RPR-NEX-0002", "parameter list must contain no more than 128 entries"]
+    }
+    make tokens := lexer["tokenize"](source)
+    when kind(tokens) != "list" or size(tokens) == 0 {
+        yield ["ERROR", "RPR-NEX-0003", "tokenizer returned an invalid token stream"]
+    }
+    when kind(tokens[0]) == "list" and size(tokens[0]) == 4 and tokens[0][0] == "ERROR" {
+        yield ["ERROR", "RPR-NEX-0004", tokens[0][1], tokens[0][2], tokens[0][3]]
+    }
+    make parsed := parser["parse_expression"](tokens)
+    when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
+        when kind(parsed) == "list" and size(parsed) >= 4 {
+            yield ["ERROR", "RPR-NEX-0005", parsed[1], parsed[2], parsed[3]]
+        }
+        yield ["ERROR", "RPR-NEX-0005", "expression parser rejected the source", 1, 1]
+    }
+    make compiled := bytecode["bc_compile_expression"](parsed, parameters)
+    when compiled[0] != "OK" {
+        yield ["ERROR", "RPR-NEX-0006", compiled[1]]
+    }
+    make verified := bytecode["bc_verify"](compiled[1])
+    when verified[0] != "OK" {
+        yield ["ERROR", "RPR-NEX-0007", verified[1]]
+    }
+    yield ["OK", [
+        "REAPER_NATIVE_EXPRESSION_V1",
+        parsed[1],
+        compiled[1],
+        verified[1]
+    ]]
+}
+
+export craft native_expression_run(source, parameters, arguments, step_budget, stack_budget) {
+    make compiled := native_expression_compile(source, parameters)
+    when compiled[0] != "OK" { yield compiled }
+    make result := bytecode["bc_execute_function"](
+        compiled[1][2],
+        "expression",
+        arguments,
+        step_budget,
+        stack_budget
+    )
+    yield result
+}
