@@ -44,3 +44,8 @@ This change records the first evidence-backed inventory pass. The CSV lists ever
 ## Remediation tickets (deep CI inspection)
 
 - P1: [#840 — verified mainline merge automation shell syntax](https://github.com/Ivan-VHS/Reaper/issues/840). The current main Merge Conveyor run stopped at `.github/auto-merge-omega.sh:150` with a Bash syntax error near `}`. Add a syntax gate and rerun the workflow before treating the merge automation as healthy.
+
+
+## Main-branch protection remediation
+
+- P1: [#842 — enforce default-branch review and required CI protection](https://github.com/Ivan-VHS/Reaper/issues/842). This issue is an administrator action; branch protection/ruleset writes are not available through the connected GitHub integration in this session.
