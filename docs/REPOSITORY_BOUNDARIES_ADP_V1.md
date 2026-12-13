@@ -16,6 +16,7 @@
 - Provide Reaper language/runtime and source-level policy contracts through pinned, versioned interfaces.
 - Route tasks to domain owners and maintain the normative ownership matrix.
 - Consume peer artifacts as versioned inputs without importing their source trees or redefining their meaning.
+- May orchestrate bounded offline audio work through the explicit `RPR-FED-005 / ventusample.audio` contract where its maturity and local gates permit; Reaper must not own DSP, audio rendering, sample generation or preset state.
 
 ## Prohibitions
 - Do not turn Reaper into a universal product runtime or shared database.
