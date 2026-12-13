@@ -39,6 +39,7 @@ class ApplicationForgeTests(unittest.TestCase):
         recipes = {item["id"]: item for item in result["registered_capability_recipes"]}
         self.assertEqual(recipes["visual.svg-primitives"]["maturity"], "bounded")
         self.assertEqual(recipes["motion.ffmpeg-render-plan"]["maturity"], "plan_only")
+        self.assertNotIn("audio.ui-sfx-wav", recipes)
 
     def test_empty_inventory_finds_source_test_ci_and_contract_gaps(self):
         result = run(request())

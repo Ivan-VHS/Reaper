@@ -127,8 +127,8 @@
       "id": "content_foundry",
       "title": "Content Foundry",
       "category": "creative-tools",
-      "description": "Offline-first typography, SVG, procedural PNG, PCM WAV, video recipes, local text/data generation and local toolchain routing.",
-      "input": "task: catalog|toolchain|route|font|svg|raster|audio|video|text|neural",
+      "description": "Offline-first typography, SVG, procedural PNG, video recipes, local text/data generation and owner-aware local toolchain routing; audio is routed to VentuSample.",
+      "input": "task: catalog|toolchain|route|font|svg|raster|video|text|neural",
       "scope": "bounded-local-generation-and-read-only-tool-discovery"
     },
     {
