@@ -878,30 +878,26 @@ class TaskEngine:
         """Build a deterministic task plan for each local repository without running it."""
         workspace_root = Path(workspace).expanduser().resolve()
         candidates: list[tuple[str, Path]] = []
+        planned: list[tuple[str, Path, tuple[tuple[str, ...], ...]]] = []
+        skipped: list[tuple[str, str]] = []
         if (workspace_root / ".git").exists():
             candidates.append((workspace_root.name, workspace_root))
         else:
             for name, folder_name in repositories:
-                repo_root = (workspace_root / folder_name).resolve()
+                candidate = workspace_root / folder_name
+                if candidate.is_symlink():
+                    skipped.append((name, "checkout path is a symlink"))
+                    continue
+                repo_root = candidate.resolve()
                 try:
                     repo_root.relative_to(workspace_root)
                 except ValueError:
+                    skipped.append((name, "checkout path escapes selected workspace"))
                     continue
                 candidates.append((name, repo_root))
 
         from .polyglot_studio import find_project_root
-
-        planned: list[tuple[str, Path, tuple[tuple[str, ...], ...]]] = []
-        skipped: list[tuple[str, str]] = []
         for name, repo_root in candidates:
-            try:
-                repo_root.relative_to(workspace_root)
-            except ValueError:
-                skipped.append((name, "checkout path escapes selected workspace"))
-                continue
-            if repo_root.is_symlink():
-                skipped.append((name, "checkout path is a symlink"))
-                continue
             if not repo_root.is_dir() or not (repo_root / ".git").exists():
                 skipped.append((name, "not cloned"))
                 continue
