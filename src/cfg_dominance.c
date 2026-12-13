@@ -109,6 +109,10 @@ int reaper_cfg_dominators_compute(
     }
 
     const size_t count = graph->block_count;
+    if (count > REAPER_CFG_DOMINANCE_MAX_BLOCKS) {
+        return fail(error, REAPER_CFG_DOMINANCE_ERROR_CAPACITY, count,
+                    "CFG exceeds the 256-block analysis bound");
+    }
     if (count > SIZE_MAX / count) {
         return fail(error, REAPER_CFG_DOMINANCE_ERROR_CAPACITY, count,
                     "dominance matrix size overflows size_t");
