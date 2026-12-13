@@ -42,14 +42,6 @@ static ReaperTypedStatus no_op(void *context, const ReaperTypedValue *arguments,
     return REAPER_TYPED_OK;
 }
 
-static ReaperTypedArgumentSpec integer_argument(int optional) {
-    ReaperTypedArgumentSpec spec;
-    memset(&spec, 0, sizeof(spec));
-    spec.kind = REAPER_TYPED_I64;
-    spec.flags = optional != 0 ? REAPER_TYPED_ARGUMENT_OPTIONAL : 0U;
-    return spec;
-}
-
 static ReaperSaturationExportSpec export_spec(
     const char *contract_id,
     const char *operation_name,
@@ -121,6 +113,16 @@ static void test_registration_and_provenance(void) {
     assert(typed_status == REAPER_TYPED_OK);
     assert(reaper_saturation_export_count(&saturation) == 1U);
 
+    {
+        ReaperSaturationExportSpec file_read = export_spec(
+            "pytyliki.fs.read.v1", "read_metadata", no_op,
+            REAPER_SATURATION_MATURITY_VERIFIED,
+            REAPER_SATURATION_TRANSPORT_C_ABI,
+            REAPER_SATURATION_EFFECT_FILESYSTEM_READ, 0U);
+        assert(reaper_saturation_register_export(&saturation, &file_read, NULL) ==
+            REAPER_SATURATION_OK);
+    }
+
     assert(reaper_saturation_register_export(&saturation, &spec, &typed_status) ==
         REAPER_SATURATION_DUPLICATE);
     spec.contract_id = "pytyliki.math.bad-provenance.v1";
@@ -151,7 +153,7 @@ static void test_binding_requires_sealed_verified_contract(void) {
     assert(reaper_saturation_bind(&saturation, &request, &binding) ==
         REAPER_SATURATION_NOT_VERIFIED);
     assert(reaper_saturation_register_export(&saturation, &partial, NULL) ==
-        REAPER_SATURATION_NOT_SEALED);
+        REAPER_SATURATION_REGISTRY_SEALED);
 }
 
 static void test_import_compatibility_and_effect_gates(void) {
@@ -239,11 +241,11 @@ static void test_unknown_flags_and_invalid_descriptors(void) {
 int main(void) {
     initialize();
     test_registration_and_provenance();
+    test_unknown_flags_and_invalid_descriptors();
     test_binding_requires_sealed_verified_contract();
     test_import_compatibility_and_effect_gates();
     test_typed_invocation_and_effect_consent();
     test_nonzero_effects_need_explicit_allow_and_grant();
-    test_unknown_flags_and_invalid_descriptors();
     puts("native mutual saturation tests: 6 groups passed");
     return 0;
 }
