@@ -169,3 +169,7 @@ This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLO
 
 - [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
 - [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
+
+## Repository engineering completeness
+
+The project-specific 0→100 acceptance map is maintained in [REPOSITORY_ENGINEERING_COMPLETENESS_V1.md](docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md). Its machine-readable path and workflow contract is [repository-completeness.v1.json](repository-completeness.v1.json), checked by `python tools/verify_repository_completeness.py`.
