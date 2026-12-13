@@ -305,29 +305,29 @@ class TypeChecker:
 
     def _collect_functions(self, node: Node) -> None:
         for child in self._top_level_functions(node):
-                name, parameters = child.value
-                metadata = child.metadata or {}
-                parameter_types = tuple(metadata.get("parameter_types", ()))
-                if parameter_types and len(parameter_types) != len(parameters):
-                    self._report(child, "RPR-T0016", "function parameter type metadata does not match its arity")
-                effects_value = metadata.get("effects")
-                effects = None if effects_value is None else frozenset(effects_value)
-                self.functions[name] = FunctionInfo(
-                    name=name,
-                    arity=len(parameters),
-                    return_type=metadata.get("return_type") or ANY,
-                    parameter_types=parameter_types,
-                    type_parameters=tuple(metadata.get("type_parameters", ())),
-                    trait_bounds=dict(metadata.get("trait_bounds", {})),
-                    declared_return_type=metadata.get("return_type"),
-                    effects=effects,
-                )
-                for effect in effects or ():
-                    if effect not in SUPPORTED_EFFECTS:
-                        self._report(child, "RPR-EFF0001", f"unknown effect '{effect}'")
-                for declared_type in [*(parameter_types or ()), metadata.get("return_type")]:
-                    if declared_type is not None:
-                        self._validate_type_expression(declared_type, child)
+            name, parameters = child.value
+            metadata = child.metadata or {}
+            parameter_types = tuple(metadata.get("parameter_types", ()))
+            if parameter_types and len(parameter_types) != len(parameters):
+                self._report(child, "RPR-T0016", "function parameter type metadata does not match its arity")
+            effects_value = metadata.get("effects")
+            effects = None if effects_value is None else frozenset(effects_value)
+            self.functions[name] = FunctionInfo(
+                name=name,
+                arity=len(parameters),
+                return_type=metadata.get("return_type") or ANY,
+                parameter_types=parameter_types,
+                type_parameters=tuple(metadata.get("type_parameters", ())),
+                trait_bounds=dict(metadata.get("trait_bounds", {})),
+                declared_return_type=metadata.get("return_type"),
+                effects=effects,
+            )
+            for effect in effects or ():
+                if effect not in SUPPORTED_EFFECTS:
+                    self._report(child, "RPR-EFF0001", f"unknown effect '{effect}'")
+            for declared_type in [*(parameter_types or ()), metadata.get("return_type")]:
+                if declared_type is not None:
+                    self._validate_type_expression(declared_type, child)
 
     def _validate_type_expression(self, type_name: str, node: Node) -> None:
         parts = self._generic_parts(type_name)
