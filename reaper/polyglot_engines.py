@@ -283,7 +283,12 @@ class FramedProcess:
         header = f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
         with self._write_lock:
             try:
-                self.process.stdin.write(header + body)
+                payload_bytes = memoryview(header + body)
+                while payload_bytes:
+                    written = self.process.stdin.write(payload_bytes)
+                    if written is None or written <= 0:
+                        raise BrokenPipeError("protocol pipe accepted no bytes")
+                    payload_bytes = payload_bytes[written:]
                 self.process.stdin.flush()
             except (BrokenPipeError, OSError) as error:
                 raise EngineError(f"protocol write failed: {error}") from error
@@ -455,6 +460,10 @@ class LspSession:
             with self._pending_lock:
                 self._pending.pop(request_id, None)
             raise EngineError(f"LSP request timed out: {method}") from error
+        except Exception:
+            with self._pending_lock:
+                self._pending.pop(request_id, None)
+            raise
 
     def notify(self, method: str, params: dict[str, Any]) -> None:
         self.channel.send({"jsonrpc": "2.0", "method": method, "params": params})
@@ -606,15 +615,19 @@ class DapSession:
         future: concurrent.futures.Future = concurrent.futures.Future()
         with self._pending_lock:
             self._pending[seq] = future
-        self.channel.send({
-            "seq": seq, "type": "request", "command": command, "arguments": arguments or {}
-        })
         try:
+            self.channel.send({
+                "seq": seq, "type": "request", "command": command, "arguments": arguments or {}
+            })
             return future.result(timeout=self.timeout)
         except concurrent.futures.TimeoutError as error:
             with self._pending_lock:
                 self._pending.pop(seq, None)
             raise EngineError(f"DAP request timed out: {command}") from error
+        except Exception:
+            with self._pending_lock:
+                self._pending.pop(seq, None)
+            raise
 
     def events(self) -> list[dict[str, Any]]:
         with self._event_lock:
