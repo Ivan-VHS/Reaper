@@ -31,8 +31,9 @@ assert(size(covenant["issues_by_code"](report[5], "DEPENDENCY_CYCLE")) == 2, "bo
 assert(size(covenant["issues_by_code"](report[5], "MISSING_DEPENDENCY")) == 1, "missing references must be reported")
 assert(size(covenant["issues_by_code"](report[5], "DUPLICATE_ENTITY")) == 1, "duplicate stable IDs must be reported")
 assert(size(covenant["issues_by_code"](report[5], "INVALID_LIFECYCLE")) == 1, "unknown lifecycle labels must be reported")
+assert(size(covenant["issues_by_code"](report[5], "UNSUPPORTED_LANGUAGE")) == 1, "Stage 1 must reject units outside its language scope")
 
-make unknown_id := covenant["stable_entity_id"]("Ivan-VHS", "Reaper", "examples/data/covenant_core_invalid_lifecycle.rpr")
+make unknown_id := covenant["stable_entity_id"]("Ivan-VHS", "Reaper", "examples/applications/secret_patrol.rpr")
 make unknown_entity := covenant["find_entity"](report[3], unknown_id)
 assert(unknown_entity[6] == "Unknown", "unknown lifecycle values must not be silently upgraded")
 
