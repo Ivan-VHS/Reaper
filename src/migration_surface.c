@@ -32,13 +32,6 @@ static const char *const markdown_extensions[] = { ".md", ".markdown" };
 static const char *const dockerfile_names[] = { "Dockerfile" };
 static const char *const malbolge_extensions[] = { ".mb" };
 
-#define SURFACE(identifier, label, surface_kind, extension_list, filename_list) \
-    { identifier, label, surface_kind, extension_list, \
-      sizeof(extension_list) / sizeof((extension_list)[0]), \
-      filename_list, \
-      (filename_list) == NULL ? 0u : sizeof(filename_list) / sizeof((filename_list)[0]), \
-      0 }
-
 #define SURFACE_NO_FILENAME(identifier, label, surface_kind, extension_list) \
     { identifier, label, surface_kind, extension_list, \
       sizeof(extension_list) / sizeof((extension_list)[0]), NULL, 0u, 0 }
@@ -77,7 +70,6 @@ static const ReaperMigrationSurface surfaces[] = {
     SURFACE_NO_FILENAME("malbolge", "Malbolge", REAPER_MIGRATION_ESOTERIC_SOURCE, malbolge_extensions)
 };
 
-#undef SURFACE
 #undef SURFACE_NO_FILENAME
 
 static int ascii_equal_fold(const char left, const char right)
