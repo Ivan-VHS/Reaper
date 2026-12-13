@@ -139,7 +139,16 @@ class OwnershipChecker:
                 self._expression(children[0], state)
                 continue
             if kind == "export" and children:
-                self._expression(children[0], state)
+                exported = children[0]
+                if exported.kind == "function" and exported.children:
+                    self._block(exported.children[0], {}, report_leaks=True)
+                elif exported.kind in {"declare", "register"}:
+                    state = self._block(
+                        Node("block", statement.token, children=[exported]),
+                        state,
+                    )
+                else:
+                    self._expression(exported, state)
                 continue
             if kind == "block":
                 nested = self._block(statement, state)
