@@ -284,6 +284,30 @@ static int compact_reference(
     return 1;
 }
 
+/*
+ * The executor reports checked arithmetic failures even when their results
+ * are unused. Keep such operations as observable roots until a proof pass can
+ * establish that they cannot fail for the actual operands.
+ */
+static int opcode_may_trap(ReaperIrOpcode opcode) {
+    switch (opcode) {
+    case REAPER_IR_OP_NEG_I64:
+    case REAPER_IR_OP_ADD_I64:
+    case REAPER_IR_OP_SUB_I64:
+    case REAPER_IR_OP_MUL_I64:
+    case REAPER_IR_OP_DIV_I64:
+    case REAPER_IR_OP_ADD_U32:
+    case REAPER_IR_OP_SUB_U32:
+    case REAPER_IR_OP_MUL_U32:
+    case REAPER_IR_OP_DIV_U32:
+    case REAPER_IR_OP_SHL_I64:
+    case REAPER_IR_OP_SHR_I64:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 int reaper_ir_implode(
     const ReaperIrModule *input,
     ReaperIrNode *output,
@@ -344,6 +368,9 @@ int reaper_ir_implode(
     for (size_t cursor = input->length; cursor > 0U; --cursor) {
         size_t i = cursor - 1U;
         const ReaperIrNode *node = &input->nodes[i];
+        if (live[i] == 0U && opcode_may_trap(node->opcode)) {
+            live[i] = 1U;
+        }
         if (live[i] == 0U) continue;
 
         switch (node->opcode) {
