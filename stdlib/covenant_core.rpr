@@ -1,0 +1,388 @@
+# Covenant Core — Reaper-native inventory model v1.
+# This module consumes an explicit, read-only snapshot. It never fetches, scans,
+# writes repositories, reads secret values, or grants host capabilities.
+
+export craft stable_entity_id(owner, repository_name, relative_path) {
+    when kind(owner) != "text" or kind(repository_name) != "text" or kind(relative_path) != "text" {
+        yield nothing
+    }
+
+    make owner_key := owner :: trim() :: lower()
+    make repository_key := repository_name :: trim() :: lower()
+    make path_key := relative_path :: trim() :: replace("\\", "/") :: lower()
+
+    when owner_key == "" or repository_key == "" or path_key == "" {
+        yield nothing
+    }
+    when contains(owner_key, "/") or contains(repository_key, "/") {
+        yield nothing
+    }
+    when starts_with(path_key, "/") or contains(path_key, "../") or path_key == ".." or ends_with(path_key, "/..") {
+        yield nothing
+    }
+    when contains(path_key, ":") {
+        yield nothing
+    }
+
+    yield "covenant://" ++ owner_key ++ "/" ++ repository_key ++ "/" ++ path_key
+}
+
+export craft entity_id(entity) {
+    when kind(entity) != "list" or size(entity) < 1 {
+        yield nothing
+    }
+    yield entity[0]
+}
+
+craft normalize_lifecycle(raw_lifecycle) {
+    when kind(raw_lifecycle) != "text" {
+        yield ["Unknown", false]
+    }
+
+    make lifecycle_key := raw_lifecycle :: trim() :: lower()
+    when lifecycle_key == "alpha" { yield ["Alpha", true] }
+    when lifecycle_key == "beta" { yield ["Beta", true] }
+    when lifecycle_key == "stable" { yield ["Stable", true] }
+    when lifecycle_key == "deprecated" { yield ["Deprecated", true] }
+    yield ["Unknown", false]
+}
+
+craft normalize_dependencies(owner, repository_name, source_id, raw_dependencies) {
+    vary dependencies := []
+    vary issues := []
+
+    when kind(raw_dependencies) != "list" {
+        yield [dependencies, [["INVALID_DEPENDENCIES", source_id, "dependencies must be a list"]]]
+    }
+
+    each raw_dependency in raw_dependencies {
+        when kind(raw_dependency) != "text" {
+            change issues := push(issues, ["INVALID_DEPENDENCY", source_id, "dependency reference must be text"])
+        } otherwise {
+            make dependency_text := raw_dependency :: trim()
+            vary dependency_id := nothing
+
+            when starts_with(dependency_text :: lower(), "covenant://") {
+                change dependency_id := dependency_text :: lower()
+            } otherwise {
+                change dependency_id := stable_entity_id(owner, repository_name, dependency_text)
+            }
+
+            when dependency_id == nothing {
+                change issues := push(issues, ["INVALID_DEPENDENCY", source_id, "dependency path is not a safe relative path"])
+            } otherwise {
+                when not contains(dependencies, dependency_id) {
+                    change dependencies := push(dependencies, dependency_id)
+                }
+            }
+        }
+    }
+
+    yield [dependencies, issues]
+}
+
+craft normalize_environment_names(raw_names, source_id) {
+    vary names := []
+    vary issues := []
+
+    when kind(raw_names) != "list" {
+        yield [names, [["INVALID_ENVIRONMENT_NAMES", source_id, "required_env_names must be a list of names"]]]
+    }
+
+    each raw_name in raw_names {
+        when kind(raw_name) != "text" {
+            change issues := push(issues, ["INVALID_ENVIRONMENT_NAME", source_id, "environment variable name must be text"])
+        } otherwise {
+            make name := raw_name :: trim()
+            when name == "" or size(name) > 128 or contains(name, "=") {
+                change issues := push(issues, ["INVALID_ENVIRONMENT_NAME", source_id, "environment variable name is invalid"])
+            } otherwise {
+                when not contains(names, name) {
+                    change names := push(names, name)
+                }
+            }
+        }
+    }
+
+    yield [names, issues]
+}
+
+export craft collect_inventory(manifest) {
+    vary entities := []
+    vary issues := []
+
+    when kind(manifest) != "map" {
+        yield [entities, [["INVALID_MANIFEST", "", "manifest must be a JSON object"]]]
+    }
+
+    when get(manifest, "schema", "") != "covenant.panopticon-input.v1" {
+        yield [entities, [["UNSUPPORTED_MANIFEST_SCHEMA", "", "expected covenant.panopticon-input.v1"]]]
+    }
+
+    make repositories := get(manifest, "repositories", [])
+    when kind(repositories) != "list" {
+        yield [entities, [["INVALID_REPOSITORIES", "", "repositories must be a list"]]]
+    }
+
+    each repository in repositories {
+        when kind(repository) != "map" {
+            change issues := push(issues, ["INVALID_REPOSITORY", "", "repository record must be an object"])
+        } otherwise {
+            make provider := get(repository, "provider", "")
+            when kind(provider) != "text" or provider :: trim() :: lower() != "github" {
+                change issues := push(issues, ["UNSUPPORTED_PROVIDER", "", "Stage 1 accepts GitHub snapshot records only"])
+            } otherwise {
+                make owner := get(repository, "owner", "")
+                make repository_name := get(repository, "name", "")
+                make revision := get(repository, "revision", "unknown")
+                make units := get(repository, "units", [])
+
+                when kind(owner) != "text" or kind(repository_name) != "text" or kind(units) != "list" {
+                    change issues := push(issues, ["INVALID_REPOSITORY_FIELDS", "", "owner, name and units have invalid types"])
+                } otherwise {
+                    when owner :: trim() == "" or repository_name :: trim() == "" {
+                        change issues := push(issues, ["INVALID_REPOSITORY_IDENTITY", "", "owner and repository name are required"])
+                    } otherwise {
+                        each unit in units {
+                            when kind(unit) != "map" {
+                                change issues := push(issues, ["INVALID_UNIT", "", "unit record must be an object"])
+                            } otherwise {
+                                make relative_path := get(unit, "path", "")
+                                make id := stable_entity_id(owner, repository_name, relative_path)
+
+                                when id == nothing {
+                                    change issues := push(issues, ["INVALID_UNIT_PATH", text(relative_path), "unit path must be a safe relative path"])
+                                } otherwise {
+                                    make known_ids := entities :: map(entity_id)
+                                    when contains(known_ids, id) {
+                                        change issues := push(issues, ["DUPLICATE_ENTITY", id, "duplicate stable entity id; first record retained"])
+                                    } otherwise {
+                                        make lifecycle_result := normalize_lifecycle(get(unit, "lifecycle", ""))
+                                        when lifecycle_result[1] == false {
+                                            change issues := push(issues, ["INVALID_LIFECYCLE", id, "allowed values: Alpha, Beta, Stable, Deprecated"])
+                                        }
+
+                                        make dependency_result := normalize_dependencies(owner, repository_name, id, get(unit, "dependencies", []))
+                                        each dependency_issue in dependency_result[1] {
+                                            change issues := push(issues, dependency_issue)
+                                        }
+
+                                        make environment_result := normalize_environment_names(get(unit, "required_env_names", []), id)
+                                        each environment_issue in environment_result[1] {
+                                            change issues := push(issues, environment_issue)
+                                        }
+
+                                        make unit_kind := get(unit, "kind", "Unknown")
+                                        make version := get(unit, "version", "unknown")
+                                        make contract_ref := get(unit, "contract_ref", "")
+                                        make language := get(unit, "language", "unknown")
+                                        make license := get(unit, "license", "unknown")
+                                        make build_state := get(unit, "build_state", "unknown")
+                                        make docs_state := get(unit, "docs_state", "unknown")
+
+                                        when kind(unit_kind) != "text" {
+                                            change unit_kind := "Unknown"
+                                            change issues := push(issues, ["INVALID_UNIT_KIND", id, "kind must be text"])
+                                        }
+                                        when kind(version) != "text" {
+                                            change version := "unknown"
+                                            change issues := push(issues, ["INVALID_VERSION", id, "version must be text"])
+                                        }
+                                        when kind(contract_ref) != "text" {
+                                            change contract_ref := ""
+                                            change issues := push(issues, ["INVALID_CONTRACT_REFERENCE", id, "contract_ref must be text"])
+                                        }
+                                        when kind(language) != "text" {
+                                            change language := "unknown"
+                                            change issues := push(issues, ["INVALID_LANGUAGE", id, "language must be text"])
+                                        }
+                                        when kind(license) != "text" {
+                                            change license := "unknown"
+                                            change issues := push(issues, ["INVALID_LICENSE", id, "license must be text"])
+                                        }
+                                        when kind(build_state) != "text" {
+                                            change build_state := "unknown"
+                                            change issues := push(issues, ["INVALID_BUILD_STATE", id, "build_state must be text"])
+                                        }
+                                        when kind(docs_state) != "text" {
+                                            change docs_state := "unknown"
+                                            change issues := push(issues, ["INVALID_DOCS_STATE", id, "docs_state must be text"])
+                                        }
+                                        when kind(revision) != "text" {
+                                            change revision := "unknown"
+                                            change issues := push(issues, ["INVALID_REVISION", id, "repository revision must be text"])
+                                        }
+
+                                        # v1 entity:
+                                        # [id, kind, owner, repository, path, version, lifecycle,
+                                        #  contract_ref, dependencies, language, license, build_state,
+                                        #  docs_state, required_env_names, repository_revision]
+                                        change entities := push(entities, [
+                                            id,
+                                            unit_kind,
+                                            owner :: trim(),
+                                            repository_name :: trim(),
+                                            relative_path :: trim() :: replace("\\", "/"),
+                                            version,
+                                            lifecycle_result[0],
+                                            contract_ref,
+                                            dependency_result[0],
+                                            language,
+                                            license,
+                                            build_state,
+                                            docs_state,
+                                            environment_result[0],
+                                            revision
+                                        ])
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    yield [entities, issues]
+}
+
+export craft build_dependency_edges(entities) {
+    vary edges := []
+    each entity in entities {
+        each dependency_id in entity[8] {
+            change edges := push(edges, [entity[0], dependency_id, "depends_on", "observed"])
+        }
+    }
+    yield edges
+}
+
+export craft entity_exists(entities, wanted_id) {
+    vary found := false
+    each entity in entities {
+        when entity[0] == wanted_id {
+            change found := true
+        }
+    }
+    yield found
+}
+
+export craft graph_reaches(edges, start_id, wanted_id) {
+    vary frontier := [start_id]
+    vary visited := []
+    vary found := false
+    vary steps := 0
+
+    # Iterative traversal avoids recursive stack growth on untrusted graphs.
+    loop while size(frontier) > 0 and not found and steps < 100000 {
+        make current_id := first(frontier)
+        change frontier := rest(frontier)
+        change steps := steps + 1
+
+        when current_id == wanted_id {
+            change found := true
+        } otherwise {
+            when not contains(visited, current_id) {
+                change visited := push(visited, current_id)
+                each edge in edges {
+                    when edge[0] == current_id and not contains(visited, edge[1]) and not contains(frontier, edge[1]) {
+                        change frontier := push(frontier, edge[1])
+                    }
+                }
+            }
+        }
+    }
+
+    yield found
+}
+
+export craft inspect_graph(entities, edges) {
+    vary issues := []
+
+    each edge in edges {
+        make source_exists := entity_exists(entities, edge[0])
+        make target_exists := entity_exists(entities, edge[1])
+
+        when not source_exists {
+            change issues := push(issues, ["MISSING_EDGE_SOURCE", edge[0], edge[1]])
+        }
+        when not target_exists {
+            change issues := push(issues, ["MISSING_DEPENDENCY", edge[0], edge[1]])
+        }
+
+        # Edges are evidence and are never deleted just because they violate policy.
+        when source_exists and target_exists and graph_reaches(edges, edge[1], edge[0]) {
+            change issues := push(issues, ["DEPENDENCY_CYCLE", edge[0], edge[1]])
+        }
+    }
+
+    yield issues
+}
+
+export craft issues_by_code(issues, wanted_code) {
+    vary selected := []
+    each issue in issues {
+        when issue[0] == wanted_code {
+            change selected := push(selected, issue)
+        }
+    }
+    yield selected
+}
+
+export craft find_entity(entities, wanted_id) {
+    each entity in entities {
+        when entity[0] == wanted_id {
+            yield entity
+        }
+    }
+    yield nothing
+}
+
+export craft search_entities(entities, query) {
+    vary matches := []
+    when kind(entities) != "list" or kind(query) != "text" {
+        yield matches
+    }
+
+    make needle := query :: trim() :: lower()
+    when needle == "" or size(needle) > 128 {
+        yield matches
+    }
+
+    each entity in entities {
+        make searchable := (
+            entity[0] ++ " " ++ entity[1] ++ " " ++ entity[2] ++ " " ++
+            entity[3] ++ " " ++ entity[4] ++ " " ++ entity[9] ++ " " ++ entity[10]
+        ) :: lower()
+
+        when contains(searchable, needle) {
+            change matches := push(matches, entity)
+        }
+    }
+
+    yield matches
+}
+
+export craft inventory_report(manifest) {
+    when kind(manifest) != "map" {
+        yield ["covenant.inventory-report.v1", "invalid", "", [], [], [["INVALID_MANIFEST", "", "manifest must be a JSON object"]], [0, 0, 0, 1]]
+    }
+
+    make collected := collect_inventory(manifest)
+    make entities := collected[0]
+    make edges := build_dependency_edges(entities)
+    make graph_issues := inspect_graph(entities, edges)
+    vary issues := collected[1]
+
+    each graph_issue in graph_issues {
+        change issues := push(issues, graph_issue)
+    }
+
+    make repositories := get(manifest, "repositories", [])
+    make source := get(manifest, "source", "unspecified")
+    make captured_at := get(manifest, "captured_at", "unknown")
+    make summary := [size(repositories), size(entities), size(edges), size(issues)]
+
+    # report: [schema, source, captured_at, entities, observed_edges, diagnostics, summary]
+    yield ["covenant.inventory-report.v1", source, captured_at, entities, edges, issues, summary]
+}
