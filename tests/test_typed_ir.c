@@ -274,6 +274,11 @@ static void parameter_ranges_must_partition_table(void) {
     assert(!reaper_typed_ir_verify(&parameter_module, &error));
     assert(error.code == REAPER_TIR_ERROR_PARAMETER);
     assert(strstr(error.message, "contiguous") != NULL);
+
+    parameter_functions[1].first_parameter = 1u;
+    assert(!reaper_typed_ir_verify(&parameter_module, &error));
+    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
+    assert(strstr(error.message, "do not cover") != NULL);
 }
 
 int main(void) {
