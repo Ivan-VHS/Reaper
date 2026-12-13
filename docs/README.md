@@ -182,6 +182,10 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 - [Engine Foundry v1](ENGINE_FOUNDRY_V1.md) — twenty Reaper-native engine entry points, bounded registry, lifecycle and cooperative dispatch.
 - [System Functions v1](SYSTEM_FUNCTIONS.md) — bounded runtime APIs, guarantees and implementation limits.
 
+## Repository-language symbiosis
+
+- [REPO-LANG-SYMBIOSIS v1](REPO_LANG_SYMBIOSIS_V1.md) — ten project-specific language/repository profiles, 23 directed interfaces, evolution evidence and safe build-time validation.
+
 ## Repository structure
 
 - [Repository structure profile](REPOSITORY_STRUCTURE_PROFILE.md) — maps the shared standard to Reaper language sources, runtime/compiler, native interfaces, registries and tests.
