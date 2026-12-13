@@ -238,3 +238,20 @@ export craft sha256_digest(bytes) {
     }
     yield ["OK", digest, hex]
 }
+
+export craft sha256_verify_digest(bytes, expected_hex) {
+    when kind(expected_hex) != "text" or size(expected_hex) != 64 {
+        yield ["ERROR", "RPR-HASH-0003", "expected SHA-256 digest must contain exactly 64 lowercase hexadecimal characters"]
+    }
+    each character in expected_hex {
+        when not (
+            (character >= "0" and character <= "9") or
+            (character >= "a" and character <= "f")
+        ) {
+            yield ["ERROR", "RPR-HASH-0004", "expected SHA-256 digest contains an invalid character"]
+        }
+    }
+    make actual := sha256_digest(bytes)
+    when actual[0] != "OK" { yield actual }
+    yield ["OK", actual[2] == expected_hex, actual[2]]
+}
