@@ -87,6 +87,7 @@ static void test_sql(void) {
     static const uint8_t update[] = "UPDATE users SET name = 'x'";
     static const uint8_t injection[] = "SELECT id FROM users; DELETE FROM users";
     static const uint8_t literal[] = "SELECT id FROM users WHERE id = 7";
+    static const uint8_t invalid_operator[] = "SELECT id FROM users WHERE id == ?";
     ReaperSqlSelectPlan plan;
     ReaperFormatError error;
     assert(reaper_sql_plan_select_v1(query, sizeof query - 1U, 4096U,
@@ -106,6 +107,8 @@ static void test_sql(void) {
                                      &plan, &error) == REAPER_FORMAT_UNSUPPORTED);
     assert(reaper_sql_plan_select_v1(literal, sizeof literal - 1U, 4096U,
                                      &plan, &error) == REAPER_FORMAT_UNSUPPORTED);
+    assert(reaper_sql_plan_select_v1(invalid_operator, sizeof invalid_operator - 1U,
+                                     4096U, &plan, &error) == REAPER_FORMAT_UNSUPPORTED);
 }
 
 static void test_malbolge(void) {
