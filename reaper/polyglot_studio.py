@@ -1480,11 +1480,12 @@ def launch_gui(workspace: Path | None = None) -> int:
                     capabilities = session.start()
                     launch_options = resolve_debug_launch(root, language, path)
                     session.launch(path, extra=launch_options)
-                    self.dap_session = session
                     pending_breakpoints = self.breakpoints.get(str(path), set())
                     if pending_breakpoints:
                         response = session.set_breakpoints(path, pending_breakpoints)
                         self.events.put(("debug", f"DAP breakpoints loaded\n{json.dumps(response, ensure_ascii=False, indent=2)}"))
+                    session.configuration_done()
+                    self.dap_session = session
                     self.events.put(("engine", f"DAP {language} connected · {command[0]} · {len(capabilities)} adapter capabilities"))
                     self.events.put(("debug", f"DAP LAUNCH\nLanguage: {language}\nProgram: {path}\nAdapter: {' '.join(command)}\n\nLaunch is stopped on entry when the adapter supports it."))
                 except (EngineError, OSError, ValueError) as error:
