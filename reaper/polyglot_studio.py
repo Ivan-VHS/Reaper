@@ -1237,26 +1237,33 @@ def launch_gui(workspace: Path | None = None) -> int:
             if not git:
                 self.log("Git is not available on PATH.", pane=self.fleet_output)
                 return
-            lines = ["FLEET GIT STATUS"]
-            for repo in FLEET:
-                repo_path = self._repo_local_path(repo)
-                if repo_path is None or not (repo_path / ".git").exists():
-                    lines.append(f"{repo.name:<12} NOT CLONED")
-                    continue
-                try:
-                    result = subprocess.run(
-                        [git, "status", "--short", "--branch"],
-                        cwd=repo_path, shell=False, capture_output=True, text=True,
-                        errors="replace", timeout=15, check=False,
-                    )
-                    state = result.stdout.strip() or "(clean)"
-                    lines.append(f"{repo.name:<12} {state}")
-                    if result.returncode != 0 and result.stderr:
-                        lines.append(f"  ERROR: {result.stderr.strip()}")
-                except (OSError, subprocess.TimeoutExpired) as error:
-                    lines.append(f"{repo.name:<12} ERROR: {error}")
-            self.log("\n".join(lines), pane=self.fleet_output)
-            self.output_tabs.select(self.fleet_output)
+            repositories = [
+                (repo.name, self._repo_local_path(repo))
+                for repo in FLEET
+            ]
+            self.log("Collecting local Git status across the repository fleet...", pane=self.fleet_output)
+
+            def worker() -> None:
+                self.events.put(("fleet", "FLEET GIT STATUS"))
+                for name, repo_path in repositories:
+                    if repo_path is None or not (repo_path / ".git").exists():
+                        self.events.put(("fleet", f"{name:<12} NOT CLONED"))
+                        continue
+                    try:
+                        result = subprocess.run(
+                            [git, "status", "--short", "--branch"],
+                            cwd=repo_path, shell=False, capture_output=True, text=True,
+                            errors="replace", timeout=15, check=False,
+                        )
+                        state = result.stdout.strip() or "(clean)"
+                        self.events.put(("fleet", f"{name:<12} {state}"))
+                        if result.returncode != 0 and result.stderr:
+                            self.events.put(("fleet", f"{name:<12} ERROR: {result.stderr.strip()}"))
+                    except (OSError, subprocess.TimeoutExpired) as error:
+                        self.events.put(("fleet", f"{name:<12} ERROR: {error}"))
+                self.events.put(("fleet", "Fleet Git status complete. This was read-only."))
+
+            threading.Thread(target=worker, name="fleet-status", daemon=True).start()
 
         def _run_async(self, plan: Sequence[Sequence[str]], cwd: Path, label: str, *, pane: str = "output") -> None:
             def worker() -> None:
