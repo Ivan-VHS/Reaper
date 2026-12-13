@@ -48,7 +48,7 @@ A writer supplies the revision it previously read:
 - `expected_revision = 0` creates the first snapshot;
 - a matching current revision may append the next immutable snapshot;
 - a stale revision raises `SemanticRevisionConflict` and leaves the head unchanged;
-- identical source and graph digests are an idempotent no-op;
+- identical source and graph digests with no explicit invalidation request are an idempotent no-op;
 - source history is append-only; the head pointer advances in the same SQLite transaction as the snapshot insertion.
 
 Each write uses `BEGIN IMMEDIATE`. Revision comparison, parent selection, snapshot insertion and head advancement happen while the write transaction is held. A failed validation or database mutation rolls the transaction back.
@@ -103,6 +103,6 @@ python -m unittest discover -s tests -p "test_semantic_impact.py" -v
 python -m unittest discover -s tests -p "test_semantic_store.py" -v
 ```
 
-The tests cover strict graph decoding, round-trip serialization, commit/history, idempotence, stale-writer rejection, rollback, historical reads, dependency invalidation, label-only edits and persisted-payload corruption.
+The tests cover strict graph decoding, round-trip serialization, commit/history, idempotence, stale-writer rejection, rollback, historical reads, dependency and explicit invalidation, label-only edits and persisted-payload corruption.
 
 A passing storage test does not establish source-to-graph compiler lowering, complete affine or refinement typing, SMT proofs, effect-safe parallel execution, deterministic DSP scheduling, native ELF/PE emission or self-hosting parity. Those remain separate compiler/runtime gates.
