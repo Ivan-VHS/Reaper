@@ -1,0 +1,1281 @@
+"""VHS Polyglot Studio: one local-first IDE shell for the Ivan-VHS project fleet.
+
+The editor is language-neutral. Native compilers, runtimes, build systems and
+project contracts remain the authority for their own languages and repositories.
+No project command is executed until the user explicitly starts it.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Iterable, Sequence
+
+APP_TITLE = "VHS Polyglot Studio"
+APP_VERSION = "0.1.0"
+MAX_FILE_BYTES = 1_500_000
+MAX_SEARCH_FILES = 4_000
+MAX_SEARCH_RESULTS = 300
+MAX_TREE_ENTRIES = 3_000
+MAX_TASK_SECONDS = 240
+IGNORED_DIRS = {
+    ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", "node_modules",
+    ".mypy_cache", ".pytest_cache", ".ruff_cache", ".idea", ".vscode",
+    "build", "dist", "target", "out", ".next", ".turbo",
+}
+TEXT_SUFFIXES = {
+    ".txt", ".md", ".rst", ".json", ".jsonc", ".yaml", ".yml", ".toml",
+    ".ini", ".cfg", ".conf", ".xml", ".html", ".htm", ".css", ".scss",
+    ".sass", ".less", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx",
+    ".vue", ".svelte", ".py", ".pyi", ".rpr", ".ka", ".c", ".h", ".cc",
+    ".cpp", ".cxx", ".hpp", ".hh", ".cs", ".java", ".kt", ".kts",
+    ".swift", ".m", ".mm", ".rs", ".go", ".php", ".rb", ".lua", ".zig",
+    ".hs", ".lhs", ".erl", ".hrl", ".ex", ".exs", ".sql", ".sh", ".bash",
+    ".ps1", ".psm1", ".bat", ".cmd", ".asm", ".s", ".S", ".cmake",
+    ".gradle", ".properties", ".env", ".gitignore", ".gitattributes",
+    ".dockerfile", ".make",
+}
+
+
+@dataclass(frozen=True)
+class Repository:
+    name: str
+    role: str
+    languages: tuple[str, ...]
+    url: str
+
+    @property
+    def folder_name(self) -> str:
+        return self.name
+
+
+FLEET = (
+    Repository("Reaper", "Language core, compiler pipeline, LSP/DAP and existing Studio", ("Reaper", "Python", "C17"), "https://github.com/Ivan-VHS/Reaper.git"),
+    Repository("Pytyliki", "C11 processor diagnostics and repeatable measurements", ("C", "Python", "Rust"), "https://github.com/Ivan-VHS/Pytyliki.git"),
+    Repository("OPlague", "Read-only hardware inventory and driver-package analysis", ("Python", "Rust", "Slint"), "https://github.com/Ivan-VHS/OPlague.git"),
+    Repository("VentuSample", "Deterministic audio generation and production engine", ("C", "C++", "Python"), "https://github.com/Ivan-VHS/VentuSample.git"),
+    Repository("DAK", "Duck platform foundations, native contracts and desktop surfaces", ("C", "C++", "Python", "JavaScript", "HTML", "CSS"), "https://github.com/Ivan-VHS/DAK.git"),
+    Repository("Kaskad", "K3 mathematical research, exact reference package and native tools", ("Python", "C", "HTML", "CSS"), "https://github.com/Ivan-VHS/Kaskad.git"),
+    Repository("Ynifed", "Decision archive, federation manifest and typed data/proof tools", ("Python", "C", "Reaper", "SQL"), "https://github.com/Ivan-VHS/Ynifed.git"),
+    Repository("MEMENTO", "Local-first task, memo and alert contracts", ("C", "Python", "C++", "Reaper"), "https://github.com/Ivan-VHS/MEMENTO.git"),
+    Repository("SAM", "Polyglot policy and safe auto-merge control plane", ("C#", "TypeScript", "Go", "Rust", "Kotlin", "Swift", "PHP", "SQL", "Bash", "Lua", "Zig", "Haskell", "Erlang", "Reaper"), "https://github.com/Ivan-VHS/SAM.git"),
+    Repository("Kungen", "Karate-dō method, training catalogue and editorial system", ("Markdown", "JSON", "HTML", "CSS"), "https://github.com/Ivan-VHS/Kungen.git"),
+)
+
+
+@dataclass(frozen=True)
+class LanguageAdapter:
+    name: str
+    extensions: tuple[str, ...]
+    tools: tuple[str, ...]
+    language_servers: tuple[str, ...] = ()
+    debuggers: tuple[str, ...] = ()
+
+
+LANGUAGES = (
+    LanguageAdapter("Reaper", (".rpr", ".ka"), ("reaper", "python"), ("reaper-lsp",), ("reaper-dap",)),
+    LanguageAdapter("Python", (".py", ".pyi"), ("python", "python3"), ("pyright-langserver", "pylsp", "ruff"), ("debugpy",)),
+    LanguageAdapter("C", (".c", ".h"), ("cc", "clang", "gcc"), ("clangd",), ("gdb", "lldb-dap")),
+    LanguageAdapter("C++", (".cc", ".cpp", ".cxx", ".hpp", ".hh", ".hxx"), ("c++", "clang++", "g++"), ("clangd",), ("gdb", "lldb-dap")),
+    LanguageAdapter("C#", (".cs",), ("dotnet",), ("omnisharp",), ("netcoredbg",)),
+    LanguageAdapter("JavaScript", (".js", ".jsx", ".mjs", ".cjs"), ("node", "npm", "pnpm", "yarn"), ("typescript-language-server", "vscode-eslint-language-server"), ("node",)),
+    LanguageAdapter("TypeScript", (".ts", ".tsx"), ("node", "npm", "pnpm", "yarn", "tsc"), ("typescript-language-server",), ("node",)),
+    LanguageAdapter("Rust", (".rs",), ("rustc", "cargo"), ("rust-analyzer",), ("codelldb", "lldb-dap")),
+    LanguageAdapter("Go", (".go",), ("go",), ("gopls",), ("dlv",)),
+    LanguageAdapter("Java", (".java",), ("java", "javac", "mvn", "gradle"), ("jdtls",), ("jdb",)),
+    LanguageAdapter("Kotlin", (".kt", ".kts"), ("kotlinc", "kotlin", "gradle"), ("kotlin-language-server",), ("kotlin-debug-adapter",)),
+    LanguageAdapter("Swift", (".swift",), ("swift", "swiftc"), ("sourcekit-lsp",), ("lldb-dap",)),
+    LanguageAdapter("PHP", (".php",), ("php", "composer"), ("phpactor", "intelephense"), ("php-debug-adapter",)),
+    LanguageAdapter("Ruby", (".rb",), ("ruby", "bundle", "gem"), ("solargraph",), ("rdbg",)),
+    LanguageAdapter("Lua", (".lua",), ("lua", "luajit", "luarocks"), ("lua-language-server",), ("local-lua-debugger-vscode",)),
+    LanguageAdapter("Zig", (".zig",), ("zig",), ("zls",), ("gdb", "lldb-dap")),
+    LanguageAdapter("Haskell", (".hs", ".lhs"), ("ghc", "cabal", "stack"), ("haskell-language-server-wrapper",), ("ghci",)),
+    LanguageAdapter("Erlang", (".erl", ".hrl"), ("erl", "erlc", "rebar3"), ("erlang_ls",), ("erl")),
+    LanguageAdapter("Elixir", (".ex", ".exs"), ("elixir", "mix"), ("elixir-ls",), ()),
+    LanguageAdapter("SQL", (".sql",), ("sqlite3", "psql"), ("sql-language-server",), ()),
+    LanguageAdapter("Bash", (".sh", ".bash"), ("bash", "sh"), ("bash-language-server",), ("bashdb",)),
+    LanguageAdapter("PowerShell", (".ps1", ".psm1"), ("pwsh", "powershell"), ("powershell-editor-services",), ("vsdbg",)),
+    LanguageAdapter("Assembly", (".asm", ".s", ".S"), ("as", "nasm", "yasm"), ("clangd",), ("gdb", "lldb-dap")),
+    LanguageAdapter("HTML", (".html", ".htm", ".vue", ".svelte"), ("node",), ("vscode-html-language-server",), ()),
+    LanguageAdapter("CSS", (".css", ".scss", ".sass", ".less"), ("node",), ("vscode-css-language-server",), ()),
+    LanguageAdapter("JSON", (".json", ".jsonc"), ("python",), ("vscode-json-language-server",), ()),
+    LanguageAdapter("YAML", (".yaml", ".yml"), ("python",), ("yaml-language-server",), ()),
+    LanguageAdapter("Markdown", (".md", ".markdown", ".rst"), ("python",), ("marksman",), ()),
+    LanguageAdapter("Dockerfile", (), ("docker",), ("docker-langserver",), ()),
+    LanguageAdapter("Malbolge", (".mal", ".mb"), (), (), ()),
+)
+_LANGUAGE_BY_EXTENSION = {
+    extension: adapter.name
+    for adapter in LANGUAGES
+    for extension in adapter.extensions
+}
+_LANGUAGE_BY_NAME = {adapter.name.casefold(): adapter for adapter in LANGUAGES}
+
+TOOLCHAINS = (
+    ("git", "source-control"), ("gh", "github"), ("cmake", "build"),
+    ("ninja", "build"), ("make", "build"), ("cc", "native"),
+    ("clang", "native"), ("gcc", "native"), ("c++", "native"),
+    ("clang++", "native"), ("g++", "native"), ("rustc", "native"),
+    ("cargo", "native"), ("python", "runtime"), ("node", "runtime"),
+    ("npm", "packages"), ("pnpm", "packages"), ("yarn", "packages"),
+    ("go", "native"), ("dotnet", "native"), ("java", "runtime"),
+    ("javac", "native"), ("kotlinc", "native"), ("gradle", "build"),
+    ("mvn", "build"), ("swift", "native"), ("php", "runtime"),
+    ("composer", "packages"), ("ruby", "runtime"), ("bundle", "packages"),
+    ("lua", "runtime"), ("luajit", "runtime"), ("zig", "native"),
+    ("ghc", "native"), ("cabal", "build"), ("erl", "runtime"),
+    ("erlc", "native"), ("rebar3", "build"), ("sqlite3", "database"),
+    ("psql", "database"), ("clangd", "lsp"), ("pyright-langserver", "lsp"),
+    ("pylsp", "lsp"), ("rust-analyzer", "lsp"), ("gopls", "lsp"),
+    ("typescript-language-server", "lsp"), ("jdtls", "lsp"),
+    ("omnisharp", "lsp"), ("sourcekit-lsp", "lsp"), ("phpactor", "lsp"),
+    ("solargraph", "lsp"), ("lua-language-server", "lsp"), ("zls", "lsp"),
+    ("marksman", "lsp"), ("yaml-language-server", "lsp"),
+    ("gdb", "debug"), ("lldb", "debug"), ("lldb-dap", "debug"),
+    ("codelldb", "debug"), ("dlv", "debug"), ("debugpy", "debug"),
+    ("reaper-lsp", "lsp"), ("reaper-dap", "debug"),
+)
+
+
+class StudioError(ValueError):
+    """Raised when a workspace, task or project manifest is invalid."""
+
+
+def resolve_workspace_path(workspace: Path | str, candidate: Path | str) -> Path:
+    """Resolve a candidate and reject traversal or symlinks leaving the workspace."""
+    root = Path(workspace).expanduser().resolve()
+    path = Path(candidate)
+    if not path.is_absolute():
+        path = root / path
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root):
+        raise StudioError("path escapes the selected workspace")
+    return resolved
+
+
+def detect_language(path: Path | str) -> str:
+    """Detect a language from a filename or extension; unknown files remain editable."""
+    item = Path(path)
+    name = item.name.casefold()
+    if name == "dockerfile":
+        return "Dockerfile"
+    if name in {"makefile", "gnumakefile"}:
+        return "C/C++ Build"
+    if name == "cmakelists.txt" or name.endswith(".cmake"):
+        return "CMake"
+    if name == "rakefile":
+        return "Ruby"
+    if name in {"build.gradle", "build.gradle.kts"}:
+        return "Gradle"
+    if name == "rebar.config":
+        return "Erlang"
+    return _LANGUAGE_BY_EXTENSION.get(item.suffix, "Plain Text")
+
+
+def toolchain_inventory(search_path: str | None = None) -> dict:
+    """Inspect PATH only. It never invokes a discovered executable."""
+    tools = []
+    for name, category in TOOLCHAINS:
+        located = shutil.which(name, path=search_path)
+        tools.append({
+            "id": name,
+            "category": category,
+            "available": located is not None,
+            "path": str(Path(located).resolve()) if located else None,
+        })
+    return {
+        "schema": "vhs.polyglot.toolchain-inventory.v1",
+        "probe": "PATH lookup only; no executable invocation",
+        "tools": tools,
+    }
+
+
+def _which(*names: str, lookup: Callable[[str], str | None] = shutil.which) -> str | None:
+    for name in names:
+        located = lookup(name)
+        if located:
+            return located
+    return None
+
+
+def _manifest_commands(root: Path, task: str, source: Path | None) -> tuple[str, ...] | None:
+    manifest = root / ".vhs-ide.json"
+    if not manifest.is_file():
+        return None
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise StudioError(f"cannot read .vhs-ide.json: {error}") from error
+    if not isinstance(data, dict) or data.get("schema") != "vhs.polyglot-workspace.v1":
+        raise StudioError("custom workspace manifest must use vhs.polyglot-workspace.v1")
+    commands = data.get("commands")
+    if not isinstance(commands, dict):
+        raise StudioError("custom workspace manifest requires a commands object")
+    command = commands.get(task)
+    if command is None:
+        return None
+    if not isinstance(command, list) or not command or any(not isinstance(part, str) or not part for part in command):
+        raise StudioError(f"custom {task} command must be a non-empty string array")
+    file_text = str(source) if source else ""
+    expanded = tuple(part.replace("{workspace}", str(root)).replace("{file}", file_text) for part in command)
+    return expanded
+
+
+def task_plan(
+    workspace: Path | str,
+    task: str,
+    source: Path | str | None = None,
+    *,
+    lookup: Callable[[str], str | None] = shutil.which,
+) -> tuple[tuple[str, ...], ...]:
+    """Build a shell-free task plan using native project toolchains.
+
+    Supported tasks are check, build, run and test. Project-specific commands
+    may be declared in .vhs-ide.json as argv arrays; no shell is used.
+    """
+    if task not in {"check", "build", "run", "test"}:
+        raise StudioError("task must be one of: check, build, run, test")
+    root = Path(workspace).expanduser().resolve()
+    if not root.is_dir():
+        raise StudioError("workspace is not a directory")
+    source_path = resolve_workspace_path(root, source) if source is not None else None
+    if source_path is not None and not source_path.is_file():
+        raise StudioError("selected source file does not exist")
+    custom = _manifest_commands(root, task, source_path)
+    if custom is not None:
+        return (custom,)
+
+    language = detect_language(source_path) if source_path else "Plain Text"
+    if language == "Reaper":
+        if source_path is None:
+            return ()
+        if task == "check":
+            return ((sys.executable, "-m", "reaper", "--check", str(source_path)),)
+        if task == "run":
+            return ((sys.executable, "-m", "reaper", str(source_path)),)
+        if task == "test":
+            if (root / "tests").is_dir():
+                return ((sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"),)
+            return ()
+        return ()
+
+    if language == "Python" or (source_path is None and (root / "pyproject.toml").is_file()):
+        if task == "run" and source_path:
+            return ((sys.executable, str(source_path)),)
+        if task in {"check", "build"}:
+            return ((sys.executable, "-m", "compileall", "-q", str(root)),)
+        if task == "test":
+            if (root / "tests").is_dir():
+                pytest = _which("pytest", lookup=lookup)
+                if pytest:
+                    return ((pytest, "-q"),)
+                return ((sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"),)
+            return ()
+
+    if language in {"C", "C++", "C/C++ Build", "CMake"} or (source_path is None and (root / "CMakeLists.txt").is_file()):
+        cmake = _which("cmake", lookup=lookup)
+        if (root / "CMakeLists.txt").is_file() and cmake:
+            if task in {"build", "check"}:
+                return ((cmake, "-S", str(root), "-B", str(root / "build")),
+                        (cmake, "--build", str(root / "build"), "--parallel"))
+            if task == "test":
+                ctest = _which("ctest", lookup=lookup)
+                if ctest:
+                    return ((ctest, "--test-dir", str(root / "build"), "--output-on-failure"),)
+        make = _which("make", "gmake", lookup=lookup)
+        if (root / "Makefile").is_file() and make and task in {"build", "check"}:
+            return ((make, "-j2"),)
+        if (root / "Makefile").is_file() and make and task == "test":
+            return ((make, "test"),)
+
+    if language == "Rust" or (source_path is None and (root / "Cargo.toml").is_file()):
+        cargo = _which("cargo", lookup=lookup)
+        if cargo and (root / "Cargo.toml").is_file():
+            action = {"build": "build", "check": "check", "test": "test", "run": "run"}.get(task)
+            return ((cargo, action),) if action else ()
+
+    if language == "Go" or (source_path is None and (root / "go.mod").is_file()):
+        go = _which("go", lookup=lookup)
+        if go:
+            action = {"build": "build", "check": "vet", "test": "test", "run": "run"}.get(task)
+            target = str(source_path) if task == "run" and source_path else "./..."
+            return ((go, action, target),) if action else ()
+
+    if language in {"JavaScript", "TypeScript"} or (source_path is None and (root / "package.json").is_file()):
+        package = root / "package.json"
+        node = _which("node", lookup=lookup)
+        npm = _which("npm", lookup=lookup)
+        if task == "run" and source_path and node and language == "JavaScript":
+            return ((node, str(source_path)),)
+        if package.is_file() and npm:
+            try:
+                scripts = json.loads(package.read_text(encoding="utf-8")).get("scripts", {})
+            except (OSError, UnicodeError, json.JSONDecodeError, AttributeError):
+                scripts = {}
+            script = {"build": "build", "check": "check", "test": "test"}.get(task)
+            if script and isinstance(scripts, dict) and script in scripts:
+                return ((npm, "run", script),)
+        return ()
+
+    if language == "C#" or (source_path is None and list(root.glob("*.csproj"))):
+        dotnet = _which("dotnet", lookup=lookup)
+        if dotnet:
+            action = {"build": "build", "check": "build", "test": "test", "run": "run"}.get(task)
+            return ((dotnet, action),) if action else ()
+
+    if language == "Java" or (source_path is None and ((root / "pom.xml").is_file() or (root / "build.gradle").is_file())):
+        mvn = _which("mvn", lookup=lookup)
+        gradle = _which("gradle", lookup=lookup)
+        if (root / "pom.xml").is_file() and mvn:
+            return ((mvn, {"build": "package", "check": "verify", "test": "test", "run": "package"}[task]),)
+        if (root / "build.gradle").is_file() and gradle:
+            return ((gradle, {"build": "build", "check": "check", "test": "test", "run": "build"}[task]),)
+
+    if language == "Kotlin" and (root / "build.gradle.kts").is_file():
+        gradle = _which("gradle", lookup=lookup)
+        if gradle:
+            return ((gradle, {"build": "build", "check": "check", "test": "test", "run": "build"}[task]),)
+
+    if language == "Swift" or (source_path is None and (root / "Package.swift").is_file()):
+        swift = _which("swift", lookup=lookup)
+        if swift and (root / "Package.swift").is_file():
+            return ((swift, {"build": "build", "check": "build", "test": "test", "run": "run"}[task]),)
+
+    if language == "PHP" and source_path:
+        php = _which("php", lookup=lookup)
+        if task == "run" and php:
+            return ((php, str(source_path)),)
+        composer = _which("composer", lookup=lookup)
+        if task == "test" and composer and (root / "composer.json").is_file():
+            return ((composer, "test"),)
+
+    if language == "Ruby" and source_path:
+        ruby = _which("ruby", lookup=lookup)
+        if task == "run" and ruby:
+            return ((ruby, str(source_path)),)
+        bundle = _which("bundle", lookup=lookup)
+        if task == "test" and bundle and (root / "Gemfile").is_file():
+            return ((bundle, "exec", "rake", "test"),)
+
+    if language == "Lua" and source_path:
+        lua = _which("lua", "luajit", lookup=lookup)
+        if task == "run" and lua:
+            return ((lua, str(source_path)),)
+
+    if language == "Zig" and (root / "build.zig").is_file():
+        zig = _which("zig", lookup=lookup)
+        if zig:
+            return ((zig, {"build": "build", "check": "build", "test": "build", "run": "build"}[task]),)
+
+    if language == "Haskell" and (root / "*.cabal").exists():
+        cabal = _which("cabal", lookup=lookup)
+        if cabal:
+            return ((cabal, {"build": "build", "check": "build", "test": "test", "run": "run"}[task]),)
+
+    if language == "Erlang" and (root / "rebar.config").is_file():
+        rebar = _which("rebar3", lookup=lookup)
+        if rebar:
+            return ((rebar, {"build": "compile", "check": "compile", "test": "eunit", "run": "compile"}[task]),)
+
+    if language == "Bash" and source_path:
+        bash = _which("bash", "sh", lookup=lookup)
+        if task == "check" and bash:
+            return ((bash, "-n", str(source_path)),)
+        if task == "run" and bash:
+            return ((bash, str(source_path)),)
+
+    if language == "PowerShell" and source_path:
+        shell = _which("pwsh", "powershell", lookup=lookup)
+        if task == "run" and shell:
+            return ((shell, "-NoProfile", "-File", str(source_path)),)
+
+    if language == "SQL":
+        return ()
+
+    return ()
+
+
+def search_workspace(workspace: Path | str, query: str) -> list[tuple[str, int, str]]:
+    """Search bounded UTF-8 text files without traversing generated directories."""
+    needle = query.strip().casefold()
+    if not needle:
+        raise StudioError("search query cannot be empty")
+    root = Path(workspace).expanduser().resolve()
+    matches: list[tuple[str, int, str]] = []
+    scanned = 0
+    for current, dirs, files in os.walk(root):
+        dirs[:] = sorted(name for name in dirs if name not in IGNORED_DIRS and not name.startswith(".cache"))
+        for filename in sorted(files):
+            path = Path(current) / filename
+            if path.suffix not in TEXT_SUFFIXES and filename not in {"Dockerfile", "Makefile", "CMakeLists.txt"}:
+                continue
+            scanned += 1
+            if scanned > MAX_SEARCH_FILES:
+                return matches
+            try:
+                if path.stat().st_size > MAX_FILE_BYTES:
+                    continue
+                lines = path.read_text(encoding="utf-8").splitlines()
+            except (OSError, UnicodeError):
+                continue
+            for line_number, line in enumerate(lines, 1):
+                if needle in line.casefold():
+                    relative = path.relative_to(root).as_posix()
+                    matches.append((relative, line_number, line.strip()[:240]))
+                    if len(matches) >= MAX_SEARCH_RESULTS:
+                        return matches
+    return matches
+
+
+def git_command(workspace: Path | str, action: str, *, message: str = "", file_path: Path | str | None = None) -> tuple[str, ...]:
+    """Return a narrowly-scoped Git argv. No shell, force operations or implicit staging."""
+    root = Path(workspace).expanduser().resolve()
+    if not root.is_dir() or not (root / ".git").exists():
+        raise StudioError("selected workspace is not a Git repository")
+    git = shutil.which("git")
+    if not git:
+        raise StudioError("Git is not available on PATH")
+    commands = {
+        "status": ("status", "--short", "--branch"),
+        "diff": ("diff", "--stat"),
+        "log": ("log", "-5", "--oneline", "--decorate"),
+        "branch": ("branch", "--show-current"),
+        "fetch": ("fetch", "--all", "--prune"),
+        "pull": ("pull", "--ff-only"),
+        "push": ("push",),
+    }
+    if action in commands:
+        return (git, *commands[action])
+    if action == "stage-file":
+        if file_path is None:
+            raise StudioError("choose a file before staging")
+        path = resolve_workspace_path(root, file_path)
+        if not path.is_file():
+            raise StudioError("selected file does not exist")
+        return (git, "add", "--", path.relative_to(root).as_posix())
+    if action == "commit":
+        clean_message = message.strip()
+        if not clean_message:
+            raise StudioError("commit message cannot be empty")
+        return (git, "commit", "-m", clean_message)
+    raise StudioError("unsupported Git action")
+
+
+def _read_text(path: Path) -> str:
+    if path.stat().st_size > MAX_FILE_BYTES:
+        raise StudioError(f"file exceeds the {MAX_FILE_BYTES}-byte editor limit")
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise StudioError("file is not UTF-8 text") from error
+
+
+def _write_text(path: Path, content: str) -> None:
+    if len(content.encode("utf-8")) > MAX_FILE_BYTES:
+        raise StudioError(f"file exceeds the {MAX_FILE_BYTES}-byte editor limit")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8", newline="\n")
+
+
+def launch_gui(workspace: Path | None = None) -> int:
+    """Start the Tk desktop shell; imported lazily so the core remains headless-testable."""
+    try:
+        import tkinter as tk
+        from tkinter import filedialog, messagebox, simpledialog, ttk
+    except ImportError as error:
+        raise StudioError("Tkinter is required for the desktop interface") from error
+
+    class PolyglotWindow:
+        def __init__(self, root: tk.Tk) -> None:
+            self.root = root
+            self.root.title(f"{APP_TITLE} · {APP_VERSION}")
+            self.root.geometry("1660x1000")
+            self.root.minsize(1180, 760)
+            self.workspace: Path | None = None
+            self.open_buffers: dict[str, tk.Text] = {}
+            self.dirty: set[str] = set()
+            self.events: queue.Queue[tuple[str, str]] = queue.Queue()
+            self.current_repo: Repository | None = None
+            self._closing = False
+            self._build_styles()
+            self._build_header()
+            self._build_toolbar()
+            self._build_main()
+            self._build_status()
+            self._set_workspace(workspace)
+            self._refresh_tools()
+            self.root.after(100, self._drain_events)
+            self.root.protocol("WM_DELETE_WINDOW", self._close)
+
+        def _build_styles(self) -> None:
+            style = ttk.Style(self.root)
+            try:
+                style.theme_use("clam")
+            except tk.TclError:
+                pass
+            style.configure("TFrame", background="#090909")
+            style.configure("TLabel", background="#090909", foreground="#f4f4f4")
+            style.configure("Title.TLabel", font=("Segoe UI Semibold", 17), foreground="#f5d800")
+            style.configure("Section.TLabel", font=("Segoe UI Semibold", 10), foreground="#f5d800")
+            style.configure("TButton", padding=(8, 6), background="#1b1b1b", foreground="#f5f5f5")
+            style.map("TButton", background=[("active", "#3a3400"), ("pressed", "#5b5000")])
+            style.configure("Treeview", background="#111111", fieldbackground="#111111", foreground="#e8e8e8", rowheight=25)
+            style.map("Treeview", background=[("selected", "#5a4e00")], foreground=[("selected", "#ffffff")])
+            style.configure("TNotebook", background="#090909", borderwidth=0)
+            style.configure("TNotebook.Tab", background="#171717", foreground="#eeeeee", padding=(10, 6))
+            style.map("TNotebook.Tab", background=[("selected", "#3b3300")], foreground=[("selected", "#ffffff")])
+            style.configure("Vertical.TScrollbar", background="#292929", troughcolor="#090909")
+
+        def _panel(self, parent, title: str):
+            outer = ttk.Frame(parent)
+            label = ttk.Label(outer, text=title, style="Section.TLabel")
+            label.pack(anchor="w", padx=8, pady=(7, 4))
+            return outer
+
+        def _action_button(self, parent, label: str, command, *, width: int = 0):
+            options = {"text": label, "command": command}
+            if width:
+                options["width"] = width
+            return ttk.Button(parent, **options)
+
+        def _build_header(self) -> None:
+            header = ttk.Frame(self.root)
+            header.pack(fill="x", padx=10, pady=(8, 4))
+            ttk.Label(header, text="VHS POLYGLOT STUDIO", style="Title.TLabel").pack(side="left")
+            ttk.Label(header, text="  ONE WORKSPACE  /  MANY NATIVE TOOLCHAINS  /  SHARED CONTROL PLANE").pack(side="left", padx=14)
+            self.workspace_label = ttk.Label(header, text="NO WORKSPACE")
+            self.workspace_label.pack(side="right")
+
+        def _build_toolbar(self) -> None:
+            toolbar = ttk.Frame(self.root)
+            toolbar.pack(fill="x", padx=8, pady=4)
+            groups = (
+                (("Open folder", self.choose_workspace), ("Open file", self.open_file), ("Save", self.save_current), ("Save all", self.save_all), ("New file", self.new_file)),
+                (("Find", self.find_in_workspace), ("Command palette", self.command_palette), ("Refresh", self.refresh_all)),
+                (("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")), ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")), ("Format", self.format_current), ("Debug bridge", self.show_debug_status)),
+                (("Git status", lambda: self.git_action("status")), ("Stage file", self.stage_current), ("Commit staged", self.commit), ("Fetch", lambda: self.git_action("fetch")), ("Pull FF", lambda: self.git_action("pull")), ("Push", lambda: self.git_action("push"))),
+                (("Clone fleet", self.clone_fleet), ("Sync fleet", self.sync_fleet)),
+            )
+            for group in groups:
+                frame = ttk.Frame(toolbar)
+                frame.pack(side="left", padx=(0, 7))
+                for label, command in group:
+                    self._action_button(frame, label, command).pack(side="left", padx=2)
+
+        def _build_main(self) -> None:
+            split = ttk.Panedwindow(self.root, orient="horizontal")
+            split.pack(fill="both", expand=True, padx=8, pady=5)
+            left = ttk.Frame(split, width=270)
+            center = ttk.Frame(split)
+            right = ttk.Frame(split, width=260)
+            split.add(left, weight=1)
+            split.add(center, weight=5)
+            split.add(right, weight=1)
+
+            self.left_tabs = ttk.Notebook(left)
+            self.left_tabs.pack(fill="both", expand=True)
+            file_page = self._panel(self.left_tabs, "WORKSPACE EXPLORER")
+            self.file_tree = ttk.Treeview(file_page, columns=("kind",), show="tree")
+            self.file_tree.pack(fill="both", expand=True, padx=5, pady=4)
+            self.file_tree.bind("<Double-1>", self.open_tree_item)
+            self.left_tabs.add(file_page, text="Files")
+
+            fleet_page = self._panel(self.left_tabs, "REPOSITORY FEDERATION")
+            self.fleet_tree = ttk.Treeview(fleet_page, columns=("languages",), show="tree headings")
+            self.fleet_tree.heading("#0", text="Repository / responsibility")
+            self.fleet_tree.heading("languages", text="Languages")
+            self.fleet_tree.column("#0", width=190, stretch=True)
+            self.fleet_tree.column("languages", width=115, stretch=False)
+            self.fleet_tree.pack(fill="both", expand=True, padx=5, pady=4)
+            for repo in FLEET:
+                self.fleet_tree.insert("", "end", iid=repo.name, text=f"{repo.name} · {repo.role}", values=(", ".join(repo.languages)))
+            self.fleet_tree.bind("<<TreeviewSelect>>", self.select_repo)
+            fleet_actions = ttk.Frame(fleet_page)
+            fleet_actions.pack(fill="x", padx=5, pady=4)
+            self._action_button(fleet_actions, "Clone selected", self.clone_selected).pack(side="left", padx=2)
+            self._action_button(fleet_actions, "Open local", self.open_selected_repo).pack(side="left", padx=2)
+            self.left_tabs.add(fleet_page, text="Fleet")
+
+            self.editor_tabs = ttk.Notebook(center)
+            self.editor_tabs.pack(fill="both", expand=True)
+            self.editor_tabs.bind("<<NotebookTabChanged>>", self._tab_changed)
+            bottom = ttk.Panedwindow(center, orient="vertical")
+            bottom.pack(fill="both", expand=False)
+            output_frame = ttk.Frame(bottom, height=210)
+            bottom.add(output_frame, weight=1)
+            self.output_tabs = ttk.Notebook(output_frame)
+            self.output_tabs.pack(fill="both", expand=True)
+            self.output = self._output_tab("Output")
+            self.problems = self._output_tab("Problems")
+            self.git_output = self._output_tab("Git")
+            self.search_output = self._output_tab("Search")
+            self.output_tabs.add(self.output, text="Output")
+            self.output_tabs.add(self.problems, text="Problems")
+            self.output_tabs.add(self.git_output, text="Git")
+            self.output_tabs.add(self.search_output, text="Search")
+
+            right_tabs = ttk.Notebook(right)
+            right_tabs.pack(fill="both", expand=True)
+            tool_page = self._panel(right_tabs, "LOCAL TOOLCHAINS")
+            self.tools_tree = ttk.Treeview(tool_page, columns=("state",), show="tree headings")
+            self.tools_tree.heading("#0", text="Tool / adapter")
+            self.tools_tree.heading("state", text="State")
+            self.tools_tree.column("#0", width=175)
+            self.tools_tree.column("state", width=65, stretch=False)
+            self.tools_tree.pack(fill="both", expand=True, padx=5, pady=4)
+            right_tabs.add(tool_page, text="Tools")
+            task_page = self._panel(right_tabs, "ACTIVE CONTEXT")
+            self.context_label = tk.StringVar(value="Open a workspace to inspect project context.")
+            ttk.Label(task_page, textvariable=self.context_label, wraplength=230, justify="left").pack(fill="x", padx=8, pady=8)
+            self.language_label = tk.StringVar(value="Language: —")
+            self.status_label = tk.StringVar(value="Ready")
+            ttk.Label(task_page, textvariable=self.language_label, style="Section.TLabel").pack(anchor="w", padx=8, pady=4)
+            for name, command in (
+                ("Workspace overview", self.show_workspace_overview),
+                ("Language matrix", self.show_language_matrix),
+                ("Toolchain refresh", self._refresh_tools),
+                ("Command reference", self.show_command_reference),
+            ):
+                self._action_button(task_page, name, command).pack(fill="x", padx=8, pady=3)
+            right_tabs.add(task_page, text="Context")
+
+        def _output_tab(self, title: str) -> tk.Frame:
+            frame = ttk.Frame(self.output_tabs if hasattr(self, "output_tabs") else self.root)
+            text = tk.Text(frame, height=9, wrap="word", background="#101010", foreground="#e8e8e8",
+                           insertbackground="#f5d800", borderwidth=0, font=("Cascadia Code", 9))
+            scroll = ttk.Scrollbar(frame, command=text.yview)
+            text.configure(yscrollcommand=scroll.set, state="disabled")
+            scroll.pack(side="right", fill="y")
+            text.pack(fill="both", expand=True)
+            frame.text = text
+            return frame
+
+        def _build_status(self) -> None:
+            bar = ttk.Frame(self.root)
+            bar.pack(fill="x", padx=10, pady=(2, 8))
+            ttk.Label(bar, textvariable=self.status_label).pack(side="left")
+            ttk.Label(bar, text=f"{len(FLEET)} repositories · {len(LANGUAGES)} language profiles · local-first").pack(side="right")
+
+        def _write(self, frame, message: str) -> None:
+            widget = frame.text
+            widget.configure(state="normal")
+            widget.insert("end", message.rstrip() + "\n")
+            widget.see("end")
+            widget.configure(state="disabled")
+
+        def log(self, message: str, *, pane=None) -> None:
+            self._write(pane or self.output, message)
+            self.status_label.set(message.splitlines()[0][:150])
+
+        def _drain_events(self) -> None:
+            if self._closing:
+                return
+            while True:
+                try:
+                    kind, message = self.events.get_nowait()
+                except queue.Empty:
+                    break
+                self.log(message, pane=self.git_output if kind == "git" else self.output)
+            self.root.after(100, self._drain_events)
+
+        def _set_workspace(self, path: Path | None) -> None:
+            if path is None:
+                self.workspace = None
+                self.workspace_label.configure(text="NO WORKSPACE")
+                self.file_tree.delete(*self.file_tree.get_children())
+                self.context_label.set("Open a parent folder containing one or more repositories, or open a single project.")
+                return
+            root = Path(path).expanduser().resolve()
+            if not root.is_dir():
+                messagebox.showerror(APP_TITLE, "Workspace folder does not exist.")
+                return
+            self.workspace = root
+            self.workspace_label.configure(text=str(root))
+            self.context_label.set(f"Workspace: {root}\n\nProject folders remain separate. The IDE shares navigation, tasks, tool discovery and Git controls without rewriting their build systems.")
+            self.refresh_tree()
+            self.log(f"Workspace opened: {root}")
+
+        def choose_workspace(self) -> None:
+            chosen = filedialog.askdirectory(title="Open workspace or fleet root", initialdir=str(self.workspace or Path.home()))
+            if chosen:
+                self._set_workspace(Path(chosen))
+
+        def _refresh_tools(self) -> None:
+            self.tools_tree.delete(*self.tools_tree.get_children())
+            inventory = toolchain_inventory()
+            for entry in inventory["tools"]:
+                self.tools_tree.insert("", "end", iid=entry["id"], text=f"{entry['id']}  [{entry['category']}]",
+                                       values=("READY" if entry["available"] else "—"))
+            self.log(inventory["probe"])
+
+        def refresh_tree(self) -> None:
+            self.file_tree.delete(*self.file_tree.get_children())
+            if not self.workspace:
+                return
+            root_id = self.file_tree.insert("", "end", iid=".", text=self.workspace.name or str(self.workspace), open=True)
+            count = 0
+            for current, dirs, files in os.walk(self.workspace):
+                current_path = Path(current)
+                relative_dir = current_path.relative_to(self.workspace)
+                dirs[:] = sorted(name for name in dirs if name not in IGNORED_DIRS and not name.startswith(".cache"))
+                parent_id = "." if relative_dir == Path(".") else relative_dir.as_posix()
+                depth = len(relative_dir.parts)
+                if depth >= 5:
+                    dirs[:] = []
+                for name in dirs:
+                    rel = (relative_dir / name).as_posix()
+                    if not self.file_tree.exists(rel):
+                        self.file_tree.insert(parent_id, "end", iid=rel, text=f"▸ {name}", open=False)
+                        count += 1
+                for name in sorted(files):
+                    path = current_path / name
+                    if path.suffix not in TEXT_SUFFIXES and name not in {"Dockerfile", "Makefile", "CMakeLists.txt", ".vhs-ide.json"}:
+                        continue
+                    rel = (relative_dir / name).as_posix()
+                    if not self.file_tree.exists(rel):
+                        self.file_tree.insert(parent_id, "end", iid=rel, text=name)
+                        count += 1
+                    if count >= MAX_TREE_ENTRIES:
+                        self.log("Explorer entry limit reached; narrow the workspace to a project folder.")
+                        return
+
+        def open_tree_item(self, _event=None) -> None:
+            selection = self.file_tree.selection()
+            if not selection or not self.workspace:
+                return
+            relative = selection[0]
+            if relative == ".":
+                return
+            path = resolve_workspace_path(self.workspace, relative)
+            if path.is_file():
+                self.open_path(path)
+            elif path.is_dir():
+                item = self.file_tree.item(relative, "open")
+                self.file_tree.item(relative, open=not item)
+
+        def open_file(self) -> None:
+            if not self.workspace:
+                self.choose_workspace()
+            if not self.workspace:
+                return
+            chosen = filedialog.askopenfilename(title="Open source file", initialdir=str(self.workspace))
+            if chosen:
+                path = resolve_workspace_path(self.workspace, chosen)
+                self.open_path(path)
+
+        def open_path(self, path: Path) -> None:
+            if not self.workspace:
+                return
+            path = resolve_workspace_path(self.workspace, path)
+            key = path.relative_to(self.workspace).as_posix()
+            if key in self.open_buffers:
+                for tab_id in self.editor_tabs.tabs():
+                    if self.editor_tabs.tab(tab_id, "text") == key:
+                        self.editor_tabs.select(tab_id)
+                        return
+            try:
+                content = _read_text(path)
+            except (OSError, StudioError) as error:
+                messagebox.showerror(APP_TITLE, str(error))
+                return
+            frame = ttk.Frame(self.editor_tabs)
+            editor = tk.Text(frame, undo=True, wrap="none", background="#0d0d0d", foreground="#eeeeee",
+                             insertbackground="#f5d800", selectbackground="#5a4e00",
+                             font=("Cascadia Code", 10), padx=8, pady=8)
+            yscroll = ttk.Scrollbar(frame, orient="vertical", command=editor.yview)
+            xscroll = ttk.Scrollbar(frame, orient="horizontal", command=editor.xview)
+            editor.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
+            yscroll.pack(side="right", fill="y")
+            xscroll.pack(side="bottom", fill="x")
+            editor.pack(fill="both", expand=True)
+            editor.insert("1.0", content)
+            editor.edit_modified(False)
+            editor.bind("<<Modified>>", lambda event, item=key: self._buffer_modified(item))
+            self.editor_tabs.add(frame, text=path.name, padding=2)
+            self.editor_tabs.tab(frame, text=path.name, compound="left")
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, state="normal")
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.editor_tabs.tab(frame, text=path.name)
+            self.open_buffers[key] = editor
+            self.editor_tabs.select(frame)
+            self.current_key = key
+            lang = detect_language(path)
+            self.language_label.set(f"Language: {lang}")
+            self.log(f"Opened {key} · {lang}")
+
+        def _buffer_modified(self, key: str) -> None:
+            editor = self.open_buffers.get(key)
+            if editor and editor.edit_modified():
+                self.dirty.add(key)
+                editor.edit_modified(False)
+                self._update_tab_label(key)
+
+        def _update_tab_label(self, key: str) -> None:
+            for tab_id in self.editor_tabs.tabs():
+                if self.editor_tabs.tab(tab_id, "text").replace(" ●", "") == Path(key).name:
+                    self.editor_tabs.tab(tab_id, text=Path(key).name + (" ●" if key in self.dirty else ""))
+                    break
+
+        def _tab_changed(self, _event=None) -> None:
+            selected = self.editor_tabs.select()
+            if not selected or not self.workspace:
+                return
+            for key, editor in self.open_buffers.items():
+                for tab_id in self.editor_tabs.tabs():
+                    if tab_id == selected and self.editor_tabs.tab(tab_id, "text").replace(" ●", "") == Path(key).name:
+                        self.current_key = key
+                        self.language_label.set(f"Language: {detect_language(key)}")
+                        self.context_label.set(f"File: {key}\nLanguage: {detect_language(key)}\nSize limit: {MAX_FILE_BYTES:,} bytes")
+                        return
+
+        def _current(self) -> tuple[str, tk.Text] | tuple[None, None]:
+            if not self.workspace:
+                return None, None
+            selected = self.editor_tabs.select()
+            if not selected:
+                return None, None
+            for key, editor in self.open_buffers.items():
+                if selected == str(editor.master):
+                    return key, editor
+                if self.editor_tabs.tab(selected, "text").replace(" ●", "") == Path(key).name:
+                    return key, editor
+            return None, None
+
+        def _write_buffer(self, key: str, editor: tk.Text) -> None:
+            path = resolve_workspace_path(self.workspace, key)
+            _write_text(path, editor.get("1.0", "end-1c"))
+            self.dirty.discard(key)
+            self._update_tab_label(key)
+            self.log(f"Saved {key}")
+
+        def save_current(self) -> None:
+            key, editor = self._current()
+            if not key or not editor:
+                self.log("No active editor buffer.")
+                return
+            try:
+                self._write_buffer(key, editor)
+            except (OSError, StudioError) as error:
+                messagebox.showerror(APP_TITLE, str(error))
+
+        def save_all(self) -> None:
+            if not self.workspace:
+                return
+            for key in tuple(self.dirty):
+                editor = self.open_buffers.get(key)
+                if editor:
+                    try:
+                        self._write_buffer(key, editor)
+                    except (OSError, StudioError) as error:
+                        messagebox.showerror(APP_TITLE, str(error))
+                        return
+            self.log("All modified buffers saved.")
+
+        def new_file(self) -> None:
+            if not self.workspace:
+                self.choose_workspace()
+            if not self.workspace:
+                return
+            name = simpledialog.askstring(APP_TITLE, "New file path relative to workspace:")
+            if not name:
+                return
+            try:
+                path = resolve_workspace_path(self.workspace, name)
+                if path.exists():
+                    raise StudioError("file already exists")
+                _write_text(path, "")
+                self.refresh_tree()
+                self.open_path(path)
+            except (OSError, StudioError) as error:
+                messagebox.showerror(APP_TITLE, str(error))
+
+        def run_task(self, task: str) -> None:
+            key, _editor = self._current()
+            if not self.workspace:
+                messagebox.showinfo(APP_TITLE, "Open a workspace first.")
+                return
+            source = resolve_workspace_path(self.workspace, key) if key else None
+            try:
+                plan = task_plan(self.workspace, task, source)
+            except StudioError as error:
+                messagebox.showerror(APP_TITLE, str(error))
+                return
+            if not plan:
+                self.log(f"No safe default {task} action for this context. Add an argv array to .vhs-ide.json or select a supported project source.")
+                return
+            pretty = "\n".join("  " + " ".join(argv) for argv in plan)
+            if not messagebox.askyesno(APP_TITLE, f"This will execute project code or build tools in the selected workspace.\n\n{task.upper()} plan:\n{pretty}\n\nRun only trusted source code. Continue?"):
+                return
+            self._run_async(plan, self.workspace, f"{task.upper()}")
+
+        def _run_async(self, plan: Sequence[Sequence[str]], cwd: Path, label: str, *, pane: str = "output") -> None:
+            def worker() -> None:
+                for argv in plan:
+                    self.events.put((pane, f"$ {' '.join(argv)}"))
+                    try:
+                        result = subprocess.run(
+                            list(argv), cwd=cwd, shell=False, capture_output=True,
+                            text=True, errors="replace", timeout=MAX_TASK_SECONDS,
+                            check=False,
+                        )
+                    except (OSError, subprocess.TimeoutExpired) as error:
+                        self.events.put((pane, f"{label} failed: {error}"))
+                        return
+                    if result.stdout:
+                        self.events.put((pane, result.stdout))
+                    if result.stderr:
+                        self.events.put((pane, result.stderr))
+                    if result.returncode != 0:
+                        self.events.put((pane, f"{label} stopped with exit code {result.returncode}"))
+                        return
+                self.events.put((pane, f"{label} completed successfully."))
+            threading.Thread(target=worker, daemon=True).start()
+
+        def format_current(self) -> None:
+            key, editor = self._current()
+            if not key or not self.workspace:
+                self.log("Open a source file before formatting.")
+                return
+            path = resolve_workspace_path(self.workspace, key)
+            language = detect_language(path)
+            formatters = {
+                "Python": (("ruff", "format", str(path)), ("black", str(path))),
+                "C": (("clang-format", "-i", str(path)),),
+                "C++": (("clang-format", "-i", str(path)),),
+                "JavaScript": (("prettier", "--write", str(path)),),
+                "TypeScript": (("prettier", "--write", str(path)),),
+                "JSON": (("prettier", "--write", str(path)),),
+                "CSS": (("prettier", "--write", str(path)),),
+                "HTML": (("prettier", "--write", str(path)),),
+                "Rust": (("rustfmt", str(path)),),
+                "Go": (("gofmt", "-w", str(path)),),
+                "Swift": (("swift-format", "format", "--in-place", str(path)),),
+            }
+            candidates = formatters.get(language, ())
+            command = next((candidate for candidate in candidates if shutil.which(candidate[0])), None)
+            if not command:
+                self.log(f"No known formatter found for {language}.")
+                return
+            if not messagebox.askyesno(APP_TITLE, f"Formatter will modify {key}:\n{' '.join(command)}\n\nContinue?"):
+                return
+            self._run_async((command,), self.workspace, "FORMAT")
+            self.events.put(("output", "Formatter started; reload the file after completion if external changes are not visible."))
+
+        def git_action(self, action: str) -> None:
+            if not self.workspace:
+                return
+            root = self._git_root(self.workspace)
+            if root is None:
+                self.log("No Git repository found in the workspace root.")
+                return
+            try:
+                argv = git_command(root, action)
+            except StudioError as error:
+                self.log(str(error), pane=self.git_output)
+                return
+            if action in {"fetch", "pull", "push"}:
+                if not messagebox.askyesno(APP_TITLE, f"Run explicit Git network action?\n\n{' '.join(argv)}"):
+                    return
+            self._run_async((argv,), root, f"GIT {action.upper()}", pane="git")
+
+        def _git_root(self, path: Path) -> Path | None:
+            current = path.resolve()
+            for candidate in (current, *current.parents):
+                if (candidate / ".git").exists():
+                    return candidate
+            return None
+
+        def stage_current(self) -> None:
+            key, _editor = self._current()
+            if not key or not self.workspace:
+                self.log("Choose a file tab before staging.")
+                return
+            root = self._git_root(resolve_workspace_path(self.workspace, key))
+            if root is None:
+                self.log("Current file is not inside a Git repository.", pane=self.git_output)
+                return
+            try:
+                argv = git_command(root, "stage-file", file_path=resolve_workspace_path(self.workspace, key))
+            except StudioError as error:
+                self.log(str(error), pane=self.git_output)
+                return
+            self._run_async((argv,), root, "GIT STAGE", pane="git")
+
+        def commit(self) -> None:
+            if not self.workspace:
+                return
+            root = self._git_root(self.workspace)
+            if root is None:
+                self.log("No Git repository found.", pane=self.git_output)
+                return
+            message = simpledialog.askstring(APP_TITLE, "Commit message (only already-staged files will be committed):")
+            if not message:
+                return
+            try:
+                argv = git_command(root, "commit", message=message)
+            except StudioError as error:
+                messagebox.showerror(APP_TITLE, str(error))
+                return
+            if messagebox.askyesno(APP_TITLE, f"Commit staged changes?\n\n{' '.join(argv)}"):
+                self._run_async((argv,), root, "GIT COMMIT", pane="git")
+
+        def find_in_workspace(self) -> None:
+            if not self.workspace:
+                return
+            query = simpledialog.askstring(APP_TITLE, "Search in workspace:")
+            if not query:
+                return
+            try:
+                results = search_workspace(self.workspace, query)
+            except StudioError as error:
+                messagebox.showerror(APP_TITLE, str(error))
+                return
+            self.search_output.text.configure(state="normal")
+            self.search_output.text.delete("1.0", "end")
+            for relative, line, content in results:
+                self.search_output.text.insert("end", f"{relative}:{line}: {content}\n")
+            self.search_output.text.configure(state="disabled")
+            self.output_tabs.select(self.search_output)
+            self.log(f"Search found {len(results)} matches.", pane=self.search_output)
+
+        def select_repo(self, _event=None) -> None:
+            selected = self.fleet_tree.selection()
+            if not selected:
+                return
+            name = selected[0]
+            self.current_repo = next((repo for repo in FLEET if repo.name == name), None)
+            if self.current_repo:
+                local = self.workspace / name if self.workspace else None
+                state = "present" if local and local.is_dir() else "not cloned"
+                self.context_label.set(f"{name}\n{self.current_repo.role}\n\nLanguages: {', '.join(self.current_repo.languages)}\nLocal checkout: {state}\n\nGitHub: {self.current_repo.url.removesuffix('.git')}")
+
+        def clone_selected(self) -> None:
+            if not self.workspace or not self.current_repo:
+                messagebox.showinfo(APP_TITLE, "Select a repository in the Fleet tab and open a parent workspace first.")
+                return
+            self._clone_repositories((self.current_repo,))
+
+        def clone_fleet(self) -> None:
+            if not self.workspace:
+                self.choose_workspace()
+            if not self.workspace:
+                return
+            missing = tuple(repo for repo in FLEET if not (self.workspace / repo.folder_name).exists())
+            if not missing:
+                self.log("All listed fleet repositories already have local folders.")
+                return
+            names = ", ".join(repo.name for repo in missing)
+            if not messagebox.askyesno(APP_TITLE, f"Clone {len(missing)} repositories into:\n{self.workspace}\n\n{names}\n\nThis uses GitHub over the network and does not merge their source trees. Continue?"):
+                return
+            self._clone_repositories(missing)
+
+        def _clone_repositories(self, repositories: Iterable[Repository]) -> None:
+            if not self.workspace:
+                return
+            selected = tuple(repositories)
+            git = shutil.which("git")
+            if not git:
+                self.log("Git is not available on PATH.", pane=self.git_output)
+                return
+            root = self.workspace
+
+            def worker() -> None:
+                for repo in selected:
+                    destination = root / repo.folder_name
+                    if destination.exists():
+                        self.events.put(("git", f"SKIP {repo.name}: destination already exists."))
+                        continue
+                    self.events.put(("git", f"$ git clone {repo.url} {destination}"))
+                    try:
+                        result = subprocess.run([git, "clone", "--", repo.url, str(destination)],
+                                                cwd=root, shell=False, capture_output=True,
+                                                text=True, errors="replace", timeout=1800, check=False)
+                    except (OSError, subprocess.TimeoutExpired) as error:
+                        self.events.put(("git", f"CLONE {repo.name} failed: {error}"))
+                        continue
+                    if result.returncode == 0:
+                        self.events.put(("git", f"CLONED {repo.name}"))
+                    else:
+                        self.events.put(("git", f"CLONE {repo.name} failed ({result.returncode}): {result.stderr[-1200:]}"))
+                self.events.put(("git", "Fleet clone pass completed."))
+                self.root.after(0, self.refresh_tree)
+            threading.Thread(target=worker, daemon=True).start()
+
+        def sync_fleet(self) -> None:
+            if not self.workspace:
+                return
+            repositories = tuple(repo for repo in FLEET if (self.workspace / repo.folder_name / ".git").exists())
+            if not repositories:
+                self.log("No cloned fleet repositories found.")
+                return
+            if not messagebox.askyesno(APP_TITLE, f"Fetch remote refs for {len(repositories)} local repositories?\nNo checkout will be changed and no merge will be performed."):
+                return
+            git = shutil.which("git")
+            if not git:
+                self.log("Git is not available on PATH.", pane=self.git_output)
+                return
+            root = self.workspace
+
+            def worker() -> None:
+                for repo in repositories:
+                    cwd = root / repo.folder_name
+                    result = subprocess.run([git, "fetch", "--all", "--prune"], cwd=cwd,
+                                            shell=False, capture_output=True, text=True,
+                                            errors="replace", timeout=MAX_TASK_SECONDS, check=False)
+                    self.events.put(("git", f"{repo.name}: fetch {'OK' if result.returncode == 0 else 'FAILED'}"))
+                    if result.stderr:
+                        self.events.put(("git", result.stderr[-1000:]))
+                self.events.put(("git", "Fleet fetch pass completed. Working trees were not modified."))
+            threading.Thread(target=worker, daemon=True).start()
+
+        def open_selected_repo(self) -> None:
+            if not self.workspace or not self.current_repo:
+                return
+            path = self.workspace / self.current_repo.folder_name
+            if path.is_dir():
+                self._set_workspace(path)
+            else:
+                messagebox.showinfo(APP_TITLE, f"{self.current_repo.name} is not cloned under the current workspace.")
+
+        def show_workspace_overview(self) -> None:
+            if not self.workspace:
+                return
+            repos = []
+            for repo in FLEET:
+                path = self.workspace / repo.folder_name
+                repos.append(f"{'●' if (path / '.git').exists() else '○'}  {repo.name:<12} {', '.join(repo.languages)}")
+            self.log("FLEET OVERVIEW\n" + "\n".join(repos), pane=self.problems)
+
+        def show_language_matrix(self) -> None:
+            lines = []
+            for adapter in LANGUAGES:
+                available = [tool for tool in adapter.tools if shutil.which(tool)]
+                lines.append(f"{adapter.name:<16} extensions={','.join(adapter.extensions) or 'manifest'}  tools={','.join(available) or 'not detected'}")
+            self.log("LANGUAGE ADAPTER MATRIX\n" + "\n".join(lines), pane=self.problems)
+
+        def show_command_reference(self) -> None:
+            lines = [
+                "FILE: open folder, open file, new file, save, save all.",
+                "PROJECT: bounded text search, explorer, local fleet clone and fetch.",
+                "TASKS: check, build, run and test use native project conventions or .vhs-ide.json.",
+                "GIT: status, diff, stage current file, commit staged changes, fetch, fast-forward-only pull, push.",
+                "SAFETY: shell=False; commands require explicit action; run/build/test/format/network steps ask first.",
+                "EXTENSION: define custom argv arrays in .vhs-ide.json; see docs/POLYGLOT_STUDIO_V1.md.",
+                "BOUNDARY: detected toolchains are not proof that every backend feature is configured.",
+            ]
+            self.log("COMMAND REFERENCE\n" + "\n".join(lines), pane=self.problems)
+
+        def show_debug_status(self) -> None:
+            key, _editor = self._current()
+            language = detect_language(key) if key else "—"
+            adapter = _LANGUAGE_BY_NAME.get(language.casefold())
+            detected = [name for name in (adapter.debuggers if adapter else ()) if shutil.which(name)]
+            reaper_dap = shutil.which("reaper-dap")
+            lines = [
+                f"Current language: {language}",
+                f"Detected debugger adapters: {', '.join(detected) if detected else 'none'}",
+                f"Reaper DAP service: {'available' if reaper_dap else 'not found on PATH'}",
+                "",
+                "This build reports debugger availability but does not claim a universal DAP client session.",
+                "The existing Reaper DAP service remains available for Reaper source through its documented command.",
+            ]
+            self.log("DEBUG BRIDGE\n" + "\n".join(lines), pane=self.problems)
+            self.output_tabs.select(self.problems)
+
+        def command_palette(self) -> None:
+            dialog = tk.Toplevel(self.root)
+            dialog.title("Command palette")
+            dialog.geometry("560x520")
+            dialog.transient(self.root)
+            query = tk.StringVar()
+            entry = ttk.Entry(dialog, textvariable=query)
+            entry.pack(fill="x", padx=10, pady=10)
+            listing = tk.Listbox(dialog, background="#111111", foreground="#f4f4f4",
+                                 selectbackground="#5a4e00", font=("Segoe UI", 10))
+            listing.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+            actions = [
+                ("Open workspace", self.choose_workspace), ("Open file", self.open_file),
+                ("Save", self.save_current), ("Save all", self.save_all),
+                ("Find in workspace", self.find_in_workspace), ("Refresh explorer", self.refresh_all),
+                ("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")),
+                ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")),
+                ("Format current file", self.format_current), ("Debug bridge status", self.show_debug_status),
+                ("Git status", lambda: self.git_action("status")), ("Stage current file", self.stage_current),
+                ("Commit staged", self.commit), ("Fetch", lambda: self.git_action("fetch")),
+                ("Pull fast-forward only", lambda: self.git_action("pull")), ("Push", lambda: self.git_action("push")),
+                ("Clone all fleet repositories", self.clone_fleet), ("Fetch local fleet", self.sync_fleet),
+                ("Language matrix", self.show_language_matrix), ("Toolchain refresh", self._refresh_tools),
+            ]
+            def refill(*_args) -> None:
+                listing.delete(0, "end")
+                needle = query.get().casefold()
+                for label, _command in actions:
+                    if needle in label.casefold():
+                        listing.insert("end", label)
+            def execute(_event=None) -> None:
+                selection = listing.curselection()
+                if not selection:
+                    return
+                label = listing.get(selection[0])
+                dialog.destroy()
+                next(command for title, command in actions if title == label)()
+            query.trace_add("write", refill)
+            listing.bind("<Double-1>", execute)
+            entry.bind("<Return>", execute)
+            refill()
+            entry.focus_set()
+
+        def refresh_all(self) -> None:
+            self.refresh_tree()
+            self._refresh_tools()
+            self.log("Workspace explorer and toolchain inventory refreshed.")
+
+        def _close(self) -> None:
+            self._closing = True
+            for key in tuple(self.dirty):
+                editor = self.open_buffers.get(key)
+                if editor and editor.edit_modified():
+                    if not messagebox.askyesno(APP_TITLE, f"Discard unsaved changes in {key}?"):
+                        self._closing = False
+                        return
+            self.root.destroy()
+
+    root = tk.Tk()
+    PolyglotWindow(root)
+    root.mainloop()
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Open one local-first IDE shell for the Ivan-VHS polyglot repository fleet.")
+    parser.add_argument("workspace", nargs="?", type=Path, help="workspace folder or parent folder containing repositories")
+    parser.add_argument("--version", action="version", version=f"{APP_TITLE} {APP_VERSION}")
+    args = parser.parse_args(argv)
+    try:
+        return launch_gui(args.workspace)
+    except StudioError as error:
+        parser.exit(2, f"{error}\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
