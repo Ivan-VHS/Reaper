@@ -71,7 +71,31 @@ However, current CI still launches `.rpr` programs through the Python reference 
 
 These legacy components remain temporary verification aids. They must be replaced before the project can claim the invariant above; deleting them now would remove the only current build/test path rather than create independence.
 
-## 8. Conformance rule
+## 8. Tracked dependency blocker census
+
+The current branch contains 2,557 tracked files. The machine-readable snapshot is `language-fabric/v2/reaper-self-contained-blockers.v1.json` with its schema beside it. Counts are tracked-file counts, not a claim that every file is invoked in every build stage:
+
+| Surface | Tracked files | Current blocker |
+|---|---:|---|
+| Python | 458 | Reference compiler/runtime, CLI, tests, validators and packaging |
+| C + headers | 252 | C17 runtime/compiler, native services and C-emitting backend |
+| JavaScript + MJS | 20 | CI/repository validators and contract tooling |
+| Bash | 4 | Verification and platform scripts |
+| PowerShell | 1 | Windows screenshot/host automation |
+| Java | 2 | BAV implementation/test artifacts |
+| CMake and CMakeLists | 7 | Native build graph and C17 test/build orchestration |
+| Reaper `.rpr` | 778 | Canonical source and growing self-hosting implementation |
+| JSON | 315 | Data, schemas and manifests |
+| Markdown | 536 | Human-authored documentation |
+| GitHub Actions YAML | 84 | Workflow descriptors consumed by GitHub Actions |
+
+The Python, C, JavaScript/MJS, Bash, PowerShell and Java source/tooling groups must be migrated, replaced or proven to be non-executable fixtures. The build pipeline additionally needs Reaper-owned replacements for CMake and Python package tooling. The detailed inventory records representative paths, replacement ownership and retirement evidence.
+
+JSON, Markdown and GitHub Actions YAML are retained as external data/document/workflow contracts where other systems require those formats. Reaper must own generation, validation and transformation; their continued presence does not mean Reaper needs a foreign programming-language compiler or runtime. The same distinction applies to HTML/CSS, SQL and Dockerfile from the original 29-surface inventory.
+
+A suffix count alone is not enough to delete files. A source group is retired only after its build/test/package/release call sites have been replaced and a clean checkout proves the new Reaper path works with the corresponding toolchain absent.
+
+## 9. Conformance rule
 
 The build/release gate rejects:
 - any declared foreign language compiler/interpreter/assembler/runtime dependency;
@@ -84,7 +108,7 @@ The build/release gate rejects:
 
 A Reaper release may claim **SELF_CONTAINED** only when all six bootstrap stages and every required component are proven on a clean target host without foreign language toolchains installed.
 
-## 9. Next implementation order
+## 10. Next implementation order
 
 1. Complete and independently test the scalar Reaper bytecode VM; add general calls, CFG branches, loops, aggregates and effect opcodes.
 2. Finish the Reaper-authored frontend and canonical typed IR/CFG verifier, including ownership, effects and source-map parity.
