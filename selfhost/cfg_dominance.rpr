@@ -4,7 +4,7 @@
 # No host effects or ambient state are used. The graph is bounded to 256 blocks.
 
 export craft cfg_dom_id_valid(value) {
-    yield kind(value) == "number" and value >= 0 and value % 1 == 0
+    yield kind(value) == "number" and value >= 0 and value <= 4294967295 and value % 1 == 0
 }
 
 export craft cfg_dom_find_id(values, requested) {
@@ -23,6 +23,26 @@ export craft cfg_dom_find_block(blocks, requested) {
         change index := index + 1
     }
     yield [false, -1, []]
+}
+
+export craft cfg_dom_sets_equal(left, right) {
+    when kind(left) != "list" or kind(right) != "list" or size(left) != size(right) {
+        yield false
+    }
+    vary row_index := 0
+    each left_row in left {
+        make right_row := right[row_index]
+        when kind(left_row) != "list" or kind(right_row) != "list" or size(left_row) != size(right_row) {
+            yield false
+        }
+        vary value_index := 0
+        each left_value in left_row {
+            when left_value != right_row[value_index] { yield false }
+            change value_index := value_index + 1
+        }
+        change row_index := row_index + 1
+    }
+    yield true
 }
 
 export craft cfg_dom_intersection(left, right) {
@@ -146,7 +166,7 @@ export craft cfg_dominators_compute(blocks, entry_id) {
             }
         }
 
-        change changed := next_sets != dominator_sets
+        change changed := not cfg_dom_sets_equal(next_sets, dominator_sets)
         change dominator_sets := next_sets
     }
 
