@@ -73,3 +73,12 @@ Run the Reaper reference-runtime fixture with:
 `python -m unittest tests.test_studio_qt_host_policy -v`
 
 A pass means the policy catalog, toolchain descriptors, platform matrix, forbidden language bindings and evidence gate behave as specified. It does not mean Qt was built, a window was shown or any OS test environment was launched.
+
+
+## Additional DPI and display acceptance
+
+For a Qt 5.15 compatibility build, apply the Qt-version-appropriate high-DPI application attributes before QApplication construction, including AA_EnableHighDpiScaling and AA_UseHighDpiPixmaps where required by that Qt version. Qt 6 builds use the supported Qt 6 high-DPI path; do not apply legacy attributes blindly.
+
+QGuiApplication::screens and primaryScreen provide the display list and primary output. QScreen::virtualSiblings helps reason about virtual desktop groups. QWindow::setScreen and screenChanged govern explicit moves and observed screen transitions. Persist geometry in Reaper's versioned logical-pixel descriptor; saveGeometry/restoreGeometry may be used by the host only as a platform serialization detail, not as a second source of truth.
+
+Exercise horizontal, vertical, portrait and mixed-DPI arrangements, negative desktop coordinates, different refresh rates, duplicated/cloned displays, extended desktop and second-screen-only mode. Test Win+P and Windows Display Settings transitions. Connect and disconnect HDMI and DisplayPort displays when the rig supports them. Verify that all windows remain reachable and that a returned monitor restores the correct logical geometry.
