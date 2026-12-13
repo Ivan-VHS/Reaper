@@ -1,9 +1,9 @@
 # BUA — Base Unified Architecture v1
 
-**Status:** foundational inventory and canonical entry point  
+**Status:** unified source and native facade integration  
 **Contract:** `reaper.bua/v1`  
 **Owner:** Reaper language and runtime  
-**Implementation slice:** C17 catalogue, Reaper standard-library entry point and migration map
+**Implementation slice:** C17 registry and umbrella link target, twelve Reaper domain facades, 66-foundation aggregator, unified primitives and migration map
 
 ## 1. Purpose
 
@@ -61,9 +61,53 @@ The existing framework federation contains twenty named framework contracts. The
 
 The C registry returns `inventory-only` for every legacy binding. This is intentional: a route is not proof that its behavior has already been migrated. Existing C and Reaper APIs remain in place until their BUA implementation and conformance evidence exist.
 
-The 66 engineering/governance framework profiles are not runtime primitives. They remain workflow profiles, not language modules. Audio, game, robotics, processor and product-domain engines also remain specialized extensions.
+The 66 sequential foundation profiles are now reachable through stdlib/bua/foundations.rpr (14 source groups, 66 catalogue entries). This is distinct from the separate engineering/governance framework-profile catalogue, which remains workflow metadata rather than runtime primitives. Audio, game, robotics, processor and product-domain engines remain specialized extensions.
 
-## 4. What becomes part of the language
+## 7. Unified source and native integration
+
+The public Reaper entry point now loads twelve domain modules from one import:
+
+\`\`\`reaper
+import "stdlib/bua.rpr" as bua
+
+make foundations_ready := bua["foundation_validate"]()
+make safe_sum := bua["language"]["language_checked_add"](120, 10, 8, false)
+make remaining := bua["memory"]["memory_budget_remaining"](4096, 512)
+make accepted := bua["concurrency"]["concurrency_queue_admit"](3, 1, 4)
+
+emit foundations_ready
+emit safe_sum
+emit remaining
+emit accepted
+\`\`\`
+
+The root exports domain_module(id) and legacy_domain_module(id_or_name) so existing framework names can be resolved to their BUA domain while applications migrate.
+
+### Consolidated source families
+
+| Source family | Now exposed through BUA | Scope |
+|---|---|---|
+| 66 foundation profiles | language.foundations | All fourteen sequential foundation source groups and the complete 66-entry catalogue |
+| Package and graph family | modules | Blebby package/version APIs, Shinnn graph APIs and Sealise contract/blueprint APIs |
+| Runtime/application family | runtime | Porteo lifecycle and ScoHOPE application profiles, plus DOM runtime |
+| Resource family | memory | Centen resource ledger, runtime budget/quota/lifetime contracts and typed registry |
+| Data family | data | Kaso template APIs, Blau versioned snapshots, result-envelope and interval validators |
+| Text family | text | Lokaliza locale negotiation/catalogue and MOST exact-alias profile |
+| Target/ABI family | interop and io | Portable Bortable target profiles, typed registry and host ABI/adapter contracts |
+| Scheduling/message atoms | concurrency | Cancellation, scheduler weights, queue admission, message envelope and retry schedule |
+| Security/host policy | security | SEAM effect preflight, host effect policy and capability contract |
+| Delivery/evidence | delivery | SWO workflow, release manifest and preflight/rollback contracts |
+
+The BUA-only primitive layer defines one two-slot Result v1 shape, stable error extraction, whole-number range validation, unique text-list validation, clamping, safe list indexing and adjacent-path compaction. The numeric layer reuses the existing fixed-width checked add/multiply implementations and adds checked subtraction, negation and exact division. A rejected fixed-width operation returns an empty list; it never silently wraps.
+
+### C17 consumer surface
+
+C applications can include reaper/bua_core.h to receive the language/compiler/runtime/ABI/resource headers through one public include. The reaper_bua static target now links the canonical native aggregates: reaper_core, system and DABI64 services, FFI, strict types, execution tracing, core text and UI geometry. It deliberately does not pull in audio, music, rendering, robotics or processor-product headers.
+
+This is a facade-and-aggregation step, not a claim that all provider implementations have already moved into a single source file. Providers remain under their current owners until a BUA-native replacement passes the migration gates.
+
+## 8. What becomes part of the language
+
 
 The language core must have one canonical definition for:
 
@@ -80,7 +124,7 @@ The language core must have one canonical definition for:
 
 The source syntax remains governed by Semantic Core v1. BUA does not invent alternative spellings or parallel execution semantics. The existing core forms (`craft`, `make`, `vary`, `change`, `yield`, `emit`, `when`, `otherwise`, `each`, `loop while` and `::`) remain canonical for the implemented language slice. Experimental syntax and localized aliases must be explicit parser profiles; they do not create a second grammar.
 
-## 5. Runtime ownership rules
+## 9. Runtime ownership rules
 
 1. **One value model.** Tree-walk, VM and native engines consume the same versioned value and error contracts.
 2. **One type/effect authority.** The compiler owns static meaning; runtime checks enforce documented dynamic boundaries.
@@ -90,7 +134,7 @@ The source syntax remains governed by Semantic Core v1. BUA does not invent alte
 6. **One capability gate.** Filesystem, network, process, clock, device and privileged calls require explicit host grants. Importing BUA never grants authority.
 7. **One interop boundary.** Foreign code requires a versioned ABI adapter and explicit ownership/marshalling rules.
 
-## 6. Public entry points
+## 10. Public entry points
 
 C17 consumers include:
 
@@ -104,7 +148,7 @@ const ReaperBUALegacyBinding *old_api =
 
 Reaper source consumers import the single standard-library module `stdlib/bua.rpr`. It exports the domain catalogue, lookup helpers and legacy routing helpers. The catalogue is metadata only; it does not bypass host capability checks.
 
-## 7. Migration plan
+## 11. Migration plan
 
 ### B0 — Foundation (this increment)
 
@@ -139,7 +183,7 @@ Reaper source consumers import the single standard-library module `stdlib/bua.rp
 
 A legacy module may be removed only when it has no supported direct consumers, its BUA replacement passes positive/negative/boundary tests, backend parity is demonstrated, release notes explain the change, and clean-checkout CI passes. No bulk deletion or name-only migration is allowed.
 
-## 8. Acceptance for v1
+## 12. Acceptance for v1
 
 - `reaper_bua_abi_version()` returns ABI version 1.
 - The C catalogue exposes exactly twelve unique canonical domains.
@@ -149,6 +193,6 @@ A legacy module may be removed only when it has no supported direct consumers, i
 - Invalid and out-of-range lookups fail closed.
 - Existing Semantic Core, ABI and runtime contracts remain unchanged.
 
-## 9. Current maturity boundary
+## 13. Current maturity boundary
 
 This v1 increment is a foundation, not a claim that all thirty old modules have already been replaced or that the language is fully self-hosted. It gives Reaper one stable BUA identity and a migration contract. Each later consolidation step must include executable implementation and fresh verification evidence.
