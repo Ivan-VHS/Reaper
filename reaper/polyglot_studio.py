@@ -18,6 +18,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
+from .polyglot_engines import (
+    DapSession, EngineError, LspSession, TaskEngine, parse_diagnostics,
+    resolve_protocol_command, workspace_dependencies, workspace_health,
+)
+
 APP_TITLE = "VHS Polyglot Studio"
 APP_VERSION = "0.1.0"
 MAX_FILE_BYTES = 1_500_000
@@ -529,6 +534,9 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.dirty: set[str] = set()
             self.events: queue.Queue[tuple[str, str]] = queue.Queue()
             self.current_repo: Repository | None = None
+            self.lsp_sessions: dict[str, LspSession] = {}
+            self.lsp_documents: dict[str, tuple[str, Path, int]] = {}
+            self.dap_session: DapSession | None = None
             self._closing = False
             self._build_styles()
             self._build_header()
@@ -581,19 +589,48 @@ def launch_gui(workspace: Path | None = None) -> int:
 
         def _build_toolbar(self) -> None:
             toolbar = ttk.Frame(self.root)
-            toolbar.pack(fill="x", padx=8, pady=4)
+            toolbar.pack(fill="x", padx=8, pady=3)
             groups = (
                 (("Open folder", self.choose_workspace), ("Open file", self.open_file), ("Save", self.save_current), ("Save all", self.save_all), ("New file", self.new_file)),
-                (("Find", self.find_in_workspace), ("Command palette", self.command_palette), ("Refresh", self.refresh_all)),
-                (("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")), ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")), ("Format", self.format_current), ("Debug bridge", self.show_debug_status)),
-                (("Git status", lambda: self.git_action("status")), ("Stage file", self.stage_current), ("Commit staged", self.commit), ("Fetch", lambda: self.git_action("fetch")), ("Pull FF", lambda: self.git_action("pull")), ("Push", lambda: self.git_action("push"))),
-                (("Clone fleet", self.clone_fleet), ("Sync fleet", self.sync_fleet)),
+                (("Find", self.find_in_workspace), ("Palette", self.command_palette), ("Refresh", self.refresh_all), ("Project map", self.show_project_index)),
+                (("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")), ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")), ("Lint", lambda: self.run_task("lint")), ("Analyze", lambda: self.run_task("analyze")), ("Format", self.format_current)),
+                (("Git status", lambda: self.git_action("status")), ("Diff", lambda: self.git_action("diff")), ("Log", lambda: self.git_action("log")), ("Branch", lambda: self.git_action("branch")), ("Stage", self.stage_current), ("Commit", self.commit)),
+                (("Fetch", lambda: self.git_action("fetch")), ("Pull FF", lambda: self.git_action("pull")), ("Push", lambda: self.git_action("push")), ("Clone fleet", self.clone_fleet), ("Fetch fleet", self.sync_fleet)),
             )
             for group in groups:
                 frame = ttk.Frame(toolbar)
-                frame.pack(side="left", padx=(0, 7))
+                frame.pack(side="left", padx=(0, 5))
                 for label, command in group:
-                    self._action_button(frame, label, command).pack(side="left", padx=2)
+                    self._action_button(frame, label, command).pack(side="left", padx=1)
+            engine_bar = ttk.Frame(self.root)
+            engine_bar.pack(fill="x", padx=8, pady=(0, 4))
+            actions = (
+                ("Package", lambda: self.run_task("package")),
+                ("Coverage", lambda: self.run_task("coverage")),
+                ("Security", lambda: self.run_task("security")),
+                ("Docs", lambda: self.run_task("docs")),
+                ("Profile", lambda: self.run_task("profile")),
+                ("Clean", lambda: self.run_task("clean")),
+                ("Dependencies", self.show_dependencies),
+                ("Health", self.show_health),
+                ("Scan workspace", self.show_project_index),
+                ("LSP Start", self.start_lsp),
+                ("Completion", self.lsp_completion),
+                ("Hover", self.lsp_hover),
+                ("Definition", self.lsp_definition),
+                ("References", self.lsp_references),
+                ("Diagnostics", self.show_lsp_diagnostics),
+                ("DAP Connect", self.connect_dap),
+                ("Continue", lambda: self.dap_control("continue")),
+                ("Step", lambda: self.dap_control("next")),
+                ("Step In", lambda: self.dap_control("step-in")),
+                ("Step Out", lambda: self.dap_control("step-out")),
+                ("Pause", lambda: self.dap_control("pause")),
+                ("Stop Debug", self.stop_dap),
+                ("Debugger State", self.show_debug_stack),
+            )
+            for label, command in actions:
+                self._action_button(engine_bar, label, command).pack(side="left", padx=1)
 
         def _build_main(self) -> None:
             split = ttk.Panedwindow(self.root, orient="horizontal")
@@ -642,12 +679,21 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.problems = self._output_tab("Problems")
             self.git_output = self._output_tab("Git")
             self.search_output = self._output_tab("Search")
+            self.dependencies_output = self._output_tab("Dependencies")
+            self.diagnostics_output = self._output_tab("Diagnostics")
+            self.debug_output = self._output_tab("Debug")
+            self.health_output = self._output_tab("Health")
             self.output_tabs.add(self.output, text="Output")
             self.output_tabs.add(self.problems, text="Problems")
             self.output_tabs.add(self.git_output, text="Git")
             self.output_tabs.add(self.search_output, text="Search")
+            self.output_tabs.add(self.dependencies_output, text="Dependencies")
+            self.output_tabs.add(self.diagnostics_output, text="Diagnostics")
+            self.output_tabs.add(self.debug_output, text="Debug")
+            self.output_tabs.add(self.health_output, text="Health")
 
             right_tabs = ttk.Notebook(right)
+            self.right_tabs = right_tabs
             right_tabs.pack(fill="both", expand=True)
             tool_page = self._panel(right_tabs, "LOCAL TOOLCHAINS")
             self.tools_tree = ttk.Treeview(tool_page, columns=("state",), show="tree headings")
@@ -657,6 +703,15 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.tools_tree.column("state", width=65, stretch=False)
             self.tools_tree.pack(fill="both", expand=True, padx=5, pady=4)
             right_tabs.add(tool_page, text="Tools")
+            engines_page = self._panel(right_tabs, "LIVE LANGUAGE ENGINES")
+            self.engine_tree = ttk.Treeview(engines_page, columns=("state",), show="tree headings")
+            self.engine_tree.heading("#0", text="Engine")
+            self.engine_tree.heading("state", text="State")
+            self.engine_tree.column("#0", width=170)
+            self.engine_tree.column("state", width=70, stretch=False)
+            self.engine_tree.pack(fill="both", expand=True, padx=5, pady=4)
+            self._refresh_engine_tree()
+            right_tabs.add(engines_page, text="Engines")
             task_page = self._panel(right_tabs, "ACTIVE CONTEXT")
             self.context_label = tk.StringVar(value="Open a workspace to inspect project context.")
             ttk.Label(task_page, textvariable=self.context_label, wraplength=230, justify="left").pack(fill="x", padx=8, pady=8)
@@ -710,6 +765,17 @@ def launch_gui(workspace: Path | None = None) -> int:
                     break
                 if kind == "refresh":
                     self.refresh_tree()
+                elif kind == "dependencies":
+                    self.log(message, pane=self.dependencies_output)
+                elif kind == "diagnostics":
+                    self.log(message, pane=self.diagnostics_output)
+                elif kind == "debug":
+                    self.log(message, pane=self.debug_output)
+                elif kind == "health":
+                    self.log(message, pane=self.health_output)
+                elif kind == "engine":
+                    self.log(message, pane=self.problems)
+                    self._refresh_engine_tree()
                 else:
                     self.log(message, pane=self.git_output if kind == "git" else self.output)
             self.root.after(100, self._drain_events)
@@ -875,6 +941,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             _write_text(path, editor.get("1.0", "end-1c"))
             self.dirty.discard(key)
             self._update_tab_label(key)
+            self._sync_lsp_buffer(key, editor)
             self.log(f"Saved {key}")
 
         def save_current(self) -> None:
@@ -930,8 +997,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 if selected_root is not None and (selected_root / ".git").exists():
                     project_root = selected_root
             try:
-                plan = task_plan(project_root, task, source)
-            except StudioError as error:
+                plan = TaskEngine.plan(project_root, task, source)
+            except (StudioError, EngineError) as error:
                 messagebox.showerror(APP_TITLE, str(error))
                 return
             if not plan:
