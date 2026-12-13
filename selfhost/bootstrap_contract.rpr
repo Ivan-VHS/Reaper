@@ -173,9 +173,15 @@ make current_components := [
     "parser.partial",
     "typed-ir-verifier.partial",
     "bytecode-vm.scalar",
-    "x86-64-backend.constant-expression",
+    "x86-64-backend.checked-scalar-and-exit-stub",
     "elf64-object-writer.single-text-no-relocations",
-    "native-expression-test-runner.bootstrap-hosted"
+    "elf64-object-verifier.single-text-profile",
+    "elf64-executable-writer.linux-exit-stub",
+    "native-expression-test-runner.bootstrap-hosted",
+    "cli.python-hosted",
+    "runtime.python-hosted",
+    "native-linker.not-implemented",
+    "native-loader.not-implemented"
 ]
 make current_stages := [
     ["stage0-reaper-seed", false],
