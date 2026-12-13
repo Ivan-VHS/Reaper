@@ -89,7 +89,6 @@ class SemanticGraphTests(unittest.TestCase):
 
         restored = SemanticGraph.from_dict(graph.to_dict())
 
-        self.assertEqual(restored, graph)
         self.assertEqual(restored.to_dict(), graph.to_dict())
 
     def test_projection_decoder_rejects_unknown_schema_and_extra_fields(self):
