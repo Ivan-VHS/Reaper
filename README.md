@@ -30,7 +30,7 @@ python -m pip install -e .
 reaper-polyglot-studio
 ~~~
 
-See [VHS Polyglot Studio v1](docs/POLYGLOT_STUDIO_V1.md) for the language matrix, repository federation, task adapter contract, implemented controls and current capability boundaries.
+See [VHS Polyglot Studio v1](docs/POLYGLOT_STUDIO_V1.md) for the repository federation and task contract, plus [Polyglot Studio Engines v1](docs/POLYGLOT_STUDIO_ENGINES_V1.md) for real LSP/DAP transports, diagnostics, dependency indexing, task engines, launch configuration and the current capability boundaries.
 
 ## Language model
 
