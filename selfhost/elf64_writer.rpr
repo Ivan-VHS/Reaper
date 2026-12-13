@@ -154,6 +154,7 @@ export craft elf64_write_x86_64_rel(text_bytes, symbols) {
     vary symbol_table := elf64_zeroes(24)[1]
     vary first_global_symbol := 1
     vary symbol_index := 0
+    vary seen_global := false
     loop while symbol_index < size(symbols) {
         make symbol := symbols[symbol_index]
         when kind(symbol) != "list" or size(symbol) != 7 {
@@ -190,7 +191,12 @@ export craft elf64_write_x86_64_rel(text_bytes, symbols) {
         )
         when encoded_symbol[0] != "OK" { yield encoded_symbol }
         change symbol_table := elf64_join(symbol_table, encoded_symbol[1])
-        when symbol[4] == 0 { change first_global_symbol := first_global_symbol + 1 }
+        when symbol[4] == 0 {
+            when seen_global { yield elf64_writer_error("RPR-ELF-0025", "local symbols must precede global and weak symbols") }
+            change first_global_symbol := first_global_symbol + 1
+        } otherwise {
+            change seen_global := true
+        }
         change symbol_index := symbol_index + 1
     }
 
