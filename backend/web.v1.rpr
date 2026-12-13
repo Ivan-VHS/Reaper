@@ -22,7 +22,7 @@ export craft backend_web_route_catalog() {
         ["GET", "/v1/info", "backend.info", "bearer", "backend.inspect", 0],
         ["GET", "/v1/metrics", "backend.metrics", "bearer", "backend.inspect", 0],
         ["POST", "/v1/check", "compiler.check", "bearer", "compiler.check", 2105344],
-        ["POST", "/v1/run", "runtime.run", "bearer", "backend.execute", 8192]
+        ["POST", "/v1/run", "runtime.run", "bearer", "backend.execute", 2105344]
     ]
 }
 
