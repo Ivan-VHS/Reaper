@@ -199,11 +199,81 @@ export craft x64_encode_return_argument(index) {
     yield ["ERROR", "RPR-X64-0034", "argument index is outside the System V AMD64 integer register set"]
 }
 
+export craft x64_encode_checked_binary(operator) {
+    # ABI: int reaper_entry(int64_t left, int64_t right, int64_t *out).
+    # RDI/RSI hold operands, RDX holds the caller-owned output pointer.
+    # Return 0 on success, 1 when signed arithmetic overflows.
+    vary code := [72, 137, 248]
+    when operator == "+" {
+        change code := elf64["elf64_join"](code, [72, 1, 240])
+    } otherwise {
+        when operator == "-" {
+            change code := elf64["elf64_join"](code, [72, 41, 240])
+        } otherwise {
+            when operator == "*" {
+                change code := elf64["elf64_join"](code, [72, 15, 175, 198])
+            } otherwise {
+                yield ["ERROR", "RPR-X64-0038", "checked binary backend supports +, - and *"]
+            }
+        }
+    }
+    # JO skips the six-byte success block and lands on the overflow return.
+    change code := elf64["elf64_join"](code, [
+        112, 6,
+        72, 137, 2,
+        49, 192,
+        195,
+        184, 1, 0, 0, 0,
+        195
+    ])
+    yield ["OK", code]
+}
+
+craft x64_codegen_checked_binary(expression, parameters, platform) {
+    when size(expression) != 6 or expression[0] != "binary" {
+        yield ["ERROR", "RPR-X64-0039", "expected a binary expression AST"]
+    }
+    when kind(expression[2]) != "list" or size(expression[2]) != 4 or expression[2][0] != "name" or
+         kind(expression[3]) != "list" or size(expression[3]) != 4 or expression[3][0] != "name" {
+        yield ["ERROR", "RPR-X64-0045", "checked runtime arithmetic currently requires two named arguments", expression[4], expression[5]]
+    }
+    when size(parameters) != 3 {
+        yield ["ERROR", "RPR-X64-0046", "checked native arithmetic requires left, right and output-pointer parameters"]
+    }
+    make left_index := x64_parameter_index(parameters, expression[2][1])
+    when left_index[0] != "OK" {
+        yield ["ERROR", left_index[1], left_index[2], expression[2][2], expression[2][3]]
+    }
+    make right_index := x64_parameter_index(parameters, expression[3][1])
+    when right_index[0] != "OK" {
+        yield ["ERROR", right_index[1], right_index[2], expression[3][2], expression[3][3]]
+    }
+    make output_index := x64_parameter_index(parameters, parameters[2][1])
+    when output_index[0] != "OK" {
+        yield ["ERROR", output_index[1], output_index[2], 1, 1]
+    }
+    when left_index[1] != 0 or right_index[1] != 1 or output_index[1] != 2 {
+        yield ["ERROR", "RPR-X64-0047", "native arithmetic requires operand parameters in RDI/RSI and output pointer in RDX"]
+    }
+    make encoded := x64_encode_checked_binary(expression[1])
+    when encoded[0] != "OK" {
+        yield ["ERROR", encoded[1], encoded[2], expression[4], expression[5]]
+    }
+    yield x64_package_object(
+        encoded[1],
+        ["CHECKED_I64", expression[1], expression[2][1], expression[3][1]],
+        platform
+    )
+}
+
 export craft x64_codegen_function_elf64(expression, parameters, platform) {
     make platform_result := x64_platform_check(platform)
     when platform_result[0] != "OK" { yield platform_result }
     when kind(expression) != "list" or size(expression) == 0 {
         yield ["ERROR", "RPR-X64-0035", "function expression must be an AST list", 1, 1]
+    }
+    when expression[0] == "binary" {
+        yield x64_codegen_checked_binary(expression, parameters, platform)
     }
     when expression[0] == "name" {
         when size(expression) != 4 {
@@ -235,6 +305,32 @@ export craft x64_codegen_elf64(expression, platform) {
     yield x64_package_object(code[1], value[1], platform)
 }
 
+
+export craft x64_codegen_source_function_elf64(source, parameters, platform) {
+    when kind(source) != "text" or size(source) == 0 or size(source) > 65536 {
+        yield ["ERROR", "RPR-X64-0041", "source must contain 1..65536 characters", 1, 1]
+    }
+    make tokens := lexer["tokenize"](source)
+    when kind(tokens) != "list" or size(tokens) == 0 {
+        yield ["ERROR", "RPR-X64-0042", "Reaper lexer returned an invalid token stream", 1, 1]
+    }
+    vary token_index := 0
+    loop while token_index < size(tokens) {
+        make token := tokens[token_index]
+        when kind(token) == "list" and size(token) == 4 and token[0] == "ERROR" {
+            yield ["ERROR", "RPR-X64-0043", "Reaper lexer rejected the source: " ++ token[1], token[2], token[3]]
+        }
+        change token_index := token_index + 1
+    }
+    make parsed := parser["parse_expression"](tokens)
+    when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
+        when kind(parsed) == "list" and size(parsed) >= 4 {
+            yield ["ERROR", "RPR-X64-0044", "Reaper parser rejected the source: " ++ parsed[1], parsed[2], parsed[3]]
+        }
+        yield ["ERROR", "RPR-X64-0044", "Reaper parser rejected the source", 1, 1]
+    }
+    yield x64_codegen_function_elf64(parsed[1], parameters, platform)
+}
 
 export craft x64_codegen_source_elf64(source, platform) {
     when kind(source) != "text" or size(source) == 0 {
