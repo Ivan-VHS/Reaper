@@ -13,6 +13,9 @@ _DEFINITIONS = {
     "RPR-E0100": {"code":"RPR-E0100","severity":"error","title":"Runtime operation rejected","summary":"The interpreter rejected an operation while evaluating the program.","causes":"Invalid operand types, division by zero, an unavailable value, or a violated runtime contract.","help":"Check the reported operation and its input values. Handle absent or invalid values explicitly before retrying."},
     "RPR-E0101": {"code":"RPR-E0101","severity":"error","title":"Execution budget exceeded","summary":"The program exceeded a configured instruction or resource limit.","causes":"An unexpectedly large workload, a non-terminating loop, or a limit that is too low for the intended input.","help":"Reduce the input or simplify the loop. Increase the specific budget only after reviewing the resource cost."},
     "RPR-E0110": {"code":"RPR-E0110","severity":"error","title":"MAZA foundation operation failed","summary":"A live foundation could not be attached, resolved, refreshed or detached safely.","causes":"The local source is missing, invalid, exceeds a boundary, conflicts with an alias, or fails while being refreshed.","help":"Check the .rpr source path and export contract. A failed refresh preserves the last known-good namespace; inspect maza_status() and repair the source before retrying."},
+    "RPR-EFF0001": {"code":"RPR-EFF0001","severity":"error","title":"Unknown effect name","summary":"A function declares an effect that is not part of the current Reaper effect vocabulary.","causes":"The name is misspelled or belongs to a later, unsupported effect vocabulary.","help":"Use one of the v1 effects: console, filesystem, network, clock, native, process, device, unsafe, allocate, or synchronize."},
+    "RPR-EFF0002": {"code":"RPR-EFF0002","severity":"error","title":"Effect contract is incomplete","summary":"A function body or a called function requires an effect omitted from the caller's declared contract.","causes":"The function performs an effectful builtin or calls another function whose declared effects are not covered.","help":"Add the missing effect to the enclosing function's effects(...) contract. This declares a requirement; the runtime host must still grant the corresponding capability."},
+    "RPR-EFF0003": {"code":"RPR-EFF0003","severity":"error","title":"Called function has no effect contract","summary":"A function with an explicit effect contract calls another function whose effect requirements are undeclared.","causes":"The callee omits effects(...), so callers cannot reason about its host interactions.","help":"Declare effects(...) on the callee. Use the inferred effect list in the diagnostic quick-fix, then review it as part of the function's public contract."},
     "RPR-W0001": {"code":"RPR-W0001","severity":"warning","title":"Incomplete delimiter","summary":"The document contains an opening delimiter without a matching closer.","causes":"The user may still be typing, or the closing delimiter may have been omitted.","help":"Add the matching closing delimiter. This warning is intentionally non-fatal while editing an incomplete document."},
 
 }
@@ -59,6 +62,24 @@ _UKRAINIAN_TEXT = {
         "Не вдалося безпечно під'єднати, знайти, оновити або від'єднати основу MAZA.",
         "Локальне джерело відсутнє, некоректне, перевищує межі, конфліктує з псевдонімом або не оновлюється.",
         "Перевірте шлях до джерела .rpr та контракт експорту. Після невдалого оновлення зберігається останній справний простір імен; перевірте maza_status() і виправте джерело.",
+    ),
+    "RPR-EFF0001": (
+        "Невідомий ефект",
+        "Функція оголошує ефект, якого немає в поточному словнику Reaper.",
+        "Назву написано з помилкою або вона належить до пізнішої, ще не підтриманої версії словника.",
+        "Використовуйте один з ефектів v1: console, filesystem, network, clock, native, process, device, unsafe, allocate або synchronize.",
+    ),
+    "RPR-EFF0002": (
+        "Неповний контракт ефектів",
+        "Тіло функції або виклик іншої функції потребує ефекту, відсутнього в оголошеному контракті.",
+        "Функція викликає ефектний builtin або іншу функцію з ширшим контрактом.",
+        "Додайте відсутній ефект до effects(...) зовнішньої функції. Це оголошує вимогу; runtime host окремо має надати відповідну capability.",
+    ),
+    "RPR-EFF0003": (
+        "Викликана функція не має контракту ефектів",
+        "Функція з явним контрактом ефектів викликає функцію без оголошення effects(...).",
+        "Без контракту callee викликач не може перевірити потрібні взаємодії з host-середовищем.",
+        "Додайте effects(...) до callee. Швидке виправлення може підставити виведений список; перевірте його як частину публічного контракту функції.",
     ),
     "RPR-W0001": (
         "Незавершена дужка",
