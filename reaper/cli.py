@@ -89,6 +89,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--catalog", action="store_true", help="print the reserved symbolic-token catalogue as JSON")
     parser.add_argument("--catalog-group", choices=CATALOG_GROUPS, help="filter --catalog by domain")
     parser.add_argument("--catalog-token", metavar="LEXEME", help="show metadata for one token lexeme")
+    parser.add_argument("--operators", action="store_true", help="list the canonical Reaper operator registry")
+    parser.add_argument("--operators-json", action="store_true", help="emit the canonical Reaper operator registry as JSON")
     parser.add_argument("--frameworks", action="store_true", help="list the unified Reaper framework portfolio")
     parser.add_argument("--framework-info", metavar="NAME_OR_ID", help="show one framework module or integration-surface entry")
     parser.add_argument("--framework-search", metavar="QUERY", help="search framework names, IDs, responsibilities and integration surfaces")
