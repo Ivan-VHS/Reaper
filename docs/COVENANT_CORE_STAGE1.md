@@ -51,15 +51,18 @@ python -m reaper --check stdlib/covenant_core.rpr
 python -m reaper --check examples/applications/covenant_core.rpr
 python -m reaper --check tests/covenant_core_stage1.rpr
 python -m reaper tests/covenant_core_stage1.rpr
+python -m reaper --check tests/covenant_core_storage_stage1.rpr
+python -m reaper --capsule-root build/covenant-core-capsules tests/covenant_core_storage_stage1.rpr
 ~~~
 
 Expected final line:
 
 ~~~text
 COVENANT_CORE_STAGE1:PASS
+COVENANT_CORE_STORAGE_STAGE1:PASS
 ~~~
 
-CI runs the same Reaper checks on the pull request. A clean-environment CI pass is required before the increment may be treated as accepted.
+The Capsule test requires a writable, explicitly selected local root. CI uses a fresh temporary directory. CI runs the same Reaper checks on the pull request. A clean-environment CI pass is required before the increment may be treated as accepted.
 
 ## Not implemented
 
