@@ -259,6 +259,297 @@ craft bc_lower_expression(node, parameters) {
     yield ["ERROR", "RPR-E5301 expression form is not supported by the bytecode lowerer"]
 }
 
+craft bc_vm_error(code, message, pc) { yield ["ERROR", code, message, pc] }
+
+craft bc_vm_i64_valid(value) {
+    yield kind(value) == "number" and value % 1 == 0 and
+          value >= -9223372036854775808 and value <= 9223372036854775807
+}
+
+craft bc_vm_value_validate(value) {
+    when kind(value) != "list" or size(value) != 2 { yield ["ERROR", "RPR-BCX-0001", "runtime value must be [type, value]"] }
+    when value[0] == "i64" {
+        when not bc_vm_i64_valid(value[1]) { yield ["ERROR", "RPR-BCX-0002", "invalid signed i64 value"] }
+        yield ["OK", value]
+    }
+    when value[0] == "f64" {
+        when kind(value[1]) != "number" { yield ["ERROR", "RPR-BCX-0003", "invalid f64 value"] }
+        yield ["OK", value]
+    }
+    when value[0] == "bool" {
+        when kind(value[1]) != "boolean" { yield ["ERROR", "RPR-BCX-0004", "invalid bool value"] }
+        yield ["OK", value]
+    }
+    when value[0] == "string" {
+        when kind(value[1]) != "text" { yield ["ERROR", "RPR-BCX-0005", "invalid string value"] }
+        yield ["OK", value]
+    }
+    when value[0] == "unit" {
+        when value[1] != nothing { yield ["ERROR", "RPR-BCX-0006", "invalid unit value"] }
+        yield ["OK", value]
+    }
+    yield ["ERROR", "RPR-BCX-0007", "unsupported runtime value type"]
+}
+
+craft bc_vm_parse_i64(text_value) {
+    when kind(text_value) != "text" or size(text_value) == 0 {
+        yield ["ERROR", "RPR-BCX-0010", "empty or non-text i64 literal"]
+    }
+    vary value := 0
+    vary index := 0
+    loop while index < size(text_value) {
+        make char := text_value[index]
+        vary digit := -1
+        when char == "0" { change digit := 0 }
+        when char == "1" { change digit := 1 }
+        when char == "2" { change digit := 2 }
+        when char == "3" { change digit := 3 }
+        when char == "4" { change digit := 4 }
+        when char == "5" { change digit := 5 }
+        when char == "6" { change digit := 6 }
+        when char == "7" { change digit := 7 }
+        when char == "8" { change digit := 8 }
+        when char == "9" { change digit := 9 }
+        when digit < 0 { yield ["ERROR", "RPR-BCX-0011", "invalid decimal digit"] }
+        when value > 922337203685477580 or
+             (value == 922337203685477580 and digit > 7) {
+            yield ["ERROR", "RPR-BCX-0012", "i64 literal overflows"]
+        }
+        change value := value * 10 + digit
+        change index := index + 1
+    }
+    yield ["OK", value]
+}
+
+craft bc_vm_constant(type_name, raw_value, pc) {
+    when type_name == "i64" {
+        make parsed := bc_vm_parse_i64(raw_value)
+        when parsed[0] != "OK" { yield ["ERROR", parsed[1], parsed[2], pc] }
+        yield ["OK", ["i64", parsed[1]]]
+    }
+    when type_name == "f64" {
+        make parsed := number(raw_value)
+        when kind(parsed) != "number" { yield ["ERROR", "RPR-BCX-0013", "invalid f64 literal", pc] }
+        yield ["OK", ["f64", parsed]]
+    }
+    when type_name == "bool" {
+        when raw_value == "true" { yield ["OK", ["bool", true]] }
+        when raw_value == "false" { yield ["OK", ["bool", false]] }
+        yield ["ERROR", "RPR-BCX-0014", "invalid bool literal", pc]
+    }
+    when type_name == "string" { yield ["OK", ["string", raw_value]] }
+    when type_name == "unit" {
+        when raw_value == "nothing" or raw_value == "" { yield ["OK", ["unit", nothing]] }
+        yield ["ERROR", "RPR-BCX-0015", "invalid unit literal", pc]
+    }
+    yield ["ERROR", "RPR-BCX-0016", "unsupported constant type", pc]
+}
+
+craft bc_vm_unary(operator, operand, pc) {
+    make checked := bc_vm_value_validate(operand)
+    when checked[0] != "OK" { yield ["ERROR", checked[1], checked[2], pc] }
+    when operator == "+" or operator == "-" {
+        when operand[0] != "i64" and operand[0] != "f64" {
+            yield ["ERROR", "RPR-BCX-0020", "numeric unary operation requires a number", pc]
+        }
+        when operator == "+" { yield ["OK", operand] }
+        make value := 0 - operand[1]
+        when operand[0] == "i64" and not bc_vm_i64_valid(value) {
+            yield ["ERROR", "RPR-BCX-0021", "i64 negation overflow", pc]
+        }
+        yield ["OK", [operand[0], value]]
+    }
+    when operator == "not" or operator == "!" {
+        when operand[0] != "bool" { yield ["ERROR", "RPR-BCX-0022", "logical negation requires bool", pc] }
+        yield ["OK", ["bool", not operand[1]]]
+    }
+    yield ["ERROR", "RPR-BCX-0023", "unsupported unary operation", pc]
+}
+
+craft bc_vm_binary(operator, left, right, pc) {
+    make left_checked := bc_vm_value_validate(left)
+    when left_checked[0] != "OK" { yield ["ERROR", left_checked[1], left_checked[2], pc] }
+    make right_checked := bc_vm_value_validate(right)
+    when right_checked[0] != "OK" { yield ["ERROR", right_checked[1], right_checked[2], pc] }
+
+    when operator == "==" or operator == "!=" {
+        make equal := left[0] == right[0] and left[1] == right[1]
+        when operator == "!=" { change equal := not equal }
+        yield ["OK", ["bool", equal]]
+    }
+    when operator == "and" or operator == "or" {
+        when left[0] != "bool" or right[0] != "bool" {
+            yield ["ERROR", "RPR-BCX-0030", "boolean operation requires bool operands", pc]
+        }
+        when operator == "and" { yield ["OK", ["bool", left[1] and right[1]]] }
+        yield ["OK", ["bool", left[1] or right[1]]]
+    }
+    when operator == "++" {
+        when left[0] != "string" or right[0] != "string" {
+            yield ["ERROR", "RPR-BCX-0031", "concatenation requires strings", pc]
+        }
+        yield ["OK", ["string", left[1] ++ right[1]]]
+    }
+    when operator == "<" or operator == "<=" or operator == ">" or operator == ">=" {
+        when left[0] != right[0] or
+             (left[0] != "i64" and left[0] != "f64" and left[0] != "string") {
+            yield ["ERROR", "RPR-BCX-0032", "ordered comparison requires matching numeric or string types", pc]
+        }
+        when operator == "<" { yield ["OK", ["bool", left[1] < right[1]]] }
+        when operator == "<=" { yield ["OK", ["bool", left[1] <= right[1]]] }
+        when operator == ">" { yield ["OK", ["bool", left[1] > right[1]]] }
+        yield ["OK", ["bool", left[1] >= right[1]]]
+    }
+    when operator == "+" or operator == "-" or operator == "*" or
+         operator == "/" or operator == "//" or operator == "%" or operator == "**" {
+        when left[0] != right[0] or (left[0] != "i64" and left[0] != "f64") {
+            yield ["ERROR", "RPR-BCX-0033", "arithmetic requires matching numeric types", pc]
+        }
+        when (operator == "/" or operator == "//" or operator == "%") and right[1] == 0 {
+            yield ["ERROR", "RPR-BCX-0034", "division by zero", pc]
+        }
+        when operator == "+" {
+            make value := left[1] + right[1]
+            when left[0] == "i64" and not bc_vm_i64_valid(value) { yield ["ERROR", "RPR-BCX-0035", "i64 addition overflow", pc] }
+            yield ["OK", [left[0], value]]
+        }
+        when operator == "-" {
+            make value := left[1] - right[1]
+            when left[0] == "i64" and not bc_vm_i64_valid(value) { yield ["ERROR", "RPR-BCX-0036", "i64 subtraction overflow", pc] }
+            yield ["OK", [left[0], value]]
+        }
+        when operator == "*" {
+            make value := left[1] * right[1]
+            when left[0] == "i64" and not bc_vm_i64_valid(value) { yield ["ERROR", "RPR-BCX-0037", "i64 multiplication overflow", pc] }
+            yield ["OK", [left[0], value]]
+        }
+        when operator == "/" { yield ["OK", ["f64", left[1] / right[1]]] }
+        when operator == "//" {
+            make value := left[1] // right[1]
+            when left[0] == "i64" and not bc_vm_i64_valid(value) { yield ["ERROR", "RPR-BCX-0038", "i64 division overflow", pc] }
+            yield ["OK", [left[0], value]]
+        }
+        when operator == "%" { yield ["OK", [left[0], left[1] % right[1]]] }
+        when operator == "**" {
+            when right[0] != "i64" or right[1] < 0 or right[1] > 63 {
+                yield ["ERROR", "RPR-BCX-0039", "power exponent must be an i64 in 0..63", pc]
+            }
+            vary value := 1
+            vary power_index := 0
+            loop while power_index < right[1] {
+                change value := value * left[1]
+                when left[0] == "i64" and not bc_vm_i64_valid(value) {
+                    yield ["ERROR", "RPR-BCX-0040", "i64 exponentiation overflow", pc]
+                }
+                change power_index := power_index + 1
+            }
+            yield ["OK", [left[0], value]]
+        }
+    }
+    yield ["ERROR", "RPR-BCX-0041", "unsupported binary operation", pc]
+}
+
+craft bc_vm_stack_without_last(stack, count) {
+    vary output := []
+    vary index := 0
+    loop while index < size(stack) - count {
+        change output := push(output, stack[index])
+        change index := index + 1
+    }
+    yield output
+}
+
+export craft bc_execute_function(module_item, function_name, arguments, step_budget, stack_budget) {
+    when kind(arguments) != "list" {
+        yield ["ERROR", "RPR-BCX-0050", "arguments must be a list", 0]
+    }
+    when kind(step_budget) != "number" or step_budget % 1 != 0 or step_budget < 1 {
+        yield ["ERROR", "RPR-BCX-0051", "step budget must be a positive integer", 0]
+    }
+    when kind(stack_budget) != "number" or stack_budget % 1 != 0 or stack_budget < 1 {
+        yield ["ERROR", "RPR-BCX-0052", "stack budget must be a positive integer", 0]
+    }
+    make checked_module := bc_verify(module_item)
+    when checked_module[0] != "OK" {
+        yield ["ERROR", "RPR-BCX-0053", "bytecode verification failed: " ++ checked_module[1], 0]
+    }
+
+    vary function_item := []
+    vary function_index := 0
+    loop while function_index < size(module_item[2]) {
+        when module_item[2][function_index][1] == function_name {
+            change function_item := module_item[2][function_index]
+        }
+        change function_index := function_index + 1
+    }
+    when size(function_item) == 0 { yield ["ERROR", "RPR-BCX-0054", "function was not found", 0] }
+    when size(arguments) != size(function_item[2]) {
+        yield ["ERROR", "RPR-BCX-0055", "argument count mismatch", 0]
+    }
+    make verified_function := bc_verify_function(function_item)
+    when verified_function[1] > stack_budget {
+        yield ["ERROR", "RPR-BCX-0056", "verified stack depth exceeds budget", 0]
+    }
+    each argument in arguments {
+        make checked_argument := bc_vm_value_validate(argument)
+        when checked_argument[0] != "OK" {
+            yield ["ERROR", checked_argument[1], checked_argument[2], 0]
+        }
+    }
+
+    make code := function_item[3]
+    vary stack := []
+    vary pc := 0
+    vary steps := 0
+    loop while pc < size(code) {
+        when steps >= step_budget {
+            yield ["ERROR", "RPR-BCX-0057", "execution step budget exceeded", pc]
+        }
+        change steps := steps + 1
+        make instruction := code[pc]
+
+        when instruction[0] == "PUSH_CONST" {
+            make constant := bc_vm_constant(instruction[1], instruction[2], pc)
+            when constant[0] != "OK" { yield constant }
+            change stack := push(stack, constant[1])
+        } otherwise {
+            when instruction[0] == "PUSH_ARG" {
+                change stack := push(stack, arguments[instruction[1]])
+            } otherwise {
+                when instruction[0] == "UNARY" {
+                    when size(stack) < 1 { yield ["ERROR", "RPR-BCX-0058", "runtime stack underflow", pc] }
+                    make result := bc_vm_unary(instruction[1], stack[size(stack) - 1], pc)
+                    when result[0] != "OK" { yield result }
+                    change stack := bc_vm_stack_without_last(stack, 1)
+                    change stack := push(stack, result[1])
+                } otherwise {
+                    when instruction[0] == "BINARY" {
+                        when size(stack) < 2 { yield ["ERROR", "RPR-BCX-0058", "runtime stack underflow", pc] }
+                        make result := bc_vm_binary(
+                            instruction[1], stack[size(stack) - 2], stack[size(stack) - 1], pc
+                        )
+                        when result[0] != "OK" { yield result }
+                        change stack := bc_vm_stack_without_last(stack, 2)
+                        change stack := push(stack, result[1])
+                    } otherwise {
+                        when instruction[0] == "RETURN" {
+                            when size(stack) != 1 { yield ["ERROR", "RPR-BCX-0059", "RETURN requires one value", pc] }
+                            yield ["OK", stack[0], steps]
+                        } otherwise {
+                            yield ["ERROR", "RPR-BCX-0060", "unknown instruction", pc]
+                        }
+                    }
+                }
+            }
+        }
+        when size(stack) > stack_budget {
+            yield ["ERROR", "RPR-BCX-0061", "runtime stack budget exceeded", pc]
+        }
+        change pc := pc + 1
+    }
+    yield ["ERROR", "RPR-BCX-0062", "bytecode ended without RETURN", pc]
+}
+
 craft bc_compile_expression(expression_result, parameters) {
     when size(expression_result) != 2 or expression_result[0] != "OK" {
         yield ["ERROR", "RPR-E5306 parser result is not successful"]
