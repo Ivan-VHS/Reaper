@@ -25,7 +25,7 @@ Eleven independent Reaper-source frameworks with a single family entry point and
 
 ## Source budget
 
-Each framework has a target of exactly **666,666 Unicode code points** of implementation source. Current measured counts in this branch total **101,528 characters** across the eleven `src/` directories. The exact count and remaining balance for each framework are recorded in `frameworks/manifest.json`.
+Each framework has a target of exactly **666,666 Unicode code points** of implementation source. Current measured counts in this branch total **112,643 characters** across the eleven `src/` directories. The exact count and remaining balance for each framework are recorded in `frameworks/manifest.json`.
 
 Only tracked `.rpr` files under each framework's `src/` directory count toward the target. Whitespace and comments count; docs, tests, manifests and generated files do not.
 
