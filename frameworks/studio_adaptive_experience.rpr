@@ -729,3 +729,292 @@ export craft studio_universal_rollback_plan(journal, target_lsn) {
         "preview_only", "host_executor_and_new_wal_record_required"
     ]]
 }
+
+
+# Post-application runtime contracts v1.
+# These are executable policy decisions. Storage, cryptographic proof, DOM/native
+# rendering and external effects remain owned by the corresponding host adapters.
+
+# 26 — User-owned data and attenuable operation capabilities.
+# Row: [schema, id, owner, holder, resource, operations, expires_ms,
+#       delegable, state, revision, parent_capability_id].
+export craft studio_capability_valid(capability) {
+    when kind(capability) != "list" or size(capability) != 11 { yield false }
+    when capability[0] != "reaper.studio.data-capability.v1" { yield false }
+    when not studio_ad_text_valid(capability[1]) or not studio_ad_text_valid(capability[2]) { yield false }
+    when not studio_ad_text_valid(capability[3]) or not studio_ad_text_valid(capability[4]) { yield false }
+    when kind(capability[5]) != "list" or size(capability[5]) < 1 or size(capability[5]) > 7 { yield false }
+    when not studio_ad_unique(capability[5]) { yield false }
+    each operation in capability[5] {
+        when not contains(["read", "write", "delete", "export", "share", "restore", "derive"], operation) { yield false }
+    }
+    when not studio_ad_integer_between(capability[6], 1, 9007199254740991) { yield false }
+    when kind(capability[7]) != "boolean" { yield false }
+    when capability[8] != "active" and capability[8] != "revoked" { yield false }
+    when not studio_ad_integer_between(capability[9], 1, 1000000) { yield false }
+    when capability[10] != "" and not studio_ad_text_valid(capability[10]) { yield false }
+    yield true
+}
+
+export craft studio_capability_attenuate(parent, actor, child_holder, resource, operations, expires_ms, now_ms) {
+    when not studio_capability_valid(parent) or parent[8] != "active" { yield ["ERR", "parent capability is invalid or revoked"] }
+    when parent[7] != true or parent[3] != actor { yield ["ERR", "only a delegable capability holder may attenuate access"] }
+    when not studio_ad_text_valid(child_holder) or resource != parent[4] { yield ["ERR", "delegation must retain the exact resource scope"] }
+    when kind(operations) != "list" or size(operations) < 1 or not studio_ad_unique(operations) { yield ["ERR", "delegated operations must be a non-empty unique subset"] }
+    each operation in operations {
+        when not contains(parent[5], operation) { yield ["ERR", "delegation cannot increase operation rights"] }
+    }
+    when not studio_ad_integer_between(now_ms, 0, 9007199254740991) or expires_ms <= now_ms or expires_ms > parent[6] {
+        yield ["ERR", "delegated expiry must be future-bounded by the parent capability"]
+    }
+    yield ["OK", [
+        "reaper.studio.data-capability.v1",
+        parent[1] ++ "/" ++ child_holder,
+        parent[2],
+        child_holder,
+        parent[4],
+        operations,
+        expires_ms,
+        false,
+        "active",
+        1,
+        parent[1]
+    ]]
+}
+
+export craft studio_capability_revoke(capability, actor) {
+    when not studio_capability_valid(capability) or capability[8] != "active" { yield ["ERR", "capability is not active"] }
+    when actor != capability[2] and actor != capability[3] { yield ["ERR", "only the data owner or current holder may revoke this capability"] }
+    yield ["OK", [
+        capability[0], capability[1], capability[2], capability[3], capability[4],
+        capability[5], capability[6], false, "revoked", capability[9] + 1, capability[10]
+    ]]
+}
+
+# 27 — Adaptive attention projection.
+# Items are supplied in stable descending importance order:
+# [id, importance, essential, pinned, full_label, compact_label].
+# Essential and pinned items are never hidden by the projection.
+export craft studio_attention_projection(items, visible_limit) {
+    when kind(items) != "list" or size(items) > 128 { yield ["ERR", "attention input is not a bounded list"] }
+    when not studio_ad_integer_between(visible_limit, 1, 64) { yield ["ERR", "visible item budget is outside bounds"] }
+    vary previous_importance := 101
+    vary seen_ids := []
+    vary visible := []
+    vary collapsed := []
+    vary ordinary_visible := 0
+    each item in items {
+        when kind(item) != "list" or size(item) != 6 { yield ["ERR", "attention item is malformed"] }
+        when not studio_ad_text_valid(item[0]) or not studio_ad_number_between(item[1], 0, 100) { yield ["ERR", "attention item identity or importance is invalid"] }
+        when kind(item[2]) != "boolean" or kind(item[3]) != "boolean" { yield ["ERR", "attention pin flags must be boolean"] }
+        when not studio_ad_text_valid(item[4]) or not studio_ad_text_valid(item[5]) { yield ["ERR", "attention labels are required"] }
+        when contains(seen_ids, item[0]) { yield ["ERR", "attention item IDs must be unique"] }
+        when item[1] > previous_importance { yield ["ERR", "attention items must be ranked by descending importance"] }
+        change previous_importance := item[1]
+        change seen_ids := push(seen_ids, item[0])
+        when item[2] or item[3] or ordinary_visible < visible_limit {
+            change visible := push(visible, [item[0], item[4], item[1], item[3], item[2]])
+            when not item[2] and not item[3] { change ordinary_visible := ordinary_visible + 1 }
+        } otherwise {
+            change collapsed := push(collapsed, [item[0], item[5], item[1]])
+        }
+    }
+    yield ["OK", [
+        "reaper.studio.attention-projection.v1",
+        visible,
+        collapsed,
+        size(items),
+        "explicit_rank_and_pins_only"
+    ]]
+}
+
+# 28 — Explainable and user-adjustable ranking.
+# Signal row: [rule_id, weight, value, reason].
+# Output row: [rule_id, weight, value, weighted_contribution, reason].
+export craft studio_algorithm_explanation_valid(explanation) {
+    when kind(explanation) != "list" or size(explanation) != 5 { yield false }
+    when explanation[0] != "reaper.studio.algorithm-explanation.v1" { yield false }
+    when not studio_ad_text_valid(explanation[1]) or kind(explanation[2]) != "list" { yield false }
+    when not studio_ad_number_between(explanation[3], -1000000, 1000000) { yield false }
+    when explanation[4] != "user_adjustable_weights" { yield false }
+    vary total := 0
+    vary ids := []
+    each row in explanation[2] {
+        when kind(row) != "list" or size(row) != 5 { yield false }
+        when not studio_ad_text_valid(row[0]) or not studio_ad_number_between(row[1], 0, 100) { yield false }
+        when not studio_ad_number_between(row[2], -100, 100) or not studio_ad_number_between(row[3], -10000, 10000) { yield false }
+        when not studio_ad_text_valid(row[4]) or contains(ids, row[0]) { yield false }
+        when row[3] != row[1] * row[2] { yield false }
+        change ids := push(ids, row[0])
+        change total := total + row[3]
+    }
+    yield total == explanation[3]
+}
+
+export craft studio_algorithm_explanation_build(goal, signals) {
+    when not studio_ad_text_valid(goal) or kind(signals) != "list" or size(signals) < 1 or size(signals) > 64 {
+        yield ["ERR", "explanation requires a goal and a bounded set of signals"]
+    }
+    vary rows := []
+    vary total := 0
+    vary ids := []
+    each signal in signals {
+        when kind(signal) != "list" or size(signal) != 4 { yield ["ERR", "algorithm signal is malformed"] }
+        when not studio_ad_text_valid(signal[0]) or not studio_ad_number_between(signal[1], 0, 100) { yield ["ERR", "algorithm rule identity or weight is invalid"] }
+        when not studio_ad_number_between(signal[2], -100, 100) or not studio_ad_text_valid(signal[3]) { yield ["ERR", "algorithm value or reason is invalid"] }
+        when contains(ids, signal[0]) { yield ["ERR", "algorithm rule IDs must be unique"] }
+        change ids := push(ids, signal[0])
+        make contribution := signal[1] * signal[2]
+        change total := total + contribution
+        change rows := push(rows, [signal[0], signal[1], signal[2], contribution, signal[3]])
+    }
+    make explanation := ["reaper.studio.algorithm-explanation.v1", goal, rows, total, "user_adjustable_weights"]
+    when not studio_algorithm_explanation_valid(explanation) { yield ["ERR", "generated explanation failed its own contract"] }
+    yield ["OK", explanation]
+}
+
+export craft studio_algorithm_explanation_adjust(explanation, rule_id, new_weight) {
+    when not studio_algorithm_explanation_valid(explanation) or not studio_ad_text_valid(rule_id) { yield ["ERR", "invalid explanation or rule ID"] }
+    when not studio_ad_number_between(new_weight, 0, 100) { yield ["ERR", "new rule weight is outside bounds"] }
+    vary rows := []
+    vary total := 0
+    vary found := false
+    each row in explanation[2] {
+        when row[0] == rule_id {
+            make contribution := new_weight * row[2]
+            change rows := push(rows, [row[0], new_weight, row[2], contribution, row[4]])
+            change total := total + contribution
+            change found := true
+        } otherwise {
+            change rows := push(rows, row)
+            change total := total + row[3]
+        }
+    }
+    when not found { yield ["ERR", "rule ID is not part of this explanation"] }
+    yield ["OK", ["reaper.studio.algorithm-explanation.v1", explanation[1], rows, total, "user_adjustable_weights"]]
+}
+
+# 29 — Synthetic silence. While active, only a deliberate local user action is allowed.
+# All passive effects are denied by this policy, not merely hidden from the UI.
+export craft studio_silence_zone_valid(zone) {
+    when kind(zone) != "list" or size(zone) != 4 { yield false }
+    when zone[0] != "reaper.studio.silence-zone.v1" { yield false }
+    when not studio_ad_text_valid(zone[1]) or kind(zone[2]) != "boolean" { yield false }
+    when kind(zone[3]) != "list" or size(zone[3]) != 1 or zone[3][0] != "local_explicit_action" { yield false }
+    yield true
+}
+
+export craft studio_silence_zone_create(zone_id, active) {
+    make zone := ["reaper.studio.silence-zone.v1", zone_id, active, ["local_explicit_action"]]
+    when not studio_silence_zone_valid(zone) { yield ["ERR", "invalid silence zone"] }
+    yield ["OK", zone]
+}
+
+export craft studio_silence_gate(zone, effect_kind, explicit_user_action) {
+    when not studio_silence_zone_valid(zone) or not studio_ad_text_valid(effect_kind) or kind(explicit_user_action) != "boolean" {
+        yield ["ERR", "invalid silence gate request"]
+    }
+    when not contains(["local_explicit_action", "analytics", "tracking", "telemetry", "network", "notification", "recommendation", "optimization", "background_automation", "remote_sync"], effect_kind) {
+        yield ["ERR", "unknown effect kind"]
+    }
+    when not zone[2] { yield ["DELEGATE", effect_kind, "normal_host_policy"] }
+    when effect_kind == "local_explicit_action" and explicit_user_action {
+        yield ["ALLOW", "local_explicit_action", "no_passive_side_effects"]
+    }
+    yield ["SUPPRESS", effect_kind, "synthetic_silence_active"]
+}
+
+# 30 — Branchable semantic time.
+# Branch row: [schema, branch_id, workspace_ref, parent_snapshot_ref, base_hash,
+#              edits, state, revision]. Edit row: [entity_ref, base_hash, branch_hash].
+export craft studio_ad_hash_valid(value) {
+    when not studio_ad_text_valid(value) or size(value) != 64 { yield false }
+    yield true
+}
+
+export craft studio_temporal_branch_valid(branch) {
+    when kind(branch) != "list" or size(branch) != 8 { yield false }
+    when branch[0] != "reaper.studio.temporal-branch.v1" { yield false }
+    when not studio_ad_text_valid(branch[1]) or not studio_ad_text_valid(branch[2]) or not studio_ad_text_valid(branch[3]) { yield false }
+    when not studio_ad_hash_valid(branch[4]) or kind(branch[5]) != "list" or size(branch[5]) > 128 { yield false }
+    when branch[6] != "active" and branch[6] != "merged" and branch[6] != "abandoned" { yield false }
+    when not studio_ad_integer_between(branch[7], 1, 1000000) { yield false }
+    vary ids := []
+    each edit in branch[5] {
+        when kind(edit) != "list" or size(edit) != 3 { yield false }
+        when not studio_ad_text_valid(edit[0]) or not studio_ad_hash_valid(edit[1]) or not studio_ad_hash_valid(edit[2]) { yield false }
+        when contains(ids, edit[0]) { yield false }
+        change ids := push(ids, edit[0])
+    }
+    yield true
+}
+
+export craft studio_temporal_branch_create(branch_id, workspace_ref, parent_snapshot_ref, base_hash, edits) {
+    make branch := ["reaper.studio.temporal-branch.v1", branch_id, workspace_ref, parent_snapshot_ref, base_hash, edits, "active", 1]
+    when not studio_temporal_branch_valid(branch) { yield ["ERR", "invalid temporal branch"] }
+    yield ["OK", branch]
+}
+
+export craft studio_temporal_branch_merge_preview(branch, current_entities) {
+    when not studio_temporal_branch_valid(branch) or branch[6] != "active" or kind(current_entities) != "list" {
+        yield ["ERR", "branch must be valid and active and current entities must be supplied"]
+    }
+    vary current_ids := []
+    each current in current_entities {
+        when kind(current) != "list" or size(current) != 2 or not studio_ad_text_valid(current[0]) or not studio_ad_hash_valid(current[1]) {
+            yield ["ERR", "current workspace entity is malformed"]
+        }
+        when contains(current_ids, current[0]) { yield ["ERR", "current workspace entity IDs must be unique"] }
+        change current_ids := push(current_ids, current[0])
+    }
+    vary merged := []
+    vary conflicts := []
+    each edit in branch[5] {
+        vary found := false
+        vary current_hash := ""
+        each current in current_entities {
+            when current[0] == edit[0] {
+                change found := true
+                change current_hash := current[1]
+            }
+        }
+        when not found {
+            change conflicts := push(conflicts, [edit[0], "missing_current_entity"])
+        } otherwise {
+            when current_hash == edit[1] or current_hash == edit[2] {
+                when edit[1] != edit[2] { change merged := push(merged, [edit[0], edit[2]]) }
+            } otherwise {
+                change conflicts := push(conflicts, [edit[0], "diverged_since_fork"])
+            }
+        }
+    }
+    when size(conflicts) > 0 {
+        yield ["CONFLICT", ["reaper.studio.temporal-merge-conflicts.v1", branch[1], conflicts, "manual_resolution_required"]]
+    }
+    yield ["OK", ["reaper.studio.temporal-merge-preview.v1", branch[1], branch[2], merged, "preview_only", "host_commit_and_new_snapshot_required"]]
+}
+
+# 31 — Service degradation profile. Inputs are explicit host observations, not inferred user traits.
+export craft studio_service_degradation_profile(network_available, memory_headroom_percent, primary_api_available) {
+    when kind(network_available) != "boolean" or kind(primary_api_available) != "boolean" or not studio_ad_number_between(memory_headroom_percent, 0, 100) {
+        yield ["ERR", "invalid host availability observations"]
+    }
+    vary mode := "full"
+    vary keep_core := true
+    vary allow_remote := network_available
+    vary allow_optional := true
+    vary stale_cache := false
+    when not network_available { change mode := "offline_local"; change stale_cache := true }
+    when not primary_api_available { change mode := "local_fallback"; change stale_cache := true }
+    when memory_headroom_percent < 15 {
+        change mode := "essential_only"
+        change allow_optional := false
+    }
+    when memory_headroom_percent < 5 {
+        change mode := "recovery_only"
+        change allow_remote := false
+        change allow_optional := false
+        change stale_cache := true
+    }
+    yield ["OK", ["reaper.studio.degradation-profile.v1", mode, keep_core, allow_remote, allow_optional, stale_cache, "explicit_host_observations"]]
+}
