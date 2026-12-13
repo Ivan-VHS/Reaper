@@ -764,7 +764,7 @@ export craft studio_capability_attenuate(parent, actor, child_holder, resource, 
     each operation in operations {
         when not contains(parent[5], operation) { yield ["ERR", "delegation cannot increase operation rights"] }
     }
-    when not studio_ad_integer_between(now_ms, 0, 9007199254740991) or expires_ms <= now_ms or expires_ms > parent[6] {
+    when not studio_ad_integer_between(now_ms, 0, 9007199254740991) or not studio_ad_integer_between(expires_ms, now_ms + 1, parent[6]) {
         yield ["ERR", "delegated expiry must be future-bounded by the parent capability"]
     }
     yield ["OK", [
