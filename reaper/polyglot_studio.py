@@ -704,7 +704,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.fleet_tree.column("languages", width=115, stretch=False)
             self.fleet_tree.pack(fill="both", expand=True, padx=5, pady=4)
             for repo in FLEET:
-                self.fleet_tree.insert("", "end", iid=repo.name, text=f"{name} · {repo.role}", values=(", ".join(repo.languages)))
+                self.fleet_tree.insert("", "end", iid=repo.name, text=f"{repo.name} · {repo.role}", values=(", ".join(repo.languages)))
             self.fleet_tree.bind("<<TreeviewSelect>>", self.select_repo)
             fleet_actions = ttk.Frame(fleet_page)
             fleet_actions.pack(fill="x", padx=5, pady=4)
@@ -1960,7 +1960,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 for repo in selected:
                     destination = root / repo.folder_name
                     if destination.exists():
-                        self.events.put(("git", f"SKIP {name}: destination already exists."))
+                        self.events.put(("git", f"SKIP {repo.name}: destination already exists."))
                         continue
                     self.events.put(("git", f"$ git clone {repo.url} {destination}"))
                     try:
@@ -1968,12 +1968,12 @@ def launch_gui(workspace: Path | None = None) -> int:
                                                 cwd=root, shell=False, capture_output=True,
                                                 text=True, errors="replace", timeout=1800, check=False)
                     except (OSError, subprocess.TimeoutExpired) as error:
-                        self.events.put(("git", f"CLONE {name} failed: {error}"))
+                        self.events.put(("git", f"CLONE {repo.name} failed: {error}"))
                         continue
                     if result.returncode == 0:
-                        self.events.put(("git", f"CLONED {name}"))
+                        self.events.put(("git", f"CLONED {repo.name}"))
                     else:
-                        self.events.put(("git", f"CLONE {name} failed ({result.returncode}): {result.stderr[-1200:]}"))
+                        self.events.put(("git", f"CLONE {repo.name} failed ({result.returncode}): {result.stderr[-1200:]}"))
                 self.events.put(("git", "Fleet clone pass completed."))
                 self.events.put(("refresh", ""))
             threading.Thread(target=worker, daemon=True).start()
@@ -1999,7 +1999,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                     result = subprocess.run([git, "fetch", "--all", "--prune"], cwd=cwd,
                                             shell=False, capture_output=True, text=True,
                                             errors="replace", timeout=MAX_TASK_SECONDS, check=False)
-                    self.events.put(("git", f"{name}: fetch {'OK' if result.returncode == 0 else 'FAILED'}"))
+                    self.events.put(("git", f"{repo.name}: fetch {'OK' if result.returncode == 0 else 'FAILED'}"))
                     if result.stderr:
                         self.events.put(("git", result.stderr[-1000:]))
                 self.events.put(("git", "Fleet fetch pass completed. Working trees were not modified."))
