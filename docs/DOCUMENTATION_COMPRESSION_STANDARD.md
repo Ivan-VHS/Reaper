@@ -14,7 +14,7 @@ Before editing, read [Documentation Control](DOCUMENTATION_CONTROL.md). It defin
 
 ## Implemented example
 
-The native C17 value-IR implementation of controlled implosion is documented in [Implosion Integration v1](IMPLOSION_INTEGRATION_V1.md). It removes only total dead computations, preserves checked operations that may fail, verifies remapped dependencies and retains source spans. This is one bounded optimizer implementation, not a claim that every Reaper representation or runtime is already compacted.
+The native C17 value-IR implementation of controlled implosion is documented in [Implosion Integration v1](IMPLOSION_INTEGRATION_V1.md). It removes only total dead computations, preserves checked operations that may fail and nodes incompatible with the selected typed executor, verifies remapped dependencies and retains source spans. This is one bounded optimizer implementation, not a claim that every Reaper representation or runtime is already compacted.
 
 ## Editing gate
 
