@@ -91,7 +91,7 @@ The latest published preview release is `preview-2026-12-04` (published 2026-12-
 
 The Python, C, JavaScript/MJS, Bash, PowerShell and Java source/tooling groups must be migrated, replaced or proven to be non-executable fixtures. The build pipeline additionally needs Reaper-owned replacements for CMake and Python package tooling. The detailed inventory records representative paths, replacement ownership and retirement evidence.
 
-JSON, Markdown and GitHub Actions YAML are retained as external data/document/workflow contracts where other systems require those formats. Reaper must own generation, validation and transformation; their continued presence does not mean Reaper needs a foreign programming-language compiler or runtime. The same distinction applies to HTML/CSS, SQL and Dockerfile from the original 29-surface inventory.
+JSON, Markdown and GitHub Actions YAML are retained as external data/document/workflow contracts where other systems require those formats. Reaper must own generation, validation and transformation; their continued presence does not mean Reaper needs a foreign programming-language compiler or runtime. Reaper's own SHA-256 and HMAC-SHA-256 primitives now cover artifact digests and keyed integrity; HMAC is not a public-key release signature. The same distinction applies to HTML/CSS, SQL and Dockerfile from the original 29-surface inventory.
 
 A suffix count alone is not enough to delete files. A source group is retired only after its build/test/package/release call sites have been replaced and a clean checkout proves the new Reaper path works with the corresponding toolchain absent.
 
