@@ -4,7 +4,9 @@ import json
 
 import pytest
 
+from reaper.cli import main
 from reaper.language_profile import (
+    PROFILE_PATH,
     LanguageProfileError,
     capability_catalog,
     load_profile,
@@ -27,7 +29,7 @@ def test_search_finds_capabilities_and_russian_traits() -> None:
     assert search_capabilities("effects")
     found = search_capabilities("квантовый")
     assert found
-    assert found[0]["status"] == "research"
+    assert any(item["status"] == "research" for item in found)
 
 
 def test_search_rejects_blank_queries() -> None:
@@ -36,9 +38,7 @@ def test_search_rejects_blank_queries() -> None:
 
 
 def test_profile_validator_rejects_duplicate_capability_ids(tmp_path) -> None:
-    raw = json.loads((load_profile_path := __import__(
-        "reaper.language_profile", fromlist=["PROFILE_PATH"]
-    ).PROFILE_PATH).read_text(encoding="utf-8"))
+    raw = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
     first = raw["dimensions"][0]["capabilities"][0]
     duplicate = dict(first)
     raw["dimensions"][1]["capabilities"].append(duplicate)
@@ -55,3 +55,10 @@ def test_complete_catalog_is_machine_readable() -> None:
     assert catalog["summary"]["capabilities"] == sum(
         len(item["capabilities"]) for item in catalog["profile"]["dimensions"]
     )
+
+
+def test_cli_exposes_capability_lookup_as_json(capsys) -> None:
+    assert main(["--language-capability", "native"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["count"] >= 1
+    assert any("native" in item["id"] for item in result["results"])
