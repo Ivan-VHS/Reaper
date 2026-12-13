@@ -223,7 +223,7 @@ make current_contract := bootstrap_contract_make(
     "reaper-platform-abi-v1",
     "0000000000000000000000000000000000000000000000000000000000000000",
     "1111111111111111111111111111111111111111111111111111111111111111",
-    current_components, [], [], current_stages, false, false
+    false, false, current_components, [], [], current_stages
 )
 make current_status := bootstrap_contract_evaluate(current_contract)
 assert(current_status[0] == "PARTIAL", "incomplete bootstrap must remain partial")
