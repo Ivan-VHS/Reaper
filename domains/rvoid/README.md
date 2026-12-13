@@ -1,5 +1,7 @@
 # RVoid — Hymn to the Silicon Void
 
+**Author and maintainer:** Ivan-VHS
+
 **Project:** RVoid  
 **Language:** Reaper (.rpr)  
 **Initial milestone:** Control Plane + Transformer Contract v1  
@@ -85,7 +87,7 @@ Song Decoder <----> Paean Tensor Core
         +---- Serenade Adapter ABI
         |        +-- RVoid native model runtime
         |        +-- local Ollama / llama.cpp
-        |        +-- verified OpenAI-compatible endpoint
+        |        +-- verified Chat Completions endpoint
         |        +-- explicitly configured Gemini / Qwen endpoint
         |
         v
