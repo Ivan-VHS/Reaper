@@ -623,6 +623,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Security", lambda: self.run_task("security")),
                 ("Docs", lambda: self.run_task("docs")),
                 ("Profile", lambda: self.run_task("profile")),
+                ("Benchmark", lambda: self.run_task("benchmark")),
                 ("Clean", lambda: self.run_task("clean")),
                 ("Dependencies", self.show_dependencies),
                 ("Health", self.show_health),
@@ -1266,6 +1267,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 self.log(f"LSP {language} is already running.", pane=self.problems)
                 return
             buffer_text = editor.get("1.0", "end-1c")
+            if not messagebox.askyesno(APP_TITLE, f"Start the language server using your current user account?\\n\\n{' '.join(command)}\\nWorkspace: {root}"):
+                return
             self._write_buffer(key, editor)
 
             def worker() -> None:
@@ -1407,6 +1410,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return
             if self.dap_session is not None and self.dap_session.channel.running:
                 messagebox.showinfo(APP_TITLE, "A DAP session is already active. Stop it before connecting another adapter.")
+                return
+            if not messagebox.askyesno(APP_TITLE, f"Launch this program under the configured debugger?\\n\\n{path}\\nAdapter: {' '.join(command)}"):
                 return
             self._write_buffer(key, editor)
 
@@ -1691,8 +1696,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 f"Detected debugger adapters: {', '.join(detected) if detected else 'none'}",
                 f"Reaper DAP service: {'available' if reaper_dap else 'not found on PATH'}",
                 "",
-                "This build reports debugger availability but does not claim a universal DAP client session.",
-                "The existing Reaper DAP service remains available for Reaper source through its documented command.",
+                "The shared DAP transport supports launch, breakpoints, stepping, stack, scopes and variables.",
+                "Reaper has a built-in adapter; other languages need a compatible stdio adapter in .vhs-ide.json.",
             ]
             self.log("DEBUG BRIDGE\n" + "\n".join(lines), pane=self.problems)
             self.output_tabs.select(self.problems)
