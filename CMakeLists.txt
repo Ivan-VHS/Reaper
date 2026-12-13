@@ -42,6 +42,15 @@ target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# BUA is the canonical public catalogue for the unified language/runtime base.
+add_library(reaper_bua STATIC src/bua.c)
+target_include_directories(reaper_bua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_bua PRIVATE /W4)
+else()
+    target_compile_options(reaper_bua PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -135,6 +144,19 @@ else()
     target_compile_options(reaper_strict_types_v1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Canonical typed operation registry shared by BUA interop and host adapters.
+add_library(reaper_typed_registry STATIC src/typed_registry.c)
+target_include_directories(reaper_typed_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_typed_registry PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(UNIX)
+    target_link_libraries(reaper_typed_registry PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_typed_registry PRIVATE /W4)
+else()
+    target_compile_options(reaper_typed_registry PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
@@ -197,7 +219,7 @@ if(UNIX)
 endif()
 
 # The static core is also linked into the optional shared ABI bridge.
-set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core reaper_bua PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 
 add_library(reaper_system STATIC src/system.c)
@@ -239,6 +261,20 @@ endif()
 add_library(reaper_ffi_shared SHARED src/ffi.c)
 target_include_directories(reaper_ffi_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_ffi_shared PRIVATE reaper_core)
+
+# BUA is the consumer-facing aggregate for the canonical language/runtime base.
+target_link_libraries(reaper_bua PUBLIC
+    reaper_core
+    reaper_system
+    reaper_dabi64_desktop
+    reaper_dabi64_process
+    reaper_ffi
+    reaper_strict_types_v1
+    reaper_typed_registry
+    reaper_execution_trace
+    reaper_most_text
+    reaper_ui_extent
+)
 set_target_properties(reaper_ffi_shared PROPERTIES
  OUTPUT_NAME reaper_ffi
  WINDOWS_EXPORT_ALL_SYMBOLS ON
@@ -526,8 +562,15 @@ endif()
  add_executable(reaper-framework-suite-tests tests/test_framework_suite.c)
  target_link_libraries(reaper-framework-suite-tests PRIVATE reaper_frameworks)
  add_test(NAME native-framework-registry COMMAND reaper-framework-suite-tests)
+
+ add_executable(reaper-bua-tests tests/test_bua.c)
+ target_link_libraries(reaper-bua-tests PRIVATE reaper_bua)
+ reaper_enable_native_test_assertions(reaper-bua-tests)
+ add_test(NAME native-bua-unified-core COMMAND reaper-bua-tests)
  find_package(Python3 COMPONENTS Interpreter)
   add_test(NAME python-seven-scenario-backend-parity COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_backend_parity_seven)
+  add_test(NAME python-bua-contract COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua)
+  add_test(NAME python-bua-source-integration COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua_integration)
   set_tests_properties(python-seven-scenario-backend-parity PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  if(Python3_Interpreter_FOUND)
   add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)
@@ -558,6 +601,8 @@ endif()
   add_test(NAME python-rfs01-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01_ffi.py)
   add_test(NAME bootstrap-reproducibility-preflight COMMAND ${Python3_EXECUTABLE} scripts/bootstrap_check.py --compiler $<TARGET_FILE:reaper-c> --source ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.rpr)
   set_tests_properties(python-processor-fabric-typed-ir PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(python-bua-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(python-bua-source-integration PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(python-studio-dimension-constructors python-token-catalog python-atomic-quantum generated-token-catalog python-self-hosting-bootstrap python-patch-pipeline python-feature-registry most-feature-registry most-combinatorial-matrix most-combinatorial-matrix-data systems-language-matrix python-extended-runtime python-extended-metrics python-native-ffi python-embedded-ffi python-noo-tah-bridge bootstrap-reproducibility-preflight PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  endif()
 endif()
@@ -608,6 +653,8 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
+install(TARGETS reaper_bua reaper_typed_registry ARCHIVE DESTINATION lib)
+install(FILES include/reaper/bua.h include/reaper/bua_core.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
