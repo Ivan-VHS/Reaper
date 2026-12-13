@@ -9,7 +9,7 @@
 
 The requested qualities describe several different things: language semantics, compiler properties, runtime behavior, deployment architecture, developer tooling, release maturity, visual identity and research goals. Reaper makes these qualities visible through one evidence-backed capability profile instead of turning every adjective into a keyword or an unsupported marketing promise.
 
-The profile covers the supplied vocabulary by grouping related qualities into engineering dimensions: modernity and evolution; concise syntax; types and contracts; effects, security and privacy; bounded memory and resources; execution and optimization; concurrency and reactive flow; data and streams; distributed systems; portability and hardware; verification and observability; AI integration; advanced hardware research; developer lifecycle; human factors; sustainability and governance; and visual presentation.
+The profile covers the supplied vocabulary by grouping related qualities into engineering dimensions: modernity and evolution; concise syntax; types and contracts; effects, security and privacy; bounded memory and resources; execution and optimization; concurrency and reactive flow; data and streams; distributed systems; portability and hardware; verification and observability; AI integration; advanced hardware research; developer lifecycle; human factors; sustainability and governance; programming paradigms; mathematical and algorithmic models; and visual presentation.
 
 ## Core rule: one language, selectable capabilities
 
