@@ -1,0 +1,18 @@
+# Build a small renderer-neutral scene from portable graphics minimums.
+# Run from the repository root: python -m reaper examples/graphics_minimums_smoke.rpr
+import "../frameworks/graphics_minimums.rpr" as graphics
+
+make title := graphics["gm_text"]("home.title", "Workspace", 24, 20, 320, 40, "My workspace", "text")
+make action := graphics["gm_button"]("home.create", "Create project", 24, 76, 168, 44, true, "brand")
+make status := graphics["gm_badge"]("home.status", "All systems ready", 24, 132, 144, 28, "success")
+make content := graphics["gm_card"]("home.card", "Welcome card", 16, 176, 420, 180, [title[1], action[1], status[1]])
+make scene := graphics["gm_scene"]("home.scene", "Application home", 1280, 800, "theme:application.default", [content[1]])
+make packet := graphics["gm_scene_packet"](scene)
+
+when packet[0] == "OK" {
+    emit "GRAPHICS_MINIMUMS_SCENE_PACKET_READY"
+    emit "Rendering and input remain native-host responsibilities."
+}
+otherwise {
+    emit "GRAPHICS_MINIMUMS_SCENE_PACKET_INVALID"
+}

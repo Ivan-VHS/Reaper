@@ -39,6 +39,14 @@ Package provenance metadata is not signature verification. Target/ABI validation
 ДОМ remains the shared runtime owner. The framework family does not introduce a competing scheduler, resource manager or application lifecycle runtime.
 
 
+## Portable graphics minimums
+
+`frameworks/graphics_minimums.rpr` is an independent Reaper-source module for reusable visual atoms and renderer-neutral scene packets. It is deliberately separate from the domain framework family: applications import it only when they need UI composition. See [Graphics Minimums v1](../docs/GRAPHICS_MINIMUMS_V1.md).
+
+## System graphics minimums
+
+`frameworks/system_graphics_minimums.rpr` builds system-level windows, title bars, window controls, rows, text/input lines, buttons, switches, menus, toolbars, status bars, dialogs, notifications and navigation surfaces from the portable graphics atoms. Import it when building an OS shell or application interface. See [System Graphics Minimums v1](../docs/SYSTEM_GRAPHICS_MINIMUMS_V1.md).
+
 ## Banka domain frameworks
 
 Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
