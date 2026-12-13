@@ -40,7 +40,7 @@ The source-level manifest is manifest.rpr. Machine-readable catalogue metadata i
 
 ## Covenant Core Stage 1 boundary
 
-The reusable implementation is stdlib/covenant_core.rpr. The standalone demonstration is covenant_core.rpr, the pinned input fixture is examples/data/covenant_core_stage1.v1.json, and the Reaper conformance checks are tests/covenant_core_stage1.rpr. It consumes an explicitly supplied snapshot only; it is not a live repository scanner, persistent database, web UI or deployed service. See docs/COVENANT_CORE_VISION.md and docs/COVENANT_CORE_STAGE1.md for the architecture and exact completion boundary.
+The reusable implementation is stdlib/covenant_core.rpr. The input contract is schemas/covenant-panopticon-input.v1.schema.json. The standalone demonstration is covenant_core.rpr, the pinned input fixture is examples/data/covenant_core_stage1.v1.json, and the Reaper conformance checks are tests/covenant_core_stage1.rpr. It consumes an explicitly supplied snapshot only; it is not a live repository scanner, persistent database, web UI or deployed service. See docs/COVENANT_CORE_VISION.md and docs/COVENANT_CORE_STAGE1.md for the architecture and exact completion boundary.
 
 ## Record contracts
 
