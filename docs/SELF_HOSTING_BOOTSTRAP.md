@@ -49,7 +49,7 @@ This is a real Reaper-authored VM slice, but it is still hosted by the current r
 
 These are real Reaper functions, not generated line-count padding. They are useful initial framework cores with explicit contracts and limits; broader production APIs, integration points and target-runtime evidence remain future work.
 
-The existing Python test harness only launches these `.rpr` programs through the bootstrap interpreter and checks their single success marker. It does not reimplement framework or compiler behavior in Python.
+The Reaper-authored `selfhost/reaper_test_runner.rpr` statically imports six focused Reaper conformance modules for bytecode execution, bootstrap admission, ELF writing, object-pipeline checks, x86-64 code generation and source-to-bytecode execution. The existing Python test harness currently launches this runner through the bootstrap interpreter and checks its aggregate success marker. Thus the test orchestration logic is in Reaper, but the host that starts the runner is still Python.
 
 `selfhost/semantic.rpr` implements deterministic symbol-table validation, duplicate-name rejection, name resolution, direct function/builtin call arity checks and conservative expression type inference. Its current primitive types are `number`, `text`, `boolean`, `list`, `nothing` and `unknown`. Numeric, text-concatenation, logical, comparison, indexing and flow-operator cases are handled explicitly. Diagnostics retain the expression's line and column where available.
 
@@ -62,7 +62,7 @@ The existing Python test harness only launches these `.rpr` programs through the
 | 4 | Bytecode VM | Reaper source is tokenized, Pratt-parsed, lowered to verified scalar stack bytecode and executed with explicit budgets; general calls, CFG control flow, aggregate values and host effects remain open |
 | 5 | Optimizer | Bounded scalar constant folding exists; fixed-point passes, equivalence checks and reproducible optimization remain open |
 | 6 | Native code generation and objects | Reaper writes a narrow x86-64 ELF64 ET_REL object from a supplied machine-code `.text` byte array and symbol table; instruction selection, relocation records, multiple sections, linking, loading and executable emission remain incomplete |
-| 7 | Bootstrap closure | Not complete; a prebuilt Reaper seed must rebuild the compiler and release without foreign toolchains on a clean host |
+| 7 | Bootstrap closure | Not complete; a prebuilt Reaper seed must rebuild the compiler and release without foreign toolchains on a clean host. The Reaper-native test runner exists, but the Python host still launches it |
 
 ## Non-negotiable rules
 
