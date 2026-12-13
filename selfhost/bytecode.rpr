@@ -321,6 +321,29 @@ craft bc_vm_parse_i64(text_value) {
     yield ["OK", value]
 }
 
+craft bc_vm_f64_text_valid(value) {
+    when kind(value) != "text" or size(value) == 0 { yield false }
+    vary index := 0
+    when value[0] == "-" { change index := 1 }
+    vary digits := 0
+    vary dots := 0
+    loop while index < size(value) {
+        make char := value[index]
+        when char == "." {
+            change dots := dots + 1
+            when dots > 1 { yield false }
+        } otherwise {
+            when char >= "0" and char <= "9" {
+                change digits := digits + 1
+            } otherwise {
+                yield false
+            }
+        }
+        change index := index + 1
+    }
+    yield digits > 0
+}
+
 craft bc_vm_constant(type_name, raw_value, pc) {
     when type_name == "i64" {
         make parsed := bc_vm_parse_i64(raw_value)
@@ -328,6 +351,9 @@ craft bc_vm_constant(type_name, raw_value, pc) {
         yield ["OK", ["i64", parsed[1]]]
     }
     when type_name == "f64" {
+        when not bc_vm_f64_text_valid(raw_value) {
+            yield ["ERROR", "RPR-BCX-0013", "invalid f64 literal", pc]
+        }
         make parsed := number(raw_value)
         when kind(parsed) != "number" { yield ["ERROR", "RPR-BCX-0013", "invalid f64 literal", pc] }
         yield ["OK", ["f64", parsed]]
@@ -373,7 +399,7 @@ craft bc_vm_binary(operator, left, right, pc) {
     when right_checked[0] != "OK" { yield ["ERROR", right_checked[1], right_checked[2], pc] }
 
     when operator == "==" or operator == "!=" {
-        make equal := left[0] == right[0] and left[1] == right[1]
+        vary equal := left[0] == right[0] and left[1] == right[1]
         when operator == "!=" { change equal := not equal }
         yield ["OK", ["bool", equal]]
     }
