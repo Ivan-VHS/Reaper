@@ -31,6 +31,8 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 ## Compiler and runtime
 
+- [Quantum Semantic Runtime v1](QUANTUM_SEMANTIC_RUNTIME_V1.md) — deterministic hypothesis-space reasoning, bidirectional semantic-syntax contracts, allocation audits, lifecycle generations, isolation/stream conservation and modular function/parameter directives.
+
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
 
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
