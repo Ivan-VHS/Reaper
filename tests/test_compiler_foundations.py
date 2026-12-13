@@ -43,6 +43,9 @@ class ReaperCompilerFoundationPrograms(unittest.TestCase):
     def test_reaper_native_x86_64_machine_codegen(self) -> None:
         self.run_program("selfhost/x86_64_codegen_tests.rpr", "SELFHOST_X86_64_CODEGEN_OK")
 
+    def test_reaper_native_source_to_bytecode_pipeline(self) -> None:
+        self.run_program("selfhost/native_expression_pipeline_tests.rpr", "SELFHOST_NATIVE_EXPRESSION_PIPELINE_OK")
+
 
 if __name__ == "__main__":
     unittest.main()
