@@ -5,15 +5,15 @@ import "../frameworks/05-architecture/splinter.rpr" as splinter
 import "../frameworks/17-execution-environment/power_governor.rpr" as power
 
 assert(
-    phantom["resolve_source"](true, true, false, false, true) == "local-fresh",
+    phantom["resolve_source"](true, true, true, false, false, true) == "local-fresh",
     "verified local content must work without a network"
 )
 assert(
-    phantom["resolve_source"](true, false, true, false, true) == "local-stale",
+    phantom["resolve_source"](true, true, false, true, false, true) == "local-stale",
     "stale content is usable only when policy permits it"
 )
 assert(
-    phantom["resolve_source"](false, false, false, false, false) == "unavailable",
+    phantom["resolve_source"](true, false, false, true, false, false) == "unavailable",
     "missing content must never become fabricated success"
 )
 assert(

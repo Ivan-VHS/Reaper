@@ -1,10 +1,11 @@
-# Offline source selection; never fabricate an answer when no source exists.
-export craft resolve_source(local_present, local_verified, stale_allowed,
-    online, local_analogue_available) {
-    when local_present and local_verified {
+# Offline source selection. Integrity and freshness are separate inputs.
+# No unverified cached bytes are returned as a stale success.
+export craft resolve_source(local_present, local_integrity_verified, local_is_fresh,
+    stale_allowed, online, local_analogue_available) {
+    when local_present and local_integrity_verified and local_is_fresh {
         yield "local-fresh"
     }
-    when local_present and stale_allowed {
+    when local_present and local_integrity_verified and stale_allowed {
         yield "local-stale"
     }
     when online {
