@@ -84,6 +84,14 @@ static const ReaperSaturationExport *find_export(
     return NULL;
 }
 
+static int owns_export(const ReaperSaturationRegistry *registry,
+                       const ReaperSaturationExport *candidate) {
+    for (size_t i = 0U; i < registry->count; ++i) {
+        if (&registry->exports[i] == candidate) return 1;
+    }
+    return 0;
+}
+
 ReaperSaturationStatus reaper_saturation_registry_init(
     ReaperSaturationRegistry *registry,
     ReaperTypedRegistry *typed_registry,
@@ -248,6 +256,8 @@ ReaperTypedStatus reaper_saturation_invoke(
         binding->owner != registry || binding->export_record == NULL)
         return REAPER_TYPED_INVALID_ARGUMENT;
 
+    if (!owns_export(registry, binding->export_record))
+        return REAPER_TYPED_INVALID_ARGUMENT;
     record = binding->export_record;
     if (find_export(registry, record->contract_id) != record ||
         record->maturity != (uint32_t)REAPER_SATURATION_MATURITY_VERIFIED ||
