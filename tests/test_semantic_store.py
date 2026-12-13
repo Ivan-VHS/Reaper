@@ -104,6 +104,23 @@ class SemanticGraphStoreTests(unittest.TestCase):
         ])
         self.assertEqual(second.invalidation["execution"], "analysis_only")
 
+    def test_explicit_invalidation_is_not_collapsed_into_a_noop(self) -> None:
+        graph, source_id, middle_id = make_graph(6)
+        first = self.store.commit("module:forced-impact", "9" * 64, graph, expected_revision=0)
+
+        second = self.store.commit(
+            "module:forced-impact",
+            "9" * 64,
+            graph,
+            expected_revision=1,
+            changed_node_ids=[source_id],
+        )
+
+        self.assertEqual(second.revision, 2)
+        self.assertEqual(second.parent_snapshot_id, first.snapshot_id)
+        self.assertIn(middle_id, second.invalidation["invalidated_nodes"])
+        self.assertEqual(second.invalidation["execution"], "analysis_only")
+
     def test_label_only_edit_preserves_node_identity_and_invalidates_nothing(self) -> None:
         graph, *_ = make_graph(5)
         first = self.store.commit("module:labels", "1" * 64, graph, expected_revision=0)
