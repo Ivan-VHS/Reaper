@@ -158,7 +158,7 @@ export craft studio_qt_tool_catalog() {
 
 export craft studio_qt_tool_catalog_valid() {
     make catalog := studio_qt_tool_catalog()
-    when size(catalog) < 1 or size(catalog) > 128 { yield false }
+    when size(catalog) < 1 or size(catalog) > 192 { yield false }
     vary ids := []
     each row in catalog {
         when kind(row) != "list" or size(row) != 4 { yield false }
