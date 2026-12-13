@@ -398,6 +398,6 @@ int main(void) {
     implosion_rejects_insufficient_output_capacity();
     executable_optimization_folds_then_implodes();
     implosion_retains_unused_checked_operations_that_can_trap();
-    puts("native optimizer tests: 17 groups passed");
+    puts("native optimizer tests: 19 groups passed");
     return 0;
 }
