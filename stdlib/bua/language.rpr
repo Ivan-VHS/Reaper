@@ -1,0 +1,28 @@
+# BUA language domain: semantic foundations, syntax profiles and typed declarations.
+import "foundations.rpr" as foundations
+import "../../frameworks/most.rpr" as most
+import "../typed_registry.rpr" as typed_registry
+
+export foundations
+export most
+export typed_registry
+
+export craft language_foundation_count() {
+    yield foundations["foundation_catalog_count"]()
+}
+
+export craft language_foundation_validate() {
+    yield foundations["foundation_group_validate"]()
+}
+
+export craft language_runtime_alias_count() {
+    yield most["runtime_count"]()
+}
+
+export craft language_reserved_alias_count() {
+    yield most["reserved_count"]()
+}
+
+export craft language_type_registry_capabilities() {
+    yield typed_registry["CAPABILITIES"]
+}
