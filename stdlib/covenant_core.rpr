@@ -297,7 +297,10 @@ export craft graph_reaches(edges, start_id, wanted_id) {
         }
     }
 
-    yield found
+    when size(frontier) > 0 and not found {
+        yield ["limit", false]
+    }
+    yield ["ok", found]
 }
 
 export craft inspect_graph(entities, edges) {
@@ -315,8 +318,15 @@ export craft inspect_graph(entities, edges) {
         }
 
         # Edges are evidence and are never deleted just because they violate policy.
-        when source_exists and target_exists and graph_reaches(edges, edge[1], edge[0]) {
-            change issues := push(issues, ["DEPENDENCY_CYCLE", edge[0], edge[1]])
+        when source_exists and target_exists {
+            make reachability := graph_reaches(edges, edge[1], edge[0])
+            when reachability[0] == "limit" {
+                change issues := push(issues, ["GRAPH_TRAVERSAL_LIMIT", edge[0], edge[1]])
+            } otherwise {
+                when reachability[1] {
+                    change issues := push(issues, ["DEPENDENCY_CYCLE", edge[0], edge[1]])
+                }
+            }
         }
     }
 
@@ -385,7 +395,11 @@ export craft inventory_report(manifest) {
     make repositories := get(manifest, "repositories", [])
     make source := get(manifest, "source", "unspecified")
     make captured_at := get(manifest, "captured_at", "unknown")
-    make summary := [size(repositories), size(entities), size(edges), size(issues)]
+    vary repository_count := 0
+    when kind(repositories) == "list" {
+        change repository_count := size(repositories)
+    }
+    make summary := [repository_count, size(entities), size(edges), size(issues)]
 
     # report: [schema, source, captured_at, entities, observed_edges, diagnostics, summary]
     yield ["covenant.inventory-report.v1", source, captured_at, entities, edges, issues, summary]
