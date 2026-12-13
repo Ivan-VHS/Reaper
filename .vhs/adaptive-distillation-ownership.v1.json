@@ -432,17 +432,6 @@
       "status": "specified-only-until-activated"
     },
     {
-      "id": "reaper-to-ventusample-router-policy",
-      "producer": "reaper",
-      "consumer": "ventusample",
-      "artifact": "Reaper cross-project task-routing policy only; not VENTU language semantics or audio runtime",
-      "transport": "versioned router document and registry",
-      "effects": [
-        "read"
-      ],
-      "status": "policy-only-no-runtime-dependency"
-    },
-    {
       "id": "pytyliki-to-kaskad-evidence",
       "producer": "pytyliki",
       "consumer": "kaskad",
@@ -452,6 +441,18 @@
         "read"
       ],
       "status": "evidence-only-not-proof"
+    },
+    {
+      "id": "ventusample-to-reaper-audio-backend-contract",
+      "producer": "ventusample",
+      "consumer": "reaper",
+      "artifact": "RPR-FED-005 / ventusample.audio — offline audio graph, DSP, render-job and preset-state contract; VentuSample remains implementation owner",
+      "transport": "in_process+C_ABI+versioned_file",
+      "effects": [
+        "read",
+        "local-execute"
+      ],
+      "status": "specified-with-narrow-existing-tested-path; not-full-runtime-parity"
     }
   ],
   "explicit_non_flows": [
