@@ -108,7 +108,7 @@ export craft backend_web_contract_validate() {
                     change valid := false
                 }
                 when row[1] == "/healthz" or row[1] == "/readyz" {
-                    when row[3] != "none" {
+                    when row[0] != "GET" or row[3] != "none" {
                         change valid := false
                     }
                 } otherwise {
@@ -116,11 +116,20 @@ export craft backend_web_contract_validate() {
                         change valid := false
                     }
                 }
-                when row[1] == "/v1/run" and row[4] != "backend.execute" {
-                    change valid := false
+                when row[1] == "/v1/info" or row[1] == "/v1/metrics" {
+                    when row[0] != "GET" or row[4] != "backend.inspect" {
+                        change valid := false
+                    }
                 }
-                when row[1] == "/v1/check" and row[4] != "compiler.check" {
-                    change valid := false
+                when row[1] == "/v1/run" {
+                    when row[0] != "POST" or row[4] != "backend.execute" {
+                        change valid := false
+                    }
+                }
+                when row[1] == "/v1/check" {
+                    when row[0] != "POST" or row[4] != "compiler.check" {
+                        change valid := false
+                    }
                 }
                 change route_paths := push(route_paths, row[1])
             }
@@ -140,7 +149,7 @@ export craft backend_web_contract_validate() {
                 change valid := false
             }
             when size(row) == 6 {
-                when kind(row[0]) != "text" or kind(row[1]) != "text" or kind(row[5]) != "text" {
+                when kind(row[0]) != "text" or size(row[0]) == 0 or kind(row[1]) != "text" or size(row[1]) == 0 or kind(row[5]) != "text" or size(row[5]) == 0 {
                     change valid := false
                 }
                 when not contains(REAPER_WEB_BACKEND_STATUSES, row[2]) {
