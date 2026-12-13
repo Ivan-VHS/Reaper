@@ -106,32 +106,40 @@ If a task is not configured and no safe native project convention is recognized,
 - The IDE does not store GitHub credentials. Clone/fetch/pull/push use the user's local Git credential configuration.
 - A detected compiler or language server is not proof that the project is configured or that the tool supports every feature of the language.
 
-## Adapter maturity and explicit limits
+## Engine integration and current maturity
 
-| Capability | v0.1 status |
+The expanded v0.2 engine layer is specified in [POLYGLOT_STUDIO_ENGINES_V1.md](POLYGLOT_STUDIO_ENGINES_V1.md).
+
+| Capability | v0.2 status |
 |---|---|
-| Common editor, tabs and file operations | Implemented |
-| Repository fleet index and local clone/fetch actions | Implemented |
-| PATH-only toolchain discovery | Implemented |
-| Native build/check/run/test task planning | Implemented for the listed project conventions |
-| Custom argv task contract | Implemented |
-| Git status/diff/log/branch, stage-current, staged commit, fetch, FF-only pull, push | Implemented |
-| Workspace search and command palette | Implemented |
-| Syntax highlighting and semantic completion across all languages | Not yet implemented in this shell |
-| Generic LSP client, diagnostics routing and workspace symbols | Not yet implemented in this shell; Reaper's existing LSP service remains separately available |
-| Generic DAP client and interactive debug sessions | Not yet implemented; the panel reports adapter availability only |
-| Cross-language refactoring and automatic translation | Not implemented and not inferred |
-| Shared package/dependency solver across unrelated ecosystems | Not implemented |
-| Automatic cross-repository source migration or merge | Not implemented |
+| Dense two-row toolbar, searchable command palette and eight bottom panes | Implemented |
+| Ten-repository fleet index, clone-selected/all and fetch-only fleet sync | Implemented |
+| PATH-only toolchain discovery across compilers, runtimes, formatters, LSP and DAP tools | Implemented |
+| check/build/run/test plus lint/analyze/format/clean/package/coverage/security/docs/profile/benchmark task planning | Implemented for recognized ecosystems plus custom argv tasks |
+| Git status/diff/log/branch, selected-file staging, staged-only commits, fetch, FF-only pull and push | Implemented |
+| Common LSP stdio transport, document lifecycle, completion, hover, definition, references, formatting preview and diagnostics | Implemented; actual methods depend on the selected server capability |
+| DAP stdio transport, launch, breakpoints, continue/step/pause/terminate, thread/stack/scope/variable inspection | Implemented; Reaper is the built-in default, other adapters require explicit configuration |
+| Compiler diagnostic normalization for common GCC/Clang, Rust, Go, Python and MSBuild output | Implemented |
+| Local npm/PyPI/Cargo/Go/Composer/Bundler/NuGet dependency manifest inventory | Implemented; no registry access or dependency resolution |
+| Structural workspace health and project federation map | Implemented |
+| Full semantic highlighting and cross-language semantic refactoring | Not yet implemented |
+| Apply LSP workspace edits directly into dirty editor buffers | Not yet implemented; formatting is preview-only |
+| Multiple simultaneous DAP targets and multi-process debug sessions | Not yet implemented |
+| Unified cross-ecosystem package solver or automatic dependency installation | Not implemented |
+| Cross-repository source migration, automatic source merging or shared build output tree | Not implemented |
 
-A feature is surfaced as available only when its local executable or configured project task can be found. Future LSP/DAP integrations must implement and test the relevant protocol handlers before being advertised as working IDE features.
+The LSP/DAP transport is real protocol code, not an availability badge. An adapter is usable only when its executable is installed and its advertised capabilities match the requested operation. The Reaper language service remains the reference LSP for Reaper source; other languages use installed/configured native servers.
+
+## Workspace and adapter manifest
+
+The same vhs.polyglot-workspace.v1 manifest can hold custom task argv arrays, languageServers, debugAdapters and per-language debugLaunch objects. See [POLYGLOT_STUDIO_ENGINES_V1.md](POLYGLOT_STUDIO_ENGINES_V1.md) for a complete example. All commands use argv arrays and shell=False; shell strings are rejected.
 
 ## Verification
 
 Run the focused contract tests:
 
 ~~~sh
-python -m unittest tests.test_polyglot_studio -v
+python -m unittest tests.test_polyglot_studio tests.test_polyglot_engines -v
 ~~~
 
 Run the repository verification suite:
@@ -140,4 +148,4 @@ Run the repository verification suite:
 make verify-all
 ~~~
 
-The tests cover language identification, the repository and language registries, workspace confinement, custom task validation, task planning, bounded search, safe Git argv generation and toolchain inventory shape.
+The engine tests exercise fake stdio LSP/DAP servers, request correlation, diagnostics parsing, task planning, workspace confinement, local dependency inventory and toolchain contracts.
