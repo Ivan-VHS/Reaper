@@ -612,6 +612,10 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")),
                 ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")),
                 ("Lint", lambda: self.run_task("lint")), ("Analyze", lambda: self.run_task("analyze")),
+                ("Fleet Check", lambda: self.run_fleet_task("check")),
+                ("Fleet Build", lambda: self.run_fleet_task("build")),
+                ("Fleet Test", lambda: self.run_fleet_task("test")),
+                ("Fleet Status", self.show_fleet_status),
                 ("Format", self.format_current),
                 ("Git status", lambda: self.git_action("status")), ("Diff", lambda: self.git_action("diff")),
                 ("Log", lambda: self.git_action("log")), ("Branch", lambda: self.git_action("branch")),
@@ -725,6 +729,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.diagnostics_output = self._output_tab("Diagnostics")
             self.debug_output = self._output_tab("Debug")
             self.health_output = self._output_tab("Health")
+            self.fleet_output = self._output_tab("Fleet")
             self.output_tabs.add(self.output, text="Output")
             self.output_tabs.add(self.problems, text="Problems")
             self.output_tabs.add(self.git_output, text="Git")
@@ -733,6 +738,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.output_tabs.add(self.diagnostics_output, text="Diagnostics")
             self.output_tabs.add(self.debug_output, text="Debug")
             self.output_tabs.add(self.health_output, text="Health")
+            self.output_tabs.add(self.fleet_output, text="Fleet")
 
             right_tabs = ttk.Notebook(right)
             self.right_tabs = right_tabs
@@ -840,6 +846,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                     self.log(message, pane=self.debug_output)
                 elif kind == "health":
                     self.log(message, pane=self.health_output)
+                elif kind == "fleet":
+                    self.log(message, pane=self.fleet_output)
                 elif kind == "engine":
                     self.log(message, pane=self.problems)
                     self._refresh_engine_tree()
@@ -1117,6 +1125,121 @@ def launch_gui(workspace: Path | None = None) -> int:
             if not messagebox.askyesno(APP_TITLE, f"This will execute project code or build tools in the selected workspace.\n\n{task.upper()} plan:\n{pretty}\n\nRun only trusted source code. Continue?"):
                 return
             self._run_async(plan, project_root, f"{task.upper()}")
+
+        def run_fleet_task(self, task: str) -> None:
+            if task not in {"check", "build", "test"}:
+                self.log("Fleet task must be check, build or test.", pane=self.fleet_output)
+                return
+            if not self.workspace:
+                messagebox.showinfo(APP_TITLE, "Open a parent workspace containing local repositories first.")
+                return
+            planned = []
+            skipped = []
+            for repo in FLEET:
+                repo_path = self._repo_local_path(repo)
+                if repo_path is None or not (repo_path / ".git").exists():
+                    skipped.append((repo.name, "not cloned"))
+                    continue
+                project_root = find_project_root(repo_path)
+                source = None
+                if repo.name == "Reaper" and task == "check" and (project_root / "examples" / "flow.rpr").is_file():
+                    source = project_root / "examples" / "flow.rpr"
+                try:
+                    commands = TaskEngine.plan(project_root, task, source)
+                except (StudioError, EngineError) as error:
+                    skipped.append((repo.name, str(error)))
+                    continue
+                if commands:
+                    planned.append((repo, project_root, commands))
+                else:
+                    skipped.append((repo.name, "no safe native task was recognized"))
+            if not planned:
+                self.log(f"FLEET {task.upper()}: no local repository has a recognized task plan.\n" +
+                         "\n".join(f"{name}: {reason}" for name, reason in skipped),
+                         pane=self.fleet_output)
+                self.output_tabs.select(self.fleet_output)
+                return
+            lines = [f"FLEET {task.upper()} PLAN · {len(planned)} projects"]
+            for repo, project_root, commands in planned:
+                lines.append(f"\n[{repo.name}] {project_root}")
+                lines.extend("  " + " ".join(argv) for argv in commands)
+            if skipped:
+                lines.append("\nSkipped:")
+                lines.extend(f"  {name}: {reason}" for name, reason in skipped)
+            lines.append("\nEach repository keeps its own build/test contract. Projects run sequentially; no merge or source migration occurs.")
+            plan_text = "\n".join(lines)
+            self.log(plan_text, pane=self.fleet_output)
+            self.output_tabs.select(self.fleet_output)
+            if not messagebox.askyesno(APP_TITLE, plan_text[:12000] + "\n\nExecute this fleet plan?"):
+                return
+
+            def worker() -> None:
+                summary = []
+                for repo, project_root, commands in planned:
+                    self.events.put(("fleet", f"[{repo.name}] {task.upper()} started"))
+                    repo_ok = True
+                    for argv in commands:
+                        self.events.put(("fleet", f"[{repo.name}] $ {' '.join(argv)}"))
+                        try:
+                            result = subprocess.run(
+                                list(argv), cwd=project_root, shell=False, capture_output=True,
+                                text=True, errors="replace", timeout=MAX_TASK_SECONDS, check=False,
+                            )
+                        except (OSError, subprocess.TimeoutExpired) as error:
+                            self.events.put(("fleet", f"[{repo.name}] ERROR: {error}"))
+                            repo_ok = False
+                            break
+                        if result.stdout:
+                            self.events.put(("fleet", f"[{repo.name}]\n{result.stdout}"))
+                        if result.stderr:
+                            self.events.put(("fleet", f"[{repo.name}]\n{result.stderr}"))
+                        combined = "\n".join(part for part in (result.stdout, result.stderr) if part)
+                        diagnostics = parse_diagnostics(combined, root=project_root, source=f"fleet-{task}") if combined else []
+                        if diagnostics:
+                            rendered = [f"[{repo.name}] {len(diagnostics)} normalized diagnostics"]
+                            rendered.extend(
+                                f"{item.severity.upper()} {item.path}:{item.line}:{item.column} {item.message}"
+                                for item in diagnostics
+                            )
+                            self.events.put(("fleet", "\n".join(rendered)))
+                        if result.returncode != 0:
+                            repo_ok = False
+                            self.events.put(("fleet", f"[{repo.name}] FAILED (exit {result.returncode}); later repositories will continue."))
+                            break
+                    summary.append(f"{repo.name}: {'PASS' if repo_ok else 'FAIL'}")
+                summary.extend(f"{name}: SKIPPED ({reason})" for name, reason in skipped)
+                self.events.put(("fleet", "FLEET RESULT\n" + "\n".join(summary)))
+
+            threading.Thread(target=worker, name=f"fleet-{task}", daemon=True).start()
+
+        def show_fleet_status(self) -> None:
+            if not self.workspace:
+                self.log("Open a workspace first.", pane=self.fleet_output)
+                return
+            git = shutil.which("git")
+            if not git:
+                self.log("Git is not available on PATH.", pane=self.fleet_output)
+                return
+            lines = ["FLEET GIT STATUS"]
+            for repo in FLEET:
+                repo_path = self._repo_local_path(repo)
+                if repo_path is None or not (repo_path / ".git").exists():
+                    lines.append(f"{repo.name:<12} NOT CLONED")
+                    continue
+                try:
+                    result = subprocess.run(
+                        [git, "status", "--short", "--branch"],
+                        cwd=repo_path, shell=False, capture_output=True, text=True,
+                        errors="replace", timeout=15, check=False,
+                    )
+                    state = result.stdout.strip() or "(clean)"
+                    lines.append(f"{repo.name:<12} {state}")
+                    if result.returncode != 0 and result.stderr:
+                        lines.append(f"  ERROR: {result.stderr.strip()}")
+                except (OSError, subprocess.TimeoutExpired) as error:
+                    lines.append(f"{repo.name:<12} ERROR: {error}")
+            self.log("\n".join(lines), pane=self.fleet_output)
+            self.output_tabs.select(self.fleet_output)
 
         def _run_async(self, plan: Sequence[Sequence[str]], cwd: Path, label: str, *, pane: str = "output") -> None:
             def worker() -> None:
@@ -1935,6 +2058,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("New file", self.new_file), ("Save", self.save_current), ("Save all", self.save_all),
                 ("Find in workspace", self.find_in_workspace), ("Project federation map", self.show_project_index),
                 ("Workspace health", self.show_health), ("Dependency graph", self.show_dependencies),
+                ("Fleet status", self.show_fleet_status), ("Fleet check", lambda: self.run_fleet_task("check")),
+                ("Fleet build", lambda: self.run_fleet_task("build")), ("Fleet test", lambda: self.run_fleet_task("test")),
                 ("Refresh explorer", self.refresh_all), ("Command reference", self.show_command_reference),
                 ("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")),
                 ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")),
