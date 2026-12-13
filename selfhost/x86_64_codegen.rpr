@@ -137,6 +137,10 @@ craft x64_package_object(code, value, platform) {
     when object[0] != "OK" {
         yield ["ERROR", object[1], object[2], 1, 1]
     }
+    make object_verified := elf64["elf64_verify_x86_64_rel"](object[1][2])
+    when object_verified[0] != "OK" {
+        yield ["ERROR", "RPR-X64-0060", "independent ELF64 verifier rejected generated machine code: " ++ object_verified[1], 1, 1]
+    }
     yield ["OK", [
         "REAPER_NATIVE_CODE_V1",
         platform[1],
