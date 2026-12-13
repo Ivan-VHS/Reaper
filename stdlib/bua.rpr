@@ -1,0 +1,108 @@
+# BUA: the single source-level entry point for Reaper's base architecture.
+# The catalogue is descriptive. Host operations still require explicit adapters.
+
+export make BUA_VERSION := "1.0.0"
+
+export make BUA_DOMAINS := [
+    ["language", "Language Core", "reaper.bua.language.v1"],
+    ["runtime", "Execution Runtime", "reaper.bua.runtime.v1"],
+    ["memory", "Memory and Resources", "reaper.bua.memory.v1"],
+    ["data", "Data and Collections", "reaper.bua.data.v1"],
+    ["modules", "Modules and Packages", "reaper.bua.modules.v1"],
+    ["concurrency", "Concurrency and Streams", "reaper.bua.concurrency.v1"],
+    ["io", "Host I/O", "reaper.bua.io.v1"],
+    ["security", "Capabilities and Security", "reaper.bua.security.v1"],
+    ["interop", "Interoperability and ABI", "reaper.bua.interop.v1"],
+    ["diagnostics", "Diagnostics and Observability", "reaper.bua.diagnostics.v1"],
+    ["text", "Text and Localization", "reaper.bua.text.v1"],
+    ["delivery", "Build and Delivery", "reaper.bua.delivery.v1"]
+]
+
+export make BUA_LEGACY_BINDINGS := [
+    ["codex-no", "CodexNo", "language", "framework-federation"],
+    ["joint-baby", "Joint Baby", "interop", "framework-federation"],
+    ["correpse", "Correpse", "modules", "framework-federation"],
+    ["allocate-purpose", "Allocate Purpose", "memory", "framework-federation"],
+    ["collillioi", "Collillioi", "data", "framework-federation"],
+    ["aspdoi", "Aspdoi", "concurrency", "framework-federation"],
+    ["asjiop", "ASJIOP", "interop", "framework-federation"],
+    ["alllll", "ALLLLL", "language", "framework-federation"],
+    ["zabor", "Zabor", "security", "framework-federation"],
+    ["vjinz", "Vjinz", "diagnostics", "framework-federation"],
+    ["supreme-boy", "SupremeBoy", "delivery", "framework-federation"],
+    ["chee-now", "CheeNow", "concurrency", "framework-federation"],
+    ["humble-bumble", "HumbleBumble", "runtime", "framework-federation"],
+    ["hub2", "Hub2", "runtime", "framework-federation"],
+    ["kloz", "Kloz", "modules", "framework-federation"],
+    ["co", "CO", "runtime", "framework-federation"],
+    ["cripplebo", "CrippleBO", "runtime", "framework-federation"],
+    ["ripplecripple", "RippleCripple", "concurrency", "framework-federation"],
+    ["secator", "Secator", "security", "framework-federation"],
+    ["pollatia", "PollATIA", "diagnostics", "framework-federation"],
+    ["lokaliza", "Lokaliza", "text", "framework-family"],
+    ["sealise", "Sealise", "modules", "framework-family"],
+    ["blebby", "Blebby", "modules", "framework-family"],
+    ["centen", "Centen", "memory", "framework-family"],
+    ["kaso", "Kaso", "data", "framework-family"],
+    ["shinnn", "Shinnn", "language", "framework-family"],
+    ["porteo", "Porteo", "runtime", "framework-family"],
+    ["portable-bortable", "Portable Bortable", "interop", "framework-family"],
+    ["swo", "SWO", "delivery", "framework-family"],
+    ["scohope", "ScoHOPE", "runtime", "framework-family"]
+]
+
+export craft domain_count() {
+    yield size(BUA_DOMAINS)
+}
+
+export craft domain_at(index) {
+    when kind(index) != "number" {
+        yield nothing
+    }
+    when index < 0 or index >= size(BUA_DOMAINS) {
+        yield nothing
+    }
+    yield BUA_DOMAINS[index]
+}
+
+export craft domain_find(id_or_name) {
+    each domain in BUA_DOMAINS {
+        when domain[0] == id_or_name or domain[1] == id_or_name {
+            yield domain
+        }
+    }
+    yield nothing
+}
+
+export craft legacy_binding_count() {
+    yield size(BUA_LEGACY_BINDINGS)
+}
+
+export craft legacy_binding_at(index) {
+    when kind(index) != "number" {
+        yield nothing
+    }
+    when index < 0 or index >= size(BUA_LEGACY_BINDINGS) {
+        yield nothing
+    }
+    yield BUA_LEGACY_BINDINGS[index]
+}
+
+export craft legacy_binding_find(id_or_name) {
+    each binding in BUA_LEGACY_BINDINGS {
+        when binding[0] == id_or_name or binding[1] == id_or_name {
+            yield binding
+        }
+    }
+    yield nothing
+}
+
+export craft legacy_bindings_for(domain_id) {
+    vary matches := []
+    each binding in BUA_LEGACY_BINDINGS {
+        when binding[2] == domain_id {
+            change matches := push(matches, binding)
+        }
+    }
+    yield matches
+}
