@@ -42,6 +42,15 @@ target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# BUA is the canonical public catalogue for the unified language/runtime base.
+add_library(reaper_bua STATIC src/bua.c)
+target_include_directories(reaper_bua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_bua PRIVATE /W4)
+else()
+    target_compile_options(reaper_bua PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -526,6 +535,11 @@ endif()
  add_executable(reaper-framework-suite-tests tests/test_framework_suite.c)
  target_link_libraries(reaper-framework-suite-tests PRIVATE reaper_frameworks)
  add_test(NAME native-framework-registry COMMAND reaper-framework-suite-tests)
+
+ add_executable(reaper-bua-tests tests/test_bua.c)
+ target_link_libraries(reaper-bua-tests PRIVATE reaper_bua)
+ reaper_enable_native_test_assertions(reaper-bua-tests)
+ add_test(NAME native-bua-unified-core COMMAND reaper-bua-tests)
  find_package(Python3 COMPONENTS Interpreter)
   add_test(NAME python-seven-scenario-backend-parity COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_backend_parity_seven)
   set_tests_properties(python-seven-scenario-backend-parity PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
@@ -608,6 +622,8 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
+install(TARGETS reaper_bua ARCHIVE DESTINATION lib)
+install(FILES include/reaper/bua.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
