@@ -97,7 +97,7 @@ LANGUAGES = (
     LanguageAdapter("Lua", (".lua",), ("lua", "luajit", "luarocks"), ("lua-language-server",), ("local-lua-debugger-vscode",)),
     LanguageAdapter("Zig", (".zig",), ("zig",), ("zls",), ("gdb", "lldb-dap")),
     LanguageAdapter("Haskell", (".hs", ".lhs"), ("ghc", "cabal", "stack"), ("haskell-language-server-wrapper",), ("ghci",)),
-    LanguageAdapter("Erlang", (".erl", ".hrl"), ("erl", "erlc", "rebar3"), ("erlang_ls",), ("erl")),
+    LanguageAdapter("Erlang", (".erl", ".hrl"), ("erl", "erlc", "rebar3"), ("erlang_ls",), ("erl",)),
     LanguageAdapter("Elixir", (".ex", ".exs"), ("elixir", "mix"), ("elixir-ls",), ()),
     LanguageAdapter("SQL", (".sql",), ("sqlite3", "psql"), ("sql-language-server",), ()),
     LanguageAdapter("Bash", (".sh", ".bash"), ("bash", "sh"), ("bash-language-server",), ("bashdb",)),
@@ -138,6 +138,7 @@ TOOLCHAINS = (
     ("omnisharp", "lsp"), ("sourcekit-lsp", "lsp"), ("phpactor", "lsp"),
     ("solargraph", "lsp"), ("lua-language-server", "lsp"), ("zls", "lsp"),
     ("marksman", "lsp"), ("yaml-language-server", "lsp"),
+    ("gofmt", "format"), ("swift-format", "format"),
     ("gdb", "debug"), ("lldb", "debug"), ("lldb-dap", "debug"),
     ("codelldb", "debug"), ("dlv", "debug"), ("debugpy", "debug"),
     ("reaper-lsp", "lsp"), ("reaper-dap", "debug"),
@@ -288,7 +289,9 @@ def task_plan(
             if task == "test":
                 ctest = _which("ctest", lookup=lookup)
                 if ctest:
-                    return ((ctest, "--test-dir", str(root / "build"), "--output-on-failure"),)
+                    return ((cmake, "-S", str(root), "-B", str(root / "build")),
+                            (cmake, "--build", str(root / "build"), "--parallel"),
+                            (ctest, "--test-dir", str(root / "build"), "--output-on-failure"))
         make = _which("make", "gmake", lookup=lookup)
         if (root / "Makefile").is_file() and make and task in {"build", "check"}:
             return ((make, "-j2"),)
@@ -305,7 +308,7 @@ def task_plan(
         go = _which("go", lookup=lookup)
         if go:
             action = {"build": "build", "check": "vet", "test": "test", "run": "run"}.get(task)
-            target = str(source_path) if task == "run" and source_path else "./..."
+            target = str(source_path) if task == "run" and source_path else ("." if task == "run" else "./...")
             return ((go, action, target),) if action else ()
 
     if language in {"JavaScript", "TypeScript"} or (source_path is None and (root / "package.json").is_file()):
@@ -683,7 +686,10 @@ def launch_gui(workspace: Path | None = None) -> int:
                     kind, message = self.events.get_nowait()
                 except queue.Empty:
                     break
-                self.log(message, pane=self.git_output if kind == "git" else self.output)
+                if kind == "refresh":
+                    self.refresh_tree()
+                else:
+                    self.log(message, pane=self.git_output if kind == "git" else self.output)
             self.root.after(100, self._drain_events)
 
         def _set_workspace(self, path: Path | None) -> None:
@@ -777,10 +783,10 @@ def launch_gui(workspace: Path | None = None) -> int:
             path = resolve_workspace_path(self.workspace, path)
             key = path.relative_to(self.workspace).as_posix()
             if key in self.open_buffers:
-                for tab_id in self.editor_tabs.tabs():
-                    if self.editor_tabs.tab(tab_id, "text") == key:
-                        self.editor_tabs.select(tab_id)
-                        return
+                frame = self.buffer_frames.get(key)
+                if frame is not None:
+                    self.editor_tabs.select(frame)
+                    return
             try:
                 content = _read_text(path)
             except (OSError, StudioError) as error:
@@ -816,10 +822,9 @@ def launch_gui(workspace: Path | None = None) -> int:
                 self._update_tab_label(key)
 
         def _update_tab_label(self, key: str) -> None:
-            for tab_id in self.editor_tabs.tabs():
-                if self.editor_tabs.tab(tab_id, "text").replace(" ●", "") == Path(key).name:
-                    self.editor_tabs.tab(tab_id, text=Path(key).name + (" ●" if key in self.dirty else ""))
-                    break
+            frame = self.buffer_frames.get(key)
+            if frame is not None:
+                self.editor_tabs.tab(frame, text=Path(key).name + (" ●" if key in self.dirty else ""))
 
         def _tab_changed(self, _event=None) -> None:
             selected = self.editor_tabs.select()
@@ -1100,7 +1105,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                     else:
                         self.events.put(("git", f"CLONE {repo.name} failed ({result.returncode}): {result.stderr[-1200:]}"))
                 self.events.put(("git", "Fleet clone pass completed."))
-                self.root.after(0, self.refresh_tree)
+                self.events.put(("refresh", ""))
             threading.Thread(target=worker, daemon=True).start()
 
         def sync_fleet(self) -> None:
@@ -1236,7 +1241,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self._closing = True
             for key in tuple(self.dirty):
                 editor = self.open_buffers.get(key)
-                if editor and editor.edit_modified():
+                if editor and key in self.dirty:
                     if not messagebox.askyesno(APP_TITLE, f"Discard unsaved changes in {key}?"):
                         self._closing = False
                         return
