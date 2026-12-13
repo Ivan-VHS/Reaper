@@ -82,10 +82,10 @@ Each stage is refreshed from repository evidence. Work advances only on the owni
 
 `language-fabric/v2/migration_surface.rpr` is the first executable intake catalogue written in Reaper. It lists all 29 requested surfaces, resolves a canonical extension/filename token to its source identity, preserves the explicit C/C++ ambiguity for `.h`, and returns disabled for every planned adapter. The conformance example exercises all 29 entries and the fail-closed cases.
 
-The JSON registry remains the versioned interchange manifest; this .rpr catalogue is the executable language-side view. They must be reconciled by repository validation before adapters are promoted. The native C17 classifier is a read-only bootstrap view only.
+The JSON registry remains the versioned interchange manifest; this .rpr catalogue is the executable language-side view. They must be reconciled by repository validation before adapters are promoted. No second-language classifier or helper is added by this workstream.
 
 ## First executable policy
 
 `language-fabric/v2/examples/reaper_migration_policy.rpr` codifies the migration admission rule in Reaper: a foreign source may execute only when its frontend, semantic bridge, IR verifier, backend, conformance evidence, explicit capability grant and resource budget are all present. Its negative cases are conformance examples, not an execution engine.
 
-The C17 `migration_surface` module is deliberately limited to read-only suffix/filename classification for native intake tooling. It has no compiler invocation, filesystem traversal or foreign execution capability. It is a temporary bootstrap boundary; Reaper-native intake will replace it after the equivalent .rpr implementation and tests exist.
+The migration inventory and executable intake catalogue are implemented in Reaper source. No C classifier or foreign-language helper is part of this workstream. Existing C/Python components elsewhere in Reaper remain legacy bootstrap dependencies that must be replaced before the final self-contained release gate passes.
