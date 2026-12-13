@@ -147,7 +147,7 @@ while IFS= read -r encoded_pr; do
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
-  }
+  fi
   if [[ "$mergeable" != "true" || "$mergeable_state" == "dirty" || "$mergeable_state" == "behind" || "$mergeable_state" == "unknown" || "$mergeable_state" == "blocked" ]]; then
     block_pr "GitHub has not confirmed a clean conflict-free merge state (mergeable=$mergeable, state=$mergeable_state)"
     blocked_count=$((blocked_count + 1))
