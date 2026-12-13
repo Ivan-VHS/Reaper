@@ -1160,6 +1160,334 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.output_tabs.select(self.search_output)
             self.log(f"Search found {len(results)} matches.", pane=self.search_output)
 
+        def _refresh_engine_tree(self) -> None:
+            if not hasattr(self, "engine_tree"):
+                return
+            self.engine_tree.delete(*self.engine_tree.get_children())
+            for language, session in sorted(self.lsp_sessions.items()):
+                state = "LIVE" if session.channel.running else "STOPPED"
+                self.engine_tree.insert("", "end", iid=f"lsp-{language}", text=f"LSP · {language}", values=(state,))
+            if self.dap_session is not None:
+                state = "LIVE" if self.dap_session.channel.running else "STOPPED"
+                self.engine_tree.insert("", "end", iid="dap-active", text="DAP · active session", values=(state,))
+            for adapter in LANGUAGES:
+                if adapter.language_servers:
+                    found = next((name for name in adapter.language_servers if shutil.which(name)), None)
+                    if found and adapter.name not in self.lsp_sessions:
+                        iid = f"lsp-detected-{adapter.name}"
+                        self.engine_tree.insert("", "end", iid=iid, text=f"LSP · {adapter.name}", values=("FOUND",))
+                if adapter.debuggers:
+                    found = next((name for name in adapter.debuggers if shutil.which(name)), None)
+                    if found and adapter.name.casefold() != "reaper":
+                        iid = f"dap-detected-{adapter.name}"
+                        if not self.engine_tree.exists(iid):
+                            self.engine_tree.insert("", "end", iid=iid, text=f"DAP · {adapter.name}", values=("FOUND",))
+
+        def _active_file_context(self):
+            key, editor = self._current()
+            if not key or editor is None or self.workspace is None:
+                raise StudioError("open a source file first")
+            path = resolve_workspace_path(self.workspace, key)
+            if not path.is_file():
+                raise StudioError("active source file no longer exists")
+            project_root = find_project_root(self.workspace, path)
+            return key, editor, path, project_root
+
+        def _language_id(self, language: str) -> str:
+            return {
+                "C++": "cpp", "C#": "csharp", "Reaper": "reaper",
+                "PowerShell": "powershell", "Dockerfile": "dockerfile",
+                "Plain Text": "plaintext", "C/C++ Build": "cmake",
+            }.get(language, language.casefold())
+
+        def _lsp_position(self, editor):
+            index = editor.index("insert")
+            row_text, column_text = index.split(".", 1)
+            row = max(0, int(row_text) - 1)
+            column = int(column_text)
+            line = editor.get(f"{row + 1}.0", f"{row + 1}.end")
+            utf16_column = len(line[:column].encode("utf-16-le")) // 2
+            return row, utf16_column
+
+        def _sync_lsp_buffer(self, key: str, editor) -> None:
+            path = resolve_workspace_path(self.workspace, key) if self.workspace else None
+            if path is None:
+                return
+            text = editor.get("1.0", "end-1c")
+            for language, (uri, opened_path, version) in tuple(self.lsp_documents.items()):
+                if opened_path == path:
+                    session = self.lsp_sessions.get(language)
+                    if session is not None and session.channel.running:
+                        try:
+                            next_version = version + 1
+                            session.change_document(uri, text, next_version)
+                            self.lsp_documents[language] = (uri, opened_path, next_version)
+                            self.events.put(("engine", f"LSP {language}: synchronized {key} v{next_version}"))
+                        except EngineError as error:
+                            self.events.put(("engine", f"LSP {language}: {error}"))
+
+        def start_lsp(self) -> None:
+            try:
+                key, editor, path, root = self._active_file_context()
+                language = detect_language(path)
+                command = resolve_protocol_command(root, language, "lsp")
+            except (StudioError, EngineError) as error:
+                messagebox.showerror(APP_TITLE, str(error))
+                return
+            existing = self.lsp_sessions.get(language)
+            if existing is not None and existing.channel.running:
+                self.log(f"LSP {language} is already running.", pane=self.problems)
+                return
+            buffer_text = editor.get("1.0", "end-1c")
+            self._write_buffer(key, editor)
+
+            def worker() -> None:
+                session = None
+                try:
+                    session = LspSession(command, root)
+                    capabilities = session.start()
+                    uri = session.open_document(path, buffer_text, self._language_id(language))
+                    self.lsp_sessions[language] = session
+                    self.lsp_documents[language] = (uri, path, 1)
+                    self.events.put(("engine", f"LSP {language} ready · {command[0]} · {len(capabilities)} server capabilities"))
+                    time.sleep(0.15)
+                    diagnostics = session.diagnostics(uri)
+                    if diagnostics:
+                        lines = [f"{language} · {key} · {len(diagnostics)} diagnostics"]
+                        for item in diagnostics:
+                            severity = item.get("severity", 1)
+                            label = {1: "ERROR", 2: "WARNING", 3: "INFO", 4: "HINT"}.get(severity, "DIAGNOSTIC")
+                            location = item.get("range", {}).get("start", {})
+                            lines.append(f"{label} L{location.get('line', 0) + 1}: {item.get('message', '')}")
+                        self.events.put(("diagnostics", "\n".join(lines)))
+                    else:
+                        self.events.put(("diagnostics", f"{language}: LSP connected; diagnostics have not arrived yet."))
+                except (EngineError, OSError, ValueError) as error:
+                    if session is not None:
+                        session.shutdown()
+                    self.events.put(("engine", f"LSP {language} failed: {error}"))
+
+            threading.Thread(target=worker, name=f"lsp-{language}", daemon=True).start()
+            self.log(f"Starting LSP for {language} in {root}.")
+
+        def _active_lsp(self):
+            key, editor, path, _root = self._active_file_context()
+            language = detect_language(path)
+            session = self.lsp_sessions.get(language)
+            document = self.lsp_documents.get(language)
+            if session is None or not session.channel.running or document is None or document[1] != path:
+                raise EngineError(f"LSP for {language} is not connected to this file; use LSP Start first")
+            return key, editor, language, session, document[0]
+
+        def _show_lsp_result(self, title: str, result) -> None:
+            encoded = json.dumps(result, ensure_ascii=False, indent=2, default=str)
+            self.log(f"{title}\n{encoded[:18000]}", pane=self.problems)
+            self.right_tabs.select(1)
+            self.output_tabs.select(self.problems)
+
+        def lsp_completion(self) -> None:
+            try:
+                _key, editor, language, session, uri = self._active_lsp()
+                row, column = self._lsp_position(editor)
+                result = session.completion(uri, row, column)
+                self._show_lsp_result(f"LSP COMPLETION · {language}", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
+        def lsp_hover(self) -> None:
+            try:
+                _key, editor, language, session, uri = self._active_lsp()
+                row, column = self._lsp_position(editor)
+                result = session.hover(uri, row, column)
+                self._show_lsp_result(f"LSP HOVER · {language}", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
+        def lsp_definition(self) -> None:
+            try:
+                _key, editor, language, session, uri = self._active_lsp()
+                row, column = self._lsp_position(editor)
+                result = session.definition(uri, row, column)
+                self._show_lsp_result(f"LSP DEFINITION · {language}", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
+        def lsp_references(self) -> None:
+            try:
+                _key, editor, language, session, uri = self._active_lsp()
+                row, column = self._lsp_position(editor)
+                result = session.references(uri, row, column)
+                self._show_lsp_result(f"LSP REFERENCES · {language}", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
+        def lsp_format_preview(self) -> None:
+            try:
+                _key, _editor, language, session, uri = self._active_lsp()
+                result = session.format_document(uri)
+                self._show_lsp_result(f"LSP FORMATTING EDITS · {language}", result)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.problems)
+
+        def show_lsp_diagnostics(self) -> None:
+            try:
+                key, _editor, language, session, uri = self._active_lsp()
+                items = session.diagnostics(uri)
+                lines = [f"LSP DIAGNOSTICS · {language} · {key} · {len(items)} items"]
+                for item in items:
+                    level = {1: "ERROR", 2: "WARNING", 3: "INFO", 4: "HINT"}.get(item.get("severity"), "ITEM")
+                    start = item.get("range", {}).get("start", {})
+                    lines.append(f"{level} {start.get('line', 0) + 1}:{start.get('character', 0) + 1} {item.get('code', '')} {item.get('message', '')}")
+                self.log("\n".join(lines), pane=self.diagnostics_output)
+                self.output_tabs.select(self.diagnostics_output)
+            except (StudioError, EngineError) as error:
+                self.log(str(error), pane=self.diagnostics_output)
+
+        def connect_dap(self) -> None:
+            try:
+                key, editor, path, root = self._active_file_context()
+                language = detect_language(path)
+                command = resolve_protocol_command(root, language, "dap")
+            except (StudioError, EngineError) as error:
+                messagebox.showerror(APP_TITLE, str(error))
+                return
+            if self.dap_session is not None and self.dap_session.channel.running:
+                messagebox.showinfo(APP_TITLE, "A DAP session is already active. Stop it before connecting another adapter.")
+                return
+            self._write_buffer(key, editor)
+
+            def worker() -> None:
+                session = None
+                try:
+                    session = DapSession(command, root)
+                    capabilities = session.start()
+                    session.launch(path)
+                    self.dap_session = session
+                    self.events.put(("engine", f"DAP {language} connected · {command[0]} · {len(capabilities)} adapter capabilities"))
+                    self.events.put(("debug", f"DAP LAUNCH\nLanguage: {language}\nProgram: {path}\nAdapter: {' '.join(command)}\n\nLaunch is stopped on entry when the adapter supports it."))
+                except (EngineError, OSError, ValueError) as error:
+                    if session is not None:
+                        session.disconnect()
+                    self.events.put(("engine", f"DAP {language} failed: {error}"))
+
+            threading.Thread(target=worker, name=f"dap-{language}", daemon=True).start()
+            self.log(f"Connecting DAP for {language}.")
+
+        def dap_control(self, action: str) -> None:
+            session = self.dap_session
+            if session is None or not session.channel.running:
+                self.log("No active DAP session.", pane=self.debug_output)
+                return
+
+            def worker() -> None:
+                try:
+                    result = session.control(action)
+                    self.events.put(("debug", f"DAP {action.upper()}\n{json.dumps(result, ensure_ascii=False, indent=2, default=str)}"))
+                    for event in session.drain_events():
+                        self.events.put(("debug", f"DAP EVENT\n{json.dumps(event, ensure_ascii=False, indent=2, default=str)}"))
+                except EngineError as error:
+                    self.events.put(("debug", f"DAP {action} failed: {error}"))
+
+            threading.Thread(target=worker, name=f"dap-{action}", daemon=True).start()
+
+        def stop_dap(self) -> None:
+            session = self.dap_session
+            if session is None:
+                self.log("No active DAP session.", pane=self.debug_output)
+                return
+
+            def worker() -> None:
+                session.disconnect()
+                self.dap_session = None
+                self.events.put(("engine", "DAP session stopped."))
+                self.events.put(("debug", "DAP session disconnected."))
+
+            threading.Thread(target=worker, name="dap-stop", daemon=True).start()
+
+        def show_debug_stack(self) -> None:
+            session = self.dap_session
+            if session is None or not session.channel.running:
+                self.log("No active DAP session.", pane=self.debug_output)
+                return
+
+            def worker() -> None:
+                try:
+                    threads = session.threads()
+                    thread_id = (threads.get("threads") or [{}])[0].get("id", 1)
+                    stack = session.stack_trace(thread_id)
+                    frames = stack.get("stackFrames") or []
+                    lines = ["DAP THREADS", json.dumps(threads, ensure_ascii=False, indent=2),
+                             "\nDAP STACK", json.dumps(stack, ensure_ascii=False, indent=2)]
+                    if frames:
+                        scopes = session.scopes(frames[0].get("id", 0))
+                        lines.extend(["\nDAP SCOPES", json.dumps(scopes, ensure_ascii=False, indent=2)])
+                        variables = []
+                        for item in scopes.get("scopes", [])[:8]:
+                            reference = item.get("variablesReference", 0)
+                            if reference:
+                                variables.append({"scope": item.get("name"), "variables": session.variables(reference)})
+                        if variables:
+                            lines.extend(["\nDAP VARIABLES", json.dumps(variables, ensure_ascii=False, indent=2)])
+                    self.events.put(("debug", "\n".join(lines)))
+                except EngineError as error:
+                    self.events.put(("debug", f"DAP stack inspection failed: {error}"))
+
+            threading.Thread(target=worker, name="dap-inspect", daemon=True).start()
+
+        def show_dependencies(self) -> None:
+            if not self.workspace:
+                self.log("Open a workspace first.", pane=self.dependencies_output)
+                return
+            try:
+                dependencies = workspace_dependencies(self.workspace)
+            except (EngineError, OSError) as error:
+                self.log(str(error), pane=self.dependencies_output)
+                return
+            lines = [f"LOCAL DEPENDENCY GRAPH · {len(dependencies)} records",
+                     "Read from manifests only. No package registries or networks were contacted."]
+            for item in dependencies:
+                lines.append(f"{item.repository:<12} {item.manager:<12} {item.name:<36} {item.version}  [{item.manifest}]")
+            if not dependencies:
+                lines.append("No supported dependency manifests found.")
+            self.log("\n".join(lines), pane=self.dependencies_output)
+            self.output_tabs.select(self.dependencies_output)
+
+        def show_health(self) -> None:
+            if not self.workspace:
+                self.log("Open a workspace first.", pane=self.health_output)
+                return
+            try:
+                report = workspace_health(self.workspace)
+            except (EngineError, OSError) as error:
+                self.log(str(error), pane=self.health_output)
+                return
+            lines = ["WORKSPACE HEALTH SNAPSHOT"]
+            lines.extend(f"{key.replace('_', ' ').title():<20} {value}" for key, value in report.items())
+            lines.extend(["", "Structural inventory only: no build, tests, network scan or security verdict was executed."])
+            self.log("\n".join(lines), pane=self.health_output)
+            self.output_tabs.select(self.health_output)
+
+        def show_project_index(self) -> None:
+            if not self.workspace:
+                self.log("Open a workspace first.", pane=self.problems)
+                return
+            rows = ["PROJECT FEDERATION MAP", f"Workspace: {self.workspace}", ""]
+            candidates = [self.workspace] if (self.workspace / ".git").exists() else [
+                self.workspace / repo.folder_name for repo in FLEET
+                if (self.workspace / repo.folder_name / ".git").exists()
+            ]
+            for root in candidates:
+                manifests = [name for name in (
+                    "pyproject.toml", "Cargo.toml", "go.mod", "package.json",
+                    "CMakeLists.txt", "pom.xml", "build.gradle", "Package.swift",
+                    "composer.json", ".vhs-ide.json",
+                ) if (root / name).is_file()]
+                rows.append(f"{root.name:<16} {', '.join(manifests) if manifests else 'no recognized project manifest'}")
+            rows.extend(["", f"Configured fleet entries: {len(FLEET)}",
+                         "Project ownership remains separate; this map does not combine source trees."])
+            self.log("\n".join(rows), pane=self.problems)
+            self.output_tabs.select(self.problems)
+
         def select_repo(self, _event=None) -> None:
             selected = self.fleet_tree.selection()
             if not selected:
