@@ -549,6 +549,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self._workspace_revision = 0
             self.lsp_sessions: dict[str, LspSession] = {}
             self.lsp_documents: dict[Path, tuple[str, str, int]] = {}
+            self._seen_lsp_diagnostics: dict[tuple[str, str], int] = {}
             self.dap_session: DapSession | None = None
             self.breakpoints: dict[str, set[int]] = {}
             self._closing = False
@@ -790,10 +791,34 @@ def launch_gui(workspace: Path | None = None) -> int:
             self._write(pane or self.output, message)
             self.status_label.set(message.splitlines()[0][:150])
 
+        def _poll_lsp_diagnostics(self) -> None:
+            for path, document in tuple(self.lsp_documents.items()):
+                session_key, uri, _version = document
+                session = self.lsp_sessions.get(session_key)
+                if session is None or not session.channel.running:
+                    continue
+                revision = session.diagnostic_revision(uri)
+                cache_key = (session_key, uri)
+                if revision <= self._seen_lsp_diagnostics.get(cache_key, 0):
+                    continue
+                self._seen_lsp_diagnostics[cache_key] = revision
+                items = session.diagnostics(uri)
+                lines = [f"LSP DIAGNOSTICS · {session_key} · {path} · {len(items)} items"]
+                for item in items:
+                    level = {1: "ERROR", 2: "WARNING", 3: "INFO", 4: "HINT"}.get(item.get("severity"), "ITEM")
+                    start = item.get("range", {}).get("start", {})
+                    lines.append(
+                        f"{level} {start.get('line', 0) + 1}:{start.get('character', 0) + 1} "
+                        f"{item.get('code', '')} {item.get('message', '')}"
+                    )
+                if not items:
+                    lines.append("No diagnostics.")
+                self.events.put(("diagnostics", "\n".join(lines)))
+
         def _drain_events(self) -> None:
             if self._closing:
                 return
-            while True:
+            self._poll_lsp_diagnostics()\n            while True:
                 try:
                     kind, message = self.events.get_nowait()
                 except queue.Empty:
@@ -1357,18 +1382,6 @@ def launch_gui(workspace: Path | None = None) -> int:
                     self.lsp_sessions[session_key] = session
                     self.lsp_documents[path] = (session_key, uri, 1)
                     self.events.put(("engine", f"LSP {session_key} ready · {command[0]} · {len(capabilities)} server capabilities"))
-                    time.sleep(0.15)
-                    diagnostics = session.diagnostics(uri)
-                    if diagnostics:
-                        lines = [f"{language} · {key} · {len(diagnostics)} diagnostics"]
-                        for item in diagnostics:
-                            severity = item.get("severity", 1)
-                            label = {1: "ERROR", 2: "WARNING", 3: "INFO", 4: "HINT"}.get(severity, "DIAGNOSTIC")
-                            location = item.get("range", {}).get("start", {})
-                            lines.append(f"{label} L{location.get('line', 0) + 1}: {item.get('message', '')}")
-                        self.events.put(("diagnostics", "\n".join(lines)))
-                    else:
-                        self.events.put(("diagnostics", f"{language}: LSP connected; diagnostics have not arrived yet."))
                 except (EngineError, OSError, ValueError) as error:
                     if session is not None:
                         session.shutdown()
