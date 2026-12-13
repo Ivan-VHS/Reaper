@@ -1665,9 +1665,11 @@ def launch_gui(workspace: Path | None = None) -> int:
             lines = [
                 "FILE: open folder, open file, new file, save, save all.",
                 "PROJECT: bounded text search, explorer, local fleet clone and fetch.",
-                "TASKS: check, build, run and test use native project conventions or .vhs-ide.json.",
-                "GIT: status, diff, stage current file, commit staged changes, fetch, fast-forward-only pull, push.",
-                "SAFETY: shell=False; commands require explicit action; run/build/test/format/network steps ask first.",
+                "TASKS: check, build, run, test, lint, analyze, format, clean, package, coverage, security, docs, profile and benchmark.",
+                "LANGUAGE ENGINES: LSP completion/hover/definition/references/diagnostics/format preview; DAP launch, breakpoints, stack, scopes and stepping.",
+                "GIT: status, diff, log, branch, stage current file, commit staged changes, fetch, fast-forward-only pull and push.",
+                "PROJECT INTELLIGENCE: local dependency graph, project federation map, workspace health and compiler diagnostics.",
+                "SAFETY: shell=False; commands require explicit action; execution, formatting and network steps ask first.",
                 "EXTENSION: define custom argv arrays in .vhs-ide.json; see docs/POLYGLOT_STUDIO_V1.md.",
                 "BOUNDARY: detected toolchains are not proof that every backend feature is configured.",
             ]
@@ -1703,15 +1705,32 @@ def launch_gui(workspace: Path | None = None) -> int:
             listing.pack(fill="both", expand=True, padx=10, pady=(0, 10))
             actions = [
                 ("Open workspace", self.choose_workspace), ("Open file", self.open_file),
-                ("Save", self.save_current), ("Save all", self.save_all),
-                ("Find in workspace", self.find_in_workspace), ("Refresh explorer", self.refresh_all),
+                ("New file", self.new_file), ("Save", self.save_current), ("Save all", self.save_all),
+                ("Find in workspace", self.find_in_workspace), ("Project federation map", self.show_project_index),
+                ("Workspace health", self.show_health), ("Dependency graph", self.show_dependencies),
+                ("Refresh explorer", self.refresh_all), ("Command reference", self.show_command_reference),
                 ("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")),
                 ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")),
-                ("Format current file", self.format_current), ("Debug bridge status", self.show_debug_status),
-                ("Git status", lambda: self.git_action("status")), ("Stage current file", self.stage_current),
-                ("Commit staged", self.commit), ("Fetch", lambda: self.git_action("fetch")),
-                ("Pull fast-forward only", lambda: self.git_action("pull")), ("Push", lambda: self.git_action("push")),
-                ("Clone all fleet repositories", self.clone_fleet), ("Fetch local fleet", self.sync_fleet),
+                ("Lint", lambda: self.run_task("lint")), ("Analyze", lambda: self.run_task("analyze")),
+                ("Format current file", self.format_current), ("Clean generated build outputs", lambda: self.run_task("clean")),
+                ("Package project", lambda: self.run_task("package")), ("Coverage", lambda: self.run_task("coverage")),
+                ("Security audit", lambda: self.run_task("security")), ("Build documentation", lambda: self.run_task("docs")),
+                ("Profile source", lambda: self.run_task("profile")), ("Benchmark", lambda: self.run_task("benchmark")),
+                ("LSP start", self.start_lsp), ("LSP completion", self.lsp_completion),
+                ("LSP hover", self.lsp_hover), ("LSP definition", self.lsp_definition),
+                ("LSP references", self.lsp_references), ("LSP diagnostics", self.show_lsp_diagnostics),
+                ("LSP formatting preview", self.lsp_format_preview),
+                ("DAP connect", self.connect_dap), ("Toggle breakpoint", self.toggle_breakpoint),
+                ("DAP continue", lambda: self.dap_control("continue")), ("DAP step", lambda: self.dap_control("next")),
+                ("DAP step in", lambda: self.dap_control("step-in")), ("DAP step out", lambda: self.dap_control("step-out")),
+                ("DAP pause", lambda: self.dap_control("pause")), ("DAP stop", self.stop_dap),
+                ("DAP inspect stack and locals", self.show_debug_stack),
+                ("Git status", lambda: self.git_action("status")), ("Git diff", lambda: self.git_action("diff")),
+                ("Git log", lambda: self.git_action("log")), ("Git branch", lambda: self.git_action("branch")),
+                ("Stage current file", self.stage_current), ("Commit staged", self.commit),
+                ("Fetch", lambda: self.git_action("fetch")), ("Pull fast-forward only", lambda: self.git_action("pull")),
+                ("Push", lambda: self.git_action("push")), ("Clone all fleet repositories", self.clone_fleet),
+                ("Fetch local fleet", self.sync_fleet),
                 ("Language matrix", self.show_language_matrix), ("Toolchain refresh", self._refresh_tools),
             ]
             def refill(*_args) -> None:
@@ -1736,7 +1755,8 @@ def launch_gui(workspace: Path | None = None) -> int:
         def refresh_all(self) -> None:
             self.refresh_tree()
             self._refresh_tools()
-            self.log("Workspace explorer and toolchain inventory refreshed.")
+            self._refresh_engine_tree()
+            self.log("Workspace explorer, toolchain inventory and engine sessions refreshed.")
 
         def _close(self) -> None:
             self._closing = True
