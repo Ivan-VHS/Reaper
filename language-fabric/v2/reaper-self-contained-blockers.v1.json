@@ -240,7 +240,9 @@
     "Reaper-native aggregate test runner for six compiler/runtime conformance modules",
     "Reaper ELF64 x86-64 ET_REL writer for one .text section and symbol table",
     "Reaper x86-64 source-to-object constant-expression path and simple System V argument returns",
-    "Reaper-only six-stage bootstrap admission contract"
+    "Reaper-only six-stage bootstrap admission contract",
+    "Reaper x86-64 checked runtime i64 add/subtract/multiply using SysV AMD64 register arguments and explicit result pointer/status",
+    "Independent Reaper ELF64 verifier for the current one-.text ET_REL object profile"
   ],
   "hard_blockers": [
     "No independently released signed stage-0 Reaper compiler binary has been proven in this branch.",
