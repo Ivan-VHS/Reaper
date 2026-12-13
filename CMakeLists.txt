@@ -110,6 +110,14 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
+# Native typed expression compiler: AST -> HIR -> MIR -> LIR.
+# Kept separate from the legacy stack IR while both are in active use.
+reaper_add_source_module(reaper_compiler_ir_objects
+    src/compiler_frontend.c
+    src/compiler_ir.c
+    src/compiler_pipeline.c
+)
+
 # Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
 add_library(reaper_typed_ir_backend STATIC
     src/typed_ir.c
@@ -186,6 +194,7 @@ endif()
 add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
+    $<TARGET_OBJECTS:reaper_compiler_ir_objects>
     $<TARGET_OBJECTS:reaper_data_objects>
     $<TARGET_OBJECTS:reaper_language_services_objects>
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
@@ -320,6 +329,32 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-parser-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
+
+ add_executable(reaper-compiler-ir-tests tests/test_compiler_ir.c)
+ target_link_libraries(reaper-compiler-ir-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-compiler-ir-tests)
+ add_test(NAME native-compiler-ir COMMAND reaper-compiler-ir-tests)
+
+ # Compile the C17 source emitted by the compiler IR test fixture. This checks
+ # the emitted artifact as C17, not only the text returned by the emitter.
+ set(REAPER_COMPILER_IR_GENERATED_C
+     "${CMAKE_CURRENT_BINARY_DIR}/reaper-compiler-ir-generated.c")
+ add_custom_command(
+     OUTPUT "${REAPER_COMPILER_IR_GENERATED_C}"
+     COMMAND $<TARGET_FILE:reaper-compiler-ir-tests>
+             --emit-c17 "${REAPER_COMPILER_IR_GENERATED_C}"
+     DEPENDS reaper-compiler-ir-tests
+     COMMENT "Generate the native compiler IR C17 fixture"
+     VERBATIM
+ )
+ add_library(reaper-compiler-ir-generated OBJECT
+     "${REAPER_COMPILER_IR_GENERATED_C}")
+ add_dependencies(reaper-compiler-ir-generated reaper-compiler-ir-tests)
+
+ add_executable(reaper-compiler-pipeline-tests tests/test_compiler_pipeline.c)
+ target_link_libraries(reaper-compiler-pipeline-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-compiler-pipeline-tests)
+ add_test(NAME native-compiler-pipeline COMMAND reaper-compiler-pipeline-tests)
 
  add_executable(reaper-harw-tests tests/test_harw.c)
  target_link_libraries(reaper-harw-tests PRIVATE reaper_core)
