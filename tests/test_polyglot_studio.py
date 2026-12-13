@@ -100,6 +100,7 @@ class TaskPlanningTests(unittest.TestCase):
     def test_python_compile_plan_is_shell_free(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            (root / "pyproject.toml").write_text("[project]\nname='sample'\n", encoding="utf-8")
             plan = task_plan(root, "build")
             self.assertEqual(len(plan), 1)
             self.assertEqual(plan[0][1:3], ("-m", "compileall"))
