@@ -17,6 +17,7 @@ The Covenant Core product repository does not exist among the repositories acces
 - Preserve every declared dependency edge. Missing endpoints and cycles are diagnostic records, not reasons to discard graph evidence.
 - Store only the names of required environment variables; never accept or persist their secret values in the entity schema.
 - Add Reaper conformance fixtures and run them in CI through the existing reference runtime.
+- Use the existing explicitly injected Capsule store for durable, bounded inventory snapshots, while keeping it separate from the required graph database.
 - Defer filesystem walking, authenticated GitHub discovery, embedded database transactions, the web UI, MCC signatures, AQ, Studio and deployment until separately implemented host adapters and independent tests exist.
 
 ## Consequences
