@@ -98,11 +98,10 @@ def _parse_toml(path: Path) -> dict[str, Any]:
             index += 1
         raw = raw.split(" #", 1)[0].strip()
         if raw.startswith("[") and raw.endswith("]"):
-            value = []
-            for item in re.split(r",(?=(?:[^\\']*'[^']*')*[^\\']*$)", raw[1:-1]):
-                token = item.strip()
-                if token:
-                    value.append(token.strip('"').strip("'"))
+            value = [
+                match.group(1) or match.group(2)
+                for match in re.finditer(r'"([^"]*)"|\'([^\']*)\'', raw[1:-1])
+            ]
         elif raw.startswith("{") and raw.endswith("}"):
             value = {}
             for item in raw[1:-1].split(","):
@@ -164,34 +163,44 @@ def resolve_protocol_command(
 
     defaults: dict[str, tuple[str, ...]] = {}
     if protocol == "lsp":
-        defaults = {
-            "Reaper": ("reaper-lsp",),
-            "Python": ("pyright-langserver", "--stdio"),
-            "C": ("clangd",),
-            "C++": ("clangd",),
-            "Rust": ("rust-analyzer",),
-            "Go": ("gopls",),
-            "TypeScript": ("typescript-language-server", "--stdio"),
-            "JavaScript": ("typescript-language-server", "--stdio"),
-            "Swift": ("sourcekit-lsp",),
-            "Lua": ("lua-language-server",),
-            "Zig": ("zls",),
-            "Haskell": ("haskell-language-server-wrapper", "--lsp"),
-            "Markdown": ("marksman", "server"),
-            "YAML": ("yaml-language-server", "--stdio"),
-            "JSON": ("vscode-json-language-server", "--stdio"),
+        alternatives = {
+            "Reaper": (("reaper-lsp",),),
+            "Python": (("pyright-langserver", "--stdio"), ("pylsp",)),
+            "C": (("clangd",),),
+            "C++": (("clangd",),),
+            "C#": (("OmniSharp", "-lsp"),),
+            "Rust": (("rust-analyzer",),),
+            "Go": (("gopls",),),
+            "TypeScript": (("typescript-language-server", "--stdio"),),
+            "JavaScript": (("typescript-language-server", "--stdio"),),
+            "Java": (("jdtls",),),
+            "Kotlin": (("kotlin-language-server",),),
+            "Swift": (("sourcekit-lsp",),),
+            "PHP": (("phpactor", "language-server"),),
+            "Ruby": (("solargraph", "stdio"),),
+            "Lua": (("lua-language-server",),),
+            "Zig": (("zls",),),
+            "Haskell": (("haskell-language-server-wrapper", "--lsp"),),
+            "Erlang": (("erlang_ls",),),
+            "Elixir": (("elixir-ls",),),
+            "SQL": (("sql-language-server", "up", "--method", "stdio"),),
+            "Markdown": (("marksman", "server"),),
+            "YAML": (("yaml-language-server", "--stdio"),),
+            "JSON": (("vscode-json-language-server", "--stdio"),),
+            "HTML": (("vscode-html-language-server", "--stdio"),),
+            "CSS": (("vscode-css-language-server", "--stdio"),),
         }
     else:
-        defaults = {
-            "Reaper": ("reaper-dap",),
-        }
-    command = defaults.get(language)
-    if command is None:
+        alternatives = {"Reaper": (("reaper-dap",),)}
+    candidates = alternatives.get(language)
+    if not candidates:
         raise EngineError(f"no default {protocol.upper()} command for {language}; configure it in .vhs-ide.json")
-    resolved = lookup(command[0])
-    if not resolved:
-        raise EngineError(f"{command[0]} is not available on PATH")
-    return (resolved, *command[1:])
+    for candidate in candidates:
+        resolved = lookup(candidate[0])
+        if resolved:
+            return (resolved, *candidate[1:])
+    searched = ", ".join(candidate[0] for candidate in candidates)
+    raise EngineError(f"no {protocol.upper()} adapter found for {language}; checked: {searched}")
 
 
 class FramedProcess:
@@ -276,7 +285,15 @@ class FramedProcess:
             raise EngineError("protocol frame has no valid Content-Length") from error
         if length < 0 or length > 16_000_000:
             raise EngineError("protocol frame exceeds the 16 MB limit")
-        body = self.process.stdout.read(length)
+        body_parts = []
+        remaining = length
+        while remaining > 0:
+            chunk = self.process.stdout.read(remaining)
+            if not chunk:
+                break
+            body_parts.append(chunk)
+            remaining -= len(chunk)
+        body = b"".join(body_parts)
         if len(body) != length:
             raise EngineError("protocol frame ended before Content-Length bytes were read")
         try:
