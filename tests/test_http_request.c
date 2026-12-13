@@ -4,20 +4,21 @@
 #include <stdio.h>
 #include <string.h>
 
-static void expect_failure(const char *line, ReaperHttpStatus expected) {
+static void expect_failure(const unsigned char *line, size_t line_bytes,
+                           ReaperHttpStatus expected) {
     ReaperHttpRequestLine parsed;
     ReaperHttpError error;
     const ReaperHttpStatus status = reaper_http_parse_request_line(
-        (const unsigned char *)line, strlen(line), &parsed, &error);
+        line, line_bytes, &parsed, &error);
     if (status != expected) {
-        fprintf(stderr, "unexpected status for %s: got %s wanted %s\n",
-                line, reaper_http_status_name(status), reaper_http_status_name(expected));
+        fprintf(stderr, "unexpected status: got %s wanted %s\n",
+                reaper_http_status_name(status), reaper_http_status_name(expected));
     }
     assert(status == expected);
     assert(error.status == expected);
-    assert(error.message[0] != '\0');
-    assert(parsed.method[0] == '\0');
-    assert(parsed.target[0] == '\0');
+    assert(error.message[0] != 0);
+    assert(parsed.method[0] == 0);
+    assert(parsed.target[0] == 0);
 }
 
 int main(void) {
@@ -27,6 +28,15 @@ int main(void) {
     const char *query = "POST /v1/check?format=json HTTP/1.1";
     const char *options = "OPTIONS * HTTP/1.1";
     const char *extension = "CuStOm_1 /v1/check HTTP/1.1";
+    const unsigned char bad_method[] = {
+        'b', 'a', 'd', 9u, 'm', 'e', 't', 'h', 'o', 'd', ' ',
+        '/', 'h', 'e', 'a', 'l', 't', 'h', 'z', ' ',
+        'H', 'T', 'T', 'P', '/', '1', '.', '1', 0u
+    };
+    const unsigned char line_with_crlf[] = {
+        'G', 'E', 'T', ' ', '/', 'h', 'e', 'a', 'l', 't', 'h', 'z', ' ',
+        'H', 'T', 'T', 'P', '/', '1', '.', '1', 13u, 10u, 0u
+    };
     unsigned char overlong[REAPER_HTTP_REQUEST_LINE_MAX + 1u];
 
     assert(reaper_http_parse_request_line(
@@ -51,14 +61,20 @@ int main(void) {
     assert(strcmp(parsed.method, "CuStOm_1") == 0);
     assert(strcmp(parsed.target, "/v1/check") == 0);
 
-    expect_failure("bad\\tmethod /healthz HTTP/1.1", REAPER_HTTP_INVALID_METHOD);
-    expect_failure("GET http://example.test/ HTTP/1.1", REAPER_HTTP_INVALID_TARGET);
-    expect_failure("GET /healthz#fragment HTTP/1.1", REAPER_HTTP_INVALID_TARGET);
-    expect_failure("GET /bad%2 HTTP/1.1", REAPER_HTTP_INVALID_TARGET);
-    expect_failure("GET * HTTP/1.1", REAPER_HTTP_INVALID_TARGET);
-    expect_failure("GET /healthz HTTP/2.0", REAPER_HTTP_UNSUPPORTED_VERSION);
-    expect_failure("GET  /healthz HTTP/1.1", REAPER_HTTP_INVALID_TARGET);
-    expect_failure("GET /healthz HTTP/1.1\\r\\n", REAPER_HTTP_INVALID_ARGUMENT);
+    expect_failure(bad_method, sizeof(bad_method) - 1u, REAPER_HTTP_INVALID_METHOD);
+    expect_failure((const unsigned char *)"GET http://example.test/ HTTP/1.1",
+                   strlen("GET http://example.test/ HTTP/1.1"), REAPER_HTTP_INVALID_TARGET);
+    expect_failure((const unsigned char *)"GET /healthz#fragment HTTP/1.1",
+                   strlen("GET /healthz#fragment HTTP/1.1"), REAPER_HTTP_INVALID_TARGET);
+    expect_failure((const unsigned char *)"GET /bad%2 HTTP/1.1",
+                   strlen("GET /bad%2 HTTP/1.1"), REAPER_HTTP_INVALID_TARGET);
+    expect_failure((const unsigned char *)"GET * HTTP/1.1",
+                   strlen("GET * HTTP/1.1"), REAPER_HTTP_INVALID_TARGET);
+    expect_failure((const unsigned char *)"GET /healthz HTTP/2.0",
+                   strlen("GET /healthz HTTP/2.0"), REAPER_HTTP_UNSUPPORTED_VERSION);
+    expect_failure((const unsigned char *)"GET  /healthz HTTP/1.1",
+                   strlen("GET  /healthz HTTP/1.1"), REAPER_HTTP_INVALID_TARGET);
+    expect_failure(line_with_crlf, sizeof(line_with_crlf) - 1u, REAPER_HTTP_INVALID_ARGUMENT);
 
     memset(overlong, (int)'A', sizeof(overlong));
     assert(reaper_http_parse_request_line(overlong, sizeof(overlong), &parsed, &error) ==
