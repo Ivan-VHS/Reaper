@@ -54,7 +54,7 @@ while True:
                 },
             }
             payload = json.dumps(notification).encode("utf-8")
-            sys.stdout.buffer.write(f"Content-Length: {len(payload)}\\r\\n\\r\\n".encode("ascii") + payload)
+            sys.stdout.buffer.write(f"Content-Length: {len(payload)}\r\n\r\n".encode("ascii") + payload)
             sys.stdout.buffer.flush()
         continue
     method = message.get("method")
