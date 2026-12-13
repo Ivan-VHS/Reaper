@@ -239,6 +239,92 @@ export craft sha256_digest(bytes) {
     yield ["OK", digest, hex]
 }
 
+
+craft sha256_xor_byte(left, right) {
+    vary a := left
+    vary b := right
+    vary factor := 1
+    vary result := 0
+    vary bit_index := 0
+    loop while bit_index < 8 {
+        when a % 2 != b % 2 {
+            change result := result + factor
+        }
+        change a := a // 2
+        change b := b // 2
+        change factor := factor * 2
+        change bit_index := bit_index + 1
+    }
+    yield result
+}
+
+export craft sha256_hmac(key, message) {
+    when not sha256_valid_bytes(key) or size(key) == 0 {
+        yield ["ERROR", "RPR-HMAC-0001", "HMAC key must be a non-empty bounded byte list"]
+    }
+    when not sha256_valid_bytes(message) or size(message) > 16777152 {
+        yield ["ERROR", "RPR-HMAC-0002", "HMAC message exceeds the bounded SHA-256 input size"]
+    }
+
+    vary normalized_key := []
+    when size(key) > 64 {
+        make key_digest := sha256_digest(key)
+        when key_digest[0] != "OK" { yield key_digest }
+        change normalized_key := key_digest[1]
+    } otherwise {
+        change normalized_key := key
+    }
+    loop while size(normalized_key) < 64 {
+        change normalized_key := push(normalized_key, 0)
+    }
+
+    vary inner_pad := []
+    vary outer_pad := []
+    vary index := 0
+    loop while index < 64 {
+        change inner_pad := push(inner_pad, sha256_xor_byte(normalized_key[index], 54))
+        change outer_pad := push(outer_pad, sha256_xor_byte(normalized_key[index], 92))
+        change index := index + 1
+    }
+    make inner_message := []
+    each value in inner_pad { change inner_message := push(inner_message, value) }
+    each value in message { change inner_message := push(inner_message, value) }
+    make inner_digest := sha256_digest(inner_message)
+    when inner_digest[0] != "OK" { yield inner_digest }
+
+    make outer_message := []
+    each value in outer_pad { change outer_message := push(outer_message, value) }
+    each value in inner_digest[1] { change outer_message := push(outer_message, value) }
+    make outer_digest := sha256_digest(outer_message)
+    when outer_digest[0] != "OK" { yield outer_digest }
+    yield ["OK", outer_digest[1], outer_digest[2]]
+}
+
+export craft sha256_hmac_verify(key, message, expected_hex) {
+    when kind(expected_hex) != "text" or size(expected_hex) != 64 {
+        yield ["ERROR", "RPR-HMAC-0003", "expected HMAC must contain exactly 64 lowercase hexadecimal characters"]
+    }
+    each character in expected_hex {
+        when not (
+            (character >= "0" and character <= "9") or
+            (character >= "a" and character <= "f")
+        ) {
+            yield ["ERROR", "RPR-HMAC-0004", "expected HMAC contains an invalid character"]
+        }
+    }
+    make actual := sha256_hmac(key, message)
+    when actual[0] != "OK" { yield actual }
+    vary mismatch := 0
+    vary index := 0
+    loop while index < 64 {
+        when actual[2][index] != expected_hex[index] {
+            change mismatch := mismatch + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", mismatch == 0, actual[2]]
+}
+
 export craft sha256_verify_digest(bytes, expected_hex) {
     when kind(expected_hex) != "text" or size(expected_hex) != 64 {
         yield ["ERROR", "RPR-HASH-0003", "expected SHA-256 digest must contain exactly 64 lowercase hexadecimal characters"]
