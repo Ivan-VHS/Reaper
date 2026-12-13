@@ -639,6 +639,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Health", self.show_health),
                 ("Workspace scan", self.show_project_index),
                 ("LSP Start", self.start_lsp),
+                ("LSP Stop", self.stop_lsp),
                 ("Completion", self.lsp_completion),
                 ("Hover", self.lsp_hover),
                 ("Definition", self.lsp_definition),
@@ -1330,6 +1331,32 @@ def launch_gui(workspace: Path | None = None) -> int:
             threading.Thread(target=worker, name=f"lsp-{language}", daemon=True).start()
             self.log(f"Starting LSP for {language} in {root}.")
 
+        def stop_lsp(self) -> None:
+            try:
+                _key, _editor, path, root = self._active_file_context()
+            except StudioError as error:
+                self.log(str(error), pane=self.problems)
+                return
+            language = detect_language(path)
+            session_key = f"{language}@{root}"
+            session = self.lsp_sessions.get(session_key)
+            if session is None:
+                self.log(f"No LSP session is running for {session_key}.", pane=self.problems)
+                return
+
+            def worker() -> None:
+                try:
+                    session.shutdown()
+                except EngineError as error:
+                    self.events.put(("engine", f"LSP shutdown warning: {error}"))
+                self.lsp_sessions.pop(session_key, None)
+                for opened_path, document in tuple(self.lsp_documents.items()):
+                    if document[0] == session_key:
+                        self.lsp_documents.pop(opened_path, None)
+                self.events.put(("engine", f"LSP session stopped: {session_key}"))
+
+            threading.Thread(target=worker, name="lsp-stop", daemon=True).start()
+
         def _active_lsp(self):
             key, editor, path, root = self._active_file_context()
             language = detect_language(path)
@@ -1757,7 +1784,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Package project", lambda: self.run_task("package")), ("Coverage", lambda: self.run_task("coverage")),
                 ("Security audit", lambda: self.run_task("security")), ("Build documentation", lambda: self.run_task("docs")),
                 ("Profile source", lambda: self.run_task("profile")), ("Benchmark", lambda: self.run_task("benchmark")),
-                ("LSP start", self.start_lsp), ("LSP completion", self.lsp_completion),
+                ("LSP start", self.start_lsp), ("LSP stop current project", self.stop_lsp),
+                ("LSP completion", self.lsp_completion),
                 ("LSP hover", self.lsp_hover), ("LSP definition", self.lsp_definition),
                 ("LSP references", self.lsp_references), ("LSP diagnostics", self.show_lsp_diagnostics),
                 ("LSP formatting preview", self.lsp_format_preview),
