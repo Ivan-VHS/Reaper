@@ -49,6 +49,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Studio Adaptive Experience v1](STUDIO_ADAPTIVE_EXPERIENCE_V1.md) — 25 executable Reaper policy contracts for contextual UI, spatial behavior, multimodal interaction, privacy, snapshots, eco-rendering and WAL-gated rollback.
 - [Studio Dimension Constructors v1](STUDIO_DIMENSION_CONSTRUCTORS_V1.md) — twenty Reaper-native semantic UI constructors with C17 geometry primitives, accessibility, responsive layout and host capability boundaries.
 - [Studio Experience Engine 2026](REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md) — shared Studio shell, semantic view model and evidence-governed experience evolution.
+- [Studio Portfolio Workspace v1](REAPER_STUDIO_PORTFOLIO_WORKSPACE_V1.md) — native Reaper control room for nine linked repositories, maturity-aware capabilities and explicit local host adapters.
 
 - [Studio and IDE](REAPER_IDE.md) — current LSP/DAP transport and supported protocol slice.
 - [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
