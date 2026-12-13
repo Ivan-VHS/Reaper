@@ -246,6 +246,7 @@
     "Reaper source-to-standalone Linux ELF64 ET_EXEC generator and verifier for a process-exit stub"
   ],
   "hard_blockers": [
+    "The latest published preview release (preview-2026-12-04) is source-only and has no binary assets; no independently released Reaper stage-0 compiler executable is available as the bootstrap seed.",
     "No independently released signed stage-0 Reaper compiler binary has been proven in this branch.",
     "The current test suite is still launched by the Python reference runtime and Python unittest host.",
     "The repository still contains the C17 runtime/compiler/native build track and a C-emitting compiler backend.",
