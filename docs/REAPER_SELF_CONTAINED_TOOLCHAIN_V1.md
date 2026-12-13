@@ -45,7 +45,7 @@ The closure set is versioned in `selfhost/bootstrap_contract.rpr`:
 3. Standard library, memory/resource model, modules, package resolver, formatter and language server.
 4. CLI, REPL, native test runner, coverage/fuzz orchestrator and benchmark runner.
 5. Build planner, dependency lock, archive/package writer, installer and release manifest.
-6. Direct machine-code backend per supported ISA; object writer for required executable formats; symbol and relocation resolver; static linker; bounded loader.
+6. Direct machine-code backend per supported ISA; object writer for required executable formats; symbol and relocation resolver; static linker; bounded loader. A narrow Reaper-native ELF64 x86-64 ET_REL writer now serializes one .text section and a symbol table without relocations.
 7. Platform ABI adapters for process entry, file/console access, clock, entropy, memory, threads, synchronization and device capabilities.
 8. Self-host verification, artifact hashing/signature validation and deterministic release orchestration.
 
@@ -65,9 +65,9 @@ Human-authored documentation and external interchange files may remain files. Th
 
 ## 7. Current measured state
 
-The Reaper source tree already contains a Reaper-authored lexer, expression and program parsers, semantic/type modules, typed IR, lowering, optimizer, bytecode verifier, compiler-core pipeline and now a bounded scalar bytecode VM. A Reaper-native bootstrap admission contract also defines the no-foreign-toolchain rule.
+The Reaper source tree already contains a Reaper-authored lexer, expression and program parsers, semantic/type modules, typed IR, lowering, optimizer, bytecode verifier, compiler-core pipeline and a bounded scalar bytecode VM. A Reaper-native bootstrap admission contract defines the no-foreign-toolchain rule. The standalone ELF64 writer is now integrated into the Reaper object-pipeline contract: it emits x86-64 ET_REL bytes for a single `.text` section and a symbol table, without an external assembler.
 
-However, current CI still launches `.rpr` programs through the Python reference interpreter, the native build still contains a C17 track, and the compiler's native emitter still generates C17 for a narrow subset. The ELF/PE object writer, linker, loader, native Reaper test runner and self-reproducing stage-0/1/2 chain are not complete. The bootstrap contract therefore evaluates the current project as `PARTIAL`, not `SELF_CONTAINED`.
+However, current CI still launches `.rpr` programs through the Python reference interpreter, the native build still contains a C17 track, and the compiler's native emitter still generates C17 for a narrow subset. The ELF writer does not yet accept relocations or multiple sections; PE/COFF, the linker, executable loader, native Reaper test runner and reproducible stage-0/1/2 self-build chain are not complete. The bootstrap contract therefore evaluates the current project as `PARTIAL`, not `SELF_CONTAINED`.
 
 These legacy components remain temporary verification aids. They must be replaced before the project can claim the invariant above; deleting them now would remove the only current build/test path rather than create independence.
 
@@ -88,7 +88,7 @@ A Reaper release may claim **SELF_CONTAINED** only when all six bootstrap stages
 
 1. Complete and independently test the scalar Reaper bytecode VM; add general calls, CFG branches, loops, aggregates and effect opcodes.
 2. Finish the Reaper-authored frontend and canonical typed IR/CFG verifier, including ownership, effects and source-map parity.
-3. Implement direct x86-64 object emission, ELF64 writer, relocation and symbol resolution, static linker, executable writer and loader in Reaper.
+3. Extend the ELF64 writer to multiple sections and relocation records, then implement symbol resolution, the static linker, executable writer and loader in Reaper; add PE/COFF only when a real target requires it.
 4. Implement the native Reaper runtime, CLI and test runner so it can execute its own tests without Python.
 5. Add a signed Reaper stage-0 compiler release and stage-1/stage-2 reproducible self-build.
 6. Port package, build, documentation and release automation into Reaper.
