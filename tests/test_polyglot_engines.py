@@ -262,7 +262,7 @@ class FleetPlanningTests(unittest.TestCase):
                 workspace, (("Escape", "Escape"),), "build",
             )
             self.assertEqual(planned, [])
-            self.assertEqual(skipped, [])
+            self.assertEqual(skipped, [("Escape", "checkout path escapes selected workspace")])
 
 
 class DiagnosticsTests(unittest.TestCase):
