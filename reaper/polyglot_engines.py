@@ -13,7 +13,10 @@ import shutil
 import subprocess
 import threading
 import time
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10 compatibility without an extra dependency.
+    tomllib = None
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,6 +61,60 @@ def _bounded_manifest(path: Path, limit: int = 2_000_000) -> str:
         return path.read_text(encoding="utf-8")
     except OSError as error:
         raise EngineError(f"cannot read {path}: {error}") from error
+
+
+def _parse_toml(path: Path) -> dict[str, Any]:
+    text = _bounded_manifest(path)
+    if tomllib is not None:
+        try:
+            return tomllib.loads(text)
+        except tomllib.TOMLDecodeError as error:
+            raise EngineError(f"invalid TOML in {path.name}: {error}") from error
+    # Small dependency-manifest reader for Python 3.10. It intentionally reads
+    # only tables, scalar values, arrays and inline tables used by package files.
+    result: dict[str, Any] = {}
+    current: dict[str, Any] = result
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index].strip()
+        index += 1
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            keys = [part.strip().strip('"').strip("'") for part in line.strip("[]").split(".")]
+            current = result
+            for key in keys:
+                child = current.setdefault(key, {})
+                if not isinstance(child, dict):
+                    raise EngineError(f"invalid TOML table in {path.name}")
+                current = child
+            continue
+        if "=" not in line:
+            continue
+        key, raw = (part.strip() for part in line.split("=", 1))
+        while raw.count("[") > raw.count("]") and index < len(lines):
+            raw += " " + lines[index].strip()
+            index += 1
+        raw = raw.split(" #", 1)[0].strip()
+        if raw.startswith("[") and raw.endswith("]"):
+            value = []
+            for item in re.split(r",(?=(?:[^\\']*'[^']*')*[^\\']*$)", raw[1:-1]):
+                token = item.strip()
+                if token:
+                    value.append(token.strip('"').strip("'"))
+        elif raw.startswith("{") and raw.endswith("}"):
+            value = {}
+            for item in raw[1:-1].split(","):
+                if "=" in item:
+                    item_key, item_value = (part.strip() for part in item.split("=", 1))
+                    value[item_key.strip('"').strip("'")] = item_value.strip('"').strip("'")
+        elif raw.casefold() in {"true", "false"}:
+            value = raw.casefold() == "true"
+        else:
+            value = raw.strip('"').strip("'")
+        current[key.strip('"').strip("'")] = value
+    return result
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -738,16 +795,16 @@ def workspace_dependencies(workspace: Path | str, *, max_repositories: int = 50)
         cargo = repo / "Cargo.toml"
         if cargo.is_file():
             try:
-                data = tomllib.loads(_bounded_manifest(cargo))
+                data = _parse_toml(cargo)
                 for section in ("dependencies", "dev-dependencies", "build-dependencies"):
                     for name, version in (data.get(section, {}) or {}).items():
                         add(repo, "cargo", name, version, cargo)
-            except (tomllib.TOMLDecodeError, EngineError) as error:
+            except (EngineError, ValueError) as error:
                 add(repo, "cargo", f"[manifest parse error] {error}", "", cargo)
         pyproject = repo / "pyproject.toml"
         if pyproject.is_file():
             try:
-                data = tomllib.loads(_bounded_manifest(pyproject))
+                data = _parse_toml(pyproject)
                 dependencies = data.get("project", {}).get("dependencies", [])
                 for entry in dependencies:
                     name = re.split(r"[<>=!~;\[]", str(entry), maxsplit=1)[0].strip()
