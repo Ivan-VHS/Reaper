@@ -7,6 +7,8 @@ on:
       - "reaper/semantic_graph.py"
       - "reaper/semantic_impact.py"
       - "reaper/semantic_store.py"
+      - "reaper/processor_fabric.py"
+      - "tests/test_processor_fabric.py"
       - "tests/test_semantic_graph.py"
       - "tests/test_semantic_impact.py"
       - "tests/test_semantic_store.py"
@@ -18,6 +20,8 @@ on:
       - "reaper/semantic_graph.py"
       - "reaper/semantic_impact.py"
       - "reaper/semantic_store.py"
+      - "reaper/processor_fabric.py"
+      - "tests/test_processor_fabric.py"
       - "tests/test_semantic_graph.py"
       - "tests/test_semantic_impact.py"
       - "tests/test_semantic_store.py"
@@ -46,5 +50,7 @@ jobs:
         run: python -m unittest discover -s tests -p "test_semantic_graph.py" -v
       - name: Verify dependency invalidation
         run: python -m unittest discover -s tests -p "test_semantic_impact.py" -v
+      - name: Verify processor fabric snapshot integration
+        run: python -m unittest discover -s tests -p "test_processor_fabric.py" -v
       - name: Verify transactional snapshot persistence
         run: python -m unittest discover -s tests -p "test_semantic_store.py" -v
