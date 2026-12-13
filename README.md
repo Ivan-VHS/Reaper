@@ -166,4 +166,4 @@ This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLO
 
 ## Covenant Core
 
-The Covenant Core architecture and implementation boundaries are documented in [Covenant Core Vision](docs/COVENANT_CORE_VISION.md), [Stage 1 report](docs/COVENANT_CORE_STAGE1.md), and [ADR-0001](docs/decisions/ADR-0001-reaper-native-boundary.md). The first increment adds a Reaper-native inventory model and a revision-pinned JSON fixture; it does not claim a live scanner, embedded database or web deployment.
+The Covenant Core architecture and implementation boundaries are documented in [Covenant Core Vision](docs/COVENANT_CORE_VISION.md), [Stage 1 report](docs/COVENANT_CORE_STAGE1.md), and [ADR-0001](docs/decisions/ADR-0001-reaper-native-boundary.md). The first increment adds a Reaper-native inventory model, a revision-pinned JSON fixture and optional durable Capsule snapshots; it does not claim a live scanner, queryable embedded database or web deployment.
