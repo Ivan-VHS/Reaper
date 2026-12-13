@@ -23,7 +23,7 @@ static int is_method_character(unsigned char value) {
     }
     switch (value) {
     case (unsigned char)'!': case (unsigned char)'#': case (unsigned char)'$':
-    case (unsigned char)'%': case (unsigned char)'&': case (unsigned char)'\\':
+    case (unsigned char)'%': case (unsigned char)'&': case (unsigned char)'\':
     case (unsigned char)'*': case (unsigned char)'+': case (unsigned char)'-':
     case (unsigned char)'.': case (unsigned char)'^': case (unsigned char)'_':
     case (unsigned char)'\x60': case (unsigned char)'|': case (unsigned char)'~':
@@ -49,7 +49,7 @@ static int is_unreserved(unsigned char value) {
 
 static int is_sub_delimiter(unsigned char value) {
     return value == (unsigned char)'!' || value == (unsigned char)'$' ||
-           value == (unsigned char)'&' || value == (unsigned char)'\\'' ||
+           value == (unsigned char)'&' || value == (unsigned char)'\'' ||
            value == (unsigned char)'(' || value == (unsigned char)')' ||
            value == (unsigned char)'*' || value == (unsigned char)'+' ||
            value == (unsigned char)',' || value == (unsigned char)';' ||
@@ -106,8 +106,8 @@ ReaperHttpStatus reaper_http_parse_request_line(
     }
 
     for (index = 0u; index < line_bytes; ++index) {
-        if (line[index] == (unsigned char)'\\r' ||
-            line[index] == (unsigned char)'\\n' || line[index] == 0u) {
+        if (line[index] == (unsigned char)'\r' ||
+            line[index] == (unsigned char)'\n' || line[index] == 0u) {
             return fail(error, REAPER_HTTP_INVALID_ARGUMENT, index,
                         "request line must not contain CR, LF or NUL");
         }
