@@ -36,13 +36,13 @@
           "required_env_names": ["GITHUB_TOKEN"]
         },
         {
-          "path": "docs/COVENANT_CORE_STAGE1.md",
-          "kind": "Documentation",
+          "path": "tests/covenant_core_stage1.rpr",
+          "kind": "Script",
           "version": "0.1.0",
           "lifecycle": "Stable",
           "contract_ref": "",
           "dependencies": ["src/not-found.rpr"],
-          "language": "Markdown",
+          "language": "Reaper",
           "license": "Apache-2.0",
           "build_state": "not-applicable",
           "docs_state": "present",
@@ -62,7 +62,7 @@
           "required_env_names": []
         },
         {
-          "path": "examples/data/covenant_core_invalid_lifecycle.rpr",
+          "path": "examples/applications/secret_patrol.rpr",
           "kind": "Script",
           "version": "0.1.0",
           "lifecycle": "Preview",
@@ -72,6 +72,20 @@
           "license": "Apache-2.0",
           "build_state": "unknown",
           "docs_state": "missing",
+          "required_env_names": []
+        }
+        },
+        {
+          "path": "docs/COVENANT_CORE_STAGE1.md",
+          "kind": "Documentation",
+          "version": "0.1.0",
+          "lifecycle": "Stable",
+          "contract_ref": "",
+          "dependencies": [],
+          "language": "Markdown",
+          "license": "Apache-2.0",
+          "build_state": "not-applicable",
+          "docs_state": "present",
           "required_env_names": []
         }
       ]
