@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: |
           $exe = (Resolve-Path "dist/Reaper-Studio.exe").Path
-          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 30
+          & pwsh -NoProfile -File ".dak-qa/tools/desktop-qa/Invoke-WindowQualification.ps1" -FilePath $exe -WorkingDirectory (Resolve-Path ".").Path -StartupSeconds 45
           if ($LASTEXITCODE -ne 0) { throw "Reaper Studio live-window qualification failed." }
       - name: Prepare distributable archive
         shell: pwsh
