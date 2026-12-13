@@ -290,3 +290,59 @@ class StaticTypeCheckerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StaticOwnershipTests(unittest.TestCase):
+    def test_accepts_resource_create_borrow_and_single_release(self):
+        result = check_source("""
+        craft load(path: Text) -> Nothing effects(filesystem, allocate) {
+            make file := file_open(path)
+            emit file_read(file)
+            file_close(file)
+        }
+        """)
+        self.assertTrue(result.ok, result.as_dict())
+
+    def test_rejects_copying_a_linear_resource_owner(self):
+        result = check_source("""
+        craft load(path: Text) -> Nothing effects(filesystem, allocate) {
+            make file := file_open(path)
+            make alias := file
+            file_close(file)
+        }
+        """)
+        self.assertIn("RPR-O0002", [item.code for item in result.diagnostics])
+
+    def test_rejects_use_after_release(self):
+        result = check_source("""
+        craft load(path: Text) -> Nothing effects(filesystem, allocate) {
+            make file := file_open(path)
+            file_close(file)
+            emit file_read(file)
+        }
+        """)
+        self.assertIn("RPR-O0004", [item.code for item in result.diagnostics])
+
+    def test_reports_unreleased_resource_at_scope_exit(self):
+        result = check_source("""
+        craft load(path: Text) -> Nothing effects(filesystem, allocate) {
+            make file := file_open(path)
+            emit file_read(file)
+        }
+        """)
+        diagnostic = next(item for item in result.diagnostics if item.code == "RPR-O0001")
+        self.assertEqual(diagnostic.severity, "warning")
+        self.assertEqual(diagnostic.details["resource"], "file")
+
+    def test_rejects_resource_state_mismatch_across_branches(self):
+        result = check_source("""
+        craft load(path: Text, should_close: Bool) -> Nothing effects(filesystem, allocate) {
+            make file := file_open(path)
+            when should_close {
+                file_close(file)
+            } otherwise {
+                emit file_read(file)
+            }
+        }
+        """)
+        self.assertIn("RPR-O0007", [item.code for item in result.diagnostics])
