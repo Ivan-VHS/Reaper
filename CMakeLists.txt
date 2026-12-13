@@ -122,6 +122,15 @@ else()
     target_compile_options(reaper_typed_ir_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+add_library(reaper_typed_ir_v2 STATIC src/typed_ir_v2.c)
+target_include_directories(reaper_typed_ir_v2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_typed_ir_v2 PUBLIC reaper_typed_ir_backend)
+if(MSVC)
+    target_compile_options(reaper_typed_ir_v2 PRIVATE /W4)
+else()
+    target_compile_options(reaper_typed_ir_v2 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -191,7 +200,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_v2 reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -381,6 +390,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir_backend)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
  add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
+
+ add_executable(reaper-typed-ir-v2-tests tests/test_typed_ir_v2.c)
+ target_link_libraries(reaper-typed-ir-v2-tests PRIVATE reaper_typed_ir_v2)
+ reaper_enable_native_test_assertions(reaper-typed-ir-v2-tests)
+ add_test(NAME native-typed-ir-v2-effects-capabilities COMMAND reaper-typed-ir-v2-tests)
 
  add_executable(reaper-typed-ir-backend-tests
   tests/test_typed_ir_backend.c
