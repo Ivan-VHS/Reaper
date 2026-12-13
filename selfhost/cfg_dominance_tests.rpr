@@ -32,6 +32,9 @@ assert(not duplicate_ids[0] and duplicate_ids[1] == "RPR-CFG-DOM-0002", "duplica
 make missing_target := cfg_dom["cfg_dominators_compute"]([[0, [9]]], 0)
 assert(not missing_target[0] and missing_target[1] == "RPR-CFG-DOM-0003", "unknown successor must fail closed")
 
+make duplicate_successor := cfg_dom["cfg_dominators_compute"]([[0, [1, 1]], [1, []]], 0)
+assert(not duplicate_successor[0] and duplicate_successor[1] == "RPR-CFG-DOM-0003", "duplicate successor must fail closed")
+
 make unreachable := cfg_dom["cfg_dominators_compute"]([[0, [1]], [1, []], [2, []]], 0)
 assert(not unreachable[0] and unreachable[1] == "RPR-CFG-DOM-0004", "unreachable blocks must be rejected")
 
