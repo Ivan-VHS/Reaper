@@ -12,8 +12,10 @@ assert(report[6][1] == 4, "unique entity count must match")
 assert(report[6][2] == 3, "observed edge count must match")
 
 make library_id := covenant["stable_entity_id"]("Ivan-VHS", "Reaper", "stdlib/covenant_core.rpr")
-make library_id_normalized := covenant["stable_entity_id"]("ivan-vhs", "reaper", "stdlib\\COVENANT_CORE.RPR")
-assert(library_id == library_id_normalized, "stable identifiers must normalize owner, repo and path")
+make library_id_normalized := covenant["stable_entity_id"]("ivan-vhs", "reaper", "stdlib\\covenant_core.rpr")
+assert(library_id == library_id_normalized, "stable identifiers must normalize owner, repo and path separators")
+make library_id_case := covenant["stable_entity_id"]("Ivan-VHS", "Reaper", "stdlib/Covenant_Core.rpr")
+assert(library_id != library_id_case, "repository path case must remain identity-significant")
 assert(covenant["stable_entity_id"]("Ivan-VHS", "Reaper", "../outside.rpr") == nothing, "path traversal must be rejected")
 
 make library := covenant["find_entity"](report[3], library_id)
