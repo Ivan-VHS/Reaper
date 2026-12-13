@@ -2,6 +2,14 @@ cmake_minimum_required(VERSION 3.16)
 
 project(Reaper VERSION 0.2.0 LANGUAGES C)
 
+# SHA-256 and repository content identity are independent C17 leaf modules.
+add_library(reaper_sha256 STATIC src/sha256.c)
+target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_repo_fabric STATIC src/repo_fabric.c)
+target_include_directories(reaper_repo_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_repo_fabric PUBLIC reaper_sha256)
+
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -286,6 +294,16 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+ add_executable(reaper-sha256-tests tests/test_sha256.c)
+ target_link_libraries(reaper-sha256-tests PRIVATE reaper_sha256)
+ reaper_enable_native_test_assertions(reaper-sha256-tests)
+ add_test(NAME native-sha256 COMMAND reaper-sha256-tests)
+
+ add_executable(reaper-repo-fabric-tests tests/test_repo_fabric.c)
+ target_link_libraries(reaper-repo-fabric-tests PRIVATE reaper_repo_fabric)
+ reaper_enable_native_test_assertions(reaper-repo-fabric-tests)
+ add_test(NAME native-repo-fabric COMMAND reaper-repo-fabric-tests)
+
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-resource-runtime-abi-tests)

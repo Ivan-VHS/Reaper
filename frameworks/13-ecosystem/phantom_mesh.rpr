@@ -1,0 +1,25 @@
+# Offline source selection; never fabricate an answer when no source exists.
+export craft resolve_source(local_present, local_verified, stale_allowed,
+    online, local_analogue_available) {
+    when local_present and local_verified {
+        yield "local-fresh"
+    }
+    when local_present and stale_allowed {
+        yield "local-stale"
+    }
+    when online {
+        yield "remote"
+    }
+    when local_analogue_available {
+        yield "degraded"
+    }
+    yield "unavailable"
+}
+
+export craft prefetch_admitted(object_bytes, remaining_budget, priority,
+    connectivity_available) {
+    when object_bytes <= 0 or remaining_budget < 0 or priority < 0 {
+        yield false
+    }
+    yield connectivity_available and object_bytes <= remaining_budget and priority > 0
+}
