@@ -515,6 +515,36 @@ class LspSession:
             "textDocument": {"uri": uri}, "options": {"tabSize": 4, "insertSpaces": True}
         })
 
+    def document_symbols(self, uri: str) -> Any:
+        return self.request("textDocument/documentSymbol", {
+            "textDocument": {"uri": uri}
+        })
+
+    def workspace_symbols(self, query: str = "") -> Any:
+        return self.request("workspace/symbol", {"query": query})
+
+    def code_actions(self, uri: str, range_: dict[str, Any], diagnostics: list[dict[str, Any]] | None = None) -> Any:
+        return self.request("textDocument/codeAction", {
+            "textDocument": {"uri": uri},
+            "range": range_,
+            "context": {"diagnostics": diagnostics or []},
+        })
+
+    def rename(self, uri: str, line: int, character: int, new_name: str) -> Any:
+        clean_name = new_name.strip()
+        if not clean_name:
+            raise EngineError("new symbol name cannot be empty")
+        return self.request("textDocument/rename", {
+            "textDocument": {"uri": uri},
+            "position": {"line": line, "character": character},
+            "newName": clean_name,
+        })
+
+    def semantic_tokens(self, uri: str) -> Any:
+        return self.request("textDocument/semanticTokens/full", {
+            "textDocument": {"uri": uri}
+        })
+
     def shutdown(self) -> None:
         if self.channel.running:
             try:
