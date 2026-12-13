@@ -203,7 +203,11 @@ class LspServer:
                 tab_size = options.get("tabSize", 4) if isinstance(options, dict) else 4
                 if isinstance(tab_size, bool) or not isinstance(tab_size, int):
                     tab_size = 4
-                formatted = format_document(snapshot.text, indent_width=tab_size)
+                style_profile = options.get("reaperStyleProfile") if isinstance(options, dict) else None
+                if style_profile is not None:
+                    formatted = format_document(snapshot.text, style=style_profile)
+                else:
+                    formatted = format_document(snapshot.text, indent_width=tab_size)
                 if formatted != snapshot.text:
                     end_line = snapshot.text.count("\n")
                     last_line = snapshot.text.rsplit("\n", 1)[-1]
