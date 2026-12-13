@@ -2,13 +2,15 @@
   "schema": "reaper.bua.v1",
   "version": "1.0.0",
   "name": "Base Unified Architecture",
-  "status": "foundational-inventory-and-canonical-entrypoint",
+  "status": "unified-source-and-native-facade",
   "language": "Reaper",
   "public_entrypoints": {
     "c_header": "include/reaper/bua.h",
     "native_implementation": "src/bua.c",
     "reaper_module": "stdlib/bua.rpr",
-    "design_contract": "docs/BUA_UNIFIED_ARCHITECTURE_V1.md"
+    "design_contract": "docs/BUA_UNIFIED_ARCHITECTURE_V1.md",
+    "c_umbrella_header": "include/reaper/bua_core.h",
+    "reaper_domains_directory": "stdlib/bua/"
   },
   "authority": {
     "language_semantics": "docs/REAPER_SEMANTIC_CORE_V1.md",
@@ -38,7 +40,8 @@
         "ir",
         "optimizer",
         "codegen"
-      ]
+      ],
+      "module": "stdlib/bua/language.rpr"
     },
     {
       "id": "runtime",
@@ -50,7 +53,8 @@
         "execution",
         "errors",
         "lifecycle"
-      ]
+      ],
+      "module": "stdlib/bua/runtime.rpr"
     },
     {
       "id": "memory",
@@ -61,7 +65,8 @@
         "regions",
         "quotas",
         "resource-budgets"
-      ]
+      ],
+      "module": "stdlib/bua/memory.rpr"
     },
     {
       "id": "data",
@@ -71,7 +76,8 @@
         "schemas",
         "serialization",
         "transactions"
-      ]
+      ],
+      "module": "stdlib/bua/data.rpr"
     },
     {
       "id": "modules",
@@ -82,7 +88,8 @@
         "packages",
         "dependency-resolution",
         "provenance"
-      ]
+      ],
+      "module": "stdlib/bua/modules.rpr"
     },
     {
       "id": "concurrency",
@@ -93,7 +100,8 @@
         "synchronization",
         "channels",
         "streams"
-      ]
+      ],
+      "module": "stdlib/bua/concurrency.rpr"
     },
     {
       "id": "io",
@@ -104,7 +112,8 @@
         "process-adapters",
         "clock-adapters",
         "device-adapters"
-      ]
+      ],
+      "module": "stdlib/bua/io.rpr"
     },
     {
       "id": "security",
@@ -114,7 +123,8 @@
         "policies",
         "trust-boundaries",
         "secret-references"
-      ]
+      ],
+      "module": "stdlib/bua/security.rpr"
     },
     {
       "id": "interop",
@@ -125,7 +135,8 @@
         "ffi",
         "marshalling",
         "target-layouts"
-      ]
+      ],
+      "module": "stdlib/bua/interop.rpr"
     },
     {
       "id": "diagnostics",
@@ -136,7 +147,8 @@
         "diagnostics",
         "tracing",
         "telemetry"
-      ]
+      ],
+      "module": "stdlib/bua/diagnostics.rpr"
     },
     {
       "id": "text",
@@ -145,7 +157,8 @@
         "text-primitives",
         "locales",
         "message-formatting"
-      ]
+      ],
+      "module": "stdlib/bua/text.rpr"
     },
     {
       "id": "delivery",
@@ -156,7 +169,8 @@
         "quality-gates",
         "reproducible-builds",
         "release-manifests"
-      ]
+      ],
+      "module": "stdlib/bua/delivery.rpr"
     }
   ],
   "legacy_registries": [
@@ -402,5 +416,145 @@
       "source_registry": "framework-family",
       "state": "inventory-only"
     }
-  ]
+  ],
+  "source_aggregation": {
+    "entry_module": "stdlib/bua.rpr",
+    "domain_count": 12,
+    "domains": [
+      {
+        "id": "language",
+        "module": "stdlib/bua/language.rpr"
+      },
+      {
+        "id": "runtime",
+        "module": "stdlib/bua/runtime.rpr"
+      },
+      {
+        "id": "memory",
+        "module": "stdlib/bua/memory.rpr"
+      },
+      {
+        "id": "data",
+        "module": "stdlib/bua/data.rpr"
+      },
+      {
+        "id": "modules",
+        "module": "stdlib/bua/modules.rpr"
+      },
+      {
+        "id": "concurrency",
+        "module": "stdlib/bua/concurrency.rpr"
+      },
+      {
+        "id": "io",
+        "module": "stdlib/bua/io.rpr"
+      },
+      {
+        "id": "security",
+        "module": "stdlib/bua/security.rpr"
+      },
+      {
+        "id": "interop",
+        "module": "stdlib/bua/interop.rpr"
+      },
+      {
+        "id": "diagnostics",
+        "module": "stdlib/bua/diagnostics.rpr"
+      },
+      {
+        "id": "text",
+        "module": "stdlib/bua/text.rpr"
+      },
+      {
+        "id": "delivery",
+        "module": "stdlib/bua/delivery.rpr"
+      }
+    ],
+    "foundation_groups": {
+      "module": "stdlib/bua/foundations.rpr",
+      "group_count": 14,
+      "profile_count": 66,
+      "status": "aggregated-source-imports"
+    },
+    "unified_primitives": {
+      "module": "stdlib/bua/primitives.rpr",
+      "contract": "reaper.bua.result.v1",
+      "operations": [
+        "result-ok",
+        "result-error",
+        "result-validation",
+        "integer-range",
+        "unique-text-list",
+        "clamp",
+        "safe-list-index",
+        "adjacent-path-compaction"
+      ]
+    },
+    "numeric": {
+      "module": "stdlib/bua/numeric.rpr",
+      "operations": [
+        "fixed-width-checked-add",
+        "fixed-width-checked-subtract",
+        "fixed-width-checked-multiply",
+        "fixed-width-checked-negate",
+        "exact-integer-division"
+      ]
+    },
+    "compatibility_providers": [
+      "frameworks/Blebby/src/package.rpr",
+      "frameworks/Centen/src/resource.rpr",
+      "frameworks/Kaso/src/template.rpr",
+      "frameworks/Lokaliza/src/locale.rpr",
+      "frameworks/Portable-Bortable/src/target.rpr",
+      "frameworks/Porteo/src/lifecycle.rpr",
+      "frameworks/SWO/src/pipeline.rpr",
+      "frameworks/ScoHOPE/src/application.rpr",
+      "frameworks/Sealise/src/blueprint.rpr",
+      "frameworks/Shinnn/src/graph.rpr",
+      "frameworks/blau.rpr",
+      "frameworks/most.rpr",
+      "stdlib/system.rpr",
+      "stdlib/seam.rpr",
+      "stdlib/typed_registry.rpr"
+    ],
+    "atomic_contracts": [
+      "reaper/frameworks/06-basis/checked_add.rpr",
+      "reaper/frameworks/06-basis/checked_multiply.rpr",
+      "reaper/frameworks/08-fundamental/result_envelope.rpr",
+      "reaper/frameworks/08-fundamental/invariant.rpr",
+      "reaper/frameworks/10-backbone/message_envelope.rpr",
+      "reaper/frameworks/10-backbone/queue_admission.rpr",
+      "reaper/frameworks/10-backbone/retry_schedule.rpr",
+      "reaper/frameworks/16-runtime/budget.rpr",
+      "reaper/frameworks/16-runtime/cancellation.rpr",
+      "reaper/frameworks/16-runtime/quota.rpr",
+      "reaper/frameworks/17-execution-environment/host_effect_policy.rpr",
+      "reaper/frameworks/17-execution-environment/resource_lifetime.rpr",
+      "reaper/frameworks/17-execution-environment/scheduler_weight.rpr",
+      "reaper/frameworks/22-tooling/diagnostic_record.rpr",
+      "reaper/frameworks/22-tooling/tool_result.rpr",
+      "reaper/frameworks/31-interlayer/adapter_contract.rpr",
+      "reaper/frameworks/31-interlayer/type_mapping.rpr",
+      "reaper/frameworks/35-host/abi.rpr",
+      "reaper/frameworks/35-host/capabilities.rpr",
+      "reaper/frameworks/07-foundation/preflight.rpr",
+      "reaper/frameworks/07-foundation/rollback.rpr"
+    ]
+  },
+  "native_aggregation": {
+    "target": "reaper_bua",
+    "umbrella": "include/reaper/bua_core.h",
+    "links": [
+      "reaper_core",
+      "reaper_system",
+      "reaper_dabi64_desktop",
+      "reaper_dabi64_process",
+      "reaper_ffi",
+      "reaper_strict_types_v1",
+      "reaper_execution_trace",
+      "reaper_most_text",
+      "reaper_ui_extent"
+    ],
+    "status": "consumer-facing-static-aggregate"
+  }
 }
