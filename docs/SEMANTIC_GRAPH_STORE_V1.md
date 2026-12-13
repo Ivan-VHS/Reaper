@@ -70,6 +70,7 @@ The Python host adapter exposes:
 | API | Contract |
 |---|---|
 | `SemanticGraphStore.commit(..., expected_revision=...)` | Validate and atomically append a snapshot or return an idempotent no-op |
+| `lower_and_persist_processor_fabric(...)` | Run the existing verified Pytyliki PPF-to-Reaper graph lowering, then persist the result through the same revision protocol |
 | `load(source_id)` | Load and integrity-check the current source head |
 | `history(source_id, limit=...)` | Read bounded newest-first immutable history |
 | `load_snapshot(snapshot_id)` | Restore a specific historical snapshot |
@@ -83,7 +84,7 @@ The Reaper-native `semantic_store_decide` contract validates the versioned trans
 
 - **Reaper compiler:** owns source meaning, Typed IR/MIR/CFG and graph projection. Automatic lowering of every source construct into SemanticGraph is not part of this increment.
 - **Reaper tooling:** can persist validated graph snapshots and use history/invalidation for future IDE and analysis workflows.
-- **Pytyliki:** remains the owner of bounded C11 processor kernels, measurements and device/memory mechanisms. This change does not move DSP execution into Reaper or give it physical device access.
+- **Pytyliki:** remains the owner of bounded C11 processor kernels, measurements and device/memory mechanisms. Its PPF import report is lowered by Reaper; the explicit `lower_and_persist_processor_fabric(...)` adapter stores the validated graph only after source, generation, type, effect, ownership and topology checks. This change does not move DSP execution into Reaper or give it physical device access.
 - **OPlague:** retains read-only hardware/driver evidence collection; no driver inspection is sent to this graph store implicitly.
 - **SAM:** retains its own Reaper-authored merge policy and GitHub adapter; snapshot persistence is not an auto-merge side effect.
 - **MEMENTO:** retains its task/memo/alert state and Capsule lifecycle. Semantic compiler snapshots are a separate data domain.
