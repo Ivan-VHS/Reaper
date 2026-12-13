@@ -1,0 +1,54 @@
+# Reaper-native source -> bytecode -> VM conformance.
+import "native_expression_pipeline.rpr" as native
+
+make parameters := [["PARAM", "input", 0]]
+make addition := native["native_expression_run"](
+    "input + 5", parameters, [["i64", 37]], 16, 2
+)
+assert(addition[0] == "OK" and addition[1] == ["i64", 42],
+       "Reaper source expression did not execute to the expected result")
+assert(addition[2] == 4, "Reaper native expression step count mismatch")
+
+make compound := native["native_expression_run"](
+    "(input * 2) - 1", parameters, [["i64", 22]], 24, 2
+)
+assert(compound[0] == "OK" and compound[1] == ["i64", 43],
+       "Reaper parser/lowerer/VM composition mismatch")
+
+make negation := native["native_expression_run"](
+    "-input", parameters, [["i64", 9]], 16, 1
+)
+assert(negation[0] == "OK" and negation[1] == ["i64", -9],
+       "Reaper native unary expression mismatch")
+
+make division_by_zero := native["native_expression_run"](
+    "input // 0", parameters, [["i64", 7]], 16, 2
+)
+assert(division_by_zero[0] == "ERROR" and division_by_zero[1] == "RPR-BCX-0034",
+       "Reaper native expression runtime must reject division by zero")
+
+make lex_error := native["native_expression_compile"]("input @ 2", parameters)
+assert(lex_error[0] == "ERROR" and lex_error[1] == "RPR-NEX-0004",
+       "Reaper native pipeline must preserve lexer failures")
+
+make parse_error := native["native_expression_compile"]("input +", parameters)
+assert(parse_error[0] == "ERROR" and parse_error[1] == "RPR-NEX-0005",
+       "Reaper native pipeline must preserve parser failures")
+
+make unresolved := native["native_expression_compile"]("missing + 1", parameters)
+assert(unresolved[0] == "ERROR" and unresolved[1] == "RPR-NEX-0006",
+       "Reaper native pipeline must reject unresolved names")
+
+make step_limit := native["native_expression_run"](
+    "input + 5", parameters, [["i64", 37]], 3, 2
+)
+assert(step_limit[0] == "ERROR" and step_limit[1] == "RPR-BCX-0057",
+       "Reaper native expression must obey its execution step budget")
+
+make stack_limit := native["native_expression_run"](
+    "input + 5", parameters, [["i64", 37]], 16, 1
+)
+assert(stack_limit[0] == "ERROR" and stack_limit[1] == "RPR-BCX-0056",
+       "Reaper native expression must obey its verified stack budget")
+
+emit "SELFHOST_NATIVE_EXPRESSION_PIPELINE_OK"
