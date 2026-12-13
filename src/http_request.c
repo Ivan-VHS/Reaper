@@ -24,7 +24,7 @@ static int is_method_character(unsigned char value) {
     switch (value) {
     case (unsigned char)'!': case (unsigned char)'#': case (unsigned char)'$':
     case (unsigned char)'%': case (unsigned char)'&': case (unsigned char)0x27:
-    case (unsigned char)0x5c: case (unsigned char)'*': case (unsigned char)'+':
+    case (unsigned char)'*': case (unsigned char)'+':
     case (unsigned char)'-': case (unsigned char)'.': case (unsigned char)'^':
     case (unsigned char)'_': case (unsigned char)0x60: case (unsigned char)'|':
     case (unsigned char)'~':
