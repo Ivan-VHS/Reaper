@@ -205,6 +205,10 @@ static void test_typed_invocation_and_effect_consent(void) {
 static void test_nonzero_effects_need_explicit_allow_and_grant(void) {
     ReaperSaturationBinding binding;
     ReaperSaturationImportSpec request = import_spec("pytyliki.fs.read.v1");
+    request.granted_effects = REAPER_SATURATION_EFFECT_FILESYSTEM_READ;
+    assert(reaper_saturation_bind(&saturation, &request, &binding) ==
+        REAPER_SATURATION_INVALID_ARGUMENT);
+    request.granted_effects = 0U;
     assert(reaper_saturation_bind(&saturation, &request, &binding) ==
         REAPER_SATURATION_EFFECT_DENIED);
     request.allowed_effects = REAPER_SATURATION_EFFECT_FILESYSTEM_READ;
@@ -232,6 +236,18 @@ static void test_unknown_flags_and_invalid_descriptors(void) {
         REAPER_SATURATION_INVALID_ARGUMENT);
 }
 
+static void test_binding_record_must_belong_to_registry(void) {
+    ReaperSaturationBinding binding;
+    ReaperSaturationImportSpec request = import_spec("pytyliki.math.add.v1");
+    ReaperTypedValue argument = number(1);
+
+    assert(reaper_saturation_bind(&saturation, &request, &binding) ==
+        REAPER_SATURATION_OK);
+    binding.export_record = &export_storage[3];
+    assert(reaper_saturation_invoke(&saturation, &binding, &argument, 1U, NULL) ==
+        REAPER_TYPED_INVALID_ARGUMENT);
+}
+
 int main(void) {
     initialize();
     test_registration_and_provenance();
@@ -239,6 +255,7 @@ int main(void) {
     test_binding_requires_sealed_verified_contract();
     test_import_compatibility_and_effect_gates();
     test_typed_invocation_and_effect_consent();
+    test_binding_record_must_belong_to_registry();
     test_nonzero_effects_need_explicit_allow_and_grant();
     puts("native mutual saturation tests: 6 groups passed");
     return 0;
