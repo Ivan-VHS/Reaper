@@ -1,0 +1,134 @@
+name: REPO-LANG-SYMBIOSIS Contract
+
+on:
+  pull_request:
+    paths:
+      - ".vhs/repo-language-symbiosis.portfolio.v1.json"
+      - ".vhs/repo-language-symbiosis.v1.json"
+      - "schemas/repo-language-symbiosis.v1.schema.json"
+      - "docs/REPO_LANGUAGE_SYMBIOSIS_V1.md"
+      - ".github/workflows/repo-language-symbiosis-contract.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".vhs/repo-language-symbiosis.portfolio.v1.json"
+      - ".vhs/repo-language-symbiosis.v1.json"
+      - "schemas/repo-language-symbiosis.v1.schema.json"
+      - "docs/REPO_LANGUAGE_SYMBIOSIS_V1.md"
+      - ".github/workflows/repo-language-symbiosis-contract.yml"
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-language-symbiosis-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-contract:
+    name: Validate portfolio registry and Reaper profile
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate JSON Schema
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false \\
+            -s schemas/repo-language-symbiosis.v1.schema.json \\
+            -d .vhs/repo-language-symbiosis.portfolio.v1.json
+          npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false \\
+            -s schemas/repo-language-symbiosis.v1.schema.json \\
+            -d .vhs/repo-language-symbiosis.v1.json
+      - name: Validate explicit graph and extension policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          registry=".vhs/repo-language-symbiosis.portfolio.v1.json"
+          profile=".vhs/repo-language-symbiosis.v1.json"
+
+          jq -e '
+            .schema == "repo-language-symbiosis.portfolio.v1"
+            and .version == "1.0.0"
+            and .model.control_language == "reaper"
+            and .model.native_mechanism_language == "pytyliki"
+            and .model.interchange_ir == "vhs.ir.v1"
+            and .model.module_abi == "vhs.module-call.v1"
+            and .model.relationship_model == "explicit-directed-contracts"
+            and .model.all_to_all_sync == false
+            and .model.live_grammar_mutation == false
+            and (.repositories | length == 10)
+            and ([.repositories[].id] | sort == ["dak","kaskad","kungen","memento","oplague","pytyliki","reaper","sam","ventusample","ynifed"])
+            and ([.repositories[].id] | unique | length == 10)
+            and ([.contracts[].id] | unique | length == (.contracts | length))
+            and all(.contracts[];
+              (.providers | length > 0)
+              and (.consumers | length > 0)
+              and ([.providers[], .consumers[]] | length == (unique | length))
+            )
+            and all(.repositories[];
+              .profile_path == ".vhs/repo-language-symbiosis.v1.json"
+              and (.surfaces | type == "array")
+              and (.preservation | length > 0)
+            )
+          ' "$registry" >/dev/null
+
+          contracts="$(jq -c '.contracts' "$registry")"
+          jq -e --argjson contracts "$contracts" '
+            .schema == "repo-language-symbiosis.repository.v1"
+            and .repository == "Ivan-VHS/Reaper"
+            and .extension_policy.live_grammar_mutation == false
+            and .extension_policy.task_local_registration == "proposal-only"
+            and .extension_policy.runtime_code_loading == "verified-adapter-only"
+            and .extension_policy.activation == "after-merge-and-qualified-build"
+            and all(.provides[]; . as $id | any($contracts[]; .id == $id and (.providers | index("reaper")) != null))
+            and all(.consumes[]; . as $id | any($contracts[]; .id == $id and (.consumers | index("reaper")) != null))
+          ' "$profile" >/dev/null
+          echo "REPO_LANG_SYMBIOSIS_LOCAL:PASS"
+
+  peer-portfolio:
+    name: Verify peer repository profiles
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate central and peer profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          schema="schemas/repo-language-symbiosis.v1.schema.json"
+          registry=".vhs/repo-language-symbiosis.portfolio.v1.json"
+          npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false -s "$schema" -d "$registry"
+          contracts="$(jq -c '.contracts' "$registry")"
+
+          while IFS=$'\\t' read -r id repository profile_path; do
+            profile_file="$(mktemp)"
+            curl --fail --silent --show-error --location --retry 3 \\
+              "https://raw.githubusercontent.com/\${repository}/main/\${profile_path}" -o "$profile_file"
+            npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false -s "$schema" -d "$profile_file"
+            jq -e --arg repo "$repository" --arg id "$id" --argjson contracts "$contracts" '
+              .schema == "repo-language-symbiosis.repository.v1"
+              and .repository == $repo
+              and all(.provides[]; . as $contract | any($contracts[]; .id == $contract and (.providers | index($id)) != null))
+              and all(.consumes[]; . as $contract | any($contracts[]; .id == $contract and (.consumers | index($id)) != null))
+              and .extension_policy.live_grammar_mutation == false
+              and .extension_policy.runtime_code_loading == "verified-adapter-only"
+            ' "$profile_file" >/dev/null
+            rm -f "$profile_file"
+            echo "Validated \${repository} (\${id})."
+          done < <(jq -r '.repositories[] | [.id, .repository, .profile_path] | @tsv' "$registry")

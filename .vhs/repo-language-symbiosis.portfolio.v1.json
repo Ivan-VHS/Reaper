@@ -1,0 +1,862 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema": "repo-language-symbiosis.portfolio.v1",
+  "version": "1.0.0",
+  "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/REPO_LANGUAGE_SYMBIOSIS_V1.md",
+  "model": {
+    "control_language": "reaper",
+    "native_mechanism_language": "pytyliki",
+    "interchange_ir": "vhs.ir.v1",
+    "module_abi": "vhs.module-call.v1",
+    "relationship_model": "explicit-directed-contracts",
+    "all_to_all_sync": false,
+    "live_grammar_mutation": false,
+    "activation": "after-merge-and-qualified-build",
+    "task_flow": [
+      "discover",
+      "classify",
+      "select-owner",
+      "propose-extension",
+      "validate-contract",
+      "run-conformance",
+      "review-and-merge",
+      "activate-in-qualified-build"
+    ]
+  },
+  "repositories": [
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "role": "duck-operating-system-and-platform",
+      "primary_workstream": "hardware-native-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "duck-platform",
+          "kind": "os-platform",
+          "maturity": "partial",
+          "execution": "freestanding",
+          "owner": "dak",
+          "summary": "Duck OS platform and early x86_64 boot/kernel foundation; host desktop and PWA surfaces are not kernel capabilities.",
+          "evidence": [
+            "README.md",
+            "AGENTS.md"
+          ]
+        },
+        {
+          "id": "dak-reaper-pytyliki-bridge",
+          "kind": "data-contract",
+          "maturity": "specified_only",
+          "execution": "data-only",
+          "owner": "dak",
+          "summary": "Contract-only Reaper Plan IR and Pytyliki target-layout bridge; source producer, validator and end-to-end fixture gates remain open.",
+          "evidence": [
+            "contracts/reaper-pytyliki-bridge.v1.json"
+          ]
+        },
+        {
+          "id": "dak-reaper-heritage",
+          "kind": "native-runtime",
+          "maturity": "partial",
+          "execution": "native-host",
+          "owner": "dak",
+          "summary": "Adapted Reaper-origin OS heritage with build wiring; integration and qualification remain incomplete for some imported components.",
+          "evidence": [
+            "contracts/reaper-os-heritage-import.v1.json"
+          ]
+        }
+      ],
+      "preservation": [
+        "The operating system product name is Duck; the repository identifier remains Ivan-VHS/DAK.",
+        "DAK owns OS-specific boot, kernel, drivers, services and platform integration.",
+        "Keep freestanding kernel, host applications and policy contracts separate; revalidate capabilities at execution."
+      ]
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "mathematical-research-and-computational-evidence",
+      "primary_workstream": "domain-integration-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "k3-positional-domain",
+          "kind": "domain-dsl",
+          "maturity": "partial",
+          "execution": "reference-runtime",
+          "owner": "kaskad",
+          "summary": "K3 base-1000 notation and finite operations; mathematical definitions and proofs remain primary source material.",
+          "evidence": [
+            "README.md",
+            ".vhs/language-profile.v1.json"
+          ]
+        },
+        {
+          "id": "vyunenko-arithmetic-expression",
+          "kind": "domain-dsl",
+          "maturity": "specified_only",
+          "execution": "data-only",
+          "owner": "kaskad",
+          "summary": "Existing domain expression profile; preserve its notation instead of rewriting it to fit Reaper syntax.",
+          "evidence": [
+            ".vhs/language-profile.v1.json"
+          ]
+        }
+      ],
+      "preservation": [
+        "Keep Kaskad mathematics-first and documentation-first.",
+        "Never rewrite axioms, definitions, proofs, claims, citations or epistemic statuses as a side effect of software evolution.",
+        "Finite computation and tests do not replace proof; preserve exact arithmetic and reference vectors."
+      ]
+    },
+    {
+      "id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "role": "karate-methodology-and-documentation-corpus",
+      "primary_workstream": "domain-integration-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "kungen-documentation",
+          "kind": "documentation-corpus",
+          "maturity": "implemented",
+          "execution": "data-only",
+          "owner": "kungen",
+          "summary": "Markdown-first martial-arts methodology, curriculum, source notes and static/offline publication inputs; no general-purpose executable language is owned here.",
+          "evidence": [
+            "README.md",
+            "CONFORMANCE.md"
+          ]
+        }
+      ],
+      "preservation": [
+        "Keep the school identity, methodology, terminology and evidence boundaries authoritative in the Kungen repository.",
+        "Do not force a programming language or runtime into a documentation-first repository.",
+        "Separate authored methodology from historical claims, official affiliation and externally recognized sports rules."
+      ]
+    },
+    {
+      "id": "memento",
+      "repository": "Ivan-VHS/MEMENTO",
+      "role": "local-first-rift-data-and-lifecycle-contracts",
+      "primary_workstream": "domain-integration-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "rift-record-contract",
+          "kind": "data-contract",
+          "maturity": "implemented",
+          "execution": "data-only",
+          "owner": "memento",
+          "summary": "Typed task/memo/alert records, lifecycle, deterministic projections, local persistence and recovery constraints.",
+          "evidence": [
+            "README.md",
+            "AGENTS.md"
+          ]
+        },
+        {
+          "id": "rift-reaper-example",
+          "kind": "workflow",
+          "maturity": "partial",
+          "execution": "reference-runtime",
+          "owner": "reaper",
+          "summary": "Reaper source-level reference demonstration over RIFT domain modules; not a native compiler parity claim.",
+          "evidence": [
+            "rift/main.rpr",
+            "README.md"
+          ]
+        }
+      ],
+      "preservation": [
+        "Keep domain state separate from presentation state and preserve local-first persistence semantics.",
+        "Notification projections take explicit time inputs and have no hidden clock or delivery side effects.",
+        "Preserve Reaper syntax/runtime boundaries and distinguish reference execution from native parity."
+      ]
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "role": "read-only-device-driver-and-package-evidence",
+      "primary_workstream": "domain-integration-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "opl-v1",
+          "kind": "domain-dsl",
+          "maturity": "partial",
+          "execution": "read-only-inspection",
+          "owner": "oplague",
+          "summary": "Bounded declarative inspection language; host operations remain workspace-confined and non-mutating.",
+          "evidence": [
+            "docs/OPL_LANGUAGE_V1.md",
+            "README.md"
+          ]
+        },
+        {
+          "id": "oplag-manifest",
+          "kind": "domain-dsl",
+          "maturity": "specified_only",
+          "execution": "data-only",
+          "owner": "oplague",
+          "summary": "Separate platform-manifest track; do not merge it with OPL without a versioned migration.",
+          "evidence": [
+            "README.md"
+          ]
+        },
+        {
+          "id": "oplage-evidence",
+          "kind": "workflow",
+          "maturity": "implemented",
+          "execution": "read-only-inspection",
+          "owner": "oplague",
+          "summary": "Device and driver-package evidence with bounded parsing and explicit provenance.",
+          "evidence": [
+            "README.md",
+            "schemas/oplage.device-snapshot.v1.schema.json"
+          ]
+        }
+      ],
+      "preservation": [
+        "Keep OPL .opl and OPLAG .oplag as distinct source surfaces.",
+        "Never allow an imported language adapter to install, load, modify or execute a driver or package payload.",
+        "A hardware-ID candidate is not a compatibility certification."
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native-systems-and-hardware-mechanisms",
+      "primary_workstream": "hardware-native-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "pytyliki-language",
+          "kind": "language",
+          "maturity": "partial",
+          "execution": "native-host",
+          "owner": "pytyliki",
+          "summary": "Canonical native-mechanism language target; the complete textual frontend and general execution semantics are not yet shipped.",
+          "evidence": [
+            ".vhs/language-profile.v1.json",
+            "README.md"
+          ]
+        },
+        {
+          "id": "pytyliki-c11-core",
+          "kind": "native-runtime",
+          "maturity": "implemented",
+          "execution": "native-host",
+          "owner": "pytyliki",
+          "summary": "Existing bounded processor, memory, measurement and native ABI implementation; preserve its declared C11 bootstrap boundary.",
+          "evidence": [
+            "README.md",
+            "contracts/pytyre.reciprocal.v1.json"
+          ]
+        }
+      ],
+      "preservation": [
+        "Keep processor discovery and measurements read-only by default.",
+        "Keep the existing C11 core as the current native mechanism and compatibility foundation until a verified Pytyliki replacement exists.",
+        "Do not claim a complete Pytyliki compiler or physical hardware backend from metadata and contract coverage."
+      ]
+    },
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "role": "language-platform-and-ecosystem-coordinator",
+      "primary_workstream": "language-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "reaper-language",
+          "kind": "language",
+          "maturity": "partial",
+          "execution": "reference-runtime",
+          "owner": "reaper",
+          "summary": "Canonical general-purpose control language; the reference runtime is the behavioral baseline and native C17 remains a partial backend.",
+          "evidence": [
+            "docs/LANGUAGE_FABRIC_V1.md",
+            "README.md",
+            "conformance/manifest.v1.json"
+          ]
+        },
+        {
+          "id": "vhs-ir-v1",
+          "kind": "data-contract",
+          "maturity": "specified_only",
+          "execution": "data-only",
+          "owner": "reaper",
+          "summary": "Typed, source-mapped, effect-aware interchange contract; not a universal lossless source-language replacement.",
+          "evidence": [
+            "language-fabric/v1/ir.schema.json",
+            "docs/LANGUAGE_FABRIC_V1.md"
+          ]
+        },
+        {
+          "id": "reaper-pytyliki-abi",
+          "kind": "native-runtime",
+          "maturity": "partial",
+          "execution": "native-host",
+          "owner": "reaper",
+          "summary": "Reciprocal C ABI boundary; the Reaper-to-Pytyliki path is an optional build-time integration.",
+          "evidence": [
+            "contracts/pytyre.reciprocal.v1.json"
+          ]
+        }
+      ],
+      "preservation": [
+        "Reaper owns general language semantics, compiler policy, typed IR and orchestration.",
+        "Native backend parity and self-hosting remain evidence-gated.",
+        "Do not infer execution from a syntax profile, catalog entry or registry entry."
+      ]
+    },
+    {
+      "id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "role": "safe-auto-merge-policy-and-polyglot-adapters",
+      "primary_workstream": "domain-integration-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "sam-reaper-merge-policy",
+          "kind": "policy-contract",
+          "maturity": "implemented",
+          "execution": "reference-runtime",
+          "owner": "sam",
+          "summary": "Canonical readable Reaper merge policy with separately tested language adapters.",
+          "evidence": [
+            "README.md",
+            "policy/merge_queue_policy.rpr",
+            "contracts/merge_gate.v1.json"
+          ]
+        },
+        {
+          "id": "sam-polyglot-adapters",
+          "kind": "adapter-set",
+          "maturity": "implemented",
+          "execution": "multiple",
+          "owner": "sam",
+          "summary": "Language adapters implement one shared gate contract; they are not independent competing controllers.",
+          "evidence": [
+            "README.md",
+            "contracts/merge_gate.v1.json"
+          ]
+        }
+      ],
+      "preservation": [
+        "Reaper remains the canonical readable policy source; other language adapters remain testable implementation surfaces.",
+        "Only the explicitly configured GitHub adapter performs network-side effects.",
+        "Fail closed on missing checks, missing approval, ambiguous state or unavailable credentials; never bypass repository rules."
+      ]
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "offline-audio-generation-and-dsp",
+      "primary_workstream": "domain-integration-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "ventu-vnt",
+          "kind": "language",
+          "maturity": "specified_only",
+          "execution": "offline-render",
+          "owner": "ventusample",
+          "summary": "VENTU .vnt federation surface is specified but is not a complete compiler.",
+          "evidence": [
+            ".vhs/language-profile.v1.json",
+            "README.md"
+          ]
+        },
+        {
+          "id": "ventu-vas",
+          "kind": "domain-dsl",
+          "maturity": "partial",
+          "execution": "offline-render",
+          "owner": "ventusample",
+          "summary": "Bounded Ventu Audio Script for offline DSP chains; preserve its own maturity and execution limits.",
+          "evidence": [
+            "README.md"
+          ]
+        },
+        {
+          "id": "ventusample-dsp",
+          "kind": "native-runtime",
+          "maturity": "implemented",
+          "execution": "offline-render",
+          "owner": "ventusample",
+          "summary": "Existing C11/C++20 offline DSP and rendering implementation; preserve it as a domain-owned exception until parity is proven.",
+          "evidence": [
+            "README.md",
+            ".vhs/language-profile.v1.json"
+          ]
+        }
+      ],
+      "preservation": [
+        "Keep audio-domain semantics and offline rendering owned by VentuSample.",
+        "Do not remove or mechanically port the current C++20 DSP.",
+        "Promote shared native kernels only through a versioned ABI and repeatable output-parity evidence."
+      ]
+    },
+    {
+      "id": "ynifed",
+      "repository": "Ivan-VHS/Ynifed",
+      "role": "decision-context-archive-and-bounded-federation-dsls",
+      "primary_workstream": "domain-integration-engineering",
+      "profile_path": ".vhs/repo-language-symbiosis.v1.json",
+      "surfaces": [
+        {
+          "id": "yni-v1",
+          "kind": "domain-dsl",
+          "maturity": "implemented",
+          "execution": "data-only",
+          "owner": "ynifed",
+          "summary": "C11 lexer/parser/validator for bounded declarative federation manifests and read-only graph traces.",
+          "evidence": [
+            "README.md",
+            "language/examples/ivan-vhs-federation.yni",
+            "AGENTS.md"
+          ]
+        },
+        {
+          "id": "ynq-alpha",
+          "kind": "domain-dsl",
+          "maturity": "partial",
+          "execution": "data-only",
+          "owner": "ynifed",
+          "summary": "Database-only typed data-language alpha; not a durable general-purpose runtime.",
+          "evidence": [
+            "README.md"
+          ]
+        },
+        {
+          "id": "ynf-proof-prototype",
+          "kind": "workflow",
+          "maturity": "partial",
+          "execution": "reference-runtime",
+          "owner": "ynifed",
+          "summary": "Constrained proof-compiler prototype with explicit supported subset and solver outcome states.",
+          "evidence": [
+            "README.md"
+          ]
+        }
+      ],
+      "preservation": [
+        "Keep the six-repository YNI v1 topology and 30 directed non-self pairs unchanged unless the canonical Reaper policy is versioned first.",
+        "YNI traces local manifest data only; it does not connect to GitHub, fetch peer source or mutate repositories.",
+        "Keep YNI, YNQ and YNF as separate bounded surfaces; Reaper remains the general-purpose language authority."
+      ]
+    }
+  ],
+  "contracts": [
+    {
+      "id": "pytyliki.c-abi.v1",
+      "providers": [
+        "pytyliki"
+      ],
+      "consumers": [
+        "reaper"
+      ],
+      "transport": "native-ffi",
+      "status": "implemented",
+      "contract_ref": "Reaper/contracts/pytyre.reciprocal.v1.json",
+      "effects": [
+        "native-ffi-opt-in"
+      ],
+      "summary": "Bounded Pytyliki C ABI consumed by Reaper through an explicit trusted library path and explicit permission.",
+      "evidence": [
+        "Ivan-VHS/Reaper/contracts/pytyre.reciprocal.v1.json",
+        "Ivan-VHS/Reaper/tests/test_native.py",
+        "Ivan-VHS/Pytyliki/README.md"
+      ],
+      "promotion_gates": [
+        "Preserve ABI v1 layouts and status codes.",
+        "Keep loading opt-in; never perform implicit library discovery.",
+        "Run provider and consumer ABI tests for every interface change."
+      ]
+    },
+    {
+      "id": "reaper.c-abi.v1",
+      "providers": [
+        "reaper"
+      ],
+      "consumers": [
+        "pytyliki"
+      ],
+      "transport": "build-time-native-link",
+      "status": "partial",
+      "contract_ref": "Reaper/contracts/pytyre.reciprocal.v1.json",
+      "effects": [
+        "native-ffi-opt-in"
+      ],
+      "summary": "Optional build-time link from Pytyliki to the bounded Reaper C ABI; disabled when no trusted local Reaper checkout is supplied.",
+      "evidence": [
+        "Ivan-VHS/Reaper/contracts/pytyre.reciprocal.v1.json",
+        "Ivan-VHS/Pytyliki/README.md"
+      ],
+      "promotion_gates": [
+        "Keep the build self-contained when REAPER_SOURCE_DIR is absent.",
+        "Preserve explicit ABI version checks.",
+        "Do not infer general-purpose Reaper execution from the bounded i64 bridge."
+      ]
+    },
+    {
+      "id": "oplage.device-snapshot.v1",
+      "providers": [
+        "oplague"
+      ],
+      "consumers": [
+        "reaper"
+      ],
+      "transport": "bounded-json",
+      "status": "implemented",
+      "contract_ref": "Reaper/federation/language-profile.v1.json",
+      "effects": [
+        "read-only"
+      ],
+      "summary": "Source-attributed, bounded, read-only OPlague device evidence imported by Reaper.",
+      "evidence": [
+        "Ivan-VHS/Reaper/federation/language-profile.v1.json",
+        "Ivan-VHS/OPlague/schemas/oplage.device-snapshot.v1.schema.json",
+        "Ivan-VHS/OPlague/README.md"
+      ],
+      "promotion_gates": [
+        "Preserve source provenance and unknown-state semantics.",
+        "Keep package and device inspection bounded and read-only.",
+        "Do not elevate a candidate match into compatibility certification."
+      ]
+    },
+    {
+      "id": "reaper.oplage-native-expression.v1",
+      "providers": [
+        "reaper"
+      ],
+      "consumers": [
+        "oplague"
+      ],
+      "transport": "native-ffi",
+      "status": "implemented",
+      "contract_ref": "Reaper/federation/language-profile.v1.json",
+      "effects": [
+        "native-ffi-opt-in"
+      ],
+      "summary": "Bounded Reaper native-expression ABI exported for OPlague inspection workflows; not a general host execution bridge.",
+      "evidence": [
+        "Ivan-VHS/Reaper/federation/language-profile.v1.json",
+        "Ivan-VHS/OPlague/README.md"
+      ],
+      "promotion_gates": [
+        "Keep function set bounded and versioned.",
+        "Require explicit native trust and ABI verification.",
+        "Do not add driver mutation, package execution or arbitrary host effects."
+      ]
+    },
+    {
+      "id": "ventu.quantum-audio-chain.v1",
+      "providers": [
+        "ventusample"
+      ],
+      "consumers": [
+        "reaper"
+      ],
+      "transport": "bounded-json",
+      "status": "specified_only",
+      "contract_ref": "Reaper/federation/language-profile.v1.json",
+      "effects": [
+        "offline-audio-processing"
+      ],
+      "summary": "Specified Reaper/Ventu audio-chain exchange; no claim of an active general-purpose adapter or real-time audio transport.",
+      "evidence": [
+        "Ivan-VHS/Reaper/federation/language-profile.v1.json",
+        "Ivan-VHS/VentuSample/.vhs/language-profile.v1.json"
+      ],
+      "promotion_gates": [
+        "Publish a versioned schema and source mapping.",
+        "Add deterministic round-trip fixtures and audio-output parity tests.",
+        "Keep real-time device access outside this contract."
+      ]
+    },
+    {
+      "id": "dak.hardware-inventory.v1",
+      "providers": [
+        "dak"
+      ],
+      "consumers": [
+        "reaper"
+      ],
+      "transport": "bounded-json",
+      "status": "partial",
+      "contract_ref": "Ynifed/language/examples/ivan-vhs-federation.yni",
+      "effects": [
+        "read-only"
+      ],
+      "summary": "DAK-to-Reaper bounded hardware inventory exchange described in the existing federation graph; retain partial status until provider and consumer evidence is complete.",
+      "evidence": [
+        "Ivan-VHS/Ynifed/language/examples/ivan-vhs-federation.yni",
+        "Ivan-VHS/DAK/README.md"
+      ],
+      "promotion_gates": [
+        "Pin the exact schema and producer implementation.",
+        "Add malformed, unknown-device and provenance fixtures.",
+        "Keep host discovery read-only by default."
+      ]
+    },
+    {
+      "id": "dak.reaper-os-heritage.v1",
+      "providers": [
+        "reaper"
+      ],
+      "consumers": [
+        "dak"
+      ],
+      "transport": "source-pinned-copy",
+      "status": "partial",
+      "contract_ref": "DAK/contracts/reaper-os-heritage-import.v1.json",
+      "effects": [
+        "data-only",
+        "freestanding"
+      ],
+      "summary": "Reaper-origin OS heritage adapted into DAK with pinned source provenance; copied and build-wired components remain integration/qualification pending.",
+      "evidence": [
+        "Ivan-VHS/DAK/contracts/reaper-os-heritage-import.v1.json"
+      ],
+      "promotion_gates": [
+        "Retain upstream commit and per-blob provenance.",
+        "Qualify each copied component in the DAK target and toolchain.",
+        "Preserve DAK ownership of OS-specific behavior and interfaces."
+      ]
+    },
+    {
+      "id": "dak.reaper-pytyliki-bridge.v1",
+      "providers": [
+        "reaper",
+        "pytyliki"
+      ],
+      "consumers": [
+        "dak"
+      ],
+      "transport": "typed-contract-only",
+      "status": "specified_only",
+      "contract_ref": "DAK/contracts/reaper-pytyliki-bridge.v1.json",
+      "effects": [
+        "data-only",
+        "freestanding"
+      ],
+      "summary": "Contract-only bridge combining Reaper Plan IR policy with Pytyliki target-layout validation; the DAK contract explicitly lists unimplemented gates.",
+      "evidence": [
+        "Ivan-VHS/DAK/contracts/reaper-pytyliki-bridge.v1.json",
+        "Ivan-VHS/DAK/.vhs/language-profile.v1.json"
+      ],
+      "promotion_gates": [
+        "Implement the Reaper Plan IR source producer and native validator.",
+        "Implement Pytyliki PTL frontend, layout evaluator and ELF64 object emitter.",
+        "Add an end-to-end DAK fixture with no-allocation and freestanding guarantees."
+      ]
+    },
+    {
+      "id": "pytyliki.dak-target-layout.v1",
+      "providers": [
+        "pytyliki"
+      ],
+      "consumers": [
+        "dak"
+      ],
+      "transport": "source-pinned-copy",
+      "status": "source_pinned_only",
+      "contract_ref": "DAK/contracts/reaper-pytyliki-bridge.v1.json",
+      "effects": [
+        "data-only",
+        "freestanding"
+      ],
+      "summary": "Pytyliki target-layout profile is pinned in DAK's bridge contract; a pin is not a verified runtime dependency.",
+      "evidence": [
+        "Ivan-VHS/DAK/contracts/reaper-pytyliki-bridge.v1.json",
+        "Ivan-VHS/Ynifed/language/examples/ivan-vhs-federation.yni"
+      ],
+      "promotion_gates": [
+        "Resolve and verify the exact source revision.",
+        "Add consumer-side parser and compatibility tests.",
+        "Promote only after DAK target evidence exists."
+      ]
+    },
+    {
+      "id": "reaper.dak-toolchain.v1",
+      "providers": [
+        "reaper"
+      ],
+      "consumers": [
+        "dak"
+      ],
+      "transport": "typed-contract-only",
+      "status": "planned",
+      "contract_ref": "Ynifed/language/examples/ivan-vhs-federation.yni",
+      "effects": [
+        "data-only"
+      ],
+      "summary": "Planned Reaper-owned toolchain and policy interface for Duck OS; no automatic toolchain execution is implied.",
+      "evidence": [
+        "Ivan-VHS/Ynifed/language/examples/ivan-vhs-federation.yni",
+        "Ivan-VHS/DAK/.vhs/language-profile.v1.json"
+      ],
+      "promotion_gates": [
+        "Define the target and ABI mapping.",
+        "Add a DAK-side consumer and negative fixtures.",
+        "Require explicit build and execution capabilities."
+      ]
+    },
+    {
+      "id": "kaskad.reaper.math-evidence.v1",
+      "providers": [
+        "kaskad"
+      ],
+      "consumers": [
+        "reaper"
+      ],
+      "transport": "mathematical-artifact",
+      "status": "planned",
+      "contract_ref": "Ynifed/language/examples/ivan-vhs-federation.yni",
+      "effects": [
+        "data-only"
+      ],
+      "summary": "Planned exchange of mathematical research artifacts and evidence; no current executable language or native ABI integration is claimed.",
+      "evidence": [
+        "Ivan-VHS/Ynifed/language/examples/ivan-vhs-federation.yni",
+        "Ivan-VHS/Kaskad/.vhs/language-profile.v1.json"
+      ],
+      "promotion_gates": [
+        "Define source identity, notation version and epistemic status preservation.",
+        "Add exact reference vectors and provenance checks.",
+        "Never treat computation as a proof or rewrite mathematical claims."
+      ]
+    },
+    {
+      "id": "reaper.kaskad.math-input.v1",
+      "providers": [
+        "reaper"
+      ],
+      "consumers": [
+        "kaskad"
+      ],
+      "transport": "mathematical-artifact",
+      "status": "planned",
+      "contract_ref": "Ynifed/language/examples/ivan-vhs-federation.yni",
+      "effects": [
+        "data-only"
+      ],
+      "summary": "Planned Reaper workflow input for Kaskad research records; does not replace Kaskad's authoritative notation or proofs.",
+      "evidence": [
+        "Ivan-VHS/Ynifed/language/examples/ivan-vhs-federation.yni",
+        "Ivan-VHS/Reaper/docs/MATHEMATICAL_RESEARCH_CONTRACTS_V1.md"
+      ],
+      "promotion_gates": [
+        "Preserve exact mathematical source and citation identity.",
+        "Validate epistemic status and units before import.",
+        "Keep computational evidence distinct from proof."
+      ]
+    },
+    {
+      "id": "yni.topology-manifest.v1",
+      "providers": [
+        "ynifed"
+      ],
+      "consumers": [
+        "reaper"
+      ],
+      "transport": "declarative-artifact",
+      "status": "specified_only",
+      "contract_ref": "Ynifed/language/examples/ivan-vhs-federation.yni",
+      "effects": [
+        "data-only"
+      ],
+      "summary": "YNI is an implemented bounded local manifest language, but automated import into Reaper is not established; its existing six-repository topology is preserved.",
+      "evidence": [
+        "Ivan-VHS/Ynifed/README.md",
+        "Ivan-VHS/Ynifed/AGENTS.md",
+        "Ivan-VHS/Ynifed/language/examples/ivan-vhs-federation.yni"
+      ],
+      "promotion_gates": [
+        "Define and implement an explicit Reaper-side importer.",
+        "Preserve YNI v1 topology and read-only/no-network behavior.",
+        "Validate graph identity and directed relationship semantics."
+      ]
+    },
+    {
+      "id": "reaper.memento-reference-runtime.v1",
+      "providers": [
+        "reaper"
+      ],
+      "consumers": [
+        "memento"
+      ],
+      "transport": "reference-runtime",
+      "status": "partial",
+      "contract_ref": "MEMENTO/rift/main.rpr",
+      "effects": [
+        "data-only",
+        "filesystem-explicit"
+      ],
+      "summary": "MEMENTO runs a Reaper source-level reference demonstration over RIFT modules; this does not establish native compiler parity or implicit host access.",
+      "evidence": [
+        "Ivan-VHS/MEMENTO/rift/main.rpr",
+        "Ivan-VHS/MEMENTO/README.md",
+        "Ivan-VHS/MEMENTO/AGENTS.md"
+      ],
+      "promotion_gates": [
+        "Keep time, persistence roots and other host inputs explicit.",
+        "Preserve the RIFT schema, lifecycle and recovery contracts.",
+        "Add native parity only after equivalent end-to-end evidence."
+      ]
+    },
+    {
+      "id": "sam.reaper-policy-source.v1",
+      "providers": [
+        "sam"
+      ],
+      "consumers": [
+        "reaper"
+      ],
+      "transport": "reference-runtime",
+      "status": "implemented",
+      "contract_ref": "SAM/policy/merge_queue_policy.rpr",
+      "effects": [
+        "data-only"
+      ],
+      "summary": "SAM's canonical merge policy is authored in Reaper and checked by the Reaper reference CLI; polyglot adapters remain independently tested policy implementations.",
+      "evidence": [
+        "Ivan-VHS/SAM/README.md",
+        "Ivan-VHS/SAM/policy/merge_queue_policy.rpr",
+        "Ivan-VHS/SAM/contracts/merge_gate.v1.json"
+      ],
+      "promotion_gates": [
+        "Preserve one canonical policy and explicit adapter parity fixtures.",
+        "Keep network side effects in the allow-listed GitHub adapter only.",
+        "Fail closed on absent or ambiguous approvals and CI checks."
+      ]
+    },
+    {
+      "id": "reaper.sam-reference-runtime.v1",
+      "providers": [
+        "reaper"
+      ],
+      "consumers": [
+        "sam"
+      ],
+      "transport": "reference-runtime",
+      "status": "implemented",
+      "contract_ref": "SAM/README.md",
+      "effects": [
+        "data-only"
+      ],
+      "summary": "SAM validates its canonical policy with the Reaper reference CLI; this is a language/runtime dependency, not a GitHub side effect.",
+      "evidence": [
+        "Ivan-VHS/SAM/README.md",
+        "Ivan-VHS/SAM/policy/merge_queue_policy.rpr"
+      ],
+      "promotion_gates": [
+        "Keep policy execution local and side-effect-free.",
+        "Keep the GitHub network adapter separate and explicitly allow-listed.",
+        "Run policy fixture parity for each adapter."
+      ]
+    }
+  ]
+}
