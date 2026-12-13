@@ -348,6 +348,9 @@ int reaper_ir_implode(
             "implosion requires exactly one terminal RETURN");
     }
 
+    const ReaperIrType executable_type =
+        input->nodes[input->nodes[return_index].lhs].type;
+
     unsigned char *live = calloc(input->length, sizeof *live);
     size_t *remap = malloc(input->length * sizeof *remap);
     ReaperIrNode *compacted = malloc(input->length * sizeof *compacted);
@@ -368,7 +371,12 @@ int reaper_ir_implode(
     for (size_t cursor = input->length; cursor > 0U; --cursor) {
         size_t i = cursor - 1U;
         const ReaperIrNode *node = &input->nodes[i];
-        if (live[i] == 0U && opcode_may_trap(node->opcode)) {
+        /*
+         * Preserve checked failures and nodes that the executor selected by
+         * RETURN's value type cannot execute. Both are observable diagnostics.
+         */
+        if (live[i] == 0U &&
+            (opcode_may_trap(node->opcode) || node->type != executable_type)) {
             live[i] = 1U;
         }
         if (live[i] == 0U) continue;
