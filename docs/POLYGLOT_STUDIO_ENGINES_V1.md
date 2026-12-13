@@ -153,7 +153,7 @@ The workspace-health report counts recognized repositories, source/test files, m
 
 | Capability | Status |
 |---|---|
-| Dense multi-row toolbar, searchable palette and eight bottom panes | Implemented |
+| Dense multi-row toolbar, searchable palette and nine bottom panes | Implemented |
 | Shared task execution and native project task planning | Implemented for recognized layouts plus custom manifest |
 | Project-scoped LSP sessions, multiple open documents and live changes | Implemented |
 | LSP completion, hover, definition, references and document/workspace symbols | Implemented as protocol requests; server capabilities remain authoritative |
