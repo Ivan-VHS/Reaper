@@ -46,6 +46,9 @@ class ReaperCompilerFoundationPrograms(unittest.TestCase):
     def test_reaper_native_source_to_bytecode_pipeline(self) -> None:
         self.run_program("selfhost/native_expression_pipeline_tests.rpr", "SELFHOST_NATIVE_EXPRESSION_PIPELINE_OK")
 
+    def test_reaper_native_test_runner(self) -> None:
+        self.run_program("selfhost/reaper_test_runner.rpr", "REAPER_NATIVE_TEST_RUNNER_V1:PASS")
+
 
 if __name__ == "__main__":
     unittest.main()
