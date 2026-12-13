@@ -18,7 +18,7 @@ The first toolbar has workspace/file navigation, source editing, core tasks and 
 
 - Package, Coverage, Security, Docs, Profile, Clean.
 - Dependencies, Health and Scan Workspace.
-- LSP Start, Completion, Hover, Definition, References, Diagnostics and Formatting Preview.
+- LSP Start/Stop, Completion, Hover, Definition, References, Document Symbols, Workspace Symbols, Code Actions Preview, Rename Preview, Semantic Tokens, Diagnostics and Formatting Preview.
 - DAP Connect, Continue, Step, Step In, Step Out, Pause, Stop Debug, Debugger State and Breakpoint.
 
 The command palette exposes the same actions and remains searchable. The bottom panes separate Output, Problems, Git, Search, Dependencies, Diagnostics, Debug and Health. The right-hand Engines panel reports running LSP/DAP sessions separately from tools merely detected on PATH.
@@ -170,4 +170,4 @@ Then run the full repository gate:
 make verify-all
 ~~~
 
-The engine test suite exercises fake stdio LSP/DAP servers, request correlation, native diagnostic parsing, local dependency manifest inspection and task-plan contracts.
+The engine test suite exercises fake stdio LSP/DAP servers, request correlation, multiple open documents, asynchronous diagnostics, symbols/code actions/rename/semantic-token requests, DAP configuration completion, native diagnostic parsing, local dependency manifest inspection and task-plan contracts.
