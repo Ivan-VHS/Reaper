@@ -1,0 +1,20 @@
+# BUA interop domain: target layouts and typed cross-boundary descriptors.
+import "../../frameworks/Portable-Bortable/src/target.rpr" as targets
+import "../typed_registry.rpr" as typed_registry
+import "../../reaper/frameworks/31-interlayer/adapter_contract.rpr" as adapter_contract
+import "../../reaper/frameworks/31-interlayer/type_mapping.rpr" as type_mapping
+import "../../reaper/frameworks/35-host/abi.rpr" as abi
+
+export targets
+export typed_registry
+export adapter_contract
+export type_mapping
+export abi
+
+export craft interop_target_validate(target) {
+    yield targets["target_valid"](target)
+}
+
+export craft interop_abi_validate(descriptor) {
+    yield abi["host_abi_validate"](descriptor)
+}
