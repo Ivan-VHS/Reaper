@@ -306,6 +306,50 @@ static void implosion_rejects_insufficient_output_capacity(void) {
     assert(strstr(error.message, "capacity") != NULL);
 }
 
+
+static void implosion_retains_unused_checked_operations_that_can_trap(void) {
+    const ReaperIrNode division_by_zero[] = {
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 1, 1, 1 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 0, 1, 3 },
+        { REAPER_IR_OP_DIV_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 2 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 42, 1, 6 },
+        { REAPER_IR_OP_RETURN, REAPER_IR_TYPE_UNIT, 3, N, 0, 1, 1 }
+    };
+    const ReaperIrNode signed_overflow[] = {
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, INT64_MAX, 1, 1 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 1, 1, 3 },
+        { REAPER_IR_OP_ADD_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 2 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 42, 1, 6 },
+        { REAPER_IR_OP_RETURN, REAPER_IR_TYPE_UNIT, 3, N, 0, 1, 1 }
+    };
+    const ReaperIrNode *cases[] = { division_by_zero, signed_overflow };
+    const char *expected_errors[] = { "division by zero", "addition overflow" };
+
+    for (size_t i = 0U; i < sizeof cases / sizeof cases[0]; ++i) {
+        const ReaperIrModule input = { cases[i], 5U };
+        ReaperIrNode compacted[5];
+        size_t length = 0U, removed = 0U;
+        int64_t input_values[5] = {0}, compacted_values[5] = {0};
+        int64_t input_result = -1, compacted_result = -1;
+        ReaperIrError input_error, compacted_error;
+
+        assert(!reaper_ir_execute_i64(&input, input_values, 5U,
+            &input_result, &input_error));
+        assert(strstr(input_error.message, expected_errors[i]) != NULL);
+
+        assert(reaper_ir_implode(&input, compacted, 5U,
+            &length, &removed, &compacted_error));
+        assert(length == 5U && removed == 0U);
+
+        {
+            const ReaperIrModule output = { compacted, length };
+            assert(!reaper_ir_execute_i64(&output, compacted_values, 5U,
+                &compacted_result, &compacted_error));
+        }
+        assert(strstr(compacted_error.message, expected_errors[i]) != NULL);
+    }
+}
+
 static void executable_optimization_folds_then_implodes(void) {
     const ReaperIrNode nodes[] = {
         { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 8, 1, 1 },
@@ -353,6 +397,7 @@ int main(void) {
     implosion_rejects_non_executable_return_shapes();
     implosion_rejects_insufficient_output_capacity();
     executable_optimization_folds_then_implodes();
-    puts("native optimizer tests: 16 groups passed");
+    implosion_retains_unused_checked_operations_that_can_trap();
+    puts("native optimizer tests: 17 groups passed");
     return 0;
 }
