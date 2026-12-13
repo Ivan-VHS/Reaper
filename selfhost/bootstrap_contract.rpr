@@ -158,7 +158,7 @@ export craft bootstrap_contract_evaluate(contract) {
     when not checked[0] { yield ["BLOCKED", checked[1], checked[2]] }
     make missing := bootstrap_missing_components(contract[8])
     make all_stages := bootstrap_stage_prefix_valid(contract[11])
-    make stage_pass_count := 0
+    vary stage_pass_count := 0
     each stage in contract[11] {
         when stage[1] { change stage_pass_count := stage_pass_count + 1 }
     }
