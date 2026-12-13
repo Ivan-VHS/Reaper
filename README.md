@@ -153,6 +153,10 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
 
+## UI/UX Application Foundry
+
+Reaper UI/UX Foundry provides a versioned `.rpr`-governed application contract, native Tk/ttk renderer, script-free HTML preview, responsive C17 flex layout and a 233-entry tool catalogue. Only the Tk/ttk renderer is qualified in v1; other catalogue entries remain explicit references until their adapters and tests exist. See [Foundry documentation](docs/REAPER_UI_UX_FOUNDRY_V1.md).
+
 ## Shared visual system
 
 This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
