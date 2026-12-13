@@ -942,6 +942,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 self.dirty.add(key)
                 editor.edit_modified(False)
                 self._update_tab_label(key)
+                self._sync_lsp_buffer(key, editor)
 
         def _update_tab_label(self, key: str) -> None:
             frame = self.buffer_frames.get(key)
@@ -975,7 +976,6 @@ def launch_gui(workspace: Path | None = None) -> int:
             _write_text(path, editor.get("1.0", "end-1c"))
             self.dirty.discard(key)
             self._update_tab_label(key)
-            self._sync_lsp_buffer(key, editor)
             self.log(f"Saved {key}")
 
         def save_current(self) -> None:
@@ -1209,16 +1209,17 @@ def launch_gui(workspace: Path | None = None) -> int:
             if not hasattr(self, "engine_tree"):
                 return
             self.engine_tree.delete(*self.engine_tree.get_children())
-            for language, session in sorted(self.lsp_sessions.items()):
+            for session_key, session in sorted(self.lsp_sessions.items()):
                 state = "LIVE" if session.channel.running else "STOPPED"
-                self.engine_tree.insert("", "end", iid=f"lsp-{language}", text=f"LSP · {language}", values=(state,))
+                self.engine_tree.insert("", "end", iid=f"lsp-{session_key}", text=f"LSP · {session_key}", values=(state,))
             if self.dap_session is not None:
                 state = "LIVE" if self.dap_session.channel.running else "STOPPED"
                 self.engine_tree.insert("", "end", iid="dap-active", text="DAP · active session", values=(state,))
             for adapter in LANGUAGES:
                 if adapter.language_servers:
                     found = next((name for name in adapter.language_servers if shutil.which(name)), None)
-                    if found and adapter.name not in self.lsp_sessions:
+                    active_for_language = any(key.startswith(adapter.name + "@") and item.channel.running for key, item in self.lsp_sessions.items())
+                    if found and not active_for_language:
                         iid = f"lsp-detected-{adapter.name}"
                         self.engine_tree.insert("", "end", iid=iid, text=f"LSP · {adapter.name}", values=("FOUND",))
                 if adapter.debuggers:
@@ -1259,17 +1260,17 @@ def launch_gui(workspace: Path | None = None) -> int:
             if path is None:
                 return
             text = editor.get("1.0", "end-1c")
-            for language, (uri, opened_path, version) in tuple(self.lsp_documents.items()):
+            for session_key, (uri, opened_path, version) in tuple(self.lsp_documents.items()):
                 if opened_path == path:
-                    session = self.lsp_sessions.get(language)
+                    session = self.lsp_sessions.get(session_key)
                     if session is not None and session.channel.running:
                         try:
                             next_version = version + 1
                             session.change_document(uri, text, next_version)
-                            self.lsp_documents[language] = (uri, opened_path, next_version)
-                            self.events.put(("engine", f"LSP {language}: synchronized {key} v{next_version}"))
+                            self.lsp_documents[session_key] = (uri, opened_path, next_version)
+                            self.events.put(("engine", f"LSP {session_key}: synchronized {key} v{next_version}"))
                         except EngineError as error:
-                            self.events.put(("engine", f"LSP {language}: {error}"))
+                            self.events.put(("engine", f"LSP {session_key}: {error}"))
 
         def start_lsp(self) -> None:
             try:
@@ -1279,9 +1280,10 @@ def launch_gui(workspace: Path | None = None) -> int:
             except (StudioError, EngineError) as error:
                 messagebox.showerror(APP_TITLE, str(error))
                 return
-            existing = self.lsp_sessions.get(language)
+            session_key = f"{language}@{root}"
+            existing = self.lsp_sessions.get(session_key)
             if existing is not None and existing.channel.running:
-                self.log(f"LSP {language} is already running.", pane=self.problems)
+                self.log(f"LSP {language} is already running for {root}.", pane=self.problems)
                 return
             buffer_text = editor.get("1.0", "end-1c")
             if not messagebox.askyesno(APP_TITLE, f"Start the language server using your current user account?\\n\\n{' '.join(command)}\\nWorkspace: {root}"):
@@ -1294,9 +1296,9 @@ def launch_gui(workspace: Path | None = None) -> int:
                     session = LspSession(command, root)
                     capabilities = session.start()
                     uri = session.open_document(path, buffer_text, self._language_id(language))
-                    self.lsp_sessions[language] = session
-                    self.lsp_documents[language] = (uri, path, 1)
-                    self.events.put(("engine", f"LSP {language} ready · {command[0]} · {len(capabilities)} server capabilities"))
+                    self.lsp_sessions[session_key] = session
+                    self.lsp_documents[session_key] = (uri, path, 1)
+                    self.events.put(("engine", f"LSP {session_key} ready · {command[0]} · {len(capabilities)} server capabilities"))
                     time.sleep(0.15)
                     diagnostics = session.diagnostics(uri)
                     if diagnostics:
@@ -1318,12 +1320,13 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.log(f"Starting LSP for {language} in {root}.")
 
         def _active_lsp(self):
-            key, editor, path, _root = self._active_file_context()
+            key, editor, path, root = self._active_file_context()
             language = detect_language(path)
-            session = self.lsp_sessions.get(language)
-            document = self.lsp_documents.get(language)
+            session_key = f"{language}@{root}"
+            session = self.lsp_sessions.get(session_key)
+            document = self.lsp_documents.get(session_key)
             if session is None or not session.channel.running or document is None or document[1] != path:
-                raise EngineError(f"LSP for {language} is not connected to this file; use LSP Start first")
+                raise EngineError(f"LSP for {language} is not connected to this file/project; use LSP Start first")
             return key, editor, language, session, document[0]
 
         def _show_lsp_result(self, title: str, result) -> None:
