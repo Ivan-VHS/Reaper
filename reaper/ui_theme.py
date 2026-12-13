@@ -175,9 +175,9 @@ def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
         theme = payload.get("theme") if isinstance(payload, dict) else None
-        return theme if theme in PALETTES else "mora"
+        return theme if theme in PALETTES else "light"
     except (OSError, ValueError, TypeError):
-        return "mora"
+        return "light"
 
 
 def _save_theme(app_key: str, theme: str) -> None:
