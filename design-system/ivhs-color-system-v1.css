@@ -36,3 +36,33 @@
   --ivhs-selection: #FFF9B0;
   --ivhs-focus: #0A0A0A;
 }
+
+
+/* IVHS Foundry 133 — Reaper application profile. Fonts are installed by the DAK font package; other hosts fall back safely. */
+:root {
+  --ivhs-font-ui: "Kairo UI";
+  --ivhs-font-body: "Serein Text";
+  --ivhs-font-display: "Aven Display";
+  --ivhs-font-mono: "Axiom Mono";
+  --ivhs-font-compact: "Orin Compact";
+  --ivhs-font-fallback: "Ubuntu", "Noto Sans", "Noto Sans Arabic", "Noto Sans Hebrew", "Noto Sans Devanagari", "Noto Sans Thai", "Noto Sans CJK SC", sans-serif;
+}
+html, body, button, input, select, textarea {
+  font-family: var(--ivhs-font-ui), var(--ivhs-font-fallback);
+  font-synthesis: weight style;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures contextual;
+}
+body { line-height: 1.5; }
+h1, h2, h3, [data-type="display"] {
+  font-family: var(--ivhs-font-display), var(--ivhs-font-ui), var(--ivhs-font-fallback);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+p, li, label, [data-type="body"] { font-family: var(--ivhs-font-body), var(--ivhs-font-ui), var(--ivhs-font-fallback); }
+code, pre, kbd, samp, [data-type="mono"] {
+  font-family: var(--ivhs-font-mono), "Noto Sans Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+button, input, select, textarea { font: inherit; }
+:focus-visible { outline: 2px solid var(--ivhs-focus, currentColor); outline-offset: 2px; }
