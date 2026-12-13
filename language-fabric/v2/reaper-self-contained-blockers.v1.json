@@ -1,7 +1,7 @@
 {
   "schema": "reaper.self-contained-blockers.v1",
   "snapshot_ref": "migration/reaper-all-language-fabric-v1",
-  "snapshot_file_count": 2555,
+  "snapshot_file_count": 2557,
   "canonical_language": "Reaper",
   "target_invariant": "A clean build, test, package and release must use only a verified stage-0 Reaper executable, Reaper source/modules, target machine metadata and documented binary/platform ABIs. No foreign-language compiler, interpreter, assembler or runtime may be required.",
   "counts_by_extension": {
@@ -11,11 +11,13 @@
     "h": 78,
     "js": 3,
     "mjs": 17,
+    "ts": 0,
+    "tsx": 0,
     "java": 2,
     "sh": 4,
     "ps1": 1,
     "cmake": 3,
-    "json": 313,
+    "json": 315,
     "md": 536,
     "yaml": 1,
     "yml": 83,
@@ -88,7 +90,9 @@
       "tracked_files": 20,
       "breakdown": {
         "js": 3,
-        "mjs": 17
+        "mjs": 17,
+        "ts": 0,
+        "tsx": 0
       },
       "status": "blocking",
       "observed_roles": [
@@ -120,9 +124,10 @@
         "platform build helper"
       ],
       "examples": [
+        ".github/auto-merge-omega.sh",
+        "scripts/elbrus/build-e2k.sh",
         "scripts/verify-all.sh",
-        "scripts/verify_repository_structure.sh",
-        "scripts/elbrus/build-e2k.sh"
+        "scripts/verify_repository_structure.sh"
       ],
       "required_replacement": [
         "Reaper build planner",
@@ -140,6 +145,7 @@
         "BAV Java test fixture and implementation sample"
       ],
       "examples": [
+        "reaper/java/src/main/java/org/ivanvhs/bav/Bav.java",
         "tests/java/org/ivanvhs/bav/BavSelfTest.java"
       ],
       "required_replacement": [
@@ -156,7 +162,7 @@
         "Windows host automation or platform integration fixture"
       ],
       "examples": [
-        "scripts/"
+        ".github/scripts/capture_desktop_screenshot.ps1"
       ],
       "required_replacement": [
         "Reaper Windows host adapter and capability-gated OS calls"
@@ -166,7 +172,7 @@
     {
       "id": "cmake-build-system",
       "language": "CMake",
-      "tracked_files": 4,
+      "tracked_files": 7,
       "status": "blocking",
       "observed_roles": [
         "native build graph",
@@ -175,8 +181,12 @@
       ],
       "examples": [
         "CMakeLists.txt",
+        "examples/native-languages/CMakeLists.txt",
         "modules/division/CMakeLists.txt",
-        "tests/harw_native/CMakeLists.txt"
+        "tests/harw_native/CMakeLists.txt",
+        "cmake/toolchains/elbrus-e2k.cmake",
+        "tests/check_c17_vla_policy.cmake",
+        "tests/harw_jsonl_roundtrip.cmake"
       ],
       "required_replacement": [
         "Reaper build graph and dependency resolver",
@@ -213,7 +223,7 @@
     },
     {
       "format": "JSON",
-      "tracked_files": 313,
+      "tracked_files": 315,
       "reason": "Data, schemas and interoperability manifests; Reaper must own readers, validators and writers."
     },
     {
