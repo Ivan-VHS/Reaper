@@ -861,6 +861,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                     pass
             self.lsp_sessions.clear()
             self.lsp_documents.clear()
+            self._seen_lsp_diagnostics.clear()
             if self.dap_session is not None:
                 try:
                     self.dap_session.channel.stop()
@@ -1408,10 +1409,14 @@ def launch_gui(workspace: Path | None = None) -> int:
                     session.shutdown()
                 except EngineError as error:
                     self.events.put(("engine", f"LSP shutdown warning: {error}"))
-                self.lsp_sessions.pop(session_key, None)
+                if self.lsp_sessions.get(session_key) is session:
+                    self.lsp_sessions.pop(session_key, None)
                 for opened_path, document in tuple(self.lsp_documents.items()):
                     if document[0] == session_key:
                         self.lsp_documents.pop(opened_path, None)
+                for cache_key in tuple(self._seen_lsp_diagnostics):
+                    if cache_key[0] == session_key:
+                        self._seen_lsp_diagnostics.pop(cache_key, None)
                 self.events.put(("engine", f"LSP session stopped: {session_key}"))
 
             threading.Thread(target=worker, name="lsp-stop", daemon=True).start()
