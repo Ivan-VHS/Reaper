@@ -7,8 +7,8 @@ The engine layer turns Polyglot Studio from a repository dashboard into a multi-
 The current implementation has five shared engines:
 
 1. Task Engine — project-aware check/build/run/test plus lint/analyze/format/clean/package/coverage/security/docs/profile/benchmark.
-2. LSP Engine — Content-Length JSON-RPC process transport, initialize/shutdown, document lifecycle, completion, hover, definition, references, formatting edits and published diagnostics.
-3. DAP Engine — Content-Length DAP transport, initialize, launch, breakpoints, continue/next/step-in/step-out/pause/terminate, threads, stack frames, scopes and variables.
+2. LSP Engine — Content-Length JSON-RPC transport, project-scoped multi-document sessions, live changes, completion/navigation/symbol/refactor previews, semantic-token data and asynchronous diagnostics.
+3. DAP Engine — Content-Length transport, initialize/launch, breakpoints-before-configurationDone, continue/step/pause/terminate, threads, stack frames, scopes and variables.
 4. Diagnostic Engine — normalizes common GCC/Clang, Rust, Go, Python and MSBuild-style output into stable path/line/column/severity/message records.
 5. Project Intelligence Engine — local manifest dependency inventory, project federation map and bounded structural workspace-health scan.
 
@@ -52,7 +52,7 @@ Commands that mutate generated outputs or access the network are only executed a
 
 ## LSP Engine
 
-The generic LSP client uses stdio Content-Length framing and JSON-RPC request correlation. It initializes a language server, sends document-open/change/close notifications, requests editor services and receives textDocument/publishDiagnostics.
+The generic LSP client uses stdio Content-Length framing and JSON-RPC request correlation. It initializes a language server, sends document-open/change/close notifications, requests editor services and receives textDocument/publishDiagnostics. Sessions are scoped to language plus project root, and one session can own multiple open documents in that project. Changes are sent while the user edits; asynchronous diagnostics are revision-tracked and streamed into the Diagnostics pane. The current project session can be stopped independently.
 
 Current generic editor requests are:
 
@@ -60,9 +60,14 @@ Current generic editor requests are:
 - textDocument/hover
 - textDocument/definition
 - textDocument/references
+- textDocument/documentSymbol
+- workspace/symbol
+- textDocument/codeAction
+- textDocument/rename
+- textDocument/semanticTokens/full
 - textDocument/formatting
 
-Formatting returns WorkspaceEdit/TextEdit data as a preview; it does not silently rewrite the source buffer. Completion/navigation responses are shown in the IDE's Problems/context pane. Published diagnostics are normalized into the Diagnostics pane.
+Formatting, code actions and rename return TextEdit/WorkspaceEdit data as previews; they do not silently rewrite the source buffer or apply multi-file edits. Semantic tokens are available as protocol data, but a universal semantic-highlighting renderer is not yet present. Completion/navigation/symbol responses are shown in the IDE's Problems/context pane. Published diagnostics are normalized into the Diagnostics pane.
 
 The server's own capability response remains authoritative. A server that does not implement a method may reject that request; the IDE reports the protocol response rather than emulating a result.
 
@@ -143,14 +148,16 @@ The workspace-health report counts recognized repositories, source/test files, m
 |---|---|
 | Dense multi-row toolbar, searchable palette and eight bottom panes | Implemented |
 | Shared task execution and native project task planning | Implemented for recognized layouts plus custom manifest |
-| Generic LSP process transport and common editor requests | Implemented; actual language support depends on installed server |
-| LSP diagnostics collection | Implemented |
+| Project-scoped LSP sessions, multiple open documents and live changes | Implemented |
+| LSP completion, hover, definition, references and document/workspace symbols | Implemented as protocol requests; server capabilities remain authoritative |
+| LSP code actions, rename, semantic tokens and formatting | Implemented as preview/data requests; WorkspaceEdit is not auto-applied and tokens are not yet rendered |
+| Asynchronous LSP diagnostics routing | Implemented |
 | Generic DAP process transport and stepping/inspection requests | Implemented; adapters other than Reaper require explicit configuration |
-| Breakpoint model and DAP setBreakpoints | Implemented |
+| Breakpoint model, F9 toggle, setBreakpoints before configurationDone | Implemented |
 | Common compiler-output diagnostic parsing | Implemented for common formats |
 | Local dependency inventory and health facts | Implemented for listed manifests |
-| Semantic refactoring and apply-workspace-edit workflow | Not yet implemented |
-| Full semantic token highlighting across all languages | Not yet implemented |
+| Applying LSP WorkspaceEdit results into dirty buffers with preview/undo | Not yet implemented |
+| Universal semantic-token rendering and full language-specific highlighting | Not yet implemented |
 | Multiple simultaneous DAP targets and multi-process sessions | Not yet implemented |
 | Automatic package resolution, installation, workspace migration and cross-repository merging | Not implemented |
 
