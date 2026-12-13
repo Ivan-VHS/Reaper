@@ -45,7 +45,7 @@ MCC is the sole authority for accepted interface contracts. A contract is a sign
 
 Discovery and contract authoring are deliberately separate. Panopticon can propose that a repository exposes an interface or consumes a field. It cannot make that interface valid by finding it. Code changes create a contract proposal; an owner or policy approves the next contract version. Contract changes generate migration and code proposals, never direct commits to another repository. A merge gate compares only the operations and fields each consumer declares it uses, then reports the exact affected consumers. An override requires the contract owner, an explicit reason and an immutable audit entry.
 
-The initial stage does not yet implement MCC, signatures, runtime enforcement or CI merge gates. The inventory model reserves contract_ref and provenance slots so that later phases can add those functions without silently changing the meaning of existing records.
+The initial stage does not yet implement MCC, signatures, runtime enforcement or CI merge gates. A first local snapshot ledger may use Reaper Capsule storage, but this is not the target graph database: it has no secondary query indexes, MVCC or graph transaction model. The inventory model reserves contract_ref and provenance slots so that later phases can add those functions without silently changing the meaning of existing records.
 
 ## 4. Storage and query boundaries
 
