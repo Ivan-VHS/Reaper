@@ -2,6 +2,9 @@
 
 **Normative specification:** [Reaper Language Canon v1](docs/LANGUAGE_CANON.md)  
 **Machine-readable contract:** [language/language-canon.v1.json](language/language-canon.v1.json)
+**Evolution capability profile:** [Reaper Evolution Profile v1](docs/REAPER_EVOLUTION_PROFILE_V1.md) · [machine-readable inventory](reaper/evolution_profile.v1.json)
+
+Inspect the versioned capability map with `python -m reaper --language-capabilities`; search a capability or Russian trait with `python -m reaper --language-capability QUERY`. Each entry states its maturity, implementation mechanism, evidence and scope limit.
 
 Reaper is one language with one semantic core. The canonical source extension is `.rpr`; the canonical flow operator is `::`. The Russian МОСТ layer supplies exact aliases for the same Reaper tokens and does not create a second grammar.
 
