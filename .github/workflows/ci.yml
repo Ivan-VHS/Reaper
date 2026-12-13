@@ -109,6 +109,14 @@ jobs:
           grep -qx "REAPER_ECOSYSTEM_MIGRATION_V1:PASS" migration-policy-treewalk.txt
           python -m reaper --engine vm language-fabric/v2/examples/reaper_migration_policy.rpr | tee migration-policy-vm.txt
           grep -qx "REAPER_ECOSYSTEM_MIGRATION_V1:PASS" migration-policy-vm.txt
+      - name: Validate Reaper-native migration surface catalogue
+        run: python -m reaper --check language-fabric/v2/examples/reaper_migration_surface.rpr
+      - name: Execute migration surface catalogue on reference and VM engines
+        run: |
+          python -m reaper language-fabric/v2/examples/reaper_migration_surface.rpr | tee migration-surface-treewalk.txt
+          grep -qx "REAPER_MIGRATION_SURFACE_V1:PASS" migration-surface-treewalk.txt
+          python -m reaper --engine vm language-fabric/v2/examples/reaper_migration_surface.rpr | tee migration-surface-vm.txt
+          grep -qx "REAPER_MIGRATION_SURFACE_V1:PASS" migration-surface-vm.txt
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
       - name: Validate Semantic Vocabulary Engine v1 example
