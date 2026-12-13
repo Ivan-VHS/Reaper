@@ -704,7 +704,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.fleet_tree.column("languages", width=115, stretch=False)
             self.fleet_tree.pack(fill="both", expand=True, padx=5, pady=4)
             for repo in FLEET:
-                self.fleet_tree.insert("", "end", iid=repo.name, text=f"{repo.name} · {repo.role}", values=(", ".join(repo.languages)))
+                self.fleet_tree.insert("", "end", iid=repo.name, text=f"{name} · {repo.role}", values=(", ".join(repo.languages)))
             self.fleet_tree.bind("<<TreeviewSelect>>", self.select_repo)
             fleet_actions = ttk.Frame(fleet_page)
             fleet_actions.pack(fill="x", padx=5, pady=4)
@@ -1150,26 +1150,15 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return
             if not self._save_dirty_before_action(f"fleet {task.upper()}"):
                 return
-            planned = []
-            skipped = []
-            for repo in FLEET:
-                repo_path = self._repo_local_path(repo)
-                if repo_path is None or not (repo_path / ".git").exists():
-                    skipped.append((repo.name, "not cloned"))
-                    continue
-                project_root = find_project_root(repo_path)
-                source = None
-                if repo.name == "Reaper" and task == "check" and (project_root / "examples" / "flow.rpr").is_file():
-                    source = project_root / "examples" / "flow.rpr"
-                try:
-                    commands = TaskEngine.plan(project_root, task, source)
-                except (StudioError, EngineError) as error:
-                    skipped.append((repo.name, str(error)))
-                    continue
-                if commands:
-                    planned.append((repo, project_root, commands))
-                else:
-                    skipped.append((repo.name, "no safe native task was recognized"))
+            try:
+                planned, skipped = TaskEngine.plan_fleet(
+                    self.workspace,
+                    ((repo.name, repo.folder_name) for repo in FLEET),
+                    task,
+                )
+            except (StudioError, EngineError) as error:
+                self.log(f"Cannot plan fleet task: {error}", pane=self.fleet_output)
+                return
             if not planned:
                 self.log(f"FLEET {task.upper()}: no local repository has a recognized task plan.\n" +
                          "\n".join(f"{name}: {reason}" for name, reason in skipped),
@@ -1177,8 +1166,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 self.output_tabs.select(self.fleet_output)
                 return
             lines = [f"FLEET {task.upper()} PLAN · {len(planned)} projects"]
-            for repo, project_root, commands in planned:
-                lines.append(f"\n[{repo.name}] {project_root}")
+            for name, project_root, commands in planned:
+                lines.append(f"\n[{name}] {project_root}")
                 lines.extend("  " + " ".join(argv) for argv in commands)
             if skipped:
                 lines.append("\nSkipped:")
@@ -1192,28 +1181,28 @@ def launch_gui(workspace: Path | None = None) -> int:
 
             def worker() -> None:
                 summary = []
-                for repo, project_root, commands in planned:
-                    self.events.put(("fleet", f"[{repo.name}] {task.upper()} started"))
+                for name, project_root, commands in planned:
+                    self.events.put(("fleet", f"[{name}] {task.upper()} started"))
                     repo_ok = True
                     for argv in commands:
-                        self.events.put(("fleet", f"[{repo.name}] $ {' '.join(argv)}"))
+                        self.events.put(("fleet", f"[{name}] $ {' '.join(argv)}"))
                         try:
                             result = subprocess.run(
                                 list(argv), cwd=project_root, shell=False, capture_output=True,
                                 text=True, errors="replace", timeout=MAX_TASK_SECONDS, check=False,
                             )
                         except (OSError, subprocess.TimeoutExpired) as error:
-                            self.events.put(("fleet", f"[{repo.name}] ERROR: {error}"))
+                            self.events.put(("fleet", f"[{name}] ERROR: {error}"))
                             repo_ok = False
                             break
                         if result.stdout:
-                            self.events.put(("fleet", f"[{repo.name}]\n{result.stdout}"))
+                            self.events.put(("fleet", f"[{name}]\n{result.stdout}"))
                         if result.stderr:
-                            self.events.put(("fleet", f"[{repo.name}]\n{result.stderr}"))
+                            self.events.put(("fleet", f"[{name}]\n{result.stderr}"))
                         combined = "\n".join(part for part in (result.stdout, result.stderr) if part)
                         diagnostics = parse_diagnostics(combined, root=project_root, source=f"fleet-{task}") if combined else []
                         if diagnostics:
-                            rendered = [f"[{repo.name}] {len(diagnostics)} normalized diagnostics"]
+                            rendered = [f"[{name}] {len(diagnostics)} normalized diagnostics"]
                             rendered.extend(
                                 f"{item.severity.upper()} {item.path}:{item.line}:{item.column} {item.message}"
                                 for item in diagnostics
@@ -1221,9 +1210,9 @@ def launch_gui(workspace: Path | None = None) -> int:
                             self.events.put(("fleet", "\n".join(rendered)))
                         if result.returncode != 0:
                             repo_ok = False
-                            self.events.put(("fleet", f"[{repo.name}] FAILED (exit {result.returncode}); later repositories will continue."))
+                            self.events.put(("fleet", f"[{name}] FAILED (exit {result.returncode}); later repositories will continue."))
                             break
-                    summary.append(f"{repo.name}: {'PASS' if repo_ok else 'FAIL'}")
+                    summary.append(f"{name}: {'PASS' if repo_ok else 'FAIL'}")
                 summary.extend(f"{name}: SKIPPED ({reason})" for name, reason in skipped)
                 self.events.put(("fleet", "FLEET RESULT\n" + "\n".join(summary)))
 
@@ -1971,7 +1960,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 for repo in selected:
                     destination = root / repo.folder_name
                     if destination.exists():
-                        self.events.put(("git", f"SKIP {repo.name}: destination already exists."))
+                        self.events.put(("git", f"SKIP {name}: destination already exists."))
                         continue
                     self.events.put(("git", f"$ git clone {repo.url} {destination}"))
                     try:
@@ -1979,12 +1968,12 @@ def launch_gui(workspace: Path | None = None) -> int:
                                                 cwd=root, shell=False, capture_output=True,
                                                 text=True, errors="replace", timeout=1800, check=False)
                     except (OSError, subprocess.TimeoutExpired) as error:
-                        self.events.put(("git", f"CLONE {repo.name} failed: {error}"))
+                        self.events.put(("git", f"CLONE {name} failed: {error}"))
                         continue
                     if result.returncode == 0:
-                        self.events.put(("git", f"CLONED {repo.name}"))
+                        self.events.put(("git", f"CLONED {name}"))
                     else:
-                        self.events.put(("git", f"CLONE {repo.name} failed ({result.returncode}): {result.stderr[-1200:]}"))
+                        self.events.put(("git", f"CLONE {name} failed ({result.returncode}): {result.stderr[-1200:]}"))
                 self.events.put(("git", "Fleet clone pass completed."))
                 self.events.put(("refresh", ""))
             threading.Thread(target=worker, daemon=True).start()
@@ -2010,7 +1999,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                     result = subprocess.run([git, "fetch", "--all", "--prune"], cwd=cwd,
                                             shell=False, capture_output=True, text=True,
                                             errors="replace", timeout=MAX_TASK_SECONDS, check=False)
-                    self.events.put(("git", f"{repo.name}: fetch {'OK' if result.returncode == 0 else 'FAILED'}"))
+                    self.events.put(("git", f"{name}: fetch {'OK' if result.returncode == 0 else 'FAILED'}"))
                     if result.stderr:
                         self.events.put(("git", result.stderr[-1000:]))
                 self.events.put(("git", "Fleet fetch pass completed. Working trees were not modified."))
