@@ -86,6 +86,60 @@ int reaper_ui_rect_contains(const ReaperUiRect *rect, double x, double y, int *c
     return 1;
 }
 
+
+int reaper_ui_place_popup(
+    const ReaperUiRect *work_area,
+    double anchor_x,
+    double anchor_y,
+    double requested_width,
+    double requested_height,
+    double gap,
+    int prefer_below,
+    int center_horizontally,
+    ReaperUiRect *placed
+) {
+    double width;
+    double height;
+    double x;
+    double y;
+    double right;
+    double bottom;
+    if (work_area == NULL || placed == NULL ||
+        !finite_between(work_area->x, -REAPER_UI_GEOMETRY_MAX, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(work_area->y, -REAPER_UI_GEOMETRY_MAX, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(work_area->width, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(work_area->height, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(anchor_x, -REAPER_UI_GEOMETRY_MAX, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(anchor_y, -REAPER_UI_GEOMETRY_MAX, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(requested_width, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(requested_height, 0.000001, REAPER_UI_GEOMETRY_MAX) ||
+        !finite_between(gap, 0.0, REAPER_UI_GEOMETRY_MAX) ||
+        (prefer_below != 0 && prefer_below != 1) ||
+        (center_horizontally != 0 && center_horizontally != 1)) return 0;
+
+    right = work_area->x + work_area->width;
+    bottom = work_area->y + work_area->height;
+    if (!isfinite(right) || !isfinite(bottom)) return 0;
+
+    width = fmin(requested_width, work_area->width);
+    height = fmin(requested_height, work_area->height);
+    x = center_horizontally ? anchor_x - width / 2.0 : anchor_x + gap;
+    y = prefer_below ? anchor_y + gap : anchor_y - gap - height;
+
+    if (prefer_below && y + height > bottom) y = anchor_y - gap - height;
+    else if (!prefer_below && y < work_area->y) y = anchor_y + gap;
+
+    if (x + width > right && !center_horizontally) x = anchor_x - gap - width;
+    x = clamp_double(x, work_area->x, right - width);
+    y = clamp_double(y, work_area->y, bottom - height);
+
+    placed->x = x;
+    placed->y = y;
+    placed->width = width;
+    placed->height = height;
+    return 1;
+}
+
 int reaper_ui_intervals_overlap(double first_start, double first_end, double second_start, double second_end, int include_touching, int *overlaps) {
     if (overlaps == NULL ||
         !finite_between(first_start, -REAPER_UI_GEOMETRY_MAX, REAPER_UI_GEOMETRY_MAX) ||

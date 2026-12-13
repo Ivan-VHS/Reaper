@@ -43,6 +43,21 @@ int reaper_ui_extent_overflow(double viewport_width, double viewport_height, dou
 /* Rectangles use a half-open right/bottom edge: [x, x + width) x [y, y + height). */
 int reaper_ui_rect_contains(const ReaperUiRect *rect, double x, double y, int *contains);
 
+/* Place a popup inside a monitor work area. Coordinates may be negative for
+ * monitors left of or above the primary display. prefer_below and
+ * center_horizontally must be 0 or 1. Output is written only on success. */
+int reaper_ui_place_popup(
+    const ReaperUiRect *work_area,
+    double anchor_x,
+    double anchor_y,
+    double requested_width,
+    double requested_height,
+    double gap,
+    int prefer_below,
+    int center_horizontally,
+    ReaperUiRect *placed
+);
+
 /* include_touching must be 0 (strict overlap) or 1 (touching intervals overlap). */
 int reaper_ui_intervals_overlap(double first_start, double first_end, double second_start, double second_end, int include_touching, int *overlaps);
 
