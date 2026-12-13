@@ -229,8 +229,7 @@ class SemanticGraphStore:
         finally:
             connection.close()
 
-    @staticmethod
-    def _snapshot_from_row(row: sqlite3.Row) -> SemanticSnapshot:
+    def _snapshot_from_row(self, row: sqlite3.Row) -> SemanticSnapshot:
         try:
             source_id = _require_source_id(row["source_id"])
             source_sha256 = _require_digest(row["source_sha256"], "stored source_sha256")
@@ -251,6 +250,8 @@ class SemanticGraphStore:
             invalidation_json = row["invalidation_json"]
             if not isinstance(graph_json, str) or not isinstance(invalidation_json, str):
                 raise TypeError("stored snapshot payloads must be text")
+            if len(graph_json.encode("utf-8")) > self._max_snapshot_bytes:
+                raise ValueError("stored graph projection exceeds the configured snapshot limit")
             graph_projection = json.loads(graph_json)
             graph = SemanticGraph.from_dict(graph_projection)
             if _canonical_json(graph.to_dict()) != graph_json:
@@ -298,7 +299,9 @@ class SemanticGraphStore:
         except SemanticStoreError:
             raise
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
-            raise SemanticStoreError(f"semantic snapshot failed integrity validation: {error}") from error
+            raise SemanticStoreError(
+                f"semantic snapshot failed integrity validation: {error}"
+            ) from error
 
     @staticmethod
     def _invalidation_report(
@@ -432,6 +435,7 @@ class SemanticGraphStore:
                 previous is not None
                 and previous.source_sha256 == source_sha256
                 and previous.graph_sha256 == graph_sha256
+                and not changed_node_ids
             ):
                 connection.execute("COMMIT")
                 return previous
@@ -502,7 +506,9 @@ class SemanticGraphStore:
             if isinstance(error, (SemanticStoreError, TypeError, ValueError)):
                 raise
             if isinstance(error, sqlite3.Error):
-                raise SemanticStoreError(f"SQLite semantic snapshot transaction failed: {error}") from error
+                raise SemanticStoreError(
+                    f"SQLite semantic snapshot transaction failed: {error}"
+                ) from error
             raise
         finally:
             connection.close()
@@ -617,6 +623,8 @@ class SemanticGraphStore:
                 "head_count": len(heads),
             }
         except sqlite3.Error as error:
-            raise SemanticStoreError(f"SQLite semantic store verification failed: {error}") from error
+            raise SemanticStoreError(
+                f"SQLite semantic store verification failed: {error}"
+            ) from error
         finally:
             connection.close()
