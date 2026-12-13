@@ -21,27 +21,48 @@ The Reaper profile validates the selected lane and toolchain descriptor. It does
 
 ## Host module and deployment policy
 
-Qt Widgets is the canonical desktop host. Optional renderer/host modules include Qt Quick, Qt SVG, Qt Multimedia, Qt WebEngine and Qt Remote Objects. Qt Test and Qt Quick Test are the native-host test layers. The profile catalog also records deployment tools: windeployqt, macdeployqt, linuxdeployqt, AppImage, Flatpak and Snap.
+Qt Widgets is the canonical desktop host. Optional renderer/host modules include Qt Quick, Qt Quick Controls, Qt SVG, Qt Multimedia, Qt WebEngine and Qt Remote Objects. Qt Quick/QML must render state supplied by Reaper and may not make product decisions. Qt Design Studio is a layout/prototyping tool for that renderer contract; Qt Linguist manages translation catalogs but localization keys and fallbacks stay owned by Reaper.
+
+Qt Test and Qt Quick Test are the native-host test layers. The profile catalog also records deployment tools: windeployqt, macdeployqt, linuxdeployqt, AppImage, Flatpak and Snap.
 
 A host is responsible for choosing compatible modules and packaging only the modules the product actually uses. WebEngine is a privileged/dependency-heavy component and is not a default dependency.
 
 ## Display, DPI and native window behavior
 
 The companion Reaper Native Windowing v1 module stores logical desktop geometry and validates display topology. The Qt host must:
-- enable Windows Per-Monitor-V2 awareness before creating UI objects;
-- handle WM_DPICHANGED and Qt screen-change notifications;
-- query QScreen/QWindow logical and physical DPI and devicePixelRatio;
-- keep saved geometry in logical pixels and let Qt/OS apply platform rounding;
-- react to screenAdded/screenRemoved, window screenChanged, hot-plug, orientation and refresh-rate changes;
-- restore a window whose saved monitor is missing onto the primary screen's available work area;
-- test 100%, 125%, 150%, 175%, 200%, 250% and 300% plus mixed/fractional scale where supported;
-- validate negative origins, portrait displays, distinct refresh rates and hot-plug.
+
+- Enable Windows Per-Monitor-V2 awareness before creating UI objects with SetProcessDpiAwarenessContext.
+- Handle WM_DPICHANGED; use GetDpiForWindow, GetDpiForMonitor, AdjustWindowRectExForDpi and EnableNonClientDpiScaling where the selected Windows/Qt integration requires them.
+- Query QScreen geometry, availableGeometry, logicalDotsPerInch, physicalDotsPerInch, devicePixelRatio, refreshRate, orientation, name and hardware metadata; query QWindow devicePixelRatio and screen association, and react to screenChanged.
+- Use QWindow::setScreen only for explicit window placement/handoff; listen for QGuiApplication screenAdded/screenRemoved and QScreen topology changes.
+- Keep saved geometry in logical pixels and let Qt/OS apply platform rounding policy through QGuiApplication::setHighDpiScaleFactorRoundingPolicy.
+- Recompute raster density on screen changes; prefer SVG and QIcon theme names, with @2x/@3x resources as fallbacks. Respect QPixmap devicePixelRatio.
+- Test 100%, 125%, 150%, 175%, 200%, 250% and 300%, plus mixed/fractional scale where supported.
+- Validate negative origins, portrait displays, distinct refresh rates, unplug/replug, primary-screen changes and work-area changes.
+
+Qt High DPI settings/environment used by the host test harness include QT_AUTO_SCREEN_SCALE_FACTOR, QT_SCALE_FACTOR, QT_SCREEN_SCALE_FACTORS, QT_ENABLE_HIGHDPI_SCALING and QT_SCALE_FACTOR_ROUNDING_POLICY. These are controlled test variables, not application preferences.
+
+For Linux, record Wayland fractional scaling and X11 scaling separately. Test GDK_SCALE, GDK_DPI_SCALE, Xft.dpi, xrdb, xrandr and desktop text-scaling settings. Never treat a successful XWayland run as proof of native Wayland correctness.
 
 The Reaper contract does not call Qt APIs. The host must provide truthful screen descriptors and apply Reaper's restore plan.
 
-## Real-window and accessibility verification
+## Multi-monitor diagnostics and recovery
 
-The host test matrix includes Windows, macOS and Linux, plus X11, Wayland, XWayland, Xvfb and Xephyr, WSLg, Wine and VM/isolated targets. Native inspection/automation tools are catalogued for Windows (Spy++, Inspect.exe, Accessibility Insights, UI Automation and input harnesses) and Linux (xdotool, ydotool, wmctrl, xprop, xwininfo, Dogtail and screenshot tools). GammaRay and Qt Quick/QML profilers inspect the Qt host tree/renderer. ImageMagick compare and pixelmatch provide visual regression.
+The monitor matrix includes horizontal, vertical, portrait and mixed-DPI layouts, negative coordinates, different refresh rates, cloned/extended modes, second-screen-only mode and hot-plug. On Linux, diagnostics can use xrandr/arandr, kscreen-doctor, wlr-randr, swaymsg and gnome-randr. On Windows, test the native Display Settings path and Win+P transitions.
+
+Optional third-party diagnostic utilities include DisplayFusion Free, Dual Monitor Tools, PowerToys FancyZones, Monitorian and ClickMonitorDDC. Custom Resolution Utility, EDID readers, Virtual Display Driver and Parsec Virtual Display Driver are lab aids only. They are not production dependencies and must not silently change the user's display configuration.
+
+## Real-window, accessibility and visual verification
+
+The host test matrix includes Windows, macOS and Linux, plus X11, Wayland, XWayland, Xvfb and Xephyr; WSL2 with WSLg; Wine; Windows Sandbox; Hyper-V; VirtualBox; VMware Workstation Player; QEMU; and real hardware.
+
+Windows inspection includes Spy++, Inspect.exe, Accessibility Insights, UI Automation, Window Spy, WinSpy++, Process Explorer, Process Monitor and the Sysinternals Suite. UI automation options include pywinauto, WinAppDriver, AutoHotkey and AutoIt. They orchestrate tests only; they are not application logic.
+
+Linux inspection includes xdotool, ydotool, wmctrl, xprop, xwininfo and Dogtail; LDTP may be used where maintained in the target distribution. External cross-platform harness options include SikuliX, PyAutoGUI, Appium Desktop and Robot Framework. Playwright/Selenium are reserved for explicitly web-based surfaces, not evidence of a native Qt window.
+
+GammaRay/Qt Inspector, Qt Creator Debugger, gdb, lldb, WinDbg and Visual Studio Debugger inspect native-host behavior. Qt Quick Profiler and QML Profiler are renderer diagnostics only; they do not authorize QML-owned business logic.
+
+Capture options include Snipping Tool, ShareX, OBS Studio, Flameshot, scrot, Spectacle and ScreenToGif. Visual regression uses stable window-size/theme/font fixtures with ImageMagick compare or pixelmatch. Compare only after masking dynamic timestamps, cursor blink and other explicitly declared volatile regions; never mask layout, clipping, focus or contrast regressions.
 
 A green Reaper policy fixture cannot substitute for a screenshot, accessibility tree, keyboard/pointer action, real DPI switch, VM run or physical-hardware run. Native acceptance requires actual host-generated evidence for every field in the versioned evidence record.
 
