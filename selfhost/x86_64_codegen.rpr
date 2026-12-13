@@ -126,7 +126,27 @@ export craft x64_encode_return_i64(value) {
     yield ["OK", code]
 }
 
-export craft x64_codegen_elf64(expression, platform) {
+craft x64_package_object(code, value, platform) {
+    make symbol := [
+        [114, 101, 97, 112, 101, 114, 95, 101, 110, 116, 114, 121],
+        0, 0, size(code), 1, 2, 0
+    ]
+    make object := elf64["elf64_write_x86_64_rel"](code, [symbol])
+    when object[0] != "OK" {
+        yield ["ERROR", object[1], object[2], 1, 1]
+    }
+    yield ["OK", [
+        "REAPER_NATIVE_CODE_V1",
+        platform[1],
+        value,
+        code,
+        object[1][2],
+        "ELF64_REL_X86_64",
+        "verified"
+    ]]
+}
+
+craft x64_platform_check(platform) {
     make platform_check := platform_validate(platform)
     when not platform_check[0] {
         yield ["ERROR", platform_check[1], platform_check[2], 1, 1]
@@ -135,27 +155,80 @@ export craft x64_codegen_elf64(expression, platform) {
          not platform_process_abi_declared(platform) {
         yield ["ERROR", "RPR-X64-0021", "native backend requires a declared x86-64 ELF process ABI", 1, 1]
     }
+    yield ["OK", platform]
+}
+
+export craft x64_parameter_index(parameters, name) {
+    when kind(parameters) != "list" or size(parameters) > 6 {
+        yield ["ERROR", "RPR-X64-0030", "System V AMD64 integer parameter list supports 0..6 parameters"]
+    }
+    vary found := -1
+    vary seen_names := []
+    vary index := 0
+    loop while index < size(parameters) {
+        make parameter := parameters[index]
+        when kind(parameter) != "list" or size(parameter) != 3 or
+             parameter[0] != "PARAM" or kind(parameter[1]) != "text" or
+             parameter[2] != index {
+            yield ["ERROR", "RPR-X64-0031", "parameter records must be unique, named and densely indexed"]
+        }
+        each seen in seen_names {
+            when seen == parameter[1] {
+                yield ["ERROR", "RPR-X64-0032", "parameter names must be unique"]
+            }
+        }
+        change seen_names := push(seen_names, parameter[1])
+        when parameter[1] == name { change found := index }
+        change index := index + 1
+    }
+    when found < 0 {
+        yield ["ERROR", "RPR-X64-0033", "native expression references an unknown parameter"]
+    }
+    yield ["OK", found]
+}
+
+export craft x64_encode_return_argument(index) {
+    when index == 0 { yield ["OK", [72, 137, 248, 195]] }
+    when index == 1 { yield ["OK", [72, 137, 240, 195]] }
+    when index == 2 { yield ["OK", [72, 137, 208, 195]] }
+    when index == 3 { yield ["OK", [72, 137, 200, 195]] }
+    when index == 4 { yield ["OK", [76, 137, 192, 195]] }
+    when index == 5 { yield ["OK", [76, 137, 200, 195]] }
+    yield ["ERROR", "RPR-X64-0034", "argument index is outside the System V AMD64 integer register set"]
+}
+
+export craft x64_codegen_function_elf64(expression, parameters, platform) {
+    make platform_result := x64_platform_check(platform)
+    when platform_result[0] != "OK" { yield platform_result }
+    when kind(expression) != "list" or size(expression) == 0 {
+        yield ["ERROR", "RPR-X64-0035", "function expression must be an AST list", 1, 1]
+    }
+    when expression[0] == "name" {
+        when size(expression) != 4 {
+            yield ["ERROR", "RPR-X64-0036", "malformed parameter reference", 1, 1]
+        }
+        make index := x64_parameter_index(parameters, expression[1])
+        when index[0] != "OK" {
+            yield ["ERROR", index[1], index[2], expression[2], expression[3]]
+        }
+        make code := x64_encode_return_argument(index[1])
+        when code[0] != "OK" { yield ["ERROR", code[1], code[2], expression[2], expression[3]] }
+        yield x64_package_object(code[1], ["ARGUMENT", index[1]], platform)
+    }
+    when size(parameters) != 0 {
+        yield ["ERROR", "RPR-X64-0037", "only direct argument-return functions are supported when parameters are declared", 1, 1]
+    }
+    yield x64_codegen_elf64(expression, platform)
+}
+
+export craft x64_codegen_elf64(expression, platform) {
+    make platform_result := x64_platform_check(platform)
+    when platform_result[0] != "OK" { yield platform_result }
     make value := x64_eval_constant(expression)
     when value[0] != "OK" { yield value }
     make code := x64_encode_return_i64(value[1])
     when code[0] != "OK" {
         yield ["ERROR", code[1], code[2], 1, 1]
     }
-    make symbol := [
-        [114, 101, 97, 112, 101, 114, 95, 101, 110, 116, 114, 121],
-        0, 0, size(code[1]), 1, 2, 0
-    ]
-    make object := elf64["elf64_write_x86_64_rel"](code[1], [symbol])
-    when object[0] != "OK" {
-        yield ["ERROR", object[1], object[2], 1, 1]
-    }
-    yield ["OK", [
-        "REAPER_NATIVE_CODE_V1",
-        platform[1],
-        value[1],
-        code[1],
-        object[1][2],
-        "ELF64_REL_X86_64",
-        "verified"
-    ]]
+    yield x64_package_object(code[1], value[1], platform)
 }
