@@ -5,6 +5,17 @@ assert(studio_qt_tool_permitted("cmake") and studio_qt_tool_permitted("qmake"), 
 assert(not studio_qt_tool_permitted("pyside6"), "PySide6 violates Reaper-only application policy")
 assert(not studio_qt_tool_permitted("pyqt6"), "PyQt6 violates Reaper-only application policy")
 assert(not studio_qt_tool_permitted("qml_app_logic"), "QML application logic violates Reaper-only policy")
+assert(studio_qt_tool_permitted("qt_quick_controls"), "Qt Quick Controls host controls missing")
+assert(studio_qt_tool_permitted("qt_design_studio") and studio_qt_tool_permitted("qt_linguist"),
+    "Qt design/localization tools missing")
+assert(studio_qt_tool_permitted("per_monitor_v2") and studio_qt_tool_permitted("wm_dpichanged"),
+    "Per-Monitor-V2 DPI host requirements missing")
+assert(studio_qt_tool_permitted("qscreen") and studio_qt_tool_permitted("qwindow"),
+    "Qt display topology APIs missing")
+assert(studio_qt_tool_permitted("xrandr") and studio_qt_tool_permitted("kscreen_doctor"),
+    "Linux display diagnostics missing")
+assert(studio_qt_tool_permitted("display_fusion_free") and studio_qt_tool_permitted("parsec_vdd"),
+    "optional display lab diagnostics missing")
 
 make qt6_widgets := studio_qt_host_profile_make(
     "qt6", "qt_widgets", "cmake", "msvc", "ninja", "aqtinstall"
