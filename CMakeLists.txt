@@ -144,6 +144,19 @@ else()
     target_compile_options(reaper_strict_types_v1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Canonical typed operation registry shared by BUA interop and host adapters.
+add_library(reaper_typed_registry STATIC src/typed_registry.c)
+target_include_directories(reaper_typed_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_typed_registry PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(UNIX)
+    target_link_libraries(reaper_typed_registry PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_typed_registry PRIVATE /W4)
+else()
+    target_compile_options(reaper_typed_registry PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
@@ -257,6 +270,7 @@ target_link_libraries(reaper_bua PUBLIC
     reaper_dabi64_process
     reaper_ffi
     reaper_strict_types_v1
+    reaper_typed_registry
     reaper_execution_trace
     reaper_most_text
     reaper_ui_extent
