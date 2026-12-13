@@ -46,3 +46,23 @@ This delivery does **not** claim full Reaper native AOT, complete optimizer/runt
 ## Replan trigger
 
 Refresh this forecast after the first completed CI run in each repository, any syntax/runtime failure, any owner-contract mismatch, or any review finding. Execute the next ready repair in the same delivery branch; do not mark queued or unobserved checks Verified.
+
+## Follow-up execution on 2026-12-13
+
+- Added standalone Reaper CLI entry points to Pytyliki, OPlague, Ynifed, SAM, MEMENTO, Kaskad, DAK and VentuSample. The central ninth entry point remains `applications/ecosystem_delivery/main.rpr`.
+- Updated each existing Reaper application workflow to syntax-check and execute its CLI entry point, asserting the app-specific readiness sentinel. Where the repository already supports both engines, the workflow also checks reference-runtime / VM parity.
+- Added a DAK C11 request-envelope adapter with explicit **virtual address**, **physical address**, **length**, **page size**, permissions, capability identity, flags and reserved fields. The native validator rejects overflow, misalignment, missing capability identity, unsupported flags and write+execute mappings. Reaper's DAK policy layer now supplies virtual and physical addresses as distinct fields.
+- Corrected the DAK mapping adapter to call DAK's existing `page_mapping_admit(virtual_base, physical_base, bytes, permissions)` contract without substituting a page size for a physical base or byte count.
+- Added the full native envelope layout to both Reaper and C regression fixtures; process envelopes serialize the complete C11 structure and mapping envelopes preserve both address spaces.
+- Corrected the optimizer regression output count to 15 groups (the original 13 plus two bitwise/shift groups).
+- Added feature-branch push triggering to Reaper's native C17 evidence workflow so CMake/CTest can run on the delivery branch without relying only on the PR workflow gate.
+- Diagnosed SAM's isolated Reaper job checkout failure: SAM's Git repository uses the SHA-256 object format; its new Reaper job now initializes Git with SHA-256 before checkout. The next SAM workflow run is the acceptance check for this fix.
+- A local container build was attempted for DAK but could not clone GitHub because the container has no network DNS access. No local C compile or Reaper runtime execution is claimed.
+
+### Updated evidence status
+
+- **Implemented:** nine Reaper application entry points, owner-local Reaper modules, tests, manifests, workflow path triggers and executable CI steps.
+- **Observed:** GitHub created feature-branch CI runs for the new app checks in Pytyliki, OPlague, SAM, MEMENTO, Kaskad, DAK and VentuSample. At the latest observation, those runs were queued; SAM's first Reaper-only job attempted checkout and failed before the code checks because of Git object format. A corrected job is now committed.
+- **Observed:** Reaper's initial PR workflow launches ended with `action_required` and zero jobs, indicating a GitHub workflow approval gate rather than a failing compiler test. Native C17 now also runs on `feat/**` push events; this push-run result remains pending.
+- **Not verified:** no new Reaper application fixture, DAK C11 target, Reaper Typed IR C regression or optimizer C regression has yet been observed passing in CI.
+- **Not completed:** full compiler optimizer implementation beyond existing optimizer coverage, complete runtime/bootstrap/ELF loader, full Pytyliki native ABI parity, full graphical desktop applications, actual DAK kernel integration on hardware, SAM remote GitHub auto-merge, remote Ynifed execution, MEMENTO Capsule persistence replacement, Kaskad proof completion, or VentuSample DSP replacement.
