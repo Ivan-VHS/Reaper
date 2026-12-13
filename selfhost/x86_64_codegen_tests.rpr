@@ -1,5 +1,6 @@
 # Reaper-native x86-64 constant-expression codegen conformance.
 import "x86_64_codegen.rpr" as backend
+import "elf64_writer.rpr" as elf64
 import "type_platform.rpr"
 
 make linux := platform_linux_x86_64()
@@ -12,6 +13,8 @@ assert(artifact[1] == "LINUX_X86_64" and artifact[2] == 42, "native artifact tar
 assert(artifact[3] == [72, 184, 42, 0, 0, 0, 0, 0, 0, 0, 195], "MOVABS/RET machine bytes mismatch")
 assert(artifact[5] == "ELF64_REL_X86_64" and artifact[6] == "verified", "native object status mismatch")
 assert(artifact[4][0] == 127 and artifact[4][1] == 69 and artifact[4][2] == 76 and artifact[4][3] == 70, "ELF container magic mismatch")
+make native_elf_verified := elf64["elf64_verify_x86_64_rel"](artifact[4])
+assert(native_elf_verified[0] == "OK", "native x86-64 backend must produce an independently verified ELF object")
 
 make first_argument := ["name", "left", 1, 1]
 make first_argument_result := backend["x64_codegen_function_elf64"](
@@ -75,6 +78,8 @@ assert(checked_add[1][3] == [
     184, 1, 0, 0, 0,
     195
 ], "checked addition machine code or overflow branch mismatch")
+make checked_add_elf := elf64["elf64_verify_x86_64_rel"](checked_add[1][4])
+assert(checked_add_elf[0] == "OK", "checked arithmetic must be wrapped in a verified ELF object")
 
 make runtime_subtraction := [
     "binary", "-",
