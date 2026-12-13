@@ -102,7 +102,7 @@ The BUA-only primitive layer defines one two-slot Result v1 shape, stable error 
 
 ### C17 consumer surface
 
-C applications can include reaper/bua_core.h to receive the language/compiler/runtime/ABI/resource headers through one public include. The reaper_bua static target now links the canonical native aggregates: reaper_core, system and DABI64 services, FFI, strict types, execution tracing, core text and UI geometry. It deliberately does not pull in audio, music, rendering, robotics or processor-product headers.
+C applications can include reaper/bua_core.h to receive the language/compiler/runtime/ABI/resource headers through one public include. The reaper_bua static target now links the canonical native aggregates: reaper_core, system and DABI64 services, FFI, strict types, the typed operation registry, execution tracing, core text and UI geometry. It deliberately does not pull in audio, music, rendering, robotics or processor-product headers.
 
 This is a facade-and-aggregation step, not a claim that all provider implementations have already moved into a single source file. Providers remain under their current owners until a BUA-native replacement passes the migration gates.
 
