@@ -377,6 +377,9 @@ export craft elf64_verify_x86_64_rel(bytes) {
     when symbols_size[1] < 24 or symbols_size[1] % 24 != 0 {
         yield ["ERROR", "RPR-ELF-0112", "ELF symbol table size is not a whole number of 24-byte records"]
     }
+    when symbols_size[1] > 24 * 65536 {
+        yield ["ERROR", "RPR-ELF-0125", "ELF symbol table exceeds the bounded 65535-symbol writer profile"]
+    }
     when symbols_info[1] < 1 or symbols_info[1] > symbols_size[1] // 24 {
         yield ["ERROR", "RPR-ELF-0113", "ELF first-global symbol index is out of range"]
     }
