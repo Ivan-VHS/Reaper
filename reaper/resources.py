@@ -154,13 +154,23 @@ class RegionReference:
         return self._region._resolve_owner(self)
 
     def read(self):
-        return self._slot().value
+        slot = self._slot()
+        if any(mode == "exclusive" for mode in slot.borrow_modes.values()):
+            raise RegionError("owner cannot be read while an exclusive borrow is active")
+        return slot.value
 
     def write(self, value) -> None:
         slot = self._slot()
         if slot.borrow_modes:
             raise RegionError("cannot mutate an owner while borrows are active")
         slot.value = value
+
+    def can_move(self) -> bool:
+        try:
+            slot = self._slot()
+        except RegionError:
+            return False
+        return not slot.borrow_modes
 
     def move(self) -> "RegionReference":
         slot = self._slot()
