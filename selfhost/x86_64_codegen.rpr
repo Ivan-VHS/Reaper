@@ -427,3 +427,168 @@ export craft x64_codegen_exit_source_elf64(source, platform) {
         executable_digest[2]
     ]]
 }
+craft x64_ascii_byte(character) {
+    when character == "\n" { yield ["OK", 10] }
+    when character == "\r" { yield ["OK", 13] }
+    when character == "\t" { yield ["OK", 9] }
+    when character == " " { yield ["OK", 32] }
+    when character == "!" { yield ["OK", 33] }
+    when character == "\"" { yield ["OK", 34] }
+    when character == "#" { yield ["OK", 35] }
+    when character == "$" { yield ["OK", 36] }
+    when character == "%" { yield ["OK", 37] }
+    when character == "&" { yield ["OK", 38] }
+    when character == "'" { yield ["OK", 39] }
+    when character == "(" { yield ["OK", 40] }
+    when character == ")" { yield ["OK", 41] }
+    when character == "*" { yield ["OK", 42] }
+    when character == "+" { yield ["OK", 43] }
+    when character == "," { yield ["OK", 44] }
+    when character == "-" { yield ["OK", 45] }
+    when character == "." { yield ["OK", 46] }
+    when character == "/" { yield ["OK", 47] }
+    when character == "0" { yield ["OK", 48] }
+    when character == "1" { yield ["OK", 49] }
+    when character == "2" { yield ["OK", 50] }
+    when character == "3" { yield ["OK", 51] }
+    when character == "4" { yield ["OK", 52] }
+    when character == "5" { yield ["OK", 53] }
+    when character == "6" { yield ["OK", 54] }
+    when character == "7" { yield ["OK", 55] }
+    when character == "8" { yield ["OK", 56] }
+    when character == "9" { yield ["OK", 57] }
+    when character == ":" { yield ["OK", 58] }
+    when character == ";" { yield ["OK", 59] }
+    when character == "<" { yield ["OK", 60] }
+    when character == "=" { yield ["OK", 61] }
+    when character == ">" { yield ["OK", 62] }
+    when character == "?" { yield ["OK", 63] }
+    when character == "@" { yield ["OK", 64] }
+    when character == "A" { yield ["OK", 65] }
+    when character == "B" { yield ["OK", 66] }
+    when character == "C" { yield ["OK", 67] }
+    when character == "D" { yield ["OK", 68] }
+    when character == "E" { yield ["OK", 69] }
+    when character == "F" { yield ["OK", 70] }
+    when character == "G" { yield ["OK", 71] }
+    when character == "H" { yield ["OK", 72] }
+    when character == "I" { yield ["OK", 73] }
+    when character == "J" { yield ["OK", 74] }
+    when character == "K" { yield ["OK", 75] }
+    when character == "L" { yield ["OK", 76] }
+    when character == "M" { yield ["OK", 77] }
+    when character == "N" { yield ["OK", 78] }
+    when character == "O" { yield ["OK", 79] }
+    when character == "P" { yield ["OK", 80] }
+    when character == "Q" { yield ["OK", 81] }
+    when character == "R" { yield ["OK", 82] }
+    when character == "S" { yield ["OK", 83] }
+    when character == "T" { yield ["OK", 84] }
+    when character == "U" { yield ["OK", 85] }
+    when character == "V" { yield ["OK", 86] }
+    when character == "W" { yield ["OK", 87] }
+    when character == "X" { yield ["OK", 88] }
+    when character == "Y" { yield ["OK", 89] }
+    when character == "Z" { yield ["OK", 90] }
+    when character == "[" { yield ["OK", 91] }
+    when character == "\\" { yield ["OK", 92] }
+    when character == "]" { yield ["OK", 93] }
+    when character == "^" { yield ["OK", 94] }
+    when character == "_" { yield ["OK", 95] }
+    when character == "`" { yield ["OK", 96] }
+    when character == "a" { yield ["OK", 97] }
+    when character == "b" { yield ["OK", 98] }
+    when character == "c" { yield ["OK", 99] }
+    when character == "d" { yield ["OK", 100] }
+    when character == "e" { yield ["OK", 101] }
+    when character == "f" { yield ["OK", 102] }
+    when character == "g" { yield ["OK", 103] }
+    when character == "h" { yield ["OK", 104] }
+    when character == "i" { yield ["OK", 105] }
+    when character == "j" { yield ["OK", 106] }
+    when character == "k" { yield ["OK", 107] }
+    when character == "l" { yield ["OK", 108] }
+    when character == "m" { yield ["OK", 109] }
+    when character == "n" { yield ["OK", 110] }
+    when character == "o" { yield ["OK", 111] }
+    when character == "p" { yield ["OK", 112] }
+    when character == "q" { yield ["OK", 113] }
+    when character == "r" { yield ["OK", 114] }
+    when character == "s" { yield ["OK", 115] }
+    when character == "t" { yield ["OK", 116] }
+    when character == "u" { yield ["OK", 117] }
+    when character == "v" { yield ["OK", 118] }
+    when character == "w" { yield ["OK", 119] }
+    when character == "x" { yield ["OK", 120] }
+    when character == "y" { yield ["OK", 121] }
+    when character == "z" { yield ["OK", 122] }
+    when character == "{" { yield ["OK", 123] }
+    when character == "|" { yield ["OK", 124] }
+    when character == "}" { yield ["OK", 125] }
+    when character == "~" { yield ["OK", 126] }
+    yield ["ERROR", "RPR-X64-0070", "native print executable supports ASCII text only"]
+}
+
+export craft x64_text_to_ascii_bytes(message) {
+    when kind(message) != "text" or size(message) == 0 or size(message) > 1048576 {
+        yield ["ERROR", "RPR-X64-0071", "print message must contain 1..1048576 characters"]
+    }
+    vary bytes := []
+    vary index := 0
+    loop while index < size(message) {
+        make item := x64_ascii_byte(message[index])
+        when item[0] != "OK" { yield item }
+        change bytes := push(bytes, item[1])
+        change index := index + 1
+    }
+    yield ["OK", bytes]
+}
+
+export craft x64_codegen_print_source_elf64(source, exit_code, platform) {
+    make platform_result := x64_platform_check(platform)
+    when platform_result[0] != "OK" { yield platform_result }
+    when platform[1] != "LINUX_X86_64" {
+        yield ["ERROR", "RPR-X64-0072", "native print executable requires Linux x86-64"]
+    }
+    when kind(source) != "text" or size(source) == 0 or size(source) > 65536 {
+        yield ["ERROR", "RPR-X64-0073", "source must contain 1..65536 characters", 1, 1]
+    }
+    make tokens := lexer["tokenize"](source)
+    when kind(tokens) != "list" or size(tokens) == 0 {
+        yield ["ERROR", "RPR-X64-0074", "Reaper lexer returned an invalid token stream", 1, 1]
+    }
+    vary token_index := 0
+    loop while token_index < size(tokens) {
+        make token := tokens[token_index]
+        when kind(token) == "list" and size(token) == 4 and token[0] == "ERROR" {
+            yield ["ERROR", "RPR-X64-0075", "Reaper lexer rejected the source: " ++ token[1], token[2], token[3]]
+        }
+        change token_index := token_index + 1
+    }
+    make parsed := parser["parse_expression"](tokens)
+    when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
+        yield ["ERROR", "RPR-X64-0076", "Reaper parser rejected the source", 1, 1]
+    }
+    when kind(parsed[1]) != "list" or size(parsed[1]) != 5 or
+         parsed[1][0] != "literal" or parsed[1][1] != "STRING" {
+        yield ["ERROR", "RPR-X64-0077", "native print backend accepts a Reaper string literal only", 1, 1]
+    }
+    make message := x64_text_to_ascii_bytes(parsed[1][2])
+    when message[0] != "OK" { yield ["ERROR", message[1], message[2], parsed[1][3], parsed[1][4]] }
+    make executable := elf64["elf64_write_x86_64_print_exit_exec"](message[1], exit_code)
+    when executable[0] != "OK" { yield ["ERROR", executable[1], executable[2], 1, 1] }
+    make verified := elf64["elf64_verify_x86_64_print_exit_exec"](executable[1][5])
+    when verified[0] != "OK" { yield ["ERROR", verified[1], verified[2], 1, 1] }
+    make digest := sha256["sha256_digest"](executable[1][5])
+    when digest[0] != "OK" { yield ["ERROR", "RPR-X64-0078", "Reaper SHA-256 failed on print executable", 1, 1] }
+    yield ["OK", [
+        "REAPER_NATIVE_PRINT_EXECUTABLE_V1",
+        platform[1],
+        parsed[1][2],
+        message[1],
+        executable[1][5],
+        verified[1],
+        digest[2],
+        "verified"
+    ]]
+}
