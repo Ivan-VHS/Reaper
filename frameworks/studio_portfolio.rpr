@@ -1,0 +1,154 @@
+# Cross-repository Portfolio catalogue v1.
+# Reaper owns the semantic inventory; each product owns its runtime and effects.
+export make STUDIO_PORTFOLIO_SCHEMA := "reaper.studio-portfolio.v1"
+export make STUDIO_PORTFOLIO_VERSION := 1
+
+# Product row: [id, name, repository, summary, maturity, feature rows].
+# Feature row: [id, title, description, maturity].
+export craft studio_portfolio_products() {
+    yield [
+        ["reaper", "Reaper", "Reaper", "Flow-first language, compiler toolchain and Studio IDE.", "implemented / partial backends", [
+            ["editor", "Editor and projects", "Native desktop editor for .rpr and .ka source.", "implemented"],
+            ["language", "Language services", "Lexer, parser, semantic checks, diagnostics and reference runtime.", "implemented"],
+            ["debugger", "Debugger", "Breakpoints, continue, step and runtime inspection.", "implemented"],
+            ["native", "Native C17 backend", "A supported native subset with separate conformance gates.", "partial"],
+            ["lsp-dap", "LSP and DAP", "Editor protocol services with capability-specific coverage.", "partial"],
+            ["studio", "Studio experience", "Nine-region shell, keyboard, layout and adaptive contracts.", "contract implemented; native renderer pending"]
+        ]],
+        ["dak", "DAK", "DAK", "Operating-system foundation and Mora desktop/application concepts.", "kernel / native desktop integration in progress", [
+            ["mora", "Mora shell", "Workspace, app catalogue, window and session concepts.", "partial / specified"],
+            ["illidia", "Illidia", "Local game library, manifest discovery and launch profiles.", "host-side implementation"],
+            ["po", "Po browser", "Vertical tabs, reader view and tracker controls.", "specified"],
+            ["glovery", "Glovery", "Trigger/action automations and gestures with permission gates.", "specified / partial"],
+            ["kabon", "Ka-bon", "Expense records, receipt suggestions and budget concepts; no payments.", "specified"],
+            ["kavun", "Kavun", "Albums and non-destructive photo/memory workflows.", "specified / partial"],
+            ["unify", "Unify", "Paired-device continuity with independently scoped sharing permissions.", "specified"],
+            ["kernel", "Kernel and native host", "Kernel services, compositor, IPC, drivers and DABI64 host.", "in progress"]
+        ]],
+        ["pytyliki", "Pytyliki", "Pytyliki", "C11 processor diagnostics and bounded computational workstation.", "native CLI / desktop workbench", [
+            ["profile", "CPU profile", "Read-only processor, topology, memory and reported ISA facts.", "implemented"],
+            ["benchmark", "Benchmark suite", "Bounded repeated CPU, memory and numerical measurements with checksums.", "implemented"],
+            ["report", "Evidence report", "Versioned pytyliki.report.v1 host-and-run evidence.", "implemented"],
+            ["memory", "Memory primitives", "Checked views, slices, arenas and pools.", "implemented"],
+            ["embedded", "Embedded examples", "MCU and MMIO contracts through fake/test backends.", "implemented; no physical device access"],
+            ["tuning", "Hardware tuning", "Clock, voltage, firmware and device mutation.", "not supported"]
+        ]],
+        ["oplague", "OPlague", "OPlague", "Read-only device inventory and driver-package analysis.", "Python workbench / Rust-Slint desktop", [
+            ["devices", "Device inventory", "Windows Plug-and-Play identity and status metadata.", "Windows host only"],
+            ["packages", "Package inspection", "Bounded INF, ZIP and UDRV parsing, hashes and metadata.", "implemented"],
+            ["signature", "Signature metadata", "Inspect signer, signature and timestamp metadata.", "implemented"],
+            ["hardware", "Hardware ID matching", "Normalized identifiers and manual-review candidates.", "implemented; not a verdict"],
+            ["evidence", "Evidence cases", "Local source-attributed records and append-only hash linkage.", "implemented; not a signature"],
+            ["mutation", "Driver modification", "Install, load or modify drivers and firmware.", "not supported"]
+        ]],
+        ["ventusample", "VentuSample", "VentuSample", "Deterministic offline sample, loop and beat production.", "Qt 6 workstation / offline renderer", [
+            ["crate", "Crate Scout", "Bounded PCM16 WAV import and source notes.", "implemented"],
+            ["chop", "Chop Bench", "Four-slice placement and semitone resampling.", "implemented"],
+            ["pocket", "Pocket Engine", "BPM, swing, snare offset and micro-humanization.", "implemented"],
+            ["drum", "Drum Room", "Seeded kick, snare and hat voicing.", "implemented"],
+            ["loop", "Loop Lab", "Melody, drum, bass, phrase and one-shot generation.", "implemented"],
+            ["arrangement", "Arrangement Grid", "Bar-based sections and seeded variations, not a full song timeline.", "bounded"],
+            ["texture", "Texture Rack", "Offline DSP catalogue and reusable processing kernels.", "implemented"],
+            ["router", "Beat Router", "Deterministic offline routing through bounded processors.", "implemented"],
+            ["mix", "Mix Booth", "Peak, RMS, crest and linked-stereo bus processing.", "implemented; no mastering certification"],
+            ["print", "Pressing Plant", "PCM16 WAV export and pack manifest.", "implemented"],
+            ["live", "Live DAW and VST host", "Realtime tracking, recording and plug-in hosting.", "not supported by offline engine"]
+        ]],
+        ["kaskad", "Kaskad", "Kaskad", "K3 mathematical research corpus and exact finite arithmetic.", "native research workbench / exact reference package", [
+            ["notation", "K3 notation", "Canonical base-1000 positional groups and formatting.", "implemented"],
+            ["arithmetic", "Exact finite arithmetic", "Parse, normalize, add, compare and serialize finite values.", "implemented"],
+            ["claims", "Claim registry", "Definitions, claims, assumptions and proof obligations.", "repository records"],
+            ["proof", "Proof review", "Proof documents, counterexamples and independent review records.", "evidence-dependent"],
+            ["experiments", "Finite experiments", "Reproducible finite computation with explicit input scope.", "implemented; not proof of conjecture"],
+            ["corpus", "Research corpus", "Canonical source documents and reader navigation.", "implemented"]
+        ]],
+        ["ynifed", "Ynifed", "Ynifed", "Local decision archive, YNI graph and proof prototype.", "independent local tools; proof core alpha", [
+            ["archive", "Decision Archive", "Local SQLite timeline, revision history and stale-write checks.", "implemented"],
+            ["graph", "YNI v1", "C11 lexer/parser/validator and read-only repository tracer.", "implemented; no remote fetch or mutation"],
+            ["proof", "Ynifed-Core", "Compiler/proof prototype for supported .ynf subset; optional Z3.", "alpha"],
+            ["sync", "Cloud synchronization", "Remote sync and service transport.", "not supported"]
+        ]],
+        ["memento", "MEMENTO", "MEMENTO", "Local-first tasks, memos and alerts built around RIFT.", "Qt 6 desktop / native C11 contracts", [
+            ["records", "Tasks, memos and alerts", "Typed, versioned RIFT records and lifecycle.", "implemented"],
+            ["projection", "Notification projection", "Deterministic due-record projection using injected time.", "implemented; no delivery service"],
+            ["capsules", "Capsule snapshots", "Atomic local snapshots with revision metadata.", "implemented"],
+            ["history", "History and recovery", "Bounded history and stale-safe undo/redo.", "implemented"],
+            ["sync", "Cloud sync and push", "Remote synchronization and push notification delivery.", "not supported"]
+        ]],
+        ["sam", "SAM", "SAM", "Safe Auto-Merge policy, eligibility and queue control plane.", "multi-language policy / GitHub adapter", [
+            ["allowlist", "Repository allow-list", "Only explicitly configured repository targets are inspected.", "implemented"],
+            ["eligibility", "Eligibility gate", "Open, non-draft, CI, human review, resolved threads, opt-in and labels.", "implemented; fail-closed"],
+            ["queue", "Queue planning", "Speculative dependency-aware queue planning and idempotent attempts.", "implemented in host layers"],
+            ["dry-run", "Fleet dry-run", "Configured fleet adapter with DRY_RUN=1.", "available when tools and config exist"],
+            ["auto-merge", "Auto-merge request", "Request GitHub auto-merge; GitHub retains the final decision.", "implemented; never immediate merge"],
+            ["bypass", "Bypass protections", "Disable rules, bypass checks or force-push.", "not supported"]
+        ]]
+    ]
+}
+
+export craft studio_portfolio_product(product_id) {
+    each product in studio_portfolio_products() {
+        when product[0] == product_id {
+            yield product
+        }
+    }
+    yield nothing
+}
+
+export craft studio_portfolio_features(product_id) {
+    make product := studio_portfolio_product(product_id)
+    when product == nothing {
+        yield []
+    }
+    yield product[5]
+}
+
+export craft studio_portfolio_count() {
+    yield size(studio_portfolio_products())
+}
+
+export craft studio_portfolio_contract_valid() {
+    when STUDIO_PORTFOLIO_VERSION != 1 {
+        yield false
+    }
+    make products := studio_portfolio_products()
+    when size(products) != 9 {
+        yield false
+    }
+    vary seen_products := []
+    each product in products {
+        when kind(product) != "list" or size(product) != 6 {
+            yield false
+        }
+        when kind(product[0]) != "text" or kind(product[1]) != "text" or kind(product[2]) != "text" or kind(product[4]) != "text" {
+            yield false
+        }
+        when contains(seen_products, product[0]) {
+            yield false
+        }
+        when size(product[0]) == 0 or size(product[2]) == 0 or size(product[4]) == 0 {
+            yield false
+        }
+        when kind(product[5]) != "list" or size(product[5]) == 0 {
+            yield false
+        }
+        vary seen_features := []
+        each feature in product[5] {
+            when kind(feature) != "list" or size(feature) != 4 {
+                yield false
+            }
+            when kind(feature[0]) != "text" or kind(feature[1]) != "text" or kind(feature[3]) != "text" {
+                yield false
+            }
+            when size(feature[0]) == 0 or size(feature[1]) == 0 or size(feature[3]) == 0 {
+                yield false
+            }
+            when contains(seen_features, feature[0]) {
+                yield false
+            }
+            change seen_features := push(seen_features, feature[0])
+        }
+        change seen_products := push(seen_products, product[0])
+    }
+    yield true
+}
