@@ -813,6 +813,15 @@ class Interpreter:
         def bounded_range(*arguments: int) -> range:
             return sequence(self._range(*arguments))
 
+        def make_stream(values: Any) -> StreamValue:
+            values = sequence(values)
+            token = Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                values,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
+
         def bounded_size(value: Any) -> int:
             if not isinstance(value, (str, list, tuple, dict, range, MemoryBuffer, MemoryView)):
                 raise TypeError("expected text, list, map, range, memory buffer, or view")
