@@ -183,3 +183,18 @@ jobs:
         run: |
           python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
           grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
+
+
+  federated-toolchain-contract:
+    name: Federated toolchain contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test runner safety and manifest validation
+        run: python -m unittest discover -s tests -p "test_federated_toolchain.py" -v
+      - name: Validate the local Reaper execution plan
+        run: python tools/federated_toolchain.py --project reaper --dry-run --json
