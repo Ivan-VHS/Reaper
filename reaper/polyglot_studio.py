@@ -1601,7 +1601,25 @@ def launch_gui(workspace: Path | None = None) -> int:
             if (self.dap_session is not None and self.dap_session.channel.running) or self._dap_starting_revision == self._workspace_revision:
                 messagebox.showinfo(APP_TITLE, "A DAP session is already active or starting. Stop it before connecting another adapter.")
                 return
-            if not messagebox.askyesno(APP_TITLE, f"Launch this program under the configured debugger?\\n\\n{path}\\nAdapter: {' '.join(command)}"):
+            try:
+                launch_options = resolve_debug_launch(root, language, path)
+            except EngineError as error:
+                messagebox.showerror(APP_TITLE, str(error))
+                return
+            preview = {
+                "program": launch_options.get("program", str(path)),
+                "cwd": launch_options.get("cwd", str(root)),
+                "args": launch_options.get("args", []),
+                "stopOnEntry": launch_options.get("stopOnEntry", True),
+                "adapter": list(command),
+            }
+            if "env" in launch_options:
+                preview["env"] = "<configured values hidden>"
+            preview_text = json.dumps(preview, ensure_ascii=False, indent=2)
+            if not messagebox.askyesno(
+                APP_TITLE,
+                "Launch this program under the configured debugger with these options?\\n\\n" + preview_text,
+            ):
                 return
             self._write_buffer(key, editor)
             workspace_revision = self._workspace_revision
@@ -1612,7 +1630,6 @@ def launch_gui(workspace: Path | None = None) -> int:
                 try:
                     session = DapSession(command, root)
                     capabilities = session.start()
-                    launch_options = resolve_debug_launch(root, language, path)
                     session.launch(path, extra=launch_options)
                     pending_breakpoints = self.breakpoints.get(str(path), set())
                     if pending_breakpoints:
