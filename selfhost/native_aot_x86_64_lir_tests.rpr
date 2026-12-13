@@ -37,13 +37,13 @@ assert(rejected_target[0] == "ERR" and rejected_target[1] == "RPR-AOT-X64-0102",
 
 make unsupported_nodes := [
     lir_node(1, "MOV_IMMEDIATE", 0, [], "i64", [], span_one, 1),
-    lir_node(2, "CALL_ABI", -1, [0], "i64", [], span_two, ["external", "call"]),
-    lir_node(3, "RETURN_ABI", -1, [0], "i64", [], span_three, nothing)
+    lir_node(2, "CALL_ABI", 1, [0], "i64", [], span_two, ["external", "call"]),
+    lir_node(3, "RETURN_ABI", -1, [1], "i64", [], span_three, nothing)
 ]
 make unsupported_map := typed_ir_build_source_map(source_name, [
     typed_ir_node(1, "const", "i64", [], span_one, [], 1),
     typed_ir_node(2, "call", "i64", [], span_two, [1], ["external", "call"]),
-    typed_ir_node(3, "return", "i64", [], span_three, [1], nothing)
+    typed_ir_node(3, "return", "i64", [], span_three, [2], nothing)
 ])
 make unsupported_lir := ["LIR_MODULE_V2", "unsupported", source_name, "LINUX_X86_64", [], unsupported_nodes, unsupported_map[1]]
 make rejected_operation := aot_x64_emit_lir(unsupported_lir)
