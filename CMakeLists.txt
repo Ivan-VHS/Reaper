@@ -36,6 +36,10 @@ endif()
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Read-only bootstrap inventory for the registered language migration surfaces.
+add_library(reaper_migration_surface STATIC src/migration_surface.c)
+target_include_directories(reaper_migration_surface PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
 target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -168,7 +172,7 @@ add_library(reaper_architecture STATIC src/architecture.c)
 target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 set(_reaper_static_leaf_targets
-    reaper_locale_tag reaper_capability_suite reaper_hardware
+    reaper_locale_tag reaper_capability_suite reaper_hardware reaper_migration_surface
     reaper_system_features reaper_evolution reaper_lineage
     reaper_architecture reaper_snapshot_audit
 )
@@ -191,7 +195,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_migration_surface reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -296,6 +300,10 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-strict-types-v1-tests)
  add_test(NAME native-strict-domain-types-v1 COMMAND reaper-strict-types-v1-tests)
 
+ add_executable(reaper-migration-surface-tests tests/test_migration_surface.c)
+ target_link_libraries(reaper-migration-surface-tests PRIVATE reaper_migration_surface)
+ reaper_enable_native_test_assertions(reaper-migration-surface-tests)
+ add_test(NAME native-migration-surface-inventory COMMAND reaper-migration-surface-tests)
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lexer-tests)
