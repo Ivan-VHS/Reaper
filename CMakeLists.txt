@@ -183,6 +183,16 @@ else()
     endforeach()
 endif()
 
+# Bounded native resource handle runtime (ABI v1).
+add_library(reaper_resource_runtime STATIC src/resource_runtime.c)
+target_include_directories(reaper_resource_runtime PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_resource_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_resource_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_resource_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_frontend_objects>
     $<TARGET_OBJECTS:reaper_ir_objects>
@@ -191,7 +201,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_resource_runtime)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -290,6 +300,11 @@ if(REAPER_BUILD_TESTS)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-resource-runtime-abi-tests)
  add_test(NAME native-resource-runtime-abi-v1 COMMAND reaper-resource-runtime-abi-tests)
+
+ add_executable(reaper-resource-runtime-tests tests/test_resource_runtime.c)
+ target_link_libraries(reaper-resource-runtime-tests PRIVATE reaper_resource_runtime)
+ reaper_enable_native_test_assertions(reaper-resource-runtime-tests)
+ add_test(NAME native-resource-runtime-registry-v1 COMMAND reaper-resource-runtime-tests)
 
  add_executable(reaper-strict-types-v1-tests tests/test_strict_types_v1.c)
  target_link_libraries(reaper-strict-types-v1-tests PRIVATE reaper_strict_types_v1)
