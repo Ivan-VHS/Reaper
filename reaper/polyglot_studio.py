@@ -547,7 +547,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.events: queue.Queue[tuple[str, str]] = queue.Queue()
             self.current_repo: Repository | None = None
             self.lsp_sessions: dict[str, LspSession] = {}
-            self.lsp_documents: dict[str, tuple[str, Path, int]] = {}
+            self.lsp_documents: dict[Path, tuple[str, str, int]] = {}
             self.dap_session: DapSession | None = None
             self.breakpoints: dict[str, set[int]] = {}
             self._closing = False
@@ -1260,17 +1260,18 @@ def launch_gui(workspace: Path | None = None) -> int:
             if path is None:
                 return
             text = editor.get("1.0", "end-1c")
-            for session_key, (uri, opened_path, version) in tuple(self.lsp_documents.items()):
-                if opened_path == path:
-                    session = self.lsp_sessions.get(session_key)
-                    if session is not None and session.channel.running:
-                        try:
-                            next_version = version + 1
-                            session.change_document(uri, text, next_version)
-                            self.lsp_documents[session_key] = (uri, opened_path, next_version)
-                            self.events.put(("engine", f"LSP {session_key}: synchronized {key} v{next_version}"))
-                        except EngineError as error:
-                            self.events.put(("engine", f"LSP {session_key}: {error}"))
+            document = self.lsp_documents.get(path)
+            if document is not None:
+                session_key, uri, version = document
+                session = self.lsp_sessions.get(session_key)
+                if session is not None and session.channel.running:
+                    try:
+                        next_version = version + 1
+                        session.change_document(uri, text, next_version)
+                        self.lsp_documents[path] = (session_key, uri, next_version)
+                        self.events.put(("engine", f"LSP {session_key}: synchronized {key} v{next_version}"))
+                    except EngineError as error:
+                        self.events.put(("engine", f"LSP {session_key}: {error}"))
 
         def start_lsp(self) -> None:
             try:
@@ -1282,10 +1283,20 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return
             session_key = f"{language}@{root}"
             existing = self.lsp_sessions.get(session_key)
-            if existing is not None and existing.channel.running:
-                self.log(f"LSP {language} is already running for {root}.", pane=self.problems)
-                return
             buffer_text = editor.get("1.0", "end-1c")
+            if existing is not None and existing.channel.running:
+                if path in self.lsp_documents:
+                    self.log(f"LSP {language} already has {key} open.", pane=self.problems)
+                    return
+                try:
+                    self._write_buffer(key, editor)
+                    uri = existing.open_document(path, buffer_text, self._language_id(language))
+                    self.lsp_documents[path] = (session_key, uri, 1)
+                    self.log(f"LSP {session_key}: opened additional document {key}.", pane=self.problems)
+                    self._refresh_engine_tree()
+                except EngineError as error:
+                    self.log(f"LSP {session_key}: {error}", pane=self.problems)
+                return
             if not messagebox.askyesno(APP_TITLE, f"Start the language server using your current user account?\\n\\n{' '.join(command)}\\nWorkspace: {root}"):
                 return
             self._write_buffer(key, editor)
@@ -1297,7 +1308,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                     capabilities = session.start()
                     uri = session.open_document(path, buffer_text, self._language_id(language))
                     self.lsp_sessions[session_key] = session
-                    self.lsp_documents[session_key] = (uri, path, 1)
+                    self.lsp_documents[path] = (session_key, uri, 1)
                     self.events.put(("engine", f"LSP {session_key} ready · {command[0]} · {len(capabilities)} server capabilities"))
                     time.sleep(0.15)
                     diagnostics = session.diagnostics(uri)
@@ -1324,10 +1335,10 @@ def launch_gui(workspace: Path | None = None) -> int:
             language = detect_language(path)
             session_key = f"{language}@{root}"
             session = self.lsp_sessions.get(session_key)
-            document = self.lsp_documents.get(session_key)
-            if session is None or not session.channel.running or document is None or document[1] != path:
+            document = self.lsp_documents.get(path)
+            if session is None or not session.channel.running or document is None or document[0] != session_key:
                 raise EngineError(f"LSP for {language} is not connected to this file/project; use LSP Start first")
-            return key, editor, language, session, document[0]
+            return key, editor, language, session, document[1]
 
         def _show_lsp_result(self, title: str, result) -> None:
             encoded = json.dumps(result, ensure_ascii=False, indent=2, default=str)
