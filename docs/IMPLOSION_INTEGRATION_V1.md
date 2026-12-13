@@ -104,6 +104,10 @@ The same design principle may guide Reaper's documentation and module architectu
 
 This broader use is a governance principle, not an additional compiler optimization pass.
 
+## 7a. Related domain model
+
+The corresponding Kungen chapter applies the same abstract discipline to movement quality, attention and reversible completion: [Kungen — Implosive Organization](https://github.com/Ivan-VHS/Kungen/blob/main/docs/method/implosive-organization.md). This is a conceptual crosswalk only; the Kungen method is not a compiler specification, and the Reaper pass is not a physical or martial technique.
+
 ## 8. Acceptance and extension gates
 
 The C17 pass is implemented in this branch. Before extending it to CFG, typed HIR, the serialized IR or the executable source pipeline, require:
