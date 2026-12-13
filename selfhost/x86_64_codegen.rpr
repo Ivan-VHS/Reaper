@@ -247,8 +247,8 @@ export craft x64_codegen_source_elf64(source, platform) {
     when kind(tokens) != "list" or size(tokens) == 0 {
         yield ["ERROR", "RPR-X64-0042", "Reaper lexer returned an invalid token stream", 1, 1]
     }
-    when tokens[0] == "ERROR" {
-        yield ["ERROR", "RPR-X64-0043", "Reaper lexer rejected the source: " ++ tokens[1], tokens[2], tokens[3]]
+    when kind(tokens[0]) == "list" and size(tokens[0]) == 4 and tokens[0][0] == "ERROR" {
+        yield ["ERROR", "RPR-X64-0043", "Reaper lexer rejected the source: " ++ tokens[0][1], tokens[0][2], tokens[0][3]]
     }
     make parsed := parser["parse_expression"](tokens)
     when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
