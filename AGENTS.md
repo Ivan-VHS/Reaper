@@ -98,3 +98,12 @@ Treat every incoming user message as actionable repository work, not as a chat-o
 - Run relevant build, tests, static checks and integration verification. Report exact changed paths, commit/PR reference where available, commands, actual outcomes and any unverified boundary.
 - If access, missing source, permissions, safety constraints or a genuine technical blocker prevents a code change, inspect as far as possible, produce the most useful executable artifact that can be grounded in available evidence, and state the exact blocker. Never pretend that a repository was changed.
 - A chat response without a repository-side implementation is not a completed engineering task. Keep commentary brief; let the code and verification be the main deliverables.
+
+
+## Reciprocal repository-language evolution v1 (mandatory)
+
+Apply [Reciprocal Repository-Language Evolution v1](docs/RECIPROCAL_REPOSITORY_LANGUAGE_EVOLUTION_V1.md) and validate task-specific routing against `.vhs/reciprocal-evolution.v1.json` for every non-trivial change.
+
+For every task, assess both directions before implementation: (1) repository capabilities that should become native Reaper language, standard-library, compiler, tooling or test capabilities; and (2) Reaper language/runtime capabilities that should become native repository functions, products, workflows or validation. Use adaptive distillation, not copy-paste. Record an explicit no-transfer reason when a direction is not applicable.
+
+When a missing Reaper feature blocks a sound native implementation, evolve Reaper in the same task where feasible: update the owning compiler/runtime/library module, add positive and negative Reaper-native tests, then use the new capability in the product change. Keep bootstrap code only behind a stated migration boundary. Never claim execution, AOT, parity or self-hosting without fresh evidence. Preserve one owner per capability, explicit versioned peer contracts, security/effect grants and repository-local semantics.
