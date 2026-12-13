@@ -16,7 +16,7 @@ static void prepare_workspace(
 ) {
     *workspace = (ReaperCfgDominanceWorkspace){
         reachable, dominators, scratch, stack,
-        block_capacity, matrix_capacity, stack_capacity
+        block_capacity, matrix_capacity, stack_capacity, NULL, 0u
     };
 }
 
