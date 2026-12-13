@@ -166,6 +166,31 @@ make unsupported_source := backend["x64_codegen_source_elf64"]("20 / 2", linux)
 assert(unsupported_source[0] == "ERROR" and unsupported_source[1] == "RPR-X64-0014",
        "unsupported native operators must fail closed")
 
+make exit_program := backend["x64_codegen_exit_source_elf64"]("40 + 2", linux)
+assert(exit_program[0] == "OK", "Reaper source must compile into a standalone Linux ELF64 executable")
+assert(exit_program[1][0] == "REAPER_NATIVE_EXECUTABLE_V1" and
+       exit_program[1][1] == "LINUX_X86_64" and exit_program[1][2] == 42,
+       "standalone executable metadata mismatch")
+assert(size(exit_program[1][3]) == 132,
+       "minimal Reaper-generated Linux ELF64 executable size mismatch")
+assert(exit_program[1][4][0] == "ELF64_X86_64_EXEC_EXIT_V1" and
+       exit_program[1][4][2] == 42 and exit_program[1][5] == "verified",
+       "standalone Linux ELF executable verification mismatch")
+
+make exit_zero := backend["x64_codegen_exit_source_elf64"]("0", linux)
+assert(exit_zero[0] == "OK" and exit_zero[1][2] == 0,
+       "Reaper native executable must preserve exit code zero")
+
+make exit_out_of_range := backend["x64_codegen_exit_source_elf64"]("256", linux)
+assert(exit_out_of_range[0] == "ERROR" and exit_out_of_range[1] == "RPR-X64-0055",
+       "Reaper executable compiler must reject exit codes outside 0..255")
+
+make windows_exit := backend["x64_codegen_exit_source_elf64"](
+    "42", platform_windows_x86_64()
+)
+assert(windows_exit[0] == "ERROR" and windows_exit[1] == "RPR-X64-0050",
+       "Linux syscall executable backend must reject non-Linux targets")
+
 make positive_overflow := ["literal", "NUMBER", "9223372036854775808", 1, 1]
 make positive_overflow_result := backend["x64_codegen_elf64"](positive_overflow, linux)
 assert(positive_overflow_result[0] == "ERROR" and positive_overflow_result[1] == "RPR-X64-0003", "positive i64 overflow must fail")
