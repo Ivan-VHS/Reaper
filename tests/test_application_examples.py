@@ -128,10 +128,6 @@ class ApplicationSmokeTests(unittest.TestCase):
         self.assertEqual(output, ["[ok, [45]]"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_covenant_core_reports_snapshot_and_preserves_graph_evidence(self) -> None:
         output = run_application("covenant_core")
         self.assertEqual(output[0], "COVENANT_CORE_STAGE1:READ_ONLY_SNAPSHOT")
@@ -139,3 +135,7 @@ if __name__ == "__main__":
         self.assertEqual(output[2], "entities = 4")
         self.assertEqual(output[3], "observed_edges = 3")
         self.assertIn("diagnostics = ", output[4])
+
+if __name__ == "__main__":
+    unittest.main()
+
