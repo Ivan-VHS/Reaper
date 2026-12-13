@@ -16,6 +16,30 @@
 - Reaper-only regression fixture and CI commands.
 - Vision document and ADR explaining the architecture and capability boundary.
 
+## Entity record layout v1
+
+The Reaper runtime currently accepts positional records rather than object literals. The returned entity record therefore has this fixed index contract:
+
+| Index | Field |
+|---:|---|
+| 0 | Stable ID: covenant://owner/repository/path |
+| 1 | Extensible component kind |
+| 2 | Repository owner |
+| 3 | Repository name |
+| 4 | Relative source path (slash-normalized, case-preserving) |
+| 5 | Declared component version |
+| 6 | Lifecycle: Alpha, Beta, Stable, Deprecated or Unknown |
+| 7 | MCC contract reference, empty until governed |
+| 8 | Observed dependency IDs |
+| 9 | Language |
+| 10 | Declared license |
+| 11 | Build state |
+| 12 | Documentation state |
+| 13 | Required environment variable names only |
+| 14 | Repository revision |
+
+Input contract: [Panopticon snapshot JSON Schema](../schemas/covenant-panopticon-input.v1.schema.json). Owner and repository names are normalized case-insensitively; path case is preserved because case-distinct Git paths must not collide.
+
 ## Verification
 
 Run from the Reaper repository root:
