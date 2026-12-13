@@ -262,6 +262,6 @@ int main(void) {
     fixed_point_pipeline_converges_and_is_idempotent();
     fixed_point_pipeline_rejects_exhausted_budget();
     fixed_point_pipeline_rejects_unbounded_budget();
-    puts("native optimizer tests: 13 groups passed");
+    puts("native optimizer tests: 15 groups passed");
     return 0;
 }
