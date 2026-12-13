@@ -23,7 +23,7 @@ The first executable slice is in:
 - `src/typed_registry.c`
 - `tests/test_saturation.c`
 
-The saturation layer reuses Reaper's fixed-storage typed operation registry. It does not create a second function table or a second ABI.
+The saturation layer reuses Reaper's fixed-storage typed operation registry. It is built as `reaper_typed_registry` and exposed transitively by `reaper_core`, so core consumers receive the same API without inventing another registry. It does not create a second function table or a second ABI.
 
 The C17 API supports explicit export registration, immutable provider and consumer identity, ABI major/minor compatibility, transport identity, maturity, effect declarations, per-import grants, capability checks, source revision and manifest SHA-256 provenance. A registry must be sealed before imports can bind. Calls are delegated to the typed registry, which validates argument types, arity, value bounds, return values and native capability requirements.
 
