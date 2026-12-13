@@ -65,7 +65,7 @@ CI runs the same Reaper checks on the pull request. A clean-environment CI pass 
 
 - Recursive local directory scanning and language/package manifest extractors.
 - Authenticated GitHub API discovery, token scopes, pagination and repository revision fetch.
-- Persistent embedded database, indexes, WAL, MVCC, point-in-time history or crash recovery.
+- Persistent embedded graph database, query indexes, WAL/MVCC, point-in-time history or database transaction/crash-recovery qualification. Capsule currently provides bounded atomic snapshots only.
 - Event bus, immutable audit log and signed service identities.
 - MCC, OpenAPI/schema extraction, consumer impact analysis and merge gates.
 - Aether Query, IR, SQL adapters and PostgreSQL wire protocol.
