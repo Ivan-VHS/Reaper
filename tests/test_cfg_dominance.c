@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 static void prepare_workspace(
     ReaperCfgDominanceWorkspace *workspace,
@@ -36,6 +37,7 @@ static void test_diamond_cfg_dominance(void) {
     ReaperCfgDominanceWorkspace workspace;
     ReaperCfgDominanceError error;
     int result = 0;
+    uint8_t first_matrix[16];
 
     prepare_workspace(&workspace, reachable, dominators, scratch, stack, 4u, 16u, 4u);
     assert(reaper_cfg_dominators_compute(&graph, &workspace, &error));
@@ -47,6 +49,9 @@ static void test_diamond_cfg_dominance(void) {
     assert(result == 0);
     assert(reaper_cfg_block_dominates(&graph, &workspace, 3u, 3u, &result, &error));
     assert(result == 1);
+    memcpy(first_matrix, dominators, sizeof first_matrix);
+    assert(reaper_cfg_dominators_compute(&graph, &workspace, &error));
+    assert(memcmp(first_matrix, dominators, sizeof first_matrix) == 0);
 }
 
 static void test_loop_dominance_converges(void) {
