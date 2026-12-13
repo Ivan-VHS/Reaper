@@ -21,7 +21,7 @@ The first toolbar has workspace/file navigation, source editing, core tasks and 
 - LSP Start/Stop, Completion, Hover, Definition, References, Document Symbols, Workspace Symbols, Code Actions Preview, Rename Preview, Semantic Tokens, Diagnostics and Formatting Preview.
 - DAP Connect, Continue, Step, Step In, Step Out, Pause, Stop Debug, Debugger State and Breakpoint.
 
-The command palette exposes the same actions and remains searchable. The bottom panes separate Output, Problems, Git, Search, Dependencies, Diagnostics, Debug and Health. The right-hand Engines panel reports running LSP/DAP sessions separately from tools merely detected on PATH.
+The command palette exposes the same actions and remains searchable. The bottom panes separate Output, Problems, Git, Search, Dependencies, Diagnostics, Debug, Health and Fleet. The right-hand Engines panel reports running LSP/DAP sessions separately from tools merely detected on PATH.
 
 ## Task Engine
 
@@ -48,8 +48,15 @@ Supported task names:
 
 Not every adapter exists on every machine. An unavailable command stays unavailable. A project can define an exact native task in .vhs-ide.json; the IDE does not invent missing build targets.
 
-Commands that mutate generated outputs or access the network are only executed after the user explicitly chooses the action and confirms the displayed plan. Security audits and package tools may contact external registries or advisory services when the selected native tool does so.
+### Fleet Task Engine
 
+The Fleet Check, Fleet Build and Fleet Test actions use a shared `TaskEngine.plan_fleet` operation. It resolves the local checkout for each configured repository, isolates the project root, produces native argv plans, and records repositories as skipped when they are not cloned or have no recognized safe task. A symlink or path that escapes the selected workspace is rejected.
+
+The UI displays the complete plan and skipped-repository reasons before execution. Approved projects run sequentially in a background worker; a failing project is recorded as failed and later repositories still run. The Fleet pane receives per-project output, normalized compiler diagnostics and a final PASS/FAIL/SKIPPED summary. Fleet Status runs Git status read-only across the same local checkouts.
+
+This does not merge projects, share build output directories, change repository settings, or force one project's build system onto another.
+
+Commands that mutate generated outputs or access the network are only executed after the user explicitly chooses the action and confirms the displayed plan. Security audits and package tools may contact external registries or advisory services when the selected native tool does so. Before execution, formatting, staging or fast-forward pull, modified editor buffers are offered for saving; declining cancels the action.
 ## LSP Engine
 
 The generic LSP client uses stdio Content-Length framing and JSON-RPC request correlation. It initializes a language server, sends document-open/change/close notifications, requests editor services and receives textDocument/publishDiagnostics. Sessions are scoped to language plus project root, and one session can own multiple open documents in that project. Changes are sent while the user edits; asynchronous diagnostics are revision-tracked and streamed into the Diagnostics pane. The current project session can be stopped independently.
@@ -177,4 +184,4 @@ Then run the full repository gate:
 make verify-all
 ~~~
 
-The engine test suite exercises fake stdio LSP/DAP servers, request correlation, multiple open documents, asynchronous diagnostics, symbols/code actions/rename/semantic-token requests, DAP configuration completion, native diagnostic parsing, local dependency manifest inspection and task-plan contracts.
+The engine test suite exercises fake stdio LSP/DAP servers, request correlation, multiple open documents, asynchronous diagnostics, symbols/code actions/rename/semantic-token requests, DAP configuration completion, native diagnostic parsing, local dependency manifest inspection, project task plans and Fleet Task Engine checkout/symlink boundaries.
