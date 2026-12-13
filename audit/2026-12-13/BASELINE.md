@@ -54,3 +54,8 @@ This change records the first evidence-backed inventory pass. The CSV lists ever
 ## Security disclosure
 
 The existing `SECURITY.md` defines the Beelzebul scanner. This branch adds a distinct private vulnerability reporting and coordinated-disclosure section while preserving the scanner policy. It does not invent a contact address or response-time SLA.
+
+
+## Technical debt register
+
+See [`DEBT_REGISTER.md`](DEBT_REGISTER.md) for confirmed P1 blockers, P2 follow-up work and the evidence boundary for P0/P3 classification.
