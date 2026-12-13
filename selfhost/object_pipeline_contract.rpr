@@ -49,7 +49,7 @@ export craft object_request_validate(request, platform) {
     when size(request[4]) == 0 or size(request[5]) == 0 {
         yield [false, "RPR-OBJ-0006", "object request requires sections and a symbol table"]
     }
-    yield [true, ["OBJECT_VALIDATION_V1", request, "serialization_not_implemented"], ""]
+    yield [true, ["OBJECT_VALIDATION_V1", request, "elf64_x86_64_text_subset_v1"], ""]
 }
 
 export craft object_write_elf64(request, platform) {
