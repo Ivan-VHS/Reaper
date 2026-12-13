@@ -161,4 +161,5 @@ This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLO
 ## New contributor resources
 
 - [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
+- [Native migration status](docs/REAPER_NATIVE_MIGRATION_INDEX_V1.md) — cross-repository Python-exit gates and verified boundaries.
 - [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
