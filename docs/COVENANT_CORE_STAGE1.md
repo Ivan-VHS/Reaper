@@ -14,6 +14,7 @@
 - Required environment variable names only; secret values are not read or stored.
 - Dependency edge extraction, missing-reference diagnostics and cycle detection without dropping cyclic edges.
 - Stable-ID de-duplication, case-insensitive search and issue filtering.
+- Optional durable, integrity-checked inventory snapshots through Reaper Capsule storage, with append/reload/verify conformance coverage.
 - Reaper-only regression fixture and CI commands.
 - Vision document and ADR explaining the architecture and capability boundary.
 
