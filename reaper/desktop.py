@@ -34,6 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.input_modes_ui import JoystickStudio
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -63,6 +64,8 @@ class ReaperStudio(tk.Tk):
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
         self.plugin_manager = PluginManager()
         self._theme_mode = tk.StringVar(value=self._theme_name)
+        self._input_mode = tk.StringVar(value="keyboard")
+        self._joystick_window: JoystickStudio | None = None
         self.current_file: Path | None = None
         self.project_root: Path | None = None
         self.breakpoints: set[int] = set()
@@ -163,6 +166,18 @@ class ReaperStudio(tk.Tk):
             accelerator="Ctrl+0",
         )
         menu.add_cascade(label="Вид и навигация", menu=view_menu)
+
+        input_menu = tk.Menu(menu, tearoff=False)
+        input_menu.add_command(
+            label="Клавиатура — полноценный редактор",
+            command=self.use_keyboard_mode,
+        )
+        input_menu.add_command(
+            label="Джойстик — упрощённое создание программ",
+            command=self.open_joystick_mode,
+            accelerator="Ctrl+Alt+J",
+        )
+        menu.add_cascade(label="Ввод и доступность", menu=input_menu)
 
         profile_menu = tk.Menu(menu, tearoff=False)
         profile_menu.add_command(label="Профили MCU…", command=self.embedded_show_targets)
@@ -283,6 +298,60 @@ class ReaperStudio(tk.Tk):
         self.show_command_palette()
         return "break"
 
+    def use_keyboard_mode(self) -> None:
+        """Return to the full source editor and its existing keyboard workflow."""
+        window = self._joystick_window
+        if window is not None:
+            try:
+                if window.winfo_exists():
+                    window.close()
+            except tk.TclError:
+                pass
+        self._joystick_window = None
+        self._input_mode.set("keyboard")
+        self.editor.focus_set()
+        self.status.set("Режим «Клавиатура»: полный редактор Reaper готов к вводу кода.")
+
+    def open_joystick_mode(self) -> None:
+        """Open the visual block builder; it emits canonical Reaper source only."""
+        window = self._joystick_window
+        if window is not None:
+            try:
+                if window.winfo_exists():
+                    window.lift()
+                    window.focus_force()
+                    return
+            except tk.TclError:
+                pass
+        self._input_mode.set("joystick")
+        self._joystick_window = JoystickStudio(
+            self,
+            on_insert=self._insert_joystick_source,
+            on_close=self._on_joystick_closed,
+        )
+        self.status.set("Режим «Джойстик»: собирайте программу из готовых блоков.")
+
+    def _insert_joystick_source(self, source: str) -> None:
+        """Insert validated visual output at the caret without executing it."""
+        before = self.editor.get("1.0", "insert")
+        after = self.editor.get("insert", "end-1c")
+        prefix = "" if not before or before.endswith("\n") else "\n"
+        suffix = "" if not after or after.startswith("\n") else "\n"
+        self.editor.insert("insert", prefix + source + suffix)
+        self._input_mode.set("keyboard")
+        self.editor.focus_set()
+        self._schedule_highlight()
+        self._update_cursor_status()
+        self.status.set("Блоки преобразованы в исходный код Reaper и вставлены в редактор. Запуск — только вручную.")
+
+    def _on_joystick_closed(self) -> None:
+        self._joystick_window = None
+        self._input_mode.set("keyboard")
+        try:
+            self.editor.focus_set()
+        except tk.TclError:
+            pass
+
     def show_command_palette(self) -> None:
         """Open a searchable, keyboard-first palette for frequent Studio actions."""
         existing = getattr(self, "_command_palette", None)
@@ -306,6 +375,8 @@ class ReaperStudio(tk.Tk):
         empty = ttk.Label(frame, text="Команды не найдены. Измените поисковый запрос.")
         empty.pack(anchor="w", pady=(6, 0))
         commands = [
+            ("Режим ввода: Клавиатура", self.use_keyboard_mode),
+            ("Режим ввода: Джойстик", self.open_joystick_mode),
             ("Создать файл", self.new_file),
             ("Открыть файл", self.open_file),
             ("Открыть папку проекта", self.open_folder),
@@ -660,6 +731,7 @@ class ReaperStudio(tk.Tk):
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
             "<Control-0>": self.reset_editor_font,
             "<Control-comma>": self.show_motion_settings,
+            "<Control-Alt-j>": self.open_joystick_mode,
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
