@@ -87,6 +87,7 @@ class ReaperStudio(tk.Tk):
         self._motion.fade_in()
         self._bind_shortcuts()
         self.bind_all("<Control-k>", self._command_palette_shortcut, add="+")
+        self.bind_all("<Control-Shift-G>", lambda _event: self.open_gui_builder(), add="+")
         self.editor.bind("<Control-k>", self._command_palette_shortcut, add="+")
         self._insert_starter()
         self.after(50, self._drain_run_queue)
@@ -228,6 +229,12 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="Диагностика и анализ", menu=diagnostics_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False)
+        tools_menu.add_command(
+            label="Визуальный GUI Builder…",
+            command=self.open_gui_builder,
+            accelerator="Ctrl+Shift+G",
+        )
+        tools_menu.add_separator()
         tools_menu.add_command(
             label="Палитра команд…",
             command=self.show_command_palette,
@@ -465,6 +472,27 @@ class ReaperStudio(tk.Tk):
         window.update_idletasks()
         window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
 
+    def open_gui_builder(self) -> None:
+        """Open the visual RGUI designer without interrupting the code editor."""
+        existing = getattr(self, "_gui_builder_window", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                self._gui_builder_window = None
+        try:
+            from reaper.gui_builder_studio import RguiDesignerWindow
+            self._gui_builder_window = RguiDesignerWindow(self)
+        except (ImportError, tk.TclError) as error:
+            messagebox.showerror(
+                "RGUI Studio",
+                f"Cannot open the visual GUI Builder: {error}",
+                parent=self,
+            )
+
     def show_plugins(self) -> None:
         """Manage and run built-in plugins provided by the REAPER host."""
         window = tk.Toplevel(self)
@@ -495,7 +523,8 @@ class ReaperStudio(tk.Tk):
         bar.pack(fill="x")
         for label, command in (
             ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+            ("GUI Builder", self.open_gui_builder), ("Папка", self.open_folder),
+            ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
         ):
             ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
