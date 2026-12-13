@@ -1,7 +1,7 @@
 {
   "schema": "reaper.ecosystem-domain-map.v1",
   "version": "1.0.0",
-  "snapshot_date": "2026-12-09",
+  "snapshot_date": "2026-12-11",
   "repository_scope": "Ivan-VHS",
   "language": {
     "name": "Reaper",
@@ -515,6 +515,57 @@
             "clock.read"
           ],
           "contract": "deterministic notification projection; scheduling and delivery require a separate host effect adapter"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "merge-queue mediation, CI admission policy and cross-language neural orchestration",
+      "source_languages": [
+        "Reaper",
+        "Go",
+        "Python",
+        "C",
+        "C#",
+        "Erlang",
+        "Haskell",
+        "Kotlin",
+        "Malbolge",
+        "PHP",
+        "Rust",
+        "Swift",
+        "SQL",
+        "Lua"
+      ],
+      "namespaces": [
+        "std.merge_queue",
+        "std.neuro"
+      ],
+      "adapter_maturity": "partial",
+      "source_anchors": [
+        "README.md",
+        "policy/",
+        "cmd/mq-orchestrator/",
+        "neuro/",
+        "src/",
+        "sql/"
+      ],
+      "capabilities": [
+        {
+          "id": "merge_queue.admission",
+          "maturity": "partial",
+          "effects": [
+            "pure"
+          ],
+          "contract": "Reaper domain contract validates CI state, human approvals, review-thread resolution, blocking labels, draft state, auto-merge intent and merge-method eligibility; GitHub mutations remain in the SAM controller"
+        },
+        {
+          "id": "neuro.reference_contracts",
+          "maturity": "partial",
+          "effects": [
+            "pure"
+          ],
+          "contract": "bounded deterministic neural model contracts remain separate from provider execution, device access and host orchestration"
         }
       ]
     }
