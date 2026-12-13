@@ -477,3 +477,134 @@ export craft elf64_verify_x86_64_rel(bytes) {
     ]]
 }
 
+
+export craft elf64_write_x86_64_exit_exec(exit_code) {
+    when kind(exit_code) != "number" or exit_code % 1 != 0 or
+         exit_code < 0 or exit_code > 255 {
+        yield ["ERROR", "RPR-ELF-0200", "Linux process exit code must be an integer in 0..255"]
+    }
+    make text_offset := 120
+    make text := [184, 60, 0, 0, 0, 191, exit_code, 0, 0, 0, 15, 5]
+    make file_size := text_offset + size(text)
+    make image_base := 4194304
+    make entry_point := image_base + text_offset
+
+    make ident := [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    make header_fields := [
+        [2, 2], [62, 2], [1, 4], [entry_point, 8],
+        [64, 8], [0, 8], [0, 4],
+        [64, 2], [56, 2], [1, 2], [0, 2], [0, 2], [0, 2]
+    ]
+    vary header := ident
+    each field in header_fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change header := elf64_join(header, encoded[1])
+    }
+    when size(header) != 64 {
+        yield ["ERROR", "RPR-ELF-0201", "internal ET_EXEC header size mismatch"]
+    }
+
+    make program_fields := [
+        [1, 4], [5, 4], [0, 8],
+        [image_base, 8], [image_base, 8],
+        [file_size, 8], [file_size, 8], [4096, 8]
+    ]
+    vary program_header := []
+    each field in program_fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change program_header := elf64_join(program_header, encoded[1])
+    }
+    when size(program_header) != 56 {
+        yield ["ERROR", "RPR-ELF-0202", "internal program header size mismatch"]
+    }
+    make output := elf64_join(header, program_header)
+    change output := elf64_join(output, text)
+    when size(output) != file_size {
+        yield ["ERROR", "RPR-ELF-0203", "internal ET_EXEC file-size mismatch"]
+    }
+    yield ["OK", [
+        "REAPER_ELF64_EXEC_V1",
+        62,
+        entry_point,
+        exit_code,
+        output,
+        ["PT_LOAD", image_base, text_offset, size(text), 5, 4096]
+    ]]
+}
+
+export craft elf64_verify_x86_64_exit_exec(bytes) {
+    when not elf64_bytes_valid(bytes) or size(bytes) != 132 {
+        yield ["ERROR", "RPR-ELF-0210", "Linux exit executable must be exactly 132 bounded bytes"]
+    }
+    when bytes[0] != 127 or bytes[1] != 69 or bytes[2] != 76 or bytes[3] != 70 or
+         bytes[4] != 2 or bytes[5] != 1 or bytes[6] != 1 {
+        yield ["ERROR", "RPR-ELF-0211", "ELF64 executable identification is invalid"]
+    }
+    make object_type := elf64_read_le(bytes, 16, 2)
+    make machine := elf64_read_le(bytes, 18, 2)
+    make version := elf64_read_le(bytes, 20, 4)
+    make entry := elf64_read_le(bytes, 24, 8)
+    make program_offset := elf64_read_le(bytes, 32, 8)
+    make section_offset := elf64_read_le(bytes, 40, 8)
+    make header_size := elf64_read_le(bytes, 52, 2)
+    make program_entry_size := elf64_read_le(bytes, 54, 2)
+    make program_count := elf64_read_le(bytes, 56, 2)
+    make section_entry_size := elf64_read_le(bytes, 58, 2)
+    make section_count := elf64_read_le(bytes, 60, 2)
+    make section_names_index := elf64_read_le(bytes, 62, 2)
+    when object_type[0] != "OK" or machine[0] != "OK" or version[0] != "OK" or
+         entry[0] != "OK" or program_offset[0] != "OK" or section_offset[0] != "OK" or
+         header_size[0] != "OK" or program_entry_size[0] != "OK" or
+         program_count[0] != "OK" or section_entry_size[0] != "OK" or
+         section_count[0] != "OK" or section_names_index[0] != "OK" {
+        yield ["ERROR", "RPR-ELF-0212", "ELF64 executable header is truncated"]
+    }
+    when object_type[1] != 2 or machine[1] != 62 or version[1] != 1 or
+         program_offset[1] != 64 or section_offset[1] != 0 or
+         header_size[1] != 64 or program_entry_size[1] != 56 or
+         program_count[1] != 1 or section_entry_size[1] != 0 or
+         section_count[1] != 0 or section_names_index[1] != 0 {
+        yield ["ERROR", "RPR-ELF-0213", "ELF64 ET_EXEC header shape is invalid"]
+    }
+    when entry[1] != 4194424 {
+        yield ["ERROR", "RPR-ELF-0214", "ELF64 executable entry point is invalid"]
+    }
+    make segment_type := elf64_read_le(bytes, 64, 4)
+    make segment_flags := elf64_read_le(bytes, 68, 4)
+    make segment_offset := elf64_read_le(bytes, 72, 8)
+    make segment_vaddr := elf64_read_le(bytes, 80, 8)
+    make segment_paddr := elf64_read_le(bytes, 88, 8)
+    make segment_file_size := elf64_read_le(bytes, 96, 8)
+    make segment_memory_size := elf64_read_le(bytes, 104, 8)
+    make segment_alignment := elf64_read_le(bytes, 112, 8)
+    when segment_type[0] != "OK" or segment_flags[0] != "OK" or
+         segment_offset[0] != "OK" or segment_vaddr[0] != "OK" or
+         segment_paddr[0] != "OK" or segment_file_size[0] != "OK" or
+         segment_memory_size[0] != "OK" or segment_alignment[0] != "OK" {
+        yield ["ERROR", "RPR-ELF-0215", "ELF64 load program header is truncated"]
+    }
+    when segment_type[1] != 1 or segment_flags[1] != 5 or
+         segment_offset[1] != 0 or segment_vaddr[1] != 4194304 or
+         segment_paddr[1] != 4194304 or segment_file_size[1] != 132 or
+         segment_memory_size[1] != 132 or segment_alignment[1] != 4096 {
+        yield ["ERROR", "RPR-ELF-0216", "ELF64 PT_LOAD segment metadata is invalid"]
+    }
+    when segment_offset[1] % segment_alignment[1] != segment_vaddr[1] % segment_alignment[1] {
+        yield ["ERROR", "RPR-ELF-0217", "ELF64 load segment offset and virtual address are incongruent"]
+    }
+    when bytes[120] != 184 or bytes[121] != 60 or bytes[122] != 0 or
+         bytes[123] != 0 or bytes[124] != 0 or bytes[125] != 191 or
+         bytes[127] != 0 or bytes[128] != 0 or bytes[129] != 0 or
+         bytes[130] != 15 or bytes[131] != 5 {
+        yield ["ERROR", "RPR-ELF-0218", "ELF64 exit syscall instruction sequence is invalid"]
+    }
+    yield ["OK", [
+        "ELF64_X86_64_EXEC_EXIT_V1",
+        entry[1],
+        bytes[126],
+        segment_vaddr[1],
+        segment_file_size[1]
+    ]]
+}
