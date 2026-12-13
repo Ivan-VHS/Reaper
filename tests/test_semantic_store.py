@@ -95,13 +95,12 @@ class SemanticGraphStoreTests(unittest.TestCase):
         self.assertEqual(second.parent_snapshot_id, first.snapshot_id)
         self.assertIn(old_source, second.invalidation["changed_nodes"])
         self.assertIn(new_source, second.invalidation["changed_nodes"])
-        self.assertEqual(second.invalidation["invalidated_nodes"], [
-            node_id
-            for node_id in new_graph.topological_order()
-            if node_id in {middle, next(
-                node.content_id for node in new_graph.nodes if node.operation == "scale"
-            )}
-        ])
+        self.assertIn(middle, second.invalidation["changed_nodes"])
+        scale = next(node.content_id for node in new_graph.nodes if node.operation == "scale")
+        self.assertEqual(
+            second.invalidation["invalidated_nodes"],
+            [node_id for node_id in new_graph.topological_order() if node_id == scale],
+        )
         self.assertEqual(second.invalidation["execution"], "analysis_only")
 
     def test_explicit_invalidation_is_not_collapsed_into_a_noop(self) -> None:
