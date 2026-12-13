@@ -547,9 +547,11 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.current_repo: Repository | None = None
             self._workspace_revision = 0
             self.lsp_sessions: dict[str, LspSession] = {}
+            self._lsp_starting: dict[str, int] = {}
             self.lsp_documents: dict[Path, tuple[str, str, int]] = {}
             self._seen_lsp_diagnostics: dict[tuple[str, str], int] = {}
             self.dap_session: DapSession | None = None
+            self._dap_starting_revision: int | None = None
             self.breakpoints: dict[str, set[int]] = {}
             self._closing = False
             self._build_styles()
@@ -1352,6 +1354,9 @@ def launch_gui(workspace: Path | None = None) -> int:
             session_key = f"{language}@{root}"
             existing = self.lsp_sessions.get(session_key)
             buffer_text = editor.get("1.0", "end-1c")
+            if self._lsp_starting.get(session_key) == self._workspace_revision:
+                self.log(f"LSP startup is already in progress for {session_key}.", pane=self.problems)
+                return
             if existing is not None and existing.channel.running:
                 if path in self.lsp_documents:
                     self.log(f"LSP {language} already has {key} open.", pane=self.problems)
@@ -1369,6 +1374,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return
             self._write_buffer(key, editor)
             workspace_revision = self._workspace_revision
+            self._lsp_starting[session_key] = workspace_revision
 
             def worker() -> None:
                 session = None
@@ -1387,6 +1393,9 @@ def launch_gui(workspace: Path | None = None) -> int:
                     if session is not None:
                         session.shutdown()
                     self.events.put(("engine", f"LSP {language} failed: {error}"))
+                finally:
+                    if self._lsp_starting.get(session_key) == workspace_revision:
+                        self._lsp_starting.pop(session_key, None)
 
             threading.Thread(target=worker, name=f"lsp-{language}", daemon=True).start()
             self.log(f"Starting LSP for {language} in {root}.")
@@ -1530,13 +1539,14 @@ def launch_gui(workspace: Path | None = None) -> int:
             except (StudioError, EngineError) as error:
                 messagebox.showerror(APP_TITLE, str(error))
                 return
-            if self.dap_session is not None and self.dap_session.channel.running:
-                messagebox.showinfo(APP_TITLE, "A DAP session is already active. Stop it before connecting another adapter.")
+            if (self.dap_session is not None and self.dap_session.channel.running) or self._dap_starting_revision == self._workspace_revision:
+                messagebox.showinfo(APP_TITLE, "A DAP session is already active or starting. Stop it before connecting another adapter.")
                 return
             if not messagebox.askyesno(APP_TITLE, f"Launch this program under the configured debugger?\\n\\n{path}\\nAdapter: {' '.join(command)}"):
                 return
             self._write_buffer(key, editor)
             workspace_revision = self._workspace_revision
+            self._dap_starting_revision = workspace_revision
 
             def worker() -> None:
                 session = None
@@ -1561,6 +1571,9 @@ def launch_gui(workspace: Path | None = None) -> int:
                     if session is not None:
                         session.disconnect()
                     self.events.put(("engine", f"DAP {language} failed: {error}"))
+                finally:
+                    if self._dap_starting_revision == workspace_revision:
+                        self._dap_starting_revision = None
 
             threading.Thread(target=worker, name=f"dap-{language}", daemon=True).start()
             self.log(f"Connecting DAP for {language}.")
