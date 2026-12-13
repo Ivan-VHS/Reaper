@@ -15,7 +15,7 @@ The governing rule is:
 
 > Reduce representation, never reduce the program's contract.
 
-The pass must preserve the result, typed operations, dependency order, source spans, verifier acceptance and the explicit boundary between pure computation and effects.
+The pass must preserve the result, typed operations, dependency order, source spans, verifier acceptance and the explicit boundary between total pure computation, checked failures and effects.
 
 ## 2. Four invariants
 
@@ -60,9 +60,9 @@ The caller receives the existing `ReaperOptimizationReport` plus a separate `rem
 
 ## 4. Current safety boundary
 
-The native C17 IR currently represents constants, checked integer arithmetic, bitwise operations, shifts, unary operations and a terminal `RETURN`. The current verified subset is a pure value graph.
+The current native C17 IR has no general I/O or state-write instructions, but it does contain checked arithmetic whose evaluation can produce an observable runtime error. Therefore, the pass is not allowed to discard every unused result: it preserves **all potentially trapping checked operations as roots**, together with their operand dependencies, even when those results do not reach `RETURN`. The current conservative may-trap set includes signed and unsigned checked arithmetic, signed negation and shifts. Constants, bitwise operations and bitwise-not are removable only when not needed by a live or trapping operation.
 
-The pass therefore fails closed when it sees an opcode without an explicit purity rule. This is intentional. When effectful instructions are introduced, their preservation rules must be designed before they can enter this pass. At minimum, future effectful roots must include externally observable I/O, state writes, allocation and release, volatile or atomic operations, calls with unknown effects, traps whose evaluation is observable under the language contract, and control-flow terminators.
+The pass fails closed for opcodes without an explicit preservation rule. When effectful instructions are introduced, their effects must become observable roots before the pass can accept them. At minimum, future roots must cover externally observable I/O, state writes, allocation and release, volatile or atomic operations, calls with unknown effects, and control-flow terminators. A future proof pass may relax conservative retention only when it can establish that a checked operation cannot fail for the actual operands.
 
 The following are not permitted:
 
@@ -82,7 +82,8 @@ No source-language keyword such as `implode` is introduced by this work. No new 
 
 The native optimizer regression suite covers:
 
-- retained transitive dependencies and deletion of unused pure nodes;
+- retained transitive dependencies and deletion of unused total pure nodes;
+- preservation of unused checked division-by-zero and overflow operations as observable failures;
 - identical execution result before and after compaction;
 - preserved source spans and valid remapped references;
 - exact in-place operation;
