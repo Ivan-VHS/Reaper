@@ -964,7 +964,7 @@ def workspace_dependencies(workspace: Path | str, *, max_repositories: int = 50)
     repositories = [root]
     if not (root / ".git").exists():
         repositories.extend(path for path in sorted(root.iterdir())[:max_repositories]
-                            if path.is_dir() and (path / ".git").exists())
+                            if path.is_dir() and not path.is_symlink() and (path / ".git").exists())
     found: list[Dependency] = []
 
     def add(repo: Path, manager: str, name: str, version: Any, manifest: Path) -> None:
@@ -1003,7 +1003,7 @@ def workspace_dependencies(workspace: Path | str, *, max_repositories: int = 50)
                     for entry in entries:
                         name = re.split(r"[<>=!~;\[]", str(entry), maxsplit=1)[0].strip()
                         add(repo, f"pypi:{group}", name, str(entry)[len(name):].strip() or "*", pyproject)
-            except (tomllib.TOMLDecodeError, EngineError) as error:
+            except (EngineError, ValueError) as error:
                 add(repo, "pypi", f"[manifest parse error] {error}", "", pyproject)
         req = repo / "requirements.txt"
         if req.is_file():
@@ -1050,7 +1050,7 @@ def workspace_health(workspace: Path | str) -> dict[str, Any]:
     }
     repositories = [root]
     if not (root / ".git").exists():
-        repositories.extend(path for path in sorted(root.iterdir())[:50] if path.is_dir() and (path / ".git").exists())
+        repositories.extend(path for path in sorted(root.iterdir())[:50] if path.is_dir() and not path.is_symlink() and (path / ".git").exists())
     report["repositories"] = len(repositories)
     for repo in repositories:
         for current, dirs, files in os.walk(repo):
