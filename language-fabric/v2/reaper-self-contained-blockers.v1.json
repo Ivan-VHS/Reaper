@@ -244,7 +244,8 @@
     "Reaper x86-64 checked runtime i64 add/subtract/multiply using SysV AMD64 register arguments and explicit result pointer/status",
     "Independent Reaper ELF64 verifier for the current one-.text ET_REL object profile",
     "Reaper source-to-standalone Linux ELF64 ET_EXEC generator and verifier for a process-exit stub",
-    "Reaper-native HMAC-SHA-256 with RFC 4231 conformance vector and full-length digest comparison"
+    "Reaper-native HMAC-SHA-256 with RFC 4231 conformance vector and full-length digest comparison",
+    "Reaper source string-literal to standalone Linux x86-64 ELF executable using bounded ASCII write syscall and exit"
   ],
   "hard_blockers": [
     "The latest published preview release (preview-2026-12-04) is source-only and has no binary assets; no independently released Reaper stage-0 compiler executable is available as the bootstrap seed.",
