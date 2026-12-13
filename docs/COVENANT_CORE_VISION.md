@@ -24,7 +24,7 @@ Every discovered or authored object is represented by a versioned entity with th
 
 | Field | Meaning |
 |---|---|
-| id | Stable opaque identifier derived from provider, owner, repository and normalized path or provider object ID |
+| id | Stable opaque identifier derived from provider, owner, repository and a slash-normalized, case-preserving relative path or provider object ID |
 | type | Extensible kind such as Core, Utility, UI, Driver, Service, Library, Script, Schema or Contract |
 | owner | Accountable owner identity; unknown ownership is explicitly unknown |
 | version | Declared component version, or an explicit unknown value |
