@@ -1,0 +1,18 @@
+# BUA delivery domain: quality gates, evidence and reproducible release contracts.
+import "../../frameworks/SWO/src/pipeline.rpr" as workflow
+import "../../frameworks/catalog.rpr" as extension_catalog
+import "../../reaper/frameworks/07-foundation/preflight.rpr" as preflight
+import "../../reaper/frameworks/07-foundation/rollback.rpr" as rollback
+
+export workflow
+export extension_catalog
+export preflight
+export rollback
+
+export craft delivery_workflow_validate(stages) {
+    yield workflow["workflow_validate"](stages)
+}
+
+export craft delivery_release_manifest_validate(manifest) {
+    yield workflow["release_manifest_validate"](manifest)
+}
