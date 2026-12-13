@@ -894,6 +894,14 @@ class TaskEngine:
         planned: list[tuple[str, Path, tuple[tuple[str, ...], ...]]] = []
         skipped: list[tuple[str, str]] = []
         for name, repo_root in candidates:
+            try:
+                repo_root.relative_to(workspace_root)
+            except ValueError:
+                skipped.append((name, "checkout path escapes selected workspace"))
+                continue
+            if repo_root.is_symlink():
+                skipped.append((name, "checkout path is a symlink"))
+                continue
             if not repo_root.is_dir() or not (repo_root / ".git").exists():
                 skipped.append((name, "not cloned"))
                 continue
