@@ -1,5 +1,5 @@
 # Reaper Studio Adaptive Experience v1.
-# Twenty-five executable policy contracts for adaptive, contextual and reversible UX.
+# Versioned executable policy contracts for adaptive, contextual and reversible UX.
 # Reaper validates intent and state. Native rendering, sensors and privileged effects
 # remain explicit host-adapter responsibilities.
 
@@ -67,14 +67,21 @@ export craft studio_adaptive_feature_catalog() {
         ["privacy_aura", "Hold-to-reveal live access-flow projection", "policy_implemented", "audited_host_telemetry"],
         ["semantic_time_machine", "Whole-workspace snapshot and restore preview", "policy_implemented", "durable_snapshot_store"],
         ["eco_adaptive_canvas", "Battery and thermal render-budget profile", "policy_implemented", "power_and_gpu_telemetry"],
-        ["universal_rollback", "WAL-gated inverse transaction plan", "policy_implemented", "durable_host_transaction_executor"]
+        ["universal_rollback", "WAL-gated inverse transaction plan", "policy_implemented", "durable_host_transaction_executor"],
+        ["data_sovereignty", "Owner-bound resource and attenuated operation capabilities", "policy_implemented", "dak_capability_broker"],
+        ["attention_compression", "Importance-ranked visible and collapsed context projection", "policy_implemented", "host_attention_renderer"],
+        ["semantic_intent_review", "Consequence acknowledgement and goal-alignment gate", "policy_implemented", "host_action_dispatch"],
+        ["temporal_branches", "Branch merge preview with explicit conflict detection", "policy_implemented", "domain_merge_executor"],
+        ["graceful_degradation", "Host-state degradation and optional-work shedding policy", "policy_implemented", "pytyliki_resilience_adapter"],
+        ["algorithmic_transparency", "Weighted rule contribution explanations and user adjustment", "policy_implemented", "decision_provider"],
+        ["synthetic_silence", "Passive-effect suppression zone", "policy_implemented", "host_effect_router"]
     ]
 }
 
 export craft studio_adaptive_contract_valid() {
     when STUDIO_ADAPTIVE_VERSION != 1 { yield false }
     make features := studio_adaptive_feature_catalog()
-    when size(features) != 25 { yield false }
+    when size(features) != 32 { yield false }
     vary ids := []
     each feature in features {
         when kind(feature) != "list" or size(feature) != 4 { yield false }
