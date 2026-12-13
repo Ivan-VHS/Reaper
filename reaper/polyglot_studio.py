@@ -173,9 +173,10 @@ PROJECT_MARKERS = (
     "build.gradle.kts", "Package.swift", "composer.json", "Gemfile",
     "rebar.config", "build.zig", "Gemfile", "mix.exs", "Package.swift",
     "pom.xml", "build.gradle", "build.gradle.kts", "composer.json",
-    "requirements.txt", "setup.py", "setup.cfg", "*.csproj", "*.sln",
-    "go.work", "package-lock.json",
+    "requirements.txt", "setup.py", "setup.cfg", "go.work",
+    "package-lock.json",
 )
+PROJECT_GLOB_MARKERS = ("*.csproj", "*.sln")
 
 
 def find_project_root(workspace: Path | str, source: Path | str | None = None) -> Path:
@@ -184,7 +185,9 @@ def find_project_root(workspace: Path | str, source: Path | str | None = None) -
     candidate = resolve_workspace_path(root, source) if source is not None else root
     current = candidate if candidate.is_dir() else candidate.parent
     while current.is_relative_to(root):
-        if any((current / marker).exists() for marker in PROJECT_MARKERS):
+        if any((current / marker).exists() for marker in PROJECT_MARKERS) or any(
+            next(current.glob(pattern), None) is not None for pattern in PROJECT_GLOB_MARKERS
+        ):
             return current
         if current == root:
             break
