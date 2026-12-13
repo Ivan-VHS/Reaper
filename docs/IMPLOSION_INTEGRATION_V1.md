@@ -3,7 +3,7 @@
 **Status:** implemented C17 optimizer API; source-language and serialized-IR integration remain separately gated  
 **Canonical concept:** controlled inward consolidation  
 **Owner:** Reaper optimizer / verified native C17 IR  
-**Scope:** the linear, pure-value `ReaperIrModule` declared by `include/reaper/ir.h`
+**Scope:** the linear, typed value `ReaperIrModule` declared by `include/reaper/ir.h`
 
 ## 1. Definition
 
@@ -58,6 +58,7 @@ verified input
 ```
 
 The caller receives the existing `ReaperOptimizationReport` plus a separate `removed_nodes` count. The removal count is structural evidence only; it is not a performance benchmark.
+The existing fixed-point folder reports a diagnostic and returns failure when it encounters a constant expression that itself overflows, divides by zero or uses an invalid shift count. The composed API does not suppress that diagnostic or emit a misleading compact module. The standalone `reaper_ir_implode` pass preserves such checked operations as observable roots when they are already present in a verified executable module.
 
 ## 4. Current safety boundary
 
