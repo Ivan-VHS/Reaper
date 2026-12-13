@@ -8,6 +8,7 @@ import "parser.rpr" as parser
 
 import "type_platform.rpr"
 import "elf64_writer.rpr" as elf64
+import "sha256.rpr" as sha256
 
 export x64_codegen_error(code, message, line, column) {
     yield ["ERROR", code, message, line, column]
@@ -141,6 +142,10 @@ craft x64_package_object(code, value, platform) {
     when object_verified[0] != "OK" {
         yield ["ERROR", "RPR-X64-0060", "independent ELF64 verifier rejected generated machine code: " ++ object_verified[1], 1, 1]
     }
+    make object_digest := sha256["sha256_digest"](object[1][2])
+    when object_digest[0] != "OK" {
+        yield ["ERROR", "RPR-X64-0061", "Reaper SHA-256 failed to digest native object bytes", 1, 1]
+    }
     yield ["OK", [
         "REAPER_NATIVE_CODE_V1",
         platform[1],
@@ -148,7 +153,8 @@ craft x64_package_object(code, value, platform) {
         code,
         object[1][2],
         "ELF64_REL_X86_64",
-        "verified"
+        "verified",
+        object_digest[2]
     ]]
 }
 
@@ -407,12 +413,17 @@ export craft x64_codegen_exit_source_elf64(source, platform) {
     when verified[0] != "OK" {
         yield ["ERROR", verified[1], verified[2], 1, 1]
     }
+    make executable_digest := sha256["sha256_digest"](executable[1][4])
+    when executable_digest[0] != "OK" {
+        yield ["ERROR", "RPR-X64-0062", "Reaper SHA-256 failed to digest executable bytes", 1, 1]
+    }
     yield ["OK", [
         "REAPER_NATIVE_EXECUTABLE_V1",
         platform[1],
         value[1],
         executable[1][4],
         verified[1],
-        "verified"
+        "verified",
+        executable_digest[2]
     ]]
 }
