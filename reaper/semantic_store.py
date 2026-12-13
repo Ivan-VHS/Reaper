@@ -150,6 +150,7 @@ class SemanticGraphStore:
         if self._path.is_symlink():
             raise SemanticStoreError("semantic database path must not be a symbolic link")
         self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._path = self._path.resolve()
         self._initialize()
 
     @property
