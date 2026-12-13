@@ -1,0 +1,486 @@
+{
+  "schema": "vhs.adaptive-distillation-ownership.v1",
+  "version": "1.0.0",
+  "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/ADAPTIVE_DISTILLATION_AND_DOMAIN_OWNERSHIP_V1.md",
+  "registry_owner": "Ivan-VHS/Reaper",
+  "edge_manifest_owner": "Ivan-VHS/Ynifed",
+  "policy": {
+    "ownership_model": "single-canonical-domain-owner",
+    "default_relationship": "none",
+    "direct_peer_source_copy": "deny",
+    "undocumented_runtime_dependency": "deny",
+    "peer_database_mutation": "deny",
+    "shared_product_monolith": "deny",
+    "require_versioned_contract": true,
+    "require_one_primary_repository_per_task": true,
+    "allow_domain_specific_local_adapters": true
+  },
+  "federation_constraints": {
+    "yni_manifest_owner": "Ivan-VHS/Ynifed",
+    "current_member_count": 6,
+    "current_directed_non_self_pair_count": 30,
+    "adp_catalog_expands_catalog_only": true,
+    "graph_expansion_requires_reaper_policy_revision": true,
+    "graph_expansion_requires_ynifed_manifest_change": true,
+    "kungen_default_membership": "outside-runtime-federation"
+  },
+  "repositories": [
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "domain": "Reaper language, compiler/runtime/toolchain, general language policy and cross-project routing",
+      "owns": [
+        "Reaper syntax and semantics",
+        "Reaper compiler/runtime/toolchain",
+        "general language policy",
+        "cross-project work router",
+        "ADP policy and domain ownership catalogue"
+      ],
+      "does_not_own": [
+        "peer DSL semantics",
+        "peer product algorithms",
+        "Duck OS kernel",
+        "audio DSP",
+        "mathematical claims",
+        "KUNGEN curriculum",
+        "fleet merge execution"
+      ],
+      "may_consume": [
+        "versioned contracts from all listed repositories"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "domain": "Bounded native systems mechanisms and reproducible processor/host measurements",
+      "owns": [
+        "processor and ISA facts",
+        "SIMD and bounded numerical/native kernels",
+        "memory and ABI primitives",
+        "bounded host diagnostics and measurements",
+        "Pytyliki language surfaces"
+      ],
+      "does_not_own": [
+        "device/driver package evidence",
+        "OS kernel lifecycle",
+        "audio-domain DSP",
+        "general Reaper language semantics"
+      ],
+      "may_consume": [
+        "Reaper language/policy contracts",
+        "Duck OS native target contracts",
+        "versioned OPlague or VentuSample interface requests only when explicitly published"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "domain": "Read-only device inventory and driver-package evidence",
+      "owns": [
+        "PnP/device inventory",
+        "hardware-ID normalization and candidate evidence",
+        "bounded INF/ZIP/UDRV package inspection",
+        "selected signature metadata",
+        "OPL and OPLAG inspection semantics",
+        "ordered evidence cases"
+      ],
+      "does_not_own": [
+        "driver install/load/remove/enable/disable",
+        "firmware mutation",
+        "kernel/device lifecycle",
+        "general CPU benchmarking",
+        "audio modules"
+      ],
+      "may_consume": [
+        "versioned generic native mechanisms from Pytyliki",
+        "read-only evidence consumer contracts from Duck OS",
+        "Reaper language tooling where explicitly used"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "domain": "Audio generation, DSP, sample production and offline rendering",
+      "owns": [
+        "sample generation and chopping",
+        "audio DSP and effects",
+        "musical timebase and arrangement behavior",
+        "audio routing and sequencing",
+        "offline render and analysis",
+        "sample-pack and audio preset contracts"
+      ],
+      "does_not_own": [
+        "general-purpose compiler",
+        "generic processor inventory",
+        "OS kernel",
+        "fleet merge automation"
+      ],
+      "may_consume": [
+        "Reaper language tooling",
+        "Pytyliki generic numeric/native primitives only after ABI and parity evidence"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    },
+    {
+      "id": "duck-os",
+      "repository": "Ivan-VHS/DAK",
+      "domain": "Duck OS boot/kernel/platform and canonical MORA shell/session",
+      "owns": [
+        "Duck OS boot and kernel",
+        "native OS/platform contracts",
+        "device lifecycle and driver integration",
+        "system services",
+        "MORA desktop/session/compositor",
+        "OS-owned applications and packaging"
+      ],
+      "does_not_own": [
+        "general-purpose language semantics",
+        "generic benchmark engine",
+        "read-only driver-package analysis",
+        "audio DSP/sample modules",
+        "fleet merge controller"
+      ],
+      "may_consume": [
+        "Reaper policy/language contracts",
+        "Pytyliki bounded native mechanisms",
+        "OPlague read-only evidence artifacts"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "domain": "K3 mathematical research and scientific records",
+      "owns": [
+        "K3 definitions and notation",
+        "axioms and assumptions",
+        "claims, theorems and proof records",
+        "counterexamples and epistemic status",
+        "scientific citations and primary source documents",
+        "reproducible computational experiment definitions"
+      ],
+      "does_not_own": [
+        "general-purpose proof compiler",
+        "OS/runtime",
+        "general developer workbench",
+        "peer language semantics"
+      ],
+      "may_consume": [
+        "Reaper workflow/record tooling",
+        "immutable finite-computation evidence with provenance where permitted by Kaskad policy"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    },
+    {
+      "id": "memento",
+      "repository": "Ivan-VHS/MEMENTO",
+      "domain": "RIFT local-first attention workspace",
+      "owns": [
+        "task/memo/alert schemas",
+        "RIFT lifecycle and validation",
+        "deterministic notification projections",
+        "Capsule persistence and recovery",
+        "undo/redo and local outbox semantics",
+        "MORA panel contract when used as a consumer"
+      ],
+      "does_not_own": [
+        "YNI repository topology",
+        "federation edge manifests",
+        "fleet merge operations",
+        "general engineering decision archive"
+      ],
+      "may_consume": [
+        "Reaper reference runtime for documented .rpr examples",
+        "Duck OS MORA host/panel interface only when versioned"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    },
+    {
+      "id": "ynifed",
+      "repository": "Ivan-VHS/Ynifed",
+      "domain": "YNI federation manifests, typed repository contracts and engineering decision context",
+      "owns": [
+        "YNI grammar and manifest semantics",
+        "repository identities and directed edge IDs",
+        "versioned federation link/contract records",
+        "read-only reachability and impact traces",
+        "ecosystem engineering decision archive"
+      ],
+      "does_not_own": [
+        "peer source trees and product implementations",
+        "GitHub network mutation or merge execution",
+        "general task/memo/alert lifecycle",
+        "general-purpose language runtime"
+      ],
+      "may_consume": [
+        "Reaper policy and language contracts",
+        "peer-published interface metadata and evidence only"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    },
+    {
+      "id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "domain": "Automated GitHub pull-request eligibility and fleet auto-merge queue",
+      "owns": [
+        "merge eligibility policy for SAM fleet operation",
+        "speculative merge queue planning",
+        "GitHub auto-merge request adapter",
+        "merge attempt idempotency and audit receipts"
+      ],
+      "does_not_own": [
+        "general repository CI and release pipelines",
+        "immediate or bypass merge",
+        "general language semantics",
+        "peer project domain code",
+        "all-purpose workflow automation"
+      ],
+      "may_consume": [
+        "Reaper language semantics and SAM's canonical .rpr policy contract"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    },
+    {
+      "id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "domain": "KUNGEN karate-dō school doctrine, curriculum and governance",
+      "owns": [
+        "Okinawan New-School Shotokan Kungen identity",
+        "THE QUIET FORM movement standard",
+        "kihon/kata/kumite curriculum",
+        "school-specific combinations and method modules",
+        "assessment, competition and safety protocols",
+        "historical-vs-authorial source distinctions"
+      ],
+      "does_not_own": [
+        "general software platform or runtime",
+        "peer programming-language rules",
+        "OS/audio/hardware modules",
+        "generic all-purpose martial-arts catalogue"
+      ],
+      "may_consume": [
+        "documentation and publishing outputs only through explicit, non-runtime adapters"
+      ],
+      "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
+    }
+  ],
+  "permitted_flows": [
+    {
+      "id": "reaper-to-peer-language-contracts",
+      "producer": "reaper",
+      "consumer": "pytyliki",
+      "artifact": "Reaper language/tooling and cross-project policy contracts",
+      "transport": "versioned release or source-pinned contract",
+      "effects": [
+        "read"
+      ],
+      "status": "contract-bound"
+    },
+    {
+      "id": "reaper-to-oplague-tooling",
+      "producer": "reaper",
+      "consumer": "oplague",
+      "artifact": "Reaper tooling used by explicitly documented OPL workflows",
+      "transport": "versioned release or source-pinned contract",
+      "effects": [
+        "read",
+        "local-execute"
+      ],
+      "status": "contract-bound"
+    },
+    {
+      "id": "reaper-to-ventusample-language",
+      "producer": "reaper",
+      "consumer": "ventusample",
+      "artifact": "Reaper language semantics/toolchain",
+      "transport": "versioned release or source-pinned contract",
+      "effects": [
+        "read",
+        "local-execute"
+      ],
+      "status": "contract-bound"
+    },
+    {
+      "id": "reaper-to-duck-policy",
+      "producer": "reaper",
+      "consumer": "duck-os",
+      "artifact": "Duck OS source-level policy contracts",
+      "transport": "versioned source-level contract",
+      "effects": [
+        "read"
+      ],
+      "status": "specified-only-unless-runtime-evidence"
+    },
+    {
+      "id": "reaper-to-memento-runtime",
+      "producer": "reaper",
+      "consumer": "memento",
+      "artifact": "Reaper reference runtime for RIFT examples",
+      "transport": "pinned version or commit",
+      "effects": [
+        "read",
+        "local-execute"
+      ],
+      "status": "documented"
+    },
+    {
+      "id": "reaper-to-ynifed-policy",
+      "producer": "reaper",
+      "consumer": "ynifed",
+      "artifact": "Reaper source-level policy and language semantics",
+      "transport": "versioned source-level contract",
+      "effects": [
+        "read"
+      ],
+      "status": "contract-bound"
+    },
+    {
+      "id": "reaper-to-sam-policy",
+      "producer": "reaper",
+      "consumer": "sam",
+      "artifact": "SAM merge_queue_policy.rpr and Reaper semantics",
+      "transport": "pinned Reaper runtime plus SAM-owned policy file",
+      "effects": [
+        "read",
+        "local-execute"
+      ],
+      "status": "documented"
+    },
+    {
+      "id": "reaper-to-kaskad-workflow",
+      "producer": "reaper",
+      "consumer": "kaskad",
+      "artifact": "Research workflow validation and deterministic report tooling",
+      "transport": "versioned contract",
+      "effects": [
+        "read",
+        "local-execute"
+      ],
+      "status": "documented"
+    },
+    {
+      "id": "pytyliki-to-duck-native",
+      "producer": "pytyliki",
+      "consumer": "duck-os",
+      "artifact": "Generic bounded native mechanisms and host measurement interfaces",
+      "transport": "versioned ABI/library contract",
+      "effects": [
+        "read",
+        "local-execute"
+      ],
+      "status": "only-after-parity-evidence"
+    },
+    {
+      "id": "pytyliki-to-ventu-primitives",
+      "producer": "pytyliki",
+      "consumer": "ventusample",
+      "artifact": "Generic numeric/native primitives, never audio-domain algorithms",
+      "transport": "versioned ABI/library contract",
+      "effects": [
+        "read",
+        "local-execute"
+      ],
+      "status": "only-after-parity-evidence"
+    },
+    {
+      "id": "pytyliki-to-oplague-parsers",
+      "producer": "pytyliki",
+      "consumer": "oplague",
+      "artifact": "Generic bounded parser or native safety primitive, never device/driver domain rules",
+      "transport": "versioned ABI/library contract",
+      "effects": [
+        "read",
+        "local-execute"
+      ],
+      "status": "only-after-parity-evidence"
+    },
+    {
+      "id": "oplague-to-duck-evidence",
+      "producer": "oplague",
+      "consumer": "duck-os",
+      "artifact": "Read-only device and driver-package evidence",
+      "transport": "versioned evidence/report schema",
+      "effects": [
+        "read"
+      ],
+      "status": "contract-bound"
+    },
+    {
+      "id": "kaskad-to-reaper-math-artifacts",
+      "producer": "kaskad",
+      "consumer": "reaper",
+      "artifact": "Mathematical definitions and reproducible evidence used by research workflows",
+      "transport": "immutable versioned artifact with provenance",
+      "effects": [
+        "read"
+      ],
+      "status": "artifact-only-no-runtime-dependency"
+    },
+    {
+      "id": "memento-to-duck-mora-panel",
+      "producer": "memento",
+      "consumer": "duck-os",
+      "artifact": "MEMENTO task/memo/alert panel adapter contract",
+      "transport": "versioned panel API/schema",
+      "effects": [
+        "read"
+      ],
+      "status": "specified-only-until-activated"
+    }
+  ],
+  "explicit_non_flows": [
+    {
+      "from": "any peer repository",
+      "to": "any other peer repository",
+      "rule": "No direct source-tree copying, hidden imports, shared database writes or undeclared runtime dependency."
+    },
+    {
+      "from": "any repository except VentuSample",
+      "to": "VentuSample audio domain",
+      "rule": "Do not create or retain competing audio-domain modules outside VentuSample."
+    },
+    {
+      "from": "any repository except Duck OS",
+      "to": "MORA shell/session/compositor",
+      "rule": "Adapters/panels only; no competing desktop shell implementation."
+    },
+    {
+      "from": "any repository except SAM",
+      "to": "automated GitHub fleet auto-merge side effects",
+      "rule": "No competing fleet auto-merge controller or immediate merge adapter."
+    },
+    {
+      "from": "Ynifed",
+      "to": "peer source trees",
+      "rule": "YNI traces graph metadata; it does not merge, copy or execute peer source."
+    },
+    {
+      "from": "OPlague",
+      "to": "driver and firmware mutation",
+      "rule": "Read-only evidence only."
+    },
+    {
+      "from": "Kaskad",
+      "to": "native ABI/runtime/build dependency",
+      "rule": "No direct native ABI, runtime or build dependency; computation is external evidence only."
+    }
+  ],
+  "directory_policy": {
+    "federation": "local contract documents and fixtures only; canonical YNI graph semantics and edge registry belong to Ynifed",
+    "integrations": "thin local adapters only; never shadow implementations",
+    "automation": "domain-local actions only; fleet merge authority belongs to SAM",
+    "mora": "Duck OS owns shell/session/compositor; peers may implement panels/adapters only",
+    "design_system": "repository-local product identity unless a separately versioned shared contract exists",
+    "schemas": "producer owns canonical schema; consumers may pin fixtures but not redefine producer semantics",
+    "math": "Kaskad owns K3 research definitions and truth-status records",
+    "empty_or_generic_roots": "must not be copied mechanically; require local owner, code/doc consumer and lifecycle"
+  },
+  "change_control": {
+    "ownership_transfer_requires": "same reviewed change updates this policy, registry, producer/consumer contracts and affected local boundary docs",
+    "exceptions_require": "Architecture Decision Record with owner, rationale, duration and exit condition",
+    "retirement_requires": "consumer inventory, migration evidence, compatibility plan and explicit removal PR"
+  }
+}
