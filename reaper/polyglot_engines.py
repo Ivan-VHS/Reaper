@@ -706,7 +706,6 @@ class TaskEngine:
                 "rust": (lookup("cargo"), "clippy", "--all-targets"),
                 "go": (lookup("go"), "vet", "./..."),
                 "node": (lookup("npx"), "tsc", "--noEmit"),
-                "c": (lookup("clang-tidy"),),
                 "java": (lookup("gradle"), "check"),
                 "kotlin": (lookup("gradle"), "check"),
                 "swift": (lookup("swift"), "test"),
@@ -721,6 +720,8 @@ class TaskEngine:
             command = choices.get(name)
             if command and command[0]:
                 return (tuple(command),)
+            if name == "c" and source is not None and lookup("clang-tidy"):
+                return ((lookup("clang-tidy"), str(Path(source).expanduser().resolve())),)
         if task == "format":
             source_path = Path(source).expanduser().resolve() if source is not None else None
             if name == "python" and lookup("ruff"):
@@ -794,8 +795,13 @@ class TaskEngine:
                 return ((lookup("go"), "test", "-bench=.", "-run=^$", "./..."),)
             if name == "rust" and lookup("cargo"):
                 return ((lookup("cargo"), "bench", "--workspace"),)
-            if name == "python" and source is not None and lookup("pyperf"):
-                return ((lookup("pyperf"), "timeit", "-s", f"import runpy; runpy.run_path({str(Path(source).resolve())!r})"),)
+            if name == "python" and source is not None:
+                source_path = Path(source).expanduser().resolve()
+                if lookup("pyperf"):
+                    return ((lookup("pyperf"), "timeit", "-s", "import runpy",
+                              f"runpy.run_path({str(source_path)!r})"),)
+                return ((python, "-m", "timeit", "-n", "1", "-r", "3", "-s",
+                         "import runpy", f"runpy.run_path({str(source_path)!r})"),)
         return ()
 
     @staticmethod
