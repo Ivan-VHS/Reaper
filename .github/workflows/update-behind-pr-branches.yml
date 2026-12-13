@@ -1,11 +1,8 @@
 name: Update Behind Pull Request Branches
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches: [main]
   schedule:
-    - cron: "17 * * * *"
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 # Updating a same-repository PR branch requires write access to contents
