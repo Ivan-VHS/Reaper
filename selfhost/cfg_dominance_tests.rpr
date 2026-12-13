@@ -41,6 +41,9 @@ assert(not unreachable[0] and unreachable[1] == "RPR-CFG-DOM-0004", "unreachable
 make missing_entry := cfg_dom["cfg_dominators_compute"]([[0, []]], 7)
 assert(not missing_entry[0] and missing_entry[1] == "RPR-CFG-DOM-0005", "unknown entry block must be rejected")
 
+make oversized_id := cfg_dom["cfg_dominators_compute"]([[4294967296, []]], 4294967296)
+assert(not oversized_id[0] and oversized_id[1] == "RPR-CFG-DOM-0001", "block IDs must fit the uint32 ABI")
+
 assert(not cfg_dom["cfg_dominates"](["INVALID"], 0, 1), "malformed dominance reports must be rejected")
 
 emit "REAPER_CFG_DOMINANCE_CONFORMANCE_OK"
