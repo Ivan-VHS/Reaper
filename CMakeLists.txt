@@ -206,7 +206,7 @@ if(UNIX)
 endif()
 
 # The static core is also linked into the optional shared ABI bridge.
-set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core reaper_bua PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 
 add_library(reaper_system STATIC src/system.c)
@@ -248,6 +248,19 @@ endif()
 add_library(reaper_ffi_shared SHARED src/ffi.c)
 target_include_directories(reaper_ffi_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_ffi_shared PRIVATE reaper_core)
+
+# BUA is the consumer-facing aggregate for the canonical language/runtime base.
+target_link_libraries(reaper_bua PUBLIC
+    reaper_core
+    reaper_system
+    reaper_dabi64_desktop
+    reaper_dabi64_process
+    reaper_ffi
+    reaper_strict_types_v1
+    reaper_execution_trace
+    reaper_most_text
+    reaper_ui_extent
+)
 set_target_properties(reaper_ffi_shared PROPERTIES
  OUTPUT_NAME reaper_ffi
  WINDOWS_EXPORT_ALL_SYMBOLS ON
@@ -625,7 +638,7 @@ endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_bua ARCHIVE DESTINATION lib)
-install(FILES include/reaper/bua.h DESTINATION include/reaper)
+install(FILES include/reaper/bua.h include/reaper/bua_core.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
