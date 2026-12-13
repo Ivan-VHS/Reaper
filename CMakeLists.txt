@@ -653,7 +653,7 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
-install(TARGETS reaper_bua ARCHIVE DESTINATION lib)
+install(TARGETS reaper_bua reaper_typed_registry ARCHIVE DESTINATION lib)
 install(FILES include/reaper/bua.h include/reaper/bua_core.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
