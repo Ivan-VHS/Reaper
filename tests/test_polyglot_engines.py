@@ -64,6 +64,11 @@ while True:
         "textDocument/hover": {"contents": {"kind": "plaintext", "value": "fake hover"}},
         "textDocument/definition": [],
         "textDocument/references": [],
+        "textDocument/documentSymbol": [{"name": "main", "kind": 12, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 10}}, "selectionRange": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 4}}}],
+        "workspace/symbol": [{"name": "main", "kind": 12, "location": {"uri": "file:///main.py", "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 4}}}}],
+        "textDocument/codeAction": [{"title": "Apply safe fix", "kind": "quickfix", "edit": {}}],
+        "textDocument/rename": {"changes": {"file:///main.py": [{"range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 5}}, "newText": "renamed"}]}},
+        "textDocument/semanticTokens/full": {"data": [0, 0, 5, 1, 0]},
         "shutdown": None,
     }.get(method, {})
     payload = json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}).encode("utf-8")
@@ -315,6 +320,20 @@ class LspTransportTests(unittest.TestCase):
             self.assertEqual(completions[0]["label"], "polyglotCompletion")
             hover = session.hover(uri, 0, 1)
             self.assertIn("fake hover", hover["contents"]["value"])
+            symbols = session.document_symbols(uri)
+            self.assertEqual(symbols[0]["name"], "main")
+            workspace_symbols = session.workspace_symbols("main")
+            self.assertEqual(workspace_symbols[0]["name"], "main")
+            actions = session.code_actions(
+                uri,
+                {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 5}},
+                session.diagnostics(uri),
+            )
+            self.assertEqual(actions[0]["title"], "Apply safe fix")
+            rename = session.rename(uri, 0, 0, "renamed")
+            self.assertIn("changes", rename)
+            tokens = session.semantic_tokens(uri)
+            self.assertEqual(tokens["data"][0], 0)
             session.shutdown()
 
 
