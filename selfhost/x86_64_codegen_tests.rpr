@@ -201,6 +201,31 @@ make windows_exit := backend["x64_codegen_exit_source_elf64"](
 assert(windows_exit[0] == "ERROR" and windows_exit[1] == "RPR-X64-0050",
        "Linux syscall executable backend must reject non-Linux targets")
 
+make print_source := backend["x64_codegen_print_source_elf64"](
+    "\"Reaper\\n\"", 7, linux
+)
+assert(print_source[0] == "OK", "Reaper source string must compile into standalone print executable")
+assert(print_source[1][0] == "REAPER_NATIVE_PRINT_EXECUTABLE_V1" and
+       print_source[1][2] == "Reaper\n" and print_source[1][5][0] == "ELF64_X86_64_PRINT_EXEC_V1",
+       "Reaper print executable metadata mismatch")
+assert(print_source[1][3] == [82, 101, 97, 112, 101, 114, 10],
+       "Reaper print source was not lowered to the exact ASCII bytes")
+make print_digest_check := sha256["sha256_verify_digest"](
+    print_source[1][4], print_source[1][6]
+)
+assert(print_digest_check[0] == "OK" and print_digest_check[1],
+       "Reaper print executable digest mismatch")
+
+make non_ascii_print := backend["x64_codegen_print_source_elf64"](
+    "\"Привет\"", 0, linux
+)
+assert(non_ascii_print[0] == "ERROR" and non_ascii_print[1] == "RPR-X64-0070",
+       "native ASCII print backend must reject non-ASCII text instead of corrupting UTF-8")
+
+make non_string_print := backend["x64_codegen_print_source_elf64"]("42", 0, linux)
+assert(non_string_print[0] == "ERROR" and non_string_print[1] == "RPR-X64-0077",
+       "native print backend must require a string literal")
+
 make positive_overflow := ["literal", "NUMBER", "9223372036854775808", 1, 1]
 make positive_overflow_result := backend["x64_codegen_elf64"](positive_overflow, linux)
 assert(positive_overflow_result[0] == "ERROR" and positive_overflow_result[1] == "RPR-X64-0003", "positive i64 overflow must fail")
