@@ -101,7 +101,7 @@ PORTFOLIO_PRODUCTS: tuple[PortfolioProduct, ...] = (
             ("cockos", "Cockos audio module", "Legacy audio/recording concept retained for traceability only.", "excluded: audio modules live only in VentuSample"),
             ("concrete-thump", "Concrete Thump", "Legacy beat/chant preparation concept retained for traceability only.", "excluded: audio modules live only in VentuSample"),
             ("kernel", "Kernel and desktop host", "Kernel services, compositor, IPC, drivers and native DABI64 host.", "in progress; not asserted as complete"),
-        )), ("open-repository",),
+        )), ("open-repository", "open-workbench"),
     ),
     PortfolioProduct(
         "pytyliki", "Pytyliki", "Pytyliki", "C11 processor diagnostics and bounded benchmark workbench.",
@@ -170,7 +170,7 @@ PORTFOLIO_PRODUCTS: tuple[PortfolioProduct, ...] = (
     ),
     PortfolioProduct(
         "memento", "MEMENTO", "MEMENTO", "Local-first tasks, memos and alerts built around RIFT.",
-        "Qt 6 desktop application / native C11 contracts",
+        "Qt 6 downloadable host application / native C11 contracts",
         _features((
             ("tasks", "Tasks, memos and alerts", "Typed, versioned RIFT stickers with bounded fields and lifecycle.", "implemented"),
             ("projection", "Notification projection", "Deterministic due-record projection using injected time.", "implemented; no background delivery"),
@@ -306,16 +306,39 @@ def resolve_action(
                                 repo, {"DRY_RUN": "1"}, timeout_seconds=180)
 
     if action_id == "open-workbench":
-        script_candidates: dict[str, tuple[Path, ...]] = {
-            "pytyliki": (repo / "desktop/pytyliki_desktop.py",),
+        candidates: dict[str, tuple[Path, ...]] = {
+            "dak": (
+                repo / "build/desktop-native/Release/duckos-desktop.exe",
+                repo / "build/desktop-native/duckos-desktop.exe",
+                repo / "build/desktop-native/Release/duckos-desktop",
+                repo / "build/desktop-native/duckos-desktop",
+            ),
+            "pytyliki": (
+                repo / "dist/Pytyliki-Workbench.exe",
+                repo / "desktop/pytyliki_desktop.py",
+            ),
             "oplague": (repo / "oplague_app.py",),
+            "ventusample": (
+                repo / "build/Release/VentuSample.exe",
+                repo / "build/VentuSample.exe",
+                repo / "build/Release/VentuSample",
+                repo / "build/VentuSample",
+            ),
             "kaskad": (repo / "desktop/kaskad_desktop.py",),
+            "ynifed": (repo / "desktop/ynifed_desktop.py",),
+            "memento": (
+                repo / "build/desktop/Release/memento-desktop.exe",
+                repo / "build/desktop/memento-desktop.exe",
+                repo / "build/desktop/Release/memento-desktop",
+                repo / "build/desktop/memento-desktop",
+            ),
         }
-        target = next((path for path in script_candidates.get(product.id, ()) if path.is_file()), None)
+        target = next((path for path in candidates.get(product.id, ()) if path.is_file()), None)
         if target is not None:
-            return ActionResolution(action_id, True, "Launch documented local workbench",
-                                    (sys.executable, str(target)), repo, timeout_seconds=120)
-        return _unavailable(action_id, "No verified workbench entrypoint was found for this checkout.")
+            command = (str(target.resolve()),) if target.suffix.lower() in {".exe", ".app"} or os.access(target, os.X_OK) else (sys.executable, str(target))
+            return ActionResolution(action_id, True, "Launch verified local workbench",
+                                    command, repo, timeout_seconds=120)
+        return _unavailable(action_id, "No built workbench or documented desktop entrypoint was found in this checkout.")
 
     return _unavailable(action_id, "Action is not supported by the native portfolio adapter.")
 
