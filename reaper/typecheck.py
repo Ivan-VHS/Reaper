@@ -198,6 +198,19 @@ class TypeChecker:
             if statement.kind == "function":
                 self._check_function(statement)
         self._visit_block_contents(tree)
+        from .ownership import check_ownership
+        for item in check_ownership(tree, self.filename):
+            self.diagnostics.append(TypeDiagnostic(
+                item.code,
+                item.message,
+                item.span.line,
+                item.span.col,
+                severity=item.severity,
+                span=item.span,
+                syntax_mode=getattr(tree.token, "syntax_mode", "classic"),
+                locale=getattr(tree.token, "locale", "en"),
+                details=dict(item.details or {}),
+            ))
         inferred_effects = self._infer_function_effects()
         self._validate_function_effects(inferred_effects)
         summaries = tuple(
