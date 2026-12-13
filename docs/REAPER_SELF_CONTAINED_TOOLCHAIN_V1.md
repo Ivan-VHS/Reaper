@@ -19,7 +19,7 @@ A compiler cannot execute before a machine-code executable exists. The practical
 - artifact SHA-256 digest and release signature;
 - a reproducibility record linking it to the prior Reaper compiler stage.
 
-Stage 0 is already a Reaper compiler executable; it is not a dependency on Python, C or another source-language compiler. A new machine starts from this verified binary and Reaper source. The seed is a binary trust root, not a foreign language toolchain.
+Stage 0 must be an already-built Reaper compiler executable; it is not a dependency on Python, C or another source-language compiler. No such binary seed is attached to the latest published preview release yet, so the current project cannot start a fully Reaper-only clean-room bootstrap from the published release artifacts. A new machine starts from this verified binary and Reaper source. The seed is a binary trust root, not a foreign language toolchain.
 
 The CPU ISA, executable file format, firmware entry contract and operating-system syscall ABI are unavoidable machine/platform interfaces. They are not additional programming languages. Reaper must generate target instructions and binary structures directly rather than requiring textual Assembly or a foreign assembler.
 
@@ -73,7 +73,7 @@ These legacy components remain temporary verification aids. They must be replace
 
 ## 8. Tracked dependency blocker census
 
-The current branch contains 2,557 tracked files. The machine-readable snapshot is `language-fabric/v2/reaper-self-contained-blockers.v1.json` with its schema beside it. Counts are tracked-file counts, not a claim that every file is invoked in every build stage:
+The latest published preview release is `preview-2026-12-04` (published 2026-12-05): its release metadata identifies it as source-only and contains no binary assets. There is therefore no released Reaper stage-0 compiler executable currently available as the bootstrap seed. The current branch contains 2,557 tracked files. The machine-readable snapshot is `language-fabric/v2/reaper-self-contained-blockers.v1.json` with its schema beside it. Counts are tracked-file counts, not a claim that every file is invoked in every build stage:
 
 | Surface | Tracked files | Current blocker |
 |---|---:|---|
