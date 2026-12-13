@@ -4,7 +4,7 @@
 **Domain:** programming language, compiler, semantic contracts and cross-project orchestration  
 **Centre:** Flow Compiler / VHS Foundry
 
-This document applies the [portfolio architecture](IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md) to Reaper itself. The machine-readable path and ownership map is [.vhs/repository-architecture.v1.json](../.vhs/repository-architecture.v1.json).
+This document applies the [portfolio architecture](IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md) to Reaper itself. The machine-readable path and ownership map is [.vhs/repository-architecture.v1.json](../.vhs/repository-architecture.v1.json). Naming and compatibility decisions follow the [Ivan-VHS Naming Standard v1](IVAN_VHS_NAMING_STANDARD_V1.md).
 
 ## Local layers
 
