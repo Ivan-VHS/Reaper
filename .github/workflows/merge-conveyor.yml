@@ -1,9 +1,6 @@
 name: Merge Conveyor
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   pull_request_review:
     types: [submitted, edited, dismissed]
   workflow_run:
@@ -34,15 +31,19 @@ concurrency:
 
 jobs:
   verified-mainline-consolidation:
+    name: Auto-Merge Eligibility
     if: >-
-      github.event_name == 'push' ||
-      github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'pull_request' ||
-      github.event_name == 'workflow_run' ||
-      (github.event_name == 'pull_request_review' &&
-       github.event.pull_request.base.ref == 'main' &&
-       github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name != 'workflow_run' ||
+       github.event.workflow_run.head_branch != 'main') &&
+      (
+        github.event_name == 'push' ||
+        github.event_name == 'schedule' ||
+        github.event_name == 'workflow_dispatch' ||
+        github.event_name == 'workflow_run' ||
+        (github.event_name == 'pull_request_review' &&
+         github.event.pull_request.base.ref == 'main' &&
+         github.event.pull_request.head.repo.full_name == github.repository)
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
