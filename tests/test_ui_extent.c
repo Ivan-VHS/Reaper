@@ -59,6 +59,24 @@ int main(void) {
     assert(columns == 1u && rows == 2u && flag == 1);
     assert(!reaper_ui_grid_plan(0u, 80.0, 8.0, 300.0, 1, &columns, &rows, &flag));
 
+    assert(reaper_ui_snap_coordinate(13.2, 0.0, 8.0, &resolved) && resolved == 16.0);
+    assert(reaper_ui_snap_coordinate(-13.2, 0.0, 8.0, &resolved) && resolved == -16.0);
+    assert(reaper_ui_snap_coordinate(4.0, 0.0, 8.0, &resolved) && resolved == 8.0);
+    assert(!reaper_ui_snap_coordinate(NAN, 0.0, 8.0, &resolved));
+    assert(!reaper_ui_snap_coordinate(10.0, 0.0, 0.0, &resolved));
+
+    assert(reaper_ui_contrast_ratio("#000000", "#FFFFFF", &resolved));
+    assert(fabs(resolved - 21.0) < 0.000001);
+    assert(reaper_ui_contrast_meets("#767676", "#FFFFFF", 4.5, &flag) && flag == 1);
+    assert(reaper_ui_contrast_meets("#777777", "#FFFFFF", 4.5, &flag) && flag == 0);
+    assert(!reaper_ui_contrast_ratio("#FFF", "#FFFFFF", &resolved));
+    assert(!reaper_ui_contrast_ratio("#GG0000", "#FFFFFF", &resolved));
+    assert(!reaper_ui_contrast_meets("#000000", "#FFFFFF", 0.5, &flag));
+
+    assert(reaper_ui_target_size_meets_minimum(44.0, 44.0, 44.0, 44.0, &flag) && flag == 1);
+    assert(reaper_ui_target_size_meets_minimum(43.0, 44.0, 44.0, 44.0, &flag) && flag == 0);
+    assert(!reaper_ui_target_size_meets_minimum(NAN, 44.0, 44.0, 44.0, &flag));
+
     puts("Reaper UI extent tests passed.");
     return 0;
 }
