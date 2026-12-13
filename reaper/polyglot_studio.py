@@ -144,7 +144,14 @@ TOOLCHAINS = (
     ("omnisharp", "lsp"), ("sourcekit-lsp", "lsp"), ("phpactor", "lsp"),
     ("solargraph", "lsp"), ("lua-language-server", "lsp"), ("zls", "lsp"),
     ("marksman", "lsp"), ("yaml-language-server", "lsp"),
-    ("gofmt", "format"), ("swift-format", "format"),
+    ("vscode-json-language-server", "lsp"), ("vscode-html-language-server", "lsp"),
+    ("vscode-css-language-server", "lsp"), ("sql-language-server", "lsp"),
+    ("erlang_ls", "lsp"), ("elixir-ls", "lsp"), ("OmniSharp", "lsp"),
+    ("ruff", "lint-format"), ("mypy", "analysis"), ("pytest", "test"),
+    ("pip-audit", "security"), ("govulncheck", "security"), ("cargo-audit", "security"),
+    ("cargo-llvm-cov", "coverage"), ("clang-tidy", "analysis"), ("prettier", "format"),
+    ("rubocop", "lint"), ("luacheck", "lint"), ("hlint", "lint"), ("sqlfluff", "lint"),
+    ("swift-format", "format"), ("gofmt", "format"), ("mkdocs", "docs"),
     ("gdb", "debug"), ("lldb", "debug"), ("lldb-dap", "debug"),
     ("codelldb", "debug"), ("dlv", "debug"), ("debugpy", "debug"),
     ("reaper-lsp", "lsp"), ("reaper-dap", "debug"),
@@ -171,10 +178,8 @@ PROJECT_MARKERS = (
     ".git", ".vhs-ide.json", "pyproject.toml", "Cargo.toml", "go.mod",
     "package.json", "CMakeLists.txt", "pom.xml", "build.gradle",
     "build.gradle.kts", "Package.swift", "composer.json", "Gemfile",
-    "rebar.config", "build.zig", "Gemfile", "mix.exs", "Package.swift",
-    "pom.xml", "build.gradle", "build.gradle.kts", "composer.json",
-    "requirements.txt", "setup.py", "setup.cfg", "go.work",
-    "package-lock.json",
+    "rebar.config", "build.zig", "mix.exs", "requirements.txt",
+    "setup.py", "setup.cfg", "go.work", "package-lock.json",
 )
 PROJECT_GLOB_MARKERS = ("*.csproj", "*.sln")
 
