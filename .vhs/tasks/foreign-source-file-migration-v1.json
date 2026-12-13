@@ -9,7 +9,8 @@
     "reaper",
     "c",
     "python",
-    "json"
+    "json",
+    "markdown"
   ],
   "rationale": "Move percentile calculation into packaged Reaper source; Python validates input and adapts results. C17 provides a tested native rank primitive."
 }
