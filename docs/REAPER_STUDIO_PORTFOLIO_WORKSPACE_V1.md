@@ -72,7 +72,7 @@ The first adapter set is intentionally narrow and source-backed:
 | Pytyliki | Benchmark | Runs the bounded suite with three repeats and JSON output |
 | OPlague | Inspect package | Runs `tools/udrv_inspector.py <selected-file> --json` for an existing local input |
 | Pytyliki, OPlague, Kaskad, Ynifed | Launch workbench | Starts the verified Python desktop entrypoint, if present |
-| DAK, VentuSample, MEMENTO | Launch native desktop | Starts the named CMake desktop target only when the built executable exists |
+| VentuSample, MEMENTO | Launch native desktop | Starts the named CMake desktop target only when the built executable exists |
 | SAM | Fleet dry-run | Runs the repository script with `DRY_RUN=1` and its explicit federation configuration |
 
 All subprocess calls use argv arrays, `shell=False`, a fixed repository working directory, timeouts, captured output, and bounded display buffers. Package inspection requires an existing file within the configured workspace root. The SAM action is explicitly a dry-run; it does not request a merge.
