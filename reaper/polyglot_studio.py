@@ -161,6 +161,28 @@ def resolve_workspace_path(workspace: Path | str, candidate: Path | str) -> Path
     return resolved
 
 
+PROJECT_MARKERS = (
+    ".git", ".vhs-ide.json", "pyproject.toml", "Cargo.toml", "go.mod",
+    "package.json", "CMakeLists.txt", "pom.xml", "build.gradle",
+    "build.gradle.kts", "Package.swift", "composer.json", "Gemfile",
+    "rebar.config", "build.zig",
+)
+
+
+def find_project_root(workspace: Path | str, source: Path | str | None = None) -> Path:
+    """Find the nearest native project root inside the selected workspace."""
+    root = Path(workspace).expanduser().resolve()
+    candidate = resolve_workspace_path(root, source) if source is not None else root
+    current = candidate if candidate.is_dir() else candidate.parent
+    while current.is_relative_to(root):
+        if any((current / marker).exists() for marker in PROJECT_MARKERS):
+            return current
+        if current == root:
+            break
+        current = current.parent
+    return root
+
+
 def detect_language(path: Path | str) -> str:
     """Detect a language from a filename or extension; unknown files remain editable."""
     item = Path(path)
@@ -902,8 +924,13 @@ def launch_gui(workspace: Path | None = None) -> int:
                 messagebox.showinfo(APP_TITLE, "Open a workspace first.")
                 return
             source = resolve_workspace_path(self.workspace, key) if key else None
+            project_root = find_project_root(self.workspace, source)
+            if source is None and self.current_repo is not None:
+                selected_root = self._repo_local_path(self.current_repo)
+                if selected_root is not None and (selected_root / ".git").exists():
+                    project_root = selected_root
             try:
-                plan = task_plan(self.workspace, task, source)
+                plan = task_plan(project_root, task, source)
             except StudioError as error:
                 messagebox.showerror(APP_TITLE, str(error))
                 return
@@ -913,7 +940,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             pretty = "\n".join("  " + " ".join(argv) for argv in plan)
             if not messagebox.askyesno(APP_TITLE, f"This will execute project code or build tools in the selected workspace.\n\n{task.upper()} plan:\n{pretty}\n\nRun only trusted source code. Continue?"):
                 return
-            self._run_async(plan, self.workspace, f"{task.upper()}")
+            self._run_async(plan, project_root, f"{task.upper()}")
 
         def _run_async(self, plan: Sequence[Sequence[str]], cwd: Path, label: str, *, pane: str = "output") -> None:
             def worker() -> None:
@@ -971,9 +998,9 @@ def launch_gui(workspace: Path | None = None) -> int:
         def git_action(self, action: str) -> None:
             if not self.workspace:
                 return
-            root = self._git_root(self.workspace)
+            root = self._active_git_root()
             if root is None:
-                self.log("No Git repository found in the workspace root.")
+                self.log("Select a repository or open a source file inside a Git checkout.")
                 return
             try:
                 argv = git_command(root, action)
@@ -990,6 +1017,27 @@ def launch_gui(workspace: Path | None = None) -> int:
             for candidate in (current, *current.parents):
                 if (candidate / ".git").exists():
                     return candidate
+            return None
+
+        def _repo_local_path(self, repo: Repository) -> Path | None:
+            if self.workspace is None:
+                return None
+            if self.workspace.name.casefold() == repo.folder_name.casefold() and (self.workspace / ".git").exists():
+                return self.workspace
+            return self.workspace / repo.folder_name
+
+        def _active_git_root(self) -> Path | None:
+            if self.workspace is None:
+                return None
+            key, _editor = self._current()
+            if key:
+                return self._git_root(resolve_workspace_path(self.workspace, key))
+            if (self.workspace / ".git").exists():
+                return self.workspace
+            if self.current_repo is not None:
+                selected_root = self._repo_local_path(self.current_repo)
+                if selected_root is not None:
+                    return self._git_root(selected_root)
             return None
 
         def stage_current(self) -> None:
@@ -1011,9 +1059,9 @@ def launch_gui(workspace: Path | None = None) -> int:
         def commit(self) -> None:
             if not self.workspace:
                 return
-            root = self._git_root(self.workspace)
+            root = self._active_git_root()
             if root is None:
-                self.log("No Git repository found.", pane=self.git_output)
+                self.log("Select a repository or open a source file inside a Git checkout.", pane=self.git_output)
                 return
             message = simpledialog.askstring(APP_TITLE, "Commit message (only already-staged files will be committed):")
             if not message:
@@ -1052,13 +1100,17 @@ def launch_gui(workspace: Path | None = None) -> int:
             name = selected[0]
             self.current_repo = next((repo for repo in FLEET if repo.name == name), None)
             if self.current_repo:
-                local = self.workspace / name if self.workspace else None
-                state = "present" if local and local.is_dir() else "not cloned"
+                local = self._repo_local_path(self.current_repo)
+                state = "present" if local and local.is_dir() and (local / ".git").exists() else "not cloned"
                 self.context_label.set(f"{name}\n{self.current_repo.role}\n\nLanguages: {', '.join(self.current_repo.languages)}\nLocal checkout: {state}\n\nGitHub: {self.current_repo.url.removesuffix('.git')}")
 
         def clone_selected(self) -> None:
             if not self.workspace or not self.current_repo:
                 messagebox.showinfo(APP_TITLE, "Select a repository in the Fleet tab and open a parent workspace first.")
+                return
+            local = self._repo_local_path(self.current_repo)
+            if local is not None and (local / ".git").exists():
+                self.log(f"{self.current_repo.name} is already the active local checkout.", pane=self.git_output)
                 return
             self._clone_repositories((self.current_repo,))
 
@@ -1067,7 +1119,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 self.choose_workspace()
             if not self.workspace:
                 return
-            missing = tuple(repo for repo in FLEET if not (self.workspace / repo.folder_name).exists())
+            missing = tuple(repo for repo in FLEET if (self._repo_local_path(repo) is None or not self._repo_local_path(repo).exists()))
             if not missing:
                 self.log("All listed fleet repositories already have local folders.")
                 return
@@ -1111,7 +1163,8 @@ def launch_gui(workspace: Path | None = None) -> int:
         def sync_fleet(self) -> None:
             if not self.workspace:
                 return
-            repositories = tuple(repo for repo in FLEET if (self.workspace / repo.folder_name / ".git").exists())
+            local_repositories = tuple((repo, self._repo_local_path(repo)) for repo in FLEET)
+            repositories = tuple((repo, path) for repo, path in local_repositories if path is not None and (path / ".git").exists())
             if not repositories:
                 self.log("No cloned fleet repositories found.")
                 return
@@ -1124,8 +1177,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             root = self.workspace
 
             def worker() -> None:
-                for repo in repositories:
-                    cwd = root / repo.folder_name
+                for repo, cwd in repositories:
                     result = subprocess.run([git, "fetch", "--all", "--prune"], cwd=cwd,
                                             shell=False, capture_output=True, text=True,
                                             errors="replace", timeout=MAX_TASK_SECONDS, check=False)
@@ -1138,8 +1190,8 @@ def launch_gui(workspace: Path | None = None) -> int:
         def open_selected_repo(self) -> None:
             if not self.workspace or not self.current_repo:
                 return
-            path = self.workspace / self.current_repo.folder_name
-            if path.is_dir():
+            path = self._repo_local_path(self.current_repo)
+            if path is not None and path.is_dir():
                 self._set_workspace(path)
             else:
                 messagebox.showinfo(APP_TITLE, f"{self.current_repo.name} is not cloned under the current workspace.")
@@ -1149,8 +1201,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return
             repos = []
             for repo in FLEET:
-                path = self.workspace / repo.folder_name
-                repos.append(f"{'●' if (path / '.git').exists() else '○'}  {repo.name:<12} {', '.join(repo.languages)}")
+                path = self._repo_local_path(repo)
+                repos.append(f"{'●' if path is not None and (path / '.git').exists() else '○'}  {repo.name:<12} {', '.join(repo.languages)}")
             self.log("FLEET OVERVIEW\n" + "\n".join(repos), pane=self.problems)
 
         def show_language_matrix(self) -> None:
