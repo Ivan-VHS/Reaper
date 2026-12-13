@@ -135,6 +135,15 @@ else()
     target_compile_options(reaper_strict_types_v1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Bounded language grammar, variance, effects and ownership analysis.
+add_library(reaper_language_foundations STATIC src/language_foundations.c)
+target_include_directories(reaper_language_foundations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_language_foundations PRIVATE /W4)
+else()
+    target_compile_options(reaper_language_foundations PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
@@ -295,6 +304,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-strict-types-v1-tests PRIVATE reaper_strict_types_v1)
  reaper_enable_native_test_assertions(reaper-strict-types-v1-tests)
  add_test(NAME native-strict-domain-types-v1 COMMAND reaper-strict-types-v1-tests)
+
+ add_executable(reaper-language-foundations-tests tests/test_language_foundations.c)
+ target_link_libraries(reaper-language-foundations-tests PRIVATE reaper_language_foundations)
+ reaper_enable_native_test_assertions(reaper-language-foundations-tests)
+ add_test(NAME native-language-foundations-v1 COMMAND reaper-language-foundations-tests)
 
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
