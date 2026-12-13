@@ -253,3 +253,256 @@ cleanup:
     free(next);
     return success;
 }
+
+
+static int mark_live_reference(
+    unsigned char *live,
+    size_t current_index,
+    uint32_t reference,
+    size_t node_index,
+    ReaperIrError *error
+) {
+    if (reference == REAPER_IR_NO_VALUE || (size_t)reference >= current_index) {
+        return fail(error, node_index, "implosion encountered an invalid dependency reference");
+    }
+    live[reference] = 1U;
+    return 1;
+}
+
+static int compact_reference(
+    uint32_t original_reference,
+    const size_t *remap,
+    uint32_t *compacted_reference,
+    size_t node_index,
+    ReaperIrError *error
+) {
+    size_t mapped = remap[original_reference];
+    if (mapped == SIZE_MAX || mapped >= (size_t)REAPER_IR_NO_VALUE) {
+        return fail(error, node_index, "implosion could not resolve a live dependency");
+    }
+    *compacted_reference = (uint32_t)mapped;
+    return 1;
+}
+
+int reaper_ir_implode(
+    const ReaperIrModule *input,
+    ReaperIrNode *output,
+    size_t output_capacity,
+    size_t *output_length,
+    size_t *removed_nodes,
+    ReaperIrError *error
+) {
+    if (output_length != NULL) *output_length = 0U;
+    if (removed_nodes != NULL) *removed_nodes = 0U;
+    if (error != NULL) {
+        error->node_index = 0U;
+        error->message[0] = '\\0';
+    }
+    if (input == NULL || output_length == NULL || removed_nodes == NULL ||
+        (input->length != 0U && (input->nodes == NULL || output == NULL))) {
+        return fail(error, 0U, "input, output storage, length and removal count are required");
+    }
+    if (!reaper_ir_verify(input, error)) return 0;
+    if (input->length == 0U) {
+        return fail(error, 0U, "executable IR must contain exactly one terminal RETURN");
+    }
+    if (input->length > SIZE_MAX / sizeof(size_t) ||
+        input->length > SIZE_MAX / sizeof(ReaperIrNode)) {
+        return fail(error, 0U, "IR module exceeds implosion workspace limits");
+    }
+
+    size_t return_count = 0U;
+    size_t return_index = 0U;
+    for (size_t i = 0U; i < input->length; ++i) {
+        if (input->nodes[i].opcode == REAPER_IR_OP_RETURN) {
+            ++return_count;
+            return_index = i;
+        }
+    }
+    if (return_count != 1U || return_index != input->length - 1U) {
+        return fail(error, return_index,
+            "implosion requires exactly one terminal RETURN");
+    }
+
+    unsigned char *live = calloc(input->length, sizeof *live);
+    size_t *remap = malloc(input->length * sizeof *remap);
+    ReaperIrNode *compacted = malloc(input->length * sizeof *compacted);
+    if (live == NULL || remap == NULL || compacted == NULL) {
+        free(live);
+        free(remap);
+        free(compacted);
+        return fail(error, 0U, "unable to allocate bounded implosion workspace");
+    }
+
+    for (size_t i = 0U; i < input->length; ++i) remap[i] = SIZE_MAX;
+    live[return_index] = 1U;
+
+    /*
+     * IR references always point backwards, so one reverse pass computes the
+     * complete transitive dependency closure without recursion or a work queue.
+     */
+    for (size_t cursor = input->length; cursor > 0U; --cursor) {
+        size_t i = cursor - 1U;
+        const ReaperIrNode *node = &input->nodes[i];
+        if (live[i] == 0U) continue;
+
+        switch (node->opcode) {
+        case REAPER_IR_OP_CONST_I64:
+        case REAPER_IR_OP_CONST_U32:
+            break;
+        case REAPER_IR_OP_NEG_I64:
+        case REAPER_IR_OP_BIT_NOT_I64:
+        case REAPER_IR_OP_RETURN:
+            if (!mark_live_reference(live, i, node->lhs, i, error)) goto cleanup;
+            break;
+        case REAPER_IR_OP_ADD_I64:
+        case REAPER_IR_OP_SUB_I64:
+        case REAPER_IR_OP_MUL_I64:
+        case REAPER_IR_OP_DIV_I64:
+        case REAPER_IR_OP_ADD_U32:
+        case REAPER_IR_OP_SUB_U32:
+        case REAPER_IR_OP_MUL_U32:
+        case REAPER_IR_OP_DIV_U32:
+        case REAPER_IR_OP_BIT_AND_I64:
+        case REAPER_IR_OP_BIT_OR_I64:
+        case REAPER_IR_OP_BIT_XOR_I64:
+        case REAPER_IR_OP_SHL_I64:
+        case REAPER_IR_OP_SHR_I64:
+            if (!mark_live_reference(live, i, node->lhs, i, error) ||
+                !mark_live_reference(live, i, node->rhs, i, error)) {
+                goto cleanup;
+            }
+            break;
+        default:
+            (void)fail(error, i,
+                "implosion refuses an opcode without an explicit purity rule");
+            goto cleanup;
+        }
+    }
+
+    size_t retained_count = 0U;
+    for (size_t i = 0U; i < input->length; ++i) {
+        if (live[i] != 0U) ++retained_count;
+    }
+    if (output_capacity < retained_count) {
+        (void)fail(error, return_index,
+            "output capacity is smaller than the live dependency closure");
+        goto cleanup;
+    }
+
+    size_t write_index = 0U;
+    for (size_t i = 0U; i < input->length; ++i) {
+        if (live[i] == 0U) continue;
+        if (write_index >= (size_t)REAPER_IR_NO_VALUE) {
+            (void)fail(error, i, "compacted IR exceeds the value-reference range");
+            goto cleanup;
+        }
+
+        ReaperIrNode node = input->nodes[i];
+        switch (node.opcode) {
+        case REAPER_IR_OP_NEG_I64:
+        case REAPER_IR_OP_BIT_NOT_I64:
+        case REAPER_IR_OP_RETURN:
+            if (!compact_reference(node.lhs, remap, &node.lhs, i, error))
+                goto cleanup;
+            break;
+        case REAPER_IR_OP_ADD_I64:
+        case REAPER_IR_OP_SUB_I64:
+        case REAPER_IR_OP_MUL_I64:
+        case REAPER_IR_OP_DIV_I64:
+        case REAPER_IR_OP_ADD_U32:
+        case REAPER_IR_OP_SUB_U32:
+        case REAPER_IR_OP_MUL_U32:
+        case REAPER_IR_OP_DIV_U32:
+        case REAPER_IR_OP_BIT_AND_I64:
+        case REAPER_IR_OP_BIT_OR_I64:
+        case REAPER_IR_OP_BIT_XOR_I64:
+        case REAPER_IR_OP_SHL_I64:
+        case REAPER_IR_OP_SHR_I64:
+            if (!compact_reference(node.lhs, remap, &node.lhs, i, error) ||
+                !compact_reference(node.rhs, remap, &node.rhs, i, error)) {
+                goto cleanup;
+            }
+            break;
+        case REAPER_IR_OP_CONST_I64:
+        case REAPER_IR_OP_CONST_U32:
+            break;
+        default:
+            (void)fail(error, i,
+                "implosion refuses an opcode without an explicit purity rule");
+            goto cleanup;
+        }
+
+        remap[i] = write_index;
+        compacted[write_index] = node;
+        ++write_index;
+    }
+
+    {
+        ReaperIrModule result = { compacted, retained_count, input->source_bytes };
+        if (!reaper_ir_verify(&result, error)) goto cleanup;
+    }
+
+    memcpy(output, compacted, retained_count * sizeof *output);
+    *output_length = retained_count;
+    *removed_nodes = input->length - retained_count;
+    free(live);
+    free(remap);
+    free(compacted);
+    return 1;
+
+cleanup:
+    free(live);
+    free(remap);
+    free(compacted);
+    return 0;
+}
+
+int reaper_ir_optimize_executable(
+    const ReaperIrModule *input,
+    ReaperIrNode *output,
+    size_t output_capacity,
+    size_t *output_length,
+    size_t max_iterations,
+    ReaperOptimizationReport *report,
+    size_t *removed_nodes,
+    ReaperIrError *error
+) {
+    if (output_length != NULL) *output_length = 0U;
+    if (removed_nodes != NULL) *removed_nodes = 0U;
+    if (report != NULL) {
+        report->iterations = 0U;
+        report->folded_nodes = 0U;
+        report->converged = 0;
+    }
+    if (input == NULL || output_length == NULL || removed_nodes == NULL ||
+        report == NULL || (input->length != 0U && input->nodes == NULL)) {
+        return fail(error, 0U,
+            "input, output length, report and removal count are required");
+    }
+    if (input->length > SIZE_MAX / sizeof(ReaperIrNode)) {
+        return fail(error, 0U, "IR module exceeds executable optimizer workspace limits");
+    }
+
+    ReaperIrNode *folded_nodes = NULL;
+    if (input->length != 0U) {
+        folded_nodes = malloc(input->length * sizeof *folded_nodes);
+        if (folded_nodes == NULL) {
+            return fail(error, 0U,
+                "unable to allocate executable optimizer workspace");
+        }
+    }
+
+    size_t folded_length = 0U;
+    if (!reaper_ir_optimize_fixed_point(input, folded_nodes, input->length,
+            &folded_length, max_iterations, report, error)) {
+        free(folded_nodes);
+        return 0;
+    }
+
+    ReaperIrModule folded = { folded_nodes, folded_length, input->source_bytes };
+    int success = reaper_ir_implode(&folded, output, output_capacity,
+        output_length, removed_nodes, error);
+    free(folded_nodes);
+    return success;
+}
