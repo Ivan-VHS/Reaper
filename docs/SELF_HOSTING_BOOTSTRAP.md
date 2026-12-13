@@ -26,9 +26,9 @@ This is an initial compiler-core slice, not a complete semantic analyzer, optimi
 
 ### Stage 4: Reaper-authored bounded bytecode VM
 
-`selfhost/bytecode.rpr` now includes an executable interpreter for its verified stack-bytecode v1 profile. The VM itself is written in Reaper and supports typed scalar constants/arguments, unary and binary numeric operations, comparisons, boolean operations, string concatenation and return. It enforces per-execution instruction and stack budgets, validates tagged runtime values, rejects division by zero and detects signed i64 overflow. The independent `selfhost/bytecode_vm_tests.rpr` corpus covers success, type/arity errors, overflow and resource limits.
+`selfhost/bytecode.rpr` now includes an executable interpreter for its verified stack-bytecode v1 profile. `selfhost/native_expression_pipeline.rpr` ties the Reaper-authored tokenizer, Pratt parser, bytecode lowerer/verifier and VM into one source-to-execution API. The VM itself is written in Reaper and supports typed scalar constants/arguments, unary and binary numeric operations, comparisons, boolean operations, string concatenation and return. It enforces per-execution instruction and stack budgets, validates tagged runtime values, rejects division by zero and detects signed i64 overflow. The independent `selfhost/bytecode_vm_tests.rpr` corpus covers success, type/arity errors, overflow and resource limits.
 
-This is a real Reaper-authored VM slice, but it is still hosted by the current reference interpreter when CI runs the source. The bytecode profile remains expression-oriented: there are no general function calls, branch/loop bytecode, aggregate layouts, async/actor scheduling, host effects or native machine-code execution through this VM. It is not a replacement for the repository's complete runtime yet.
+This is a real Reaper-authored VM slice, but it is still hosted by the current reference interpreter when CI runs the source. The bytecode profile remains expression-oriented: there are no general function calls, branch/loop bytecode, aggregate layouts, async/actor scheduling or host effects. It is not a replacement for the repository's complete runtime yet.
 
 ### Reaper-only bootstrap gate
 
@@ -59,7 +59,7 @@ The existing Python test harness only launches these `.rpr` programs through the
 | 1 | Pratt expression parser | Expression grammar is implemented in Reaper; statement grammar and canonical AST parity remain open |
 | 2 | Semantic analysis | Scalar expression type checks and symbol resolution exist; whole-program scopes, effects, regions and full differential parity remain open |
 | 3 | Canonical IR and verifier | Versioned scalar expression IR and stack verification exist; canonical whole-program IR and full verifier coverage remain open |
-| 4 | Bytecode VM | Reaper-written scalar stack VM executes a verified pure subset with explicit budgets; calls, CFG control flow, aggregate values and host effects remain open |
+| 4 | Bytecode VM | Reaper source is tokenized, Pratt-parsed, lowered to verified scalar stack bytecode and executed with explicit budgets; general calls, CFG control flow, aggregate values and host effects remain open |
 | 5 | Optimizer | Bounded scalar constant folding exists; fixed-point passes, equivalence checks and reproducible optimization remain open |
 | 6 | Native code generation and objects | Reaper writes a narrow x86-64 ELF64 ET_REL object from a supplied machine-code `.text` byte array and symbol table; instruction selection, relocation records, multiple sections, linking, loading and executable emission remain incomplete |
 | 7 | Bootstrap closure | Not complete; a prebuilt Reaper seed must rebuild the compiler and release without foreign toolchains on a clean host |
