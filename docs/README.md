@@ -95,7 +95,6 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [Platform evidence contract](PLATFORM_EVIDENCE_CONTRACT.md) — versioned WHEA/EDAC event envelopes and trust boundaries.
 - [NTSR / КНФ-20 scientific corpus review](https://github.com/Ivan-VHS/DAK/blob/main/docs/SCIENTIFIC_CORPUS_REVISION_STANDARD_V1.md) — terminology, formal assumptions, proof/evidence boundaries, conformance reproducibility and semantic compaction for language, IR and ABI claims (dependency: DAK #282).
 
-- [Music Genre Language v1](MUSIC_GENRE_LANGUAGE_V1.md) — native genre descriptor grammar, deterministic blend, semantic distance and implementation boundaries.
 - [Semantic domain lexicons v1](SEMANTIC_LEXICONS_V1.md) — five ordered, exact 20-entry metadata columns and Reaper-native validation.
 - [Semantic Vocabulary Engine v1](SEMANTIC_VOCABULARY_V1.md) — eight Reaper-native 20-entry English vocabulary profiles with exact lookup and Tree-walk / VM validation.
 - [Semantic domain ecosystem v1](SEMANTIC_DOMAIN_ECOSYSTEM_V1.md) — ownership and evidence boundaries across Reaper, DAK, VentuSample, Pytyliki, OPlague and Kaskad.
@@ -191,3 +190,4 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 - [HC-CRG policy core v1](HC_CRG_POLICY_V1.md) — voluntary participation, evidence maturity, lifecycle review gates and explicit separation from biological device operation.
 
 - [Resource Handles, File I/O and SQLite Runtime v1](RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md) — versioned HIR/MIR resource types, ownership, Path, block I/O, SQLite, transaction cleanup and C17 bootstrap contract.
+
