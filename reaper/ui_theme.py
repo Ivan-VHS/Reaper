@@ -1,4 +1,4 @@
-"""Dak white-blue-red theme primitives for Reaper Studio."""
+"""UTKA Imperial Noir semantic theme primitives for Reaper Studio."""
 from __future__ import annotations
 
 import ctypes
