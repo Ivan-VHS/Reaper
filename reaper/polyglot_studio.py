@@ -171,7 +171,10 @@ PROJECT_MARKERS = (
     ".git", ".vhs-ide.json", "pyproject.toml", "Cargo.toml", "go.mod",
     "package.json", "CMakeLists.txt", "pom.xml", "build.gradle",
     "build.gradle.kts", "Package.swift", "composer.json", "Gemfile",
-    "rebar.config", "build.zig",
+    "rebar.config", "build.zig", "Gemfile", "mix.exs", "Package.swift",
+    "pom.xml", "build.gradle", "build.gradle.kts", "composer.json",
+    "requirements.txt", "setup.py", "setup.cfg", "*.csproj", "*.sln",
+    "go.work", "package-lock.json",
 )
 
 
