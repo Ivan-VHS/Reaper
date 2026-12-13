@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
@@ -1026,6 +1027,17 @@ def launch_gui(workspace: Path | None = None) -> int:
                         self.events.put((pane, result.stdout))
                     if result.stderr:
                         self.events.put((pane, result.stderr))
+                    combined = "\n".join(part for part in (result.stdout, result.stderr) if part)
+                    if combined:
+                        try:
+                            items = parse_diagnostics(combined, root=cwd, source=label.casefold())
+                        except EngineError:
+                            items = []
+                        if items:
+                            rendered = [f"{label} · normalized diagnostics · {len(items)}"]
+                            for item in items:
+                                rendered.append(f"{item.severity.upper()} {item.path}:{item.line}:{item.column} [{item.source}] {item.message}")
+                            self.events.put(("diagnostics", "\n".join(rendered)))
                     if result.returncode != 0:
                         self.events.put((pane, f"{label} stopped with exit code {result.returncode}"))
                         return
@@ -1692,6 +1704,13 @@ def launch_gui(workspace: Path | None = None) -> int:
                     if not messagebox.askyesno(APP_TITLE, f"Discard unsaved changes in {key}?"):
                         self._closing = False
                         return
+            for session in tuple(self.lsp_sessions.values()):
+                try:
+                    session.shutdown()
+                except EngineError:
+                    pass
+            if self.dap_session is not None:
+                self.dap_session.disconnect()
             self.root.destroy()
 
     root = tk.Tk()
