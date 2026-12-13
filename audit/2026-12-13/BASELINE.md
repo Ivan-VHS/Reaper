@@ -49,3 +49,8 @@ This change records the first evidence-backed inventory pass. The CSV lists ever
 ## Main-branch protection remediation
 
 - P1: [#842 — enforce default-branch review and required CI protection](https://github.com/Ivan-VHS/Reaper/issues/842). This issue is an administrator action; branch protection/ruleset writes are not available through the connected GitHub integration in this session.
+
+
+## Security disclosure
+
+The existing `SECURITY.md` defines the Beelzebul scanner. This branch adds a distinct private vulnerability reporting and coordinated-disclosure section while preserving the scanner policy. It does not invent a contact address or response-time SLA.
