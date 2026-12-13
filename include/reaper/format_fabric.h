@@ -123,6 +123,7 @@ typedef int (*ReaperMalbolgeReadByte)(void *context, uint8_t *value);
 typedef int (*ReaperMalbolgeWriteByte)(void *context, uint8_t value);
 
 typedef struct {
+    /* Cumulative maximum VM instructions across all resumptions of this VM. */
     uint64_t max_steps;
     size_t max_output_bytes;
 } ReaperMalbolgeBudget;
