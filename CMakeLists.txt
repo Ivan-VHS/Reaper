@@ -45,6 +45,15 @@ target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/i
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Bounded C17 ASCII fast path for KORA two-word boundary signatures.
+add_library(reaper_kora_boundary STATIC src/kora_boundary.c)
+target_include_directories(reaper_kora_boundary PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_kora_boundary PRIVATE /W4)
+else()
+    target_compile_options(reaper_kora_boundary PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_capability_suite STATIC src/capability_suite.c)
 target_include_directories(reaper_capability_suite PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(UNIX)
@@ -483,6 +492,15 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-snapshot-audit-tests)
  add_test(NAME native-snapshot-audit COMMAND reaper-snapshot-audit-tests)
 
+ add_executable(reaper-kora-boundary-tests tests/test_kora_boundary.c)
+ target_link_libraries(reaper-kora-boundary-tests PRIVATE reaper_kora_boundary)
+ if(MSVC)
+     target_compile_options(reaper-kora-boundary-tests PRIVATE /UNDEBUG)
+ else()
+     target_compile_options(reaper-kora-boundary-tests PRIVATE -UNDEBUG)
+ endif()
+ add_test(NAME native-kora-boundary-signature COMMAND reaper-kora-boundary-tests)
+
  add_executable(reaper-processor-control-tests tests/test_processor_control.c)
  target_link_libraries(reaper-processor-control-tests PRIVATE reaper_core)
  add_test(NAME native-processor-control COMMAND reaper-processor-control-tests)
@@ -620,4 +638,6 @@ install(TARGETS reaper_ffi_shared
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(TARGETS reaper_kora_boundary ARCHIVE DESTINATION lib)
+install(FILES include/reaper/kora_boundary.h DESTINATION include/reaper)
 install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
