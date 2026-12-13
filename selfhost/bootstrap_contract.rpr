@@ -55,6 +55,13 @@ craft bootstrap_digest_valid(value) {
     yield true
 }
 
+craft bootstrap_digest_is_zero(value) {
+    each character in value {
+        when character != "0" { yield false }
+    }
+    yield true
+}
+
 export craft bootstrap_missing_components(components) {
     vary missing := []
     each required in bootstrap_required_components() {
@@ -97,6 +104,8 @@ export craft bootstrap_contract_make(
     platform_abi,
     stage0_digest,
     compiler_source_digest,
+    stage0_binary_available,
+    stage0_signature_verified,
     components,
     foreign_languages,
     foreign_toolchains,
@@ -114,12 +123,14 @@ export craft bootstrap_contract_make(
         components,
         foreign_languages,
         foreign_toolchains,
-        stages
+        stages,
+        stage0_binary_available,
+        stage0_signature_verified
     ]
 }
 
 export craft bootstrap_contract_validate(contract) {
-    when kind(contract) != "list" or size(contract) != 12 or contract[0] != "REAPER_BOOTSTRAP_V1" {
+    when kind(contract) != "list" or size(contract) != 14 or contract[0] != "REAPER_BOOTSTRAP_V1" {
         yield [false, "RPR-BOOT-0001", "expected REAPER_BOOTSTRAP_V1"]
     }
     when contract[1] != "Reaper" or contract[2] != ".rpr" {
@@ -140,6 +151,15 @@ export craft bootstrap_contract_validate(contract) {
          kind(contract[10]) != "list" {
         yield [false, "RPR-BOOT-0006", "component and foreign-dependency inventories must be lists"]
     }
+    when kind(contract[12]) != "boolean" or kind(contract[13]) != "boolean" {
+        yield [false, "RPR-BOOT-0010", "stage-0 availability and signature status must be boolean evidence"]
+    }
+    when contract[13] and not contract[12] {
+        yield [false, "RPR-BOOT-0011", "a stage-0 signature cannot be verified when the seed binary is absent"]
+    }
+    when contract[12] and bootstrap_digest_is_zero(contract[6]) {
+        yield [false, "RPR-BOOT-0012", "an available stage-0 binary cannot use the all-zero placeholder digest"]
+    }
     when size(contract[9]) != 0 {
         yield [false, "RPR-BOOT-0007", "foreign programming languages are forbidden in the final build graph"]
     }
@@ -158,6 +178,12 @@ export craft bootstrap_contract_evaluate(contract) {
     when not checked[0] { yield ["BLOCKED", checked[1], checked[2]] }
     make missing := bootstrap_missing_components(contract[8])
     make all_stages := bootstrap_stage_prefix_valid(contract[11])
+    when not contract[12] {
+        change missing := push(missing, "stage0-reaper-binary-not-available")
+    }
+    when not contract[13] {
+        change missing := push(missing, "stage0-signature-not-verified")
+    }
     vary stage_pass_count := 0
     each stage in contract[11] {
         when stage[1] { change stage_pass_count := stage_pass_count + 1 }
@@ -197,7 +223,7 @@ make current_contract := bootstrap_contract_make(
     "reaper-platform-abi-v1",
     "0000000000000000000000000000000000000000000000000000000000000000",
     "1111111111111111111111111111111111111111111111111111111111111111",
-    current_components, [], [], current_stages
+    current_components, [], [], current_stages, false, false
 )
 make current_status := bootstrap_contract_evaluate(current_contract)
 assert(current_status[0] == "PARTIAL", "incomplete bootstrap must remain partial")
