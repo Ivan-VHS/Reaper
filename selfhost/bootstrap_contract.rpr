@@ -169,10 +169,13 @@ export craft bootstrap_contract_evaluate(contract) {
 }
 
 make current_components := [
-    "lexer",
-    "parser",
-    "typed-ir-verifier",
-    "bytecode-vm"
+    "lexer.partial",
+    "parser.partial",
+    "typed-ir-verifier.partial",
+    "bytecode-vm.scalar",
+    "x86-64-backend.constant-expression",
+    "elf64-object-writer.single-text-no-relocations",
+    "native-expression-test-runner.bootstrap-hosted"
 ]
 make current_stages := [
     ["stage0-reaper-seed", false],
