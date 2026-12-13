@@ -55,6 +55,14 @@ format_fabric_policy.rpr is the Reaper-side policy owner. It admits only the ver
 - Malbolge keeps its self-modifying memory, exact instruction dispatch, input/output effects and step budget. It must be represented as an opaque foreign operation in VHS-IR unless a future IR extension can preserve the complete machine semantics.
 - Unsupported constructs are rejected. There is no silent fallback from SQL to string concatenation, HTML to trusted markup, or Malbolge to approximate instructions.
 
+## VHS-IR and compiler readiness
+
+The machine-readable lowering contract is `language-fabric/v2/format-lowering.v1.json`. It records the intended `call.foreign` boundary, native symbol, declared FFI effect and required host capability for each format.
+
+**This is a contract, not executable VHS-IR support.** The current `reaper/vhs_ir_v2.py` reference profile accepts only `const.int`, `const.bool`, `value.copy` and `arith.add.checked`; it does not yet execute `call.foreign` or format intrinsics. The format-fabric library is a native C17 subsystem and DAK can link it as a host library, but the compiler does not yet lower source-level format calls into verified IR or DABI64 machine code.
+
+The next compiler gate is to add a typed foreign-call verifier and reference executor path with explicit signature, ownership, effect and capability validation, then add DABI64 backend support and differential tests. Until all of those gates pass, the registry keeps `native_aot_lowering=false` and each format remains `contract-only` at the IR boundary.
+
 ## Native ABI
 
 Header: include/reaper/format_fabric.h  
