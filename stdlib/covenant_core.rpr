@@ -9,7 +9,7 @@ export craft stable_entity_id(owner, repository_name, relative_path) {
 
     make owner_key := owner :: trim() :: lower()
     make repository_key := repository_name :: trim() :: lower()
-    make path_key := relative_path :: trim() :: replace("\\", "/") :: lower()
+    make path_key := relative_path :: trim() :: replace("\\", "/")
 
     when owner_key == "" or repository_key == "" or path_key == "" {
         yield nothing
@@ -63,7 +63,7 @@ craft normalize_dependencies(owner, repository_name, source_id, raw_dependencies
             vary dependency_id := nothing
 
             when starts_with(dependency_text :: lower(), "covenant://") {
-                change dependency_id := dependency_text :: lower()
+                change dependency_id := dependency_text
             } otherwise {
                 change dependency_id := stable_entity_id(owner, repository_name, dependency_text)
             }
