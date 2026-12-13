@@ -52,7 +52,8 @@ export craft aot_x64_divmod256(value) {
 }
 
 export craft aot_x64_byte(value) {
-    yield aot_x64_divmod256(value)[0]
+    make split := aot_x64_divmod256(value)
+    yield split[0]
 }
 
 export craft aot_x64_little_endian(value, width) {
