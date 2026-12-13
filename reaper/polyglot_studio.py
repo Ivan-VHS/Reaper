@@ -869,6 +869,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                     self.save_all()
                     if self.dirty:
                         return False
+            self._workspace_revision += 1
             for session in tuple(self.lsp_sessions.values()):
                 try:
                     session.channel.stop()
@@ -905,8 +906,6 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return
             if not self._prepare_workspace_switch(root):
                 return
-            if self.workspace != root:
-                self._workspace_revision += 1
             self.workspace = root
             self.workspace_label.configure(text=str(root))
             self.context_label.set(f"Workspace: {root}\n\nProject folders remain separate. The IDE shares navigation, tasks, tool discovery and Git controls without rewriting their build systems.")
@@ -2144,12 +2143,11 @@ def launch_gui(workspace: Path | None = None) -> int:
                         self._closing = False
                         return
             for session in tuple(self.lsp_sessions.values()):
-                try:
-                    session.shutdown()
-                except EngineError:
-                    pass
+                session.channel.stop()
+            self.lsp_sessions.clear()
             if self.dap_session is not None:
-                self.dap_session.disconnect()
+                self.dap_session.channel.stop()
+                self.dap_session = None
             self.root.destroy()
 
     root = tk.Tk()
