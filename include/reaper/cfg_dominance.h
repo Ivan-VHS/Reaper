@@ -56,9 +56,11 @@ typedef struct {
 /*
  * Compute a complete dominator matrix for a reachable CFG.
  *
- * The caller owns every workspace buffer. dominators is a row-major
- * block_count x block_count byte matrix; row "use" contains the blocks
- * that dominate that use block. No allocation or global state is used.
+ * The caller owns every workspace buffer. reachable and scratch each need
+ * block_count bytes, stack needs block_count size_t entries, and dominators
+ * needs block_count squared bytes. matrix_capacity is measured in bytes.
+ * Row "use" contains the blocks that dominate that use block. No allocation
+ * or global state is used.
  *
  * The graph must remain immutable until all reaper_cfg_block_dominates()
  * queries using the resulting workspace have completed.
