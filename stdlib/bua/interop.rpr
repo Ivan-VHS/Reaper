@@ -16,5 +16,5 @@ export craft interop_target_validate(target) {
 }
 
 export craft interop_abi_validate(descriptor) {
-    yield abi["host_abi_validate"](descriptor)
+    yield abi["valid_host_abi"](descriptor)
 }
