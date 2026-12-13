@@ -116,7 +116,7 @@ ReaperSaturationStatus reaper_saturation_register_export(
         export_spec == NULL || registry->typed_registry == NULL ||
         registry->exports == NULL) return REAPER_SATURATION_INVALID_ARGUMENT;
     if (registry->sealed != 0U || registry->typed_registry->sealed != 0U)
-        return REAPER_SATURATION_NOT_SEALED;
+        return REAPER_SATURATION_REGISTRY_SEALED;
     if (registry->count >= registry->capacity) return REAPER_SATURATION_FULL;
 
     if (!valid_token(export_spec->contract_id, REAPER_SATURATION_ID_CAPACITY) ||
@@ -202,7 +202,8 @@ ReaperSaturationStatus reaper_saturation_bind(
         !valid_repository(import_spec->consumer_repository) ||
         import_spec->abi_major == 0U || !valid_transport(import_spec->transport) ||
         (import_spec->allowed_effects & ~REAPER_SATURATION_EFFECT_ALL) != 0U ||
-        (import_spec->granted_effects & ~REAPER_SATURATION_EFFECT_ALL) != 0U)
+        (import_spec->granted_effects & ~REAPER_SATURATION_EFFECT_ALL) != 0U ||
+        (import_spec->granted_effects & ~import_spec->allowed_effects) != 0U)
         return REAPER_SATURATION_INVALID_ARGUMENT;
     if (registry->sealed == 0U || registry->typed_registry->sealed == 0U)
         return REAPER_SATURATION_NOT_SEALED;
@@ -279,6 +280,7 @@ const char *reaper_saturation_status_name(ReaperSaturationStatus status) {
         case REAPER_SATURATION_DUPLICATE: return "duplicate";
         case REAPER_SATURATION_NOT_FOUND: return "not_found";
         case REAPER_SATURATION_NOT_SEALED: return "not_sealed";
+        case REAPER_SATURATION_REGISTRY_SEALED: return "registry_sealed";
         case REAPER_SATURATION_NOT_VERIFIED: return "not_verified";
         case REAPER_SATURATION_ABI_MISMATCH: return "abi_mismatch";
         case REAPER_SATURATION_TRANSPORT_MISMATCH: return "transport_mismatch";
