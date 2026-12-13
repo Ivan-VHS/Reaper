@@ -139,7 +139,8 @@ If an ownership row must change, update this standard and registry in the same r
 
 The registry contains the initial allowed lanes. The lanes are intentionally sparse:
 
-- Reaper supplies language/runtime and policy contracts; it does not absorb peer product code.
+- Reaper supplies language/runtime, work-routing policy and shared typed orchestration/capability-admission contracts; it does not absorb peer product code or implement peer domain engines.
+- VentuSample may provide the versioned `RPR-FED-005 / ventusample.audio` backend contract to Reaper for bounded offline audio workflows. Reaper owns orchestration/admission; VentuSample alone owns audio algorithms, DSP graphs, rendering, presets and audio state. The binding is specified with a narrow existing-tested path, not evidence of full runtime parity. The Reaper Content Foundry renderer is not an alternate route and remains removed.
 - Pytyliki may supply bounded native primitives to Duck OS and, after parity evidence, to VentuSample or OPlague through explicit interfaces.
 - OPlague may supply read-only device/package evidence to Duck OS; it never controls device lifecycle.
 - Kaskad may use Reaper workflow support and separately attributable finite-computation evidence; neither becomes a mathematical source of truth.
