@@ -164,3 +164,14 @@ This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLO
 
 - [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
 - [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
+
+
+## Federated toolchain
+
+Run the unified Reaper / Pytyliki / OPlague verification matrix from this checkout:
+
+~~~sh
+python tools/federated_toolchain.py
+~~~
+
+The runner accepts explicit repository roots, supports a JSON report and dry-run planning, and keeps each project’s native build and test contract in its own .vhs/toolchain.json. See [Federated Toolchain v1](docs/FEDERATED_TOOLCHAIN_V1.md).
