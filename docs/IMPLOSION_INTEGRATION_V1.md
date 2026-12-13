@@ -37,10 +37,11 @@ This pass:
 1. verifies the input module;
 2. requires exactly one `RETURN`, at the final node;
 3. marks the return value and its transitive dependency closure;
-4. walks the verified, topologically ordered IR in source order;
-5. copies live nodes into a compact workspace and remaps operand indexes;
-6. verifies the compacted module;
-7. copies the verified result to caller-owned output storage.
+4. computes the result type selected by `RETURN` and conservatively roots every node that its typed executor cannot execute, so existing unsupported-opcode diagnostics remain observable;
+5. walks the verified, topologically ordered IR in source order;
+6. copies live nodes into a compact workspace and remaps operand indexes;
+7. verifies the compacted module;
+8. copies the verified result to caller-owned output storage.
 
 The algorithm is iterative and bounded by the number of input nodes. It uses heap workspaces rather than variable-length stack arrays. Exact in-place operation is supported because the pass completes analysis and verification in separate storage before copying the result.
 
@@ -60,7 +61,7 @@ The caller receives the existing `ReaperOptimizationReport` plus a separate `rem
 
 ## 4. Current safety boundary
 
-The current native C17 IR has no general I/O or state-write instructions, but it does contain checked arithmetic whose evaluation can produce an observable runtime error. Therefore, the pass is not allowed to discard every unused result: it preserves **all potentially trapping checked operations as roots**, together with their operand dependencies, even when those results do not reach `RETURN`. The current conservative may-trap set includes signed and unsigned checked arithmetic, signed negation and shifts. Constants, bitwise operations and bitwise-not are removable only when not needed by a live or trapping operation.
+The current native C17 IR has no general I/O or state-write instructions, but it does contain checked arithmetic whose evaluation can produce an observable runtime error. It also has separate typed executors: an otherwise valid node with a value type unsupported by the executor selected by `RETURN` produces an observable unsupported-opcode error. Therefore, the pass is not allowed to discard every unused result: it preserves **all potentially trapping checked operations as roots**, together with their operand dependencies, even when those results do not reach `RETURN`. The current conservative may-trap set includes signed and unsigned checked arithmetic, signed negation and shifts. Nodes whose type differs from the `RETURN` value type are also retained as diagnostic roots, together with their dependencies. Constants, bitwise operations and bitwise-not are removable only when they are total for the selected executor and are not needed by a live or diagnostic root.
 
 The pass fails closed for opcodes without an explicit preservation rule. When effectful instructions are introduced, their effects must become observable roots before the pass can accept them. At minimum, future roots must cover externally observable I/O, state writes, allocation and release, volatile or atomic operations, calls with unknown effects, and control-flow terminators. A future proof pass may relax conservative retention only when it can establish that a checked operation cannot fail for the actual operands.
 
@@ -84,6 +85,7 @@ The native optimizer regression suite covers:
 
 - retained transitive dependencies and deletion of unused total pure nodes;
 - preservation of unused checked division-by-zero and overflow operations as observable failures;
+- preservation of nodes incompatible with the selected typed executor, including the original diagnostic location and message;
 - identical execution result before and after compaction;
 - preserved source spans and valid remapped references;
 - exact in-place operation;
