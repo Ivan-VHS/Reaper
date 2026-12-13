@@ -48,10 +48,10 @@ int reaper_ir_fold_constants(
 );
 
 /*
- * Retain the dependency closure of the module's single terminal RETURN.
- * The current C17 IR is a pure value graph; unsupported/effectful opcodes fail
- * closed. Node order, types and source spans are preserved. Input and output
- * may be the same buffer.
+ * Retain the dependency closure of the terminal RETURN and every checked
+ * operation that may report a runtime error, preserving observable failures.
+ * Unsupported/effectful opcodes fail closed. Node order, types and source
+ * spans are preserved. Input and output may be the same buffer.
  */
 int reaper_ir_implode(
     const ReaperIrModule *input,
