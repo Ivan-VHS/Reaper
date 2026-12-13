@@ -225,6 +225,46 @@ class TaskEngineTests(unittest.TestCase):
 
 
 
+class FleetPlanningTests(unittest.TestCase):
+    def test_plan_fleet_returns_native_argv_for_each_local_checkout(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            for name in ("Reaper", "SAM"):
+                project = workspace / name
+                (project / ".git").mkdir(parents=True)
+                (project / ".vhs-ide.json").write_text(json.dumps({
+                    "schema": "vhs.polyglot-workspace.v1",
+                    "commands": {"build": ["builder", "--root", "{workspace}"]},
+                }), encoding="utf-8")
+            planned, skipped = TaskEngine.plan_fleet(
+                workspace,
+                (("Reaper", "Reaper"), ("SAM", "SAM"), ("Kungen", "Kungen")),
+                "build",
+                lookup=lambda _name: None,
+            )
+            self.assertEqual([entry[0] for entry in planned], ["Reaper", "SAM"])
+            self.assertEqual(planned[0][2][0][0], "builder")
+            self.assertEqual(planned[0][2][0][-1], str((workspace / "Reaper").resolve()))
+            self.assertEqual(skipped, [("Kungen", "not cloned")])
+
+    def test_plan_fleet_rejects_checkout_symlinks_leaving_workspace(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            workspace = parent / "workspace"
+            outside = parent / "outside"
+            workspace.mkdir()
+            (outside / ".git").mkdir(parents=True)
+            try:
+                (workspace / "Escape").symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is unavailable on this host")
+            planned, skipped = TaskEngine.plan_fleet(
+                workspace, (("Escape", "Escape"),), "build",
+            )
+            self.assertEqual(planned, [])
+            self.assertEqual(skipped, [])
+
+
 class DiagnosticsTests(unittest.TestCase):
     def test_normalizes_native_compiler_diagnostics(self) -> None:
         output = "\n".join([
