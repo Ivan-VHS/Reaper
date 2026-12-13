@@ -126,6 +126,17 @@
       "target_source_characters": 666666,
       "remaining_source_characters": 655008,
       "maturity": "Genesis"
+    },
+    {
+      "name": "Silko",
+      "source_directory": "Silko/src",
+      "source_files": [
+        "frameworks/Silko/src/atmosphere.rpr"
+      ],
+      "current_source_characters": 11115,
+      "target_source_characters": 666666,
+      "remaining_source_characters": 655551,
+      "maturity": "Genesis"
     }
   ],
   "integration": {
