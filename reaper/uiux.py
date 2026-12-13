@@ -287,7 +287,8 @@ def validate_manifest(manifest: dict[str, Any]) -> list[dict[str, str]]:
             action = component.get("action")
             if action is not None and (not _is_text(action, 96) or _ACTION.fullmatch(action) is None):
                 issue("RPR-UIUX-E-ACTION", f"{path}.action", "action must be a stable lowercase action key")
-            if component.get("variant", "secondary") not in {"primary", "secondary", "destructive", "quiet"}:
+            variant = component.get("variant", "secondary")
+            if not isinstance(variant, str) or variant not in {"primary", "secondary", "destructive", "quiet"}:
                 issue("RPR-UIUX-E-VARIANT", f"{path}.variant", "unsupported button variant")
         elif kind == "metric":
             value = component.get("value")
@@ -301,8 +302,11 @@ def validate_manifest(manifest: dict[str, Any]) -> list[dict[str, str]]:
                 issue("RPR-UIUX-E-METRIC-GRID", f"{path}.items", "metric_grid requires 1..8 items")
             else:
                 for index, item in enumerate(items):
-                    if not isinstance(item, dict) or not _is_text(item.get("label")) or not isinstance(item.get("value"), (str, int, float)):
-                        issue("RPR-UIUX-E-METRIC-GRID", f"{path}.items[{index}]", "each metric needs a label and value")
+                    valid_value = isinstance(item, dict) and not isinstance(item.get("value"), bool) and isinstance(item.get("value"), (str, int, float))
+                    if valid_value and isinstance(item["value"], float):
+                        valid_value = math.isfinite(item["value"])
+                    if not isinstance(item, dict) or not _is_text(item.get("label")) or not valid_value:
+                        issue("RPR-UIUX-E-METRIC-GRID", f"{path}.items[{index}]", "each metric needs a label and finite text or numeric value")
         elif kind == "table":
             columns = component.get("columns")
             rows = component.get("rows", [])
@@ -312,8 +316,15 @@ def validate_manifest(manifest: dict[str, Any]) -> list[dict[str, str]]:
                 issue("RPR-UIUX-E-TABLE", f"{path}.rows", "table rows must be an array of at most 500 rows")
             elif isinstance(columns, list):
                 for index, row in enumerate(rows):
-                    if not isinstance(row, list) or len(row) != len(columns) or any(not isinstance(value, (str, int, float, bool)) for value in row):
-                        issue("RPR-UIUX-E-TABLE-ROW", f"{path}.rows[{index}]", "row width must match the table columns")
+                    valid_row = isinstance(row, list) and len(row) == len(columns)
+                    if valid_row:
+                        valid_row = all(
+                            isinstance(value, (str, int, float, bool)) and
+                            not (isinstance(value, float) and not math.isfinite(value))
+                            for value in row
+                        )
+                    if not valid_row:
+                        issue("RPR-UIUX-E-TABLE-ROW", f"{path}.rows[{index}]", "row values must be finite and match the table columns")
                         break
         elif kind == "select":
             options = component.get("options")
@@ -451,8 +462,8 @@ def render_html(manifest: dict[str, Any], theme: str | None = None) -> str:
     from .ui_theme import PALETTES
 
     theme_name = theme or manifest.get("theme", "mora")
-    if theme_name not in PALETTES:
-        raise UiUxError(f"unsupported preview theme: {theme_name}")
+    if not isinstance(theme_name, str) or theme_name not in PALETTES:
+        raise UiUxError(f"unsupported preview theme: {theme_name!r}")
     palette = PALETTES[theme_name]
     nav = "".join(
         f'<a href="#{html.escape(screen["id"], quote=True)}">{html.escape(screen["title"])}</a>'
@@ -485,9 +496,12 @@ header strong{{font-size:18px}}nav{{display:flex;gap:8px;flex-wrap:wrap}}nav a{{
 
 class TkMountedApp:
     """Mounted Tk/ttk app with stable screen navigation."""
-    def __init__(self, frame: Any, screens: dict[str, Any]) -> None:
+    def __init__(self, frame: Any, screens: dict[str, Any], variables: list[Any] | None = None) -> None:
         self.frame = frame
         self._screens = screens
+        # Tkinter unsets a Tcl variable when its Python wrapper is collected.
+        # Keep checkbox variables alive for the mounted-window lifetime.
+        self._variables = list(variables or [])
 
     def show_screen(self, screen_id: str) -> None:
         if screen_id not in self._screens:
@@ -591,8 +605,8 @@ def mount_tk(
     from .ui_theme import PALETTES
 
     theme_name = theme or manifest.get("theme", "mora")
-    if theme_name not in PALETTES:
-        raise UiUxError(f"unsupported native theme: {theme_name}")
+    if not isinstance(theme_name, str) or theme_name not in PALETTES:
+        raise UiUxError(f"unsupported native theme: {theme_name!r}")
     palette = PALETTES[theme_name]
     style = ttk.Style(parent)
     style.configure("ReaperUI.TFrame", background=palette["bg"])
@@ -619,7 +633,7 @@ def mount_tk(
     stage.pack(side="left", fill="both", expand=True)
     screen_frames: dict[str, Any] = {}
     variables: list[Any] = []
-    app = TkMountedApp(frame, screen_frames)
+    app = TkMountedApp(frame, screen_frames, variables)
 
     for index, screen in enumerate(manifest["screens"]):
         screen_frame = ttk.Frame(stage, padding=8, style="ReaperUI.TFrame")

@@ -84,6 +84,20 @@ def test_manifest_rejects_non_string_theme_and_component_type():
     assert "RPR-UIUX-E-COMPONENT-TYPE" in codes
 
 
+def test_manifest_rejects_unhashable_variant_and_non_finite_metric_values():
+    manifest = valid_manifest()
+    button = manifest["screens"][0]["components"][1]
+    button["variant"] = []
+    manifest["screens"][0]["components"].append({
+        "id": "metrics-bad",
+        "type": "metric_grid",
+        "items": [{"label": "Coverage", "value": float("nan")}],
+    })
+    codes = {issue["code"] for issue in validate_manifest(manifest)}
+    assert "RPR-UIUX-E-VARIANT" in codes
+    assert "RPR-UIUX-E-METRIC-GRID" in codes
+
+
 def test_responsive_grid_has_stable_bounds():
     assert responsive_grid_plan(7, 500, 224, 16) == (2, 4)
     assert responsive_grid_plan(3, 80, 224, 16) == (1, 3)
