@@ -48,8 +48,9 @@ int reaper_ir_fold_constants(
 );
 
 /*
- * Retain the dependency closure of the terminal RETURN and every checked
- * operation that may report a runtime error, preserving observable failures.
+ * Retain the dependency closure of the terminal RETURN, checked operations
+ * that may report runtime errors, and nodes incompatible with the selected
+ * RETURN value type's executor. Preserve observable failures and diagnostics.
  * Unsupported/effectful opcodes fail closed. Node order, types and source
  * spans are preserved. Input and output may be the same buffer.
  */
