@@ -136,6 +136,30 @@ def read_ide_manifest(root: Path) -> dict[str, Any]:
     return data
 
 
+def resolve_debug_launch(root: Path | str, language: str, source: Path | str) -> dict[str, Any]:
+    """Read an optional per-language DAP launch object from the workspace manifest."""
+    project = Path(root).expanduser().resolve()
+    program = Path(source).expanduser().resolve()
+    manifest = read_ide_manifest(project)
+    configurations = manifest.get("debugLaunch", {})
+    if configurations is None:
+        return {}
+    if not isinstance(configurations, dict):
+        raise EngineError("debugLaunch must be an object")
+    raw = configurations.get(language) or configurations.get(language.casefold()) or {}
+    if not isinstance(raw, dict):
+        raise EngineError(f"debugLaunch.{language} must be an object")
+    def expand(value: Any) -> Any:
+        if isinstance(value, str):
+            return value.replace("{workspace}", str(project)).replace("{file}", str(program))
+        if isinstance(value, list):
+            return [expand(item) for item in value]
+        if isinstance(value, dict):
+            return {str(key): expand(item) for key, item in value.items()}
+        return value
+    return expand(raw)
+
+
 def resolve_protocol_command(
     root: Path | str,
     language: str,
