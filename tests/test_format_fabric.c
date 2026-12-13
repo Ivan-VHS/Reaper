@@ -47,6 +47,8 @@ static void test_json(void) {
     budget.max_source_bytes = 2U;
     assert(reaper_json_validate_v1(valid, sizeof valid - 1U, &budget,
                                    &report, &error) == REAPER_FORMAT_LIMIT_EXCEEDED);
+    assert(reaper_json_validate_v1(valid, sizeof valid - 1U, &budget,
+                                   &report, NULL) == REAPER_FORMAT_LIMIT_EXCEEDED);
 }
 
 static void test_html(void) {
