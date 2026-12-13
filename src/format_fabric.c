@@ -311,34 +311,36 @@ ReaperFormatStatus reaper_json_validate_v1(
     ReaperFormatReport *report, ReaperFormatError *error
 ) {
     JsonParser parser;
-    format_clear_error(error);
+    ReaperFormatError local_error;
+    ReaperFormatError *effective_error = error != NULL ? error : &local_error;
+    format_clear_error(effective_error);
     if (source == NULL || budget == NULL || source_size == 0U ||
         budget->max_source_bytes == 0U || budget->max_tokens == 0U ||
         budget->max_depth == 0U)
-        return format_fail(error, REAPER_FORMAT_INVALID_ARGUMENT, 0U,
+        return format_fail(effective_error, REAPER_FORMAT_INVALID_ARGUMENT, 0U,
                            "JSON source and non-zero budgets are required");
     if (source_size > budget->max_source_bytes)
-        return format_fail(error, REAPER_FORMAT_LIMIT_EXCEEDED, 0U,
+        return format_fail(effective_error, REAPER_FORMAT_LIMIT_EXCEEDED, 0U,
                            "JSON source byte budget exceeded");
     if (!valid_utf8(source, source_size))
-        return format_fail(error, REAPER_FORMAT_SYNTAX_ERROR, 0U,
+        return format_fail(effective_error, REAPER_FORMAT_SYNTAX_ERROR, 0U,
                            "JSON source is not valid UTF-8");
     (void)memset(&parser, 0, sizeof parser);
     parser.source = source;
     parser.length = source_size;
     parser.budget = budget;
-    parser.error = error;
+    parser.error = effective_error;
     json_space(&parser);
     if (!json_value(&parser, 0U)) {
-        if (error == NULL || error->status == REAPER_FORMAT_OK)
-            (void)format_fail(error, REAPER_FORMAT_SYNTAX_ERROR, parser.position,
-                              "invalid JSON value");
-        return error != NULL ? error->status : REAPER_FORMAT_SYNTAX_ERROR;
+        if (effective_error->status == REAPER_FORMAT_OK)
+            (void)format_fail(effective_error, REAPER_FORMAT_SYNTAX_ERROR,
+                              parser.position, "invalid JSON value");
+        return effective_error->status;
     }
     json_space(&parser);
     if (parser.position != parser.length)
-        return format_fail(error, REAPER_FORMAT_SYNTAX_ERROR, parser.position,
-                           "trailing bytes after JSON value");
+        return format_fail(effective_error, REAPER_FORMAT_SYNTAX_ERROR,
+                           parser.position, "trailing bytes after JSON value");
     if (report != NULL) {
         report->source_bytes = source_size;
         report->token_count = parser.tokens;
@@ -955,7 +957,10 @@ ReaperFormatStatus reaper_malbolge_run_v1(
                            "loaded Malbolge VM and non-zero step budget are required");
     *output_bytes = 0U;
     if (vm->halted != 0U) return REAPER_FORMAT_OK;
-    while (executed < budget->max_steps) {
+    if (vm->steps >= budget->max_steps)
+        return format_fail(error, REAPER_FORMAT_STEP_LIMIT, (size_t)vm->code_pointer,
+                           "Malbolge cumulative VM step budget is exhausted");
+    while (executed < budget->max_steps - vm->steps) {
         uint32_t current = (uint32_t)vm->code_pointer;
         uint32_t opcode = ((uint32_t)vm->memory[current] + current) % 94U;
         int halt = 0;
