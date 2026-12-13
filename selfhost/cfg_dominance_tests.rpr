@@ -1,0 +1,43 @@
+import "cfg_dominance.rpr" as cfg_dom
+
+make diamond_blocks := [
+    [0, [1, 2]],
+    [1, [3]],
+    [2, [3]],
+    [3, []]
+]
+make diamond := cfg_dom["cfg_dominators_compute"](diamond_blocks, 0)
+assert(diamond[0], "valid diamond CFG must produce a dominator report")
+assert(diamond[1][0] == "CFG_DOMINANCE_V1", "report schema must be versioned")
+assert(cfg_dom["cfg_dominates"](diamond[1], 0, 3), "entry must dominate the join")
+assert(cfg_dom["cfg_dominates"](diamond[1], 3, 3), "a block must dominate itself")
+assert(not cfg_dom["cfg_dominates"](diamond[1], 1, 3), "a single branch must not dominate the join")
+assert(not cfg_dom["cfg_dominates"](diamond[1], 2, 3), "the other single branch must not dominate the join")
+
+make loop_blocks := [
+    [0, [1]],
+    [1, [2, 3]],
+    [2, [1]],
+    [3, []]
+]
+make loop_report := cfg_dom["cfg_dominators_compute"](loop_blocks, 0)
+assert(loop_report[0], "a reachable loop CFG must converge")
+assert(cfg_dom["cfg_dominates"](loop_report[1], 1, 2), "loop header must dominate its body")
+assert(cfg_dom["cfg_dominates"](loop_report[1], 1, 3), "loop header must dominate the loop exit")
+assert(not cfg_dom["cfg_dominates"](loop_report[1], 2, 1), "loop body must not dominate its header")
+
+make duplicate_ids := cfg_dom["cfg_dominators_compute"]([[0, [1]], [0, []]], 0)
+assert(not duplicate_ids[0] and duplicate_ids[1] == "RPR-CFG-DOM-0002", "duplicate block identities must fail closed")
+
+make missing_target := cfg_dom["cfg_dominators_compute"]([[0, [9]]], 0)
+assert(not missing_target[0] and missing_target[1] == "RPR-CFG-DOM-0003", "unknown successor must fail closed")
+
+make unreachable := cfg_dom["cfg_dominators_compute"]([[0, [1]], [1, []], [2, []]], 0)
+assert(not unreachable[0] and unreachable[1] == "RPR-CFG-DOM-0004", "unreachable blocks must be rejected")
+
+make missing_entry := cfg_dom["cfg_dominators_compute"]([[0, []]], 7)
+assert(not missing_entry[0] and missing_entry[1] == "RPR-CFG-DOM-0005", "unknown entry block must be rejected")
+
+assert(not cfg_dom["cfg_dominates"](["INVALID"], 0, 1), "malformed dominance reports must be rejected")
+
+emit "REAPER_CFG_DOMINANCE_CONFORMANCE_OK"
