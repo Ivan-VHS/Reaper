@@ -39,6 +39,25 @@ emit "native ✓"
 
 
 class NativeCompilerTests(unittest.TestCase):
+    def test_zdmo_numeric_operators_compile_and_execute_as_c17(self) -> None:
+        try:
+            compiler = find_c_compiler()
+        except NativeToolchainError:
+            self.skipTest("GCC-compatible C compiler is not installed")
+        source = "emit 24 +- 24\nemit 17 -- 5\n"
+        with tempfile.TemporaryDirectory(prefix="reaper-zdmo-native-") as folder:
+            executable = build_executable(
+                source,
+                Path(folder) / ("zdmo.exe" if os.name == "nt" else "zdmo"),
+                filename="zdmo.rpr",
+                compiler=compiler,
+            )
+            result = subprocess.run(
+                [str(executable)], capture_output=True, text=True, check=False
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "0\n7\n")
+
     def test_emits_deterministic_c17(self) -> None:
         first = compile_source(PROGRAM, "native.rpr")
         second = compile_source(PROGRAM, "native.rpr")

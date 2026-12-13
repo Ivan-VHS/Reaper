@@ -117,5 +117,20 @@
     "implicit_process_authority": false,
     "implicit_physical_hardware_authority": false,
     "native_ffi": "explicit-opt-in-and-versioned-abi"
+  },
+  "extensions": {
+    "zdmo": {
+      "contract": "reaper.zdmo-semantics/v1",
+      "source": "language/zdmo.v1.json",
+      "documentation": "docs/ZDMO_SEMANTIC_EXTENSION_V1.md",
+      "executable_operators": [
+        "+-",
+        "--",
+        "=+",
+        "=$="
+      ],
+      "compatibility": "additive-v1-extension",
+      "implementation_boundary": "treewalk-and-vm-full; native-aot-i64-for-plus-minus-and-double-dash; c17-core-contracts-for-all-four"
+    }
   }
 }

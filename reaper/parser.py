@@ -36,7 +36,8 @@ _PRECEDENCE = {
     "AND": 3,
     "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
     "++": 5, "..": 5,
-    "+": 6, "-": 6,
+    "+": 6, "-": 6, "+-": 6, "--": 6,
+    "=+": 2, "=$=": 2,
     "*": 7, "/": 7, "//": 7, "%": 7,
     "**": 8,
 }
@@ -502,6 +503,15 @@ class Parser:
                 )
                 continue
 
+            if self._match("."):
+                token = self._previous()
+                member = self._consume("IDENT", "expected a member name after '.'")
+                left = Node(
+                    "member", token, value=member.value, children=[left],
+                    end_token=member,
+                )
+                continue
+
             if self._check("CATALOG_OPERATOR"):
                 raise self._error(
                     self._peek(),
@@ -518,7 +528,7 @@ class Parser:
 
             token = self._advance()
             self._skip_newlines()
-            next_minimum = precedence if operator in {"**", "??"} else precedence + 1
+            next_minimum = precedence if operator in {"**", "??", "=+", "=$="} else precedence + 1
             right = self._expression(next_minimum)
             left = Node(
                 "binary", token, value=operator, children=[left, right],
@@ -587,42 +597,45 @@ class Parser:
             token = self._previous()
             items: list[Node] = []
             self._skip_newlines()
-
             if not self._check("]"):
                 while True:
-                    key = self._advance()
-                    if key.kind not in {"IDENT", "STRING"}:
-                        raise self._error(key, "map keys must be names or text literals")
-                    self._consume(":", "expected ':' after map key")
-                    value = self._expression()
-                    entries.append(Node("map_entry", key, value=key.value, children=[value]))
+                    items.append(self._expression())
                     self._skip_newlines()
-
                     if not self._match(","):
                         break
-
                     self._skip_newlines()
+            closing = self._consume("]", "expected ']' after list")
+            return Node(
+                "list", token, children=items,
+                span=Span.cover(token.span, closing.span),
+                end_token=closing,
+            )
 
-            self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items)
         if self._match("{"):
             token = self._previous()
             entries: list[Node] = []
             self._skip_newlines()
             if not self._check("}"):
                 while True:
-                    key = self._expression()
-                    self._consume(":", "expected ':' between dictionary key and value")
-                    value = self._expression()
-                    entries.extend((key, value))
+                    key_token = self._advance()
+                    if key_token.kind == "IDENT":
+                        key_node = Node("literal", key_token, value=key_token.value)
+                    elif key_token.kind == "STRING":
+                        key_node = Node("literal", key_token, value=key_token.value)
+                    else:
+                        raise self._error(key_token, "map keys must be names or text literals")
+                    self._consume(":", "expected ':' after map key")
+                    value_node = self._expression()
+                    entries.extend((key_node, value_node))
                     self._skip_newlines()
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-            closing = self._consume("]", "expected ']' after list")
+            closing = self._consume("}", "expected '}' after map")
             return Node(
-                "list", token, children=items,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+                "map", token, children=entries,
+                span=Span.cover(token.span, closing.span),
+                end_token=closing,
             )
         raise self._error(self._peek(), "expected an expression")
 

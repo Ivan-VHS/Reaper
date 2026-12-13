@@ -145,3 +145,12 @@ The end-to-end status ledger for all fifteen architecture workstreams is maintai
 8. Retire Python bootstrap dependencies only after replacement gates pass on clean machines and the full conformance corpus.
 
 Python is a migration aid. The language contract, Reaper-owned compiler and Reaper/Pytyliki execution target remain independent of Python.
+
+
+## 11. Additive ZDMO extension contract
+
+The ZDMO executable extension is defined separately by [ZDMO Semantic Extension v1](ZDMO_SEMANTIC_EXTENSION_V1.md) and [`language/zdmo.v1.json`](../language/zdmo.v1.json). It adds the four infix operators `+-`, `--`, `=+` and `=$=` without changing the v1 meaning of existing arithmetic or pipeline syntax.
+
+The extension follows the Semantic Core's existing requirements: left-to-right evaluation, explicit failures, source-mapped AST/IR, checked native arithmetic, and explicit resource limits. The tree-walk runtime and bytecode VM implement all four operators. The native AOT scalar subset lowers `+-` and `--` for i64 values; medal and Obscura wrappers are rejected until a matching native ownership/cleanup ABI exists. The C17 core exposes an independent checked contract API, including the bounded Obscura pool.
+
+The machine-readable Semantic Core records ZDMO as an additive extension. Its future type/effect integration does not retroactively make every reserved Reaper token executable, nor does the shared concept map claim that HoTT, quantum execution, general dependent typing or theorem proving have shipped.

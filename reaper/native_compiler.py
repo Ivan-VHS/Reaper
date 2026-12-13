@@ -262,6 +262,17 @@ static inline int64_t rpr_mul(int64_t a, int64_t b) {{
     return a * b;
 }}
 
+static inline int64_t rpr_zero_balance(int64_t left, int64_t right) {{
+    if (left != right) return rpr_fail("'+-' requires equal balances");
+    return 0;
+}}
+
+static inline int64_t rpr_double_dash(int64_t left, int64_t right) {{
+    int64_t paired = rpr_mul(right, INT64_C(2));
+    if (rpr_failed) return 0;
+    return rpr_sub(left, paired);
+}}
+
 static inline int64_t rpr_floor_div(int64_t a, int64_t b) {{
     if (b == 0) return rpr_fail("division by zero");
     if (a == INT64_MIN && b == -1) return rpr_fail("signed integer overflow in division");
@@ -903,6 +914,8 @@ rpr_cleanup:
             candidate = {
                 "+": "i64.add",
                 "-": "i64.sub",
+                "+-": "i64.zero_balance",
+                "--": "i64.double_dash",
                 "*": "i64.mul",
                 "//": "i64.floor_div",
                 "%": "i64.mod",
@@ -1068,6 +1081,12 @@ rpr_cleanup:
                 self._fail(node, "malformed binary expression")
             operator = str(node.value)
             left_node, right_node = children
+            if operator in {"=+", "=$="}:
+                self._fail(
+                    node,
+                    f"operator '{operator}' requires the managed wrapper runtime; "
+                    "native AOT does not yet support medal/Obscura object ownership",
+                )
             if operator in {"AND", "OR"}:
                 left, left_type, left_prelude = self._capture_expression(left_node, scope)
                 if left_type not in {_I64, _BOOL} and not is_fixed_integer_type(left_type):
@@ -1164,6 +1183,11 @@ rpr_cleanup:
                 return f"(({left}) {operator} ({right}))", _BOOL
             if operator == "++" and left_type == right_type == _STRING:
                 return f"rpr_string_concat({left}, {right})", _STRING
+            if operator in {"+-", "--"}:
+                if left_type != _I64 or right_type != _I64:
+                    self._fail(node, f"operator '{operator}' currently requires matching i64 operands in native AOT")
+                helper = "rpr_zero_balance" if operator == "+-" else "rpr_double_dash"
+                return f"{helper}((int64_t)({left}), (int64_t)({right}))", _I64
             if operator in {"+", "-", "*", "//", "%", "**"}:
                 if left_type == right_type and left_type in {"u8", "u16", "u32", "u64"}:
                     maximum = _C_MAX[left_type]
