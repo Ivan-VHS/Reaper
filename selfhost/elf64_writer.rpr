@@ -611,3 +611,146 @@ export craft elf64_verify_x86_64_exit_exec(bytes) {
         segment_file_size[1]
     ]]
 }
+
+export craft elf64_write_x86_64_print_exit_exec(message_bytes, exit_code) {
+    when kind(message_bytes) != "list" or size(message_bytes) == 0 or size(message_bytes) > 1048576 {
+        yield ["ERROR", "RPR-ELF-0220", "print message must contain 1..1048576 bytes"]
+    }
+    each byte in message_bytes {
+        when kind(byte) != "number" or byte % 1 != 0 or byte < 0 or byte > 255 {
+            yield ["ERROR", "RPR-ELF-0221", "print message contains an invalid byte"]
+        }
+    }
+    when kind(exit_code) != "number" or exit_code % 1 != 0 or
+         exit_code < 0 or exit_code > 255 {
+        yield ["ERROR", "RPR-ELF-0222", "Linux process exit code must be an integer in 0..255"]
+    }
+
+    make text_offset := 120
+    make code_size := 39
+    make message_address := 4194304 + text_offset + code_size
+    make message_length := size(message_bytes)
+    make code := [
+        184, 1, 0, 0, 0,
+        191, 1, 0, 0, 0,
+        72, 190
+    ]
+    make address_bytes := elf64_le(message_address, 8)
+    make length_bytes := elf64_le(message_length, 4)
+    when address_bytes[0] != "OK" or length_bytes[0] != "OK" {
+        yield ["ERROR", "RPR-ELF-0223", "failed to encode Linux write syscall arguments"]
+    }
+    change code := elf64_join(code, address_bytes[1])
+    change code := elf64_join(code, length_bytes[1])
+    change code := elf64_join(code, [
+        15, 5,
+        184, 60, 0, 0, 0,
+        191, exit_code, 0, 0, 0,
+        15, 5
+    ])
+    when size(code) != code_size {
+        yield ["ERROR", "RPR-ELF-0224", "internal write/exit machine-code size mismatch"]
+    }
+
+    make text := elf64_join(code, message_bytes)
+    make file_size := text_offset + size(text)
+    make image_base := 4194304
+    make entry_point := image_base + text_offset
+    make ident := [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    make header_fields := [
+        [2, 2], [62, 2], [1, 4], [entry_point, 8],
+        [64, 8], [0, 8], [0, 4],
+        [64, 2], [56, 2], [1, 2], [0, 2], [0, 2], [0, 2]
+    ]
+    vary header := ident
+    each field in header_fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change header := elf64_join(header, encoded[1])
+    }
+    make program_fields := [
+        [1, 4], [5, 4], [0, 8],
+        [image_base, 8], [image_base, 8],
+        [file_size, 8], [file_size, 8], [4096, 8]
+    ]
+    vary program_header := []
+    each field in program_fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change program_header := elf64_join(program_header, encoded[1])
+    }
+    when size(header) != 64 or size(program_header) != 56 {
+        yield ["ERROR", "RPR-ELF-0225", "internal Linux ET_EXEC structure size mismatch"]
+    }
+    vary output := elf64_join(header, program_header)
+    change output := elf64_join(output, text)
+    when size(output) != file_size {
+        yield ["ERROR", "RPR-ELF-0226", "internal Linux ET_EXEC file-size mismatch"]
+    }
+    yield ["OK", [
+        "REAPER_ELF64_PRINT_EXEC_V1",
+        62,
+        entry_point,
+        message_length,
+        exit_code,
+        output,
+        ["PT_LOAD", image_base, text_offset, size(text), 5, 4096]
+    ]]
+}
+
+export craft elf64_verify_x86_64_print_exit_exec(bytes) {
+    when not elf64_bytes_valid(bytes) or size(bytes) < 159 or size(bytes) > 1048735 {
+        yield ["ERROR", "RPR-ELF-0230", "print executable is outside the bounded ELF size"]
+    }
+    when bytes[0] != 127 or bytes[1] != 69 or bytes[2] != 76 or bytes[3] != 70 or
+         bytes[4] != 2 or bytes[5] != 1 or bytes[6] != 1 {
+        yield ["ERROR", "RPR-ELF-0231", "print executable ELF64 identification is invalid"]
+    }
+    make object_type := elf64_read_le(bytes, 16, 2)
+    make machine := elf64_read_le(bytes, 18, 2)
+    make entry := elf64_read_le(bytes, 24, 8)
+    make program_offset := elf64_read_le(bytes, 32, 8)
+    make section_offset := elf64_read_le(bytes, 40, 8)
+    make program_count := elf64_read_le(bytes, 56, 2)
+    make section_count := elf64_read_le(bytes, 60, 2)
+    when object_type[1] != 2 or machine[1] != 62 or entry[1] != 4194424 or
+         program_offset[1] != 64 or section_offset[1] != 0 or
+         program_count[1] != 1 or section_count[1] != 0 {
+        yield ["ERROR", "RPR-ELF-0232", "print executable ELF header is invalid"]
+    }
+    make segment_type := elf64_read_le(bytes, 64, 4)
+    make segment_flags := elf64_read_le(bytes, 68, 4)
+    make segment_vaddr := elf64_read_le(bytes, 80, 8)
+    make segment_file_size := elf64_read_le(bytes, 96, 8)
+    make segment_memory_size := elf64_read_le(bytes, 104, 8)
+    make segment_alignment := elf64_read_le(bytes, 112, 8)
+    when segment_type[1] != 1 or segment_flags[1] != 5 or
+         segment_vaddr[1] != 4194304 or segment_file_size[1] != size(bytes) or
+         segment_memory_size[1] != size(bytes) or segment_alignment[1] != 4096 {
+        yield ["ERROR", "RPR-ELF-0233", "print executable PT_LOAD segment is invalid"]
+    }
+
+    # Verify: write(1, message, length); exit(code).
+    when bytes[120] != 184 or bytes[121] != 1 or bytes[125] != 191 or bytes[126] != 1 or
+         bytes[130] != 72 or bytes[131] != 190 or bytes[145] != 15 or bytes[146] != 5 or
+         bytes[147] != 184 or bytes[148] != 60 or bytes[152] != 191 or
+         bytes[157] != 15 or bytes[158] != 5 {
+        yield ["ERROR", "RPR-ELF-0234", "print/exit syscall machine-code sequence is invalid"]
+    }
+    make message_address := elf64_read_le(bytes, 132, 8)
+    make message_length := elf64_read_le(bytes, 140, 4)
+    when message_address[1] != 4194463 or message_length[1] != size(bytes) - 159 or
+         message_length[1] == 0 or message_length[1] > 1048576 {
+        yield ["ERROR", "RPR-ELF-0235", "print syscall does not reference the bounded embedded message"]
+    }
+    when bytes[156] != 0 or bytes[155] != 0 or bytes[154] != 0 {
+        yield ["ERROR", "RPR-ELF-0236", "exit status immediate has invalid high bytes"]
+    }
+    yield ["OK", [
+        "ELF64_X86_64_PRINT_EXEC_V1",
+        message_address[1],
+        message_length[1],
+        bytes[153],
+        size(bytes)
+    ]]
+}
