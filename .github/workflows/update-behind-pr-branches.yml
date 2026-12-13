@@ -1,6 +1,11 @@
 name: Update Behind Pull Request Branches
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/update-behind-pr-branches.yml"
+      - ".github/auto-merge-omega-policy.v1.json"
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
@@ -13,7 +18,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: update-behind-pr-branches-${{ github.event.pull_request.number || github.run_id }}
+  group: update-behind-pr-branches-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
@@ -55,7 +60,13 @@ jobs:
                 return 1
               fi
               echo "DISPATCH PR #$pr_number: $required_workflow on $head_branch"
-              gh workflow run "$workflow_id" --ref "$head_branch"
+              dispatch_payload="$(jq -cn --arg ref "$head_branch" '{ref:$ref}')"
+              curl --fail --silent --show-error --request POST \
+                --header "Authorization: Bearer $GH_TOKEN" \
+                --header "Accept: application/vnd.github+json" \
+                --header "X-GitHub-Api-Version: 2022-11-28" \
+                --data "$dispatch_payload" \
+                "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/$workflow_id/dispatches" >/dev/null
             done <<< "$required_workflows"
           }
 
