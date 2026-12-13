@@ -9,6 +9,7 @@
 - Reaper .rpr module with deterministic entity IDs.
 - Versioned positional entity representation and a documented schema.
 - GitHub-only snapshot ingestion from an explicit JSON file.
+- A strict Stage 1 language boundary: Reaper units are indexed; other languages are reported as unsupported.
 - Lifecycle normalization with an explicit Unknown state.
 - Required environment variable names only; secret values are not read or stored.
 - Dependency edge extraction, missing-reference diagnostics and cycle detection without dropping cyclic edges.
