@@ -1,5 +1,11 @@
 # Reaper documentation
 
+## Covenant Core
+
+- [Covenant Core Vision](COVENANT_CORE_VISION.md) — five-subsystem architecture, shared entity/event model, zero-trust boundaries and staged acceptance gates.
+- [Covenant Core Stage 1 report](COVENANT_CORE_STAGE1.md) — delivered Reaper inventory model, verification commands and explicit non-implemented host services.
+- [ADR-0001](decisions/ADR-0001-reaper-native-boundary.md) — Reaper application boundary and deferred host capabilities.
+
 ## Executable implementation
 
 - [Executable LCO and Digital Estate policy v1](EXECUTABLE_LCO_DN_POLICY_V1.md) — native Reaper workflow contracts plus fail-closed Python policy evaluation.
