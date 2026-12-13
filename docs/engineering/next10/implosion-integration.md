@@ -15,7 +15,7 @@
 | 2 | Define shared concept and domain boundaries | Separate metaphor, compiler optimization and movement methodology | Metaphor overreach; prohibit physical/medical equivalence claims | High | Verified |
 | 3 | Implement verified native IR compaction | C17 implementation preserves terminal RETURN and every possibly trapping checked operation; only total dead computations are removed | Unknown effects; fail closed | High | Implemented; CI pending |
 | 4 | Compose constant folding and compaction | Executable optimizer API and observable removal count | Preserve the existing fixed-point API | High | Implemented; CI pending |
-| 5 | Add positive, negative and boundary tests | Native optimizer regression target; includes trap preservation, source spans, aliasing and malformed RETURN shapes | Test fixture or platform issues | High | Authored; CI pending |
+| 5 | Add positive, negative and boundary tests | Native optimizer regression target; includes checked-trap preservation, typed-executor diagnostic preservation, source spans, in-place operation and malformed RETURN shapes | Test fixture or platform issues | High | Authored; CI pending |
 | 6 | Publish Reaper's pass contract | Distinguish native C17 IR from serialized `reaper.ir.v1` and Python VM IR | Avoid claiming full compiler-pipeline parity | High | Documented |
 | 7 | Publish Kungen's method chapter | THE QUIET FORM, core methodology, safety and practice-mode links | Avoid injury-promoting compression drills | High | Documented in companion PR |
 | 8 | Synchronize indexes and glossary | MkDocs strict navigation, glossary and documentation owner; stale legacy links repaired | Broken relative links or nav ordering | High | Updated; build pending |
@@ -32,4 +32,4 @@
 
 ## Reforecast after implementation
 
-The immediate next gate is to run the native C17 optimizer tests and strict Kungen documentation build. The forecast must be refreshed from actual results; remote CI is not assumed to have passed.
+The immediate gate is the current PR CI for the native C17 optimizer tests and strict Kungen documentation build. Both remain pending; the forecast must be refreshed from actual results and no remote test pass is assumed.
