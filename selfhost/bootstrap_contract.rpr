@@ -20,6 +20,9 @@ export craft bootstrap_required_components() {
         "linker",
         "loader",
         "platform-abi",
+        "artifact-digest-verifier",
+        "artifact-signature-verifier",
+        "build-provenance-verifier",
         "reproducible-bootstrap"
     ]
 }
