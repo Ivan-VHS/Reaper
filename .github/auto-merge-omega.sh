@@ -147,7 +147,7 @@ while IFS= read -r encoded_pr; do
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
-  }
+  fi
   if [[ "$mergeable" != "true" || "$mergeable_state" == "dirty" || "$mergeable_state" == "behind" || "$mergeable_state" == "unknown" || "$mergeable_state" == "blocked" ]]; then
     block_pr "GitHub has not confirmed a clean conflict-free merge state (mergeable=$mergeable, state=$mergeable_state)"
     blocked_count=$((blocked_count + 1))
@@ -369,13 +369,13 @@ while IFS= read -r encoded_pr; do
     final_after_merge="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER")"
     if [[ "$(jq -r '.merged // false' <<< "$final_after_merge")" != "true" ]]; then
       printf 'ERROR: exact-head squash merge failed for PR #%s (exit %s): %s\n' "$PR_NUMBER" "$merge_status" "$merge_output" >&2
-      return "$merge_status"
+      exit "$merge_status"
     fi
   fi
   verified_merge="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER")"
   if [[ "$(jq -r '.merged // false' <<< "$verified_merge")" != "true" ]]; then
     echo "::error::GitHub did not confirm PR #$PR_NUMBER as merged."
-    return 1
+    exit 1
   fi
   merge_sha="$(jq -r '.merge_commit_sha // ""' <<< "$verified_merge")"
   echo "VERIFIED MERGE: PR #$PR_NUMBER at $HEAD_SHA -> $merge_sha"
