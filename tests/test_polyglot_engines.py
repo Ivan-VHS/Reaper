@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -37,6 +38,24 @@ while True:
     length = int(headers["content-length"])
     message = json.loads(sys.stdin.buffer.read(length).decode("utf-8"))
     if "id" not in message:
+        if message.get("method") == "textDocument/didOpen":
+            uri = message.get("params", {}).get("textDocument", {}).get("uri", "")
+            notification = {
+                "jsonrpc": "2.0",
+                "method": "textDocument/publishDiagnostics",
+                "params": {
+                    "uri": uri,
+                    "diagnostics": [{
+                        "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 5}},
+                        "severity": 2,
+                        "code": "FAKE001",
+                        "message": "fake language-server diagnostic",
+                    }],
+                },
+            }
+            payload = json.dumps(notification).encode("utf-8")
+            sys.stdout.buffer.write(f"Content-Length: {len(payload)}\\r\\n\\r\\n".encode("ascii") + payload)
+            sys.stdout.buffer.flush()
         continue
     method = message.get("method")
     result = {
@@ -286,6 +305,11 @@ class LspTransportTests(unittest.TestCase):
             second_source.write_text("answer = 7\\n", encoding="utf-8")
             second_uri = session.open_document(second_source, second_source.read_text(encoding="utf-8"), "python")
             session.change_document(uri, "value = 43\\n", 2)
+            deadline = time.monotonic() + 2.0
+            while session.diagnostic_revision(uri) == 0 and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertGreater(session.diagnostic_revision(uri), 0)
+            self.assertEqual(session.diagnostics(uri)[0]["code"], "FAKE001")
             session.close_document(second_uri)
             completions = session.completion(uri, 0, 1)
             self.assertEqual(completions[0]["label"], "polyglotCompletion")
