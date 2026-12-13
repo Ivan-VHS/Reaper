@@ -1,6 +1,7 @@
 """Canonical source coordinates and diagnostic rendering for Reaper."""
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass
 
 
@@ -72,7 +73,7 @@ class LineIndex:
         self._line_start_bytes = [0]
         byte_offset = 0
         for char_index, char in enumerate(source):
-            byte_offset += len(char.encode("utf-8"))
+            byte_offset += len(char.encode("utf-8", errors="surrogatepass"))
             if char == "\n":
                 self._line_start_chars.append(char_index + 1)
                 self._line_start_bytes.append(byte_offset)
@@ -83,10 +84,47 @@ class LineIndex:
         text = self._lines[line - 1]
         return text[:-1] if text.endswith("\r") else text
 
+    @property
+    def line_starts(self) -> tuple[int, ...]:
+        """Zero-based Python code-point offsets for the first character of each line."""
+        return tuple(self._line_start_chars)
+
+    def codepoint_position(self, offset: int) -> tuple[int, int]:
+        """Map a Python code-point offset to one-based line/column coordinates."""
+        if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= len(self.source):
+            raise ValueError("code-point offset is outside the source")
+        line_index = bisect_right(self._line_start_chars, offset) - 1
+        line_start = self._line_start_chars[line_index]
+        line_end = self._line_content_end(line_index)
+        clamped = min(offset, line_end)
+        return line_index + 1, clamped - line_start + 1
+
+    def _line_content_end(self, line_index: int) -> int:
+        """Return the code-point offset before a line ending, excluding CRLF."""
+        line_start = self._line_start_chars[line_index]
+        line_end = self.source.find("\\n", line_start)
+        if line_end < 0:
+            return len(self.source)
+        if line_end > line_start and self.source[line_end - 1] == "\\r":
+            return line_end - 1
+        return line_end
+
+    def lsp_position(self, offset: int) -> tuple[int, int]:
+        """Map a Python code-point offset to a zero-based LSP UTF-16 position."""
+        if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= len(self.source):
+            raise ValueError("code-point offset is outside the source")
+        line_index = bisect_right(self._line_start_chars, offset) - 1
+        line_start = self._line_start_chars[line_index]
+        clamped = min(offset, self._line_content_end(line_index))
+        character = len(
+            self.source[line_start:clamped].encode("utf-16-le", errors="surrogatepass")
+        ) // 2
+        return line_index, character
+
     def byte_position(self, offset: int) -> tuple[int, int]:
         if type(offset) is not int or offset < 0:
             raise ValueError("byte offset must be a non-negative integer")
-        if offset > len(self.source.encode("utf-8")):
+        if offset > len(self.source.encode("utf-8", errors="surrogatepass")):
             raise ValueError("byte offset lies beyond the source")
         line_index = 0
         for index, start in enumerate(self._line_start_bytes):
@@ -147,3 +185,49 @@ def format_source_diagnostic(
         output.append(f"   = ir_node: {node_kind}")
     output.extend(f"   = note: {note}" for note in notes)
     return "\n".join(output)
+
+
+
+class SourceBuffer:
+    """Immutable text snapshot with code-point, UTF-8 and LSP coordinates.
+
+    Unpaired Python surrogates are retained so an editor can display malformed
+    input while the canonical lexer reports its diagnostic.
+    """
+
+    __slots__ = ("text", "source_id", "line_index")
+
+    def __init__(self, text: str, source_id: str = "<memory>") -> None:
+        if not isinstance(text, str):
+            raise TypeError("source text must be str")
+        if not isinstance(source_id, str) or not source_id:
+            raise ValueError("source_id must be non-empty text")
+        self.text = text
+        self.source_id = source_id
+        self.line_index = LineIndex(text)
+
+    @classmethod
+    def from_text(cls, text: str, source_id: str = "<memory>") -> "SourceBuffer":
+        return cls(text, source_id)
+
+    @property
+    def filename(self) -> str:
+        return self.source_id
+
+    def span(self, start: int, end: int) -> SourceSpan:
+        """Build a half-open source span from Python code-point offsets."""
+        if (
+            isinstance(start, bool) or not isinstance(start, int)
+            or isinstance(end, bool) or not isinstance(end, int)
+        ):
+            raise TypeError("source offsets must be integers")
+        if start < 0 or end < start or end > len(self.text):
+            raise ValueError("source span must be a valid half-open range")
+        line, column = self.line_index.codepoint_position(start)
+        end_line, end_column = self.line_index.codepoint_position(end)
+        byte_start = len(self.text[:start].encode("utf-8", errors="surrogatepass"))
+        byte_end = len(self.text[:end].encode("utf-8", errors="surrogatepass"))
+        return SourceSpan(
+            start, end, line, column, end_line, end_column,
+            byte_start, byte_end, self.source_id,
+        )
