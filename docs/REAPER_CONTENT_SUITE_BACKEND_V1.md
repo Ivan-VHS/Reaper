@@ -46,7 +46,7 @@ Reference/planning scope only: waveform editing, recording, cleanup and conversi
 
 Source programs: Audacity, Ardour, LMMS, MuseScore, Pure Data, SuperCollider and LADSPA/LV2 plugins.
 
-Boundary: Reaper does not implement audio-device services, audio rendering or DSP kernels. VentuSample is the exclusive audio engine owner. The Reaper catalog row and feature matrix are metadata/requirements-planning only; no Reaper WAV renderer remains and no cross-repository runtime dispatch is enabled. Existing federation references still disagree about a possible adapter, so keep that adapter blocked until the producer and consumer publish and test one canonical versioned contract.
+Boundary: Reaper does not implement audio-device services, audio rendering or DSP kernels. VentuSample is the exclusive audio engine owner. The Reaper catalog row and feature matrix are metadata/requirements-planning only; no Reaper WAV renderer remains. The separate `RPR-FED-005 / ventusample.audio` contract is specified and has a narrow existing-tested path through VentuSample's audio contract fixtures. This is not full runtime parity: enable only the operations covered by the pinned contract and evidence, with Reaper limited to orchestration and capability admission.
 
 ### Motion — Video, Animation and VFX
 
