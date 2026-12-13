@@ -53,6 +53,10 @@ static int validate_graph(
         return fail(error, REAPER_CFG_DOMINANCE_ERROR_ARGUMENT, 0u,
                     "CFG graph and non-empty block array are required");
     }
+    if (graph->block_count > REAPER_CFG_DOMINANCE_MAX_BLOCKS) {
+        return fail(error, REAPER_CFG_DOMINANCE_ERROR_CAPACITY,
+                    graph->block_count, "CFG exceeds the 256-block analysis bound");
+    }
 
     for (size_t index = 0u; index < graph->block_count; ++index) {
         const ReaperCfgBlock *block = &graph->blocks[index];
@@ -229,6 +233,7 @@ int reaper_cfg_block_dominates(
     ReaperCfgDominanceError *error
 ) {
     clear_error(error);
+    if (dominates_out != NULL) *dominates_out = 0;
     if (graph == NULL || workspace == NULL || dominates_out == NULL ||
         workspace->verified_graph != graph ||
         workspace->verified_block_count != graph->block_count ||
