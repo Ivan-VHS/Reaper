@@ -36,7 +36,7 @@ typedef struct {
 /*
  * Parse one HTTP/1.1 request line without its terminating CRLF.
  * Only origin-form targets are accepted; OPTIONS may use "*".
- * The function is allocation-free and writes output only after full validation.
+ * The function is allocation-free and publishes parsed fields only after validation.
  */
 ReaperHttpStatus reaper_http_parse_request_line(
     const unsigned char *line,
