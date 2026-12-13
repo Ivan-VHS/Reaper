@@ -252,4 +252,24 @@ assert(conflict_preview[0] == "CONFLICT" and size(conflict_preview[1][2]) == 1, 
 make offline_profile := studio_service_degradation_profile(false, 8, false)
 assert(offline_profile[0] == "OK" and offline_profile[1][1] == "recovery_only" and offline_profile[1][2] and not offline_profile[1][3] and not offline_profile[1][4], "graceful degradation did not preserve the core")
 
+
+# 32 Semantic intent review confirms understood consequences and goal alignment, not a bare click.
+make semantic_effects := [
+    ["delete-old-archive", "delete", "file:archive-old", "Free 2 GiB; break the historical link from project X", "dependency_break", 2147483648, true],
+    ["compress-assets", "compress", "file:large-assets", "Reduce archive size with a reversible quality trade-off", "resource_cost", 734003200, false]
+]
+make semantic_review_result := studio_intent_semantic_review(
+    "Clean the archive without breaking active projects",
+    "Free space while preserving links to current projects",
+    semantic_effects
+)
+assert(semantic_review_result[0] == "OK" and studio_intent_semantic_review_valid(semantic_review_result[1]), "semantic intent review creation failed")
+make semantic_partial := studio_intent_semantic_confirm(semantic_review_result[1], ["delete-old-archive"], true, true)
+assert(semantic_partial[0] == "PENDING", "partial consequence acknowledgement bypassed semantic confirmation")
+make semantic_mismatch := studio_intent_semantic_confirm(semantic_review_result[1], ["delete-old-archive", "compress-assets"], false, true)
+assert(semantic_mismatch[0] == "REJECTED" and semantic_mismatch[1][4] == "rejected_as_misaligned", "goal mismatch was not rejected")
+make semantic_approved := studio_intent_semantic_confirm(semantic_review_result[1], ["delete-old-archive", "compress-assets"], true, true)
+assert(semantic_approved[0] == "OK" and semantic_approved[1][4] == "confirmed_for_host", "fully understood and aligned intent was not confirmed")
+assert(studio_intent_semantic_confirm(semantic_review_result[1], ["unknown-effect"], true, true)[0] == "ERR", "unknown consequence acknowledgement accepted")
+
 emit "REAPER_STUDIO_ADAPTIVE_EXPERIENCE_V1_OK"
