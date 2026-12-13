@@ -1,0 +1,161 @@
+# Reaper-authored x86-64 System V ELF machine-code backend.
+# First native profile:
+#   constant i64 expression -> movabs rax, imm64 ; ret
+# The object writer serializes these bytes directly. No textual Assembly,
+# generated C, assembler or foreign compiler is used.
+
+import "type_platform.rpr"
+import "elf64_writer.rpr" as elf64
+
+export x64_codegen_error(code, message, line, column) {
+    yield ["ERROR", code, message, line, column]
+}
+
+export x64_i64_valid(value) {
+    yield kind(value) == "number" and value % 1 == 0 and
+          value >= -9223372036854775808 and
+          value <= 9223372036854775807
+}
+
+export x64_parse_i64(text_value, negative) {
+    when kind(text_value) != "text" or size(text_value) == 0 {
+        yield ["ERROR", "RPR-X64-0001", "integer literal must be non-empty decimal text"]
+    }
+    vary magnitude := 0
+    vary index := 0
+    vary limit := 9223372036854775807
+    when negative { change limit := 9223372036854775808 }
+    loop while index < size(text_value) {
+        make character := text_value[index]
+        vary digit := -1
+        when character == "0" { change digit := 0 }
+        when character == "1" { change digit := 1 }
+        when character == "2" { change digit := 2 }
+        when character == "3" { change digit := 3 }
+        when character == "4" { change digit := 4 }
+        when character == "5" { change digit := 5 }
+        when character == "6" { change digit := 6 }
+        when character == "7" { change digit := 7 }
+        when character == "8" { change digit := 8 }
+        when character == "9" { change digit := 9 }
+        when digit < 0 {
+            yield ["ERROR", "RPR-X64-0002", "integer literal contains a non-decimal character"]
+        }
+        when magnitude > limit // 10 or
+             (magnitude == limit // 10 and digit > limit % 10) {
+            yield ["ERROR", "RPR-X64-0003", "integer literal is outside the signed i64 range"]
+        }
+        change magnitude := magnitude * 10 + digit
+        change index := index + 1
+    }
+    when negative { yield ["OK", 0 - magnitude] }
+    yield ["OK", magnitude]
+}
+
+export x64_eval_constant(node) {
+    when kind(node) != "list" or size(node) == 0 {
+        yield ["ERROR", "RPR-X64-0010", "expression node must be a non-empty AST list", 1, 1]
+    }
+    when node[0] == "literal" {
+        when size(node) != 5 or node[1] != "NUMBER" {
+            yield ["ERROR", "RPR-X64-0011", "native x86-64 backend accepts integer literals only", 1, 1]
+        }
+        make parsed := x64_parse_i64(node[2], false)
+        when parsed[0] != "OK" {
+            yield ["ERROR", parsed[1], parsed[2], node[3], node[4]]
+        }
+        yield ["OK", parsed[1]]
+    }
+    when node[0] == "unary" {
+        when size(node) != 5 or node[1] != "-" {
+            yield ["ERROR", "RPR-X64-0012", "native x86-64 backend supports unary minus only", 1, 1]
+        }
+        make child := node[2]
+        when kind(child) == "list" and size(child) == 5 and child[0] == "literal" and child[1] == "NUMBER" {
+            make parsed_negative := x64_parse_i64(child[2], true)
+            when parsed_negative[0] != "OK" {
+                yield ["ERROR", parsed_negative[1], parsed_negative[2], node[3], node[4]]
+            }
+            yield ["OK", parsed_negative[1]]
+        }
+        make value := x64_eval_constant(child)
+        when value[0] != "OK" { yield value }
+        when not x64_i64_valid(0 - value[1]) {
+            yield ["ERROR", "RPR-X64-0013", "unary negation overflows signed i64", node[3], node[4]]
+        }
+        yield ["OK", 0 - value[1]]
+    }
+    when node[0] == "binary" {
+        when size(node) != 6 or
+             (node[1] != "+" and node[1] != "-" and node[1] != "*") {
+            yield ["ERROR", "RPR-X64-0014", "native x86-64 backend supports constant +, - and * expressions", 1, 1]
+        }
+        make left := x64_eval_constant(node[2])
+        when left[0] != "OK" { yield left }
+        make right := x64_eval_constant(node[3])
+        when right[0] != "OK" { yield right }
+        vary value := 0
+        when node[1] == "+" { change value := left[1] + right[1] }
+        when node[1] == "-" { change value := left[1] - right[1] }
+        when node[1] == "*" { change value := left[1] * right[1] }
+        when not x64_i64_valid(value) {
+            yield ["ERROR", "RPR-X64-0015", "constant expression overflows signed i64", node[4], node[5]]
+        }
+        yield ["OK", value]
+    }
+    yield ["ERROR", "RPR-X64-0016", "AST node is outside the native constant-expression subset", 1, 1]
+}
+
+export x64_i64_to_unsigned(value) {
+    when not x64_i64_valid(value) {
+        yield ["ERROR", "RPR-X64-0020", "machine-code immediate must be a signed i64"]
+    }
+    when value < 0 { yield ["OK", 18446744073709551616 + value] }
+    yield ["OK", value]
+}
+
+export craft x64_encode_return_i64(value) {
+    make unsigned := x64_i64_to_unsigned(value)
+    when unsigned[0] != "OK" { yield unsigned }
+    make immediate := elf64["elf64_le"](unsigned[1], 8)
+    when immediate[0] != "OK" { yield immediate }
+    # REX.W + B8+r selects MOV r64, imm64 for RAX; C3 is RET.
+    vary code := [72, 184]
+    change code := elf64["elf64_join"](code, immediate[1])
+    change code := push(code, 195)
+    yield ["OK", code]
+}
+
+export craft x64_codegen_elf64(expression, platform) {
+    make platform_check := platform_validate(platform)
+    when not platform_check[0] {
+        yield ["ERROR", platform_check[1], platform_check[2], 1, 1]
+    }
+    when platform[2] != "x86_64" or platform[8] != "ELF" or
+         not platform_process_abi_declared(platform) {
+        yield ["ERROR", "RPR-X64-0021", "native backend requires a declared x86-64 ELF process ABI", 1, 1]
+    }
+    make value := x64_eval_constant(expression)
+    when value[0] != "OK" { yield value }
+    make code := x64_encode_return_i64(value[1])
+    when code[0] != "OK" {
+        yield ["ERROR", code[1], code[2], 1, 1]
+    }
+    make symbol := [
+        [114, 101, 97, 112, 101, 114, 95, 101, 110, 116, 114, 121],
+        0, 0, size(code[1]), 1, 2, 0
+    ]
+    make object := elf64["elf64_write_x86_64_rel"](code[1], [symbol])
+    when object[0] != "OK" {
+        yield ["ERROR", object[1], object[2], 1, 1]
+    }
+    yield ["OK", [
+        "REAPER_NATIVE_CODE_V1",
+        platform[1],
+        value[1],
+        code[1],
+        object[1][2],
+        "ELF64_REL_X86_64",
+        "verified"
+    ]]
+}
