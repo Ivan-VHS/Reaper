@@ -2,10 +2,14 @@
 import "foundations.rpr" as foundations
 import "../../frameworks/most.rpr" as most
 import "../typed_registry.rpr" as typed_registry
+import "primitives.rpr" as primitives
+import "numeric.rpr" as numeric
 
 export foundations
 export most
 export typed_registry
+export primitives
+export numeric
 
 export craft language_foundation_count() {
     yield foundations["foundation_catalog_count"]()
@@ -25,4 +29,24 @@ export craft language_reserved_alias_count() {
 
 export craft language_type_registry_capabilities() {
     yield typed_registry["CAPABILITIES"]
+}
+
+export craft language_result_ok(value) {
+    yield primitives["result_ok"](value)
+}
+
+export craft language_result_error(code, message) {
+    yield primitives["result_error"](code, message)
+}
+
+export craft language_result_valid(value) {
+    yield primitives["result_valid"](value)
+}
+
+export craft language_checked_add(left, right, bits, signed) {
+    yield numeric["numeric_checked_add"](left, right, bits, signed)
+}
+
+export craft language_checked_subtract(left, right, bits, signed) {
+    yield numeric["numeric_checked_subtract"](left, right, bits, signed)
 }
