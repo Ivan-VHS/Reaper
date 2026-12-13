@@ -47,6 +47,36 @@ int reaper_ir_fold_constants(
     ReaperIrError *error
 );
 
+/*
+ * Retain the dependency closure of the module's single terminal RETURN.
+ * The current C17 IR is a pure value graph; unsupported/effectful opcodes fail
+ * closed. Node order, types and source spans are preserved. Input and output
+ * may be the same buffer.
+ */
+int reaper_ir_implode(
+    const ReaperIrModule *input,
+    ReaperIrNode *output,
+    size_t output_capacity,
+    size_t *output_length,
+    size_t *removed_nodes,
+    ReaperIrError *error
+);
+
+/*
+ * Run checked fixed-point constant folding, then implosive live-value
+ * compaction for one executable module with exactly one terminal RETURN.
+ */
+int reaper_ir_optimize_executable(
+    const ReaperIrModule *input,
+    ReaperIrNode *output,
+    size_t output_capacity,
+    size_t *output_length,
+    size_t max_iterations,
+    ReaperOptimizationReport *report,
+    size_t *removed_nodes,
+    ReaperIrError *error
+);
+
 #ifdef __cplusplus
 }
 #endif
