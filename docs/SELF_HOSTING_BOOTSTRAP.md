@@ -6,6 +6,11 @@ Move language implementation logic into Reaper source files. The finished compil
 
 ## Current status — Stage 0, partial Stage 1, and initial compiler-core slices
 
+### Stage-0 seed availability
+
+The latest published preview release, `preview-2026-12-04` (published 2026-12-05), is explicitly a source-only snapshot and has no binary assets. Therefore there is currently no published Reaper compiler executable to serve as the stage-0 seed. The repository cannot yet perform a clean, foreign-toolchain-free bootstrap from a released artifact. The C17/Python tracks remain temporary compatibility/bootstrap infrastructure until a verified Reaper seed exists and the stage-1/stage-2 rebuild proof passes.
+
+
 The self-hosting implementation lives in executable `.rpr` files. The Python reference interpreter currently acts only as the bootstrap host and test orchestrator for these sources. Running a Reaper-written module proves that the module's logic is Reaper code; it does **not** prove a self-hosting compiler or native-code parity.
 
 The stage-0 lexer covers ASCII identifiers, digits, keywords, decimal/integer literals, strings and escapes, comments, newlines, punctuation, operators and source positions. It also recognizes the explicit Unicode script ranges in `selfhost/lexer.rpr` and combining marks. This is a bounded range table, not full Unicode XID_Start/XID_Continue parity: unlisted scripts and newer Unicode assignments remain a compatibility gap. It returns a structured error token for an invalid character or malformed string. Its positions are bootstrap character columns, not yet the canonical UTF-8 byte and editor UTF-16 projections.
