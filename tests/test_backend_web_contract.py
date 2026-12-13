@@ -13,7 +13,7 @@ class BackendWebContractTests(unittest.TestCase):
         output: list[str] = []
         interpreter = Interpreter(output=output.append)
 
-        interpreter.run(source, filename="backend/web.v1.rpr", engine="interpreter")
+        interpreter.run(source, filename="backend/web.v1.rpr", engine="treewalk")
 
         self.assertIn("REAPER_WEB_BACKEND_V1:PASS", output)
 
