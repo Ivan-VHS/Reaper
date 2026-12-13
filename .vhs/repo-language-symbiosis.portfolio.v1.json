@@ -1,5 +1,5 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schema": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/repo-language-symbiosis.v1.schema.json",
   "schema": "repo-language-symbiosis.portfolio.v1",
   "version": "1.0.0",
   "authority": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/REPO_LANGUAGE_SYMBIOSIS_V1.md",

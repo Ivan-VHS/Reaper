@@ -57,25 +57,28 @@ jobs:
           profile=".vhs/repo-language-symbiosis.v1.json"
 
           jq -e '
-            .schema == "repo-language-symbiosis.portfolio.v1"
-            and .version == "1.0.0"
-            and .model.control_language == "reaper"
-            and .model.native_mechanism_language == "pytyliki"
-            and .model.interchange_ir == "vhs.ir.v1"
-            and .model.module_abi == "vhs.module-call.v1"
-            and .model.relationship_model == "explicit-directed-contracts"
-            and .model.all_to_all_sync == false
-            and .model.live_grammar_mutation == false
-            and (.repositories | length == 10)
-            and ([.repositories[].id] | sort == ["dak","kaskad","kungen","memento","oplague","pytyliki","reaper","sam","ventusample","ynifed"])
-            and ([.repositories[].id] | unique | length == 10)
-            and ([.contracts[].id] | unique | length == (.contracts | length))
-            and all(.contracts[];
+            . as $root
+            | $root.schema == "repo-language-symbiosis.portfolio.v1"
+            and $root.version == "1.0.0"
+            and $root.model.control_language == "reaper"
+            and $root.model.native_mechanism_language == "pytyliki"
+            and $root.model.interchange_ir == "vhs.ir.v1"
+            and $root.model.module_abi == "vhs.module-call.v1"
+            and $root.model.relationship_model == "explicit-directed-contracts"
+            and $root.model.all_to_all_sync == false
+            and $root.model.live_grammar_mutation == false
+            and ($root.repositories | length == 10)
+            and ([$root.repositories[].id] | sort == ["dak","kaskad","kungen","memento","oplague","pytyliki","reaper","sam","ventusample","ynifed"])
+            and (([$root.repositories[].id] | unique | length) == ($root.repositories | length))
+            and (([$root.contracts[].id] | unique | length) == ($root.contracts | length))
+            and all($root.contracts[];
               (.providers | length > 0)
               and (.consumers | length > 0)
-              and ([.providers[], .consumers[]] | length == (unique | length))
+              and all(.providers[]; . as $endpoint | any($root.repositories[]; .id == $endpoint))
+              and all(.consumers[]; . as $endpoint | any($root.repositories[]; .id == $endpoint))
+              and ((.providers + .consumers) as $ends | ($ends | length) == ($ends | unique | length))
             )
-            and all(.repositories[];
+            and all($root.repositories[];
               .profile_path == ".vhs/repo-language-symbiosis.v1.json"
               and (.surfaces | type == "array")
               and (.preservation | length > 0)
