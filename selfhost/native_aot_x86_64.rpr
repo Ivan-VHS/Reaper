@@ -40,9 +40,19 @@ export craft aot_x64_modrm(mode, reg, rm) {
     yield mode * 64 + reg * 8 + rm
 }
 
+export craft aot_x64_divmod256(value) {
+    # Normalize the quotient/remainder pair even if // truncates toward zero.
+    vary quotient := value // 256
+    vary remainder := value - quotient * 256
+    when remainder < 0 {
+        change quotient := quotient - 1
+        change remainder := remainder + 256
+    }
+    yield [remainder, quotient]
+}
+
 export craft aot_x64_byte(value) {
-    # Euclidean low byte also works for negative signed displacements.
-    yield value - (value // 256) * 256
+    yield aot_x64_divmod256(value)[0]
 }
 
 export craft aot_x64_little_endian(value, width) {
@@ -65,8 +75,9 @@ export craft aot_x64_little_endian(value, width) {
     vary remaining := value
     vary index := 0
     loop while index < width {
-        change output := push(output, aot_x64_byte(remaining))
-        change remaining := remaining // 256
+        make split := aot_x64_divmod256(remaining)
+        change output := push(output, split[0])
+        change remaining := split[1]
         change index := index + 1
     }
     yield aot_x64_success(output)
