@@ -390,3 +390,26 @@ export craft inventory_report(manifest) {
     # report: [schema, source, captured_at, entities, observed_edges, diagnostics, summary]
     yield ["covenant.inventory-report.v1", source, captured_at, entities, edges, issues, summary]
 }
+
+
+export craft save_inventory_snapshot(report) {
+    when kind(report) != "list" or size(report) < 7 {
+        yield ["error", "invalid_inventory_report"]
+    }
+    when report[0] != "covenant.inventory-report.v1" {
+        yield ["error", "unsupported_inventory_report"]
+    }
+
+    # Capsule storage is an explicit host capability supplied through --capsule-root.
+    # It provides durable integrity-checked snapshots, not database transactions or indexes.
+    make checkpoint := capsule_checkpoint("covenant-panopticon", report)
+    yield ["ok", checkpoint]
+}
+
+export craft load_inventory_snapshot() {
+    yield capsule_restore("covenant-panopticon")
+}
+
+export craft verify_inventory_snapshot() {
+    yield capsule_verify("covenant-panopticon")
+}
