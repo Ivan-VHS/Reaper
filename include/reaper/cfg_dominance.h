@@ -1,6 +1,8 @@
 #ifndef REAPER_CFG_DOMINANCE_H
 #define REAPER_CFG_DOMINANCE_H
 
+#define REAPER_CFG_DOMINANCE_MAX_BLOCKS 256u
+
 #include <stddef.h>
 #include <stdint.h>
 
