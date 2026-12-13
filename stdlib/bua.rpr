@@ -84,7 +84,7 @@ export craft domain_count() {
 }
 
 export craft domain_at(index) {
-    when kind(index) != "number" {
+    when kind(index) != "number" or index % 1 != 0 {
         yield nothing
     }
     when index < 0 or index >= size(BUA_DOMAINS) {
@@ -107,7 +107,7 @@ export craft legacy_binding_count() {
 }
 
 export craft legacy_binding_at(index) {
-    when kind(index) != "number" {
+    when kind(index) != "number" or index % 1 != 0 {
         yield nothing
     }
     when index < 0 or index >= size(BUA_LEGACY_BINDINGS) {
