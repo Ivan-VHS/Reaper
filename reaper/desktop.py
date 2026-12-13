@@ -111,11 +111,11 @@ class ReaperStudio(tk.Tk):
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
-        """Paint the shared white-blue-red identity without changing editor layout."""
+        """Paint the shared black-white-yellow identity without changing editor layout."""
         strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
         strip.pack(fill="x")
         strip.pack_propagate(False)
-        for color in ("#0039A6", "#FFFFFF", "#D52B1E"):
+        for color in ("#0A0A0A", "#FFE600", "#FFFFFF"):
             tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
                 side="left", fill="both", expand=True
             )
