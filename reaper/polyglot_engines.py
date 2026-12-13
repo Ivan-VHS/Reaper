@@ -617,7 +617,7 @@ class DapSession:
 class TaskEngine:
     """Plans extra project-native developer tasks with no shell interpretation."""
 
-    EXTRA_TASKS = {"lint", "analyze", "format", "clean", "package", "coverage", "security", "docs", "profile"}
+    EXTRA_TASKS = {"lint", "analyze", "format", "clean", "package", "coverage", "security", "docs", "profile", "benchmark"}
 
     @classmethod
     def plan(
@@ -650,6 +650,16 @@ class TaskEngine:
                 "go": (lookup("go"), "vet", "./..."),
                 "node": (lookup("npm"), "run", "lint"),
                 "php": (lookup("composer"), "validate", "--no-check-publish"),
+                "java": (lookup("gradle"), "check"),
+                "kotlin": (lookup("gradle"), "check"),
+                "swift": (lookup("swift"), "test"),
+                "ruby": (lookup("rubocop"),),
+                "lua": (lookup("luacheck"),),
+                "zig": (lookup("zig"), "fmt", "--check"),
+                "haskell": (lookup("hlint"),),
+                "erlang": (lookup("rebar3"), "dialyzer"),
+                "elixir": (lookup("mix"), "credo"),
+                "sql": (lookup("sqlfluff"), "lint"),
             }
             command = choices.get(name)
             if command and command[0]:
@@ -661,6 +671,16 @@ class TaskEngine:
                 "go": (lookup("go"), "vet", "./..."),
                 "node": (lookup("npx"), "tsc", "--noEmit"),
                 "c": (lookup("clang-tidy"),),
+                "java": (lookup("gradle"), "check"),
+                "kotlin": (lookup("gradle"), "check"),
+                "swift": (lookup("swift"), "test"),
+                "ruby": (lookup("rubocop"),),
+                "lua": (lookup("luacheck"),),
+                "zig": (lookup("zig"), "build"),
+                "haskell": (lookup("hlint"),),
+                "erlang": (lookup("rebar3"), "dialyzer"),
+                "elixir": (lookup("mix"), "compile", "--warnings-as-errors"),
+                "sql": (lookup("sqlfluff"), "lint"),
             }
             command = choices.get(name)
             if command and command[0]:
@@ -677,14 +697,20 @@ class TaskEngine:
                 return ((lookup("prettier"), "--check", str(source_path or project)),)
             if name == "c" and lookup("clang-format") and source_path:
                 return ((lookup("clang-format"), "--dry-run", "--Werror", str(source_path)),)
+            if name == "zig" and lookup("zig"):
+                return ((lookup("zig"), "fmt", "--check", str(source_path or project)),)
+            if name == "sql" and lookup("sqlfluff"):
+                return ((lookup("sqlfluff"), "format", "--check", str(source_path or project)),)
+            if name == "ruby" and lookup("rubocop"):
+                return ((lookup("rubocop"), "--format", "simple", str(source_path or project)),)
         if task == "clean":
             if name == "rust" and lookup("cargo"):
                 return ((lookup("cargo"), "clean"),)
-            if name == "cmake" and lookup("cmake") and (project / "CMakeCache.txt").is_file():
+            if name == "cmake" and lookup("cmake") and (project / "build" / "CMakeCache.txt").is_file():
                 return ((lookup("cmake"), "--build", str(project / "build"), "--target", "clean"),)
         if task == "package":
             if name == "python":
-                return ((python, "-m", "build"),) if lookup("build") else ()
+                return ((python, "-m", "build"),)
             if name == "node" and lookup("npm"):
                 return ((lookup("npm"), "pack", "--dry-run"),)
             if name == "rust" and lookup("cargo"):
@@ -698,6 +724,12 @@ class TaskEngine:
                 return ((lookup("go"), "test", "-cover", "./..."),)
             if name == "rust" and lookup("cargo-llvm-cov"):
                 return ((lookup("cargo-llvm-cov"), "nextest", "--workspace"),)
+            if name == "node" and lookup("npm") and (project / "package.json").is_file():
+                package = _load_json(project / "package.json")
+                if "coverage" in package.get("scripts", {}):
+                    return ((lookup("npm"), "run", "coverage"),)
+            if name == "swift" and lookup("swift"):
+                return ((lookup("swift"), "test", "--enable-code-coverage"),)
         if task == "security":
             if name == "python" and lookup("pip-audit"):
                 return ((lookup("pip-audit"),),)
@@ -705,6 +737,10 @@ class TaskEngine:
                 return ((lookup("npm"), "audit", "--omit=dev"),)
             if name == "rust" and lookup("cargo-audit"):
                 return ((lookup("cargo-audit"),),)
+            if name == "go" and lookup("govulncheck"):
+                return ((lookup("govulncheck"), "./..."),)
+            if name == "php" and lookup("composer"):
+                return ((lookup("composer"), "audit"),)
         if task == "docs":
             if (project / "mkdocs.yml").is_file() and lookup("mkdocs"):
                 return ((lookup("mkdocs"), "build", "--strict"),)
@@ -717,6 +753,13 @@ class TaskEngine:
                 return ((python, "-m", "cProfile", "-s", "cumulative", str(Path(source).resolve())),)
             if name == "go" and lookup("go"):
                 return ((lookup("go"), "test", "-bench=.", "./..."),)
+        if task == "benchmark":
+            if name == "go" and lookup("go"):
+                return ((lookup("go"), "test", "-bench=.", "-run=^$", "./..."),)
+            if name == "rust" and lookup("cargo"):
+                return ((lookup("cargo"), "bench", "--workspace"),)
+            if name == "python" and source is not None and lookup("pyperf"):
+                return ((lookup("pyperf"), "timeit", "-s", f"import runpy; runpy.run_path({str(Path(source).resolve())!r})"),)
         return ()
 
     @staticmethod
