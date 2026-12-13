@@ -34,6 +34,24 @@ class BUAUnifiedSourceTests(unittest.TestCase):
             ["true"],
         )
 
+    def test_catalogue_access_is_bounded_and_integer_only(self) -> None:
+        self.assertEqual(
+            self.run_expression('bua["domain_at"](1.5) == nothing'),
+            ["true"],
+        )
+        self.assertEqual(
+            self.run_expression('bua["legacy_binding_at"](-1) == nothing'),
+            ["true"],
+        )
+        self.assertEqual(
+            self.run_expression('bua["legacy_binding_at"](1.5) == nothing'),
+            ["true"],
+        )
+        self.assertEqual(
+            self.run_expression('bua["language"]["language_result_error"]("RPR-TEST-0001", "bad input")[0]'),
+            ["err"],
+        )
+
     def test_all_sixty_six_foundation_profiles_are_reachable(self) -> None:
         self.assertEqual(self.run_expression('bua["foundation_count"]()'), ["66"])
         self.assertEqual(self.run_expression('bua["foundation_validate"]()'), ["true"])
