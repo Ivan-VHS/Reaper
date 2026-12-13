@@ -39,7 +39,7 @@ The current executable transport is **C ABI only**. JSON, file and source-metada
 6. Binding succeeds only when the export is marked `verified`, identities and ABI match, effects are both allowed and granted, and required capabilities are present.
 7. Invocation rechecks the binding's capability/effect envelope and delegates to the typed registry. Typed argument and result checks remain authoritative.
 
-An export marked `implemented` in the ecosystem map is not automatically `verified` for this runtime. Verified means that the exact adapter and operation have fresh, reproducible conformance evidence and pinned provenance.
+An export marked `implemented` in the ecosystem map is not automatically `verified` for this runtime. Verified means that the exact adapter and operation have fresh, reproducible conformance evidence and pinned provenance. The C layer checks provenance field formats and stores the revision/digest; it does not contact GitHub, recompute the manifest digest or authenticate the provider. The trusted startup/adapter pipeline must verify those values before registering the descriptor.
 
 ## Maturity model
 
@@ -55,7 +55,7 @@ An export marked `implemented` in the ecosystem map is not automatically `verifi
 
 Effects are separate from native capabilities. The current mask names filesystem read/write, process, network, clock, environment, device read/write, memory mutation and unsafe behavior.
 
-An import supplies an allow-list and explicit grants. Every effect declared by the export must be within both. Native capability bits are checked by the typed operation registry at binding and again during invocation. The default is no network and no hardware access. Device writes, driver changes, firmware operations and privileged host actions remain outside automatic saturation.
+An import supplies an allow-list and explicit grants. Every effect declared by the export must be within both. Native capability bits are checked by the typed operation registry at binding and again during invocation. The default is no network and no hardware access. Device writes, driver changes, firmware operations and privileged host actions remain outside automatic saturation. The registry is not a sandbox against hostile C code running in the same process, and it has no internal locking; the host must finish registration, seal it and establish its own concurrency policy before exposing bindings to worker threads.
 
 ## Source discovery and code generation
 
