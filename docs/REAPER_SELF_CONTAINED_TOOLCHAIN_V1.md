@@ -47,7 +47,7 @@ The closure set is versioned in `selfhost/bootstrap_contract.rpr`:
 5. Build planner, dependency lock, archive/package writer, installer and release manifest.
 6. Direct machine-code backend per supported ISA; object writer for required executable formats; symbol and relocation resolver; static linker; bounded loader. A narrow Reaper-native ELF64 x86-64 ET_REL writer now serializes one .text section and a symbol table without relocations.
 7. Platform ABI adapters for process entry, file/console access, clock, entropy, memory, threads, synchronization and device capabilities.
-8. Self-host verification, artifact hashing/signature validation and deterministic release orchestration.
+8. Self-host verification, a Reaper-native artifact-digest verifier, signature verifier, build-provenance verifier and deterministic release orchestration. The current `stage0_signature_verified` field is only an admission attestation; it is not itself a cryptographic signature check. Those verifier components must exist and pass before the field can be trusted.
 
 No component is complete solely because a `.rpr` file exists. Each one requires Reaper-native tests and target evidence.
 
