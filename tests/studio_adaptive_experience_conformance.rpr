@@ -1,7 +1,7 @@
 # Reaper-native conformance fixtures for Studio Adaptive Experience v1.
 
-assert(studio_adaptive_contract_valid(), "all 25 adaptive experience contracts must be registered")
-assert(size(studio_adaptive_feature_catalog()) == 25, "feature catalog must contain 25 contracts")
+assert(studio_adaptive_contract_valid(), "all 32 adaptive experience contracts must be registered")
+assert(size(studio_adaptive_feature_catalog()) == 32, "feature catalog must contain 32 contracts")
 
 # 01 Ephemeral UI: completing a task destroys its controls.
 make transient_controls := [
