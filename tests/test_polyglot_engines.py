@@ -1,0 +1,259 @@
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from reaper.polyglot_engines import (
+    DapSession,
+    EngineError,
+    LspSession,
+    TaskEngine,
+    parse_diagnostics,
+    resolve_protocol_command,
+    workspace_dependencies,
+    workspace_health,
+)
+
+
+FAKE_LSP_SERVER = r"""
+import json
+import sys
+
+while True:
+    headers = {}
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            sys.exit(0)
+        if line in (b"\r\n", b"\n"):
+            break
+        key, value = line.decode("ascii").split(":", 1)
+        headers[key.strip().lower()] = value.strip()
+    length = int(headers["content-length"])
+    message = json.loads(sys.stdin.buffer.read(length).decode("utf-8"))
+    if "id" not in message:
+        continue
+    method = message.get("method")
+    result = {
+        "initialize": {"capabilities": {"completionProvider": True, "hoverProvider": True}},
+        "textDocument/completion": [{"label": "polyglotCompletion", "kind": 3}],
+        "textDocument/hover": {"contents": {"kind": "plaintext", "value": "fake hover"}},
+        "textDocument/definition": [],
+        "textDocument/references": [],
+        "shutdown": None,
+    }.get(method, {})
+    payload = json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}).encode("utf-8")
+    sys.stdout.buffer.write(f"Content-Length: {len(payload)}\r\n\r\n".encode("ascii") + payload)
+    sys.stdout.buffer.flush()
+"""
+
+FAKE_DAP_SERVER = r"""
+import json
+import sys
+
+next_seq = 1
+while True:
+    headers = {}
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            sys.exit(0)
+        if line in (b"\r\n", b"\n"):
+            break
+        key, value = line.decode("ascii").split(":", 1)
+        headers[key.strip().lower()] = value.strip()
+    length = int(headers["content-length"])
+    message = json.loads(sys.stdin.buffer.read(length).decode("utf-8"))
+    if message.get("type") != "request":
+        continue
+    command = message.get("command")
+    body = {
+        "initialize": {"supportsTerminateRequest": True, "supportsConfigurationDoneRequest": True},
+        "launch": {},
+        "configurationDone": {},
+        "threads": {"threads": [{"id": 1, "name": "main"}]},
+        "stackTrace": {"stackFrames": [{"id": 100, "name": "main", "line": 3, "column": 1}], "totalFrames": 1},
+        "scopes": {"scopes": [{"name": "Locals", "variablesReference": 200}]},
+        "variables": {"variables": [{"name": "answer", "value": "42", "variablesReference": 0}]},
+        "continue": {"allThreadsContinued": True},
+        "next": {},
+        "stepIn": {},
+        "stepOut": {},
+        "pause": {},
+        "terminate": {},
+        "disconnect": {},
+    }.get(command, {})
+    response = {
+        "seq": next_seq,
+        "type": "response",
+        "request_seq": message["seq"],
+        "command": command,
+        "success": True,
+        "body": body,
+    }
+    next_seq += 1
+    payload = json.dumps(response).encode("utf-8")
+    sys.stdout.buffer.write(f"Content-Length: {len(payload)}\r\n\r\n".encode("ascii") + payload)
+    sys.stdout.buffer.flush()
+"""
+
+
+class ProtocolCommandTests(unittest.TestCase):
+    def test_manifest_configured_lsp_and_dap_argv_are_resolved(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / ".vhs-ide.json").write_text(json.dumps({
+                "schema": "vhs.polyglot-workspace.v1",
+                "languageServers": {"Python": ["python-lsp", "--stdio"]},
+                "debugAdapters": {"Python": ["python-dap", "--port", "0"]},
+            }), encoding="utf-8")
+            lookup = lambda name: f"/tools/{name}" if name in {"python-lsp", "python-dap"} else None
+            self.assertEqual(
+                resolve_protocol_command(root, "Python", "lsp", lookup=lookup),
+                ("/tools/python-lsp", "--stdio"),
+            )
+            self.assertEqual(
+                resolve_protocol_command(root, "Python", "dap", lookup=lookup),
+                ("/tools/python-dap", "--port", "0"),
+            )
+
+    def test_protocol_command_rejects_shell_string_configuration(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / ".vhs-ide.json").write_text(json.dumps({
+                "schema": "vhs.polyglot-workspace.v1",
+                "languageServers": {"Python": "python-lsp --stdio"},
+            }), encoding="utf-8")
+            with self.assertRaises(EngineError):
+                resolve_protocol_command(root, "Python", "lsp", lookup=lambda _name: "/tools/server")
+
+
+class TaskEngineTests(unittest.TestCase):
+    def test_native_python_lint_plan_is_an_argv_array(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "pyproject.toml").write_text("[project]\nname = 'demo'\n", encoding="utf-8")
+            plan = TaskEngine.plan(root, "lint", lookup=lambda name: "/tools/ruff" if name == "ruff" else None)
+            self.assertEqual(plan, (("/tools/ruff", "check", str(root.resolve())),))
+
+    def test_custom_extended_task_uses_workspace_and_file_placeholders(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "main.rs"
+            source.write_text("fn main() {}\n", encoding="utf-8")
+            (root / ".vhs-ide.json").write_text(json.dumps({
+                "schema": "vhs.polyglot-workspace.v1",
+                "commands": {"security": ["scanner", "--root", "{workspace}", "{file}"]},
+            }), encoding="utf-8")
+            self.assertEqual(
+                TaskEngine.plan(root, "security", source),
+                (("scanner", "--root", str(root.resolve()), str(source.resolve())),),
+            )
+
+    def test_unknown_extra_task_has_no_guessed_command(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertEqual(TaskEngine.plan(temp, "security"), ())
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_normalizes_native_compiler_diagnostics(self) -> None:
+        output = "\n".join([
+            "src/main.c:12:4: error: expected ';' before return",
+            "src/lib.rs:9:2: warning[unused_variables]: unused variable",
+        ])
+        items = parse_diagnostics(output, root="/workspace", source="build")
+        self.assertEqual(len(items), 2)
+        self.assertEqual(items[0].severity, "error")
+        self.assertEqual(items[0].line, 12)
+        self.assertTrue(items[0].path.endswith("src/main.c"))
+        self.assertEqual(items[1].severity, "warning")
+        self.assertEqual(items[1].line, 9)
+
+    def test_python_traceback_file_line_is_normalized(self) -> None:
+        items = parse_diagnostics('  File "src/app.py", line 17, in run', root="/workspace")
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].line, 17)
+        self.assertTrue(items[0].path.endswith("src/app.py"))
+
+
+class DependencyAndHealthTests(unittest.TestCase):
+    def test_reads_local_node_python_and_rust_manifests(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / ".git").mkdir()
+            (root / "package.json").write_text(json.dumps({
+                "dependencies": {"typescript": "^5.7.0"},
+                "devDependencies": {"vitest": "^2.0.0"},
+            }), encoding="utf-8")
+            (root / "pyproject.toml").write_text(
+                "[project]\nname = 'sample'\ndependencies = ['requests>=2.31', 'pydantic']\n",
+                encoding="utf-8",
+            )
+            (root / "Cargo.toml").write_text(
+                "[package]\nname = 'sample'\nversion = '0.1.0'\n[dependencies]\nserde = '1.0'\n",
+                encoding="utf-8",
+            )
+            dependencies = workspace_dependencies(root)
+            names = {item.name for item in dependencies}
+            self.assertTrue({"typescript", "vitest", "requests", "pydantic", "serde"}.issubset(names))
+            self.assertTrue(all(item.manifest for item in dependencies))
+
+    def test_workspace_health_reports_structural_facts(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / ".git").mkdir()
+            (root / "README.md").write_text("# Project\n", encoding="utf-8")
+            (root / "src").mkdir()
+            (root / "src" / "main.py").write_text("# TODO\nprint('ok')\n", encoding="utf-8")
+            (root / "tests").mkdir()
+            (root / "tests" / "test_main.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+            report = workspace_health(root)
+            self.assertEqual(report["repositories"], 1)
+            self.assertGreaterEqual(report["source_files"], 2)
+            self.assertGreaterEqual(report["todo_markers"], 1)
+            self.assertEqual(report["readmes"], 1)
+
+
+class LspTransportTests(unittest.TestCase):
+    def test_lsp_initialize_open_completion_hover_and_shutdown(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "main.py"
+            source.write_text("value = 42\n", encoding="utf-8")
+            session = LspSession([sys.executable, "-u", "-c", FAKE_LSP_SERVER], root, timeout=3.0)
+            capabilities = session.start()
+            self.assertTrue(capabilities.get("completionProvider"))
+            uri = session.open_document(source, source.read_text(encoding="utf-8"), "python")
+            completions = session.completion(uri, 0, 1)
+            self.assertEqual(completions[0]["label"], "polyglotCompletion")
+            hover = session.hover(uri, 0, 1)
+            self.assertIn("fake hover", hover["contents"]["value"])
+            session.shutdown()
+
+
+class DapTransportTests(unittest.TestCase):
+    def test_dap_initialize_launch_threads_stack_variables_and_stop(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "main.rpr"
+            source.write_text("emit 42\n", encoding="utf-8")
+            session = DapSession([sys.executable, "-u", "-c", FAKE_DAP_SERVER], root, timeout=3.0)
+            capabilities = session.start()
+            self.assertTrue(capabilities.get("supportsTerminateRequest"))
+            session.launch(source)
+            threads = session.threads()
+            self.assertEqual(threads["threads"][0]["id"], 1)
+            stack = session.stack_trace(1)
+            self.assertEqual(stack["stackFrames"][0]["line"], 3)
+            scopes = session.scopes(100)
+            variables = session.variables(scopes["scopes"][0]["variablesReference"])
+            self.assertEqual(variables["variables"][0]["value"], "42")
+            session.control("next")
+            session.disconnect()
+
+
+if __name__ == "__main__":
+    unittest.main()
