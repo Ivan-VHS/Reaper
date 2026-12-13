@@ -6,6 +6,8 @@ import "../../frameworks/studio_evolution.rpr" as evolution
 
 assert(studio["contract_valid"](), "studio experience contract must be valid")
 assert(studio["product_count"]() == 6, "six product profiles must be registered")
+assert(studio["portfolio_count"]() == 9, "nine portfolio repositories must be registered")
+assert(studio["portfolio_contract_valid"](), "portfolio feature and maturity contracts must be valid")
 assert(studio["region_count"]() == 9, "all shell regions must be present")
 assert(studio["evolution_stage_count"]() == 8, "all governed evolution stages must be present")
 assert(studio["adaptive_feature_count"]() == 25, "all 25 adaptive interaction contracts must be present")

@@ -34,6 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.studio_portfolio import PortfolioWorkspaceWindow, detect_workspace_root
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -237,6 +238,11 @@ class ReaperStudio(tk.Tk):
             label="Открыть Kaskad Research Workbench…",
             command=self.open_kaskad_workspace,
         )
+        tools_menu.add_command(
+            label="Открыть Portfolio Workspace…",
+            command=self.open_portfolio_workspace,
+            accelerator="Ctrl+Shift+P",
+        )
         menu.add_cascade(label="Инструменты и автоматизация", menu=tools_menu)
 
         extensions_menu = tk.Menu(menu, tearoff=False)
@@ -319,6 +325,7 @@ class ReaperStudio(tk.Tk):
             ("Сбросить размер текста", self.reset_editor_font),
             ("Профили встроенной C", self.embedded_show_targets),
             ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
+            ("Portfolio Workspace · все проекты", self.open_portfolio_workspace),
             ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
@@ -660,6 +667,7 @@ class ReaperStudio(tk.Tk):
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
             "<Control-0>": self.reset_editor_font,
             "<Control-comma>": self.show_motion_settings,
+            "<Control-Shift-p>": self.open_portfolio_workspace,
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
@@ -825,6 +833,22 @@ class ReaperStudio(tk.Tk):
         self._refresh_title()
         self.status.set(f"Сохранено: {path}")
         return True
+
+    def open_portfolio_workspace(self) -> None:
+        """Open the native, capability-aware workspace for linked repositories."""
+        existing = getattr(self, "_portfolio_workspace_window", None)
+        if existing is not None:
+            try:
+                if existing.window.winfo_exists():
+                    existing.window.lift()
+                    existing.window.focus_force()
+                    return
+            except tk.TclError:
+                self._portfolio_workspace_window = None
+        self._portfolio_workspace_window = PortfolioWorkspaceWindow(
+            self,
+            workspace_root=detect_workspace_root(),
+        )
 
     def open_kaskad_workspace(self) -> None:
         """Open a Kaskad research repository through Reaper's canonical .rpr frontend."""
