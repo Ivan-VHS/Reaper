@@ -551,10 +551,11 @@
       "reaper_dabi64_process",
       "reaper_ffi",
       "reaper_strict_types_v1",
+      "reaper_typed_registry",
       "reaper_execution_trace",
       "reaper_most_text",
       "reaper_ui_extent"
     ],
-    "status": "consumer-facing-static-aggregate"
+    "status": "consumer-facing-static-aggregate-with-typed-registry"
   }
 }
