@@ -7,9 +7,9 @@
   "primary_language": "reaper",
   "selected_languages": [
     "reaper",
-    "c17",
+    "c",
     "python",
     "json"
   ],
-  "rationale": "Move the latency percentile algorithm from a Python product handler into a packaged Reaper source module. Python remains a bounded validation/host adapter during migration; C17 supplies an independently tested native nearest-rank primitive without replacing Reaper application semantics."
+  "rationale": "Move percentile calculation into packaged Reaper source; Python validates input and adapts results. C17 provides a tested native rank primitive."
 }
