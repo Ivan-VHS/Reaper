@@ -2,8 +2,8 @@
 
 **Status:** implemented host-side persistence slice with a Reaper-native admission contract.  
 **Owner:** Reaper semantic core.  
-**Sources:** \`reaper/semantic_graph.py\`, \`reaper/semantic_impact.py\`, \`reaper/semantic_store.py\`, \`selfhost/semantic_store_contract.rpr\`.  
-**Schema:** \`reaper.semantic-snapshot/v1\`; SQLite schema version 1.
+**Sources:** `reaper/semantic_graph.py`, `reaper/semantic_impact.py`, `reaper/semantic_store.py`, `selfhost/semantic_store_contract.rpr`.  
+**Schema:** `reaper.semantic-snapshot/v1`; SQLite schema version 1.
 
 ## 1. Purpose and placement
 
@@ -11,7 +11,7 @@ SemanticGraph is the deterministic, typed dependency projection. SemanticGraphSt
 
 The store is deliberately downstream of the canonical Reaper representations:
 
-\`\`\`text
+```text
 .rpr source
   -> current Reaper frontend / semantic checks
   -> canonical Typed IR and MIR/CFG
@@ -20,7 +20,7 @@ The store is deliberately downstream of the canonical Reaper representations:
        -> immutable snapshot
        -> source head + revision history
        -> downstream invalidation report
-\`\`\`
+```
 
 The graph remains an inspectable dependency projection. It is not a replacement for control flow, MIR, CFG, effect sequencing or canonical source semantics.
 
@@ -45,21 +45,21 @@ The host adapter uses SQLite with WAL journal mode, foreign-key checks and FULL 
 
 A writer supplies the revision it previously read:
 
-- \`expected_revision = 0\` creates the first snapshot;
+- `expected_revision = 0` creates the first snapshot;
 - a matching current revision may append the next immutable snapshot;
-- a stale revision raises \`SemanticRevisionConflict\` and leaves the head unchanged;
+- a stale revision raises `SemanticRevisionConflict` and leaves the head unchanged;
 - identical source and graph digests are an idempotent no-op;
 - source history is append-only; the head pointer advances in the same SQLite transaction as the snapshot insertion.
 
-Each write uses \`BEGIN IMMEDIATE\`. Revision comparison, parent selection, snapshot insertion and head advancement happen while the write transaction is held. A failed validation or database mutation rolls the transaction back.
+Each write uses `BEGIN IMMEDIATE`. Revision comparison, parent selection, snapshot insertion and head advancement happen while the write transaction is held. A failed validation or database mutation rolls the transaction back.
 
 This is optimistic concurrency control for one local SQLite database. It is not a distributed consensus protocol or multi-host collaboration service.
 
 ## 4. Invalidation and provenance
 
-For a changed graph, the store identifies changed node identities, additions/removals and changed dependency targets. It invokes the existing \`plan_invalidation\` implementation against both the previous graph and the next graph, then reports affected nodes that still exist in the new graph in deterministic topological order.
+For a changed graph, the store identifies changed node identities, additions/removals and changed dependency targets. It invokes the existing `plan_invalidation` implementation against both the previous graph and the next graph, then reports affected nodes that still exist in the new graph in deterministic topological order.
 
-The report includes changed nodes, invalidated nodes, minimum known dependency depth, base/current graph digests and the explicit marker \`execution = analysis_only\`.
+The report includes changed nodes, invalidated nodes, minimum known dependency depth, base/current graph digests and the explicit marker `execution = analysis_only`.
 
 A label-only rename does not change semantic node identity and therefore invalidates no downstream values. It may still create a new snapshot because the human-facing graph projection changed. A semantic change invalidates the transitive consumers identified by the graph; the store does not recompute them.
 
@@ -69,15 +69,15 @@ The Python host adapter exposes:
 
 | API | Contract |
 |---|---|
-| \`SemanticGraphStore.commit(..., expected_revision=...)\` | Validate and atomically append a snapshot or return an idempotent no-op |
-| \`load(source_id)\` | Load and integrity-check the current source head |
-| \`history(source_id, limit=...)\` | Read bounded newest-first immutable history |
-| \`load_snapshot(snapshot_id)\` | Restore a specific historical snapshot |
-| \`verify()\` | Check SQLite integrity, snapshot digests, revision chains and current heads |
+| `SemanticGraphStore.commit(..., expected_revision=...)` | Validate and atomically append a snapshot or return an idempotent no-op |
+| `load(source_id)` | Load and integrity-check the current source head |
+| `history(source_id, limit=...)` | Read bounded newest-first immutable history |
+| `load_snapshot(snapshot_id)` | Restore a specific historical snapshot |
+| `verify()` | Check SQLite integrity, snapshot digests, revision chains and current heads |
 
 The store enforces source ID, digest, history-limit and snapshot-size bounds. It rejects symbolic-link database paths and does not fetch remote sources or execute graph nodes.
 
-The Reaper-native \`semantic_store_decide\` contract validates the versioned transaction request and returns COMMIT, NOOP or CONFLICT. It is the policy/admission layer; SQLite I/O, digest recomputation and locking remain in the Python host adapter until a native persistence backend is separately implemented.
+The Reaper-native `semantic_store_decide` contract validates the versioned transaction request and returns COMMIT, NOOP or CONFLICT. It is the policy/admission layer; SQLite I/O, digest recomputation and locking remain in the Python host adapter until a native persistence backend is separately implemented.
 
 ## 6. Integration boundaries
 
@@ -95,13 +95,13 @@ No repository consumer is silently coupled to the store. A consumer must pass an
 
 Run the focused checks:
 
-\`\`\`sh
+```sh
 python -m pip install -e .
 python -m reaper selfhost/semantic_store_contract_tests.rpr
 python -m unittest discover -s tests -p "test_semantic_graph.py" -v
 python -m unittest discover -s tests -p "test_semantic_impact.py" -v
 python -m unittest discover -s tests -p "test_semantic_store.py" -v
-\`\`\`
+```
 
 The tests cover strict graph decoding, round-trip serialization, commit/history, idempotence, stale-writer rejection, rollback, historical reads, dependency invalidation, label-only edits and persisted-payload corruption.
 
