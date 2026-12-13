@@ -110,6 +110,15 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
+# Bounded caller-workspace CFG dominance analysis for canonical SSA verification.
+add_library(reaper_cfg_dominance STATIC src/cfg_dominance.c)
+target_include_directories(reaper_cfg_dominance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_cfg_dominance PRIVATE /W4)
+else()
+    target_compile_options(reaper_cfg_dominance PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
 add_library(reaper_typed_ir_backend STATIC
     src/typed_ir.c
@@ -381,6 +390,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-typed-ir-tests PRIVATE reaper_typed_ir_backend)
  reaper_enable_native_test_assertions(reaper-typed-ir-tests)
  add_test(NAME native-typed-ir COMMAND reaper-typed-ir-tests)
+
+ add_executable(reaper-cfg-dominance-tests tests/test_cfg_dominance.c)
+ target_link_libraries(reaper-cfg-dominance-tests PRIVATE reaper_cfg_dominance)
+ reaper_enable_native_test_assertions(reaper-cfg-dominance-tests)
+ add_test(NAME native-cfg-dominance COMMAND reaper-cfg-dominance-tests)
 
  add_executable(reaper-typed-ir-backend-tests
   tests/test_typed_ir_backend.c
