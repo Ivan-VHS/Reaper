@@ -585,14 +585,19 @@ class DapSession:
             result, self._events = self._events, []
         return result
 
-    def launch(self, program: Path | str, *, arguments: list[str] | None = None, extra: dict[str, Any] | None = None) -> None:
+    def launch(self, program: Path | str, *, arguments: list[str] | None = None, extra: dict[str, Any] | None = None) -> Any:
         path = Path(program).expanduser().resolve()
         if not path.is_file():
             raise EngineError("debug launch target does not exist")
         payload = {"program": str(path), "cwd": str(self.root), "args": arguments or [], "stopOnEntry": True}
         payload.update(extra or {})
-        self.request("launch", payload)
-        self.request("configurationDone", {})
+        return self.request("launch", payload)
+
+    def configuration_done(self) -> Any:
+        """Signal that breakpoints and other launch configuration have been sent."""
+        if not self.capabilities.get("supportsConfigurationDoneRequest", False):
+            return {}
+        return self.request("configurationDone", {})
 
     def set_breakpoints(self, source: Path | str, lines: Iterable[int]) -> Any:
         path = Path(source).expanduser().resolve()
