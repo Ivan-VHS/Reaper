@@ -70,6 +70,50 @@ static void folds_checked_integer_arithmetic(void) {
     assert(out[10].opcode == REAPER_IR_OP_CONST_I64 && out[10].immediate == 144);
 }
 
+static void folds_bitwise_integer_operations(void) {
+    const ReaperIrNode nodes[] = {
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 240, 1, 1 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 60, 1, 5 },
+        { REAPER_IR_OP_BIT_AND_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 3 },
+        { REAPER_IR_OP_BIT_OR_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 7 },
+        { REAPER_IR_OP_BIT_XOR_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 11 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 1, 1, 15 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 7, 1, 19 },
+        { REAPER_IR_OP_SHL_I64, REAPER_IR_TYPE_I64, 5, 6, 0, 1, 17 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 3, 1, 23 },
+        { REAPER_IR_OP_SHR_I64, REAPER_IR_TYPE_I64, 7, 8, 0, 1, 21 },
+        { REAPER_IR_OP_BIT_NOT_I64, REAPER_IR_TYPE_I64, 0, N, 0, 1, 25 }
+    };
+    ReaperIrNode output[11];
+    size_t length = 0U;
+    ReaperIrError error;
+    ReaperIrModule input = { nodes, 11U };
+
+    assert(reaper_ir_fold_constants(&input, output, 11U, &length, &error));
+    assert(length == 11U);
+    assert(output[2].opcode == REAPER_IR_OP_CONST_I64 && output[2].immediate == 48);
+    assert(output[3].opcode == REAPER_IR_OP_CONST_I64 && output[3].immediate == 252);
+    assert(output[4].opcode == REAPER_IR_OP_CONST_I64 && output[4].immediate == 204);
+    assert(output[7].opcode == REAPER_IR_OP_CONST_I64 && output[7].immediate == 128);
+    assert(output[9].opcode == REAPER_IR_OP_CONST_I64 && output[9].immediate == 16);
+    assert(output[10].opcode == REAPER_IR_OP_CONST_I64 && output[10].immediate == -241);
+}
+
+static void rejects_invalid_constant_shift_count(void) {
+    const ReaperIrNode nodes[] = {
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 1, 1, 1 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 64, 1, 5 },
+        { REAPER_IR_OP_SHL_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 3 }
+    };
+    ReaperIrNode output[3];
+    size_t length = 99U;
+    ReaperIrError error;
+    ReaperIrModule input = { nodes, 3U };
+
+    assert(!reaper_ir_fold_constants(&input, output, 3U, &length, &error));
+    assert(length == 0U && error.node_index == 2U);
+}
+
 static void rejects_invalid_constant_arithmetic(void) {
     const ReaperIrNode divide_by_zero[] = {
         { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 1, 1, 1 },
@@ -207,6 +251,8 @@ int main(void) {
     folds_checked_integer_arithmetic();
     rejects_invalid_constant_arithmetic();
     folds_dependency_chain();
+    folds_bitwise_integer_operations();
+    rejects_invalid_constant_shift_count();
     folds_checked_arithmetic_chain();
     rejects_multiplication_overflow();
     rejects_constant_division_by_zero();
@@ -216,6 +262,6 @@ int main(void) {
     fixed_point_pipeline_converges_and_is_idempotent();
     fixed_point_pipeline_rejects_exhausted_budget();
     fixed_point_pipeline_rejects_unbounded_budget();
-    puts("native optimizer tests: 11 groups passed");
+    puts("native optimizer tests: 15 groups passed");
     return 0;
 }

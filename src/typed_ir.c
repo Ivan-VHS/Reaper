@@ -538,8 +538,13 @@ static int verify_functions_and_blocks(
                       "typed IR requires functions and basic blocks");
     }
 
+    size_t expected_first_parameter = 0u;
     for (size_t i = 0u; i < module->function_count; ++i) {
         const ReaperTypedIrFunction *function = &module->functions[i];
+        if ((size_t)function->first_parameter != expected_first_parameter) {
+            return reject(error, REAPER_TIR_ERROR_PARAMETER, i,
+                          "function parameter ranges must be contiguous, ordered and non-overlapping");
+        }
         if (function->name == NULL || function->name[0] == '\0' ||
             find_type(module, function->return_type_id) == NULL ||
             find_span(&module->source_map, function->span_id) == NULL ||
@@ -595,6 +600,11 @@ static int verify_functions_and_blocks(
                 }
             }
         }
+        expected_first_parameter += function->parameter_count;
+    }
+    if (expected_first_parameter != module->parameter_count) {
+        return reject(error, REAPER_TIR_ERROR_PARAMETER, expected_first_parameter,
+                      "function parameter ranges do not cover the parameter table");
     }
 
     for (size_t i = 0u; i < module->block_count; ++i) {
