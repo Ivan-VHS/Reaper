@@ -389,6 +389,8 @@ class LspSession:
         self._pending: dict[int, concurrent.futures.Future] = {}
         self._pending_lock = threading.Lock()
         self._diagnostics: dict[str, list[dict[str, Any]]] = {}
+        self._diagnostic_versions: dict[str, int] = {}
+        self._diagnostics_lock = threading.Lock()
         self._notifications: list[dict[str, Any]] = []
         self._notification_lock = threading.Lock()
         self.capabilities: dict[str, Any] = {}
@@ -407,7 +409,10 @@ class LspSession:
         method = message.get("method")
         params = message.get("params") or {}
         if method == "textDocument/publishDiagnostics":
-            self._diagnostics[params.get("uri", "")] = params.get("diagnostics", [])
+            uri = params.get("uri", "")
+            with self._diagnostics_lock:
+                self._diagnostics[uri] = params.get("diagnostics", [])
+                self._diagnostic_versions[uri] = self._diagnostic_versions.get(uri, 0) + 1
         with self._notification_lock:
             self._notifications.append(message)
             del self._notifications[:-500]
@@ -472,7 +477,12 @@ class LspSession:
         self.notify("textDocument/didClose", {"textDocument": {"uri": uri}})
 
     def diagnostics(self, uri: str) -> list[dict[str, Any]]:
-        return list(self._diagnostics.get(uri, []))
+        with self._diagnostics_lock:
+            return list(self._diagnostics.get(uri, []))
+
+    def diagnostic_revision(self, uri: str) -> int:
+        with self._diagnostics_lock:
+            return self._diagnostic_versions.get(uri, 0)
 
     def drain_notifications(self) -> list[dict[str, Any]]:
         with self._notification_lock:
