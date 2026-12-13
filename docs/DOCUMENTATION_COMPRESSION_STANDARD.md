@@ -12,6 +12,10 @@ Increase information density without losing unique behavior, assumptions, eviden
 
 Before editing, read [Documentation Control](DOCUMENTATION_CONTROL.md). It defines project-specific facts that must not be compressed away, including contracts, limits, safety boundaries, supported platforms, maturity claims and evidence requirements.
 
+## Implemented example
+
+The native C17 value-IR implementation of controlled implosion is documented in [Implosion Integration v1](IMPLOSION_INTEGRATION_V1.md). It removes only total dead computations, preserves checked operations that may fail, verifies remapped dependencies and retains source spans. This is one bounded optimizer implementation, not a claim that every Reaper representation or runtime is already compacted.
+
 ## Editing gate
 
 Inventory the source material and incoming links; compare duplicate passages; select the canonical owner; consolidate without semantic loss; update the documentation index and root README; verify paths, claims, examples and the complete diff. Never delete a page merely because its title resembles another page.
