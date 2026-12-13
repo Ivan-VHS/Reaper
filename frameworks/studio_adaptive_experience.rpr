@@ -1018,3 +1018,71 @@ export craft studio_service_degradation_profile(network_available, memory_headro
     }
     yield ["OK", ["reaper.studio.degradation-profile.v1", mode, keep_core, allow_remote, allow_optional, stale_cache, "explicit_host_observations"]]
 }
+
+
+# 32 — Semantic intent review. Approval applies to consequences and goal alignment,
+# not merely to the click that dispatched an action.
+# Effect row: [id, action, target_ref, effect_summary, relationship, impact_units, irreversible].
+# Review row: [schema, goal, desired_outcome, effects, state, revision, understood_effect_ids].
+export craft studio_intent_semantic_review_valid(review) {
+    when kind(review) != "list" or size(review) != 7 { yield false }
+    when review[0] != "reaper.studio.intent-semantic-review.v1" { yield false }
+    when not studio_ad_text_valid(review[1]) or not studio_ad_text_valid(review[2]) { yield false }
+    when kind(review[3]) != "list" or size(review[3]) < 1 or size(review[3]) > 64 { yield false }
+    when review[4] != "awaiting_confirmation" and review[4] != "confirmed_for_host" and review[4] != "rejected_as_misaligned" { yield false }
+    when not studio_ad_integer_between(review[5], 1, 1000000) or kind(review[6]) != "list" { yield false }
+    vary ids := []
+    each effect in review[3] {
+        when kind(effect) != "list" or size(effect) != 7 { yield false }
+        when not studio_ad_text_valid(effect[0]) or not studio_ad_text_valid(effect[1]) or not studio_ad_text_valid(effect[2]) or not studio_ad_text_valid(effect[3]) { yield false }
+        when not contains(["direct", "secondary", "dependency_break", "resource_cost"], effect[4]) { yield false }
+        when not studio_ad_integer_between(effect[5], 0, 9007199254740991) or kind(effect[6]) != "boolean" { yield false }
+        when contains(ids, effect[0]) { yield false }
+        change ids := push(ids, effect[0])
+    }
+    when not studio_ad_unique(review[6]) { yield false }
+    each understood_id in review[6] {
+        when not contains(ids, understood_id) { yield false }
+    }
+    when review[4] == "confirmed_for_host" and size(review[6]) != size(ids) { yield false }
+    yield true
+}
+
+export craft studio_intent_semantic_review(goal, desired_outcome, effects) {
+    make review := [
+        "reaper.studio.intent-semantic-review.v1",
+        goal, desired_outcome, effects, "awaiting_confirmation", 1, []
+    ]
+    when not studio_intent_semantic_review_valid(review) { yield ["ERR", "invalid semantic intent review"] }
+    yield ["OK", review]
+}
+
+export craft studio_intent_semantic_confirm(review, understood_effect_ids, goal_aligned, explicit_approval) {
+    when not studio_intent_semantic_review_valid(review) or review[4] != "awaiting_confirmation" {
+        yield ["ERR", "semantic review is invalid or no longer awaiting confirmation"]
+    }
+    when kind(understood_effect_ids) != "list" or not studio_ad_unique(understood_effect_ids) {
+        yield ["ERR", "understood effect IDs must be a unique list"]
+    }
+    when kind(goal_aligned) != "boolean" or kind(explicit_approval) != "boolean" {
+        yield ["ERR", "goal alignment and approval must be explicit booleans"]
+    }
+    vary known_ids := []
+    each effect in review[3] {
+        change known_ids := push(known_ids, effect[0])
+    }
+    each understood_id in understood_effect_ids {
+        when not contains(known_ids, understood_id) { yield ["ERR", "confirmation references an unknown effect"] }
+    }
+    when not goal_aligned {
+        make rejected := [review[0], review[1], review[2], review[3], "rejected_as_misaligned", review[5] + 1, understood_effect_ids]
+        yield ["REJECTED", rejected]
+    }
+    when size(understood_effect_ids) != size(known_ids) or not explicit_approval {
+        make pending := [review[0], review[1], review[2], review[3], "awaiting_confirmation", review[5] + 1, understood_effect_ids]
+        yield ["PENDING", pending]
+    }
+    make confirmed := [review[0], review[1], review[2], review[3], "confirmed_for_host", review[5] + 1, understood_effect_ids]
+    when not studio_intent_semantic_review_valid(confirmed) { yield ["ERR", "semantic confirmation failed validation"] }
+    yield ["OK", confirmed]
+}
