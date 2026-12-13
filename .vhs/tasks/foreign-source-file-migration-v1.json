@@ -1,0 +1,15 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "foreign-source-file-migration-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c17",
+    "python",
+    "json"
+  ],
+  "rationale": "Move the latency percentile algorithm from a Python product handler into a packaged Reaper source module. Python remains a bounded validation/host adapter during migration; C17 supplies an independently tested native nearest-rank primitive without replacing Reaper application semantics."
+}
