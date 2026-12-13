@@ -126,4 +126,4 @@ The C17 pass is implemented in this branch. Before extending it to CFG, typed HI
 5. source-map and diagnostic parity;
 6. negative tests proving that observable operations are never removed.
 
-Until these gates pass, the implementation claim is limited to the native linear C17 pure-value IR.
+The implementation claim is limited to the native linear C17 value IR, with conservative preservation of checked runtime failures and typed-executor diagnostics.
