@@ -117,8 +117,8 @@ The expanded v0.2 engine layer is specified in [POLYGLOT_STUDIO_ENGINES_V1.md](P
 | PATH-only toolchain discovery across compilers, runtimes, formatters, LSP and DAP tools | Implemented |
 | check/build/run/test plus lint/analyze/format/clean/package/coverage/security/docs/profile/benchmark task planning | Implemented for recognized ecosystems plus custom argv tasks |
 | Git status/diff/log/branch, selected-file staging, staged-only commits, fetch, FF-only pull and push | Implemented |
-| Common LSP stdio transport, document lifecycle, completion, hover, definition, references, formatting preview and diagnostics | Implemented; actual methods depend on the selected server capability |
-| DAP stdio transport, launch, breakpoints, continue/step/pause/terminate, thread/stack/scope/variable inspection | Implemented; Reaper is the built-in default, other adapters require explicit configuration |
+| Project-scoped multi-document LSP, live changes, completion, hover, definition, references, symbols, code actions, rename, semantic tokens, formatting preview and live diagnostics | Implemented as protocol requests/previews; actual methods depend on server capability |
+| DAP stdio transport, project launch config, breakpoints before configurationDone, continue/step/pause/terminate, thread/stack/scope/variable inspection | Implemented; Reaper is the built-in default, other adapters require explicit configuration |
 | Compiler diagnostic normalization for common GCC/Clang, Rust, Go, Python and MSBuild output | Implemented |
 | Local npm/PyPI/Cargo/Go/Composer/Bundler/NuGet dependency manifest inventory | Implemented; no registry access or dependency resolution |
 | Structural workspace health and project federation map | Implemented |
@@ -128,7 +128,7 @@ The expanded v0.2 engine layer is specified in [POLYGLOT_STUDIO_ENGINES_V1.md](P
 | Unified cross-ecosystem package solver or automatic dependency installation | Not implemented |
 | Cross-repository source migration, automatic source merging or shared build output tree | Not implemented |
 
-The LSP/DAP transport is real protocol code, not an availability badge. An adapter is usable only when its executable is installed and its advertised capabilities match the requested operation. The Reaper language service remains the reference LSP for Reaper source; other languages use installed/configured native servers.
+The LSP/DAP transport is real protocol code, not an availability badge. The expanded command banks are arranged into compact grids so the additional controls remain visible instead of overflowing a single row. An adapter is usable only when its executable is installed and its advertised capabilities match the requested operation. The Reaper language service remains the reference LSP for Reaper source; other languages use installed/configured native servers. LSP sessions are isolated by project root and can manage multiple open documents.
 
 ## Workspace and adapter manifest
 
