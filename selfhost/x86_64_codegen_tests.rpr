@@ -56,6 +56,28 @@ make negated_minimum := ["unary", "-", ["literal", "NUMBER", "922337203685477580
 make minimum_result := backend["x64_codegen_elf64"](negated_minimum, linux)
 assert(minimum_result[0] == "OK" and minimum_result[1][2] == -9223372036854775808, "signed i64 minimum must be representable")
 
+make source_compiled := backend["x64_codegen_source_elf64"]("20 + 22", linux)
+assert(source_compiled[0] == "OK", "Reaper source expression must compile through the native frontend")
+assert(source_compiled[1][2] == 42, "Reaper frontend/backend constant result mismatch")
+assert(source_compiled[1][3] == [72, 184, 42, 0, 0, 0, 0, 0, 0, 0, 195],
+       "Reaper source compilation must produce the expected x86-64 machine code")
+
+make source_negative := backend["x64_codegen_source_elf64"]("-(9223372036854775808)", linux)
+assert(source_negative[0] == "OK" and source_negative[1][2] == -9223372036854775808,
+       "Reaper source compilation must preserve the signed i64 minimum")
+
+make source_lex_error := backend["x64_codegen_source_elf64"]("20 @ 22", linux)
+assert(source_lex_error[0] == "ERROR" and source_lex_error[1] == "RPR-X64-0043",
+       "native compilation must preserve lexer errors")
+
+make source_parse_error := backend["x64_codegen_source_elf64"]("20 +", linux)
+assert(source_parse_error[0] == "ERROR" and source_parse_error[1] == "RPR-X64-0044",
+       "native compilation must preserve parser errors")
+
+make unsupported_source := backend["x64_codegen_source_elf64"]("20 / 2", linux)
+assert(unsupported_source[0] == "ERROR" and unsupported_source[1] == "RPR-X64-0014",
+       "unsupported native operators must fail closed")
+
 make positive_overflow := ["literal", "NUMBER", "9223372036854775808", 1, 1]
 make positive_overflow_result := backend["x64_codegen_elf64"](positive_overflow, linux)
 assert(positive_overflow_result[0] == "ERROR" and positive_overflow_result[1] == "RPR-X64-0003", "positive i64 overflow must fail")
