@@ -350,6 +350,40 @@ static void implosion_retains_unused_checked_operations_that_can_trap(void) {
     }
 }
 
+
+static void implosion_retains_executor_incompatible_nodes_as_diagnostic_roots(void) {
+    const ReaperIrNode nodes[] = {
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 42, 1, 1 },
+        { REAPER_IR_OP_CONST_U32, REAPER_IR_TYPE_U32, N, N, 7, 1, 4 },
+        { REAPER_IR_OP_RETURN, REAPER_IR_TYPE_UNIT, 0, N, 0, 1, 1 }
+    };
+    const ReaperIrModule input = { nodes, 3U };
+    ReaperIrNode compacted[3];
+    size_t length = 0U, removed = 0U;
+    int64_t input_values[3] = {0}, output_values[3] = {0};
+    int64_t input_result = 0, output_result = 0;
+    ReaperIrError input_error, output_error;
+
+    assert(reaper_ir_verify(&input, &input_error));
+    assert(!reaper_ir_execute_i64(&input, input_values, 3U,
+        &input_result, &input_error));
+    assert(input_error.node_index == 1U);
+    assert(strstr(input_error.message, "unsupported executable IR opcode") != NULL);
+
+    assert(reaper_ir_implode(&input, compacted, 3U,
+        &length, &removed, &output_error));
+    assert(length == 3U && removed == 0U);
+
+    {
+        const ReaperIrModule output = { compacted, length };
+        assert(reaper_ir_verify(&output, &output_error));
+        assert(!reaper_ir_execute_i64(&output, output_values, 3U,
+            &output_result, &output_error));
+    }
+    assert(output_error.node_index == input_error.node_index);
+    assert(strcmp(output_error.message, input_error.message) == 0);
+}
+
 static void executable_optimization_folds_then_implodes(void) {
     const ReaperIrNode nodes[] = {
         { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 8, 1, 1 },
@@ -398,6 +432,7 @@ int main(void) {
     implosion_rejects_insufficient_output_capacity();
     executable_optimization_folds_then_implodes();
     implosion_retains_unused_checked_operations_that_can_trap();
-    puts("native optimizer tests: 19 groups passed");
+    implosion_retains_executor_incompatible_nodes_as_diagnostic_roots();
+    puts("native optimizer tests: 20 groups passed");
     return 0;
 }
