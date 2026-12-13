@@ -102,3 +102,9 @@ C is a mandatory implementation anchor, not a replacement for Reaper semantics, 
 ## 8. Acceptance
 
 A routing change is complete only when the central router and all five local workstream maps validate against their schemas, all five repository `AGENTS.md` files reference the same authority and local map, the four-language federation remains intact, and each selected implementation is verified with the owning repository's tests. This initial change installs the routing contract and repository instructions; it does not claim that missing compilers, adapters or hardware backends have been implemented.
+
+## 9. Relationship to ADP domain ownership
+
+This document remains the authority for language-work routing within its declared scope. It is not a complete repository dependency graph and does not own peer product domains. For the wider ten-repository ownership catalogue, default-deny relationships, anti-duplication rules and repository-specific boundaries, follow the [Adaptive Distillation and Domain Ownership Standard v1](ADAPTIVE_DISTILLATION_AND_DOMAIN_OWNERSHIP_V1.md) and its [machine-readable registry](../.vhs/adaptive-distillation-ownership.v1.json).
+
+ADP does not expand the Ynifed six-member YNI manifest or its thirty directed non-self pairs. YNI graph semantics remain owned by Ynifed and any graph change requires its own versioned manifest change.
