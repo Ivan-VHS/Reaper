@@ -6,7 +6,7 @@ export locale
 export language_aliases
 
 export craft text_locale_negotiate(available, requested, fallback) {
-    yield locale["locale_negotiate"](available, requested, fallback)
+    yield locale["locale_negotiate"](requested, available, fallback)
 }
 
 export craft text_locale_valid(tag) {
