@@ -78,6 +78,10 @@ export craft object_write_elf64(request, platform) {
     when object[0] != "OK" {
         yield [false, object[1], object[2]]
     }
+    make object_verified := elf64["elf64_verify_x86_64_rel"](object[1][2])
+    when object_verified[0] != "OK" {
+        yield [false, "RPR-OBJ-0017", "independent ELF64 verifier rejected the object: " ++ object_verified[1]]
+    }
     yield [true, [
         "OBJECT_ARTIFACT_V1",
         request[1],
