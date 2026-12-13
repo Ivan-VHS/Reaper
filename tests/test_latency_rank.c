@@ -28,8 +28,7 @@ int main(void) {
 
     rank = 0u;
     assert(reaper_latency_nearest_rank(SIZE_MAX, 99u, &rank) == REAPER_LATENCY_RANK_OK);
-    assert(rank != 0u);
-    assert(rank <= SIZE_MAX);
+    assert(rank == (SIZE_MAX / 100u) * 99u + (((SIZE_MAX % 100u) * 99u + 99u) / 100u));
 
     return 0;
 }
