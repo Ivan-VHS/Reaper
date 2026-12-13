@@ -814,6 +814,42 @@ def launch_gui(workspace: Path | None = None) -> int:
                     self.log(message, pane=self.git_output if kind == "git" else self.output)
             self.root.after(100, self._drain_events)
 
+        def _prepare_workspace_switch(self, next_root: Path) -> bool:
+            if self.workspace is None or self.workspace == next_root:
+                return True
+            if self.dirty:
+                answer = messagebox.askyesnocancel(
+                    APP_TITLE,
+                    "The current workspace has unsaved files.\n\nYes = save all and switch\nNo = discard changes and switch\nCancel = stay in this workspace",
+                )
+                if answer is None:
+                    return False
+                if answer:
+                    self.save_all()
+                    if self.dirty:
+                        return False
+            for session in tuple(self.lsp_sessions.values()):
+                try:
+                    session.channel.stop()
+                except EngineError:
+                    pass
+            self.lsp_sessions.clear()
+            self.lsp_documents.clear()
+            if self.dap_session is not None:
+                try:
+                    self.dap_session.channel.stop()
+                except EngineError:
+                    pass
+                self.dap_session = None
+            for tab_id in self.editor_tabs.tabs():
+                self.editor_tabs.forget(tab_id)
+            self.open_buffers.clear()
+            self.buffer_frames.clear()
+            self.dirty.clear()
+            self.breakpoints.clear()
+            self.current_repo = None
+            return True
+
         def _set_workspace(self, path: Path | None) -> None:
             if path is None:
                 self.workspace = None
@@ -824,6 +860,8 @@ def launch_gui(workspace: Path | None = None) -> int:
             root = Path(path).expanduser().resolve()
             if not root.is_dir():
                 messagebox.showerror(APP_TITLE, "Workspace folder does not exist.")
+                return
+            if not self._prepare_workspace_switch(root):
                 return
             self.workspace = root
             self.workspace_label.configure(text=str(root))
