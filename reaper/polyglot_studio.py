@@ -538,6 +538,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.lsp_sessions: dict[str, LspSession] = {}
             self.lsp_documents: dict[str, tuple[str, Path, int]] = {}
             self.dap_session: DapSession | None = None
+            self.breakpoints: dict[str, set[int]] = {}
             self._closing = False
             self._build_styles()
             self._build_header()
@@ -621,7 +622,9 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Definition", self.lsp_definition),
                 ("References", self.lsp_references),
                 ("Diagnostics", self.show_lsp_diagnostics),
+                ("LSP Format", self.lsp_format_preview),
                 ("DAP Connect", self.connect_dap),
+                ("Breakpoint", self.toggle_breakpoint),
                 ("Continue", lambda: self.dap_control("continue")),
                 ("Step", lambda: self.dap_control("next")),
                 ("Step In", lambda: self.dap_control("step-in")),
@@ -1355,6 +1358,33 @@ def launch_gui(workspace: Path | None = None) -> int:
             except (StudioError, EngineError) as error:
                 self.log(str(error), pane=self.diagnostics_output)
 
+        def toggle_breakpoint(self) -> None:
+            try:
+                key, editor, path, _root = self._active_file_context()
+            except StudioError as error:
+                self.log(str(error), pane=self.debug_output)
+                return
+            line = int(editor.index("insert").split(".", 1)[0])
+            lines = self.breakpoints.setdefault(str(path), set())
+            if line in lines:
+                lines.remove(line)
+                label = "removed"
+            else:
+                lines.add(line)
+                label = "added"
+            if not lines:
+                self.breakpoints.pop(str(path), None)
+            if self.dap_session is not None and self.dap_session.channel.running:
+                def worker() -> None:
+                    try:
+                        response = self.dap_session.set_breakpoints(path, self.breakpoints.get(str(path), set()))
+                        self.events.put(("debug", f"DAP breakpoints {label} at {path}:{line}\n{json.dumps(response, ensure_ascii=False, indent=2)}"))
+                    except EngineError as error:
+                        self.events.put(("debug", f"DAP breakpoint update failed: {error}"))
+                threading.Thread(target=worker, name="dap-breakpoints", daemon=True).start()
+            else:
+                self.log(f"Breakpoint {label}: {key}:{line}. Connect DAP to send it to the adapter.", pane=self.debug_output)
+
         def connect_dap(self) -> None:
             try:
                 key, editor, path, root = self._active_file_context()
@@ -1375,6 +1405,10 @@ def launch_gui(workspace: Path | None = None) -> int:
                     capabilities = session.start()
                     session.launch(path)
                     self.dap_session = session
+                    pending_breakpoints = self.breakpoints.get(str(path), set())
+                    if pending_breakpoints:
+                        response = session.set_breakpoints(path, pending_breakpoints)
+                        self.events.put(("debug", f"DAP breakpoints loaded\n{json.dumps(response, ensure_ascii=False, indent=2)}"))
                     self.events.put(("engine", f"DAP {language} connected · {command[0]} · {len(capabilities)} adapter capabilities"))
                     self.events.put(("debug", f"DAP LAUNCH\nLanguage: {language}\nProgram: {path}\nAdapter: {' '.join(command)}\n\nLaunch is stopped on entry when the adapter supports it."))
                 except (EngineError, OSError, ValueError) as error:
