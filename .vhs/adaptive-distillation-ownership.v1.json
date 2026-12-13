@@ -43,7 +43,8 @@
         "audio DSP",
         "mathematical claims",
         "KUNGEN curriculum",
-        "fleet merge execution"
+        "fleet merge execution",
+        "audio rendering and audio-domain generation"
       ],
       "may_consume": [
         "versioned contracts from all listed repositories"
@@ -429,6 +430,28 @@
         "read"
       ],
       "status": "specified-only-until-activated"
+    },
+    {
+      "id": "reaper-to-ventusample-router-policy",
+      "producer": "reaper",
+      "consumer": "ventusample",
+      "artifact": "Reaper cross-project task-routing policy only; not VENTU language semantics or audio runtime",
+      "transport": "versioned router document and registry",
+      "effects": [
+        "read"
+      ],
+      "status": "policy-only-no-runtime-dependency"
+    },
+    {
+      "id": "pytyliki-to-kaskad-evidence",
+      "producer": "pytyliki",
+      "consumer": "kaskad",
+      "artifact": "Immutable exact-arithmetic and finite-enumeration evidence with source revision and reference vectors",
+      "transport": "versioned evidence artifact",
+      "effects": [
+        "read"
+      ],
+      "status": "evidence-only-not-proof"
     }
   ],
   "explicit_non_flows": [
