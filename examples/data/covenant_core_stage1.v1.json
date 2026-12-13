@@ -44,7 +44,7 @@
           "dependencies": ["src/not-found.rpr"],
           "language": "Reaper",
           "license": "Apache-2.0",
-          "build_state": "not-applicable",
+          "build_state": "not-run",
           "docs_state": "present",
           "required_env_names": []
         },
@@ -73,7 +73,6 @@
           "build_state": "unknown",
           "docs_state": "missing",
           "required_env_names": []
-        }
         },
         {
           "path": "docs/COVENANT_CORE_STAGE1.md",
