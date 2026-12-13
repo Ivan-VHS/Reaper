@@ -49,6 +49,9 @@ class ReaperCompilerFoundationPrograms(unittest.TestCase):
     def test_reaper_native_test_runner(self) -> None:
         self.run_program("selfhost/reaper_test_runner.rpr", "REAPER_NATIVE_TEST_RUNNER_V1:PASS")
 
+    def test_reaper_native_sha256(self) -> None:
+        self.run_program("selfhost/sha256_tests.rpr", "SELFHOST_SHA256_OK")
+
 
 if __name__ == "__main__":
     unittest.main()
