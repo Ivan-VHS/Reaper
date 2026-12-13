@@ -107,6 +107,10 @@ make build
 make test
 ~~~
 
+## Language evolution profile
+
+Reaper exposes an evidence-backed capability inventory that maps language qualities to actual mechanisms, implementation maturity and scope boundaries. Inspect it with `python -m reaper --language-capabilities`, or search with `python -m reaper --language-capability effects`. The profile distinguishes implemented behavior from partial backends, specified designs and research directions; it does not turn aspirational qualities into unsupported runtime claims. See [Reaper Evolution Profile v1](docs/REAPER_EVOLUTION_PROFILE_V1.md).
+
 ## CLI reference
 
 | Command or option | Purpose |
