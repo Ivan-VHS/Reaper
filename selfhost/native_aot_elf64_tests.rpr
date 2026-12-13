@@ -1,0 +1,63 @@
+import "typed_ir.rpr"
+import "typed_lowering.rpr"
+import "type_platform.rpr"
+import "native_aot_x86_64_lir.rpr"
+import "native_aot_elf64.rpr"
+
+make source_name := "native-aot-static-image.rpr"
+make span_one := source_span(source_name, 1, 1, 1, 22)
+make span_two := source_span(source_name, 2, 1, 2, 22)
+make span_three := source_span(source_name, 3, 1, 3, 22)
+make span_four := source_span(source_name, 4, 1, 4, 18)
+
+make constant_one := typed_ir_node(1, "const", "i64", [], span_one, [], 19)
+make constant_two := typed_ir_node(2, "const", "i64", [], span_two, [], 23)
+make addition := typed_ir_node(3, "add", "i64", [], span_three, [1, 2], nothing)
+make result := typed_ir_node(4, "return", "i64", [], span_four, [3], nothing)
+make nodes := [constant_one, constant_two, addition, result]
+make source_map_result := typed_ir_build_source_map(source_name, nodes)
+make typed := typed_ir_module("native-aot-static-image", source_name, [], nodes, source_map_result[1])
+make linux := platform_linux_x86_64()
+make lowered := lower_typed_pipeline(typed, linux)
+assert(lowered[0], "Typed IR must lower to verified Linux x86-64 LIR")
+
+make code := aot_x64_emit_lir(lowered[1][3])
+assert(code[0] == "OK", "straight-line i64 LIR must generate machine code")
+
+make executable := aot_x64_write_static_elf64(code[1])
+assert(executable[0] == "OK", "Reaper must serialize the machine code into a static ELF64 executable image")
+assert(executable[1][0] == "NATIVE_EXECUTABLE_ARTIFACT_V1", "executable artifact schema must be explicit")
+assert(executable[1][1] == "LINUX_X86_64" and executable[1][2] == "ELF64_ET_EXEC", "executable must preserve its target and ELF type")
+assert(executable[1][3] == 4198400, "entry point must target the fixed RX segment startup address")
+assert(size(executable[1][4]) == 4096 + 34 + size(code[1][5]), "image size must match its single PT_LOAD extent")
+
+make image := executable[1][4]
+assert(image[0] == 127 and image[1] == 69 and image[2] == 76 and image[3] == 70, "ELF magic must be correct")
+assert(image[4] == 2 and image[5] == 1 and image[6] == 1, "ELF class, byte order and version must be ELF64 little-endian")
+assert(image[16] == 2 and image[17] == 0, "ELF e_type must be ET_EXEC")
+assert(image[18] == 62 and image[19] == 0, "ELF e_machine must be EM_X86_64")
+assert(image[24] == 0 and image[25] == 16 and image[26] == 64 and image[27] == 0, "ELF entry must be 0x401000")
+assert(image[32] == 64 and image[40] == 0, "ELF must contain one program header and no section table")
+assert(image[56] == 1 and image[58] == 0 and image[60] == 0, "static ET_EXEC must declare one program header and no section headers")
+assert(image[64] == 1 and image[68] == 5, "ELF must contain one read/execute PT_LOAD segment")
+assert(image[72] == 0 and image[80] == 0 and image[81] == 0 and image[82] == 64, "PT_LOAD file and virtual addresses must be page-congruent at 0x400000")
+assert(image[104] == 0 and image[105] == 16, "PT_LOAD alignment must be 4096")
+assert(image[4096] == 232 and image[4097] == 29, "startup must CALL the generated Reaper entry without an external linker")
+assert(image[4103] == 15 and image[4104] == 133 and image[4105] == 9, "startup must branch to a non-zero exit path on arithmetic failure")
+assert(image[4130] == 85, "generated Reaper entry must follow the 34-byte startup stub")
+
+make wrong_target := [
+    "NATIVE_CODE_ARTIFACT_V1", code[1][1], code[1][2], "WINDOWS_X86_64",
+    code[1][4], code[1][5], code[1][6], code[1][7], code[1][8]
+]
+make rejected_target := aot_x64_write_static_elf64(wrong_target)
+assert(rejected_target[0] == "ERR" and rejected_target[1] == "RPR-AOT-ELF-0005", "ELF writer must reject a different target ABI")
+
+make relocatable := [
+    "NATIVE_CODE_ARTIFACT_V1", code[1][1], code[1][2], code[1][3],
+    code[1][4], code[1][5], code[1][6], [["external", 0]], code[1][8]
+]
+make rejected_relocations := aot_x64_write_static_elf64(relocatable)
+assert(rejected_relocations[0] == "ERR" and rejected_relocations[1] == "RPR-AOT-ELF-0008", "ELF writer must reject unresolved external relocations")
+
+emit "REAPER_NATIVE_AOT_STATIC_ELF64_OK"
