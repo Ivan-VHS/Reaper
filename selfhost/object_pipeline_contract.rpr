@@ -110,6 +110,8 @@ export craft link_request_validate(objects, target_id) {
         when object[2] != "ELF" and object[2] != "PE_COFF" {
             yield [false, "RPR-LINK-0005", "link input object format is unsupported"]
         }
+    }
+    each object in objects {
         when kind(object[3]) != "list" or size(object[3]) < 64 {
             yield [false, "RPR-LINK-0006", "link input does not contain a serialized object payload"]
         }
