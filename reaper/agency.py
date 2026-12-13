@@ -281,9 +281,10 @@ class HumanAgency:
 
     def run_plan(self, names: Iterable[str], values: Mapping[str, Any],
                  granted_capabilities: Iterable[str]) -> dict[str, Any]:
+        steps = list(names)
         data = _clone(dict(values))
-        self.plan(names, data.keys(), granted_capabilities)
-        for name in names:
+        self.plan(steps, data.keys(), granted_capabilities)
+        for name in steps:
             action = self._actions[name]
             if action.irreversible:
                 raise AgencyError("irreversible actions must be submitted as proposals")
