@@ -51,8 +51,22 @@ export craft aot_x64_elf_validate_code_artifact(artifact) {
     when size(artifact[7]) != 0 {
         yield aot_x64_elf_error("RPR-AOT-ELF-0008", "v1 static entry image does not accept unresolved relocations")
     }
-    when size(artifact[8]) != size(artifact[8]) {
-        yield aot_x64_elf_error("RPR-AOT-ELF-0009", "machine source map is malformed")
+    when artifact[1] == "" or artifact[2] == "" {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0009", "machine source and module identities are required")
+    }
+    when size(artifact[8]) == 0 or size(artifact[8]) > 8192 {
+        yield aot_x64_elf_error("RPR-AOT-ELF-0016", "machine source map must contain a bounded set of spans")
+    }
+    each mapping in artifact[8] {
+        when size(mapping) != 5 or mapping[0] != "MACHINE_SPAN_V1" {
+            yield aot_x64_elf_error("RPR-AOT-ELF-0017", "machine source map contains a malformed span record")
+        }
+        when mapping[2] < 0 or mapping[3] < mapping[2] or mapping[3] > size(artifact[5]) {
+            yield aot_x64_elf_error("RPR-AOT-ELF-0018", "machine source map byte range is outside the code section")
+        }
+        when size(mapping[4]) != 6 or mapping[4][0] != "SPAN_V1" or mapping[4][1] != artifact[2] {
+            yield aot_x64_elf_error("RPR-AOT-ELF-0019", "machine source map must retain valid source Span provenance")
+        }
     }
     each byte in artifact[5] {
         when byte < 0 or byte > 255 or byte % 1 != 0 {
