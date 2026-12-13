@@ -22,7 +22,17 @@ The bootstrap assertions cover arithmetic precedence, exponentiation associativi
 
 `selfhost/compiler_core.rpr` adds an executable scalar-expression pipeline over the stage-local AST: symbol lookup, conservative type checks, source-positioned diagnostics, constant folding, stack-bytecode emission, stack-depth verification, and a versioned `REAPER-IR` envelope. The current lowering supports scalar literals, resolved names, unary operations, arithmetic, concatenation, comparisons and boolean operators. It deliberately rejects unsupported calls, collections and flow lowering instead of pretending they are native.
 
-This is an initial compiler-core slice, not a complete semantic analyzer, optimizer, bytecode VM or native backend. The emitted instructions are verified structural IR; the file does not yet execute those instructions or generate a host object file.
+This is an initial compiler-core slice, not a complete semantic analyzer, optimizer, general bytecode runtime or native backend. The scalar bytecode VM described below is a separate, bounded execution slice; the full pipeline still does not emit a Reaper-native object or executable.
+
+### Stage 4: Reaper-authored bounded bytecode VM
+
+`selfhost/bytecode.rpr` now includes an executable interpreter for its verified stack-bytecode v1 profile. The VM itself is written in Reaper and supports typed scalar constants/arguments, unary and binary numeric operations, comparisons, boolean operations, string concatenation and return. It enforces per-execution instruction and stack budgets, validates tagged runtime values, rejects division by zero and detects signed i64 overflow. The independent `selfhost/bytecode_vm_tests.rpr` corpus covers success, type/arity errors, overflow and resource limits.
+
+This is a real Reaper-authored VM slice, but it is still hosted by the current reference interpreter when CI runs the source. The bytecode profile remains expression-oriented: there are no general function calls, branch/loop bytecode, aggregate layouts, async/actor scheduling, host effects or native machine-code execution through this VM. It is not a replacement for the repository's complete runtime yet.
+
+### Reaper-only bootstrap gate
+
+`selfhost/bootstrap_contract.rpr` and its conformance file define the target for removing foreign-language toolchains from every normal build, test, package and release stage. The gate requires a Reaper compiler seed artifact with verified digests, an ordered six-stage bootstrap chain, and the compiler/runtime/stdlib/CLI/test-runner/package-manager/native object pipeline. Any declared foreign language or external compiler/interpreter blocks a final-build claim. The current profile intentionally evaluates as `PARTIAL`; the gate does not mark the project self-contained merely because the contract exists.
 
 ### Reaper-native framework suite
 
@@ -48,20 +58,23 @@ The existing Python test harness only launches these `.rpr` programs through the
 | 0 | Lexer | ASCII scanning and source positions execute in Reaper; Unicode and complete token-by-token parity remain open |
 | 1 | Pratt expression parser | Expression grammar is implemented in Reaper; statement grammar and canonical AST parity remain open |
 | 2 | Semantic analysis | Scalar expression type checks and symbol resolution exist; whole-program scopes, effects, regions and full differential parity remain open |
-| 3 | Canonical IR and verifier | Versioned scalar expression IR and stack verification exist; canonical whole-program IR, verifier coverage and runtime execution remain open |
-| 4 | Optimizer | Bounded scalar constant folding exists; fixed-point passes, equivalence checks and reproducible optimization remain open |
-| 5 | Native code-generation frontend | Not complete; generated target output must build and pass the conformance suite |
-| 6 | Bootstrap closure | Not complete; clean-room stage builds must rebuild themselves reproducibly |
+| 3 | Canonical IR and verifier | Versioned scalar expression IR and stack verification exist; canonical whole-program IR and full verifier coverage remain open |
+| 4 | Bytecode VM | Reaper-written scalar stack VM executes a verified pure subset with explicit budgets; calls, CFG control flow, aggregate values and host effects remain open |
+| 5 | Optimizer | Bounded scalar constant folding exists; fixed-point passes, equivalence checks and reproducible optimization remain open |
+| 6 | Native code generation | A limited C17 emission path exists as bootstrap evidence; direct Reaper machine-code/object emission, linking and loading are not complete |
+| 7 | Bootstrap closure | Not complete; a prebuilt Reaper seed must rebuild the compiler and release without foreign toolchains on a clean host |
 
 ## Non-negotiable rules
 
 1. Reaper implementation logic belongs in .rpr sources; host code is limited to bootstrap, platform primitives and test orchestration.
 2. Keep the reference implementation as a compatibility oracle until full differential parity is demonstrated.
-3. Keep the native C17 runtime/compiler track as an execution substrate during bootstrap; do not claim it is a complete runtime until the full suite passes.
+3. Keep the native C17 track only as a temporary compatibility/reference bridge while a Reaper-native object writer, linker, loader and runtime are built. C17 is not permitted in the final Reaper-only build graph.
 4. Every stage has positive, negative, regression, resource-limit and source-location tests.
 5. A stage is not complete because its source file exists. It must pass the stated acceptance gate on a clean checkout.
 6. Bootstrap builds must be deterministic and record source hashes, compiler version, target and build inputs.
 7. No stage may silently add filesystem, network, process, shell or hardware authority to ordinary Reaper programs.
+8. The final compiler, runtime, tests, package manager, build planner, object writer, linker and release tools are Reaper programs; no foreign compiler, interpreter, assembler or source-language runtime is a required build input.
+9. The sole bootstrap root is a prebuilt Reaper compiler artifact with recorded source/build provenance. The compiler must reproduce itself in two consecutive stages before a release can claim independence.
 
 ## Immediate next work
 
@@ -71,4 +84,7 @@ The existing Python test harness only launches these `.rpr` programs through the
 - Extend the Reaper-written frontend with declarations, function definitions, blocks, conditionals, iteration and loop statements.
 - Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
 - Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
-- Move the CLI, diagnostics, semantic analysis and compiler pipeline into Reaper in dependency order.
+- Extend the bytecode VM to general functions, branches, loops, calls, aggregate memory and explicit effect opcodes, while preserving verification and budgets.
+- Implement direct target machine-code encoding, ELF/PE object writing, symbol/relocation handling, linking and loading in Reaper; do not route final output through generated C or textual Assembly.
+- Move the CLI, diagnostics, semantic analysis, test runner, package manager and build/release planner into Reaper in dependency order.
+- Prove the stage-0 → stage-1 → stage-2 self-rebuild from a clean host, then remove Python/C toolchains from the final build and release workflows.
