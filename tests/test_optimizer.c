@@ -434,6 +434,6 @@ int main(void) {
     executable_optimization_folds_then_implodes();
     implosion_retains_unused_checked_operations_that_can_trap();
     implosion_retains_executor_incompatible_nodes_as_diagnostic_roots();
-    puts("native optimizer tests: 20 groups passed");
+    puts("native optimizer tests: 17 groups passed");
     return 0;
 }
