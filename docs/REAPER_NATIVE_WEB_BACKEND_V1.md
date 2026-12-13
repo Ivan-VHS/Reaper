@@ -20,7 +20,7 @@ The versioned Reaper source registry is `backend/web.v1.rpr`. It records the cur
 | Middleware composition, streaming body decoder, JWT/OAuth, SQL prepared adapters, content cache, scheduler, WebSockets, webhooks, safe uploads | `specified` | Not yet implemented or promoted. |
 | OpenAPI and local deployment profile | `reaper_contract` | Existing API description and loopback-only startup policy. |
 
-The broad PHP ecosystem also includes framework ecosystems, CMS/e-commerce stacks, payment gateways, GraphQL, cloud/serverless hosting and distributed clusters. Those are not silently treated as implemented Reaper capabilities. Each future area needs a concrete Reaper-language API, typed/effect contract, native or trusted-host adapter, conformance tests, resource budgets and migration evidence.
+The broad PHP ecosystem also includes framework ecosystems, CMS/e-commerce stacks, payment gateways, GraphQL, cloud/serverless hosting and distributed clusters. Those are not silently treated as implemented Reaper capabilities. Each future area needs a concrete Reaper-language API, typed/effect contract, native or trusted-host adapter, conformance tests, resource budgets and migration evidence. No new Python backend implementation is introduced in this increment. The Python runtime remains the existing compatibility reference and test harness; removing it requires a separately verified native CLI/runtime parity gate.
 
 ## Security and runtime invariants
 
