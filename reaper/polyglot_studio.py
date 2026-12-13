@@ -601,23 +601,33 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.workspace_label.pack(side="right")
 
         def _build_toolbar(self) -> None:
+            primary = [
+                ("Open folder", self.choose_workspace), ("Open file", self.open_file),
+                ("Save", self.save_current), ("Save all", self.save_all), ("New file", self.new_file),
+                ("Find", self.find_in_workspace), ("Palette", self.command_palette),
+                ("Refresh", self.refresh_all), ("Project map", self.show_project_index),
+                ("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")),
+                ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")),
+                ("Lint", lambda: self.run_task("lint")), ("Analyze", lambda: self.run_task("analyze")),
+                ("Format", self.format_current),
+                ("Git status", lambda: self.git_action("status")), ("Diff", lambda: self.git_action("diff")),
+                ("Log", lambda: self.git_action("log")), ("Branch", lambda: self.git_action("branch")),
+                ("Stage file", self.stage_current), ("Commit", self.commit),
+                ("Fetch", lambda: self.git_action("fetch")), ("Pull FF", lambda: self.git_action("pull")),
+                ("Push", lambda: self.git_action("push")), ("Clone fleet", self.clone_fleet),
+                ("Fetch fleet", self.sync_fleet),
+            ]
             toolbar = ttk.Frame(self.root)
             toolbar.pack(fill="x", padx=8, pady=3)
-            groups = (
-                (("Open folder", self.choose_workspace), ("Open file", self.open_file), ("Save", self.save_current), ("Save all", self.save_all), ("New file", self.new_file)),
-                (("Find", self.find_in_workspace), ("Palette", self.command_palette), ("Refresh", self.refresh_all), ("Project map", self.show_project_index)),
-                (("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")), ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")), ("Lint", lambda: self.run_task("lint")), ("Analyze", lambda: self.run_task("analyze")), ("Format", self.format_current)),
-                (("Git status", lambda: self.git_action("status")), ("Diff", lambda: self.git_action("diff")), ("Log", lambda: self.git_action("log")), ("Branch", lambda: self.git_action("branch")), ("Stage", self.stage_current), ("Commit", self.commit)),
-                (("Fetch", lambda: self.git_action("fetch")), ("Pull FF", lambda: self.git_action("pull")), ("Push", lambda: self.git_action("push")), ("Clone fleet", self.clone_fleet), ("Fetch fleet", self.sync_fleet)),
-            )
-            for group in groups:
-                frame = ttk.Frame(toolbar)
-                frame.pack(side="left", padx=(0, 5))
-                for label, command in group:
-                    self._action_button(frame, label, command).pack(side="left", padx=1)
-            engine_bar = ttk.Frame(self.root)
-            engine_bar.pack(fill="x", padx=8, pady=(0, 4))
-            actions = (
+            for column in range(12):
+                toolbar.columnconfigure(column, weight=1, uniform="primary-actions")
+            for index, (label, command) in enumerate(primary):
+                row, column = divmod(index, 12)
+                self._action_button(toolbar, label, command, width=12).grid(
+                    row=row, column=column, sticky="ew", padx=1, pady=1
+                )
+
+            engine_actions = (
                 ("Package", lambda: self.run_task("package")),
                 ("Coverage", lambda: self.run_task("coverage")),
                 ("Security", lambda: self.run_task("security")),
@@ -627,7 +637,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Clean", lambda: self.run_task("clean")),
                 ("Dependencies", self.show_dependencies),
                 ("Health", self.show_health),
-                ("Scan workspace", self.show_project_index),
+                ("Workspace scan", self.show_project_index),
                 ("LSP Start", self.start_lsp),
                 ("Completion", self.lsp_completion),
                 ("Hover", self.lsp_hover),
@@ -643,10 +653,17 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Step Out", lambda: self.dap_control("step-out")),
                 ("Pause", lambda: self.dap_control("pause")),
                 ("Stop Debug", self.stop_dap),
-                ("Debugger State", self.show_debug_stack),
+                ("Debug State", self.show_debug_stack),
             )
-            for label, command in actions:
-                self._action_button(engine_bar, label, command).pack(side="left", padx=1)
+            engine_bar = ttk.Frame(self.root)
+            engine_bar.pack(fill="x", padx=8, pady=(0, 4))
+            for column in range(13):
+                engine_bar.columnconfigure(column, weight=1, uniform="engine-actions")
+            for index, (label, command) in enumerate(engine_actions):
+                row, column = divmod(index, 13)
+                self._action_button(engine_bar, label, command, width=12).grid(
+                    row=row, column=column, sticky="ew", padx=1, pady=1
+                )
 
         def _build_main(self) -> None:
             split = ttk.Panedwindow(self.root, orient="horizontal")
