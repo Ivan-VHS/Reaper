@@ -1,0 +1,96 @@
+# Reaper Self-Contained Toolchain v1
+
+**Goal:** Reaper is the only programming language needed to develop, compile, test, package, install and release Reaper and its native applications.  
+**Status:** architecture and admission contract are committed; independence is not yet achieved.
+
+## 1. Final invariant
+
+A normal Reaper build graph contains Reaper source (`.rpr`), versioned Reaper data/contracts, target machine metadata, and platform binary interfaces. It must not require Python, C/C++, Rust, JavaScript/TypeScript, Java/Kotlin, Swift, Go, C#, PHP, Ruby, Lua, Zig, Haskell, Erlang/Elixir, PowerShell/Bash, an external assembler, or any other language compiler/interpreter/runtime.
+
+The same rule applies to tests, documentation tooling, code generators, package management, installation, release signing orchestration and recovery tooling. A project is not self-contained if its compiler is Reaper but its test runner or packaging scripts still require Python, Node, Bash or a C toolchain.
+
+## 2. The unavoidable bootstrap root
+
+A compiler cannot execute before a machine-code executable exists. The practical solution is a trusted **stage-0 Reaper compiler binary**, distributed as a signed, target-specific artifact with:
+
+- the exact Reaper source commit and source digest from which it was produced;
+- target CPU/ISA, executable format, platform ABI and runtime profile;
+- compiler version, build recipe digest and dependency manifest;
+- artifact SHA-256 digest and release signature;
+- a reproducibility record linking it to the prior Reaper compiler stage.
+
+Stage 0 is already a Reaper compiler executable; it is not a dependency on Python, C or another source-language compiler. A new machine starts from this verified binary and Reaper source. The seed is a binary trust root, not a foreign language toolchain.
+
+The CPU ISA, executable file format, firmware entry contract and operating-system syscall ABI are unavoidable machine/platform interfaces. They are not additional programming languages. Reaper must generate target instructions and binary structures directly rather than requiring textual Assembly or a foreign assembler.
+
+## 3. Required stage chain
+
+| Stage | Input | Required output | Acceptance |
+|---|---|---|---|
+| 0 — Reaper seed | signed stage-0 Reaper compiler binary | runnable Reaper compiler/runtime | signature, digest, target and provenance verified |
+| 1 — self compile | Reaper compiler sources and standard library | stage-1 compiler | built and tested by stage 0 |
+| 2 — reproducible rebuild | same Reaper sources | stage-2 compiler | stage 1 and stage 2 outputs are byte-identical, or have a documented deterministic normalization |
+| 3 — foreign-toolchain-free build | clean host with stage-0/1 Reaper and platform ABI only | compiler, runtime, standard library and tools | no foreign compiler/interpreter/assembler/runtime invoked or required |
+| 4 — native Reaper tests | Reaper-native test runner and test sources | complete test report | tests run without Python unittest, CTest, Node or shell scripts |
+| 5 — Reaper release | Reaper package/build/signing workflow | installable target artifacts | clean-checkout release succeeds with foreign toolchains absent |
+
+A later stage can never pass while an earlier stage is incomplete. The release process records all inputs and outputs in a versioned Reaper build manifest.
+
+## 4. Components that must be Reaper-owned
+
+The closure set is versioned in `selfhost/bootstrap_contract.rpr`:
+
+1. Lexer, parser, diagnostics, type/effect/ownership analysis and canonical typed IR verifier.
+2. Bytecode format, independent verifier, VM, deterministic scheduler and bounded resource accounting.
+3. Standard library, memory/resource model, modules, package resolver, formatter and language server.
+4. CLI, REPL, native test runner, coverage/fuzz orchestrator and benchmark runner.
+5. Build planner, dependency lock, archive/package writer, installer and release manifest.
+6. Direct machine-code backend per supported ISA; object writer for required executable formats; symbol and relocation resolver; static linker; bounded loader.
+7. Platform ABI adapters for process entry, file/console access, clock, entropy, memory, threads, synchronization and device capabilities.
+8. Self-host verification, artifact hashing/signature validation and deterministic release orchestration.
+
+No component is complete solely because a `.rpr` file exists. Each one requires Reaper-native tests and target evidence.
+
+## 5. No textual Assembly or generated foreign source
+
+The native backend lowers typed Reaper IR into target instructions and writes object/executable bytes directly. Assembly mnemonics can exist as internal opcode names or diagnostics, but no external assembler is required. Generated C, Rust, JavaScript or another source file is not an acceptable final backend output.
+
+External binary formats remain binary contracts. ELF/PE/COFF headers, relocations, calling conventions and syscall numbers are target metadata, not source-language dependencies.
+
+## 6. Data and external protocols
+
+JSON, YAML, SQL, HTML, CSS, Markdown and Dockerfile must not be required as implementation languages or toolchains. Where compatibility is required, Reaper owns bounded readers/writers and speaks the relevant binary/protocol interfaces directly. A browser or external database may still define its own protocol and data semantics; Reaper does not need their source-language compiler to communicate with them.
+
+Human-authored documentation and external interchange files may remain files. The restriction concerns executable/build dependencies, not deleting data formats that other systems require.
+
+## 7. Current measured state
+
+The Reaper source tree already contains a Reaper-authored lexer, expression and program parsers, semantic/type modules, typed IR, lowering, optimizer, bytecode verifier, compiler-core pipeline and now a bounded scalar bytecode VM. A Reaper-native bootstrap admission contract also defines the no-foreign-toolchain rule.
+
+However, current CI still launches `.rpr` programs through the Python reference interpreter, the native build still contains a C17 track, and the compiler's native emitter still generates C17 for a narrow subset. The ELF/PE object writer, linker, loader, native Reaper test runner and self-reproducing stage-0/1/2 chain are not complete. The bootstrap contract therefore evaluates the current project as `PARTIAL`, not `SELF_CONTAINED`.
+
+These legacy components remain temporary verification aids. They must be replaced before the project can claim the invariant above; deleting them now would remove the only current build/test path rather than create independence.
+
+## 8. Conformance rule
+
+The build/release gate rejects:
+- any declared foreign language compiler/interpreter/assembler/runtime dependency;
+- any build or test script that must execute under a foreign language runtime;
+- missing or invalid stage-0/compiler source digests;
+- skipped bootstrap stages;
+- incomplete Reaper-owned components;
+- non-reproducible stage-1/stage-2 outputs;
+- native binaries whose target ABI, symbol/relocation tables or provenance fail verification.
+
+A Reaper release may claim **SELF_CONTAINED** only when all six bootstrap stages and every required component are proven on a clean target host without foreign language toolchains installed.
+
+## 9. Next implementation order
+
+1. Complete and independently test the scalar Reaper bytecode VM; add general calls, CFG branches, loops, aggregates and effect opcodes.
+2. Finish the Reaper-authored frontend and canonical typed IR/CFG verifier, including ownership, effects and source-map parity.
+3. Implement direct x86-64 object emission, ELF64 writer, relocation and symbol resolution, static linker, executable writer and loader in Reaper.
+4. Implement the native Reaper runtime, CLI and test runner so it can execute its own tests without Python.
+5. Add a signed Reaper stage-0 compiler release and stage-1/stage-2 reproducible self-build.
+6. Port package, build, documentation and release automation into Reaper.
+7. Remove C/Python/Node/shell toolchain requirements from the final workflows only after a clean-room build and release pass.
+
