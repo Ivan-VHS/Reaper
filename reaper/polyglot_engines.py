@@ -735,8 +735,12 @@ class TaskEngine:
             command = choices.get(name)
             if command and command[0]:
                 return (tuple(command),)
-            if name == "c" and source is not None and lookup("clang-tidy"):
+            if name == "reaper" and source is not None:
+                return ((python, "-m", "reaper", "--lint", str(Path(source).expanduser().resolve())),)
+            if name in {"c", "c++"} and source is not None and lookup("clang-tidy"):
                 return ((lookup("clang-tidy"), str(Path(source).expanduser().resolve())),)
+            if name == "php" and source is not None and lookup("php"):
+                return ((lookup("php"), "-l", str(Path(source).expanduser().resolve())),)
         if task == "format":
             source_path = Path(source).expanduser().resolve() if source is not None else None
             if name == "python" and lookup("ruff"):
@@ -747,7 +751,7 @@ class TaskEngine:
                 return ((lookup("gofmt"), "-l", str(source_path or project)),)
             if name == "node" and lookup("prettier"):
                 return ((lookup("prettier"), "--check", str(source_path or project)),)
-            if name == "c" and lookup("clang-format") and source_path:
+            if name in {"c", "c++"} and lookup("clang-format") and source_path:
                 return ((lookup("clang-format"), "--dry-run", "--Werror", str(source_path)),)
             if name == "zig" and lookup("zig"):
                 return ((lookup("zig"), "fmt", "--check", str(source_path or project)),)
@@ -850,7 +854,14 @@ class TaskEngine:
         if (root / "CMakeLists.txt").is_file() or (root / "Makefile").is_file():
             return "cmake" if (root / "CMakeLists.txt").is_file() else "c"
         if source is not None:
-            return detect_source_language(Path(source)).casefold()
+            detected = detect_source_language(Path(source)).casefold()
+            return {
+                "c#": "csharp",
+                "javascript": "node",
+                "typescript": "node",
+                "c/c++ build": "cmake",
+                "plain text": "unknown",
+            }.get(detected, detected)
         return "unknown"
 
 
