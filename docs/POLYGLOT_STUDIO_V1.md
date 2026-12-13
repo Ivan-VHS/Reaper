@@ -112,11 +112,12 @@ The expanded v0.2 engine layer is specified in [POLYGLOT_STUDIO_ENGINES_V1.md](P
 
 | Capability | v0.2 status |
 |---|---|
-| Dense two-row toolbar, searchable command palette and eight bottom panes | Implemented |
+| Dense two-row toolbar, searchable command palette and nine bottom panes | Implemented |
 | Ten-repository fleet index, clone-selected/all and fetch-only fleet sync | Implemented |
 | PATH-only toolchain discovery across compilers, runtimes, formatters, LSP and DAP tools | Implemented |
 | check/build/run/test plus lint/analyze/format/clean/package/coverage/security/docs/profile/benchmark task planning | Implemented for recognized ecosystems plus custom argv tasks |
 | Git status/diff/log/branch, selected-file staging, staged-only commits, fetch, FF-only pull and push | Implemented |
+| Fleet Check/Build/Test plans with per-repository native task runners and Fleet Git Status | Implemented for cloned repositories with recognized contracts; unsupported projects are reported as skipped |
 | Project-scoped multi-document LSP, live changes, completion, hover, definition, references, symbols, code actions, rename, semantic tokens, formatting preview and live diagnostics | Implemented as protocol requests/previews; actual methods depend on server capability |
 | DAP stdio transport, project launch config, breakpoints before configurationDone, continue/step/pause/terminate, thread/stack/scope/variable inspection | Implemented; Reaper is the built-in default, other adapters require explicit configuration |
 | Compiler diagnostic normalization for common GCC/Clang, Rust, Go, Python and MSBuild output | Implemented |
