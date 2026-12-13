@@ -37,6 +37,9 @@ class ReaperCompilerFoundationPrograms(unittest.TestCase):
     def test_reaper_native_elf64_writer(self) -> None:
         self.run_program("selfhost/elf64_writer_tests.rpr", "SELFHOST_ELF64_WRITER_OK")
 
+    def test_reaper_native_object_pipeline_integration(self) -> None:
+        self.run_program("selfhost/object_pipeline_tests.rpr", "REAPER_OBJECT_PIPELINE_BOUNDARY_OK")
+
 
 if __name__ == "__main__":
     unittest.main()
