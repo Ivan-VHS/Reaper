@@ -1102,7 +1102,22 @@ def launch_gui(workspace: Path | None = None) -> int:
             except (OSError, StudioError) as error:
                 messagebox.showerror(APP_TITLE, str(error))
 
+        def _save_dirty_before_action(self, action: str) -> bool:
+            if not self.dirty:
+                return True
+            count = len(self.dirty)
+            prompt = (
+                f"Save {count} modified editor buffer(s) before {action}?\\n\\n"
+                "Declining cancels this action so unsaved source is not mistaken for the on-disk version."
+            )
+            if not messagebox.askyesno(APP_TITLE, prompt):
+                return False
+            self.save_all()
+            return not self.dirty
+
         def run_task(self, task: str) -> None:
+            if not self._save_dirty_before_action(task.upper()):
+                return
             key, _editor = self._current()
             if not self.workspace:
                 messagebox.showinfo(APP_TITLE, "Open a workspace first.")
@@ -1132,6 +1147,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return
             if not self.workspace:
                 messagebox.showinfo(APP_TITLE, "Open a parent workspace containing local repositories first.")
+                return
+            if not self._save_dirty_before_action(f"fleet {task.upper()}"):
                 return
             planned = []
             skipped = []
@@ -1302,6 +1319,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 return
             if not messagebox.askyesno(APP_TITLE, f"Formatter will modify {key}:\n{' '.join(command)}\n\nContinue?"):
                 return
+            if not self._save_dirty_before_action("formatting"):
+                return
             self._run_async((command,), self.workspace, "FORMAT")
             self.events.put(("output", "Formatter started; reload the file after completion if external changes are not visible."))
 
@@ -1316,6 +1335,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 argv = git_command(root, action)
             except StudioError as error:
                 self.log(str(error), pane=self.git_output)
+                return
+            if action == "pull" and not self._save_dirty_before_action("Git fast-forward pull"):
                 return
             if action in {"fetch", "pull", "push"}:
                 if not messagebox.askyesno(APP_TITLE, f"Run explicit Git network action?\n\n{' '.join(argv)}"):
@@ -1358,6 +1379,8 @@ def launch_gui(workspace: Path | None = None) -> int:
             root = self._git_root(resolve_workspace_path(self.workspace, key))
             if root is None:
                 self.log("Current file is not inside a Git repository.", pane=self.git_output)
+                return
+            if not self._save_dirty_before_action("staging the selected file"):
                 return
             try:
                 argv = git_command(root, "stage-file", file_path=resolve_workspace_path(self.workspace, key))
