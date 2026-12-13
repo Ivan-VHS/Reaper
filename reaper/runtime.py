@@ -24,6 +24,18 @@ class FixedInteger(int):
         instance.type_name = type_name
         return instance
 
+
+def _coerce_fixed_integer(value: Any, type_name: str) -> FixedInteger:
+    """Validate a value for a fixed-width binding without silent narrowing."""
+    if isinstance(value, FixedInteger):
+        if value.type_name != type_name:
+            raise ValueError(f"expected {type_name}, got {value.type_name}")
+        return value
+    if type(value) is not int or not fixed_integer_fits(value, type_name):
+        minimum, maximum = fixed_integer_bounds(type_name)
+        raise ValueError(f"expected an integer in the {type_name} range {minimum}..{maximum}")
+    return FixedInteger(value, type_name)
+
 from .governance import ConsentAuthority
 from .lexer import Token
 from .parser import Node, parse
@@ -55,6 +67,7 @@ class Binding:
     value: Any
     mutable: bool
     register: bool = False
+    fixed_type: str | None = None
 
 
 class Environment:
@@ -64,13 +77,25 @@ class Environment:
         self.exports: set[str] = set()
 
     def define(
-        self, name: str, value: Any, mutable: bool = False, register: bool = False
+        self,
+        name: str,
+        value: Any,
+        mutable: bool = False,
+        register: bool = False,
+        fixed_type: str | None = None,
     ) -> None:
         if name in self.values:
             raise ReaperRuntimeError(f"'{name}' is already defined in this scope")
         if register and not _is_register_number(value):
             raise ReaperRuntimeError("'reg' requires a finite numeric value")
-        self.values[name] = Binding(value, mutable, register)
+        if fixed_type is not None:
+            if not is_fixed_integer_type(fixed_type):
+                raise ReaperRuntimeError(f"unsupported fixed-width integer type '{fixed_type}'")
+            try:
+                value = _coerce_fixed_integer(value, fixed_type)
+            except ValueError as error:
+                raise ReaperRuntimeError(f"'{name}' {error}") from error
+        self.values[name] = Binding(value, mutable, register, fixed_type)
 
     def get(self, name: str) -> Any:
         if name in self.values:
@@ -87,6 +112,12 @@ class Environment:
             if binding.register and not _is_register_number(value):
                 location = f"{filename}:{token.line}:{token.column}: " if token is not None else ""
                 raise ReaperRuntimeError(f"{location}register '{name}' only accepts finite numeric values")
+            if binding.fixed_type is not None:
+                try:
+                    value = _coerce_fixed_integer(value, binding.fixed_type)
+                except ValueError as error:
+                    location = f"{filename}:{token.line}:{token.column}: " if token is not None else ""
+                    raise ReaperRuntimeError(f"{location}'{name}' {error}") from error
             binding.value = value
             return
         if self.parent is not None:
@@ -377,8 +408,10 @@ class Interpreter:
                 raise self._error(node.token, f"cannot export undefined local name '{name}'")
             environment.exports.add(name)
         elif node.kind == "declare":
-            name, mutable = node.value
-            environment.define(name, self._evaluate(children[0], environment), mutable)
+            name, mutable = node.value[:2]
+            fixed_type = node.value[2] if len(node.value) > 2 else None
+            value = self._evaluate(children[0], environment)
+            environment.define(name, value, mutable, fixed_type=fixed_type)
         elif node.kind == "register":
             value = self._evaluate(children[0], environment)
             if not _is_register_number(value):
@@ -609,6 +642,23 @@ class Interpreter:
         if operator in {"+", "-", "*", "/", "//", "%", "**"}:
             if not (self._is_number(left) and self._is_number(right)):
                 raise self._error(token, f"'{operator}' needs two numbers")
+
+            fixed_type = None
+            left_fixed = isinstance(left, FixedInteger)
+            right_fixed = isinstance(right, FixedInteger)
+            if left_fixed and right_fixed:
+                if left.type_name != right.type_name:
+                    raise self._error(token, "fixed-width arithmetic requires matching operand types")
+                fixed_type = left.type_name
+            elif left_fixed and type(right) is int:
+                fixed_type = left.type_name
+                if not fixed_integer_fits(right, fixed_type):
+                    raise self._error(token, f"integer literal is outside the {fixed_type} range")
+            elif right_fixed and type(left) is int:
+                fixed_type = right.type_name
+                if not fixed_integer_fits(left, fixed_type):
+                    raise self._error(token, f"integer literal is outside the {fixed_type} range")
+
             if operator in {"/", "//", "%"} and right == 0:
                 raise self._error(token, "division by zero")
             if fixed_type is not None and operator == "**":
