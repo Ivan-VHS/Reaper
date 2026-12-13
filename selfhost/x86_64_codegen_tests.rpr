@@ -1,0 +1,40 @@
+# Reaper-native x86-64 constant-expression codegen conformance.
+import "x86_64_codegen.rpr" as backend
+import "type_platform.rpr"
+
+make linux := platform_linux_x86_64()
+make literal := ["literal", "NUMBER", "42", 1, 1]
+make result := backend["x64_codegen_elf64"](literal, linux)
+assert(result[0] == "OK", "Reaper x86-64 backend rejected a valid literal")
+make artifact := result[1]
+assert(artifact[0] == "REAPER_NATIVE_CODE_V1", "native artifact schema mismatch")
+assert(artifact[1] == "LINUX_X86_64" and artifact[2] == 42, "native artifact target or constant mismatch")
+assert(artifact[3] == [72, 184, 42, 0, 0, 0, 0, 0, 0, 0, 195], "MOVABS/RET machine bytes mismatch")
+assert(artifact[5] == "ELF64_REL_X86_64" and artifact[6] == "verified", "native object status mismatch")
+assert(artifact[4][0] == 127 and artifact[4][1] == 69 and artifact[4][2] == 76 and artifact[4][3] == 70, "ELF container magic mismatch")
+
+make addition := ["binary", "+", ["literal", "NUMBER", "20", 1, 1], ["literal", "NUMBER", "22", 1, 6], 1, 3]
+make addition_result := backend["x64_codegen_elf64"](addition, linux)
+assert(addition_result[0] == "OK" and addition_result[1][2] == 42, "constant-folded addition mismatch")
+
+make negated_minimum := ["unary", "-", ["literal", "NUMBER", "9223372036854775808", 1, 2], 1, 1]
+make minimum_result := backend["x64_codegen_elf64"](negated_minimum, linux)
+assert(minimum_result[0] == "OK" and minimum_result[1][2] == -9223372036854775808, "signed i64 minimum must be representable")
+
+make positive_overflow := ["literal", "NUMBER", "9223372036854775808", 1, 1]
+make positive_overflow_result := backend["x64_codegen_elf64"](positive_overflow, linux)
+assert(positive_overflow_result[0] == "ERROR" and positive_overflow_result[1] == "RPR-X64-0003", "positive i64 overflow must fail")
+
+make addition_overflow := ["binary", "+", ["literal", "NUMBER", "9223372036854775807", 1, 1], ["literal", "NUMBER", "1", 1, 23], 1, 22]
+make addition_overflow_result := backend["x64_codegen_elf64"](addition_overflow, linux)
+assert(addition_overflow_result[0] == "ERROR" and addition_overflow_result[1] == "RPR-X64-0015", "constant-folding overflow must fail")
+
+make unknown_expression := ["name", "external", 1, 1]
+make unknown_result := backend["x64_codegen_elf64"](unknown_expression, linux)
+assert(unknown_result[0] == "ERROR" and unknown_result[1] == "RPR-X64-0016", "unsupported names must fail closed")
+
+make windows := platform_windows_x86_64()
+make windows_result := backend["x64_codegen_elf64"](literal, windows)
+assert(windows_result[0] == "ERROR" and windows_result[1] == "RPR-X64-0021", "PE target must not enter the ELF backend")
+
+emit "SELFHOST_X86_64_CODEGEN_OK"
