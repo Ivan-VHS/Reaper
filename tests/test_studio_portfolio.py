@@ -118,3 +118,33 @@ def test_dak_catalogue_preserves_preinstalled_app_maturity_and_audio_boundary() 
     }.issubset(ids)
     assert next(feature for feature in dak.features if feature.id == "cockos").maturity.startswith("excluded")
     assert next(feature for feature in dak.features if feature.id == "concrete-thump").maturity.startswith("excluded")
+
+@pytest.mark.parametrize(
+    ("product_id", "relative_path", "arguments"),
+    (
+        ("dak", "build/desktop-native/Release/duckos-desktop.exe", ()),
+        ("ventusample", "build/Release/VentuSample.exe", ()),
+        ("memento", "build/desktop/Release/memento-desktop.exe", ()),
+        ("ynifed", "desktop/ynifed_desktop.py", ()),
+    ),
+)
+def test_verified_native_workbench_targets_are_launchable_when_present(
+    tmp_path: Path,
+    product_id: str,
+    relative_path: str,
+    arguments: tuple[str, ...],
+) -> None:
+    import sys
+
+    repo = tmp_path / get_product(product_id).repository
+    target = repo / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("# local test fixture\\n", encoding="utf-8")
+
+    action = resolve_action(product_id, "open-workbench", workspace_root=tmp_path)
+    assert action.available
+    assert action.cwd == repo.resolve()
+    if target.suffix.lower() == ".exe":
+        assert action.command == (str(target.resolve()), *arguments)
+    else:
+        assert action.command == (sys.executable, str(target))
