@@ -6,8 +6,7 @@
   "primary_workstream": "language-engineering",
   "primary_language": "reaper",
   "selected_languages": [
-    "reaper",
-    "c"
+    "reaper"
   ],
-  "rationale": "Add a Reaper-native migration admission contract and a read-only C17 bootstrap classifier with regression coverage while preserving verified language ownership boundaries."
+  "rationale": "Implement the migration inventory, bytecode runtime and self-host bootstrap gates entirely in Reaper; no foreign-language compiler or interpreter is introduced as a new dependency."
 }
