@@ -1,0 +1,63 @@
+# Covenant Core Stage 1 — implementation report
+
+**Status:** Partial source-layer increment; not production-ready  
+**Target:** Reaper reference runtime, GitHub snapshot format  
+**Review branch:** feat/covenant-core-stage1-panopticon
+
+## Implemented
+
+- Reaper .rpr module with deterministic entity IDs.
+- Versioned positional entity representation and a documented schema.
+- GitHub-only snapshot ingestion from an explicit JSON file.
+- Lifecycle normalization with an explicit Unknown state.
+- Required environment variable names only; secret values are not read or stored.
+- Dependency edge extraction, missing-reference diagnostics and cycle detection without dropping cyclic edges.
+- Stable-ID de-duplication, case-insensitive search and issue filtering.
+- Reaper-only regression fixture and CI commands.
+- Vision document and ADR explaining the architecture and capability boundary.
+
+## Verification
+
+Run from the Reaper repository root:
+
+~~~sh
+python -m reaper --check stdlib/covenant_core.rpr
+python -m reaper --check examples/applications/covenant_core.rpr
+python -m reaper --check tests/covenant_core_stage1.rpr
+python -m reaper tests/covenant_core_stage1.rpr
+~~~
+
+Expected final line:
+
+~~~text
+COVENANT_CORE_STAGE1:PASS
+~~~
+
+CI runs the same Reaper checks on the pull request. A clean-environment CI pass is required before the increment may be treated as accepted.
+
+## Not implemented
+
+- Recursive local directory scanning and language/package manifest extractors.
+- Authenticated GitHub API discovery, token scopes, pagination and repository revision fetch.
+- Persistent embedded database, indexes, WAL, MVCC, point-in-time history or crash recovery.
+- Event bus, immutable audit log and signed service identities.
+- MCC, OpenAPI/schema extraction, consumer impact analysis and merge gates.
+- Aether Query, IR, SQL adapters and PostgreSQL wire protocol.
+- Covenant Studio or a web/desktop user interface.
+- Health probes, GHOST/UNHEALTHY states, maintenance suppression or deployment packaging.
+- Performance qualification for tens of thousands of entities.
+
+These are explicitly unimplemented, not placeholders disguised as working features.
+
+## Assumptions and risks
+
+- A manifest is produced by a trusted, separately permissioned collector. This increment does not claim to produce that manifest.
+- Snapshot freshness is taken from captured_at; a missing timestamp is unknown.
+- The entity schema is positional to fit the current executable Reaper grammar. A named, versioned wire format is required before external clients depend on these index positions.
+- The graph implementation is deliberately bounded and list-based. It is suitable for the Stage 1 fixture and small catalogues, not the requested tens-of-thousands scale.
+- Execution currently relies on the Python reference runtime. Native C17 compatibility is not established.
+- No repository changes occur as a side effect of the program.
+
+## Next stage gate
+
+Complete and test three separate host adapters: (1) read-only GitHub collector with least-privilege token handling and revision pinning; (2) durable embedded store with idempotent upserts and indexed search; (3) simple web read-only inventory surface. Then run clean-install, permission, secret-redaction, outage, restart and load tests. Only after that should Stage 1 be called production-ready.
