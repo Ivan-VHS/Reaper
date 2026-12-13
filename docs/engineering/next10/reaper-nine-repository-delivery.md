@@ -66,3 +66,9 @@ Refresh this forecast after the first completed CI run in each repository, any s
 - **Observed:** Reaper's initial PR workflow launches ended with `action_required` and zero jobs, indicating a GitHub workflow approval gate rather than a failing compiler test. Native C17 now also runs on `feat/**` push events; this push-run result remains pending.
 - **Not verified:** no new Reaper application fixture, DAK C11 target, Reaper Typed IR C regression or optimizer C regression has yet been observed passing in CI.
 - **Not completed:** full compiler optimizer implementation beyond existing optimizer coverage, complete runtime/bootstrap/ELF loader, full Pytyliki native ABI parity, full graphical desktop applications, actual DAK kernel integration on hardware, SAM remote GitHub auto-merge, remote Ynifed execution, MEMENTO Capsule persistence replacement, Kaskad proof completion, or VentuSample DSP replacement.
+
+- Resolved the Ynifed add/add conflict by leaving the independently-created main workflow untouched, removing the duplicate-path file from the feature branch, and creating the uniquely named `.github/workflows/reaper-federation-app.yml`. The PR head subsequently returned `mergeable=true`.
+- Extended the Typed IR negative fixture to cover a trailing, unowned parameter-table entry in addition to gap/overlap cases.
+- Added optimizer regression coverage for the already-implemented bitwise constant folds and invalid shift count. This is test coverage, not a claim of new optimizer semantics.
+- SAM's object-format workaround now configures Git SHA-256 before all 20 checkout steps in the existing polyglot workflow, not just before the new Reaper job. The next full workflow run is still queued; the fix is not yet CI-proven.
+- Current PR states: all nine are open; eight returned mergeable=true at the latest API snapshot, including Ynifed after conflict resolution. No PR has been merged.
