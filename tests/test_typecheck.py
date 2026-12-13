@@ -186,6 +186,75 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertIn("RPR-EFF0001", [item.code for item in result.diagnostics])
 
+    def test_effect_inference_propagates_through_transitive_calls(self):
+        result = check_source("""
+        craft announce() -> Nothing effects(console) {
+            say("ready")
+        }
+        craft relay() -> Nothing effects(console) {
+            announce()
+        }
+        craft run() -> Nothing effects() {
+            relay()
+        }
+        """)
+        self.assertFalse(result.ok)
+        mismatch = next(
+            item for item in result.diagnostics
+            if item.code == "RPR-EFF0002" and item.details.get("function") == "run"
+        )
+        self.assertEqual(mismatch.details["missing_effects"], ["console"])
+        summaries = {item["function"]: item for item in result.as_dict()["function_effects"]}
+        self.assertEqual(summaries["relay"]["inferred_effects"], ["console"])
+        self.assertEqual(summaries["run"]["inferred_effects"], ["console"])
+
+    def test_builtin_file_operations_require_filesystem_and_allocation(self):
+        valid = check_source("""
+        craft load(path: Text) -> Text effects(filesystem, allocate) {
+            yield file_read(file_open(path))
+        }
+        """)
+        self.assertTrue(valid.ok, valid.as_dict())
+
+        invalid = check_source("""
+        craft load(path: Text) -> Text effects(filesystem) {
+            yield file_read(file_open(path))
+        }
+        """)
+        self.assertFalse(invalid.ok)
+        missing = [
+            item.details.get("missing_effects")
+            for item in invalid.diagnostics if item.code == "RPR-EFF0002"
+        ]
+        self.assertIn(["allocate"], missing)
+
+    def test_effectful_callbacks_are_included_in_the_caller_contract(self):
+        result = check_source("""
+        craft announce(value: Text) -> Nothing effects(console) {
+            say(value)
+        }
+        craft dispatch(values: List<Text>) -> List<Nothing> effects() {
+            yield map(values, announce)
+        }
+        """)
+        self.assertFalse(result.ok)
+        diagnostic = next(item for item in result.diagnostics if item.code == "RPR-EFF0002")
+        self.assertEqual(diagnostic.details["function"], "dispatch")
+        self.assertEqual(diagnostic.details["missing_effects"], ["console"])
+
+    def test_calling_unannotated_function_reports_inferred_quickfix_data(self):
+        result = check_source("""
+        craft announce() -> Nothing {
+            say("ready")
+        }
+        craft run() -> Nothing effects(console) {
+            announce()
+        }
+        """)
+        diagnostic = next(item for item in result.diagnostics if item.code == "RPR-EFF0003")
+        self.assertEqual(diagnostic.details["function"], "announce")
+        self.assertEqual(diagnostic.details["required_effects"], ["console"])
+
     def test_reference_types_are_preserved_in_signature_metadata(self):
         from reaper.parser import parse
 
