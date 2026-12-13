@@ -377,7 +377,7 @@ def task_plan(
         if zig:
             return ((zig, {"build": "build", "check": "build", "test": "build", "run": "build"}[task]),)
 
-    if language == "Haskell" and (root / "*.cabal").exists():
+    if language == "Haskell" and any(root.glob("*.cabal")):
         cabal = _which("cabal", lookup=lookup)
         if cabal:
             return ((cabal, {"build": "build", "check": "build", "test": "test", "run": "run"}[task]),)
@@ -726,7 +726,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.file_tree.delete(*self.file_tree.get_children())
             if not self.workspace:
                 return
-            root_id = self.file_tree.insert("", "end", iid=".", text=self.workspace.name or str(self.workspace), open=True)
+            self.file_tree.insert("", "end", iid=".", text=self.workspace.name or str(self.workspace), open=True)
             count = 0
             for current, dirs, files in os.walk(self.workspace):
                 current_path = Path(current)
