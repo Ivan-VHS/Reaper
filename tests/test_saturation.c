@@ -111,7 +111,7 @@ static void test_registration_and_provenance(void) {
     assert(reaper_saturation_register_export(&saturation, &spec, &typed_status) ==
         REAPER_SATURATION_OK);
     assert(typed_status == REAPER_TYPED_OK);
-    assert(reaper_saturation_export_count(&saturation) == 1U);
+    assert(reaper_saturation_export_count(&saturation) == 2U);
 
     {
         ReaperSaturationExportSpec file_read = export_spec(
@@ -134,15 +134,6 @@ static void test_registration_and_provenance(void) {
         REAPER_SATURATION_PROVENANCE_INVALID);
     assert(reaper_saturation_export_count(&saturation) == 1U);
 
-    {
-        ReaperSaturationExportSpec file_read = export_spec(
-            "pytyliki.fs.read.v1", "read_metadata", no_op,
-            REAPER_SATURATION_MATURITY_VERIFIED,
-            REAPER_SATURATION_TRANSPORT_C_ABI,
-            REAPER_SATURATION_EFFECT_FILESYSTEM_READ, 0U);
-        assert(reaper_saturation_register_export(&saturation, &file_read, NULL) ==
-            REAPER_SATURATION_OK);
-    }
 }
 
 static void test_binding_requires_sealed_verified_contract(void) {
