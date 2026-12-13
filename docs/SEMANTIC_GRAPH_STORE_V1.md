@@ -101,6 +101,7 @@ python -m pip install -e .
 python -m reaper selfhost/semantic_store_contract_tests.rpr
 python -m unittest discover -s tests -p "test_semantic_graph.py" -v
 python -m unittest discover -s tests -p "test_semantic_impact.py" -v
+python -m unittest discover -s tests -p "test_processor_fabric.py" -v
 python -m unittest discover -s tests -p "test_semantic_store.py" -v
 ```
 
