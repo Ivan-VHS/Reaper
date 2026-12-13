@@ -834,7 +834,7 @@ export craft studio_attention_projection(items, visible_limit) {
 export craft studio_algorithm_explanation_valid(explanation) {
     when kind(explanation) != "list" or size(explanation) != 5 { yield false }
     when explanation[0] != "reaper.studio.algorithm-explanation.v1" { yield false }
-    when not studio_ad_text_valid(explanation[1]) or kind(explanation[2]) != "list" { yield false }
+    when not studio_ad_text_valid(explanation[1]) or kind(explanation[2]) != "list" or size(explanation[2]) < 1 or size(explanation[2]) > 64 { yield false }
     when not studio_ad_number_between(explanation[3], -1000000, 1000000) { yield false }
     when explanation[4] != "user_adjustable_weights" { yield false }
     vary total := 0
