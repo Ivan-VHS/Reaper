@@ -812,6 +812,16 @@ ReaperFormatStatus reaper_sql_plan_select_v1(
                                    "unsupported SQL comparison operator");
             (void)memcpy(candidate.where_operator, parser.text + operator_start,
                          parser.position - operator_start);
+            if (strcmp(candidate.where_operator, "=") != 0 &&
+                strcmp(candidate.where_operator, "!=") != 0 &&
+                strcmp(candidate.where_operator, "<>") != 0 &&
+                strcmp(candidate.where_operator, "<") != 0 &&
+                strcmp(candidate.where_operator, "<=") != 0 &&
+                strcmp(candidate.where_operator, ">") != 0 &&
+                strcmp(candidate.where_operator, ">=") != 0) {
+                return format_fail(error, REAPER_FORMAT_UNSUPPORTED, operator_start,
+                                   "SQL comparison operator is outside the supported profile");
+            }
         } else return format_fail(error, REAPER_FORMAT_SYNTAX_ERROR, parser.position,
                                   "WHERE requires a comparison operator");
         sql_space(&parser);
