@@ -11,6 +11,7 @@ from reaper.polyglot_studio import (
     LANGUAGES,
     StudioError,
     detect_language,
+    find_project_root,
     git_command,
     resolve_workspace_path,
     search_workspace,
@@ -84,6 +85,26 @@ class WorkspaceBoundaryTests(unittest.TestCase):
                 self.skipTest("symlink creation is unavailable on this host")
             with self.assertRaises(StudioError):
                 resolve_workspace_path(root, "external/data.txt")
+
+
+class ProjectRootTests(unittest.TestCase):
+    def test_finds_nearest_nested_project_root(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            project = workspace / "SAM"
+            source = project / "src" / "main.rs"
+            source.parent.mkdir(parents=True)
+            source.write_text("fn main() {}\\n", encoding="utf-8")
+            (project / "Cargo.toml").write_text("[package]\\nname='sam'\\n", encoding="utf-8")
+            self.assertEqual(find_project_root(workspace, source), project.resolve())
+
+    def test_falls_back_to_workspace_when_no_project_marker_exists(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            source = workspace / "notes" / "readme.md"
+            source.parent.mkdir()
+            source.write_text("notes\\n", encoding="utf-8")
+            self.assertEqual(find_project_root(workspace, source), workspace.resolve())
 
 
 class TaskPlanningTests(unittest.TestCase):
