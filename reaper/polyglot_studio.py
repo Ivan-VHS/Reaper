@@ -21,7 +21,7 @@ from typing import Callable, Iterable, Sequence
 
 from .polyglot_engines import (
     DapSession, EngineError, LspSession, TaskEngine, parse_diagnostics,
-    resolve_protocol_command, workspace_dependencies, workspace_health,
+    resolve_debug_launch, resolve_protocol_command, workspace_dependencies, workspace_health,
 )
 
 APP_TITLE = "VHS Polyglot Studio"
@@ -903,6 +903,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             editor.insert("1.0", content)
             editor.edit_modified(False)
             editor.bind("<<Modified>>", lambda event, item=key: self._buffer_modified(item))
+            editor.bind("<F9>", lambda _event: self.toggle_breakpoint())
             self.editor_tabs.add(frame, text=path.name, padding=2)
             self.open_buffers[key] = editor
             self.buffer_frames[key] = frame
@@ -1409,7 +1410,8 @@ def launch_gui(workspace: Path | None = None) -> int:
                 try:
                     session = DapSession(command, root)
                     capabilities = session.start()
-                    session.launch(path)
+                    launch_options = resolve_debug_launch(root, language, path)
+                    session.launch(path, extra=launch_options)
                     self.dap_session = session
                     pending_breakpoints = self.breakpoints.get(str(path), set())
                     if pending_breakpoints:
