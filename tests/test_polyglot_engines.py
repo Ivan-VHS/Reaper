@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from reaper.polyglot_engines import (
     DapSession,
@@ -12,6 +13,7 @@ from reaper.polyglot_engines import (
     LspSession,
     TaskEngine,
     parse_diagnostics,
+    resolve_debug_launch,
     resolve_protocol_command,
     workspace_dependencies,
     workspace_health,
@@ -102,6 +104,26 @@ while True:
 
 
 class ProtocolCommandTests(unittest.TestCase):
+    def test_debug_launch_expands_workspace_and_program_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "src" / "main.rpr"
+            source.parent.mkdir()
+            source.write_text("emit 1\\n", encoding="utf-8")
+            (root / ".vhs-ide.json").write_text(json.dumps({
+                "schema": "vhs.polyglot-workspace.v1",
+                "debugLaunch": {"Reaper": {
+                    "program": "{file}",
+                    "cwd": "{workspace}",
+                    "args": ["--workspace", "{workspace}"],
+                    "stopOnEntry": True,
+                }},
+            }), encoding="utf-8")
+            config = resolve_debug_launch(root, "Reaper", source)
+            self.assertEqual(config["program"], str(source.resolve()))
+            self.assertEqual(config["cwd"], str(root.resolve()))
+            self.assertEqual(config["args"][1], str(root.resolve()))
+
     def test_manifest_configured_lsp_and_dap_argv_are_resolved(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -200,6 +222,18 @@ class DependencyAndHealthTests(unittest.TestCase):
             names = {item.name for item in dependencies}
             self.assertTrue({"typescript", "vitest", "requests", "pydantic", "serde"}.issubset(names))
             self.assertTrue(all(item.manifest for item in dependencies))
+
+    def test_python310_toml_fallback_reads_simple_dependency_arrays(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / ".git").mkdir()
+            (root / "pyproject.toml").write_text(
+                "[project]\\nname = 'sample'\\ndependencies = ['requests>=2.31', 'pydantic']\\n",
+                encoding="utf-8",
+            )
+            with patch("reaper.polyglot_engines.tomllib", None):
+                dependencies = workspace_dependencies(root)
+            self.assertEqual({item.name for item in dependencies}, {"requests", "pydantic"})
 
     def test_workspace_health_reports_structural_facts(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
