@@ -94,6 +94,10 @@ The native optimizer regression suite covers:
 The build's `native-optimizer` CTest target is the acceptance gate. The full repository CI remains authoritative for integration and platform coverage.
 
 ## 7. Broader engineering use
+### Canonical documentation policy
+
+The broader documentation and architecture work follows the repository's [Documentation Compression and Integrity Standard](DOCUMENTATION_COMPRESSION_STANDARD.md): increase information density without losing unique behavior, assumptions, evidence, exceptions, constraints, risks or recovery paths. The C17 IR pass below is a separate executable algorithm; documentation compression is not a substitute for semantic verification.
+
 
 The same design principle may guide Reaper's documentation and module architecture, but those changes must remain reviewable and evidence-based:
 
