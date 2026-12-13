@@ -42,11 +42,11 @@ Source programs: GIMP, Krita, Darktable, RawTherapee, Inkscape, Graphviz, Dia, B
 
 ### Audio — Audio Production
 
-Parity scope: waveform editing, recording, cleanup and conversion; non-destructive multitrack sessions, routing, MIDI, automation, mixing and mastering; pattern/step sequencing, sampler and synthesis workflows; notation, playback and interchange; visual patching for synthesis and effects; algorithmic real-time DSP; and a locally hosted, permission-checked LADSPA/LV2-compatible plugin path.
+Reference/planning scope only: waveform editing, recording, cleanup and conversion; multitrack sessions, routing, MIDI, automation, mixing and mastering; sequencing, samplers and synthesis; notation and interchange; visual patching; real-time DSP; and plugin workflows. This list describes the external feature landscape; it is not a Reaper implementation target.
 
 Source programs: Audacity, Ardour, LMMS, MuseScore, Pure Data, SuperCollider and LADSPA/LV2 plugins.
 
-Boundary: Reaper does not implement audio-device services, audio rendering or DSP kernels. VentuSample is the exclusive audio engine owner. The Reaper catalog row is metadata/requirements-planning only; no Reaper WAV renderer remains and no cross-repository runtime dispatch is enabled. Existing federation references still disagree about a possible adapter, so keep that adapter blocked until the producer and consumer publish and test one canonical versioned contract.
+Boundary: Reaper does not implement audio-device services, audio rendering or DSP kernels. VentuSample is the exclusive audio engine owner. The Reaper catalog row and feature matrix are metadata/requirements-planning only; no Reaper WAV renderer remains and no cross-repository runtime dispatch is enabled. Existing federation references still disagree about a possible adapter, so keep that adapter blocked until the producer and consumer publish and test one canonical versioned contract.
 
 ### Motion — Video, Animation and VFX
 
