@@ -1,5 +1,7 @@
 # Reaper + Pytyliki migration target
 
+> **Source-language policy update (11 December 2026):** the [Reaper-only source migration standard](REAPER_ONLY_SOURCE_MIGRATION_V1.md) supersedes this document wherever it describes Pytyliki as a permanent owner-authored source implementation. Pytyliki ABI and hardware contracts remain compatibility boundaries; their repository-owned executable behavior is migrated to Reaper.
+
 **Migration workstream:** `RPR-PYT-MIGRATION-2026` · **Slice:** `MIG-02`  
 **Status:** target contract; implementation and runtime parity are not yet complete.
 

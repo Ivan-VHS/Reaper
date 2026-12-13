@@ -19,6 +19,10 @@ Reaper is a programming language for expressing ordered data transformations, ty
 The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
 
 
+## Reaper-only ecosystem migration
+
+Reaper is the target source language for all repository-owned application and system logic across the nine Ivan-VHS repositories. The migration standard, per-repository inventories and legacy-retirement evidence gates are documented in [Reaper-only source migration v1](docs/REAPER_ONLY_SOURCE_MIGRATION_V1.md). The migration is in progress; the current Python reference runtime and partial native backends are still bootstrap implementations.
+
 ## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.

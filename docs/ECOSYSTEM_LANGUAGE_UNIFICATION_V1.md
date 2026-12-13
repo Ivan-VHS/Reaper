@@ -1,7 +1,9 @@
 # Reaper cross-repository language unification v1
 
-**Status:** normative integration contract for the initial repository inventory; adapter implementations are tracked separately  
-**Snapshot:** 9 December 2026  
+> **Migration policy update (11 December 2026):** Reaper is now the only target source language for repository-owned executable behavior across all nine repositories. This document continues to describe domain ownership and adapter boundaries; it no longer authorizes permanent foreign-language application/system implementations. See the [Reaper-only source migration standard](REAPER_ONLY_SOURCE_MIGRATION_V1.md).
+
+**Status:** domain-adapter contract; the source-language target is superseded by [Reaper-only source migration v1](REAPER_ONLY_SOURCE_MIGRATION_V1.md)  
+**Snapshot:** 11 December 2026  
 **Machine-readable map:** `language/ecosystem-domain-map.v1.json`  
 **Schema:** `schemas/ecosystem-domain-map.v1.schema.json`
 
@@ -41,7 +43,7 @@ It deliberately uses the current Reaper declaration and call style. The names ab
 
 ## 3. Domain namespace map
 
-The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.json`. The map covers the eight repositories visible to the connected GitHub account on the snapshot date. It is an architectural index based on repository entry points, READMEs and inspected source/contract anchors; it is not a file-by-file port or a claim that every listed capability is complete.
+The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.json`. The map covers all nine repositories visible to the connected GitHub account on the snapshot date. It is an architectural index based on repository entry points, READMEs and inspected source/contract anchors; it is not a file-by-file port or a claim that every listed capability is complete.
 
 | Repository | Proposed Reaper namespace | Adapter state | Canonical responsibility |
 |---|---|---|---|
@@ -53,6 +55,7 @@ The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.j
 | Kaskad | `std.math.k3`, `std.math.exact` | Contract only | Exact finite K3 arithmetic and mathematical evidence |
 | Ynifed | `std.repository`, `std.decision`, `std.contract` | Contract only | Typed repository graph, decision archive and bounded contract checks |
 | MEMENTO | `std.records.rift`, `std.workspace` | Contract only | Typed local task/memo/alert records and workspace lifecycle |
+| SAM | `std.queue`, `std.automation`, `std.neuro` | Contract only | Merge-queue orchestration, state machines, risk policy and neural-contract workflows |
 
 The namespace identifiers are proposed public names. Reaper's current module loader resolves source paths; this registry does not add a built-in `std.*` resolver or claim these paths can already be imported.
 
