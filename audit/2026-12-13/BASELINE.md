@@ -39,3 +39,8 @@ This change records the first evidence-backed inventory pass. The CSV lists ever
 3. Record each duplicate or conflict with exact file paths and proof; no file deletion or implementation merge based only on similar names.
 4. Create focused remediation PRs for confirmed defects. Keep this inventory as a dated snapshot and regenerate it when the tree changes.
 5. Close the release gate only after the evidence above is attached to the PR or issue.
+
+
+## Remediation tickets (deep CI inspection)
+
+- P1: [#840 — verified mainline merge automation shell syntax](https://github.com/Ivan-VHS/Reaper/issues/840). The current main Merge Conveyor run stopped at `.github/auto-merge-omega.sh:150` with a Bash syntax error near `}`. Add a syntax gate and rerun the workflow before treating the merge automation as healthy.
