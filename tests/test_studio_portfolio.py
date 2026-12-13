@@ -106,3 +106,15 @@ def test_catalog_is_immutable_from_callers() -> None:
     second = portfolio_products()
     assert first is not second
     assert first == second
+
+
+def test_dak_catalogue_preserves_preinstalled_app_maturity_and_audio_boundary() -> None:
+    dak = get_product("dak")
+    ids = {feature.id for feature in dak.features}
+    assert {
+        "sestem", "setupup", "orriganize", "abriganza", "olaab", "seu-beu",
+        "love-il", "poi", "poi-2", "po-2", "gamecharager", "exedotexe",
+        "beelzebul", "cockos", "concrete-thump",
+    }.issubset(ids)
+    assert next(feature for feature in dak.features if feature.id == "cockos").maturity.startswith("excluded")
+    assert next(feature for feature in dak.features if feature.id == "concrete-thump").maturity.startswith("excluded")
