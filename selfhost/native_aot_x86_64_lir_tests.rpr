@@ -27,6 +27,14 @@ assert(artifact[1][0] == "NATIVE_CODE_ARTIFACT_V1", "native code result must be 
 assert(artifact[1][3] == "LINUX_X86_64", "artifact must preserve the exact target identity")
 assert(artifact[1][4] == "REAPER_X64_STATUS_RDX_VALUE_RAX_V1", "artifact must state the result ABI")
 assert(size(artifact[1][5]) > 40, "machine code must contain prologue, operations and return")
+assert(artifact[1][5] == [
+    85, 72, 137, 229, 72, 129, 236, 32, 0, 0, 0, 49, 210,
+    72, 184, 19, 0, 0, 0, 0, 0, 0, 0, 72, 137, 133, 248, 255, 255, 255,
+    72, 184, 23, 0, 0, 0, 0, 0, 0, 0, 72, 137, 133, 240, 255, 255, 255,
+    72, 139, 133, 248, 255, 255, 255, 72, 139, 141, 240, 255, 255, 255,
+    72, 1, 200, 15, 144, 193, 15, 182, 201, 9, 202,
+    72, 137, 133, 232, 255, 255, 255, 72, 139, 133, 232, 255, 255, 255, 201, 195
+], "LIR arithmetic must lower to the exact deterministic x86-64 machine bytes")
 assert(artifact[1][6][0][1] == "_reaper_entry", "artifact must expose a deterministic entry symbol")
 assert(size(artifact[1][8]) == 4, "every source LIR node must have a machine-code provenance range")
 assert(artifact[1][8][2][0] == "MACHINE_SPAN_V1", "machine source map must use its versioned record")
