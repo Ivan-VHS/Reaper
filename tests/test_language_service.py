@@ -226,7 +226,7 @@ class LspAdapterTests(unittest.TestCase):
 
     def test_effect_contract_diagnostic_exposes_a_real_quickfix(self):
         uri = "file:///effects.rpr"
-        source = 'craft announce() -> Nothing effects() {\\n say("ready")\\n}\\n'
+        source = 'craft announce() -> Nothing effects() {\n say("ready")\n}\n'
         self.server.dispatch({"method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "version": 1, "text": source}
         }})
