@@ -119,6 +119,9 @@ static void test_registration_and_provenance(void) {
             REAPER_SATURATION_MATURITY_VERIFIED,
             REAPER_SATURATION_TRANSPORT_C_ABI,
             REAPER_SATURATION_EFFECT_FILESYSTEM_READ, 0U);
+        file_read.operation.arguments = NULL;
+        file_read.operation.argument_count = 0U;
+        file_read.operation.result.kind = REAPER_TYPED_VOID;
         assert(reaper_saturation_register_export(&saturation, &file_read, NULL) ==
             REAPER_SATURATION_OK);
     }
