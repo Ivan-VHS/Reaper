@@ -34,6 +34,9 @@ class ReaperCompilerFoundationPrograms(unittest.TestCase):
     def test_reaper_only_bootstrap_contract(self) -> None:
         self.run_program("selfhost/bootstrap_contract_tests.rpr", "SELFHOST_BOOTSTRAP_CONTRACT_OK")
 
+    def test_reaper_native_elf64_writer(self) -> None:
+        self.run_program("selfhost/elf64_writer_tests.rpr", "SELFHOST_ELF64_WRITER_OK")
+
 
 if __name__ == "__main__":
     unittest.main()
