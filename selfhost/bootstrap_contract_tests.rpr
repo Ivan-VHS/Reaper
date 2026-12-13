@@ -87,8 +87,10 @@ make missing_seed := bootstrap.bootstrap_contract_make(
 make missing_seed_result := bootstrap.bootstrap_contract_evaluate(missing_seed)
 assert(missing_seed_result[0] == "PARTIAL",
     "a complete build graph without a stage-0 Reaper binary must remain partial")
-assert(missing_seed_result[1][size(missing_seed_result[1]) - 1] == "stage0-reaper-binary-not-available",
-    "missing stage-0 binary evidence must be reported")
+assert(size(missing_seed_result[1]) == 2 and
+       missing_seed_result[1][0] == "stage0-reaper-binary-not-available" and
+       missing_seed_result[1][1] == "stage0-signature-not-verified",
+    "missing stage-0 binary and signature evidence must both be reported")
 
 make unsigned_seed := bootstrap.bootstrap_contract_make(
     "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
