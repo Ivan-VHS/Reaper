@@ -3,6 +3,7 @@
 # PE/COFF, the linker and loader remain explicit unavailable capabilities.
 import "type_platform.rpr"
 import "elf64_writer.rpr" as elf64
+import "sha256.rpr" as sha256
 
 export craft object_pipeline_status() {
     yield [
@@ -82,12 +83,17 @@ export craft object_write_elf64(request, platform) {
     when object_verified[0] != "OK" {
         yield [false, "RPR-OBJ-0017", "independent ELF64 verifier rejected the object: " ++ object_verified[1]]
     }
+    make object_digest := sha256["sha256_digest"](object[1][2])
+    when object_digest[0] != "OK" {
+        yield [false, "RPR-OBJ-0018", "Reaper SHA-256 could not digest the serialized object bytes"]
+    }
     yield [true, [
         "OBJECT_ARTIFACT_V1",
         request[1],
         request[2],
         object[1][2],
-        "verified"
+        "verified",
+        object_digest[2]
     ], ""]
 }
 
@@ -105,8 +111,8 @@ export craft link_request_validate(objects, target_id) {
         yield [false, "RPR-LINK-0001", "link request requires input objects and an explicit target"]
     }
     each object in objects {
-        when size(object) != 5 or object[0] != "OBJECT_ARTIFACT_V1" {
-            yield [false, "RPR-LINK-0002", "link input is not a verified object artifact"]
+        when size(object) != 6 or object[0] != "OBJECT_ARTIFACT_V1" {
+            yield [false, "RPR-LINK-0002", "link input is not a digest-bound object artifact"]
         }
         when object[1] != target_id or object[4] != "verified" {
             yield [false, "RPR-LINK-0003", "link inputs must share a target and pass object verification"]
@@ -118,6 +124,10 @@ export craft link_request_validate(objects, target_id) {
     each object in objects {
         when kind(object[3]) != "list" or size(object[3]) < 64 {
             yield [false, "RPR-LINK-0006", "link input does not contain a serialized object payload"]
+        }
+        make digest_check := sha256["sha256_verify_digest"](object[3], object[5])
+        when digest_check[0] != "OK" or not digest_check[1] {
+            yield [false, "RPR-LINK-0007", "link input SHA-256 does not match its serialized object bytes"]
         }
     }
     yield [true, ["LINK_REQUEST_V1", target_id, objects, "linker_not_implemented"], ""]
