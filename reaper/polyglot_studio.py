@@ -14,7 +14,6 @@ import shutil
 import subprocess
 import sys
 import threading
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
@@ -818,7 +817,8 @@ def launch_gui(workspace: Path | None = None) -> int:
         def _drain_events(self) -> None:
             if self._closing:
                 return
-            self._poll_lsp_diagnostics()\n            while True:
+            self._poll_lsp_diagnostics()
+            while True:
                 try:
                     kind, message = self.events.get_nowait()
                 except queue.Empty:
