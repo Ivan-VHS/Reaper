@@ -31,9 +31,30 @@ static int source_position(
 }
 
 static int source_span(const ReaperAstNode *node, uint64_t *start, uint64_t *end) {
-    if (node->source_end_byte < node->source_start_byte) return 0;
-    *start = (uint64_t)node->source_start_byte;
-    *end = (uint64_t)node->source_end_byte;
+    if (node->byte_end < node->byte_start) return 0;
+    *start = (uint64_t)node->byte_start;
+    *end = (uint64_t)node->byte_end;
+    return 1;
+}
+
+static int parse_i64_literal(
+    const ReaperAstNode *node,
+    int64_t *value,
+    ReaperIrError *error,
+    size_t ast_index
+) {
+    if (node == NULL || node->text == NULL || node->text[0] == '\0' ||
+        value == NULL) {
+        return lower_fail(error, ast_index, "integer literal text and output are required");
+    }
+    errno = 0;
+    char *end = NULL;
+    const intmax_t parsed = strtoimax(node->text, &end, 10);
+    if (errno == ERANGE || end == node->text || end == NULL || *end != '\0' ||
+        parsed < INT64_MIN || parsed > INT64_MAX) {
+        return lower_fail(error, ast_index, "integer literal is outside signed i64 range");
+    }
+    *value = (int64_t)parsed;
     return 1;
 }
 
@@ -94,8 +115,8 @@ static int lower_node(
 
         ReaperIrNode constant = {
             REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64,
-            REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, (int64_t)parsed,
-            line, column, node->byte_start, node->byte_end
+            REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, value,
+            line, column, source_start, source_end
         };
         return append_node(output, capacity, length, constant, result, error, ast_index);
     }
@@ -155,11 +176,11 @@ static int lower_node(
             !lower_node(ast, node->right, output, capacity, length, &rhs, depth + 1u, error)) {
             return 0;
         }
-        ReaperIrNode add = {
-            REAPER_IR_OP_ADD_I64, REAPER_IR_TYPE_I64, lhs, rhs, 0,
-            line, column, node->byte_start, node->byte_end
+        ReaperIrNode binary = {
+            opcode, REAPER_IR_TYPE_I64, lhs, rhs, 0,
+            line, column, source_start, source_end
         };
-        return append_node(output, capacity, length, operation, result, error, ast_index);
+        return append_node(output, capacity, length, binary, result, error, ast_index);
     }
 
     return lower_fail(error, ast_index, "AST node is not supported by the integer IR lowering slice");
