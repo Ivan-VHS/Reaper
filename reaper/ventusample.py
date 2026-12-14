@@ -14,7 +14,8 @@ from typing import Any
 
 
 VENTUSAMPLE_PACK_SCHEMA = "ventusample.pack.v1"
-VENTUSAMPLE_COMPARISON_SCHEMA = "ventusample.pack-comparison.v1"
+VENTUSAMPLE_PACK_SCHEMA_V2 = "ventusample.pack.v2"
+VENTUSAMPLE_COMPARISON_SCHEMA = "reaper.ventusample-comparison.v1"
 MAX_PACK_FILES = 256
 
 _TOP_LEVEL_FIELDS = {"schema", "generator", "audio_format", "parameters", "source_sample", "files"}
@@ -73,7 +74,7 @@ def _safe_filename(value: Any, name: str) -> str:
     return value
 
 
-def _validate_pack(pack: Any) -> tuple[dict[str, float], dict[str, Any]]:
+def _validate_pack_v1(pack: Any) -> tuple[dict[str, float], dict[str, Any]]:
     label = "VentuSample pack"
     if not isinstance(pack, Mapping):
         raise TypeError(f"{label} must be a JSON object")
@@ -205,6 +206,7 @@ def _validate_pack(pack: Any) -> tuple[dict[str, float], dict[str, Any]]:
         "mean_crest_normalized": mean(crest_values) / 100.0,
     }
     metadata = {
+        "schema": pack.get("schema"),
         "generator": generator,
         "style": style,
         "target": target,
@@ -220,8 +222,203 @@ def _validate_pack(pack: Any) -> tuple[dict[str, float], dict[str, Any]]:
         "source_sample": source_sample,
         "file_count": len(files),
         "source_sample_present": bool(source_sample),
+        "musical_key": None,
+        "mode_family": None,
+        "measurement_basis": None,
+        "loudness_standard": None,
+        "mastering_algorithm": None,
+        "mastering_options": None,
+        "stochastic_enabled": None,
+        "stochastic_intensity_percent": None,
+        "stochastic_trigger_mode": None,
     }
     return metrics, metadata
+
+
+_V2_TOP_LEVEL_FIELDS = {
+    "measurement_basis", "loudness_standard", "mastering_algorithm",
+    "mastering_options", "stochastic_enabled", "stochastic_intensity_percent",
+    "stochastic_trigger_mode",
+}
+_V2_PARAMETER_FIELDS = {"musical_key", "mode_family"}
+_V2_FILE_REQUIRED_FIELDS = {"musical_key", "scale", "mode_family", "seed_streams"}
+_V2_FILE_OPTIONAL_FIELDS = {
+    "inter_sample_peak_estimate", "stochastic_routes", "left_rms", "right_rms",
+    "stereo_correlation", "dither", "dither_seed", "normalized",
+    "normalization_skipped_silence", "integrated_lufs", "mastering",
+}
+_V2_MODE_FAMILIES = {"major", "minor", "modal"}
+_V2_FILE_MODE_FAMILIES = _V2_MODE_FAMILIES | {"pitched_note"}
+
+
+def _validate_v2_mastering_options(value: Any) -> dict[str, Any]:
+    required = {
+        "remove_dc", "high_pass_hz", "input_gain_db", "ceiling_dbtp",
+        "lookahead_ms", "release_ms", "oversampling",
+    }
+    if not isinstance(value, Mapping) or set(value) != required:
+        raise ValueError("mastering_options must contain exactly the supported mastering controls")
+    if not isinstance(value["remove_dc"], bool):
+        raise TypeError("mastering_options.remove_dc must be boolean")
+    _integer(value["high_pass_hz"], "mastering_options.high_pass_hz", 0, 86400)
+    _real(value["input_gain_db"], "mastering_options.input_gain_db", -24.0, 24.0)
+    _real(value["ceiling_dbtp"], "mastering_options.ceiling_dbtp", -12.0, -0.1)
+    _real(value["lookahead_ms"], "mastering_options.lookahead_ms", 0.0, 20.0)
+    _real(value["release_ms"], "mastering_options.release_ms", 1.0, 1000.0)
+    if _integer(value["oversampling"], "mastering_options.oversampling", 2, 8) not in {2, 4, 8}:
+        raise ValueError("mastering_options.oversampling must be 2, 4 or 8")
+    return dict(value)
+
+
+def _validate_v2_file(item: Any, index: int) -> None:
+    label = f"VentuSample pack.files[{index}]"
+    required = _FILE_FIELDS | _V2_FILE_REQUIRED_FIELDS
+    allowed = required | _V2_FILE_OPTIONAL_FIELDS
+    if not isinstance(item, Mapping):
+        raise TypeError(f"{label} must be an object")
+    missing = required - set(item)
+    extra = set(item) - allowed
+    if missing or extra:
+        raise ValueError(f"{label} fields are invalid; missing={sorted(missing)}, extra={sorted(extra)}")
+
+    musical_key = item["musical_key"]
+    if musical_key is not None and (
+        not isinstance(musical_key, str) or not musical_key or len(musical_key) > 64
+    ):
+        raise ValueError(f"{label}.musical_key must be null or non-empty text up to 64 characters")
+    scale = item["scale"]
+    if scale is not None:
+        _choice(scale, f"{label}.scale", _SCALES)
+    mode_family = item["mode_family"]
+    if mode_family is not None:
+        _choice(mode_family, f"{label}.mode_family", _V2_FILE_MODE_FAMILIES)
+
+    streams = item["seed_streams"]
+    stream_fields = {"algorithm", "pattern", "pitch", "envelope", "noise", "modulation", "jitter"}
+    if not isinstance(streams, Mapping) or set(streams) != stream_fields:
+        raise ValueError(f"{label}.seed_streams must contain the seven versioned seed streams")
+    if streams["algorithm"] != "vhs-domain-mix32-mt19937-v1":
+        raise ValueError(f"{label}.seed_streams.algorithm is unsupported")
+    for name in stream_fields - {"algorithm"}:
+        _integer(streams[name], f"{label}.seed_streams.{name}", 0, 4294967295)
+
+    if "inter_sample_peak_estimate" in item:
+        _real(item["inter_sample_peak_estimate"], f"{label}.inter_sample_peak_estimate", 0.0, 1.0e12)
+    if "stochastic_routes" in item:
+        routes = item["stochastic_routes"]
+        if not isinstance(routes, list) or len(routes) > 8 or any(
+            not isinstance(route, str) or not route or len(route) > 512 for route in routes
+        ):
+            raise ValueError(f"{label}.stochastic_routes must be a list of at most eight route strings")
+    for name in ("left_rms", "right_rms"):
+        if name in item:
+            _real(item[name], f"{label}.{name}", 0.0, 1.0)
+    if "stereo_correlation" in item:
+        _real(item["stereo_correlation"], f"{label}.stereo_correlation", -1.0, 1.0)
+    if "dither" in item:
+        _choice(item["dither"], f"{label}.dither", {"off", "tpdf"})
+    if "dither_seed" in item:
+        _integer(item["dither_seed"], f"{label}.dither_seed", 0, 4294967295)
+    for name in ("normalized", "normalization_skipped_silence"):
+        if name in item and not isinstance(item[name], bool):
+            raise TypeError(f"{label}.{name} must be boolean")
+    if "integrated_lufs" in item and item["integrated_lufs"] is not None:
+        _real(item["integrated_lufs"], f"{label}.integrated_lufs", -70.0, 20.0)
+    if "mastering" in item:
+        mastering = item["mastering"]
+        fields = {
+            "input_true_peak_dbtp", "true_peak_dbtp", "max_gain_reduction_db",
+            "input_dc_offset", "output_dc_offset",
+        }
+        if not isinstance(mastering, Mapping) or set(mastering) != fields:
+            raise ValueError(f"{label}.mastering must contain the five declared mastering measurements")
+        for name in ("input_true_peak_dbtp", "true_peak_dbtp"):
+            _real(mastering[name], f"{label}.mastering.{name}", -300.0, 100.0)
+        for name in ("max_gain_reduction_db", "input_dc_offset", "output_dc_offset"):
+            _real(mastering[name], f"{label}.mastering.{name}", 0.0, 300.0)
+
+
+def _validate_pack_v2(pack: Any) -> tuple[dict[str, float], dict[str, Any]]:
+    label = "VentuSample pack v2"
+    if not isinstance(pack, Mapping):
+        raise TypeError(f"{label} must be a JSON object")
+    missing = _TOP_LEVEL_FIELDS - set(pack)
+    extra = set(pack) - (_TOP_LEVEL_FIELDS | _V2_TOP_LEVEL_FIELDS)
+    if missing or extra:
+        raise ValueError(f"{label} fields are invalid; missing={sorted(missing)}, extra={sorted(extra)}")
+    if pack.get("schema") != VENTUSAMPLE_PACK_SCHEMA_V2:
+        raise ValueError(f"{label}.schema must be {VENTUSAMPLE_PACK_SCHEMA_V2}")
+
+    parameters = pack.get("parameters")
+    if not isinstance(parameters, Mapping):
+        raise TypeError(f"{label}.parameters must be an object")
+    required_parameters = _PARAMETER_FIELDS | _V2_PARAMETER_FIELDS
+    missing_parameters = required_parameters - set(parameters)
+    extra_parameters = set(parameters) - required_parameters
+    if missing_parameters or extra_parameters:
+        raise ValueError(
+            f"{label}.parameters fields are invalid; missing={sorted(missing_parameters)}, "
+            f"extra={sorted(extra_parameters)}"
+        )
+    if not isinstance(parameters["musical_key"], str) or not parameters["musical_key"] or len(parameters["musical_key"]) > 64:
+        raise ValueError(f"{label}.parameters.musical_key must be non-empty text up to 64 characters")
+    _choice(parameters["mode_family"], f"{label}.parameters.mode_family", _V2_MODE_FAMILIES)
+
+    for name, allowed in (
+        ("measurement_basis", {"sample_domain", "sample_domain_and_interpolated_true_peak"}),
+        ("loudness_standard", {"ITU-R BS.1770-5"}),
+        ("mastering_algorithm", {"linked-lookahead-true-peak-v1"}),
+        ("stochastic_trigger_mode", {"file", "fixed-blocks", "scheduled-onsets"}),
+    ):
+        if name in pack:
+            _choice(pack[name], f"{label}.{name}", allowed)
+    if "stochastic_enabled" in pack and not isinstance(pack["stochastic_enabled"], bool):
+        raise TypeError(f"{label}.stochastic_enabled must be boolean")
+    if "stochastic_intensity_percent" in pack:
+        _integer(pack["stochastic_intensity_percent"], f"{label}.stochastic_intensity_percent", 0, 100)
+    if "mastering_options" in pack:
+        _validate_v2_mastering_options(pack["mastering_options"])
+
+    files = pack.get("files")
+    if not isinstance(files, list) or not 1 <= len(files) <= MAX_PACK_FILES:
+        raise ValueError(f"{label}.files must contain 1..{MAX_PACK_FILES} audio records")
+    for index, item in enumerate(files):
+        _validate_v2_file(item, index)
+
+    base_pack = {name: pack[name] for name in _TOP_LEVEL_FIELDS}
+    base_pack["schema"] = VENTUSAMPLE_PACK_SCHEMA
+    base_pack["parameters"] = {
+        name: parameters[name] for name in _PARAMETER_FIELDS
+    }
+    base_pack["files"] = [
+        {name: item[name] for name in _FILE_FIELDS}
+        for item in files
+    ]
+    metrics, metadata = _validate_pack_v1(base_pack)
+    metrics["stochastic_enabled"] = float(pack.get("stochastic_enabled", False))
+    metrics["stochastic_intensity_normalized"] = (
+        _integer(pack.get("stochastic_intensity_percent", 0), f"{label}.stochastic_intensity_percent", 0, 100)
+        / 100.0
+    )
+    metadata.update({
+        "schema": VENTUSAMPLE_PACK_SCHEMA_V2,
+        "musical_key": parameters["musical_key"],
+        "mode_family": parameters["mode_family"],
+        "measurement_basis": pack.get("measurement_basis"),
+        "loudness_standard": pack.get("loudness_standard"),
+        "mastering_algorithm": pack.get("mastering_algorithm"),
+        "mastering_options": pack.get("mastering_options"),
+        "stochastic_enabled": pack.get("stochastic_enabled", False),
+        "stochastic_intensity_percent": pack.get("stochastic_intensity_percent", 0),
+        "stochastic_trigger_mode": pack.get("stochastic_trigger_mode"),
+    })
+    return metrics, metadata
+
+
+def _validate_pack(pack: Any) -> tuple[dict[str, float], dict[str, Any]]:
+    if isinstance(pack, Mapping) and pack.get("schema") == VENTUSAMPLE_PACK_SCHEMA_V2:
+        return _validate_pack_v2(pack)
+    return _validate_pack_v1(pack)
 
 
 def ventusample_metrics(pack: Any) -> dict[str, float]:
@@ -234,6 +431,8 @@ def compare_ventusample_packs(reference: Any, candidate: Any) -> dict[str, Any]:
     """Compare two validated pack manifests without opening or altering assets."""
     left, left_meta = _validate_pack(reference)
     right, right_meta = _validate_pack(candidate)
+    if left_meta["schema"] != right_meta["schema"]:
+        raise ValueError("VentuSample pack schema versions differ; refusing implicit comparison")
     if left.keys() != right.keys():
         raise ValueError("VentuSample metric dimensions differ; refusing implicit alignment")
 
@@ -258,7 +457,15 @@ def compare_ventusample_packs(reference: Any, candidate: Any) -> dict[str, Any]:
         "mode": "read_only",
         "reference": left_meta,
         "candidate": right_meta,
+        "same_schema": left_meta["schema"] == right_meta["schema"],
         "same_style": left_meta["style"] == right_meta["style"],
+        "same_musical_key": left_meta["musical_key"] == right_meta["musical_key"],
+        "same_mode_family": left_meta["mode_family"] == right_meta["mode_family"],
+        "same_stochastic_contract": (
+            left_meta["stochastic_enabled"] == right_meta["stochastic_enabled"]
+            and left_meta["stochastic_intensity_percent"] == right_meta["stochastic_intensity_percent"]
+            and left_meta["stochastic_trigger_mode"] == right_meta["stochastic_trigger_mode"]
+        ),
         "same_target": left_meta["target"] == right_meta["target"],
         "same_key_and_scale": (
             left_meta["key"] == right_meta["key"] and left_meta["scale"] == right_meta["scale"]
@@ -280,13 +487,13 @@ def compare_ventusample_packs(reference: Any, candidate: Any) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Compare two explicit pack-v1 metadata files without reading WAV assets."""
+    """Compare two explicit pack-v1 or pack-v2 metadata files without reading WAV assets."""
     import argparse
     from .federation import read_json, write_json
 
     parser = argparse.ArgumentParser(
         prog="reaper-ventusample-pack-compare",
-        description="Validate and compare two VentuSample pack-v1 metadata files.",
+        description="Validate and compare two VentuSample pack-v1 or pack-v2 metadata files.",
     )
     parser.add_argument("reference", help="explicit reference pack JSON file")
     parser.add_argument("candidate", help="explicit candidate pack JSON file")
