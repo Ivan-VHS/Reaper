@@ -334,8 +334,9 @@ def _validate_v2_file(item: Any, index: int) -> None:
             raise ValueError(f"{label}.mastering must contain the five declared mastering measurements")
         for name in ("input_true_peak_dbtp", "true_peak_dbtp"):
             _real(mastering[name], f"{label}.mastering.{name}", -300.0, 100.0)
-        for name in ("max_gain_reduction_db", "input_dc_offset", "output_dc_offset"):
-            _real(mastering[name], f"{label}.mastering.{name}", 0.0, 300.0)
+        _real(mastering["max_gain_reduction_db"], f"{label}.mastering.max_gain_reduction_db", 0.0, 300.0)
+        for name in ("input_dc_offset", "output_dc_offset"):
+            _real(mastering[name], f"{label}.mastering.{name}", 0.0, 100.0)
 
 
 def _validate_pack_v2(pack: Any) -> tuple[dict[str, float], dict[str, Any]]:
