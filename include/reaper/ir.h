@@ -22,7 +22,6 @@ typedef enum {
     REAPER_IR_OP_INVALID = 0,
     REAPER_IR_OP_CONST_I64,
     REAPER_IR_OP_ADD_I64,
-    REAPER_IR_OP_NEG_I64,
     REAPER_IR_OP_RETURN,
     REAPER_IR_OP_SUB_I64,
     REAPER_IR_OP_MUL_I64,
@@ -37,7 +36,8 @@ typedef enum {
     REAPER_IR_OP_BIT_XOR_I64,
     REAPER_IR_OP_BIT_NOT_I64,
     REAPER_IR_OP_SHL_I64,
-    REAPER_IR_OP_SHR_I64
+    REAPER_IR_OP_SHR_I64,
+    REAPER_IR_OP_NEG_I64
 } ReaperIrOpcode;
 
 typedef struct {
