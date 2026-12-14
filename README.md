@@ -1,5 +1,15 @@
 # Reaper
 
+> **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
+
+**Главный центр приложения:** [Control Center](control-center/) · [Карта системы](CONTROL_CENTER.md).
+
+
+![Reaper unified UI/UX hero](docs/uiux/hero.svg)
+
+**Unified UI/UX 2026:** shared components, accessibility and motion contract; [50-pattern product UX specification](docs/UTKA_UNIFIED_UI_UX_2026.md) (design inventory, not an implementation-status claim).
+
+
 **A flow-first language, semantic core and multi-surface compiler toolchain.**
 
 Reaper is a programming language for expressing ordered data transformations, typed contracts and explicit effect boundaries. Source files use the .rpr extension. The Ukrainian KA source profile uses .ka files while sharing canonical language semantics.

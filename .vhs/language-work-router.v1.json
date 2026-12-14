@@ -111,7 +111,7 @@
     {
       "id": "oplague",
       "repository": "Ivan-VHS/OPlague",
-      "role": "Read-only device and driver evidence workbench with its own declarative inspection-language surfaces.",
+      "role": "Windows-first device/driver management and evidence workbench; OPL/OPLAG remain separate declarative inspection-language surfaces.",
       "language_surfaces": [
         {
           "id": "opl-v1",
@@ -145,11 +145,13 @@
       },
       "routing": {
         "language-engineering": "Own OPL/OPLAG syntax, static manifest validation and OPlague-specific inspection-language semantics; Reaper remains the cross-project policy/orchestration language.",
-        "hardware-native-engineering": "Use only for read-only inventory, device/package metadata inspection, hardware-ID candidates and evidence reports. Delegate bounded generic native mechanisms to Pytyliki.",
-        "domain-integration-engineering": "Own device/driver evidence workflows and local inspection UX; do not turn evidence into an installation or device-mutation path."
+        "hardware-native-engineering": "Own Windows user-mode PnP and Driver Store transaction orchestration through the guarded OPlague service; delegate bounded generic native mechanisms to Pytyliki.",
+        "domain-integration-engineering": "Primary owner for device/driver evidence, guarded transaction workflows, user approval UX, audit and recovery navigation."
       },
       "boundaries": [
-        "Never install, remove, enable, unload, modify or execute driver/device payloads from OPlague.",
+        "OPL .opl and OPLAG .oplag remain declarative and separate; neither gets arbitrary host-write or direct driver-mutation effects.",
+        "Windows device/Driver Store writes are allowed only through the dedicated OPlague transaction service with exact target, expiring typed confirmation, already elevated session, native allowlist validation, backup, post-state verification and audit.",
+        "Never use wildcard targets, forced deletion, signature-enforcement weakening or imported payload execution; firmware, raw device IOCTL and kernel-driver development are outside this management scope.",
         "A hardware-ID match is a candidate, not compatibility certification; unknown telemetry remains unknown."
       ],
       "local_map_path": ".vhs/workstream-map.v1.json"
@@ -308,13 +310,13 @@
       ],
       "conditions": [
         "If the task is generic CPU, ISA/SIMD, memory, allocator, ABI, benchmark or bounded native mechanism work, start in Pytyliki.",
-        "If the task is OS kernel, boot or device-driver integration, treat Ivan-VHS/DAK as the OS target and Pytyliki as the native implementation language.",
-        "Add OPlague only when read-only device/driver/package evidence is required.",
+        "If the task is OS kernel, boot, firmware or kernel-driver integration, treat Ivan-VHS/DAK as the OS target and Pytyliki as the native implementation language; Windows user-mode PnP/Driver Store management is owned by OPlague.",
+        "Route a specifically requested Windows user-mode device/Driver Store management task to OPlague; add OPlague for read-only evidence when inventory/package provenance is required.",
         "Add VentuSample only when the requested change is specifically offline audio DSP or numerical audio behavior.",
         "Use Ynifed only to record the decision, alternatives and evidence."
       ],
       "constraints": [
-        "Do not select OPlague for driver installation or mutation.",
+        "Do not select OPlague for firmware, kernel-driver development, forced removal or arbitrary device mutation.",
         "Do not select VentuSample for generic hardware/driver work.",
         "Do not select Ynifed as a hardware implementation language."
       ]
@@ -340,11 +342,46 @@
       "conditions": [
         "Choose .opl for the existing bounded inspection workflow language; choose .oplag only for its separately declared manifest track.",
         "Pytyliki may supply bounded native parsers or ABI mechanisms through an explicit contract.",
-        "Reaper owns cross-product policy and workflow orchestration."
+        "Reaper owns cross-product policy and workflow orchestration.",
+        "OPlague also owns a separate guarded Windows management service; inspection plans and .opl programs never acquire write effects."
       ],
       "constraints": [
         "Read-only only; no install, load, extract, execute or device mutation.",
         "Never infer compatibility certification from an identifier match."
+      ]
+    },
+    {
+      "id": "windows-device-driver-management",
+      "match": [
+        "manage Windows devices",
+        "enable device",
+        "disable device",
+        "restart device",
+        "install driver",
+        "update driver",
+        "stage driver",
+        "remove unused driver",
+        "Driver Store management",
+        "rollback driver",
+        "device driver management"
+      ],
+      "primary_repository": "Ivan-VHS/OPlague",
+      "primary_language": "python-with-c11-request-guard",
+      "primary_workstream": "domain-integration-engineering",
+      "supporting_repositories": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Pytyliki"
+      ],
+      "conditions": [
+        "Route Windows user-mode PnP enable/disable/restart and guarded Driver Store staging/install/update/unused-package removal to OPlague.",
+        "Every change requires an exact target, current evidence, expiring plan, typed confirmation, an already elevated session, allowlisted request validation, backup where relevant, post-state verification and a local audit.",
+        "Reaper owns shared cross-project policy; Pytyliki supplies only bounded generic native mechanisms through a versioned contract.",
+        "Keep OPL/OPLAG declarative; they do not execute direct driver writes or imported package payloads."
+      ],
+      "constraints": [
+        "Do not use wildcard targets, /force, normal /uninstall removal, automatic elevation or weakened signature enforcement.",
+        "Firmware flashing, BIOS/UEFI changes, raw IOCTL, kernel-driver development and boot-critical driver changes are outside the OPlague management route.",
+        "Windows driver ranking may affect additional matching devices; show this limitation before approval and never claim exact-ID evidence is a full SetupAPI rank."
       ]
     },
     {
