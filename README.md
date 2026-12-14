@@ -35,6 +35,7 @@ The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags 
 - **Contracts:** supported constructs express preconditions, postconditions and state invariants.
 - **Effects:** I/O, state changes and privileged operations have explicit boundaries.
 - **Diagnostics:** stable diagnostic codes and source locations serve CLI and editor workflows.
+- **Implosive optimization:** the native C17 value-IR optimizer offers verified live-value compaction; see [Implosion Integration v1](docs/IMPLOSION_INTEGRATION_V1.md).
 - **Execution:** the Python reference runtime is the behavioral reference for the supported language slice.
 - **KA profile:** Ukrainian keywords and Unicode identifiers map to the same canonical semantics.
 
