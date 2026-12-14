@@ -156,7 +156,7 @@ while IFS= read -r encoded_pr; do
   fi
 
   runs="$(gh api --paginate --jq '.workflow_runs[]' "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100" | jq -s --arg sha "$HEAD_SHA" '
-    [ .[] | select(.head_sha == $sha) | select(.event != "schedule") | select(.name != "Verified Mainline Auto-Merge" and .name != ".github/workflows/verified-auto-merge.yml") ]
+    [ .[] | select(.head_sha == $sha) | select(.event != "schedule") | select(.name != "Verified Mainline Auto-Merge" and .name != ".github/workflows/verified-auto-merge.yml" and .name != "Merge Conveyor") ]
     | sort_by([.name, .event, .updated_at])
     | group_by([.name, .event])
     | map(.[-1])
@@ -309,7 +309,7 @@ while IFS= read -r encoded_pr; do
 
   # Recheck every machine assurance result immediately before requesting merge.
   final_runs="$(gh api --paginate --jq '.workflow_runs[]' "repos/$REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100" | jq -s --arg sha "$HEAD_SHA" '
-    [ .[] | select(.head_sha == $sha) | select(.event != "schedule") | select(.name != "Verified Mainline Auto-Merge" and .name != ".github/workflows/verified-auto-merge.yml") ]
+    [ .[] | select(.head_sha == $sha) | select(.event != "schedule") | select(.name != "Verified Mainline Auto-Merge" and .name != ".github/workflows/verified-auto-merge.yml" and .name != "Merge Conveyor") ]
     | sort_by([.name, .event, .updated_at])
     | group_by([.name, .event])
     | map(.[-1])
