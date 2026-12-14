@@ -15,6 +15,8 @@ from typing import Any
 from .errors import ReaperError
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
+from .effects import BUILTIN_EFFECTS, CALLBACK_ARGUMENTS, SUPPORTED_EFFECTS
+from .source_profile import SourceSpan, span_for_node
 
 def _integer_literal_value(node: Node) -> int | None:
     if node.kind == "literal" and isinstance(node.value, int) and not isinstance(node.value, bool):
@@ -96,6 +98,7 @@ class TypeDiagnostic:
     span: SourceSpan | None = None
     syntax_mode: str = "classic"
     locale: str = "en"
+    details: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         result = {
@@ -107,6 +110,8 @@ class TypeDiagnostic:
             "syntax_mode": self.syntax_mode,
             "locale": self.locale,
         }
+        if self.details:
+            result["details"] = dict(self.details)
         if self.span is not None:
             result["span"] = {
                 "file": self.span.file,
@@ -126,6 +131,7 @@ class Binding:
 
 @dataclass(slots=True)
 class FunctionInfo:
+    name: str
     arity: int
     return_type: str = ANY
     parameter_types: tuple[str | None, ...] = ()
@@ -133,12 +139,30 @@ class FunctionInfo:
     trait_bounds: dict[str, tuple[str, ...]] = field(default_factory=dict)
     declared_return_type: str | None = None
     effects: frozenset[str] | None = None
+    direct_effects: set[str] = field(default_factory=set)
+    effect_sites: list[tuple[str, str, Node]] = field(default_factory=list)
+    call_sites: list[tuple[str, Node]] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class FunctionEffectSummary:
+    name: str
+    declared_effects: tuple[str, ...] | None
+    inferred_effects: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "function": self.name,
+            "declared_effects": list(self.declared_effects) if self.declared_effects is not None else None,
+            "inferred_effects": list(self.inferred_effects),
+        }
 
 
 @dataclass(frozen=True, slots=True)
 class TypeCheckResult:
     filename: str
     diagnostics: tuple[TypeDiagnostic, ...]
+    function_effects: tuple[FunctionEffectSummary, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -149,6 +173,7 @@ class TypeCheckResult:
             "ok": self.ok,
             "file": self.filename,
             "diagnostics": [item.as_dict() for item in self.diagnostics],
+            "function_effects": [item.as_dict() for item in self.function_effects],
             "summary": {
                 "errors": sum(item.severity == "error" for item in self.diagnostics),
                 "warnings": sum(item.severity == "warning" for item in self.diagnostics),
@@ -167,39 +192,142 @@ class TypeChecker:
         self.return_types: list[list[str]] = []
         self.function_stack: list[FunctionInfo] = []
 
-    def check(self, tree: Node) -> TypeCheckResult:
-        self._collect_functions(tree)
+    @staticmethod
+    def _top_level_functions(tree: Node):
         for statement in tree.children or []:
             if statement.kind == "function":
-                self._check_function(statement)
+                yield statement
+            elif statement.kind == "export":
+                children = statement.children or []
+                if children and children[0].kind == "function":
+                    yield children[0]
+
+    def check(self, tree: Node) -> TypeCheckResult:
+        self._collect_functions(tree)
+        for statement in self._top_level_functions(tree):
+            self._check_function(statement)
         self._visit_block_contents(tree)
-        return TypeCheckResult(self.filename, tuple(self.diagnostics))
+        from .ownership import check_ownership
+        for item in check_ownership(tree, self.filename):
+            self.diagnostics.append(TypeDiagnostic(
+                item.code,
+                item.message,
+                item.span.line,
+                item.span.col,
+                severity=item.severity,
+                span=item.span,
+                syntax_mode=getattr(tree.token, "syntax_mode", "classic"),
+                locale=getattr(tree.token, "locale", "en"),
+                details=dict(item.details or {}),
+            ))
+        inferred_effects = self._infer_function_effects()
+        self._validate_function_effects(inferred_effects)
+        summaries = tuple(
+            FunctionEffectSummary(
+                name,
+                tuple(sorted(info.effects)) if info.effects is not None else None,
+                tuple(sorted(inferred_effects.get(name, ()))),
+            )
+            for name, info in sorted(self.functions.items())
+        )
+        return TypeCheckResult(self.filename, tuple(self.diagnostics), summaries)
+
+    def _infer_function_effects(self) -> dict[str, frozenset[str]]:
+        """Compute a bounded call-graph fixed point for known function effects."""
+        inferred = {
+            name: set(info.direct_effects)
+            for name, info in self.functions.items()
+        }
+        # The lattice is finite; this converges even for mutually recursive calls.
+        for _ in range(max(1, len(self.functions))):
+            changed = False
+            for name, info in self.functions.items():
+                current = inferred[name]
+                before = len(current)
+                for callee_name, _node in info.call_sites:
+                    callee = self.functions.get(callee_name)
+                    if callee is None:
+                        continue
+                    if callee.effects is not None:
+                        current.update(callee.effects)
+                    else:
+                        current.update(inferred.get(callee_name, ()))
+                if len(current) != before:
+                    changed = True
+            if not changed:
+                break
+        return {name: frozenset(values) for name, values in inferred.items()}
+
+    def _validate_function_effects(
+        self, inferred: dict[str, frozenset[str]]
+    ) -> None:
+        """Check contracts after all function bodies and call edges are known."""
+        for name, info in self.functions.items():
+            if info.effects is None:
+                continue
+            for builtin_name, effect, node in info.effect_sites:
+                if effect not in info.effects:
+                    self._report(
+                        node, "RPR-EFF0002",
+                        f"call to '{builtin_name}' requires undeclared effect '{effect}'",
+                        details={
+                            "kind": "missing-effect-contract",
+                            "function": name,
+                            "missing_effects": [effect],
+                        },
+                    )
+            for callee_name, node in info.call_sites:
+                callee = self.functions.get(callee_name)
+                if callee is None:
+                    continue
+                if callee.effects is None:
+                    self._report(
+                        node, "RPR-EFF0003",
+                        f"call to '{callee_name}' has no declared effect contract",
+                        details={
+                            "kind": "missing-effect-declaration",
+                            "function": callee_name,
+                            "required_effects": sorted(inferred.get(callee_name, ())),
+                        },
+                    )
+                    continue
+                missing = callee.effects - info.effects
+                if missing:
+                    self._report(
+                        node, "RPR-EFF0002",
+                        f"call to '{callee_name}' requires undeclared effects: {', '.join(sorted(missing))}",
+                        details={
+                            "kind": "missing-effect-contract",
+                            "function": name,
+                            "missing_effects": sorted(missing),
+                        },
+                    )
 
     def _collect_functions(self, node: Node) -> None:
-        for child in node.children or []:
-            if child.kind == "function":
-                name, parameters = child.value
-                metadata = child.metadata or {}
-                parameter_types = tuple(metadata.get("parameter_types", ()))
-                if parameter_types and len(parameter_types) != len(parameters):
-                    self._report(child, "RPR-T0016", "function parameter type metadata does not match its arity")
-                effects_value = metadata.get("effects")
-                effects = None if effects_value is None else frozenset(effects_value)
-                self.functions[name] = FunctionInfo(
-                    arity=len(parameters),
-                    return_type=metadata.get("return_type") or ANY,
-                    parameter_types=parameter_types,
-                    type_parameters=tuple(metadata.get("type_parameters", ())),
-                    trait_bounds=dict(metadata.get("trait_bounds", {})),
-                    declared_return_type=metadata.get("return_type"),
-                    effects=effects,
-                )
-                for effect in effects or ():
-                    if effect not in SUPPORTED_EFFECTS:
-                        self._report(child, "RPR-EFF0001", f"unknown effect '{effect}'")
-                for declared_type in [*(parameter_types or ()), metadata.get("return_type")]:
-                    if declared_type is not None:
-                        self._validate_type_expression(declared_type, child)
+        for child in self._top_level_functions(node):
+            name, parameters = child.value
+            metadata = child.metadata or {}
+            parameter_types = tuple(metadata.get("parameter_types", ()))
+            if parameter_types and len(parameter_types) != len(parameters):
+                self._report(child, "RPR-T0016", "function parameter type metadata does not match its arity")
+            effects_value = metadata.get("effects")
+            effects = None if effects_value is None else frozenset(effects_value)
+            self.functions[name] = FunctionInfo(
+                name=name,
+                arity=len(parameters),
+                return_type=metadata.get("return_type") or ANY,
+                parameter_types=parameter_types,
+                type_parameters=tuple(metadata.get("type_parameters", ())),
+                trait_bounds=dict(metadata.get("trait_bounds", {})),
+                declared_return_type=metadata.get("return_type"),
+                effects=effects,
+            )
+            for effect in effects or ():
+                if effect not in SUPPORTED_EFFECTS:
+                    self._report(child, "RPR-EFF0001", f"unknown effect '{effect}'")
+            for declared_type in [*(parameter_types or ()), metadata.get("return_type")]:
+                if declared_type is not None:
+                    self._validate_type_expression(declared_type, child)
 
     def _validate_type_expression(self, type_name: str, node: Node) -> None:
         parts = self._generic_parts(type_name)
@@ -464,6 +592,7 @@ class TypeChecker:
                 self._report(node, "RPR-T0007", f"{name}() expects {expected} arguments, got {len(arguments)}")
             self._check_builtin_arguments(node, name, argument_types)
             self._check_builtin_effect(node, name)
+            self._check_callback_effects(node, name, arguments)
 
             if name == "ok":
                 return f"Result<{argument_types[0] if argument_types else ANY}, Any>"
@@ -539,15 +668,7 @@ class TypeChecker:
         if function is not None:
             if len(arguments) != function.arity:
                 self._report(node, "RPR-T0007", f"{name}() expects {function.arity} arguments, got {len(arguments)}")
-            if self.function_stack:
-                caller_effects = self.function_stack[-1].effects
-                if caller_effects is not None:
-                    if function.effects is None:
-                        self._report(node, "RPR-EFF0003", f"call to '{name}' has no declared effect contract")
-                    else:
-                        missing = function.effects - caller_effects
-                        if missing:
-                            self._report(node, "RPR-EFF0002", f"call to '{name}' requires undeclared effects: {', '.join(sorted(missing))}")
+            self._record_function_call(node, name)
 
             bindings: dict[str, str] = {}
             type_parameters = set(function.type_parameters)
@@ -572,10 +693,24 @@ class TypeChecker:
     def _check_builtin_effect(self, node: Node, name: str) -> None:
         if not self.function_stack:
             return
-        allowed = self.function_stack[-1].effects
-        required = BUILTIN_EFFECTS.get(name)
-        if allowed is not None and required is not None and required not in allowed:
-            self._report(node, "RPR-EFF0002", f"call to '{name}' requires effect '{required}'")
+        info = self.function_stack[-1]
+        for effect in sorted(BUILTIN_EFFECTS.get(name, frozenset())):
+            info.direct_effects.add(effect)
+            info.effect_sites.append((name, effect, node))
+
+    def _record_function_call(self, node: Node, name: str) -> None:
+        if self.function_stack and name in self.functions:
+            self.function_stack[-1].call_sites.append((name, node))
+
+    def _check_callback_effects(
+        self, node: Node, builtin_name: str, arguments: list[Node]
+    ) -> None:
+        for index in CALLBACK_ARGUMENTS.get(builtin_name, ()):
+            if index >= len(arguments):
+                continue
+            callback = arguments[index]
+            if callback.kind == "name" and callback.value in self.functions:
+                self._record_function_call(node, callback.value)
 
     def _callback_return(self, node: Node) -> str:
         if node.kind == "name" and node.value in self.functions:
@@ -662,6 +797,8 @@ class TypeChecker:
                 )
                 self._report(right_node, "RPR-T0007", f"{name}() expects {expected} arguments, got {supplied}")
             self._check_builtin_arguments(right_node, name, [left_type, *extra_types])
+            self._check_builtin_effect(right_node, name)
+            self._check_callback_effects(right_node, name, [left_node, *extra_nodes])
             inferred_result = self._result_call_type(
                 name, [left_node, *extra_nodes], [left_type, *extra_types], right_node
             )
@@ -689,6 +826,7 @@ class TypeChecker:
             supplied = 1 + len(extra_nodes)
             if supplied != function.arity:
                 self._report(right_node, "RPR-T0007", f"{name}() expects {function.arity} arguments, got {supplied}")
+            self._record_function_call(right_node, name)
             return function.return_type
         return ANY
 
@@ -846,7 +984,14 @@ class TypeChecker:
             return f"Optional[{left}]"
         return f"Union[{left},{right}]"
 
-    def _report(self, node: Node, code: str, message: str) -> None:
+    def _report(
+        self,
+        node: Node,
+        code: str,
+        message: str,
+        *,
+        details: dict[str, Any] | None = None,
+    ) -> None:
         localized = localize_type_message(node.token.locale, code, message)
         self.diagnostics.append(
             TypeDiagnostic(
@@ -857,6 +1002,7 @@ class TypeChecker:
                 span=span_for_node(node, self.filename),
                 syntax_mode=node.token.syntax_mode,
                 locale=node.token.locale,
+                details=dict(details or {}),
             )
         )
 

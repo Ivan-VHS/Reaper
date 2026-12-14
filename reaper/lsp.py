@@ -99,12 +99,75 @@ class LspServer:
                     "stage": item.stage,
                     "syntax_mode": item.syntax_mode,
                     **({"span": item.source_span.to_dict()} if item.source_span else {}),
+                    **({"details": item.details} if item.details else {}),
                 }
-            } if item.help or item.source_span else {}),
+            } if item.help or item.source_span or item.details else {}),
         } for item in analysis.diagnostics]
         self._notify("textDocument/publishDiagnostics", {
             "uri": uri, "version": analysis.snapshot.version, "diagnostics": diagnostics
         })
+
+    def _effect_contract_edit(self, source, function_name, required_effects):
+        """Build a narrow source edit for a missing effects(...) annotation."""
+        if not isinstance(function_name, str) or not function_name:
+            return None
+        if not isinstance(required_effects, list):
+            return None
+        effects = []
+        for item in required_effects:
+            if not isinstance(item, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", item):
+                return None
+            if item not in effects:
+                effects.append(item)
+
+        # Mask strings and comments so examples cannot be selected as edit targets.
+        masked = re.sub(
+            r'"(?:\\.|[^"\\])*"|#.*$',
+            lambda match: " " * len(match.group(0)),
+            source,
+            flags=re.MULTILINE,
+        )
+        spellings = {"craft"} | {
+            alias for alias, canonical in KEYWORD_ALIASES.items()
+            if canonical == "craft"
+        }
+        keyword_pattern = "|".join(re.escape(item) for item in sorted(spellings, key=len, reverse=True))
+        declaration = re.compile(
+            r"\b(?:" + keyword_pattern + r")\s+" + re.escape(function_name) +
+            r"\b(?P<header>[^{}]*)(?P<brace>\{)",
+            re.UNICODE,
+        )
+        match = declaration.search(masked)
+        if match is None:
+            return None
+        header_start = match.start("header")
+        header = source[header_start:match.start("brace")]
+        existing_match = re.search(r"\beffects\s*\((?P<items>[^()]*)\)", header)
+        if existing_match:
+            existing = [part.strip() for part in existing_match.group("items").split(",") if part.strip()]
+            merged = existing + [item for item in effects if item not in existing]
+            if merged == existing:
+                return None
+            start = header_start + existing_match.start()
+            end = header_start + existing_match.end()
+            replacement = "effects(" + ", ".join(merged) + ")"
+        else:
+            start = match.start("brace")
+            end = start
+            prefix = " " if start == 0 or not source[start - 1].isspace() else ""
+            replacement = prefix + "effects(" + ", ".join(effects) + ") "
+
+        def position(offset):
+            prefix_text = source[:offset]
+            line = prefix_text.count("\n")
+            line_text = prefix_text.rsplit("\n", 1)[-1]
+            character = len(line_text.encode("utf-16-le")) // 2
+            return {"line": line, "character": character}
+
+        return {
+            "range": {"start": position(start), "end": position(end)},
+            "newText": replacement,
+        }
 
     def _word_at(self, uri, position):
         snapshot = self.service._docs[uri]
@@ -138,6 +201,7 @@ class LspServer:
                         "documentSymbolProvider": True,
                         "documentFormattingProvider": True,
                         "workspaceSymbolProvider": True,
+                        "codeActionProvider": {"codeActionKinds": ["quickfix"]},
                     },
                     "serverInfo": {"name": "reaper-language-server", "version": "0.2.0"},
                 }
@@ -168,6 +232,36 @@ class LspServer:
                     result = {"contents": {"kind": "markdown", "value": description}}
                 elif word:
                     result = {"contents": {"kind": "markdown", "value": f"REAPER symbol `{word}`."}}
+            elif method == "textDocument/codeAction":
+                uri = params["textDocument"]["uri"]
+                snapshot = self.service._docs[uri]
+                actions = []
+                for diagnostic in (params.get("context") or {}).get("diagnostics", []):
+                    code = diagnostic.get("code")
+                    details = (diagnostic.get("data") or {}).get("details") or {}
+                    if code not in {"RPR-EFF0002", "RPR-EFF0003"}:
+                        continue
+                    edit = self._effect_contract_edit(
+                        snapshot.text,
+                        details.get("function"),
+                        details.get("missing_effects", details.get("required_effects", [])),
+                    )
+                    if edit is None:
+                        continue
+                    function_name = details.get("function", "function")
+                    title = (
+                        f"Add missing effects to '{function_name}'"
+                        if code == "RPR-EFF0002"
+                        else f"Declare effects on '{function_name}'"
+                    )
+                    actions.append({
+                        "title": title,
+                        "kind": "quickfix",
+                        "isPreferred": True,
+                        "diagnostics": [diagnostic],
+                        "edit": {"changes": {uri: [edit]}},
+                    })
+                result = actions
             elif method in {"textDocument/definition", "textDocument/references", "textDocument/rename"}:
                 uri = params["textDocument"]["uri"]
                 snapshot = self.service._docs[uri]

@@ -2,9 +2,16 @@
 
 | Component | Current scope | Status |
 |---|---|---|
+| Static resource ownership | source-flow checking for known file/FFI/Pytyliki/region owners: copy, move, use-after-release, leak, overwrite, branch and loop diagnostics | partial; only tracked builtins and implemented AST flow forms; not arbitrary pointer or whole-program proof |
+| Borrow/lifetime contracts | existing Region/RegionReference runtime scopes plus tracked-owner flow and explicit lease APIs in dynamic/native boundaries | partial; runtime and restricted static checks; full source borrow checker across every expression/backend is not complete |
+| Refinement / indexed contracts | bounded predicate validation and value-bound slice witnesses; indexed `Fin n`/`Vec n` vectors in Haskell conformance | partial; not unrestricted dependent types or a theorem prover |
+| Imported module contracts | non-executing import graph scan with export signatures, per-module diagnostics, source hashes and transitive effect closure | partial; handles resolved source graph; dynamic code loading and all runtime reflection are outside the graph |
+| Dynamic call registry | registered symbol/signature, parameter/result type validators, explicit ownership modes, effect list and fail-closed dispatch | partial; host/runtime registry; unknown targets fail closed only where calls use the registry |
+| Native effect enforcement | DAK operation→resource/right map and capability-ledger reservation/commit; Pytyliki generation-checked resource handles | partial; protected native call paths must route through DAK/adapter; source declaration is never authority |
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |
 | Reaper Pattern System (RPS) | pattern values, transactional captures, scans, text transformations and bounded tables | design proposal; not implemented |
-| Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
+| Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability, function signatures and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
+| Source effect contracts | v1 builtin effect requirements, direct/transitive user-function inference, known callback and pipeline-call propagation, structured summaries | partial; checks known call graph and explicit function annotations; effect declarations do not grant capabilities; unresolved imports and dynamic host calls remain outside analysis |
 | Engine Foundry | twenty Reaper engine profile operations, bounded caller-owned registry, lifecycle gates and cooperative reference dispatch | reference-runtime partial; native/privileged backends pending |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |
@@ -22,7 +29,7 @@
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime model, no native SMP scheduler or privileged CPU execution |
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime example, no native SMP scheduler or privileged CPU execution |
-| LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
+| LSP semantic tokens and diagnostics | lexical highlighting, type/effect diagnostics, structured diagnostic data and effect-contract quick-fixes | stdio LSP; UTF-16 positions; effect quick-fixes edit only matching function headers; no cross-file type inference |
 | МОСТ | 54 aliases: 21 executable, 33 reserved | mixed |
 | QCS | separate lexer/parser/JSON AST | validation tool |
 | THESIS | versioned assertion/evidence graph | no auto-verification |

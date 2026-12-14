@@ -43,6 +43,7 @@ class Diagnostic:
     source_span: SourceSpan | None = None
     stage: str = "language-service"
     syntax_mode: str | None = None
+    details: dict[str, object] | None = None
 
 @dataclass(frozen=True, slots=True)
 class Snapshot:
@@ -166,6 +167,7 @@ def _scan(snapshot):
                 source_span,
                 "typecheck",
                 source_span.syntax_mode if source_span is not None else buffer.syntax_mode,
+                dict(item.details) if item.details else None,
             ))
     except (ReaperError, ValueError) as error:
         raw = str(error)
