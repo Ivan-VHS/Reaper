@@ -46,3 +46,10 @@
 | Domain integrity | specialist project's own unit, native build, sanitizer and product-contract suites |
 
 This standard is a cross-repository architecture contract. It does not claim that every feature listed in the language roadmap is already available in every backend.
+
+## Repository-language symbiosis v1
+
+The five-project table above records the established language/runtime integration boundaries; it is not the complete federation catalogue. The ten-project capability profiles and 23 directed peer contracts are now defined by [REPO-LANG-SYMBIOSIS v1](REPO_LANG_SYMBIOSIS_V1.md) and its canonical registry at `../federation/repo-lang-symbiosis.v1.json`.
+
+The new registry extends the earlier adoption contract without promoting planned or specified-only interfaces to implemented integrations. It preserves the specialist ownership rules above and uses proposal-first, reviewed-build-time language evolution. A local profile is descriptive contract data; it does not by itself create a runtime adapter.
+
