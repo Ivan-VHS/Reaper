@@ -48,6 +48,13 @@ class EcosystemContractMatrixTests(unittest.TestCase):
         self.assertGreaterEqual(len(gaps), 4)
         self.assertTrue(all(item.get("security_gap") for item in gaps))
 
+    def test_interfaces_are_explicit_and_versioned(self) -> None:
+        self.assertGreaterEqual(len(self.data["interfaces"]), 5)
+        for interface in self.data["interfaces"]:
+            self.assertTrue(interface["contract"])
+            self.assertTrue(interface["version"])
+            self.assertTrue(interface["artifacts"])
+
     def test_workspace_checks_required_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -64,7 +71,8 @@ class EcosystemContractMatrixTests(unittest.TestCase):
                 if project["id"] != "reaper":
                     peers[project["id"]] = project_root
             self.assertEqual(MODULE.validate_workspace(self.data, self_root, peers), [])
-            (peers["dak"] / self.data["repositories"][2]["contract_artifacts"][0]).unlink(missing_ok=True)
+            dak = next(item for item in self.data["repositories"] if item["id"] == "dak")
+            (peers["dak"] / dak["contract_artifacts"][0]).unlink(missing_ok=True)
             errors = MODULE.validate_workspace(self.data, self_root, peers)
             self.assertTrue(any("required contract artifact is missing" in error for error in errors))
 
