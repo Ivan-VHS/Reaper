@@ -165,6 +165,10 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
 
+## Internal frontend migration
+
+The target architecture and current compatibility surfaces are tracked in [Internal Frontend Migration v1](docs/INTERNAL_FRONTEND_MIGRATION_V1.md) and `.vhs/frontend-migration.v1.json`. Reaper is the intended source language for UI semantics; Pytyliki owns the future bounded native renderer. The current browser and Tk surfaces remain compatibility implementations until the typed UI IR, renderer and behavioural parity gates are complete.
+
 ## Shared visual system
 
 This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
