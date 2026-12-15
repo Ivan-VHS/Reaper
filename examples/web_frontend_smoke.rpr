@@ -21,7 +21,7 @@ assert(click_handler[0], "stable Reaper handler symbol is accepted")
 make action_button := web["node"](
     "button",
     "counter-button",
-    [["label", "Add one"], ["disabled", false], ["accessible_name", "Increase counter"]],
+    [["label", "Add one"], ["value", 0], ["disabled", false], ["accessible_name", "Increase counter"]],
     empty_style[1],
     [click_handler[1]],
     []
@@ -97,5 +97,28 @@ make duplicate_events := web["node"](
     [click_handler[1], click_handler[1]], []
 )
 assert(not duplicate_events[0], "duplicate event kinds are rejected")
+
+make duplicate_binding_app := web["application"](
+    "reaper.frontend.duplicate-binding",
+    root[1],
+    [],
+    [counter_result[1]],
+    [counter_binding[1], counter_binding[1]],
+    [home_route[1]]
+)
+assert(not duplicate_binding_app[0], "a node property cannot have two competing bindings")
+
+make duplicate_subscribers := [
+    "counter-duplicate-subscribers", 0, 0, [], ["panel", "panel"]
+]
+make invalid_signal_app := web["application"](
+    "reaper.frontend.invalid-signal",
+    root[1],
+    [],
+    [duplicate_subscribers],
+    [],
+    []
+)
+assert(not invalid_signal_app[0], "duplicate signal subscribers are rejected")
 
 emit "Reaper web frontend smoke checks passed"
