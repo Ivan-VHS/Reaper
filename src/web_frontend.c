@@ -22,24 +22,28 @@ static int event_valid(const ReaperWebEvent *event) {
 
     if (event == NULL || event->node_id == 0u || event->handler_id == 0u ||
         !event_kind_valid(event->event_kind) ||
-        event->payload_size > REAPER_WEB_EVENT_PAYLOAD_CAPACITY) {
+        event_kind_valid(event->event_kind) == 0) {
         return 0;
     }
 
     switch (event->payload_kind) {
         case REAPER_WEB_PAYLOAD_NONE:
-            return event->payload_size == 0u;
+            return event->payload_size == 0u && event->payload_handle == 0u;
         case REAPER_WEB_PAYLOAD_BOOLEAN:
-            return event->payload_size == 1u && event->payload[0] <= 1u;
+            return event->payload_size == 1u && event->payload_handle == 0u &&
+                   event->payload[0] <= 1u;
         case REAPER_WEB_PAYLOAD_I64:
-            return event->payload_size == sizeof(int64_t);
+            return event->payload_size == sizeof(int64_t) && event->payload_handle == 0u;
         case REAPER_WEB_PAYLOAD_F64:
-            if (event->payload_size != sizeof(double)) return 0;
+            if (event->payload_size != sizeof(double) || event->payload_handle != 0u) return 0;
             memcpy(&number, event->payload, sizeof(number));
             return isfinite(number) != 0;
         case REAPER_WEB_PAYLOAD_TEXT:
         case REAPER_WEB_PAYLOAD_BYTES:
-            return 1;
+            if (event->payload_size <= REAPER_WEB_EVENT_PAYLOAD_CAPACITY) {
+                return event->payload_handle == 0u;
+            }
+            return event->payload_handle != 0u;
         default:
             return 0;
     }
