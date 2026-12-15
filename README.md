@@ -153,6 +153,7 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Seadlow — bit-parallel execution and abstract image bitplanes](docs/SEADLOW.md)
+- [Reaper Polyflow v1](docs/REAPER_POLYFLOW_V1.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)
