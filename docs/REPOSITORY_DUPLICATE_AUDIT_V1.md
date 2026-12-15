@@ -35,7 +35,7 @@ The machine-readable inventory contains every exact-SHA group and every repeated
 
 1. **Pytyliki:** the two byte-identical radioactive-decay examples are semantically the same. Keep `examples/processor-domain/05_physical_decay.syntax`; remove the misplaced duplicate under `examples/hardware-constructs/`.
 2. **VentuSample:** keep the three canonical implementations under `integrations/cockos-reaper/kora/`. Preserve the old flat paths as tiny launch shims so existing ReaScript entry points do not break.
-3. **DAK:** `src/pe_image.cpp`, `src/prefix_manager.cpp`, `src/runner.cpp`, `tests/pe_image_tests.cpp` and `tests/prefix_tests.cpp` are exact copies of the files built by the dedicated `native/compat/` CMake project. Root `CMakeLists.txt` does not reference those duplicate root paths. Keep `native/compat/` as the build source of truth and remove the stale root copies.
+3. **DAK:** root `src/pe_image.cpp`, `src/prefix_manager.cpp`, `src/runner.cpp`, the two root compatibility test files, the security-foundation test and three public compatibility headers duplicated files under `native/compat/` or `native/tests/`. Keep `native/compat/` as the source of truth; the PR replaces legacy paths with forwarding shims so old include/source entry points remain usable.
 
 ### Preserve rather than blindly delete
 
@@ -48,6 +48,13 @@ The machine-readable inventory contains every exact-SHA group and every repeated
 - **Verified auto-merge engine:** preserve Reaper's branch-protection gates, Pytyliki's exact-head Copilot approval, Kaskad/SAM's independent non-author approval, and SAM's explicit opt-in/blocking-label rules as policy-driven capabilities. Never relax a repository's current policy while unifying the engine.
 - **Merge Conveyor workflows:** share the mechanics but keep each repository's event triggers and required workflow names local.
 - **Control Center:** unify UI/schema infrastructure, not the repository-specific catalogs themselves.
+
+## Changes prepared for review
+
+- [DAK PR #613](https://github.com/Ivan-VHS/DAK/pull/613) — compatibility source-of-truth consolidation.
+- [VentuSample PR #431](https://github.com/Ivan-VHS/VentuSample/pull/431) — Kora single-source entry points.
+- [Pytyliki PR #598](https://github.com/Ivan-VHS/Pytyliki/pull/598) — remove misplaced duplicate model example.
+- [Reaper PR #883](https://github.com/Ivan-VHS/Reaper/pull/883) — full inventory.
 
 ## Method
 
