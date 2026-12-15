@@ -16,10 +16,10 @@ make abstract_study := {
         "continuation"
     ],
     "edges": [
-        ["origin", "horizontal", "dataflow", 0.258775],
-        ["origin", "vertical", "dataflow", 0.254498],
-        ["origin", "diagonal_down", "dataflow", 0.242431],
-        ["origin", "diagonal_up", "dataflow", 0.244296],
+        ["origin", "horizontal", "dataflow", 0.258792],
+        ["origin", "vertical", "dataflow", 0.254493],
+        ["origin", "diagonal_down", "dataflow", 0.242437],
+        ["origin", "diagonal_up", "dataflow", 0.244278],
         ["horizontal", "central_weave", "merge", 1.0],
         ["vertical", "central_weave", "merge", 1.0],
         ["diagonal_down", "central_weave", "merge", 1.0],
