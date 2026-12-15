@@ -14,6 +14,7 @@ import platform
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
@@ -144,7 +145,7 @@ def _python_host_profile() -> HostProfile:
         os=host_os,
         arch=arch,
         target=target,
-        pointer_bits=8 * __import__("struct").calcsize("P"),
+        pointer_bits=8 * struct.calcsize("P"),
         endianness=sys.byteorder,
         supported=supported,
     )
@@ -223,16 +224,37 @@ def load_catalog(path: str | Path | None = None) -> dict[str, Any]:
 def validate_catalog(catalog: Any) -> None:
     if not isinstance(catalog, dict) or catalog.get("schema") != CATALOG_SCHEMA:
         raise InstallerError("catalog schema must be ivhs.installer.catalog.v1")
+    allowed_catalog_keys = {"schema", "version", "publisher", "platforms", "projects"}
+    if set(catalog) != allowed_catalog_keys:
+        raise InstallerError("catalog contains missing or unsupported top-level fields")
     if catalog.get("version") != "1.0.0":
         raise InstallerError("unsupported IVHS catalog version")
+    if catalog.get("publisher") != "Ivan-VHS":
+        raise InstallerError("catalog publisher is not trusted")
+    platforms = catalog.get("platforms")
+    if not isinstance(platforms, dict) or len(platforms) > 32:
+        raise InstallerError("catalog platforms must be a bounded object")
+    for platform_id, adapter in platforms.items():
+        if not isinstance(platform_id, str) or not _ID_RE.fullmatch(platform_id):
+            raise InstallerError("catalog contains an invalid platform adapter id")
+        if not isinstance(adapter, dict):
+            raise InstallerError(f"platform adapter {platform_id} must be an object")
+        if not isinstance(adapter.get("repository"), str) or not _REPOSITORY_RE.fullmatch(adapter["repository"]):
+            raise InstallerError(f"platform adapter {platform_id} has an invalid repository")
+        if not isinstance(adapter.get("role"), str) or not adapter["role"].strip() or len(adapter["role"]) > 160:
+            raise InstallerError(f"platform adapter {platform_id} has an invalid role")
+        if adapter.get("status") not in {"adapter-contract-pending", "implemented", "verified"}:
+            raise InstallerError(f"platform adapter {platform_id} has an unsupported status")
+
     projects = catalog.get("projects")
     if not isinstance(projects, list) or not projects or len(projects) > 256:
         raise InstallerError("catalog projects must contain 1..256 entries")
     seen: set[str] = set()
+    allowed_project_keys = {"id", "name", "repository", "release_api", "dependencies", "artifacts"}
     for index, project in enumerate(projects):
         label = f"projects[{index}]"
-        if not isinstance(project, dict):
-            raise InstallerError(f"{label} must be an object")
+        if not isinstance(project, dict) or set(project) != allowed_project_keys:
+            raise InstallerError(f"{label} has missing or unsupported fields")
         package_id = project.get("id")
         name = project.get("name")
         repository = project.get("repository")
@@ -248,21 +270,21 @@ def validate_catalog(catalog: Any) -> None:
         expected_api = f"https://api.github.com/repos/{repository}/releases"
         if project.get("release_api") != expected_api:
             raise InstallerError(f"{label}.release_api must match its declared GitHub repository")
-        dependencies = project.get("dependencies", [])
+        dependencies = project.get("dependencies")
         if not isinstance(dependencies, list) or len(dependencies) > 64:
             raise InstallerError(f"{label}.dependencies must be a bounded array")
         if any(not isinstance(item, str) or not _ID_RE.fullmatch(item) for item in dependencies):
             raise InstallerError(f"{label}.dependencies contains an invalid package id")
         if len(set(dependencies)) != len(dependencies):
             raise InstallerError(f"{label}.dependencies contains a duplicate")
-        artifacts = project.get("artifacts", [])
+        artifacts = project.get("artifacts")
         if not isinstance(artifacts, list) or len(artifacts) > 32:
             raise InstallerError(f"{label}.artifacts must be a bounded array")
         artifact_targets: set[str] = set()
         for artifact_index, artifact in enumerate(artifacts):
             artifact_label = f"{label}.artifacts[{artifact_index}]"
-            if not isinstance(artifact, dict):
-                raise InstallerError(f"{artifact_label} must be an object")
+            if not isinstance(artifact, dict) or set(artifact) != {"target", "pattern", "format"}:
+                raise InstallerError(f"{artifact_label} has missing or unsupported fields")
             target = artifact.get("target")
             pattern = artifact.get("pattern")
             archive_format = artifact.get("format")
@@ -271,7 +293,7 @@ def validate_catalog(catalog: Any) -> None:
             if target in artifact_targets:
                 raise InstallerError(f"{label} contains duplicate artifact target {target}")
             artifact_targets.add(target)
-            if not isinstance(pattern, str) or len(pattern) > 256:
+            if not isinstance(pattern, str) or not pattern or len(pattern) > 256:
                 raise InstallerError(f"{artifact_label}.pattern is invalid")
             try:
                 re.compile(pattern)
@@ -279,9 +301,8 @@ def validate_catalog(catalog: Any) -> None:
                 raise InstallerError(f"{artifact_label}.pattern is not a valid regular expression") from error
             if archive_format not in {"zip", "tar.gz", "tar.xz", "tar.bz2"}:
                 raise InstallerError(f"{artifact_label}.format is unsupported")
-    dependency_graph = {item["id"]: item.get("dependencies", []) for item in projects}
+    dependency_graph = {item["id"]: item["dependencies"] for item in projects}
     _dependency_order(dependency_graph, [item["id"] for item in projects])
-
 
 def _dependency_order(graph: dict[str, list[str]], selected: list[str]) -> list[str]:
     if len(set(selected)) != len(selected):
