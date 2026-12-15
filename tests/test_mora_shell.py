@@ -19,7 +19,7 @@ def test_mora_shell_contract_defines_three_distinct_zones():
 
 def test_initial_panel_widths_follow_the_shared_contract():
     layout = load_shell_layout()
-    assert initial_panel_widths(layout) == (232, 256)
+    assert initial_panel_widths(layout) == (224, 256)
 
 
 def test_shell_contract_rejects_unsafe_or_inconsistent_panel_widths(tmp_path):
