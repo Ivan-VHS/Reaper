@@ -49,10 +49,10 @@ make duplicate_roots := resolver["package_resolve_offline"](manifest, lock, cata
 assert(duplicate_roots[0] == "ERR" and duplicate_roots[1] == "RPR-PKG-RES-0009", "duplicate root dependency must be rejected")
 
 make orphan_digest := "1111111111111111111111111111111111111111111111111111111111111111"
-make orphan_dependencies := dependencies ++ [["unused-extra", "1.0.0", orphan_digest, "local:/packages/unused-extra"]]
+make orphan_dependencies := push(dependencies, ["unused-extra", "1.0.0", orphan_digest, "local:/packages/unused-extra"])
 make orphan_manifest := package_contract["package_manifest"]("telemetry-app", "1.0.0", "1.0", orphan_dependencies)
 make orphan_lock := package_contract["package_lock"](orphan_manifest, orphan_dependencies)
-make orphan_catalog := catalog ++ [["unused-extra", "1.0.0", orphan_digest, "local:/packages/unused-extra", []]]
+make orphan_catalog := push(catalog, ["unused-extra", "1.0.0", orphan_digest, "local:/packages/unused-extra", []])
 make orphan := resolver["package_resolve_offline"](orphan_manifest, orphan_lock, orphan_catalog, ["core-math"], [core_digest, util_digest, orphan_digest])
 assert(orphan[0] == "ERR" and orphan[1] == "RPR-PKG-RES-0013", "unreachable locked package must be rejected")
 
