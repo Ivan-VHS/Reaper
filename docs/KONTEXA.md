@@ -1,5 +1,8 @@
 # Kontexa — product and Reaper distribution contract
 
+**Maintainer:** Ivan-VHS  
+**Code and documentation standard:** [Ivan-VHS Engineering Standard](IVAN_VHS_ENGINEERING_STANDARD.md)
+
 **Product ID:** `jora.app.kontexa`  
 **Python distribution:** `kontexa`  
 **Canonical name:** Kontexa  
@@ -16,7 +19,7 @@ Local browser workspace
        ├─ document graph + context passport
        ├─ Markdown Structural Shield + semantic chunker
        ├─ bounded translation jobs + cooperative cancellation
-       ├─ OpenAI-compatible HTTPS / loopback provider
+       ├─ Chat Completions HTTPS / loopback provider
        ├─ SQLite context-aware translation cache
        └─ deterministic structure, number and glossary checks
 ```
