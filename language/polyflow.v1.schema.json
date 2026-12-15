@@ -25,7 +25,8 @@
         "minLength": 1,
         "maxLength": 128,
         "pattern": "^[^>|]+$"
-      }
+      },
+      "uniqueItems": true
     },
     "edges": {
       "type": "array",
