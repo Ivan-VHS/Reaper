@@ -409,21 +409,51 @@ def extract_archive(archive_path: Path, destination: Path) -> int:
         raise InstallerError(f"Cannot safely extract archive: {exc}") from exc
 
 
-def _read_optional_app_manifest(payload: Path, product: Product, host: HostPlatform) -> str | None:
+def _read_optional_app_manifest(
+    payload: Path,
+    product: Product,
+    host: HostPlatform,
+    expected_version: str | None = None,
+    required: bool = False,
+) -> str | None:
     manifest_path = payload / "ivhs-app.json"
     if not manifest_path.exists():
+        if required:
+            raise InstallerError(f"Standard IVHS package for {product.name} is missing ivhs-app.json.")
         return None
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise InstallerError(f"Invalid ivhs-app.json in {product.name}: {exc}") from exc
-    if manifest.get("schema_version") != 1 or manifest.get("product_id") != product.product_id:
-        raise InstallerError(f"ivhs-app.json does not match the installed product {product.product_id}.")
+
+    if (
+        manifest.get("schema") != "ivhs.application-release"
+        or manifest.get("schema_version") != 1
+        or manifest.get("publisher") != "Ivan-VHS"
+        or manifest.get("product_id") != product.product_id
+        or manifest.get("repository") != product.repository
+    ):
+        raise InstallerError(f"ivhs-app.json does not match the IVHS release contract for {product.product_id}.")
+
+    if expected_version and manifest.get("version") != expected_version:
+        raise InstallerError(
+            f"Package version {manifest.get('version')!r} does not match release tag {expected_version!r}."
+        )
+
+    platform = manifest.get("platform")
+    if not isinstance(platform, dict):
+        raise InstallerError("ivhs-app.json must contain a platform object.")
+    if platform.get("os") != host.os_name or platform.get("architecture") != host.architecture:
+        raise InstallerError(
+            f"Package platform {platform.get('os')}/{platform.get('architecture')} "
+            f"does not match this host {host.os_name}/{host.architecture}."
+        )
+
     entrypoints = manifest.get("entrypoints")
     if not isinstance(entrypoints, dict):
         raise InstallerError("ivhs-app.json must contain an entrypoints object.")
     entrypoint = entrypoints.get(host.os_name)
-    if not isinstance(entrypoint, str):
+    if not isinstance(entrypoint, str) or not entrypoint:
         raise InstallerError(f"ivhs-app.json does not declare an entrypoint for {host.os_name}.")
     if not _safe_archive_path(payload, entrypoint).exists():
         raise InstallerError(f"Declared application entrypoint does not exist: {entrypoint}")
@@ -467,7 +497,9 @@ class Installer:
             payload.mkdir()
             sha256, verified = self.client.download_asset(selection.asset, archive_path, require_checksum)
             expanded_bytes = extract_archive(archive_path, payload)
-            entrypoint = _read_optional_app_manifest(payload, product, self.host)
+            entrypoint = _read_optional_app_manifest(
+                payload, product, self.host, selection.tag, selection.asset.name.startswith("ivhs-")
+            )
             metadata = {
                 "schema_version": 1, "publisher": "Ivan-VHS", "product_id": product.product_id,
                 "name": product.name, "repository": product.repository, "release_tag": selection.tag,
