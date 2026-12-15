@@ -463,7 +463,7 @@ class Installer:
         product_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".ivhs-stage-", dir=product_root) as temp_name:
             stage = Path(temp_name)
-            archive_path, payload = stage / selection.asset.name, stage / "payload"
+            archive_path, payload = stage / "release-asset", stage / "payload"
             payload.mkdir()
             sha256, verified = self.client.download_asset(selection.asset, archive_path, require_checksum)
             expanded_bytes = extract_archive(archive_path, payload)
