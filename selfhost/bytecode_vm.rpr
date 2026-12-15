@@ -87,7 +87,7 @@ export craft bytecode_vm_value_valid(value) {
     when value[1] == "i64" { yield bytecode_vm_i64_valid(value[2]) }
     when value[1] == "u64" { yield bytecode_vm_u64_valid(value[2]) }
     when value[1] == "bool" { yield kind(value[2]) == "boolean" }
-    when value[1] == "string" { yield kind(value[2]) == "text" }
+    when value[1] == "string" { yield kind(value[2]) == "text" and size(value[2]) <= 1000000 }
     when value[1] == "unit" { yield value[2] == nothing }
     yield false
 }
