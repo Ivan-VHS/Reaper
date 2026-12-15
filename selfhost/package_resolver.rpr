@@ -1,0 +1,160 @@
+# Reaper offline package resolver v1.
+#
+# This module resolves an already locked package closure from a local digest
+# cache. It never downloads, extracts, executes or mutates package artifacts.
+#
+# Catalog entry:
+# [name, semver, sha256, source, dependency_names]
+#
+# The lock contains the complete resolved dependency closure in deterministic
+# order. The dependency graph is checked independently before a build can use it.
+
+import "package_contract.rpr" as package_contract
+import "module_graph.rpr" as module_graph
+
+export craft package_resolution_error(code, message) {
+    yield ["ERR", code, message]
+}
+
+export craft package_catalog_find(catalog, requested_name) {
+    vary index := 0
+    loop while index < size(catalog) {
+        when catalog[index][0] == requested_name {
+            yield ["OK", catalog[index], index]
+        }
+        change index := index + 1
+    }
+    yield package_resolution_error("RPR-PKG-RES-0002", "package is absent from the locked catalog: " ++ requested_name)
+}
+
+export craft package_catalog_validate(manifest, lock, catalog) {
+    make checked_manifest := package_contract["package_manifest_validate"](manifest)
+    when checked_manifest[0] != "OK" {
+        yield package_resolution_error("RPR-PKG-RES-0001", "package manifest validation failed: " ++ checked_manifest[1])
+    }
+    make checked_lock := package_contract["package_lock_validate"](manifest, lock)
+    when checked_lock[0] != "OK" {
+        yield package_resolution_error("RPR-PKG-RES-0001", "package lock validation failed: " ++ checked_lock[1])
+    }
+    when kind(catalog) != "list" or size(catalog) != size(lock[4]) {
+        yield package_resolution_error("RPR-PKG-RES-0002", "catalog must contain every locked package exactly once")
+    }
+
+    vary names := []
+    vary index := 0
+    loop while index < size(catalog) {
+        make entry := catalog[index]
+        when size(entry) != 5 {
+            yield package_resolution_error("RPR-PKG-RES-0003", "catalog entry must contain identity, source and dependency names")
+        }
+        when not package_contract["valid_package_name"](entry[0]) or not package_contract["valid_semver"](entry[1]) or not package_contract["valid_sha256"](entry[2]) or entry[3] == "" or kind(entry[4]) != "list" {
+            yield package_resolution_error("RPR-PKG-RES-0004", "catalog identity, version, digest, source or dependency list is invalid")
+        }
+        when contains(names, entry[0]) {
+            yield package_resolution_error("RPR-PKG-RES-0005", "duplicate package in catalog: " ++ entry[0])
+        }
+        change names := push(names, entry[0])
+
+        make locked := lock[4][index]
+        when size(locked) != 4 or locked[0] != entry[0] or locked[1] != entry[1] or locked[2] != entry[2] or locked[3] != entry[3] {
+            yield package_resolution_error("RPR-PKG-RES-0006", "catalog order or identity differs from the canonical lock entry at index " ++ text(index))
+        }
+
+        vary dependency_names := []
+        each dependency_name in entry[4] {
+            when not package_contract["valid_package_name"](dependency_name) or dependency_name == entry[0] {
+                yield package_resolution_error("RPR-PKG-RES-0007", "invalid or self-referential dependency in package: " ++ entry[0])
+            }
+            when contains(dependency_names, dependency_name) {
+                yield package_resolution_error("RPR-PKG-RES-0007", "duplicate dependency in package: " ++ entry[0])
+            }
+            change dependency_names := push(dependency_names, dependency_name)
+        }
+        change index := index + 1
+    }
+
+    each entry in catalog {
+        each dependency_name in entry[4] {
+            when not contains(names, dependency_name) {
+                yield package_resolution_error("RPR-PKG-RES-0008", "locked transitive dependency is absent from catalog: " ++ dependency_name)
+            }
+        }
+    }
+    yield ["OK", names]
+}
+
+export craft package_graph_reachable(catalog, root_dependencies) {
+    when kind(root_dependencies) != "list" or size(root_dependencies) > 2048 {
+        yield package_resolution_error("RPR-PKG-RES-0009", "root dependency list is invalid or exceeds the v1 limit")
+    }
+    vary queue := []
+    each dependency_name in root_dependencies {
+        when not package_contract["valid_package_name"](dependency_name) {
+            yield package_resolution_error("RPR-PKG-RES-0009", "root dependency name is invalid")
+        }
+        when contains(queue, dependency_name) {
+            yield package_resolution_error("RPR-PKG-RES-0009", "root dependency list contains duplicates")
+        }
+        change queue := push(queue, dependency_name)
+    }
+
+    vary reachable := []
+    vary cursor := 0
+    loop while cursor < size(queue) {
+        make current_name := queue[cursor]
+        when not contains(reachable, current_name) {
+            make found := package_catalog_find(catalog, current_name)
+            when found[0] != "OK" { yield found }
+            change reachable := push(reachable, current_name)
+            each dependency_name in found[1][4] {
+                when not contains(queue, dependency_name) {
+                    change queue := push(queue, dependency_name)
+                }
+            }
+        }
+        when size(queue) > 4096 {
+            yield package_resolution_error("RPR-PKG-RES-0010", "dependency closure exceeds the v1 package bound")
+        }
+        change cursor := cursor + 1
+    }
+    yield ["OK", reachable]
+}
+
+export craft package_resolve_offline(manifest, lock, catalog, root_dependencies, cached_digests) {
+    make catalog_check := package_catalog_validate(manifest, lock, catalog)
+    when catalog_check[0] != "OK" { yield catalog_check }
+
+    when manifest[1] == "" {
+        yield package_resolution_error("RPR-PKG-RES-0001", "root package identity is empty")
+    }
+    when contains(catalog_check[1], manifest[1]) {
+        yield package_resolution_error("RPR-PKG-RES-0011", "root package cannot also appear as a dependency")
+    }
+
+    make cache_check := package_contract["offline_dependencies_available"](lock, cached_digests)
+    when cache_check[0] != "OK" {
+        yield package_resolution_error("RPR-PKG-RES-0012", "offline cache is incomplete: " ++ cache_check[1])
+    }
+
+    make reachable := package_graph_reachable(catalog, root_dependencies)
+    when reachable[0] != "OK" { yield reachable }
+    when size(reachable[1]) != size(catalog) {
+        yield package_resolution_error("RPR-PKG-RES-0013", "lock contains packages outside the root dependency closure")
+    }
+    each package_name in catalog_check[1] {
+        when not contains(reachable[1], package_name) {
+            yield package_resolution_error("RPR-PKG-RES-0013", "locked package is unreachable from the root: " ++ package_name)
+        }
+    }
+
+    make graph := [["MODULE", manifest[1], root_dependencies]]
+    each entry in catalog {
+        change graph := push(graph, ["MODULE", entry[0], entry[4]])
+    }
+    make ordered := module_graph["module_graph_resolve"](graph)
+    when ordered[0] != "OK" {
+        yield package_resolution_error("RPR-PKG-RES-0014", "package dependency graph is invalid: " ++ ordered[1])
+    }
+
+    yield ["OK", ["REAPER_PACKAGE_RESOLUTION_V1", manifest[1], manifest[2], ordered[1], lock[4]]]
+}
