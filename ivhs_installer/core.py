@@ -63,6 +63,7 @@ class ReleaseSelection:
     prerelease: bool
     asset: ReleaseAsset
     used_older_release: bool = False
+    checksum_asset: ReleaseAsset | None = None
 
 
 @dataclass(frozen=True)
@@ -212,9 +213,31 @@ def select_release(product: Product, releases: Iterable[dict[str, Any]], host: H
         tag = str(release.get("tag_name", ""))
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}", tag):
             continue
-        asset = choose_compatible_asset(release.get("assets", []), host)
+        assets = release.get("assets", [])
+        asset = choose_compatible_asset(assets, host)
         if asset:
-            return ReleaseSelection(product, tag, date(release), release.get("prerelease") is True, asset, index > 0)
+            checksum_meta = next(
+                (
+                    item for item in assets
+                    if item.get("name") == "SHA256SUMS.txt"
+                    and isinstance(item.get("size"), int)
+                    and 0 < item["size"] <= 1024 * 1024
+                    and isinstance(item.get("browser_download_url"), str)
+                ),
+                None,
+            )
+            checksum_asset = (
+                ReleaseAsset(
+                    str(checksum_meta["name"]),
+                    int(checksum_meta["size"]),
+                    str(checksum_meta["browser_download_url"]),
+                    checksum_meta.get("digest") if isinstance(checksum_meta.get("digest"), str) else None,
+                )
+                if checksum_meta else None
+            )
+            return ReleaseSelection(
+                product, tag, date(release), release.get("prerelease") is True, asset, index > 0, checksum_asset
+            )
     return None
 
 
@@ -268,7 +291,13 @@ class GitHubClient:
             raise InstallerError(f"GitHub returned an unexpected release catalog for {repository}.")
         return payload
 
-    def download_asset(self, asset: ReleaseAsset, destination: Path, require_checksum: bool = False) -> tuple[str, bool]:
+    def download_asset(
+        self,
+        asset: ReleaseAsset,
+        destination: Path,
+        require_checksum: bool = False,
+        fallback_sha256: str | None = None,
+    ) -> tuple[str, bool]:
         _validate_github_download_url(asset.download_url)
         if asset.size <= 0 or asset.size > MAX_DOWNLOAD_BYTES:
             raise InstallerError(f"Asset size is outside the allowed download limit: {asset.name}")
@@ -278,8 +307,17 @@ class GitHubClient:
             if not match:
                 raise InstallerError(f"Unsupported or malformed GitHub asset digest for {asset.name}.")
             expected = match.group(1).lower()
-        elif require_checksum:
-            raise InstallerError(f"{asset.name} has no GitHub-provided SHA-256 digest; refusing this install.")
+        if fallback_sha256:
+            if not re.fullmatch(r"[0-9a-fA-F]{64}", fallback_sha256):
+                raise InstallerError(f"Malformed SHA-256 sidecar entry for {asset.name}.")
+            fallback = fallback_sha256.lower()
+            if expected and expected != fallback:
+                raise InstallerError(f"GitHub digest and SHA256SUMS.txt disagree for {asset.name}.")
+            expected = expected or fallback
+        if require_checksum and not expected:
+            raise InstallerError(
+                f"{asset.name} has neither a GitHub asset digest nor a matching SHA256SUMS.txt entry."
+            )
 
         # Public release assets need no API token. Do not forward credentials to the CDN.
         request = urllib.request.Request(asset.download_url, headers={"User-Agent": USER_AGENT,
@@ -310,6 +348,23 @@ class GitHubClient:
         if expected and actual != expected:
             raise InstallerError(f"SHA-256 verification failed for {asset.name}.")
         return actual, bool(expected)
+
+
+def _read_release_checksum(checksum_path: Path, asset_name: str) -> str:
+    try:
+        lines = checksum_path.read_text(encoding="ascii").splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InstallerError(f"Cannot read the release checksum file: {exc}") from exc
+    matches = []
+    for line in lines:
+        match = re.fullmatch(r"([0-9a-fA-F]{64})\\s+\\*?(.+)", line.strip())
+        if match and match.group(2) == asset_name:
+            matches.append(match.group(1).lower())
+    if len(matches) != 1:
+        raise InstallerError(
+            f"SHA256SUMS.txt must contain exactly one SHA-256 entry for {asset_name}."
+        )
+    return matches[0]
 
 
 def _safe_archive_path(root: Path, member_name: str) -> Path:
@@ -495,7 +550,14 @@ class Installer:
             stage = Path(temp_name)
             archive_path, payload = stage / "release-asset", stage / "payload"
             payload.mkdir()
-            sha256, verified = self.client.download_asset(selection.asset, archive_path, require_checksum)
+            fallback_sha256 = None
+            if selection.asset.digest is None and selection.checksum_asset is not None:
+                checksum_path = stage / "SHA256SUMS.txt"
+                self.client.download_asset(selection.checksum_asset, checksum_path, require_checksum=False)
+                fallback_sha256 = _read_release_checksum(checksum_path, selection.asset.name)
+            sha256, verified = self.client.download_asset(
+                selection.asset, archive_path, require_checksum, fallback_sha256
+            )
             expanded_bytes = extract_archive(archive_path, payload)
             entrypoint = _read_optional_app_manifest(
                 payload, product, self.host, selection.tag, selection.asset.name.startswith("ivhs-")
