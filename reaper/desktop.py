@@ -34,6 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.mora_shell import initial_panel_widths, load_shell_layout
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -56,8 +57,12 @@ class ReaperStudio(tk.Tk):
         set_dpi_awareness()
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("1320x860")
-        self.minsize(920, 640)
+        self._shell_layout = load_shell_layout()
+        self.geometry("1440x900")
+        self.minsize(
+            self._shell_layout["window"]["minimum_width"],
+            self._shell_layout["window"]["minimum_height"],
+        )
         self._theme_name = apply_theme(self, "reaper-studio")
         self._editor_font_size = 11
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
@@ -249,6 +254,7 @@ class ReaperStudio(tk.Tk):
         settings_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
             ("system", "Системная"),
+            ("mora", "Mora · чёрный / золотой"),
             ("light", "Светлая"),
             ("dark", "Тёмная"),
             ("dawn", "Рассвет"),
@@ -516,9 +522,10 @@ class ReaperStudio(tk.Tk):
         """Compose the three-zone Mora shell around the existing Reaper workspace."""
         outer = ttk.Panedwindow(self, orient="horizontal")
         outer.pack(fill="both", expand=True, padx=10, pady=(0, 8))
-        project = ttk.Frame(outer, width=232)
+        navigation_width, inspector_width = initial_panel_widths(self._shell_layout)
+        project = ttk.Frame(outer, width=navigation_width)
         main = ttk.Frame(outer)
-        inspector = ttk.Frame(outer, width=256)
+        inspector = ttk.Frame(outer, width=inspector_width)
         outer.add(project, weight=1)
         outer.add(main, weight=5)
         outer.add(inspector, weight=1)
