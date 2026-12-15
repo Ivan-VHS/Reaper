@@ -25,7 +25,12 @@
       "source_revision": "ef0065b84062bb38951ab9e34719b909c3793769",
       "object_format": "sha1",
       "role": "language-and-toolchain",
-      "authority": ["Reaper language semantics", "compiler and VM conformance", "backend selection", "cross-project contract coordination"],
+      "authority": [
+        "Reaper language semantics",
+        "compiler and VM conformance",
+        "backend selection",
+        "cross-project contract coordination"
+      ],
       "contract_artifacts": [
         "federation/language-federation.v1.json",
         ".architecture/backend-federation.v1.json",
@@ -50,7 +55,12 @@
       "source_revision": "764db495163154cc022d73d529ef5ffc4d1d7f60",
       "object_format": "sha1",
       "role": "native-mechanisms-and-hardware-abi",
-      "authority": ["C11 native mechanisms", "fixed-width ABI layouts", "target and memory-domain validation", "CPU and SIMD primitives"],
+      "authority": [
+        "C11 native mechanisms",
+        "fixed-width ABI layouts",
+        "target and memory-domain validation",
+        "CPU and SIMD primitives"
+      ],
       "contract_artifacts": [
         "src/interop.h",
         "src/interop.c",
@@ -77,7 +87,12 @@
       "source_revision": "ff4d3a24e573c0a84ce168a0d69450a2d8853f19",
       "object_format": "sha1",
       "role": "operating-system-and-runtime",
-      "authority": ["kernel and user-space boundary", "DAK entry ABI", "process and memory contracts", "OS service and boot contracts"],
+      "authority": [
+        "kernel and user-space boundary",
+        "DAK entry ABI",
+        "process and memory contracts",
+        "OS service and boot contracts"
+      ],
       "contract_artifacts": [
         "include/duckos/abi/dabi64.h",
         "docs/abi/DABI64.md",
@@ -99,7 +114,12 @@
       "source_revision": "2caabaeb9d882cb0d693f91e44dd514055ff1c3c",
       "object_format": "sha1",
       "role": "device-evidence-and-diagnostics",
-      "authority": ["read-only device evidence", "driver and package inspection", "diagnostics adapters", "SBOM inventory"],
+      "authority": [
+        "read-only device evidence",
+        "driver and package inspection",
+        "diagnostics adapters",
+        "SBOM inventory"
+      ],
       "contract_artifacts": [
         "crates/pytyliki-diagnostics-abi/src/diagnostics.rs",
         "docs/PYTYLIKI_DIAGNOSTICS_ABI.md",
@@ -120,7 +140,12 @@
       "source_revision": "7c67c73eb101a1556567732734646bd0665fd7cd",
       "object_format": "sha1",
       "role": "audio-and-dsp",
-      "authority": ["audio-domain semantics", "DSP algorithms", "offline rendering", "sample-pack formats and provenance"],
+      "authority": [
+        "audio-domain semantics",
+        "DSP algorithms",
+        "offline rendering",
+        "sample-pack formats and provenance"
+      ],
       "contract_artifacts": [
         "integrations/reaper/audio_contract.rpr",
         "schemas/ventusample.pack.v1.schema.json",
@@ -141,7 +166,11 @@
       "source_revision": "c2b6f2f52fa170b1719874d976e4a4e80e4280ef",
       "object_format": "sha1",
       "role": "formal-mathematics-and-evidence",
-      "authority": ["mathematical models", "integer multiplicity evidence", "formal conformance records"],
+      "authority": [
+        "mathematical models",
+        "integer multiplicity evidence",
+        "formal conformance records"
+      ],
       "contract_artifacts": [
         "scripts/validate-k3-contract.mjs",
         "docs/K3_INTEGER_MULTIPLICITY_EVIDENCE_STANDARD.md",
@@ -160,7 +189,11 @@
       "source_revision": "38d073ef4a03c401c074f3d17fe3849a4672ccc181bfd744d2388613245c9507",
       "object_format": "sha256",
       "role": "native-workstream-and-reaper-integration",
-      "authority": ["native C11 workstreams", "Reaper Nexus conformance", "project-level integration maps"],
+      "authority": [
+        "native C11 workstreams",
+        "Reaper Nexus conformance",
+        "project-level integration maps"
+      ],
       "contract_artifacts": [
         "tests/reaper_contracts.rpr",
         "tests/reaper_nexus_contracts.rpr",
@@ -177,7 +210,11 @@
       "source_revision": "930e2f0a558c12ebd388d3c403fe9225abb19320bd149b6f16e28594a7502e5f",
       "object_format": "sha256",
       "role": "memory-and-rift-artifacts",
-      "authority": ["RIFT verification", "memory artifact contracts", "read-only project history and capsule records"],
+      "authority": [
+        "RIFT verification",
+        "memory artifact contracts",
+        "read-only project history and capsule records"
+      ],
       "contract_artifacts": [
         "tests/rift_contract_checks.rpr",
         ".github/workflows/rift.yml"
@@ -193,7 +230,11 @@
       "source_revision": "88aa318fcd6d8df1758b7b125d7d8fe57b23c7a255fcd45d48688d924f485810",
       "object_format": "sha256",
       "role": "ecosystem-governance-and-polyglot-contracts",
-      "authority": ["cross-project governance", "polyglot contract checks", "agent proposal and merge policy"],
+      "authority": [
+        "cross-project governance",
+        "polyglot contract checks",
+        "agent proposal and merge policy"
+      ],
       "contract_artifacts": [
         "contracts/merge_gate.v1.json",
         "scripts/validate_neuro_contracts.py",
@@ -210,7 +251,11 @@
       "source_revision": "d4e66f8efa20eda9db6f0375bb491036b5bc08a6bc48678915f55e7f3faa9da7",
       "object_format": "sha256",
       "role": "methodology-and-conformance-evidence",
-      "authority": ["karate methodology", "training and safety doctrine", "documented conformance and recognition evidence"],
+      "authority": [
+        "karate methodology",
+        "training and safety doctrine",
+        "documented conformance and recognition evidence"
+      ],
       "contract_artifacts": [
         "CONFORMANCE.md",
         ".github/workflows/validate-docs.yml"
@@ -226,7 +271,9 @@
       "source_revision": "024a9246e5c3e53fbb63453b639cd183004efd7b",
       "object_format": "sha1",
       "role": "minimal-project-bootstrap",
-      "authority": ["repository identity and future project-specific contracts"],
+      "authority": [
+        "repository identity and future project-specific contracts"
+      ],
       "contract_artifacts": [
         "README.md"
       ],
@@ -246,10 +293,26 @@
         "name": "ReaperDabi64Value",
         "size_bytes": 24,
         "fields": [
-          {"name": "kind", "offset_bytes": 0, "width_bits": 32},
-          {"name": "flags", "offset_bytes": 4, "width_bits": 32},
-          {"name": "payload", "offset_bytes": 8, "width_bits": 64},
-          {"name": "length", "offset_bytes": 16, "width_bits": 64}
+          {
+            "name": "kind",
+            "offset_bytes": 0,
+            "width_bits": 32
+          },
+          {
+            "name": "flags",
+            "offset_bytes": 4,
+            "width_bits": 32
+          },
+          {
+            "name": "payload",
+            "offset_bytes": 8,
+            "width_bits": 64
+          },
+          {
+            "name": "length",
+            "offset_bytes": 16,
+            "width_bits": 64
+          }
         ]
       },
       "bounds": {
@@ -269,14 +332,36 @@
         "name": "DuckValue",
         "size_bytes": 16,
         "fields": [
-          {"name": "payload", "offset_bytes": 0, "width_bits": 64},
-          {"name": "kind", "offset_bytes": 8, "width_bits": 32},
-          {"name": "flags", "offset_bytes": 12, "width_bits": 32}
+          {
+            "name": "payload",
+            "offset_bytes": 0,
+            "width_bits": 64
+          },
+          {
+            "name": "kind",
+            "offset_bytes": 8,
+            "width_bits": 32
+          },
+          {
+            "name": "flags",
+            "offset_bytes": 12,
+            "width_bits": 32
+          }
         ]
       },
-      "frame_layout": {"name": "DuckCallFrame", "size_bytes": 48, "pointer_alignment_bytes": 16},
-      "result_layout": {"name": "DuckCallResult", "size_bytes": 16},
-      "bounds": {"scalar_arguments": 64, "captures": 0},
+      "frame_layout": {
+        "name": "DuckCallFrame",
+        "size_bytes": 48,
+        "pointer_alignment_bytes": 16
+      },
+      "result_layout": {
+        "name": "DuckCallResult",
+        "size_bytes": 16
+      },
+      "bounds": {
+        "scalar_arguments": 64,
+        "captures": 0
+      },
       "status": "implemented_reference_validator"
     },
     {
@@ -301,25 +386,104 @@
   "capacity_audit": {
     "profile": "pytyliki.kremniy.x86_64.v1",
     "source_artifacts": [
-      {"repository": "pytyliki", "path": "src/kremniy_frontend.c"},
-      {"repository": "pytyliki", "path": "src/kremniy_frontend.h"},
-      {"repository": "pytyliki", "path": "src/layout_contract.h"},
-      {"repository": "pytyliki", "path": "contracts/pytyliki-layout.v1.json"}
+      {
+        "repository": "pytyliki",
+        "path": "src/kremniy_frontend.c"
+      },
+      {
+        "repository": "pytyliki",
+        "path": "src/kremniy_frontend.h"
+      },
+      {
+        "repository": "pytyliki",
+        "path": "src/layout_contract.h"
+      },
+      {
+        "repository": "pytyliki",
+        "path": "contracts/pytyliki-layout.v1.json"
+      }
     ],
     "hardware_and_abi_facts": [
-      {"id": "pointer-width", "value": 64, "unit": "bits", "meaning": "LP64 pointer width"},
-      {"id": "integer-domain", "value": "uint64", "meaning": "checked unsigned layout arithmetic domain"},
-      {"id": "port-address-width", "value": 16, "unit": "bits", "meaning": "x86 I/O port address field width"},
-      {"id": "port-access-width", "value": 32, "unit": "bits", "meaning": "maximum declared port access width in the current target profile"},
-      {"id": "usable-x86-vector-range", "minimum": 32, "maximum": 255, "count": 224, "meaning": "architectural interrupt-vector range after reserved processor exception vectors"}
+      {
+        "id": "pointer-width",
+        "value": 64,
+        "unit": "bits",
+        "meaning": "LP64 pointer width"
+      },
+      {
+        "id": "integer-domain",
+        "value": "uint64",
+        "meaning": "checked unsigned layout arithmetic domain"
+      },
+      {
+        "id": "port-address-width",
+        "value": 16,
+        "unit": "bits",
+        "meaning": "x86 I/O port address field width"
+      },
+      {
+        "id": "port-access-width",
+        "value": 32,
+        "unit": "bits",
+        "meaning": "maximum declared port access width in the current target profile"
+      },
+      {
+        "id": "usable-x86-vector-range",
+        "minimum": 32,
+        "maximum": 255,
+        "count": 224,
+        "meaning": "architectural interrupt-vector range after reserved processor exception vectors"
+      }
     ],
     "implementation_limits_on_pinned_main": [
-      {"id": "source-bytes", "maximum": 65536, "unit": "bytes", "kind": "bounded-input", "is_isa_limit": false, "expansion_gate": "caller-owned input and parser budget tests"},
-      {"id": "declared-types", "maximum": 16, "unit": "declarations", "kind": "fixed-workspace", "is_isa_limit": false, "expansion_gate": "caller-owned parser workspace and stack-budget tests"},
-      {"id": "fields-per-type", "maximum": 64, "unit": "fields", "kind": "fixed-workspace", "is_isa_limit": false, "expansion_gate": "align frontend workspace with the 256-field descriptor API without unbounded stack growth"},
-      {"id": "memory-regions", "maximum": 32, "unit": "regions", "kind": "fixed-workspace", "is_isa_limit": false, "expansion_gate": "bounded stress test and checked address-range overflow"},
-      {"id": "irq-declarations", "maximum": 32, "unit": "declarations", "kind": "fixed-workspace", "is_isa_limit": false, "expansion_gate": "cover all 224 usable vectors with duplicate and reserved-vector rejection"},
-      {"id": "barrier-declarations", "maximum": 16, "unit": "declarations", "kind": "fixed-workspace", "is_isa_limit": false, "expansion_gate": "workspace accounting and declaration-stress tests"}
+      {
+        "id": "source-bytes",
+        "maximum": 65536,
+        "unit": "bytes",
+        "kind": "bounded-input",
+        "is_isa_limit": false,
+        "expansion_gate": "caller-owned input and parser budget tests"
+      },
+      {
+        "id": "declared-types",
+        "maximum": 16,
+        "unit": "declarations",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "caller-owned parser workspace and stack-budget tests"
+      },
+      {
+        "id": "fields-per-type",
+        "maximum": 64,
+        "unit": "fields",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "align frontend workspace with the 256-field descriptor API without unbounded stack growth"
+      },
+      {
+        "id": "memory-regions",
+        "maximum": 32,
+        "unit": "regions",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "bounded stress test and checked address-range overflow"
+      },
+      {
+        "id": "irq-declarations",
+        "maximum": 32,
+        "unit": "declarations",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "cover all 224 usable vectors with duplicate and reserved-vector rejection"
+      },
+      {
+        "id": "barrier-declarations",
+        "maximum": 16,
+        "unit": "declarations",
+        "kind": "fixed-workspace",
+        "is_isa_limit": false,
+        "expansion_gate": "workspace accounting and declaration-stress tests"
+      }
     ],
     "descriptor_api": {
       "max_fields": 256,
@@ -329,7 +493,10 @@
     "pending_expansion": {
       "repository": "pytyliki",
       "branch": "hardening/hardware-capacity-audit-2026-12",
-      "planned": {"memory_regions": 256, "irq_declarations": 224},
+      "planned": {
+        "memory_regions": 256,
+        "irq_declarations": 224
+      },
       "status": "proposed_not_yet_merged"
     }
   },
@@ -338,7 +505,10 @@
       "id": "reaper-runtime-repeatability",
       "repository": "reaper",
       "fixture": "domains/genreflow/conformance.rpr",
-      "engines": ["reference", "vm"],
+      "engines": [
+        "reference",
+        "vm"
+      ],
       "method": "Run each engine twice with identical pinned source and compare byte-for-byte stdout; require the canonical PASS marker.",
       "status": "enforced_by_federation_workflow"
     },
@@ -356,5 +526,151 @@
       "method": "Checkout every peer by immutable main revision, verify Git object format and exact HEAD, then validate all referenced contract artifacts.",
       "status": "enforced_by-federation-workflow"
     }
+  ],
+  "interfaces": [
+    {
+      "id": "pytyliki-reaper-native-bridge",
+      "producer": "pytyliki",
+      "consumer": "reaper",
+      "contract": "pytyliki.c-abi.v1",
+      "version": "1.0.0",
+      "transport": "explicit native C ABI",
+      "status": "implemented_interop",
+      "artifacts": [
+        {
+          "repository": "pytyliki",
+          "path": "src/interop.h"
+        },
+        {
+          "repository": "pytyliki",
+          "path": "src/interop.c"
+        },
+        {
+          "repository": "reaper",
+          "path": "reaper/native.py"
+        }
+      ],
+      "boundary": "Reaper loads only an explicitly selected trusted library, validates the ABI version, uses fixed-width values and caller-owned bounded buffers. No ambient library discovery."
+    },
+    {
+      "id": "dak-reaper-system-host",
+      "producer": "dak",
+      "consumer": "reaper",
+      "contract": "reaper.dak-host.v1",
+      "version": "1.0.0",
+      "transport": "versioned C ABI adapter",
+      "status": "partial_host_stub",
+      "artifacts": [
+        {
+          "repository": "dak",
+          "path": "include/duckos/reaper_host_v1.h"
+        },
+        {
+          "repository": "reaper",
+          "path": "include/reaper/dak_abi.h"
+        },
+        {
+          "repository": "reaper",
+          "path": "docs/DAK_DABI64_HOST.md"
+        }
+      ],
+      "boundary": "The mock-host adapter contract is not evidence of real kernel syscalls. User-pointer validation, dispatcher, process address space and VFS integration remain separate DAK gates."
+    },
+    {
+      "id": "dak-reaper-entry-abi-separation",
+      "producer": "dak",
+      "consumer": "reaper",
+      "contract": "dak.entry-dabi64.v1 + reaper.module-c-abi.v1",
+      "version": "1.0.0",
+      "transport": "adapter-only; no direct structure cast",
+      "status": "adapter_required",
+      "artifacts": [
+        {
+          "repository": "dak",
+          "path": "include/duckos/abi/dabi64.h"
+        },
+        {
+          "repository": "dak",
+          "path": "docs/abi/DABI64.md"
+        },
+        {
+          "repository": "reaper",
+          "path": "include/reaper/dabi64.h"
+        },
+        {
+          "repository": "reaper",
+          "path": "docs/DABI64_ABI.md"
+        }
+      ],
+      "boundary": "These are distinct ABI identities despite sharing the DABI64 name. Reaper's 24-byte module value and C calling convention are not the DAK 16-byte value and custom R10/R11/RAX entry frame."
+    },
+    {
+      "id": "oplage-reaper-device-snapshot",
+      "producer": "oplague",
+      "consumer": "reaper",
+      "contract": "oplage.device-snapshot.v1",
+      "version": "1.0.0",
+      "transport": "bounded read-only JSON artifact",
+      "status": "implemented_interop",
+      "artifacts": [
+        {
+          "repository": "oplague",
+          "path": "schemas/oplage.device-snapshot.v1.schema.json"
+        },
+        {
+          "repository": "reaper",
+          "path": "schemas/oplage.device-snapshot.v1.schema.json"
+        },
+        {
+          "repository": "reaper",
+          "path": "reaper/federation.py"
+        }
+      ],
+      "boundary": "The consumer validates fields, source mode, bounds and canonical digest. A digest is integrity evidence, not a publisher signature."
+    },
+    {
+      "id": "ventusample-reaper-audio-contract",
+      "producer": "ventusample",
+      "consumer": "reaper",
+      "contract": "ventusample.quantum-audio-chain.v1",
+      "version": "1.0.0",
+      "transport": "offline versioned source/JSON contract",
+      "status": "specified_only",
+      "artifacts": [
+        {
+          "repository": "ventusample",
+          "path": "integrations/reaper/audio_contract.rpr"
+        },
+        {
+          "repository": "reaper",
+          "path": "federation/language-federation.v1.json"
+        }
+      ],
+      "boundary": "The schema/contract is not proof of a complete frontend, automatic renderer invocation or real-time audio bridge."
+    },
+    {
+      "id": "kaskad-reaper-formal-evidence",
+      "producer": "kaskad",
+      "consumer": "reaper",
+      "contract": "kaskad.integer-multiplicity-evidence.v1",
+      "version": "1.0.0",
+      "transport": "versioned evidence artifact",
+      "status": "evidence_only",
+      "artifacts": [
+        {
+          "repository": "kaskad",
+          "path": "schemas/k3-integer-multiplicity-evidence.v1.schema.json"
+        },
+        {
+          "repository": "kaskad",
+          "path": "docs/K3_INTEGER_MULTIPLICITY_EVIDENCE_STANDARD.md"
+        },
+        {
+          "repository": "reaper",
+          "path": "docs/KASKAD_DERIVED_CAPABILITIES.md"
+        }
+      ],
+      "boundary": "Formal evidence is read and traced as evidence; a generated record cannot promote a mathematical claim to proved without independent proof review."
+    }
   ]
-}
+}\n
