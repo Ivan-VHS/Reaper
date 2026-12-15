@@ -19,7 +19,7 @@
   "panels": {
     "navigation": {
       "minimum_width": 188,
-      "preferred_width": 232,
+      "preferred_width": 224,
       "maximum_width": 280
     },
     "workspace": {
