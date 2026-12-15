@@ -9,6 +9,7 @@
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
+| Seadlow Abstract Image Field v1 | decoded grayscale raster to occupancy, density, dominant-direction and interference bitplanes; aggregate counters validated with popcount | native C17 API integrated into core; no OCR, no source-language builtin, no image decoder |
 | Allocation | partition/split, distribute, weighted allocation | implemented |
 | Audit/governance | explicit grants, HMAC scope, TTL/revocation | reference runtime |
 | Rivet composition | Reaper-native catalogue, dependency closure, deterministic ordering, profile/capability/conflict checks and permission inventory | partial; planning only, no project source emission or package backend |
