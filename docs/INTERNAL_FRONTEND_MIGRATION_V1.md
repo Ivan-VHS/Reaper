@@ -3,7 +3,7 @@
 **Repository:** Reaper  
 **Canonical application language:** Reaper (.rpr)  
 **Native host/rendering owner:** Pytyliki  
-**Status:** inventory and retirement gate implemented; UI compiler and renderer are not implemented.
+**Status:** source inventory and C17 retirement-evidence API implemented; repository-level CI enforcement, UI compiler and renderer are not implemented.
 
 ## Objective
 
@@ -39,7 +39,7 @@ The target must not evaluate arbitrary foreign source, load an untrusted UI plug
 
 ## Migration sequence
 
-1. Inventory and freeze the existing frontends; prevent accidental removal of source surfaces.
+1. Inventory and track the existing frontends; keep each legacy surface until its replacement and parity evidence are available.
 2. Specify the Reaper UI syntax and typed UI IR, including stable node IDs, source maps and semantic versioning.
 3. Add parser, type/effect validation and positive/negative/boundary conformance fixtures.
 4. Implement deterministic lowering from verified UI IR to a renderer-neutral host plan.
@@ -50,11 +50,11 @@ The target must not evaluate arbitrary foreign source, load an untrusted UI plug
 9. Switch each application behind a reversible feature flag; keep the legacy adapter available during validation.
 10. Retire each old frontend only when the C17 evidence gate reports no missing criteria.
 
-## Enforced retirement gate
+## C17 retirement-evidence API
 
 `include/reaper/ui_migration.h` exposes an unsigned 64-bit evidence mask. `reaper_ui_migration_can_retire_legacy` accepts only known evidence bits and returns true only when all eleven requirements are present. Unknown bits and null output pointers fail closed. The C17 test covers the empty, one-missing, complete and unknown-bit cases.
 
-This gate is deliberately stricter than “the new screen compiles”. No legacy files are deleted by this migration increment.
+The API is deliberately stricter than “the new screen compiles”. It is not yet wired into a PR-diff/branch-protection rule; CI enforcement is a follow-up stage. No legacy files are deleted by this migration increment.
 
 ## Known implementation boundary
 
