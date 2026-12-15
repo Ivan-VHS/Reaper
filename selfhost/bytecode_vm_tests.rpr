@@ -77,6 +77,28 @@ make bad_argument := vm["bytecode_vm_execute"](
 )
 assert(bad_argument[0] == "ERR" and bad_argument[1] == "RPR-VM-0003", "invalid typed argument must fail closed")
 
+make floor_division := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "-7"],
+        ["PUSH_CONST", "i64", "3"],
+        ["BINARY", "//"],
+        ["RETURN"]
+    ]]
+]]
+make floor_division_result := vm["bytecode_vm_execute"](floor_division, "expression", [])
+assert(floor_division_result == ["OK", ["VM_VALUE_V1", "i64", -3]], "signed floor division must follow Reaper semantics")
+
+make floor_modulo := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "-7"],
+        ["PUSH_CONST", "i64", "3"],
+        ["BINARY", "%"],
+        ["RETURN"]
+    ]]
+]]
+make floor_modulo_result := vm["bytecode_vm_execute"](floor_modulo, "expression", [])
+assert(floor_modulo_result == ["OK", ["VM_VALUE_V1", "i64", 2]], "signed modulo must follow Reaper floor semantics")
+
 make division_by_zero := ["REAPER_BC", 1, [
     ["FUNCTION", "expression", [], [
         ["PUSH_CONST", "i64", "9"],
