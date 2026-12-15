@@ -1,17 +1,17 @@
 # Reaper-native inventory ledger for the 3,045-file ecosystem migration.
-# Columns: Python, C+headers, C+++headers, Rust, JS/TS, shell, existing .rpr.
+# Columns: repository, Python, C+headers, C+++headers, Rust, JS/TS, shell, existing .rpr, legacy total.
 
 make repositories := [
-    ["Ivan-VHS/Pytyliki", 111, 388, 0, 2, 13, 6, 26],
-    ["Ivan-VHS/Reaper", 459, 252, 0, 0, 21, 5, 765],
-    ["Ivan-VHS/OPlague", 219, 7, 0, 20, 7, 4, 11],
-    ["Ivan-VHS/VentuSample", 81, 35, 123, 0, 7, 4, 9],
-    ["Ivan-VHS/DAK", 524, 359, 97, 0, 71, 27, 234],
-    ["Ivan-VHS/Kaskad", 32, 22, 0, 0, 21, 3, 12],
-    ["Ivan-VHS/Ynifed", 29, 25, 0, 0, 1, 4, 27],
-    ["Ivan-VHS/MEMENTO", 5, 19, 1, 0, 1, 1, 9],
-    ["Ivan-VHS/SAM", 10, 10, 0, 2, 6, 6, 18],
-    ["Ivan-VHS/Kungen", 3, 0, 0, 0, 1, 1, 0]
+    ["Ivan-VHS/Pytyliki", 111, 388, 0, 2, 13, 6, 26, 520],
+    ["Ivan-VHS/Reaper", 459, 252, 0, 0, 21, 5, 765, 737],
+    ["Ivan-VHS/OPlague", 219, 7, 0, 20, 7, 4, 11, 257],
+    ["Ivan-VHS/VentuSample", 81, 35, 123, 0, 7, 4, 9, 250],
+    ["Ivan-VHS/DAK", 524, 359, 97, 0, 71, 27, 234, 1078],
+    ["Ivan-VHS/Kaskad", 32, 22, 0, 0, 21, 3, 12, 78],
+    ["Ivan-VHS/Ynifed", 29, 25, 0, 0, 1, 4, 27, 59],
+    ["Ivan-VHS/MEMENTO", 5, 19, 1, 0, 1, 1, 9, 27],
+    ["Ivan-VHS/SAM", 10, 10, 0, 2, 6, 6, 18, 34],
+    ["Ivan-VHS/Kungen", 3, 0, 0, 0, 1, 1, 0, 5]
 ]
 
 export craft migration_sum_column(column) {
@@ -20,6 +20,10 @@ export craft migration_sum_column(column) {
         change total := total + repository[column]
     }
     yield total
+}
+
+export craft migration_row_total(repository) {
+    yield repository[1] + repository[2] + repository[3] + repository[4] + repository[5] + repository[6]
 }
 
 export craft migration_source_totals() {
@@ -37,14 +41,23 @@ export craft migration_existing_rpr_total() {
     yield migration_sum_column(7)
 }
 
+export craft migration_rows_valid() {
+    each repository in repositories {
+        when migration_row_total(repository) != repository[8] { yield false }
+    }
+    yield true
+}
+
 export craft migration_inventory_valid() {
     when size(repositories) != 10 { yield false }
+    when not migration_rows_valid() { yield false }
     when migration_sum_column(1) != 1473 { yield false }
     when migration_sum_column(2) != 1117 { yield false }
     when migration_sum_column(3) != 221 { yield false }
     when migration_sum_column(4) != 24 { yield false }
     when migration_sum_column(5) != 149 { yield false }
     when migration_sum_column(6) != 61 { yield false }
+    when migration_sum_column(8) != 3045 { yield false }
     when migration_existing_rpr_total() != 1111 { yield false }
     yield true
 }
@@ -56,6 +69,7 @@ assert(source_totals[2] == 221, "C++/header inventory drift")
 assert(source_totals[3] == 24, "Rust inventory drift")
 assert(source_totals[4] == 149, "JS/TS inventory drift")
 assert(source_totals[5] == 61, "shell inventory drift")
+assert(migration_sum_column(8) == 3045, "legacy source total drift")
 assert(migration_existing_rpr_total() == 1111, "existing Reaper source inventory drift")
 assert(migration_inventory_valid(), "ecosystem migration inventory is inconsistent")
 emit "REAPER_ECOSYSTEM_3045_INVENTORY:PASS"
