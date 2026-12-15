@@ -13,6 +13,7 @@ The C17 build now separates eight focused static libraries (division, locale tag
 | Python parser/runtime | reference semantics, scopes, values, quotas |
 | Native C17 | token stream, expression AST, checked IR, limited lowering, read-only aggregate snapshot audit |
 | Seadlow | portable bit-parallel transforms, exact-range popcount and abstract grayscale raster bitplane encoding |
+| Polyflow | typed branch/merge/crossing/feedback relationships, stable dependency ordering and topology-preserving graph compaction |
 | Reaper Processor Kernel v1 | lifecycle/state control, bounded deterministic task scheduling, event replay, pulse counters, target contracts, DAG and table snapshots |
 | MOST | exact keyword canonicalization before the same parser |
 | QCS | independent hardware-domain syntax validation |
