@@ -12,7 +12,7 @@ The VM accepts a `REAPER_BC` version 1 module, verifies it before dispatch, sele
 
 `["VM_VALUE_V1", type_name, payload]`
 
-The current value set is `i64`, `u64`, `bool`, `string` and `unit`. Integer values are checked against their declared 64-bit domains. Arithmetic overflow and unsigned underflow return diagnostics rather than wrapping. Signed `//` and `%` follow the Reaper floor-based rule. Exponentiation has a bounded exponent to keep execution finite.
+The current value set is `i64`, `u64`, `bool`, `string` and `unit`. Integer values are checked against their declared 64-bit domains; VM strings are bounded to 1,000,000 characters. Arithmetic overflow and unsigned underflow return diagnostics rather than wrapping. Signed `//` and `%` follow the Reaper floor-based rule. Exponentiation has a bounded exponent to keep execution finite.
 
 The verified v1 instruction set is:
 
@@ -37,10 +37,10 @@ Floating point and plain `/` are not in this bytecode profile. Short-circuit `an
 The Reaper-authored test program covers:
 
 - arithmetic precedence and parameter passing;
-- string concatenation and boolean comparison;
+- string concatenation, boolean literals/negation and boolean comparison;
 - `INT64_MIN` literal lowering and `UINT64_MAX` representation;
 - floor division and modulo for negative values;
 - invalid typed arguments, division by zero, signed overflow and unsigned underflow;
-- rejection of untyped division, eager short-circuit substitution, malformed opcodes and unknown function names.
+- rejection of untyped division, floating-point literals, eager `and/or`, `::`, malformed opcodes and unknown function names.
 
 The dedicated workflow executes the same fixture through the tree-walk reference runtime and the existing bytecode VM. This verifies the Reaper-authored expression VM under both source execution engines; it does not establish a Python-free bootstrap or full language/backend parity.
