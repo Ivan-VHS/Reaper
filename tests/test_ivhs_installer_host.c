@@ -4,6 +4,7 @@
 #include "reaper/ivhs_installer_host.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +21,7 @@ int main(void) {
     assert(host.os[0] != '\0');
     assert(host.arch[0] != '\0');
     assert(host.target[0] != '\0');
-    assert(host.pointer_bits == (uint16_t)(sizeof(void *) * 8u));
+    assert(host.pointer_bits == (uint16_t)(sizeof(void *) * CHAR_BIT));
     assert(strcmp(host.endianness, "little") == 0 ||
            strcmp(host.endianness, "big") == 0);
     assert(host.supported <= 1u);
