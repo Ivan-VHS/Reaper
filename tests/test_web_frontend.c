@@ -90,7 +90,19 @@ int main(void) {
 
     pointer.payload_kind = REAPER_WEB_PAYLOAD_BYTES;
     pointer.payload_size = REAPER_WEB_EVENT_PAYLOAD_CAPACITY + 1u;
+    pointer.payload_handle = 0u;
     assert(!reaper_web_event_queue_push(&queue, &pointer, &sequence));
+    pointer.payload_handle = UINT64_C(0x100000001);
+    assert(reaper_web_event_queue_push(&queue, &pointer, &sequence));
+    assert(reaper_web_event_queue_pop(&queue, &received));
+    assert(received.payload_size == REAPER_WEB_EVENT_PAYLOAD_CAPACITY + 1u);
+    assert(received.payload_handle == UINT64_C(0x100000001));
+
+    click.payload_handle = UINT64_C(7);
+    click.payload_kind = REAPER_WEB_PAYLOAD_BOOLEAN;
+    click.payload_size = 1u;
+    click.payload[0] = 1u;
+    assert(!reaper_web_event_queue_push(&queue, &click, &sequence));
 
     queue.head = queue.capacity;
     assert(reaper_web_event_queue_count(&queue) == 0u);
