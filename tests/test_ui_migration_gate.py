@@ -82,6 +82,15 @@ class UiMigrationGateTests(unittest.TestCase):
             errors = validate_changes([("A", "app/window.py")], INVENTORY, root)
         self.assertEqual(len(errors), 1)
 
+    def test_new_cargo_manifest_with_slint_dependency_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "apps" / "Cargo.toml"
+            path.parent.mkdir(parents=True)
+            path.write_text('[dependencies]\\nslint = "1.19.0"\\n', encoding="utf-8")
+            errors = validate_changes([("A", "apps/Cargo.toml")], INVENTORY, root)
+        self.assertEqual(len(errors), 1)
+
     def test_new_rust_slint_host_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

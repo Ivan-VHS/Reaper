@@ -38,9 +38,9 @@ JS_FRAMEWORKS = re.compile(
     r"""@angular/core|lit|@builder.io/qwik|next|nuxt)(?:/[^"']*)?["']\s*\))"""
 )
 PACKAGE_UI = re.compile(
-    r'(?i)["\'](?:react|react-dom|preact|vue|svelte|@sveltejs/kit|solid-js|'
-    r'@angular/core|lit|@builder.io/qwik|vite|next|nuxt|@tauri-apps/api|'
-    r'slint|iced|egui)["\']\s*:'
+    r'''(?im)^\s*["']?(?:react|react-dom|preact|vue|svelte|@sveltejs/kit|solid-js|'''
+    r'''@angular/core|lit|@builder.io/qwik|vite|next|nuxt|@tauri-apps/api|'''
+    r'''slint|iced|egui)["']?\s*[:=]'''
 )
 IGNORED_PREFIXES = {".github", "docs", "tests", "test", "conformance", "fixtures"}
 REQUIRED_EVIDENCE = {
