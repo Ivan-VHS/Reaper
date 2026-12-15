@@ -17,7 +17,15 @@ IVHS-Installer is the unified first-party application installer for the Ivan-VHS
 
 ## Commands
 
-Install the Reaper package into an isolated Python environment, then use:
+Build a standalone, self-contained zip application with Python 3.10+:
+
+```sh
+python tools/build_ivhs_installer_zipapp.py --output dist/ivhs-installer.pyz
+python dist/ivhs-installer.pyz host --json
+python dist/ivhs-installer.pyz catalog --json
+```
+
+Or install the Reaper package into an isolated Python environment:
 
 ```sh
 python -m pip install .
