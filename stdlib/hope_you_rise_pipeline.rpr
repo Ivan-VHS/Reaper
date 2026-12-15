@@ -16,7 +16,10 @@ export make HYRP_VISUAL_KINDS := ["sprite", "tilemap", "vector", "mesh", "gaussi
 export make HYRP_COMPRESSIONS := ["none", "basis-etc1s", "basis-uastc", "zstd", "meshopt", "spz-2-experimental"]
 
 export craft hyrp_text_valid(value, minimum, maximum) {
-    yield kind(value) == "text" and size(value) >= minimum and size(value) <= maximum
+    when kind(value) != "text" {
+        yield false
+    }
+    yield size(value) >= minimum and size(value) <= maximum
 }
 
 export craft hyrp_uint_valid(value, maximum) {
@@ -79,7 +82,14 @@ export craft hyrp_scene_table_valid(scene, maximum_entities) {
     make render_layers := scene[7]
 
     when kind(handles) != "list" or
-         size(handles) > maximum_entities or
+         kind(transforms) != "list" or
+         kind(resources) != "list" or
+         kind(materials) != "list" or
+         kind(visual_kinds) != "list" or
+         kind(render_layers) != "list" {
+        yield false
+    }
+    when size(handles) > maximum_entities or
          size(transforms) != size(handles) or
          size(resources) != size(handles) or
          size(materials) != size(handles) or
@@ -206,7 +216,13 @@ export craft hyrp_chunk_valid(chunk, maximum_bytes) {
 }
 
 export craft hyrp_package_valid(package, chunks, maximum_chunks, stored_budget, decoded_budget) {
-    when kind(package) != "list" or size(package) != 7 or kind(chunks) != "list" {
+    when kind(package) != "list" or kind(chunks) != "list" {
+        yield false
+    }
+    when size(package) != 7 or
+         not hyrp_positive_valid(maximum_chunks, core["HYR_MAX_SAFE_INTEGER"]) or
+         not hyrp_positive_valid(stored_budget, core["HYR_MAX_SAFE_INTEGER"]) or
+         not hyrp_positive_valid(decoded_budget, core["HYR_MAX_SAFE_INTEGER"]) {
         yield false
     }
     when package[0] != HYRP_PACKAGE_SCHEMA or
