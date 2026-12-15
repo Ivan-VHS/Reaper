@@ -1,0 +1,112 @@
+{
+  "schema": "ivhs.installer.catalog.v1",
+  "version": "1.0.0",
+  "publisher": "Ivan-VHS",
+  "platforms": {
+    "dak": {
+      "repository": "Ivan-VHS/DAK",
+      "role": "native-package-trust-approval-install-and-recovery-adapter",
+      "status": "adapter-contract-pending"
+    }
+  },
+  "projects": [
+    {
+      "id": "reaper-studio",
+      "name": "Reaper Studio",
+      "repository": "Ivan-VHS/Reaper",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/Reaper/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^Reaper-Studio-windows-x64\\.zip$",
+          "format": "zip"
+        }
+      ]
+    },
+    {
+      "id": "pytyliki-workbench",
+      "name": "Pytyliki Workbench",
+      "repository": "Ivan-VHS/Pytyliki",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/Pytyliki/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^Pytyliki-Workbench-windows-x64\\.zip$",
+          "format": "zip"
+        }
+      ]
+    },
+    {
+      "id": "oplague-workbench",
+      "name": "OPlague Workbench",
+      "repository": "Ivan-VHS/OPlague",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/OPlague/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^OPlague-windows-x64\\.zip$",
+          "format": "zip"
+        }
+      ]
+    },
+    {
+      "id": "ventusample",
+      "name": "VentuSample",
+      "repository": "Ivan-VHS/VentuSample",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/VentuSample/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^VentuSample-windows-x64\\.zip$",
+          "format": "zip"
+        }
+      ]
+    },
+    {
+      "id": "kaskad-workbench",
+      "name": "Kaskad Workbench",
+      "repository": "Ivan-VHS/Kaskad",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/Kaskad/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^Kaskad-Workbench-windows-x64\\.zip$",
+          "format": "zip"
+        }
+      ]
+    },
+    {
+      "id": "ynifed-workbench",
+      "name": "Ynifed Workbench",
+      "repository": "Ivan-VHS/Ynifed",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/Ynifed/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^Ynifed-Workbench-windows-x64\\.zip$",
+          "format": "zip"
+        }
+      ]
+    },
+    {
+      "id": "memento-rift-workbench",
+      "name": "MEMENTO RIFT Workbench",
+      "repository": "Ivan-VHS/MEMENTO",
+      "release_api": "https://api.github.com/repos/Ivan-VHS/MEMENTO/releases",
+      "dependencies": [],
+      "artifacts": [
+        {
+          "target": "windows-x86_64",
+          "pattern": "^MEMENTO-Desktop-windows-x64\\.zip$",
+          "format": "zip"
+        }
+      ]
+    }
+  ]
+}
