@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050505">
+  <meta name="description" content="Reaper2 ecosystem launcher — static design preview.">
+  <title>Reaper2 — Ecosystem Launcher</title>
+  <link rel="stylesheet" href="../../design-system/ivhs-color-system-v1.css">
+  <link rel="stylesheet" href="./launcher.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#overview" aria-label="Reaper2 home">
+        <span class="brand-mark">R</span>
+        <span class="brand-copy"><strong>REAPER</strong><small>2 / ECOSYSTEM</small></span>
+      </a>
+
+      <label class="global-search">
+        <span aria-hidden="true">⌕</span>
+        <input type="search" placeholder="Search applications, tools, docs…" disabled aria-label="Search preview">
+        <kbd>⌘ K</kbd>
+      </label>
+
+      <div class="topbar-meta">
+        <span class="preview-channel">PREVIEW / 2026.12</span>
+        <span class="avatar" aria-label="Developer profile">U</span>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Workspace navigation">
+        <div class="side-label">WORKSPACE</div>
+        <nav class="side-nav">
+          <a href="#overview"><span aria-hidden="true">▦</span>Overview</a>
+          <a class="is-active" href="#catalog" aria-current="page"><span aria-hidden="true">◈</span>Applications</a>
+          <a href="#install-plan"><span aria-hidden="true">⇩</span>Install queue</a>
+          <a href="#runtime"><span aria-hidden="true">⬡</span>Runtime &amp; SDK</a>
+          <a href="#plugins"><span aria-hidden="true">⌘</span>Plugins</a>
+          <a href="#settings"><span aria-hidden="true">⚙</span>Settings</a>
+        </nav>
+
+        <div class="sidebar-divider"></div>
+        <section class="storage" aria-label="Storage status">
+          <div class="side-label">LOCAL STORAGE</div>
+          <p class="storage-value">AWAITING SYSTEM SCAN</p>
+          <div class="storage-track"><span></span></div>
+          <p class="storage-hint">Usage is unavailable in this design preview.</p>
+        </section>
+
+        <div class="profile">
+          <div class="side-label">SIGNED IN AS</div>
+          <strong>Developer</strong>
+        </div>
+        <div class="sidebar-build">DESIGN PREVIEW / 2026.12.15</div>
+      </aside>
+
+      <main class="main-content" id="overview">
+        <section class="page-heading">
+          <p class="eyebrow">REAPER ECOSYSTEM <span>/</span> SOFTWARE CENTER</p>
+          <h1>Build your workspace.</h1>
+          <p class="page-subtitle">One launcher. Every tool in the Reaper ecosystem.</p>
+        </section>
+
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">FEATURED DESIGN <span>/</span> 2026</p>
+            <h2>Reaper2</h2>
+            <p>Explore the Reaper ecosystem and prepare an install plan in one workspace.</p>
+          </div>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#catalog">OPEN CATALOG</a>
+            <a class="button button-secondary" href="#design-notes">DESIGN NOTES</a>
+          </div>
+          <div class="hero-watermark" aria-hidden="true">R2</div>
+        </section>
+
+        <div class="catalog-layout">
+          <section class="catalog" id="catalog">
+            <div class="section-heading">
+              <div>
+                <h2>Applications</h2>
+                <p>9 FEATURED PRODUCTS <span>/</span> 4 CATEGORIES</p>
+              </div>
+              <span class="sort-label">SORT / RECOMMENDED <span aria-hidden="true">⌄</span></span>
+            </div>
+
+            <div class="filters" aria-label="Preview category filters">
+              <button class="filter is-selected" type="button" disabled>All apps</button>
+              <button class="filter" type="button" disabled>Core</button>
+              <button class="filter" type="button" disabled>Developer</button>
+              <button class="filter" type="button" disabled>Creative</button>
+              <button class="filter" type="button" disabled>Utilities</button>
+            </div>
+
+            <div class="app-grid">
+              <article class="app-card is-featured">
+                <div class="app-card-head">
+                  <span class="app-icon icon-yellow">R</span>
+                  <div><h3>Reaper Studio</h3><span class="app-category">CORE</span></div>
+                </div>
+                <p>Compiler, runtime and desktop IDE</p>
+                <span class="app-status status-selected">PREVIEW SELECTED</span>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-head">
+                  <span class="app-icon icon-light">P</span>
+                  <div><h3>Pytyliki</h3><span class="app-category">DEVELOPER</span></div>
+                </div>
+                <p>Native systems toolkit</p>
+                <span class="app-status">CATALOG PREVIEW</span>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-head">
+                  <span class="app-icon icon-ochre">V</span>
+                  <div><h3>VentuSample</h3><span class="app-category">CREATIVE</span></div>
+                </div>
+                <p>Audio sample generator</p>
+                <span class="app-status">CATALOG PREVIEW</span>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-head">
+                  <span class="app-icon icon-blue">H</span>
+                  <div><h3>HopeYouRise</h3><span class="app-category">CREATIVE</span></div>
+                </div>
+                <p>Game engine and runtime</p>
+                <span class="app-status">CATALOG PREVIEW</span>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-head">
+                  <span class="app-icon icon-teal">D</span>
+                  <div><h3>DAK SDK</h3><span class="app-category">DEVELOPER</span></div>
+                </div>
+                <p>DAK development kit</p>
+                <span class="app-status">CATALOG PREVIEW</span>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-head">
+                  <span class="app-icon icon-violet">O</span>
+                  <div><h3>Omni</h3><span class="app-category">WORKSPACE</span></div>
+                </div>
+                <p>Unified workspace foundation</p>
+                <span class="app-status">FOUNDATION</span>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-head">
+                  <span class="app-icon icon-ochre">P</span>
+                  <div><h3>Pomni</h3><span class="app-category">PRODUCTIVITY</span></div>
+                </div>
+                <p>Notes and knowledge foundation</p>
+                <span class="app-status">FOUNDATION</span>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-head">
+                  <span class="app-icon icon-red">W</span>
+                  <div><h3>Weelzevul</h3><span class="app-category">UTILITIES</span></div>
+                </div>
+                <p>Runtime protection suite</p>
+                <span class="app-status">CATALOG PREVIEW</span>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-head">
+                  <span class="app-icon icon-blue">M</span>
+                  <div><h3>MoonTreach</h3><span class="app-category">DEVELOPER</span></div>
+                </div>
+                <p>Merge and delivery engine</p>
+                <span class="app-status">CATALOG PREVIEW</span>
+              </article>
+            </div>
+          </section>
+
+          <aside class="install-panel" id="install-plan">
+            <p class="eyebrow">INSTALL PLAN PREVIEW</p>
+            <h2>Your setup</h2>
+            <p class="selection-count">1 product selected</p>
+            <div class="panel-divider"></div>
+
+            <h3 class="panel-label">PLAN COMPONENTS</h3>
+            <ul class="component-list">
+              <li><span aria-hidden="true">✓</span> Reaper compiler</li>
+              <li><span aria-hidden="true">✓</span> Standard library</li>
+              <li><span aria-hidden="true">✓</span> Language server</li>
+              <li><span aria-hidden="true">✓</span> Debugger &amp; diagnostics</li>
+            </ul>
+
+            <div class="panel-divider"></div>
+            <div class="disk-summary">
+              <p class="panel-label">REQUIRED DISK SPACE</p>
+              <strong>Pending</strong>
+              <span>Estimate requires a package manifest.</span>
+            </div>
+
+            <div class="destination">
+              <p class="panel-label">INSTALL LOCATION</p>
+              <span>Choose during setup</span>
+            </div>
+
+            <button class="button button-install" type="button" disabled aria-disabled="true">REVIEW PLAN</button>
+            <p class="panel-footnote">Preview only · no installation action is connected.</p>
+          </aside>
+        </div>
+
+        <footer class="page-footer" id="design-notes">
+          <span>REAPER2 <i>•</i> DESIGN PREVIEW <i>•</i> PACKAGE MANIFEST INTEGRATION PENDING</span>
+          <a href="https://www.figma.com/design/Ewx8QDIi3E1iKycks5wcbA">OPEN FIGMA SOURCE ↗</a>
+        </footer>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
