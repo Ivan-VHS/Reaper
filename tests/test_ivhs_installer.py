@@ -13,6 +13,7 @@ from ivhs_installer.core import (
     InstallerError,
     Product,
     _read_optional_app_manifest,
+    _read_release_checksum,
     _validate_github_download_url,
     asset_matches_platform,
     choose_compatible_asset,
@@ -81,13 +82,15 @@ class CatalogAndReleaseTests(unittest.TestCase):
     def test_select_release_skips_draft_and_prerelease_by_default(self):
         host = HostPlatform("windows", "x86_64")
         asset = {"name": "App-windows-x64.zip", "size": 100, "browser_download_url": "https://github.com/a"}
+        checksum = {"name": "SHA256SUMS.txt", "size": 80, "browser_download_url": "https://github.com/a/SHA256SUMS.txt"}
         releases = [
-            {"tag_name": "v3", "draft": True, "prerelease": False, "published_at": "2026-12-03", "assets": [asset]},
-            {"tag_name": "v2-preview", "draft": False, "prerelease": True, "published_at": "2026-12-02", "assets": [asset]},
-            {"tag_name": "v1", "draft": False, "prerelease": False, "published_at": "2026-12-01", "assets": [asset]},
+            {"tag_name": "v3", "draft": True, "prerelease": False, "published_at": "2026-12-03", "assets": [asset, checksum]},
+            {"tag_name": "v2-preview", "draft": False, "prerelease": True, "published_at": "2026-12-02", "assets": [asset, checksum]},
+            {"tag_name": "v1", "draft": False, "prerelease": False, "published_at": "2026-12-01", "assets": [asset, checksum]},
         ]
         selected = select_release(PRODUCT, releases, host)
         self.assertEqual(selected.tag, "v1")
+        self.assertEqual(selected.checksum_asset.name, "SHA256SUMS.txt")
         preview = select_release(PRODUCT, releases, host, include_prereleases=True)
         self.assertEqual(preview.tag, "v2-preview")
 
@@ -180,6 +183,23 @@ class ArchiveSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(InstallerError):
                 _read_optional_app_manifest(Path(tmp), PRODUCT, HostPlatform("windows", "x86_64"), "v1", True)
+
+    def test_release_checksum_sidecar_matches_exact_asset_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "SHA256SUMS.txt"
+            digest = "a" * 64
+            path.write_text(f"{digest}  ivhs-demo-windows-x64.zip\\n", encoding="ascii")
+            self.assertEqual(_read_release_checksum(path, "ivhs-demo-windows-x64.zip"), digest)
+
+    def test_release_checksum_sidecar_rejects_missing_or_duplicate_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "SHA256SUMS.txt"
+            path.write_text(("a" * 64) + "  app.zip\\n", encoding="ascii")
+            with self.assertRaises(InstallerError):
+                _read_release_checksum(path, "missing.zip")
+            path.write_text(("a" * 64) + "  app.zip\\n" + ("b" * 64) + "  app.zip\\n", encoding="ascii")
+            with self.assertRaises(InstallerError):
+                _read_release_checksum(path, "app.zip")
 
     def test_reject_untrusted_download_urls(self):
         with self.assertRaises(InstallerError):
