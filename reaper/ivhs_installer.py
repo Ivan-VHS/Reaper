@@ -158,6 +158,19 @@ def detect_host(*, use_native_probe: bool = True) -> HostProfile:
         probe = shutil.which("ivhs-installer-host")
         if os.name == "nt" and not probe:
             probe = shutil.which("ivhs-installer-host.exe")
+        if not probe:
+            invoked = Path(sys.argv[0]).expanduser()
+            if invoked.exists():
+                siblings = (
+                    ("ivhs-installer-host.exe", "ivhs-installer-host")
+                    if os.name == "nt"
+                    else ("ivhs-installer-host",)
+                )
+                for executable_name in siblings:
+                    candidate = invoked.resolve().parent / executable_name
+                    if candidate.is_file():
+                        probe = str(candidate)
+                        break
     if not probe or not use_native_probe:
         return _python_host_profile()
 
