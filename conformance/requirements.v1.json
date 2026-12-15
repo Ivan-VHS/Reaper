@@ -135,7 +135,9 @@
         "reaper/ir.py"
       ],
       "positive_cases": [
-        "short-circuit-operands"
+        "short-circuit-operands",
+        "short-circuit-loop-condition",
+        "short-circuit-fixed-width"
       ],
       "negative_cases": [],
       "negative_required": false,
@@ -324,6 +326,30 @@
       ],
       "status": "partial",
       "limitation": "The Reaper-native registry and bounded validators are domain policy for the reference runtime and bytecode VM. Native AOT support, target-specific physics/render/audio mechanisms and trusted-host I/O are not implemented by this contract."
+    },
+    {
+      "id": "RPR-MATH-001",
+      "title": "Bounded interval arithmetic and unit-safe enclosures",
+      "spec": {
+        "file": "stdlib/uncertainty.rpr",
+        "section": "# Bounded interval algebra for Reaper."
+      },
+      "implementation": [
+        "stdlib/uncertainty.rpr"
+      ],
+      "positive_cases": [
+        "uncertainty-interval-arithmetic"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The interval seed fixture verifies exact endpoint propagation, unit compatibility, zero-crossing rejection and invalid bounds on the tree-walk and VM reference engines. It is not part of the native AOT subset."
     }
   ]
 }
