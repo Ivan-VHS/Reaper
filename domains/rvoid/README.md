@@ -132,7 +132,7 @@ The product API should converge on one stable conversation contract with explici
 | Streaming | Event protocol, cancellation and backpressure |
 | Reliability | Regression benchmarks, safety gates, fallbacks and rollback |
 
-Feature parity is a product target, not a claim that RVoid already matches the quality, scale or service maturity of ChatGPT, Gemini or Qwen.
+Feature parity is a product target, not a claim that RVoid already matches the quality, scale or service maturity of other hosted assistant and model services.
 
 ## Non-negotiable boundaries
 
