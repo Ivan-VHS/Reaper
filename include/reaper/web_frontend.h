@@ -37,7 +37,8 @@ typedef enum {
 /*
  * A host event is copied into the queue. Handler IDs are stable compiler
  * symbols, never JavaScript source or function pointers. Text payloads must
- * be valid UTF-8 before crossing this boundary.
+ * be valid UTF-8 before crossing this boundary. Larger text/byte payloads
+ * carry an opaque host-owned payload_handle instead of being copied inline.
  */
 typedef struct {
     uint64_t sequence;
@@ -46,6 +47,7 @@ typedef struct {
     uint16_t event_kind;
     uint16_t payload_kind;
     uint32_t payload_size;
+    uint64_t payload_handle;
     uint8_t payload[REAPER_WEB_EVENT_PAYLOAD_CAPACITY];
 } ReaperWebEvent;
 
