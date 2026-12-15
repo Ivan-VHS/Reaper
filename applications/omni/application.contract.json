@@ -7,6 +7,7 @@
   "source_format": ".rpr",
   "source_files": [
     "domain.rpr",
+    "experience.rpr",
     "main.rpr",
     "checks.rpr"
   ],
@@ -74,5 +75,7 @@
       "area": "DOM and DAK host adapters",
       "planned_source_lines": 2000
     }
-  ]
+  ],
+  "functional_layer": "experience.rpr",
+  "completion_note": "Pure domain decisions only; UI, persistence and host effects remain separate verified integrations."
 }
