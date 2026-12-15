@@ -1,5 +1,5 @@
 ---
-applyTo: "**/*.rpr,**/*.py,**/*.c,**/*.h,**/*.swift,**/*.mjs,**/*.js,**/*.lua,**/*.java,**/*.sh,**/*.html,**/*.css,**/*.qss"
+applyTo: "**/*.rpr,**/*.harw,**/*.py,**/*.c,**/*.h,**/*.swift,**/*.mjs,**/*.js,**/*.lua,**/*.java,**/*.sh,**/*.html,**/*.css,**/*.qss"
 ---
 
 # Reaper — language-aware engineering harness
