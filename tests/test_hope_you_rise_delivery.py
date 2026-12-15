@@ -51,7 +51,7 @@ make bundle := [
     delivery["HYRD_BUNDLE_SCHEMA"], "build-001", web_target, packs,
     ["base-runtime", "basis-codec"], 1800000, 3000000,
     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    4928000,
+    5440000,
     "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     true, "stripped-release", "a1b2c3d"
 ]
@@ -60,7 +60,7 @@ assert(not delivery["hyrd_bundle_valid"]([
     delivery["HYRD_BUNDLE_SCHEMA"], "build-002", web_target, packs,
     ["base-runtime"], 1800000, 3000000,
     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    4800000,
+    5440000,
     "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     false, "stripped-release", "a1b2c3d"
 ], 10000000, 8), "release packages cannot introduce a network runtime")
