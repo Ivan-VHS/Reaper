@@ -244,7 +244,7 @@ export craft route(path, node_id) {
 }
 
 craft validate_node(tree_node, seen_ids, node_count, depth) {
-    when depth > WEB_MAX_TREE_DEPTH {
+    when depth >= WEB_MAX_TREE_DEPTH {
         yield [false, seen_ids, node_count, [["tree-depth-limit"]]]
     }
     when kind(tree_node) != "list" or size(tree_node) != 7 {
@@ -316,11 +316,18 @@ craft validate_signals(signals) {
             when not uu["nonempty_text"](signal[0]) {
                 change errors := push(errors, ["signal-id"])
             }
-            when kind(signal[1]) != "number" or signal[1] < 0 {
+            when kind(signal[1]) != "number" or signal[1] < 0 or signal[1] % 1 != 0 {
                 change errors := push(errors, ["signal-version"])
             }
             when kind(signal[3]) != "list" or kind(signal[4]) != "list" {
                 change errors := push(errors, ["signal-subscriptions"])
+            } otherwise {
+                when not uu["all_unique"](signal[3]) {
+                    change errors := push(errors, ["duplicate-signal-dependency", signal[0]])
+                }
+                when not uu["all_unique"](signal[4]) {
+                    change errors := push(errors, ["duplicate-signal-subscriber", signal[0]])
+                }
             }
             change ids := push(ids, signal[0])
         }
@@ -345,6 +352,7 @@ export craft application(app_id, root_node, global_style, signals, bindings, rou
     }
 
     vary errors := []
+    vary binding_targets := []
     each descriptor in bindings {
         when kind(descriptor) != "list" or size(descriptor) != 4 {
             change errors := push(errors, ["binding-shape"])
@@ -360,6 +368,14 @@ export craft application(app_id, root_node, global_style, signals, bindings, rou
             }
             when not includes(["text", "value", "checked", "disabled", "selected", "visible"], descriptor[3]) {
                 change errors := push(errors, ["binding-property"])
+            }
+            when kind(descriptor[2]) == "text" and kind(descriptor[3]) == "text" {
+                make binding_key := [descriptor[2], descriptor[3]]
+                when includes(binding_targets, binding_key) {
+                    change errors := push(errors, ["duplicate-binding-target", descriptor[2], descriptor[3]])
+                } otherwise {
+                    change binding_targets := push(binding_targets, binding_key)
+                }
             }
         }
     }
