@@ -15,7 +15,7 @@ export craft bc_type_is_valid(type_name) {
 }
 
 craft bc_binary_operator_is_valid(op) {
-    yield op == "+" or op == "-" or op == "*" or op == "/" or op == "//" or op == "%" or op == "**" or op == "==" or op == "!=" or op == "<" or op == "<=" or op == ">" or op == ">=" or op == "++"
+    yield op == "+" or op == "-" or op == "*" or op == "//" or op == "%" or op == "**" or op == "==" or op == "!=" or op == "<" or op == "<=" or op == ">" or op == ">=" or op == "++"
 }
 
 craft bc_unary_operator_is_valid(op) {
@@ -237,6 +237,9 @@ craft bc_lower_expression(node, parameters) {
         when size(node) < 3 { yield ["ERROR", "RPR-E5310 malformed unary node"] }
         when not bc_unary_operator_is_valid(node[1]) {
             yield ["ERROR", "RPR-E5304 unsupported unary operator"]
+        }
+        when node[1] == "-" and size(node[2]) >= 3 and node[2][0] == "literal" and node[2][1] == "NUMBER" {
+            yield ["OK", [["PUSH_CONST", "i64", "-" ++ node[2][2]]]]
         }
         make operand_result := bc_lower_expression(node[2], parameters)
         when operand_result[0] == "ERROR" { yield operand_result }
