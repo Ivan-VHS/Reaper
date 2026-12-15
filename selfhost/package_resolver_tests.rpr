@@ -5,12 +5,12 @@ import "package_contract.rpr" as package_contract
 make core_digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 make util_digest := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
 
-make dependencies := [
-    ["core-math", "1.2.0", core_digest, "local:/packages/core-math"],
-    ["base-types", "2.1.0", util_digest, "local:/packages/base-types"]
+make direct_dependencies := [
+    ["core-math", "1.2.0", core_digest, "local:/packages/core-math"]
 ]
-make manifest := package_contract["package_manifest"]("telemetry-app", "1.0.0", "1.0", dependencies)
-make lock := package_contract["package_lock"](manifest, dependencies)
+make lock_entries := push(direct_dependencies, ["base-types", "2.1.0", util_digest, "local:/packages/base-types"])
+make manifest := package_contract["package_manifest"]("telemetry-app", "1.0.0", "1.0", direct_dependencies)
+make lock := package_contract["package_lock"](manifest, lock_entries)
 make catalog := [
     ["core-math", "1.2.0", core_digest, "local:/packages/core-math", ["base-types"]],
     ["base-types", "2.1.0", util_digest, "local:/packages/base-types", []]
@@ -26,7 +26,7 @@ make resolved := resolver["package_resolve_offline"](
 assert(resolved[0] == "OK", "valid offline package closure must resolve")
 assert(resolved[1][0] == "REAPER_PACKAGE_RESOLUTION_V1", "resolver result schema mismatch")
 assert(resolved[1][3] == ["base-types", "core-math", "telemetry-app"], "dependency-first deterministic order mismatch")
-assert(resolved[1][4] == dependencies, "resolved lock entries must remain byte-identical")
+assert(resolved[1][4] == lock_entries, "resolved lock entries must remain byte-identical")
 
 make cache_miss := resolver["package_resolve_offline"](manifest, lock, catalog, ["core-math"], [core_digest])
 assert(cache_miss[0] == "ERR" and cache_miss[1] == "RPR-PKG-RES-0012", "missing offline artifact must fail closed")
@@ -48,15 +48,14 @@ make cycle_catalog := [
 make cycle := resolver["package_resolve_offline"](manifest, lock, cycle_catalog, ["core-math"], [core_digest, util_digest])
 assert(cycle[0] == "ERR" and cycle[1] == "RPR-PKG-RES-0014", "cyclic package graph must be rejected")
 
-make duplicate_roots := resolver["package_resolve_offline"](manifest, lock, catalog, ["core-math", "core-math"], [core_digest, util_digest])
-assert(duplicate_roots[0] == "ERR" and duplicate_roots[1] == "RPR-PKG-RES-0009", "duplicate root dependency must be rejected")
+make mismatched_roots := resolver["package_resolve_offline"](manifest, lock, catalog, ["base-types"], [core_digest, util_digest])
+assert(mismatched_roots[0] == "ERR" and mismatched_roots[1] == "RPR-PKG-RES-0016", "root dependencies must match the manifest")
 
 make orphan_digest := "1111111111111111111111111111111111111111111111111111111111111111"
-make orphan_dependencies := push(dependencies, ["unused-extra", "1.0.0", orphan_digest, "local:/packages/unused-extra"])
-make orphan_manifest := package_contract["package_manifest"]("telemetry-app", "1.0.0", "1.0", orphan_dependencies)
-make orphan_lock := package_contract["package_lock"](orphan_manifest, orphan_dependencies)
+make orphan_lock_entries := push(lock_entries, ["unused-extra", "1.0.0", orphan_digest, "local:/packages/unused-extra"])
+make orphan_lock := package_contract["package_lock"](manifest, orphan_lock_entries)
 make orphan_catalog := push(catalog, ["unused-extra", "1.0.0", orphan_digest, "local:/packages/unused-extra", []])
-make orphan := resolver["package_resolve_offline"](orphan_manifest, orphan_lock, orphan_catalog, ["core-math"], [core_digest, util_digest, orphan_digest])
+make orphan := resolver["package_resolve_offline"](manifest, orphan_lock, orphan_catalog, ["core-math"], [core_digest, util_digest, orphan_digest])
 assert(orphan[0] == "ERR" and orphan[1] == "RPR-PKG-RES-0013", "unreachable locked package must be rejected")
 
 emit "SELFHOST_PACKAGE_RESOLVER_OK"
