@@ -1,8 +1,8 @@
 # HopeYouRise Technology Roadmap v1
 
-**Owner:** Reaper  
-**Product:** HopeYouRise  
-**Contract family:** `hope-you-rise.* / v1`  
+**Owner:** Reaper
+**Product:** HopeYouRise
+**Contract family:** `hope-you-rise.* / v1`
 **Status:** executable Reaper validation contracts added; native render, asset I/O and platform execution remain unqualified.
 
 ## Direction
