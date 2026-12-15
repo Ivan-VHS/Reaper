@@ -12,6 +12,16 @@ on:
       - "include/reaper/dabi64.h"
       - "docs/DABI64_ABI.md"
       - "docs/DAK_DABI64_HOST.md"
+      - "scripts/dependency_audit.py"
+      - "pyproject.toml"
+      - "requirements*.txt"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "yarn.lock"
+      - "CMakeLists.txt"
   push:
     branches: [main, "hardening/**"]
     paths:
@@ -113,6 +123,44 @@ jobs:
             grep -qx "GENREFLOW_REAPER_CONTRACT:PASS" "$RUNNER_TEMP/$engine-1.txt"
             sha256sum "$RUNNER_TEMP/$engine-1.txt"
           done
+
+  dependency-integrity:
+    name: Dependency inventory and lock hygiene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Inventory direct dependencies and lock hygiene
+        run: |
+          set -euo pipefail
+          python scripts/dependency_audit.py --root . --output "$RUNNER_TEMP/reaper-dependency-audit.json"
+          python - "$RUNNER_TEMP/reaper-dependency-audit.json" <<'PY'
+          import json
+          import sys
+
+          report = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert report["schema"] == "repository-dependency-audit.v1"
+          assert isinstance(report["dependency_count"], int)
+          assert isinstance(report["unpinned_count"], int)
+          print(
+              "DEPENDENCY_AUDIT:PASS "
+              f"dependencies={report['dependency_count']} "
+              f"unpinned={report['unpinned_count']} "
+              f"lockfiles={len(report['lockfiles'])} "
+              f"pin_hygiene={report['pin_hygiene_score']}"
+          )
+          if not report["lockfile_present"]:
+              print("::warning::No recognized dependency lockfile is present; peer source pins remain separate from package lock coverage.")
+          if report["unpinned_count"]:
+              print("::warning::Unpinned direct dependencies were inventoried for explicit lockfile remediation.")
+          PY
 
   pytyliki-abi-repeatability:
     name: Pytyliki ABI and deterministic ELF64
