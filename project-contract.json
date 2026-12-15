@@ -448,6 +448,20 @@
         "docs/ENGINE_FOUNDRY_V1.md",
         "tests/test_self_hosting.py"
       ]
+    },
+    {
+      "id": "frontend.reaper-web-ui.v1",
+      "status": "partial",
+      "summary": "Reaper-authored semantic UI nodes, properties, style tokens, signal bindings, routes and named event descriptors, plus a bounded C17 browser-host event mailbox. Typed UI IR lowering, WebAssembly rendering, generated browser host bridge and full HTML/CSS/JavaScript frontend replacement are not implemented yet.",
+      "evidence": [
+        "dom/web/frontend.rpr",
+        "include/reaper/web_frontend.h",
+        "src/web_frontend.c",
+        "tests/test_web_frontend.c",
+        "tests/test_web_frontend.py",
+        "examples/web_frontend_smoke.rpr",
+        "docs/REAPER_WEB_FRONTEND_V1.md"
+      ]
     }
   ],
   "interfaces": [
