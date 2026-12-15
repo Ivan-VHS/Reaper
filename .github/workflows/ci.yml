@@ -190,9 +190,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
       - name: Configure native host profile
         run: cmake -S . -B build-ivhs-installer -DREAPER_BUILD_TESTS=ON
       - name: Build IVHS host probe and regression tests
         run: cmake --build build-ivhs-installer --target ivhs-installer-host reaper-ivhs-installer-host-tests --parallel 2
       - name: Run native host profile regression test
         run: ctest --test-dir build-ivhs-installer -R ivhs-installer-host --output-on-failure
+      - name: Build standalone IVHS Installer package
+        run: python tools/build_ivhs_installer_zipapp.py --output build-ivhs-installer/ivhs-installer.pyz
+      - name: Smoke test standalone package catalog
+        run: python build-ivhs-installer/ivhs-installer.pyz catalog --json
