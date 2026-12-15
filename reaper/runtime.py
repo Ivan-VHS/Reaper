@@ -1086,18 +1086,6 @@ class Interpreter:
             except (TypeError, ValueError, OverflowError) as error:
                 return ResultValue.err(str(error))
 
-        def result_map_ok(value: Any, function: Any) -> ResultValue:
-            return map_ok(value, function)
-
-        def result_map_err(value: Any, function: Any) -> ResultValue:
-            return map_err(value, function)
-
-        def zip2_ok(left: Any, right: Any) -> ResultValue:
-            return zip_results([left, right])
-
-        def zip3_ok(first: Any, second: Any, third: Any) -> ResultValue:
-            return zip_results([first, second, third])
-
         def max_or(values: Any, fallback: Any) -> Any:
             source = sequence(values)
             return max(source) if len(source) else fallback
@@ -1242,16 +1230,6 @@ class Interpreter:
         register("try_float", lambda value: parse_result(to_float_value, value), 1, 1)
         register("parse_rfc3339", parse_rfc3339_value, 1, 1)
         register("try_rfc3339", lambda value: parse_result(parse_rfc3339_value, value), 1, 1)
-        register("ok", ResultValue.ok, 1, 1)
-        register("err", ResultValue.err, 1, 1)
-        register("map_ok", result_map_ok, 2, 2)
-        register("map_err", result_map_err, 2, 2)
-        register("zip_ok", zip2_ok, 2, 2)
-        register("zip3_ok", zip3_ok, 3, 3)
-        register("result_is_ok", lambda value: require_result(value).is_ok, 1, 1)
-        register("result_is_err", lambda value: require_result(value).is_err, 1, 1)
-        register("result_value", lambda value: require_result(value).value, 1, 1)
-        register("result_error", lambda value: require_result(value).error, 1, 1)
         register("max_or", max_or, 2, 2)
         register("analysis_empty", analysis_empty, 0, 0)
         register("chunk", lambda values, width: self._chunk(sequence(values), width), 2, 2)
@@ -1261,7 +1239,6 @@ class Interpreter:
         register("reverse", lambda values: values[::-1] if isinstance(values, str) else list(reversed(sequence(values))), 1, 1)
         register("unique", lambda values: self._unique(sequence(values)), 1, 1)
         register("split", self._split_text, 2, 2)
-        register("join", self._join_text, 2, 2)
         register("trim", lambda value: self._require_text(value).strip(), 1, 1)
         register("lower", lambda value: self._require_text(value).lower(), 1, 1)
         register("upper", lambda value: self._require_text(value).upper(), 1, 1)
