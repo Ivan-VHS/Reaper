@@ -31,6 +31,16 @@ on:
       - "tests/test_ecosystem_contract_matrix.py"
       - "docs/ECOSYSTEM_CONTRACT_MATRIX_V1.md"
       - ".github/workflows/ecosystem-contract-matrix.yml"
+      - "scripts/dependency_audit.py"
+      - "pyproject.toml"
+      - "requirements*.txt"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "yarn.lock"
+      - "CMakeLists.txt"
   workflow_dispatch:
 
 permissions:
