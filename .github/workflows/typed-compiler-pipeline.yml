@@ -56,6 +56,12 @@ jobs:
         run: python -m reaper selfhost/typed_lowering_tests.rpr
       - name: Execute aggregate ABI classification checks
         run: python -m reaper selfhost/native_abi_tests.rpr
+      - name: Execute Reaper-authored x86-64 instruction encoder checks
+        run: python -m reaper selfhost/native_aot_x86_64_tests.rpr
+      - name: Execute verified LIR to x86-64 machine-code checks
+        run: python -m reaper selfhost/native_aot_x86_64_lir_tests.rpr
+      - name: Execute Reaper-authored static ELF64 image checks
+        run: python -m reaper selfhost/native_aot_elf64_tests.rpr
       - name: Execute fail-closed ELF/PE/linker/loader boundary checks
         run: python -m reaper selfhost/object_pipeline_tests.rpr
       - name: Validate target runtime smoke source
