@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from importlib import resources
 import os
 import platform
 import re
@@ -219,10 +220,12 @@ def detect_host(*, use_native_probe: bool = True) -> HostProfile:
 
 
 def load_catalog(path: str | Path | None = None) -> dict[str, Any]:
-    catalog_path = Path(path) if path else Path(__file__).with_name("ivhs_installer_catalog.v1.json")
     try:
-        raw = catalog_path.read_bytes()
-    except OSError as error:
+        if path is None:
+            raw = resources.files("reaper").joinpath("ivhs_installer_catalog.v1.json").read_bytes()
+        else:
+            raw = Path(path).expanduser().read_bytes()
+    except (OSError, ModuleNotFoundError, TypeError) as error:
         raise InstallerError(f"cannot read IVHS catalog: {error}") from error
     if len(raw) > MAX_CATALOG_BYTES:
         raise InstallerError("IVHS catalog exceeds the configured size limit")
