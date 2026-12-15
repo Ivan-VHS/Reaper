@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/ivhs.installer.catalog.v1.schema.json",
+  "title": "IVHS Installer Catalog v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "publisher", "platforms", "projects"],
+  "properties": {
+    "schema": {"const": "ivhs.installer.catalog.v1"},
+    "version": {"const": "1.0.0"},
+    "publisher": {"const": "Ivan-VHS"},
+    "platforms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["repository", "role", "status"],
+        "properties": {
+          "repository": {"type": "string", "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"},
+          "role": {"type": "string", "minLength": 1, "maxLength": 160},
+          "status": {"enum": ["adapter-contract-pending", "implemented", "verified"]}
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "repository", "release_api", "dependencies", "artifacts"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9.-]{0,63}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 160},
+          "repository": {"type": "string", "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"},
+          "release_api": {"type": "string", "format": "uri", "pattern": "^https://api\\.github\\.com/repos/Ivan-VHS/[A-Za-z0-9._-]+/releases$"},
+          "dependencies": {
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[a-z][a-z0-9.-]{0,63}$"}
+          },
+          "artifacts": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["target", "pattern", "format"],
+              "properties": {
+                "target": {"type": "string", "pattern": "^[a-z0-9]+-[a-z0-9_]+$"},
+                "pattern": {"type": "string", "maxLength": 256},
+                "format": {"enum": ["zip", "tar.gz", "tar.xz", "tar.bz2"]}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
