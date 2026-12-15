@@ -121,6 +121,31 @@ class Reaper2InstallerTests(unittest.TestCase):
         self.assertTrue((self.root / "sources" / "pytyliki" / ".git").is_dir())
         self.assertEqual(verification, [{"id": "pytyliki", "status": "verified"}])
 
+
+    def test_source_update_refuses_to_discard_local_changes(self) -> None:
+        source = self.installer.sources_dir / "pytyliki"
+        source.mkdir()
+        (source / ".git").mkdir()
+        local_file = source / "local-notes.txt"
+        local_file.write_text("keep my work", encoding="utf-8")
+        previous = {"kind": "source", "commit": SOURCE_COMMITS["pytyliki"]}
+
+        def fake_run(command, **kwargs):
+            self.assertEqual(command[3:], ["status", "--porcelain", "--untracked-files=all"])
+            return subprocess.CompletedProcess(command, 0, "?? local-notes.txt\\n", "")
+
+        with patch("reaper.reaper2.shutil.which", return_value="git"), patch(
+            "reaper.reaper2.subprocess.run", side_effect=fake_run
+        ):
+            with self.assertRaisesRegex(Reaper2Error, "has local changes"):
+                self.installer._stage_source(
+                    next(item for item in self.installer._packages.values() if item["id"] == "pytyliki"),
+                    previous,
+                )
+
+        self.assertEqual(local_file.read_text(encoding="utf-8"), "keep my work")
+        self.assertEqual(list(self.installer.staging_dir.iterdir()), [])
+
     def test_source_commit_mismatch_rolls_back_staging_directory(self) -> None:
         def fake_run(command, **kwargs):
             arguments = command[3:]

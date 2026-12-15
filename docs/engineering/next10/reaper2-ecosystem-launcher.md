@@ -31,9 +31,9 @@
 | 3 | Implement catalog validation, dependency ordering, activation registry, per-package atomic checkout, update/remove/verify and CLI | Implemented; tests added | Medium; Git execution mocked, real network installation not run |
 | 4 | Implement desktop catalog UI, search, category filtering, selection and background install operations | Implemented; runtime UI not opened | Medium; display server unavailable in the task environment |
 | 5 | Add native C17 dependency closure and deterministic topological install plan, with cycle and malformed-input tests | Implemented; build not run | Medium; CMake integration needs CI confirmation |
-| 6 | Add Python and C regression tests for idempotency, unknown IDs, cycles, symlinks, duplicate JSON keys and commit mismatch | Implemented; execution pending | Medium; local repository checkout unavailable |
+| 6 | Add Python and C regression tests for idempotency, unknown IDs, cycles, symlinks, duplicate JSON keys, state type/path mismatch, pinned commit mismatch and dirty source protection; compile/run the C17 test from Python CI | Implemented; execution pending | Medium; CI is queued and local checkout unavailable |
 | 7 | Register package entry points, bundle catalog data, add CMake test/install targets and document trust boundaries | Implemented | Medium; static diff review required |
-| 8 | Run focused Python tests, CMake configure/build and native test target; repair failures | Ready | Medium; requires CI or a local checkout with toolchains |
+| 8 | Run focused Python tests, compile/run the C17 selector and repository CI; repair failures | In progress | Medium; GitHub Actions workflows are queued |
 | 9 | Validate Windows/macOS/Linux data paths, Git availability diagnostics and GUI accessibility/keyboard behavior | Predicted | Medium; platform matrix needed |
 | 10 | Review PR diff, CI results, package catalog freshness and publish the next ten-stage horizon | Predicted | High after CI evidence |
 

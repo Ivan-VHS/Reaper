@@ -330,6 +330,8 @@ class Reaper2Installer:
                     raise Reaper2Error("Git origin differs from the catalog repository")
                 if head != record.get("commit") or head != package["commit"]:
                     raise Reaper2Error("installed source revision differs from the pinned catalog commit")
+                if self._source_changes(target):
+                    raise Reaper2Error("source checkout contains local changes")
             except Reaper2Error as error:
                 results.append({"id": package_id, "status": f"invalid: {error}"})
             else:
@@ -419,6 +421,12 @@ class Reaper2Installer:
                 pass
             raise
 
+    def _source_changes(self, target: Path) -> bool:
+        """Return whether tracked or untracked checkout files differ from HEAD."""
+        return bool(self._run_git(
+            ["status", "--porcelain", "--untracked-files=all"], target
+        ).strip())
+
     def _source_matches(self, package: Mapping[str, Any], record: Mapping[str, Any]) -> bool:
         target = self.sources_dir / str(package["id"])
         try:
@@ -431,6 +439,7 @@ class Reaper2Installer:
                 origin == f"https://github.com/{package['repository']}.git"
                 and head == package["commit"]
                 and head == record.get("commit")
+                and not self._source_changes(target)
             )
         except Reaper2Error:
             return False
@@ -449,6 +458,13 @@ class Reaper2Installer:
             raise Reaper2Error(
                 f"unmanaged source directory already exists for {package_id}; inspect it before installing"
             )
+        if target.exists() and previous is not None:
+            if previous.get("kind") != "source":
+                raise Reaper2Error(f"existing source directory has no source installation record: {package_id}")
+            if self._source_changes(target):
+                raise Reaper2Error(
+                    f"source checkout {package_id} has local changes; save or remove them before updating"
+                )
 
         staging = Path(tempfile.mkdtemp(prefix=f"{package_id}-", dir=str(self.staging_dir)))
         backup: Path | None = None
