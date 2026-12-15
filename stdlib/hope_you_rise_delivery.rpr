@@ -10,6 +10,7 @@ export make HYRD_BUNDLE_SCHEMA := "hope-you-rise.release-bundle/v1"
 export make HYRD_WORLD_SEED_SCHEMA := "hope-you-rise.world-seed/v1"
 export make HYRD_REPLAY_HEADER_SCHEMA := "hope-you-rise.replay-header/v1"
 export make HYRD_REPLAY_RECORD_SCHEMA := "hope-you-rise.replay-record/v1"
+export make HYRD_INTEGRATION_SCHEMA := "hope-you-rise.optional-integration/v1"
 
 export make HYRD_PLATFORMS := ["browser", "desktop", "mobile"]
 export make HYRD_APIS := ["webgpu", "webgl2", "vulkan", "d3d12", "metal", "gles3"]
@@ -18,6 +19,9 @@ export make HYRD_FEATURE_KINDS := ["runtime", "codec", "gaussian-splat", "neural
 export make HYRD_LINK_POLICIES := ["static", "dynamic", "data"]
 export make HYRD_SYMBOL_POLICIES := ["stripped-release"]
 export make HYRD_INPUT_KINDS := ["key", "button", "axis", "pointer"]
+export make HYRD_INTEGRATION_KINDS := ["analytics", "payments", "crash-reports"]
+export make HYRD_NETWORK_MODES := ["disabled", "consent-gated", "user-initiated"]
+export make HYRD_DATA_CLASSES := ["anonymous-aggregate", "transaction-token", "diagnostic-summary"]
 
 export craft hyrd_digest_valid(value) {
     yield pipeline["hyrp_digest_shape_valid"](value)
@@ -163,8 +167,8 @@ export craft hyrd_bundle_valid(bundle, external_byte_budget, maximum_packs) {
         make feature := hyrd_feature_find(bundle[3], feature_id)
         change selected_bytes := selected_bytes + feature[4]
     }
-    when bundle[5] > external_byte_budget or
-         bundle[6] > bundle[2][7] or
+    when selected_bytes > external_byte_budget - bundle[5] - bundle[6] or
+         bundle[5] + bundle[6] + selected_bytes > bundle[2][7] or
          bundle[8] != bundle[5] + bundle[6] + selected_bytes {
         yield false
     }
@@ -206,6 +210,40 @@ export craft hyrd_replay_header_valid(header) {
         hyrd_digest_valid(header[6]) and
         pipeline["hyrp_uint_valid"](header[7], pipeline["HYR_MAX_SAFE_INTEGER"]) and
         hyrd_digest_valid(header[8])
+}
+
+export craft hyrd_integration_valid(integration, maximum_queue_bytes) {
+    when kind(integration) != "list" {
+        yield false
+    }
+    when size(integration) != 9 or
+         integration[0] != HYRD_INTEGRATION_SCHEMA or
+         not pipeline["hyrp_text_valid"](integration[1], 1, 96) or
+         not pipeline["hyrp_one_of"](integration[2], HYRD_INTEGRATION_KINDS) or
+         not pipeline["hyrp_text_valid"](integration[3], 1, 64) or
+         not pipeline["hyrp_one_of"](integration[4], HYRD_NETWORK_MODES) or
+         integration[5] != true or
+         not pipeline["hyrp_uint_valid"](integration[6], maximum_queue_bytes) or
+         not pipeline["hyrp_uint_valid"](integration[7], 8760) or
+         not pipeline["hyrp_one_of"](integration[8], HYRD_DATA_CLASSES) {
+        yield false
+    }
+    when integration[4] == "disabled" {
+        yield integration[6] == 0
+    }
+    when integration[2] == "payments" {
+        yield integration[4] == "user-initiated" and
+            integration[8] == "transaction-token"
+    }
+    when integration[2] == "analytics" {
+        yield integration[4] == "consent-gated" and
+            integration[8] == "anonymous-aggregate"
+    }
+    when integration[2] == "crash-reports" {
+        yield integration[4] == "consent-gated" and
+            integration[8] == "diagnostic-summary"
+    }
+    yield false
 }
 
 export craft hyrd_replay_record_valid(record, expected_sequence, previous_tick) {
