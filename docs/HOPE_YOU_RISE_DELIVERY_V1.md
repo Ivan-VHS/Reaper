@@ -60,6 +60,18 @@ Each input record contains a contiguous sequence number, non-decreasing simulati
 
 The replay envelope describes authoritative input/state provenance. It does not claim that all render effects are deterministic. GPU timing, presentation scheduling, neural denoising/upscaling and other best-effort visual passes remain outside gameplay-state replay unless a provider explicitly qualifies repeatable output. DAK continues to own the live simulation and its native rollback/replay ring; HopeYouRise validates portable replay metadata and later consumes a versioned simulation snapshot.
 
+## Optional platform integrations
+
+The same module validates optional adapter descriptors for analytics, crash reports and payments. There is no mandatory SDK dependency in the player bundle.
+
+- Analytics must be consent-gated and restricted to anonymous aggregate records.
+- Crash reports must be consent-gated and restricted to diagnostic summaries.
+- Payments must be explicitly user-initiated and carry transaction tokens, not raw payment credentials.
+- A disabled integration cannot retain an outbound queue.
+- Queue capacity and retention are caller-bounded in the descriptor.
+
+These are admission rules only. A real platform adapter must still implement user consent, platform policy, secure token handling, idempotency, refunds/receipt validation and deletion/retention controls. The engine does not store card data or silently transmit telemetry.
+
 ## Verification
 
 Run the focused HopeYouRise suites:
