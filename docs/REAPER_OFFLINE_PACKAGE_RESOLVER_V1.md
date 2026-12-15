@@ -22,12 +22,13 @@ The lock contains the complete resolved closure, including transitive packages, 
 ## Resolution pipeline
 
 1. Validate `REAPER_PACKAGE_V1` and `REAPER_LOCK_V1` using the existing package contract.
-2. Validate every catalog row, package name, semantic version, SHA-256 shape, source and dependency name.
-3. Reject duplicate package names, duplicate/self dependencies, missing transitive catalog entries and lock/catalog identity drift.
-4. Require every locked digest to be present in the supplied local cache digest set.
-5. Walk the root dependency closure and reject unreachable entries in the lock.
-6. Build a graph with the root package and every locked package; use the Reaper module graph's deterministic topological resolver. Cycles and unknown dependencies fail closed.
-7. Return `REAPER_PACKAGE_RESOLUTION_V1` with dependency-first order and the unchanged lock entries.
+2. Derive the root dependency names from the manifest and require the resolver's root list to match them exactly.
+3. Validate every catalog row, package name, semantic version, SHA-256 shape, source and dependency name.
+4. Reject duplicate package names, duplicate/self dependencies, missing transitive catalog entries and lock/catalog identity drift.
+5. Require every locked digest to be present in the supplied local cache digest set.
+6. Walk the root dependency closure and reject unreachable entries in the lock.
+7. Build a graph with the root package and every locked package; use the Reaper module graph's deterministic topological resolver. Cycles and unknown dependencies fail closed.
+8. Return `REAPER_PACKAGE_RESOLUTION_V1` with dependency-first order and the unchanged lock entries.
 
 ## Diagnostics
 
@@ -41,6 +42,7 @@ The lock contains the complete resolved closure, including transitive packages, 
 | `RPR-PKG-RES-0013` | Lock includes an unreachable package |
 | `RPR-PKG-RES-0014` | Dependency graph is invalid, including cycles |
 | `RPR-PKG-RES-0015` | Cache digest inventory is malformed, duplicated or over its bound |
+| `RPR-PKG-RES-0016` | Resolver root dependencies do not match the package manifest |
 
 ## Acceptance
 
