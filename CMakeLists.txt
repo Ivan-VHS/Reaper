@@ -200,6 +200,21 @@ endif()
 set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 
+add_library(reaper2_catalog STATIC src/reaper2_catalog.c)
+target_include_directories(reaper2_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper2_catalog PRIVATE /W4)
+else()
+    target_compile_options(reaper2_catalog PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper2-catalog-tests tests/test_reaper2_catalog.c)
+    target_link_libraries(reaper2-catalog-tests PRIVATE reaper2_catalog)
+    reaper_enable_native_test_assertions(reaper2-catalog-tests)
+    add_test(NAME native-reaper2-catalog-selection COMMAND reaper2-catalog-tests)
+endif()
+
 add_library(reaper_system STATIC src/system.c)
 target_include_directories(reaper_system PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
@@ -618,6 +633,9 @@ install(TARGETS reaper_ffi_shared
  ARCHIVE DESTINATION lib
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
+install(TARGETS reaper2_catalog ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
 install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
+
+install(FILES include/reaper/system_runtime.h include/reaper/reaper2_catalog.h DESTINATION include/reaper)
