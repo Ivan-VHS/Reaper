@@ -39,6 +39,9 @@ export craft package_catalog_validate(manifest, lock, catalog) {
     when kind(catalog) != "list" or size(catalog) != size(lock[4]) {
         yield package_resolution_error("RPR-PKG-RES-0002", "catalog must contain every locked package exactly once")
     }
+    when size(catalog) > 1023 {
+        yield package_resolution_error("RPR-PKG-RES-0002", "package graph exceeds the 1,023 dependency v1 limit")
+    }
 
     vary names := []
     vary index := 0
@@ -120,6 +123,23 @@ export craft package_graph_reachable(catalog, root_dependencies) {
     yield ["OK", reachable]
 }
 
+export craft package_cache_validate(cached_digests) {
+    when kind(cached_digests) != "list" or size(cached_digests) > 4096 {
+        yield package_resolution_error("RPR-PKG-RES-0015", "cache digest set is invalid or exceeds the v1 limit")
+    }
+    vary seen := []
+    each digest in cached_digests {
+        when not package_contract["valid_sha256"](digest) {
+            yield package_resolution_error("RPR-PKG-RES-0015", "cache contains a malformed SHA-256 digest")
+        }
+        when contains(seen, digest) {
+            yield package_resolution_error("RPR-PKG-RES-0015", "cache digest set contains duplicates")
+        }
+        change seen := push(seen, digest)
+    }
+    yield ["OK", size(seen)]
+}
+
 export craft package_resolve_offline(manifest, lock, catalog, root_dependencies, cached_digests) {
     make catalog_check := package_catalog_validate(manifest, lock, catalog)
     when catalog_check[0] != "OK" { yield catalog_check }
@@ -131,6 +151,8 @@ export craft package_resolve_offline(manifest, lock, catalog, root_dependencies,
         yield package_resolution_error("RPR-PKG-RES-0011", "root package cannot also appear as a dependency")
     }
 
+    make cache_shape := package_cache_validate(cached_digests)
+    when cache_shape[0] != "OK" { yield cache_shape }
     make cache_check := package_contract["offline_dependencies_available"](lock, cached_digests)
     when cache_check[0] != "OK" {
         yield package_resolution_error("RPR-PKG-RES-0012", "offline cache is incomplete: " ++ cache_check[1])
