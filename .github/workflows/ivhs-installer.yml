@@ -1,0 +1,99 @@
+name: IVHS-Installer
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "ivhs_installer/**"
+      - "scripts/name_ivhs_installer_binary.py"
+      - "tests/test_ivhs_installer.py"
+      - "policy/ivhs_installer_v1.rpr"
+      - "pyproject.toml"
+      - ".github/workflows/ivhs-installer.yml"
+  pull_request:
+    paths:
+      - "ivhs_installer/**"
+      - "scripts/name_ivhs_installer_binary.py"
+      - "tests/test_ivhs_installer.py"
+      - "policy/ivhs_installer_v1.rpr"
+      - "pyproject.toml"
+      - ".github/workflows/ivhs-installer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Installer tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run installer tests
+        run: python -m unittest discover -s tests -p "test_ivhs_installer.py" -v
+      - name: Check CLI
+        run: |
+          python -m ivhs_installer --version
+          python -m ivhs_installer platform
+          python -m ivhs_installer catalog
+
+  build:
+    name: Build standalone installer (${{ matrix.os }})
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: ubuntu-latest
+          - os: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install packager
+        run: python -m pip install --upgrade pyinstaller
+      - name: Build one-file application
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile
+          --name IVHS-Installer
+          --collect-data ivhs_installer -m ivhs_installer
+      - name: Add host OS and architecture to artifact name
+        run: python scripts/name_ivhs_installer_binary.py
+      - name: Upload standalone binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: IVHS-Installer-${{ runner.os }}
+          path: dist/IVHS-Installer-*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Attach standalone installers to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
