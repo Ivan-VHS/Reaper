@@ -5,24 +5,25 @@
 ## Publishing principles
 
 - Lead with a factual one-line statement of the language, audience and primary workflow.
-- Keep theme-aware hero, CI/license badges, navigation and the quick start near the top.
+- Keep the repository-specific hero, CI/license badges, navigation and the quick start near the top.
+- Prefer a single deliberate visual direction over plain light-background template mockups.
 - Distinguish the Python compatibility reference runtime from the partial native C17 track everywhere.
 - Label Windows screenshots, authored diagrams and planned UI concepts accurately.
 - A documentation refresh is not a software release and must not invent a language version or a passing CI state.
 
 ## README sequence
 
-Adaptive hero → one-line pitch → badges/navigation → maturity boundary → requirements and quick start → documentation-revival comparison → implementation matrix → visual overview → Mermaid architecture → real configuration/trust boundaries → repository map → verification and roadmap links → contribution/license.
+Product hero → one-line pitch → badges/navigation → maturity boundary → requirements and quick start → documentation-revival comparison → implementation matrix → verified product screenshots or repository-specific technical atlas → Mermaid architecture → real configuration/trust boundaries → repository map → verification and roadmap links → contribution/license.
 
 ## Hero assets
 
-Use `assets/readme/hero-banner-light.svg` and `assets/readme/hero-banner-dark.svg` with the same viewBox/dimensions. Select with `<picture>` and `prefers-color-scheme`; keep accessible fallback alt text. SVG assets must be self-contained and use no external network resources.
+Use the single dark Reaper hero asset at `assets/readme/hero-banner-dark.svg` with accessible fallback alt text. Do not add a plain light-background duplicate or a theme-switching picture pair. SVG assets must be self-contained and use no external network resources.
 
 ## Screenshots and architecture visuals
 
 - Use the original committed Studio capture in `assets/screenshots/` and link to its full-size file.
-- Keep the workflow illustration under `assets/readme/`; do not call it a screenshot.
-- Use a two-column, one-row visual grid where the screen width allows it.
+- Prefer repository-specific, technically informative diagrams in `docs/visual-atlas/`; avoid generic white-background cards and top navigation strips presented as product UI.
+- Do not call architecture diagrams screenshots.
 - Add meaningful alt text and captions. Never depict a planned native compiler or IDE surface as implemented.
 - If no verified capture exists, say so and use clearly labelled schematics.
 
