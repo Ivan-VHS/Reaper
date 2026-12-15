@@ -10,7 +10,11 @@ The first catalog contains Reaper Studio, Pytyliki Workbench, OPlague Workbench,
 
 The installer detects the current OS and CPU architecture independently. v1 has explicit naming aliases for Windows, Linux and macOS, plus a generic portable-archive path for other Python-supported host OS names and machine architectures. A release asset is eligible only when its filename explicitly identifies both OS and architecture (or marks the architecture as universal). An arbitrary `app.zip` is never assumed to be portable. The generic path does not make a Windows-only executable portable; each project must publish a build for the exact host.
 
-A project becomes installable on a platform only after its GitHub Release publishes a supported portable archive for that platform. v1 supports ZIP and tar archives. Native package formats such as MSI, PKG, DMG, DEB and RPM are intentionally not executed or installed in this first pass; they need dedicated, reviewed OS package-manager adapters.
+A project becomes installable on a platform only after its GitHub Release publishes a supported portable archive for that platform. IVHS v1 uses one canonical ZIP name: `ivhs-<product-id>-<platform-id>.zip`. Platform IDs are `windows-x64`, `linux-x64`, `macos-x64` and `macos-arm64`. The same archive contract applies to all eight catalog products.
+
+The release publication contract is documented in [IVHS_RELEASE_CONTRACT_V1.md](IVHS_RELEASE_CONTRACT_V1.md) and the manifest schema is in [ivhs.application-release.v1.schema.json](../schemas/ivhs.application-release.v1.schema.json). Each archive must contain `ivhs-app.json` identifying publisher, product, version, source commit, operating system, CPU architecture and entrypoint. The GitHub Release also attaches `IVHS-RELEASE-MANIFEST.json` and `SHA256SUMS.txt`. Standard IVHS assets are rejected when their application manifest is absent, mismatched or targeted at a different OS/architecture. Legacy non-IVHS archive names remain supported during migration.
+
+Native package formats such as MSI, PKG, DMG, DEB and RPM are intentionally not executed or installed in this first pass; they need dedicated, reviewed OS package-manager adapters.
 
 DAK is not treated as a Linux alias. Its native host adapter can be added after DAK exposes a stable userspace, filesystem, process and package-install contract. The portable-archive path can work on a future DAK userspace only when that runtime can execute the IVHS-Installer host program and the app release publishes a DAK-compatible archive.
 
@@ -36,23 +40,26 @@ DAK is not treated as a Linux alias. Its native host adapter can be added after 
 
 Each product and release tag has its own versioned directory. Existing versions are preserved; installation does not silently overwrite them.
 
-## Optional app manifest
+## Application manifest
 
-A release archive may include an `ivhs-app.json` at its root:
+Every standard IVHS archive must contain an `ivhs-app.json` at its root. A Windows x64 package has this shape:
 
 ```json
 {
+  "schema": "ivhs.application-release",
   "schema_version": 1,
+  "publisher": "Ivan-VHS",
   "product_id": "reaper-studio",
-  "entrypoints": {
-    "windows": "Reaper-Studio.exe",
-    "linux": "Reaper-Studio",
-    "macos": "Reaper-Studio.app"
-  }
+  "product_name": "Reaper Studio",
+  "version": "v1.2.3",
+  "repository": "Ivan-VHS/Reaper",
+  "source": {"ref": "v1.2.3", "commit": "<40-character source commit>"},
+  "platform": {"os": "windows", "architecture": "x86_64", "id": "windows-x64"},
+  "entrypoints": {"windows": "Reaper-Studio.exe"}
 }
 ```
 
-The installer validates that the current-host entrypoint exists and records it in `IVHS-INSTALL.json`. It does not launch it. Archives without this optional manifest are still installed as portable application payloads.
+The installer validates the schema marker, publisher, product ID, repository, release tag, OS, architecture and declared entrypoint before moving the staged payload into its versioned installation directory. It records the validated entrypoint in `IVHS-INSTALL.json`; it does not execute it. Legacy archives without the IVHS filename prefix remain installable under the older, less strict compatibility path.
 
 ## CLI
 
@@ -71,4 +78,6 @@ ivhs-installer install-all --include-prereleases --require-checksum
 
 ## Maturity and current limits
 
-This is the first usable package/install core, not a claim that every catalog app already publishes a build for every platform. The installer dynamically detects actual release assets and reports unsupported combinations instead of installing a mismatched binary. Releasing true cross-platform coverage also requires each application repository to publish Windows, Linux and macOS assets and preferably GitHub SHA-256 digests. The standalone installer itself is built for Windows, Linux and macOS by `.github/workflows/ivhs-installer.yml` on version tags. Other Python-supported OS targets can run from source once Python 3.10+ is available; standalone binaries for those hosts still need dedicated CI runners/build jobs.
+This integration standardizes publication for the eight catalog applications. The release workflow changes are being proposed in one PR per application; they do not rewrite existing published releases. At this stage the product workflows package Windows x64 desktop applications. DAK's existing Linux job produces a validated executable but not a complete deployed runtime archive, so it is not exposed as an installable Linux release. No macOS target is claimed yet. Each repository can add `linux-x64`, `macos-x64` or `macos-arm64` by building, bundling, smoke-testing and publishing that exact target with the same helper. IVHS-Installer automatically exposes only the assets actually published for the detected host.
+
+The installer executable itself is built for Windows, Linux and macOS by `.github/workflows/ivhs-installer.yml` on version tags. Other Python-supported OS targets can run the source package once Python 3.10+ is available; standalone binaries for those hosts still need dedicated CI runners/build jobs.
