@@ -1068,7 +1068,7 @@ class Interpreter:
 
         def parse_rfc3339_value(value: Any) -> datetime:
             value = self._require_text(value)
-            fractional = re.search(r"\\.(\\d+)(?=Z$|[+-]\\d{2}:?\\d{2}$)", value)
+            fractional = re.search(r"\.(\d+)(?=Z$|[+-]\d{2}:?\d{2}$)", value)
             if fractional is not None and len(fractional.group(1)) > 6:
                 raise ValueError("fractional seconds must contain at most six digits")
             normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
