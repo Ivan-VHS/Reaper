@@ -5,12 +5,36 @@ on:
     branches: [main, "feat/**", "integration/**"]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "27 03 * * 1"
 
 permissions:
   contents: read
 
 jobs:
+  fast-smoke:
+    name: Fast smoke (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compile Reaper package and tests
+        run: python -m compileall -q reaper tests
+      - name: Check conformance traceability tests
+        run: node --test tests/conformance-traceability.test.mjs
+      - name: Smoke-check the canonical Reaper example
+        run: python -m reaper --check examples/flow.rpr
+
   genreflow-bootstrap:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: Verify (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -24,7 +48,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Validate GENREFLOW domain contract
         run: python -m reaper --check domains/genreflow/conformance.rpr
       - name: Execute GENREFLOW contract on reference engine
@@ -61,6 +85,7 @@ jobs:
           NODE
 
   test:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     strategy:
@@ -69,7 +94,10 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - name: Validate conformance requirement traceability
