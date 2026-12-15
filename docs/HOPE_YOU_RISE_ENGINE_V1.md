@@ -1,9 +1,9 @@
 # HopeYouRise Engine v1
 
 **Language owner:** Reaper  
-**Contract:** \`hope-you-rise.engine/v1\`  
-**Source module:** \`stdlib/hope_you_rise.rpr\`  
-**Verification:** tree-walk and bytecode VM differential test in \`tests/test_hope_you_rise.py\`
+**Contract:** `hope-you-rise.engine/v1`  
+**Source module:** `stdlib/hope_you_rise.rpr`  
+**Verification:** tree-walk and bytecode VM differential test in `tests/test_hope_you_rise.py`
 
 ## Purpose
 
@@ -15,21 +15,21 @@ This first vertical slice makes Reaper responsible for graphics mathematics, cam
 
 | Area | v1 capability | Evidence |
 |---|---|---|
-| Numeric foundation | bounded scalar, vector and fixed-format descriptor validation | \`hyr_number_between\`, \`hyr_vec3_valid\` |
-| Vector math | create, add, subtract, scale, dot and cross | \`hyr_vec3_*\` |
-| 3D transforms | row-major 4×4 identity, multiplication and homogeneous point transform | \`hyr_matrix4_*\` |
-| Camera | orthonormal basis validation and view matrix construction | \`hyr_view_matrix\` |
-| Projection | perspective and orthographic projection matrix builders | \`hyr_*_projection\` |
-| Viewport | target-bounded viewport rectangles | \`hyr_viewport_*\` |
-| Visibility foundation | axis-aligned 3D bounds and intersection test | \`hyr_bounds3_*\` |
-| Asset contracts | mesh, texture and physically based material descriptors | \`hyr_mesh_valid\`, \`hyr_texture_valid\`, \`hyr_material_valid\` |
-| Scene identity | generation-qualified entity handles and monotonic world generations | \`hyr_entity_handle_valid\` |
-| Rendering interface | validated draw packets, ordered render batches and bounded frame descriptors | \`hyr_draw_command_valid\`, \`hyr_frame_valid\` |
-| Runtime policy | fixed-step profile and frame/backlog admission | \`hyr_profile_valid\`, \`hyr_frame_admissible\` |
+| Numeric foundation | bounded scalar, vector and fixed-format descriptor validation | `hyr_number_between`, `hyr_vec3_valid` |
+| Vector math | create, add, subtract, scale, dot and cross | `hyr_vec3_*` |
+| 3D transforms | row-major 4×4 identity, multiplication and homogeneous point transform | `hyr_matrix4_*` |
+| Camera | orthonormal basis validation and view matrix construction | `hyr_view_matrix` |
+| Projection | perspective and orthographic projection matrix builders | `hyr_*_projection` |
+| Viewport | target-bounded viewport rectangles | `hyr_viewport_*` |
+| Visibility foundation | axis-aligned 3D bounds and intersection test | `hyr_bounds3_*` |
+| Asset contracts | mesh, texture and physically based material descriptors | `hyr_mesh_valid`, `hyr_texture_valid`, `hyr_material_valid` |
+| Scene identity | generation-qualified entity handles and monotonic world generations | `hyr_entity_handle_valid` |
+| Rendering interface | validated draw packets, ordered render batches and bounded frame descriptors | `hyr_draw_command_valid`, `hyr_frame_valid` |
+| Runtime policy | fixed-step profile and frame/backlog admission | `hyr_profile_valid`, `hyr_frame_admissible` |
 
 Matrices are row-major and use column-vector multiplication. The perspective projection helper accepts a precomputed vertical focal scale (normally \(1 / \tan(\mathrm{FOV}_y / 2)\)); it deliberately does not hide transcendental math or a platform math dependency. Camera basis vectors must be unit length and mutually orthogonal within the documented numeric tolerance.
 
-The API uses explicit \`["OK", value]\` / \`["ERR", code]\` results for constructors and operations that can reject input. Validators return booleans. All resource and draw identifiers are bounded, and entity handles include a nonzero generation to prevent stale-slot reuse.
+The API uses explicit `["OK", value]` / `["ERR", code]` results for constructors and operations that can reject input. Validators return booleans. All resource and draw identifiers are bounded, and entity handles include a nonzero generation to prevent stale-slot reuse.
 
 ## Runtime boundary
 
@@ -59,8 +59,8 @@ Each roadmap item needs implementation, backend qualification, positive/negative
 
 Run:
 
-\`\`\`sh
+```sh
 python -m unittest tests.test_hope_you_rise -v
-\`\`\`
+```
 
 The test executes the same Reaper source module on the tree-walk runtime and bytecode VM. It verifies vector and matrix operations, camera/projection construction, viewport and bounds checks, asset/material descriptors, draw ordering, stale-world rejection and frame-budget admission. This is a Reaper runtime parity check for the implemented policy/math slice; it is not evidence of native GPU rendering or full engine parity.

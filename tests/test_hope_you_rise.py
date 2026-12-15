@@ -31,6 +31,8 @@ assert(dotted[1] == 32.0, "dot product works")
 assert(crossed[1][1] == -3.0 and crossed[1][2] == 6.0 and crossed[1][3] == -3.0, "cross product works")
 assert(not hyr["hyr_vec3_valid"]([hyr["HYR_VECTOR3_SCHEMA"], true, 0, 0]), "boolean is not a vector component")
 assert(hyr["hyr_vec3_make"](1000001.0, 0.0, 0.0)[0] == "ERR", "vector range is bounded")
+make max_vector := hyr["hyr_vec3_make"](1000000.0, 0.0, 0.0)
+assert(hyr["hyr_vec3_add"](max_vector[1], max_vector[1])[0] == "ERR", "vector arithmetic rejects range overflow")
 
 make identity := hyr["hyr_matrix4_identity"]()
 make matrix_product := hyr["hyr_matrix4_multiply"](identity, identity)
@@ -39,6 +41,8 @@ make translated_matrix := [hyr["HYR_MATRIX4_SCHEMA"], 1.0, 0.0, 0.0, 10.0, 0.0, 
 make translated_point := hyr["hyr_matrix4_transform_point"](translated_matrix, one[1])
 assert(hyr["hyr_matrix4_valid"](identity), "identity matrix is valid")
 assert(matrix_product[0] == "OK" and matrix_product[1] == identity, "matrix multiplication works")
+make large_matrix := [hyr["HYR_MATRIX4_SCHEMA"], 1000000.0, 0.0, 0.0, 0.0, 0.0, 1000000.0, 0.0, 0.0, 0.0, 0.0, 1000000.0, 0.0, 0.0, 0.0, 0.0, 1000000.0]
+assert(hyr["hyr_matrix4_multiply"](large_matrix, large_matrix)[0] == "ERR", "matrix multiplication rejects range overflow")
 assert(transformed[0] == "OK" and transformed[1][1] == 1.0 and transformed[1][2] == 2.0 and transformed[1][3] == 3.0, "identity transforms a point")
 assert(translated_point[0] == "OK" and translated_point[1][1] == 11.0 and translated_point[1][2] == 2.0 and translated_point[1][3] == 3.0, "matrix translation transforms a point")
 
@@ -83,6 +87,7 @@ assert(hyr["hyr_profile_valid"](profile), "default engine profile is valid")
 assert(hyr["hyr_entity_handle_valid"](handle, profile[4]), "generation-qualified entity handle is valid")
 assert(hyr["hyr_draw_command_valid"](draw, 41, profile[4]), "draw packet is valid")
 assert(hyr["hyr_render_batch_valid"](batch, 41, 0, 0, profile[4], profile[5]), "ordered render batch is valid")
+assert(not hyr["hyr_render_batch_valid"]([], 0, 0, 0, profile[4], profile[5]), "empty batch still validates world identity")
 assert(not hyr["hyr_draw_command_valid"](draw, 42, profile[4]), "cross-world draw packet is rejected")
 assert(not hyr["hyr_render_batch_valid"]([draw, draw], 41, 0, 0, profile[4], profile[5]), "duplicate sequence is rejected")
 make frame := [hyr["HYR_FRAME_SCHEMA"], 1, 41, 16666667, viewport[1], batch]
