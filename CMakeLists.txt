@@ -299,6 +299,7 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-ivhs-installer-host-tests PRIVATE reaper_ivhs_installer_host)
  reaper_enable_native_test_assertions(reaper-ivhs-installer-host-tests)
  add_test(NAME ivhs-installer-host-v1 COMMAND reaper-ivhs-installer-host-tests)
+ add_test(NAME ivhs-installer-host-cli-json COMMAND ivhs-installer-host --json)
 
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_include_directories(reaper-resource-runtime-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
