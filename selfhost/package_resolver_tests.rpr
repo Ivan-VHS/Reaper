@@ -31,6 +31,9 @@ assert(resolved[1][4] == dependencies, "resolved lock entries must remain byte-i
 make cache_miss := resolver["package_resolve_offline"](manifest, lock, catalog, ["core-math"], [core_digest])
 assert(cache_miss[0] == "ERR" and cache_miss[1] == "RPR-PKG-RES-0012", "missing offline artifact must fail closed")
 
+make duplicate_cache := resolver["package_resolve_offline"](manifest, lock, catalog, ["core-math"], [core_digest, util_digest, core_digest])
+assert(duplicate_cache[0] == "ERR" and duplicate_cache[1] == "RPR-PKG-RES-0015", "duplicate cache digests must be rejected")
+
 make altered_catalog := [
     ["core-math", "1.2.0", util_digest, "local:/packages/core-math", ["base-types"]],
     ["base-types", "2.1.0", util_digest, "local:/packages/base-types", []]
