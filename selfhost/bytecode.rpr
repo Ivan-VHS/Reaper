@@ -10,12 +10,12 @@
 # The verifier simulates stack depth before execution. This is a structural
 # verifier, not a VM implementation or a claim of native-code parity.
 
-craft bc_type_is_valid(type_name) {
-    yield type_name == "i64" or type_name == "u64" or type_name == "f64" or type_name == "bool" or type_name == "string" or type_name == "unit"
+export craft bc_type_is_valid(type_name) {
+    yield type_name == "i64" or type_name == "u64" or type_name == "bool" or type_name == "string" or type_name == "unit"
 }
 
 craft bc_binary_operator_is_valid(op) {
-    yield op == "+" or op == "-" or op == "*" or op == "/" or op == "//" or op == "%" or op == "**" or op == "==" or op == "!=" or op == "<" or op == "<=" or op == ">" or op == ">=" or op == "and" or op == "or" or op == "++" or op == "::"
+    yield op == "+" or op == "-" or op == "*" or op == "/" or op == "//" or op == "%" or op == "**" or op == "==" or op == "!=" or op == "<" or op == "<=" or op == ">" or op == ">=" or op == "++"
 }
 
 craft bc_unary_operator_is_valid(op) {
@@ -151,7 +151,7 @@ craft bc_verify_function(function_item) {
     yield ["OK", maximum_depth]
 }
 
-craft bc_verify(module_item) {
+export craft bc_verify(module_item) {
     when size(module_item) != 3 or module_item[0] != "REAPER_BC" or module_item[1] != 1 {
         yield ["ERROR", "unsupported bytecode header or version"]
     }
@@ -259,7 +259,7 @@ craft bc_lower_expression(node, parameters) {
     yield ["ERROR", "RPR-E5301 expression form is not supported by the bytecode lowerer"]
 }
 
-craft bc_compile_expression(expression_result, parameters) {
+export craft bc_compile_expression(expression_result, parameters) {
     when size(expression_result) != 2 or expression_result[0] != "OK" {
         yield ["ERROR", "RPR-E5306 parser result is not successful"]
     }
