@@ -103,6 +103,29 @@ assert(not delivery["hyrd_replay_journal_valid"](replay_header, [record_1, recor
 assert(not delivery["hyrd_replay_journal_valid"](replay_header, [record_1, record_2], 100, 20), "header record count must match journal length")
 assert(not delivery["hyrd_replay_journal_valid"](replay_header, [record_1, record_2, record_3], 100, 2), "maximum replay tick span is enforced")
 
+make analytics_adapter := [
+    delivery["HYRD_INTEGRATION_SCHEMA"], "local-analytics", "analytics",
+    "adapter-v1", "consent-gated", true, 65536, 24, "anonymous-aggregate"
+]
+make payment_adapter := [
+    delivery["HYRD_INTEGRATION_SCHEMA"], "store-checkout", "payments",
+    "adapter-v1", "user-initiated", true, 0, 0, "transaction-token"
+]
+assert(delivery["hyrd_integration_valid"](analytics_adapter, 1048576), "analytics is optional, consent-gated and data-minimal")
+assert(delivery["hyrd_integration_valid"](payment_adapter, 1048576), "payments require explicit user-initiated flow and token-only records")
+assert(not delivery["hyrd_integration_valid"]([
+    delivery["HYRD_INTEGRATION_SCHEMA"], "silent-analytics", "analytics",
+    "adapter-v1", "consent-gated", false, 0, 24, "anonymous-aggregate"
+], 1048576), "external integrations require explicit consent")
+assert(not delivery["hyrd_integration_valid"]([
+    delivery["HYRD_INTEGRATION_SCHEMA"], "automatic-checkout", "payments",
+    "adapter-v1", "consent-gated", true, 0, 0, "transaction-token"
+], 1048576), "payments must be user initiated")
+assert(not delivery["hyrd_integration_valid"]([
+    delivery["HYRD_INTEGRATION_SCHEMA"], "analytics-buffer", "analytics",
+    "adapter-v1", "disabled", true, 1024, 24, "anonymous-aggregate"
+], 1048576), "disabled integrations cannot retain outbound buffers")
+
 emit "HOPE_YOU_RISE_DELIVERY_V1:PASS"
 '''
 
