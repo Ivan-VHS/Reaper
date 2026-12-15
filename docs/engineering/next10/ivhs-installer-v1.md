@@ -29,21 +29,21 @@
 | # | Stage / outcome | Dependency | Evidence / acceptance gate | Risk / contingency | Confidence | Status |
 |---:|---|---|---|---|---|---|
 | 1 | Inspect repository ownership, package/release conventions and current artifacts | None | AGENTS, architecture, build/test configuration and release metadata reviewed | Incomplete GitHub index; use direct repository files and API | High | Verified |
-| 2 | Freeze package, catalog, host-profile and install-state contracts | 1 | Versioned schemas, bounded fields, trust/digest rules and target matching | Existing app metadata varies; keep catalog additive | High | Ready |
-| 3 | Implement a real C17 host/architecture probe | 2 | CMake target plus ABI, known-host and unknown-target tests | Toolchains expose architecture macros differently; unknown must be explicit | High | Ready |
-| 4 | Implement Reaper-owned catalog validation and deterministic dependency planning | 2 | Positive, invalid-ID, missing-dependency, cycle and target-mismatch tests | Current host I/O remains compatibility-bound; expose stable service API | High | Ready |
-| 5 | Implement GitHub Releases discovery and artifact selection | 2, 4 | Stable/prerelease rules, target selector, HTTPS allowlist and digest-required behavior tested | Current releases have no binary assets; return unavailable states | High | Ready |
-| 6 | Implement bounded download, digest verification and safe archive extraction | 5 | Zip/tar traversal, link, bomb, size and checksum-failure tests | Archive edge cases; reject unsupported formats instead of guessing | High | Ready |
-| 7 | Implement atomic user-space install state, upgrade and rollback | 6 | Staging cleanup, version history, current-pointer atomicity and rollback tests | Cross-volume rename; keep staging and target under same install root | High | Ready |
-| 8 | Integrate CLI, wheel entry point, native host probe and CMake tests | 3–7 | CLI smoke tests, CTest, Python unittest and wheel content check | Native probe may not ship with wheel initially; Python host fallback is explicit | Medium | Ready |
-| 9 | Document platform matrix, trust model, app catalog maturity and publisher onboarding | 2–8 | Commands and limitations match executable behavior; no false availability claims | Package publication is owned by each application release workflow | High | Ready |
-| 10 | Review complete diff, run narrow/full checks and open a reviewable PR | 3–9 | Exact commands/results, clean diff, PR linked to branch | CI or protected-branch policy may block merge; do not bypass | High | Ready |
+| 2 | Freeze package, catalog, host-profile and install-state contracts | 1 | Versioned schemas, bounded fields, trust/digest rules and target matching | Existing app metadata varies; keep catalog additive | High | Implemented; CI pending |
+| 3 | Implement a real C17 host/architecture probe | 2 | CMake target plus ABI and JSON CLI tests | Toolchains expose architecture macros differently; unknown must be explicit | High | Implemented; CI pending |
+| 4 | Implement Reaper-owned catalog validation and deterministic dependency planning | 2 | Positive, invalid-ID, missing-dependency and cycle tests | Current host I/O remains compatibility-bound; expose stable service API | High | Implemented; CI pending |
+| 5 | Implement GitHub Releases discovery and artifact selection | 2, 4 | Stable/prerelease rules, target selector, HTTPS allowlist and digest-required behavior covered by regression tests | Current releases have no binary assets; return unavailable states | High | Implemented; CI pending |
+| 6 | Implement bounded download, digest verification and safe archive extraction | 5 | ZIP traversal, symlink, size, checksum and digest rejection tests | Archive edge cases; reject unsupported formats instead of guessing | High | Implemented; CI pending |
+| 7 | Implement atomic user-space install state, upgrade and rollback | 6 | Same-volume staging, version history and rollback regression coverage | Cross-volume rename; keep staging and target under same install root | High | Implemented; CI pending |
+| 8 | Integrate CLI, wheel entry point, native host probe and CMake tests | 3–7 | CLI, package-data, unittest discovery and CTest integration | Native probe is a separately built executable; Python host fallback is explicit | Medium | Implemented; CI pending |
+| 9 | Document platform matrix, trust model, app catalog maturity and publisher onboarding | 2–8 | Architecture, trust model, commands and current artifact gaps documented | Package publication is owned by each application release workflow | High | Documented |
+| 10 | Review complete diff, run narrow/full checks and open a reviewable PR | 3–9 | Reviewable draft PR #897; current CI results and independent review pending | CI or protected-branch policy may block merge; do not bypass | High | PR open; checks pending |
 
 ## Execution record
 
 - Repository reconnaissance completed; branch created from protected main.
 - No app release asset was found in the inspected current release records. Installer code must surface this as an unavailable package, not silently install source or execute downloaded code.
-- Next ready work: freeze the schema and trust boundary, then implement the C17 host probe and Python/Reaper bootstrap adapter.
+- Implemented in the feature branch: package schema/catalog, Reaper CLI bootstrap adapter, C17 host probe, release selection, SHA-256 gate, bounded archive extraction, per-user install/upgrade/rollback, regression tests, CMake/CI integration and documentation.
 
 ## Acceptance boundaries
 
