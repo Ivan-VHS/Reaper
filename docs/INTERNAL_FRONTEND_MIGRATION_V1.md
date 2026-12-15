@@ -3,7 +3,7 @@
 **Repository:** Reaper  
 **Canonical application language:** Reaper (.rpr)  
 **Native host/rendering owner:** Pytyliki  
-**Status:** source inventory and C17 retirement-evidence API implemented; repository-level CI enforcement, UI compiler and renderer are not implemented.
+**Status:** source inventory, C17 retirement-evidence API and PR-diff CI gate implemented; the Reaper UI compiler/typed IR and native renderer are not implemented.
 
 ## Objective
 
@@ -54,7 +54,7 @@ The target must not evaluate arbitrary foreign source, load an untrusted UI plug
 
 `include/reaper/ui_migration.h` exposes an unsigned 64-bit evidence mask. `reaper_ui_migration_can_retire_legacy` accepts only known evidence bits and returns true only when all eleven requirements are present. Unknown bits and null output pointers fail closed. The C17 test covers the empty, one-missing, complete and unknown-bit cases.
 
-The API is deliberately stricter than “the new screen compiles”. It is not yet wired into a PR-diff/branch-protection rule; CI enforcement is a follow-up stage. No legacy files are deleted by this migration increment.
+The C17 API is paired with `.github/workflows/internal-ui-source-gate.yml`, which inspects changed paths against the base-branch inventory. It blocks new browser/native GUI source and refuses legacy-source deletion until a complete retirement receipt records all eleven evidence items. Repository branch protection must still require this workflow as a status check for the rule to be mandatory. No legacy files are deleted by this migration increment.
 
 ## Known implementation boundary
 

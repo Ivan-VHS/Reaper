@@ -14,7 +14,7 @@
   },
   "retirement_policy": {
     "legacy_sources_may_be_removed": false,
-    "new_hand_authored_foreign_frontend_logic": "policy_requirement_pending_ci_enforcement",
+    "new_hand_authored_foreign_frontend_logic": "blocked_by_pull_request_gate",
     "generated_host_artifacts": "allowed_when_reproducible_from_internal_sources",
     "required_evidence": [
       "source_inventory",
@@ -30,7 +30,7 @@
       "rollback_validation"
     ],
     "implementation_anchor": "include/reaper/ui_migration.h",
-    "enforcement_status": "C17 retirement-evidence API implemented; repository-level source-change enforcement pending"
+    "enforcement_status": "Dedicated PR-diff workflow implemented; branch-protection required-check configuration remains an administrator-controlled repository setting"
   },
   "surfaces": [
     {
