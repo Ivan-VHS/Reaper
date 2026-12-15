@@ -86,6 +86,36 @@ export craft package_catalog_validate(manifest, lock, catalog) {
     yield ["OK", names]
 }
 
+export craft package_manifest_root_dependencies(manifest) {
+    when size(manifest) != 5 or manifest[0] != "REAPER_PACKAGE_V1" {
+        yield package_resolution_error("RPR-PKG-RES-0016", "root manifest is malformed")
+    }
+    vary names := []
+    each dependency in manifest[4] {
+        when size(dependency) != 4 {
+            yield package_resolution_error("RPR-PKG-RES-0016", "root manifest dependency has an invalid shape")
+        }
+        change names := push(names, dependency[0])
+    }
+    yield ["OK", names]
+}
+
+export craft package_root_dependencies_match(manifest, root_dependencies) {
+    make expected := package_manifest_root_dependencies(manifest)
+    when expected[0] != "OK" { yield expected }
+    when kind(root_dependencies) != "list" or size(root_dependencies) != size(expected[1]) {
+        yield package_resolution_error("RPR-PKG-RES-0016", "resolver root dependencies do not match the manifest")
+    }
+    vary index := 0
+    loop while index < size(root_dependencies) {
+        when root_dependencies[index] != expected[1][index] {
+            yield package_resolution_error("RPR-PKG-RES-0016", "resolver root dependency order or identity differs from the manifest")
+        }
+        change index := index + 1
+    }
+    yield ["OK", expected[1]]
+}
+
 export craft package_graph_reachable(catalog, root_dependencies) {
     when kind(root_dependencies) != "list" or size(root_dependencies) > 2048 {
         yield package_resolution_error("RPR-PKG-RES-0009", "root dependency list is invalid or exceeds the v1 limit")
@@ -157,6 +187,9 @@ export craft package_resolve_offline(manifest, lock, catalog, root_dependencies,
     when cache_check[0] != "OK" {
         yield package_resolution_error("RPR-PKG-RES-0012", "offline cache is incomplete: " ++ cache_check[1])
     }
+
+    make roots_match := package_root_dependencies_match(manifest, root_dependencies)
+    when roots_match[0] != "OK" { yield roots_match }
 
     make reachable := package_graph_reachable(catalog, root_dependencies)
     when reachable[0] != "OK" { yield reachable }
