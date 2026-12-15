@@ -45,7 +45,7 @@ class CatalogAndReleaseTests(unittest.TestCase):
     def test_asset_requires_platform_and_architecture_markers(self):
         host = HostPlatform("windows", "x86_64")
         self.assertTrue(asset_matches_platform({
-            "name": "Reaper-Studio-windows-x64.zip",
+            "name": "ivhs-reaper-studio-windows-x64.zip",
             "size": 1024,
             "browser_download_url": "https://github.com/Ivan-VHS/Reaper/releases/download/v1/file.zip",
         }, host))
@@ -143,12 +143,43 @@ class ArchiveSafetyTests(unittest.TestCase):
             root = Path(tmp)
             (root / "app.exe").write_bytes(b"binary")
             manifest = {
+                "schema": "ivhs.application-release",
                 "schema_version": 1,
+                "publisher": "Ivan-VHS",
                 "product_id": "demo-app",
+                "repository": "Ivan-VHS/Demo",
+                "version": "v1",
+                "platform": {"os": "windows", "architecture": "x86_64", "id": "windows-x64"},
                 "entrypoints": {"windows": "app.exe"},
             }
             (root / "ivhs-app.json").write_text(json.dumps(manifest), encoding="utf-8")
-            self.assertEqual(_read_optional_app_manifest(root, PRODUCT, HostPlatform("windows", "x86_64")), "app.exe")
+            self.assertEqual(
+                _read_optional_app_manifest(root, PRODUCT, HostPlatform("windows", "x86_64"), "v1", True),
+                "app.exe",
+            )
+
+    def test_standard_manifest_rejects_wrong_host_architecture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "app.exe").write_bytes(b"binary")
+            manifest = {
+                "schema": "ivhs.application-release",
+                "schema_version": 1,
+                "publisher": "Ivan-VHS",
+                "product_id": "demo-app",
+                "repository": "Ivan-VHS/Demo",
+                "version": "v1",
+                "platform": {"os": "windows", "architecture": "arm64", "id": "windows-arm64"},
+                "entrypoints": {"windows": "app.exe"},
+            }
+            (root / "ivhs-app.json").write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaises(InstallerError):
+                _read_optional_app_manifest(root, PRODUCT, HostPlatform("windows", "x86_64"), "v1", True)
+
+    def test_standard_package_requires_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(InstallerError):
+                _read_optional_app_manifest(Path(tmp), PRODUCT, HostPlatform("windows", "x86_64"), "v1", True)
 
     def test_reject_untrusted_download_urls(self):
         with self.assertRaises(InstallerError):
