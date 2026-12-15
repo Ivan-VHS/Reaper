@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "purpose": "Path-specific agent harness with explicit language ownership and eval evidence requirements",
+  "languages": [
+    {
+      "name": "Reaper",
+      "extensions": [
+        "rpr"
+      ],
+      "owner": "Canonical language, compiler semantics and orchestration",
+      "required_evidence": [
+        "positive",
+        "negative",
+        "boundary",
+        "deterministic_replay"
+      ]
+    },
+    {
+      "name": "Python",
+      "extensions": [
+        "py"
+      ],
+      "owner": "Bootstrap, reference runtime and developer tooling",
+      "required_evidence": [
+        "positive",
+        "negative",
+        "boundary",
+        "deterministic_replay"
+      ]
+    },
+    {
+      "name": "C17",
+      "extensions": [
+        "c",
+        "h"
+      ],
+      "owner": "Native compiler and runtime adapters",
+      "required_evidence": [
+        "positive",
+        "negative",
+        "boundary",
+        "deterministic_replay"
+      ]
+    },
+    {
+      "name": "JavaScript",
+      "extensions": [
+        "js",
+        "mjs"
+      ],
+      "owner": "Studio, editor and verification utilities",
+      "required_evidence": [
+        "positive",
+        "negative",
+        "boundary",
+        "deterministic_replay"
+      ]
+    },
+    {
+      "name": "Swift",
+      "extensions": [
+        "swift"
+      ],
+      "owner": "Native demonstration and platform adapters",
+      "required_evidence": [
+        "positive",
+        "negative",
+        "boundary",
+        "deterministic_replay"
+      ]
+    },
+    {
+      "name": "Lua",
+      "extensions": [
+        "lua"
+      ],
+      "owner": "Host integration scripts",
+      "required_evidence": [
+        "positive",
+        "negative",
+        "boundary",
+        "deterministic_replay"
+      ]
+    },
+    {
+      "name": "Shell",
+      "extensions": [
+        "sh"
+      ],
+      "owner": "Build, packaging and release scripts",
+      "required_evidence": [
+        "positive",
+        "negative",
+        "boundary",
+        "deterministic_replay"
+      ]
+    },
+    {
+      "name": "Assembly",
+      "extensions": [
+        "s",
+        "asm"
+      ],
+      "owner": "Architecture backends",
+      "required_evidence": [
+        "positive",
+        "negative",
+        "boundary",
+        "deterministic_replay"
+      ]
+    },
+    {
+      "name": "Web UI",
+      "extensions": [
+        "html",
+        "css"
+      ],
+      "owner": "Studio and Control Center",
+      "required_evidence": [
+        "positive",
+        "negative",
+        "boundary",
+        "deterministic_replay"
+      ]
+    }
+  ]
+}
