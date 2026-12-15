@@ -75,6 +75,24 @@ def validate_matrix(data: dict[str, Any]) -> list[str]:
         required_ids = {"reaper", "pytyliki", "oplague", "ventusample", "dak", "kaskad", "ynifed", "memento", "sam", "kungen", "ponble"}
         _require(set(by_id) == required_ids, "repository inventory differs from the approved ecosystem set")
 
+        interfaces = data.get("interfaces", [])
+        _require(isinstance(interfaces, list) and len(interfaces) >= 5, "explicit cross-project interfaces are required")
+        interface_ids: set[str] = set()
+        allowed_interface_status = {"implemented_interop", "partial_host_stub", "adapter_required", "specified_only", "evidence_only"}
+        for interface in interfaces:
+            iid = interface.get("id")
+            _require(isinstance(iid, str) and iid not in interface_ids, f"duplicate interface id: {iid}")
+            interface_ids.add(iid)
+            _require(interface.get("producer") in by_id, f"{iid}: unknown producer")
+            _require(interface.get("consumer") in by_id, f"{iid}: unknown consumer")
+            _require(interface.get("producer") != interface.get("consumer"), f"{iid}: producer and consumer must differ")
+            _require(interface.get("status") in allowed_interface_status, f"{iid}: invalid interface status")
+            _require(bool(interface.get("version")) and bool(interface.get("contract")), f"{iid}: contract identity/version is required")
+            artifacts = interface.get("artifacts", [])
+            _require(isinstance(artifacts, list) and artifacts, f"{iid}: interface artifacts are required")
+            for artifact in artifacts:
+                _require(artifact.get("repository") in by_id, f"{iid}: artifact references unknown repository")
+                _require(REPO_PATH.fullmatch(artifact.get("path", "")) is not None, f"{iid}: unsafe artifact path")
         profiles = data.get("abi_profiles", [])
         profile_ids: set[str] = set()
         for profile in profiles:
@@ -90,11 +108,14 @@ def validate_matrix(data: dict[str, Any]) -> list[str]:
                 _require(rule.get("adapter_required") is True, "non-compatible ABIs must require an adapter")
                 _require(bool(rule.get("reason")), "non-compatible ABIs need a reason")
 
+        for rule in data.get("compatibility_rules", []):
+            if rule.get("direct_binary_compatibility") is False:
+                _require(rule.get("adapter_required") is True, "non-compatible ABIs must require an adapter")
         capacity = data.get("capacity_audit", {})
         _require(isinstance(capacity.get("hardware_and_abi_facts"), list), "hardware facts must be an array")
         _require(isinstance(capacity.get("implementation_limits_on_pinned_main"), list), "implementation limits must be an array")
         for fact in capacity["hardware_and_abi_facts"]:
-            _require(bool(fact.get("id")) and "value" in fact or "minimum" in fact, "hardware fact must identify a measured architectural value")
+            _require(bool(fact.get("id")) and ("value" in fact or "minimum" in fact), "hardware fact must identify a measured architectural value")
         for limit in capacity["implementation_limits_on_pinned_main"]:
             _require(limit.get("is_isa_limit") is False, f"{limit.get('id')}: implementation cap must not masquerade as ISA limit")
             _require(bool(limit.get("expansion_gate")), f"{limit.get('id')}: implementation cap needs an expansion gate")
@@ -169,6 +190,20 @@ def validate_workspace(
             target = root / rel
             if not target.is_file():
                 errors.append(f"{project_id}: required contract artifact is missing: {rel}")
+    for interface in data.get("interfaces", []):
+        for artifact in interface.get("artifacts", []):
+            project_id = artifact["repository"]
+            root = self_root if project_id == "reaper" else peer_roots.get(project_id)
+            if root is None:
+                continue
+            target = root / artifact["path"]
+            if not target.is_file():
+                errors.append(f"{interface['id']}: missing {project_id} artifact: {artifact['path']}")
+    for profile in data.get("abi_profiles", []):
+        project_id = profile["owner"]
+        root = self_root if project_id == "reaper" else peer_roots.get(project_id)
+        if root is not None and not (root / profile["contract_path"]).is_file():
+            errors.append(f"{profile['id']}: ABI contract file is missing: {profile['contract_path']}")
     return errors
 
 
@@ -219,7 +254,7 @@ def main() -> int:
         "ECOSYSTEM_CONTRACT_MATRIX:PASS "
         f"repositories={len(data['repositories'])} "
         f"abi_profiles={len(data['abi_profiles'])} "
-        f"interfaces={len(data['compatibility_rules'])} "
+        f"interfaces={len(data['interfaces'])} "
         f"peer_snapshots={len(data['repositories']) - 1}"
     )
     return 0
