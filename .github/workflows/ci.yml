@@ -189,10 +189,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Configure native host profile
         run: cmake -S . -B build-ivhs-installer -DREAPER_BUILD_TESTS=ON
       - name: Build IVHS host probe and regression tests
         run: cmake --build build-ivhs-installer --target ivhs-installer-host reaper-ivhs-installer-host-tests --parallel 2
       - name: Run native host profile regression test
-        run: ctest --test-dir build-ivhs-installer -R ivhs-installer-host-v1 --output-on-failure
+        run: ctest --test-dir build-ivhs-installer -R ivhs-installer-host --output-on-failure
