@@ -20,6 +20,7 @@ IVHS-Installer is the unified first-party application installer for the Ivan-VHS
 Install the Reaper package into an isolated Python environment, then use:
 
 ```sh
+python -m pip install .
 ivhs-installer host --json
 ivhs-installer catalog --json
 ivhs-installer plan --all --json
@@ -67,7 +68,7 @@ Run the native host profile test:
 ```sh
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
 cmake --build build --target ivhs-installer-host reaper-ivhs-installer-host-tests
-ctest --test-dir build -R ivhs-installer-host-v1 --output-on-failure
+ctest --test-dir build -R ivhs-installer-host --output-on-failure
 ```
 
 These checks cover the host profile ABI and the installer trust/install state behavior. They do not certify every OS/architecture combination or any application package that has not been published and tested.
