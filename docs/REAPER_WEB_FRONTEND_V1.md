@@ -119,9 +119,11 @@ The native event boundary added with this contract is:
 - a bounded FIFO with monotonic sequence IDs;
 - stable numeric node and handler IDs;
 - typed boolean, integer, finite floating-point, text and byte payload kinds;
+- 256 bytes of inline data for small payloads, with 64-bit opaque host-buffer
+  handles and a 32-bit payload length for larger text/byte values;
 - fail-closed validation for unknown event kinds, invalid payload shapes, oversize data, invalid queue state and full queues.
 
-The queue is single-owner and caller-serialized. It is not a thread-safe queue, a DOM implementation, a browser API, a scheduler or a privilege grant. The host must validate UTF-8 before passing text payloads. Event delivery and state mutation remain governed by the Reaper runtime's effect/capability rules.
+The queue is single-owner and caller-serialized. It is not a thread-safe queue, a DOM implementation, a browser API, a scheduler or a privilege grant. Payloads larger than the inline area are referenced by opaque 64-bit handles; the host keeps their storage alive until dispatch completes and owns their release. The queue never dereferences host memory. The host must validate UTF-8 before passing text payloads. Event delivery and state mutation remain governed by the Reaper runtime's effect/capability rules.
 
 ## 5. Safety and escape hatches
 
