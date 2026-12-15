@@ -56,7 +56,7 @@ def concat_text(
         total += len(part)
         if max_length is not None and total > max_length:
             raise ValueError(f"text concatenation exceeds max_length={max_length}")
-    if total > max_length:
+    if max_length is not None and total > max_length:
         raise ValueError(f"text concatenation exceeds max_length={max_length}")
     return separator.join(parts)
 
