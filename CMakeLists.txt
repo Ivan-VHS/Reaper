@@ -59,6 +59,19 @@ else()
     target_compile_options(reaper_execution_trace PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Seadlow owns bit-parallel primitives and abstract raster bitplane encoding.
+add_library(reaper_seadlow STATIC
+    src/seadlow.c
+    src/seadlow_abstract.c
+)
+target_include_directories(reaper_seadlow PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_seadlow PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_seadlow PRIVATE /W4)
+else()
+    target_compile_options(reaper_seadlow PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Native VOLT//15 execution engine and compiler-facing intrinsic catalogue.
 add_library(reaper_volt15 STATIC src/volt15.c)
 target_include_directories(reaper_volt15 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -191,7 +204,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_seadlow)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -251,7 +264,7 @@ endif()
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_core
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_seadlow reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -370,6 +383,16 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-division-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-division-tests)
  add_test(NAME native-division COMMAND reaper-division-tests)
+
+ add_executable(reaper-seadlow-tests tests/test_seadlow.c)
+ target_link_libraries(reaper-seadlow-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-seadlow-tests)
+ add_test(NAME native-seadlow-bit-parallel COMMAND reaper-seadlow-tests)
+
+ add_executable(reaper-seadlow-abstract-tests tests/test_seadlow_abstract.c)
+ target_link_libraries(reaper-seadlow-abstract-tests PRIVATE reaper_seadlow)
+ reaper_enable_native_test_assertions(reaper-seadlow-abstract-tests)
+ add_test(NAME native-seadlow-abstract-image COMMAND reaper-seadlow-abstract-tests)
  add_executable(reaper-typed-registry-tests tests/test_typed_registry.c)
  target_link_libraries(reaper-typed-registry-tests PRIVATE reaper_typed_registry)
  add_test(NAME native-typed-registry COMMAND reaper-typed-registry-tests)
