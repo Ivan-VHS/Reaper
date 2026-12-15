@@ -357,7 +357,7 @@ def _read_release_checksum(checksum_path: Path, asset_name: str) -> str:
         raise InstallerError(f"Cannot read the release checksum file: {exc}") from exc
     matches = []
     for line in lines:
-        match = re.fullmatch(r"([0-9a-fA-F]{64})\\s+\\*?(.+)", line.strip())
+        match = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?(.+)", line.strip())
         if match and match.group(2) == asset_name:
             matches.append(match.group(1).lower())
     if len(matches) != 1:
