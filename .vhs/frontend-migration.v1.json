@@ -76,9 +76,10 @@
     {
       "id": "reaper-studio-desktop",
       "source_files": [
+        "reaper/codex66_ui.py",
         "reaper/desktop.py",
-        "reaper/ui_theme.py",
-        "reaper/ui_motion.py"
+        "reaper/ui_motion.py",
+        "reaper/ui_theme.py"
       ],
       "current_languages": [
         "python"
