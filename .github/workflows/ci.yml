@@ -183,3 +183,16 @@ jobs:
         run: |
           python -m reaper federation/ivan-vhs-six-repo.v1.rpr | tee federation-report.txt
           grep -qx "IVAN_VHS_FEDERATION_V1:PASS" federation-report.txt
+
+  ivhs-installer-native:
+    name: IVHS installer C17 host profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure native host profile
+        run: cmake -S . -B build-ivhs-installer -DREAPER_BUILD_TESTS=ON
+      - name: Build IVHS host probe and regression tests
+        run: cmake --build build-ivhs-installer --target ivhs-installer-host reaper-ivhs-installer-host-tests --parallel 2
+      - name: Run native host profile regression test
+        run: ctest --test-dir build-ivhs-installer -R ivhs-installer-host-v1 --output-on-failure
