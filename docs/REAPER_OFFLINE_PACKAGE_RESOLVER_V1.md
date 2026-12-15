@@ -40,6 +40,7 @@ The lock contains the complete resolved closure, including transitive packages, 
 | `RPR-PKG-RES-0012` | Offline digest is missing |
 | `RPR-PKG-RES-0013` | Lock includes an unreachable package |
 | `RPR-PKG-RES-0014` | Dependency graph is invalid, including cycles |
+| `RPR-PKG-RES-0015` | Cache digest inventory is malformed, duplicated or over its bound |
 
 ## Acceptance
 
