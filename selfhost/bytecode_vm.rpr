@@ -126,8 +126,8 @@ export craft bytecode_vm_constant(instruction) {
         yield bytecode_vm_value(type_name, parsed[1])
     }
     when type_name == "bool" {
-        when raw == "true" { yield bytecode_vm_value("bool", true) }
-        when raw == "false" { yield bytecode_vm_value("bool", false) }
+        when raw == "true" or raw == true { yield bytecode_vm_value("bool", true) }
+        when raw == "false" or raw == false { yield bytecode_vm_value("bool", false) }
         yield bytecode_vm_error("RPR-VM-0006", "boolean constant must be true or false")
     }
     when type_name == "string" {
