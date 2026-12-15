@@ -850,6 +850,24 @@
         "explicit-dispatch-conflict-policy",
         "deterministic-dispatch-table"
       ]
+    },
+    {
+      "id": "REAPER-WEB-UI-001",
+      "name": "Reaper-native web UI descriptor tree and typed event boundary",
+      "area": "frontend",
+      "status": "partial",
+      "depends_on": [],
+      "acceptance": [
+        "reaper-source-positive",
+        "reaper-source-negative",
+        "node-depth-and-count-limits",
+        "semantic-style-token-validation",
+        "event-handler-symbol-validation",
+        "native-event-queue-order",
+        "native-event-queue-overflow",
+        "typed-ui-ir-lowering",
+        "browser-wasm-renderer-parity"
+      ]
     }
   ],
   "profile": "МОСТ — exact Russian keyword aliases; no separate parser, semantics, runtime or backend"
