@@ -551,7 +551,7 @@ class Installer:
             archive_path, payload = stage / "release-asset", stage / "payload"
             payload.mkdir()
             fallback_sha256 = None
-            if selection.asset.digest is None and selection.checksum_asset is not None:
+            if selection.checksum_asset is not None:
                 checksum_path = stage / "SHA256SUMS.txt"
                 self.client.download_asset(selection.checksum_asset, checksum_path, require_checksum=False)
                 fallback_sha256 = _read_release_checksum(checksum_path, selection.asset.name)
