@@ -60,6 +60,8 @@ assert(summary[0] and summary[1][2][1] == 1, "application exposes its signal cou
 # Reject raw CSS and executable-JavaScript escape hatches.
 make raw_css := web["style"]([["font-size", "22px"]])
 assert(not raw_css[0], "raw CSS properties are not part of the Reaper UI contract")
+make visibility_property := web["properties"]([["visible", true]])
+assert(visibility_property[0], "visibility is a typed boolean property")
 make raw_script := web["properties"]([["on_click", "alert(1)"]])
 assert(not raw_script[0], "JavaScript event attributes are not accepted")
 make script_handler := web["event"]("click", "alert(1)")
@@ -76,6 +78,16 @@ make invalid_app := web["application"](
     [home_route[1]]
 )
 assert(not invalid_app[0], "missing signal reference is rejected")
+make missing_route := web["route"]("/missing", "missing-screen")
+make invalid_route_app := web["application"](
+    "reaper.frontend.invalid-route",
+    root[1],
+    [],
+    [counter_result[1]],
+    [],
+    [missing_route[1]]
+)
+assert(not invalid_route_app[0], "route target must exist in the UI tree")
 
 make duplicate_child := web["text_node"]("page-title", "Duplicate identity", empty_style[1])
 make duplicate_root := web["node"](
