@@ -7,7 +7,7 @@
 
 ![Reaper — Flow Foundry](docs/uiux/hero.svg)
 
-**Visual atlas:** [Identity Profile](docs/visual-atlas/IDENTITY.md) · [Repository Atlas (SVG)](docs/visual-atlas/atlas.svg).
+**Visual atlas:** [Identity Profile](docs/visual-atlas/IDENTITY.md) · [Repository Atlas (SVG)](docs/visual-atlas/atlas.svg) · [Tooling Map (SVG)](docs/visual-atlas/TOOLING.svg).
 
 
 **A flow-first language, semantic core and multi-surface compiler toolchain.**
