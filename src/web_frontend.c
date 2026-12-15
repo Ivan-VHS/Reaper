@@ -21,8 +21,7 @@ static int event_valid(const ReaperWebEvent *event) {
     double number;
 
     if (event == NULL || event->node_id == 0u || event->handler_id == 0u ||
-        !event_kind_valid(event->event_kind) ||
-        event_kind_valid(event->event_kind) == 0) {
+        !event_kind_valid(event->event_kind)) {
         return 0;
     }
 
