@@ -7,6 +7,7 @@ on:
     paths:
       - "ivhs_installer/**"
       - "scripts/name_ivhs_installer_binary.py"
+      - "scripts/ivhs_installer_entry.py"
       - "tests/test_ivhs_installer.py"
       - "policy/ivhs_installer_v1.rpr"
       - "pyproject.toml"
@@ -68,7 +69,7 @@ jobs:
         run: >-
           python -m PyInstaller --noconfirm --clean --onefile
           --name IVHS-Installer
-          --collect-data ivhs_installer -m ivhs_installer
+          --collect-data ivhs_installer scripts/ivhs_installer_entry.py
       - name: Add host OS and architecture to artifact name
         run: python scripts/name_ivhs_installer_binary.py
       - name: Upload standalone binary
