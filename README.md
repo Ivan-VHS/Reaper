@@ -29,6 +29,22 @@ Reaper is a programming language for expressing ordered data transformations, ty
 The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
 
 
+## IVHS-Installer
+
+**IVHS-Installer** is the shared package installer for Ivan-VHS desktop applications. It detects the current host OS and architecture, resolves compatible assets from the application repositories, verifies publisher SHA-256 digests when available, and installs portable packages into a per-user directory.
+
+Install the source package with `python -m pip install -e .`, then use:
+
+```sh
+ivhs-installer platform
+ivhs-installer catalog
+ivhs-installer list
+ivhs-installer install reaper-studio
+ivhs-installer install-all
+```
+
+The first catalog covers Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, DAK Native Desktop, Kaskad Workbench, Ynifed Workbench and MEMENTO Desktop. Actual availability is determined from each repository's published release assets: a Windows-only package is never offered to Linux or macOS. The installer binary is built for Windows, Linux and macOS; other Python-supported hosts can use the source package when a matching application archive is published. See [IVHS-Installer v1](docs/IVHS_INSTALLER_V1.md) for the contract and current platform boundaries.
+
 ## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.
