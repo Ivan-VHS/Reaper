@@ -115,7 +115,7 @@ static void test_recognition_evidence(void) {
 
 static void test_slug_registry(void) {
     assert(reaper_quality_slug_valid("reaper"));
-    assert(reaper_quality_slug_valid("duck-os-2"));
+    assert(reaper_quality_slug_valid("dak-os-2"));
     assert(!reaper_quality_slug_valid(""));
     assert(!reaper_quality_slug_valid("-reaper"));
     assert(!reaper_quality_slug_valid("reaper-"));
