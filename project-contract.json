@@ -448,6 +448,16 @@
         "docs/ENGINE_FOUNDRY_V1.md",
         "tests/test_self_hosting.py"
       ]
+    },
+    {
+      "id": "graphics.hope-you-rise-software-renderer.v1",
+      "status": "implemented",
+      "summary": "Deterministic Q16.16 2D CPU reference renderer with affine transforms, fixed-point CORDIC rotation, clipped raster operations, alpha compositing, bounded sprite snapshots and a DAK render-item adapter. Native GPU submission and window presentation remain host-adapter responsibilities.",
+      "evidence": [
+        "reaper/hope_you_rise.py",
+        "tests/test_hope_you_rise.py",
+        "docs/HOPE_YOU_RISE_GRAPHICS_V1.md"
+      ]
     }
   ],
   "interfaces": [
