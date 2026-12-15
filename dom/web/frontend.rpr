@@ -59,6 +59,28 @@ craft valid_event_kind(event_kind) {
     yield includes(names, event_kind)
 }
 
+craft valid_handler_symbol(value) {
+    when kind(value) != "text" or size(value) == 0 { yield false }
+    make first := value[0]
+    when not (
+        first == "_" or
+        (first >= "A" and first <= "Z") or
+        (first >= "a" and first <= "z")
+    ) { yield false }
+    vary index := 1
+    loop while index < size(value) {
+        make character := value[index]
+        when not (
+            character == "_" or
+            (character >= "A" and character <= "Z") or
+            (character >= "a" and character <= "z") or
+            (character >= "0" and character <= "9")
+        ) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
 craft valid_boolean(value) {
     yield value == true or value == false
 }
@@ -142,7 +164,7 @@ export craft event(event_kind, handler_symbol) {
     when not valid_event_kind(event_kind) {
         yield [false, [], "unknown-event-kind"]
     }
-    when not uu["nonempty_text"](handler_symbol) {
+    when not valid_handler_symbol(handler_symbol) {
         yield [false, [], "invalid-handler-symbol"]
     }
     yield [true, [WEB_EVENT_SCHEMA, event_kind, handler_symbol], "ok"]
@@ -162,7 +184,7 @@ craft validate_events(events) {
             when not valid_event_kind(descriptor[1]) {
                 change errors := push(errors, ["event-kind"])
             }
-            when not uu["nonempty_text"](descriptor[2]) {
+            when not valid_handler_symbol(descriptor[2]) {
                 change errors := push(errors, ["event-handler"])
             }
             change kinds := push(kinds, descriptor[1])
