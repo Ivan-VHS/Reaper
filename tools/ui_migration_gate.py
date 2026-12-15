@@ -16,25 +16,33 @@ FRONTEND_SUFFIXES = {
 }
 JS_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
 GUI_IMPORTS = re.compile(
-    r"(?im)^\s*(?:import\s+(?:tkinter|PySide\d*|PyQt\d*|wx|kivy|customtkinter|dearpygui)"
-    r"|from\s+(?:tkinter|PySide\d*|PyQt\d*|wx|kivy|customtkinter|dearpygui)\s+import)\b"
+    r"(?im)^\s*(?:import\s+(?:tkinter(?:\.\w+)*|PySide\d*(?:\.\w+)*|"
+    r"PyQt\d*(?:\.\w+)*|wx(?:\.\w+)*|kivy(?:\.\w+)*|"
+    r"customtkinter(?:\.\w+)*|dearpygui(?:\.\w+)*)"
+    r"|from\s+(?:tkinter(?:\.\w+)*|PySide\d*(?:\.\w+)*|"
+    r"PyQt\d*(?:\.\w+)*|wx(?:\.\w+)*|kivy(?:\.\w+)*|"
+    r"customtkinter(?:\.\w+)*|dearpygui(?:\.\w+)*)\s+import)\b"
 )
 RUST_UI = re.compile(
-    r"(?i)(?:slint::(?:include_modules|ComponentHandle)|"
-    r"\b(?:tauri|iced|egui|eframe|gtk4?|dioxus|yew)::)"
+    r"(?i)\b(?:slint|tauri|iced|egui|eframe|gtk4?|dioxus|yew)::"
 )
 BROWSER_UI = re.compile(
     r"(?i)(?:\bdocument\s*\.\s*(?:querySelector|getElementById|createElement|createTextNode|body|documentElement)"
     r"|\bwindow\s*\.\s*(?:document|customElements|addEventListener)"
     r"|\bcustomElements\s*\.\s*define\b|\bHTMLElement\b|\bcreateRoot\s*\()"
 )
-PACKAGE_UI = re.compile(
-    r'(?i)["\'](?:react|react-dom|vue|svelte|@sveltejs/kit|vite|next|nuxt|'
-    r'@tauri-apps/api|slint|iced|egui)["\']\s*:'
+JS_FRAMEWORKS = re.compile(
+    r"""(?i)(?:\bfrom\s*["'](?:react|react-dom|preact|vue|svelte|solid-js|"""
+    r"""@angular/core|lit|@builder.io/qwik|next|nuxt)(?:/[^"']*)?["']"""
+    r"""|\brequire\s*\(\s*["'](?:react|react-dom|preact|vue|svelte|solid-js|"""
+    r"""@angular/core|lit|@builder.io/qwik|next|nuxt)(?:/[^"']*)?["']\s*\))"""
 )
-IGNORED_PREFIXES = {
-    ".github", "docs", "tests", "test", "conformance", "fixtures",
-}
+PACKAGE_UI = re.compile(
+    r'(?i)["\'](?:react|react-dom|preact|vue|svelte|@sveltejs/kit|solid-js|'
+    r'@angular/core|lit|@builder.io/qwik|vite|next|nuxt|@tauri-apps/api|'
+    r'slint|iced|egui)["\']\s*:'
+)
+IGNORED_PREFIXES = {".github", "docs", "tests", "test", "conformance", "fixtures"}
 REQUIRED_EVIDENCE = {
     "source_inventory",
     "internal_parse",
@@ -88,15 +96,14 @@ def _read_text(root: Path, path: str) -> str:
         return ""
 
 
-def _is_frontend_source(path: str, root: Path) -> bool:
+def _is_frontend_content(path: str, content: str) -> bool:
     if _ignored(path):
         return False
     suffix = Path(path).suffix.lower()
     if suffix in FRONTEND_SUFFIXES:
         return True
-    content = _read_text(root, path)
     if suffix in JS_SUFFIXES:
-        return bool(BROWSER_UI.search(content))
+        return bool(BROWSER_UI.search(content) or JS_FRAMEWORKS.search(content))
     if suffix == ".py":
         return bool(GUI_IMPORTS.search(content))
     if suffix == ".rs":
@@ -106,6 +113,37 @@ def _is_frontend_source(path: str, root: Path) -> bool:
     }:
         return bool(PACKAGE_UI.search(content))
     return False
+
+
+def _is_frontend_source(path: str, root: Path) -> bool:
+    return _is_frontend_content(path, _read_text(root, path))
+
+
+def _deleted_frontend_paths(
+    changes: list[tuple[str, str]], base: str, root: Path
+) -> set[str]:
+    deleted: set[str] = set()
+    for status, raw_path in changes:
+        if status != "D":
+            continue
+        path = Path(raw_path).as_posix()
+        if _ignored(path):
+            continue
+        if Path(path).suffix.lower() in FRONTEND_SUFFIXES:
+            deleted.add(path)
+            continue
+        result = subprocess.run(
+            ["git", "show", f"{base}:{path}"],
+            cwd=root,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if result.returncode == 0 and _is_frontend_content(path, result.stdout):
+            deleted.add(path)
+    return deleted
 
 
 def _changed_paths(base: str, root: Path) -> list[tuple[str, str]]:
@@ -150,15 +188,17 @@ def validate_changes(
     inventory: dict[str, Any],
     root: Path,
     base_inventory: dict[str, Any] | None = None,
+    base_frontend_paths: set[str] | None = None,
 ) -> list[str]:
-    # Only paths present in the base inventory count as existing legacy sources.
-    # Adding a new path to the current inventory cannot grandfather a new frontend.
+    # Only base-branch entries count as existing legacy sources. Adding a path
+    # to the PR inventory cannot grandfather a new frontend.
     legacy_paths = _source_paths(base_inventory or inventory)
+    deleted_frontends = base_frontend_paths or set()
     errors: list[str] = []
 
     for status, raw_path in changes:
         path = Path(raw_path).as_posix()
-        is_legacy = path in legacy_paths
+        is_legacy = path in legacy_paths or path in deleted_frontends
 
         if status == "D" and is_legacy and not _fully_retired(path, inventory):
             errors.append(
@@ -199,7 +239,10 @@ def main() -> int:
         )
         base_inventory = json.loads(base_blob.stdout)
         changes = _changed_paths(args.base, root)
-        errors = validate_changes(changes, inventory, root, base_inventory)
+        deleted_frontends = _deleted_frontend_paths(changes, args.base, root)
+        errors = validate_changes(
+            changes, inventory, root, base_inventory, deleted_frontends
+        )
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"UI_MIGRATION_GATE:FAIL: {error}", file=sys.stderr)
         return 2

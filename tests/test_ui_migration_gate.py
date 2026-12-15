@@ -55,6 +55,15 @@ class UiMigrationGateTests(unittest.TestCase):
         self.assertEqual(len(ui_errors), 1)
         self.assertEqual(logic_errors, [])
 
+    def test_new_react_component_is_blocked_without_dom_calls(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "app" / "widget.jsx"
+            path.parent.mkdir(parents=True)
+            path.write_text('import React from "react"; export const Widget = () => null;', encoding="utf-8")
+            errors = validate_changes([("A", "app/widget.jsx")], INVENTORY, root)
+        self.assertEqual(len(errors), 1)
+
     def test_new_browser_ui_inside_tools_is_not_exempt(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -69,7 +78,7 @@ class UiMigrationGateTests(unittest.TestCase):
             root = Path(directory)
             path = root / "app" / "window.py"
             path.parent.mkdir(parents=True)
-            path.write_text("import tkinter as tk\n", encoding="utf-8")
+            path.write_text("from tkinter.ttk import Frame\n", encoding="utf-8")
             errors = validate_changes([("A", "app/window.py")], INVENTORY, root)
         self.assertEqual(len(errors), 1)
 
@@ -78,7 +87,7 @@ class UiMigrationGateTests(unittest.TestCase):
             root = Path(directory)
             path = root / "apps" / "main.rs"
             path.parent.mkdir(parents=True)
-            path.write_text("slint::include_modules!();\n", encoding="utf-8")
+            path.write_text("use slint::ComponentHandle;\n", encoding="utf-8")
             errors = validate_changes([("A", "apps/main.rs")], INVENTORY, root)
         self.assertEqual(len(errors), 1)
 
@@ -100,9 +109,24 @@ class UiMigrationGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             current = {"surfaces": []}
-            errors = validate_changes([("D", "control-center/index.html")], current, root, INVENTORY)
+            errors = validate_changes(
+                [("D", "control-center/index.html")], current, root, INVENTORY
+            )
         self.assertEqual(len(errors), 1)
         self.assertIn("legacy frontend removal is blocked", errors[0])
+
+    def test_uninventoried_existing_frontend_deletion_is_also_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            current = {"surfaces": []}
+            errors = validate_changes(
+                [("D", "legacy/untracked.html")],
+                current,
+                root,
+                base_inventory={"surfaces": []},
+                base_frontend_paths={"legacy/untracked.html"},
+            )
+        self.assertEqual(len(errors), 1)
 
     def test_retirement_requires_all_eleven_evidence_items(self) -> None:
         receipt = {
