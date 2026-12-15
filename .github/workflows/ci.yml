@@ -101,6 +101,30 @@ jobs:
         run: python -m unittest tests.test_conformance -v
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Validate Reaper ecosystem migration policy
+        run: python -m reaper --check language-fabric/v2/examples/reaper_migration_policy.rpr
+      - name: Execute migration admission conformance on reference and VM engines
+        run: |
+          python -m reaper language-fabric/v2/examples/reaper_migration_policy.rpr | tee migration-policy-treewalk.txt
+          grep -qx "REAPER_ECOSYSTEM_MIGRATION_V1:PASS" migration-policy-treewalk.txt
+          python -m reaper --engine vm language-fabric/v2/examples/reaper_migration_policy.rpr | tee migration-policy-vm.txt
+          grep -qx "REAPER_ECOSYSTEM_MIGRATION_V1:PASS" migration-policy-vm.txt
+      - name: Validate Reaper-native migration surface catalogue
+        run: python -m reaper --check language-fabric/v2/examples/reaper_migration_surface.rpr
+      - name: Execute migration surface catalogue on reference and VM engines
+        run: |
+          python -m reaper language-fabric/v2/examples/reaper_migration_surface.rpr | tee migration-surface-treewalk.txt
+          grep -qx "REAPER_MIGRATION_SURFACE_V1:PASS" migration-surface-treewalk.txt
+          python -m reaper --engine vm language-fabric/v2/examples/reaper_migration_surface.rpr | tee migration-surface-vm.txt
+          grep -qx "REAPER_MIGRATION_SURFACE_V1:PASS" migration-surface-vm.txt
+      - name: Validate Reaper self-hosted compiler/runtime suite
+        run: python -m reaper --check selfhost/reaper_test_runner.rpr
+      - name: Execute Reaper self-hosted suite on reference engine and VM
+        run: |
+          python -m reaper selfhost/reaper_test_runner.rpr | tee reaper-selfhost-reference.txt
+          grep -qx "REAPER_NATIVE_TEST_RUNNER_V1:PASS" reaper-selfhost-reference.txt
+          python -m reaper --engine vm selfhost/reaper_test_runner.rpr | tee reaper-selfhost-vm.txt
+          grep -qx "REAPER_NATIVE_TEST_RUNNER_V1:PASS" reaper-selfhost-vm.txt
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
       - name: Validate Semantic Vocabulary Engine v1 example

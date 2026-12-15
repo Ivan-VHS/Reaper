@@ -1,0 +1,124 @@
+# Reaper-native bytecode VM conformance.
+import "bytecode.rpr" as bytecode
+
+make sum_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "sum", [["PARAM", "left", 0], ["PARAM", "right", 1]], [
+        ["PUSH_ARG", 0],
+        ["PUSH_ARG", 1],
+        ["BINARY", "+"],
+        ["RETURN"]
+    ]]
+]]
+make sum_result := bytecode["bc_execute_function"](
+    sum_module, "sum", [["i64", 20], ["i64", 22]], 16, 2
+)
+assert(sum_result[0] == "OK", "Reaper VM must execute a verified arithmetic function")
+assert(sum_result[1] == ["i64", 42], "Reaper VM arithmetic result mismatch")
+assert(sum_result[2] == 4, "Reaper VM instruction accounting mismatch")
+
+make unary_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "negate", [["PARAM", "value", 0]], [
+        ["PUSH_ARG", 0],
+        ["UNARY", "-"],
+        ["RETURN"]
+    ]]
+]]
+make unary_result := bytecode["bc_execute_function"](
+    unary_module, "negate", [["i64", 9]], 8, 1
+)
+assert(unary_result[0] == "OK" and unary_result[1] == ["i64", -9],
+    "Reaper VM unary lowering mismatch")
+
+make text_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "join", [["PARAM", "left", 0], ["PARAM", "right", 1]], [
+        ["PUSH_ARG", 0],
+        ["PUSH_ARG", 1],
+        ["BINARY", "++"],
+        ["RETURN"]
+    ]]
+]]
+make text_result := bytecode["bc_execute_function"](
+    text_module, "join", [["string", "Rea"], ["string", "per"]], 8, 2
+)
+assert(text_result[0] == "OK" and text_result[1] == ["string", "Reaper"],
+    "Reaper VM text concatenation mismatch")
+
+make bool_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "invert", [["PARAM", "flag", 0]], [
+        ["PUSH_ARG", 0],
+        ["UNARY", "not"],
+        ["RETURN"]
+    ]]
+]]
+make bool_result := bytecode["bc_execute_function"](
+    bool_module, "invert", [["bool", true]], 8, 1
+)
+assert(bool_result[0] == "OK" and bool_result[1] == ["bool", false],
+    "Reaper VM boolean operation mismatch")
+
+make division_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "half", [], [
+        ["PUSH_CONST", "i64", "1"],
+        ["PUSH_CONST", "i64", "2"],
+        ["BINARY", "/"],
+        ["RETURN"]
+    ]]
+]]
+make division_result := bytecode["bc_execute_function"](
+    division_module, "half", [], 8, 2
+)
+assert(division_result[0] == "OK" and division_result[1] == ["f64", 0.5],
+    "Reaper VM floating division mismatch")
+
+make overflow_result := bytecode["bc_execute_function"](
+    sum_module, "sum",
+    [["i64", 9223372036854775807], ["i64", 1]], 8, 2
+)
+assert(overflow_result[0] == "ERROR" and overflow_result[1] == "RPR-BCX-0035",
+    "Reaper VM must reject signed addition overflow")
+
+make zero_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "divide", [["PARAM", "left", 0], ["PARAM", "right", 1]], [
+        ["PUSH_ARG", 0],
+        ["PUSH_ARG", 1],
+        ["BINARY", "//"],
+        ["RETURN"]
+    ]]
+]]
+make zero_result := bytecode["bc_execute_function"](
+    zero_module, "divide", [["i64", 7], ["i64", 0]], 8, 2
+)
+assert(zero_result[0] == "ERROR" and zero_result[1] == "RPR-BCX-0034",
+    "Reaper VM must reject division by zero")
+
+make step_result := bytecode["bc_execute_function"](
+    sum_module, "sum", [["i64", 1], ["i64", 2]], 3, 2
+)
+assert(step_result[0] == "ERROR" and step_result[1] == "RPR-BCX-0057",
+    "Reaper VM must enforce its instruction budget")
+
+make stack_result := bytecode["bc_execute_function"](
+    sum_module, "sum", [["i64", 1], ["i64", 2]], 8, 1
+)
+assert(stack_result[0] == "ERROR" and stack_result[1] == "RPR-BCX-0056",
+    "Reaper VM must enforce the verified stack budget")
+
+make bad_type_result := bytecode["bc_execute_function"](
+    sum_module, "sum", [["i64", 1], ["text", "two"]], 8, 2
+)
+assert(bad_type_result[0] == "ERROR" and bad_type_result[1] == "RPR-BCX-0007",
+    "Reaper VM must reject unregistered runtime value types")
+
+make arity_result := bytecode["bc_execute_function"](
+    sum_module, "sum", [["i64", 1]], 8, 2
+)
+assert(arity_result[0] == "ERROR" and arity_result[1] == "RPR-BCX-0055",
+    "Reaper VM must reject argument-count mismatch")
+
+make missing_result := bytecode["bc_execute_function"](
+    sum_module, "missing", [], 8, 2
+)
+assert(missing_result[0] == "ERROR" and missing_result[1] == "RPR-BCX-0054",
+    "Reaper VM must reject unknown function names")
+
+emit "SELFHOST_BYTECODE_VM_OK"
