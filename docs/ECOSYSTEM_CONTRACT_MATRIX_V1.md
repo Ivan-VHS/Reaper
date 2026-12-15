@@ -6,7 +6,7 @@ This registry is the reviewed coordination view for the Ivan-VHS project mesh. I
 
 Reaper coordinates language and cross-project compatibility. It does not take ownership of Pytyliki's native mechanisms, DAK's kernel/OS contracts, VentuSample's DSP, OPlague's read-only device evidence, Kaskad's proof records, SAM's governance, or the domain contracts of the other projects.
 
-## Non-interchangeable ABI identities
+## Explicit peer interfaces\n\nThe matrix records producer, consumer, contract identity, version, transport, maturity state and artifact locations for the native C ABI, DAK host adapter, read-only device snapshot, Ventu audio contract and Kaskad evidence exchange. A specified-only interface remains a specification, not an implemented runtime edge.\n\n## Non-interchangeable ABI identities
 
 The term DABI64 is not a global ABI identity.
 
