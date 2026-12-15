@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -50,6 +52,33 @@ class CatalogAndHostTests(unittest.TestCase):
         broken["projects"].append(json.loads(json.dumps(broken["projects"][0])))
         with self.assertRaises(installer.InstallerError):
             installer.validate_catalog(broken)
+
+    def test_standalone_zipapp_runs_catalog_cli(self) -> None:
+        repository_root = Path(__file__).resolve().parents[1]
+        builder = repository_root / "tools" / "build_ivhs_installer_zipapp.py"
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / "ivhs-installer.pyz"
+            build = subprocess.run(
+                [sys.executable, str(builder), "--output", str(bundle)],
+                cwd=repository_root,
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(build.returncode, 0, build.stderr)
+            self.assertTrue(bundle.is_file())
+            executed = subprocess.run(
+                [sys.executable, str(bundle), "catalog", "--json"],
+                cwd=repository_root,
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(executed.returncode, 0, executed.stderr)
+            standalone_catalog = json.loads(executed.stdout)
+            self.assertEqual(len(standalone_catalog["projects"]), 7)
 
 
 class ReleaseSelectionTests(unittest.TestCase):
