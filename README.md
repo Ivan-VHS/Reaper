@@ -107,8 +107,9 @@ python reaper_desktop.py
 The first-party application installer validates the shared catalog, inspects compatible GitHub release assets, verifies SHA-256 digests and installs user-space archives transactionally with version history and rollback.
 
 - [IVHS-Installer v1 architecture and commands](docs/IVHS_INSTALLER_V1.md)
-- Native host profile: C17 ABI and CLI target `ivhs-installer-host`
-- Portable CLI: `ivhs-installer host --json`, `catalog`, `plan`, `install`, `list`, `rollback`
+- Standalone package: build `dist/ivhs-installer.pyz` with `tools/build_ivhs_installer_zipapp.py`; runs on Python 3.10+ without installing Reaper.
+- Native host profile: C17 ABI and CLI target `ivhs-installer-host` (optional sibling executable for the zipapp).
+- Portable CLI: `ivhs-installer host --json`, `catalog`, `plan`, `install`, `list`, `rollback`.
 
 Application availability depends on publishers attaching matching OS/architecture assets and SHA-256 release metadata. The initial catalog registers only documented Windows x64 package names; the installer reports unavailable packages rather than substituting source archives.
 
