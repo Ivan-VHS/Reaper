@@ -32400,9 +32400,13 @@
           "src/prefix_manager.cpp",
           "src/runner.cpp",
           "tests/pe_image_tests.cpp",
-          "tests/prefix_tests.cpp"
+          "tests/prefix_tests.cpp",
+          "tests/test_security_foundation.c",
+          "include/duckos/compat/pe_image.hpp",
+          "include/duckos/compat/prefix_manager.hpp",
+          "include/duckos/compat/runner.hpp"
         ],
-        "reason": "Byte-identical copies of files in native/compat; root CMakeLists does not compile these root paths. native/compat/CMakeLists builds the nested implementation and tests. Retain native/compat as source of truth; remove stale root duplicates after checking path consumers."
+        "reason": "The root compatibility sources/tests and public headers were byte-identical to the canonical files under native/compat (and native/tests for the security test). Root CMakeLists does not compile the duplicate root compatibility paths; native/compat/CMakeLists builds the nested implementation and tests. The consolidation PR keeps old include/source entry paths as thin forwarding shims."
       }
     ],
     "preserve_intentional_or_unproven": [
@@ -32433,5 +32437,27 @@
         "reason": "Same path across repositories but catalogs encode different applications and ownership; unify schema/rendering, not domain data."
       }
     ]
-  }
+  },
+  "changes_under_review": [
+    {
+      "repository": "Ivan-VHS/DAK",
+      "pull_request": "https://github.com/Ivan-VHS/DAK/pull/613",
+      "change": "Compatibility forwarding sources, tests and headers point to native/compat and native/tests."
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "pull_request": "https://github.com/Ivan-VHS/VentuSample/pull/431",
+      "change": "Three flat Kora REAPER paths dispatch to the canonical implementations under kora/."
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "pull_request": "https://github.com/Ivan-VHS/Pytyliki/pull/598",
+      "change": "Keep the radioactive_decay model only in processor-domain."
+    },
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "pull_request": "https://github.com/Ivan-VHS/Reaper/pull/883",
+      "change": "Publish this full inventory and the consolidation policy."
+    }
+  ]
 }
