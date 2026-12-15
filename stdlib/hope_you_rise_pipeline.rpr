@@ -31,8 +31,16 @@ export craft hyrp_positive_valid(value, maximum) {
 }
 
 export craft hyrp_digest_shape_valid(value) {
-    # Shape check only. A trusted host must calculate and verify the digest.
-    yield hyrp_text_valid(value, 64, 64)
+    # Validate SHA-256 hex syntax. A trusted host must still verify the bytes.
+    when not hyrp_text_valid(value, 64, 64) {
+        yield false
+    }
+    each character in lower(value) {
+        when not contains("0123456789abcdef", character) {
+            yield false
+        }
+    }
+    yield true
 }
 
 export craft hyrp_one_of(value, allowed) {
@@ -46,21 +54,17 @@ export craft hyrp_one_of(value, allowed) {
 }
 
 export craft hyrp_contains(values, expected) {
-    vary found := false
-    each value in values {
-        when value == expected {
-            change found := true
-        }
-    }
-    yield found
+    yield contains(values, expected)
 }
 
 export craft hyrp_entity_valid(handle, maximum_entities) {
     when kind(handle) != "list" or size(handle) != 2 {
         yield false
     }
-    yield hyrp_uint_valid(maximum_entities, core["HYR_MAX_SAFE_INTEGER"]) and
-        handle[0] >= 0 and handle[0] < maximum_entities and
+    when not hyrp_positive_valid(maximum_entities, core["HYR_MAX_SAFE_INTEGER"]) {
+        yield false
+    }
+    yield hyrp_uint_valid(handle[0], maximum_entities - 1) and
         hyrp_positive_valid(handle[1], 4294967295)
 }
 
@@ -250,7 +254,7 @@ export craft hyrp_package_valid(package, chunks, maximum_chunks, stored_budget, 
         }
         change stored_total := stored_total + chunk[3]
         change decoded_total := decoded_total + chunk[4]
-        change seen_ids := seen_ids + [chunk[1]]
+        change seen_ids := push(seen_ids, chunk[1])
 
         vary other_index := 0
         each other in chunks {
@@ -316,7 +320,7 @@ export craft hyrp_stream_batch_valid(requests, package_generation, previous_tick
         change previous_deadline := request[5]
         change previous_id := request[1]
         change first := false
-        change seen_ids := seen_ids + [request[1]]
+        change seen_ids := push(seen_ids, request[1])
     }
     yield true
 }
