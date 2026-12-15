@@ -15,7 +15,7 @@ typedef struct HyrEntity { uint32_t generation, active, flags; HyrTransform tran
 typedef struct HyrWorld { uint64_t world_id; uint32_t tick_hz; uint64_t tick, accumulator; HyrEntity entities[HYR_MAX_ENTITIES]; } HyrWorld;
 typedef struct HyrReport { uint32_t steps; uint64_t tick, backlog; } HyrReport;
 typedef struct HyrPair { uint32_t a, b; } HyrPair;
-typedef struct HyrSurface { uint32_t *pixels, width, height, pitch_pixels; } HyrSurface;
+typedef struct HyrSurface { uint32_t *pixels; size_t buffer_bytes; uint32_t width, height, pitch_pixels; } HyrSurface;
 typedef struct HyrCamera { int32_t x, y, zoom; } HyrCamera;
 HyrStatus hyr_world_init(HyrWorld *w, uint64_t world_id, uint32_t tick_hz);
 HyrStatus hyr_entity_create(HyrWorld *w, HyrHandle *out);

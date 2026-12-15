@@ -18,6 +18,6 @@ This first HYR delivery is intentionally a bounded, working native slice, not a 
 
 ## Current implementation and evidence
 
-The standalone C17 module implements generation-scoped entity handles, caller-owned fixed-capacity storage, Q16.16 fixed-step motion with overflow preflight, layer-masked AABB pair reporting, and an ARGB8888 software rectangle renderer with camera offset, zoom, clipping and stable layer order. `cmake -S hyr -B build/hyr`, `cmake --build build/hyr` and `ctest --test-dir build/hyr --output-on-failure` are the acceptance commands.
+The standalone C17 module implements world-scoped generation-qualified entity handles, caller-owned fixed-capacity storage, Q16.16 fixed-step motion with tick-level overflow preflight, layer-masked AABB pair reporting with required-capacity reporting, and an ARGB8888 software rectangle renderer with checked destination-buffer sizing, camera offset, zoom, clipping, straight-alpha source-over composition and stable layer order. `cmake -S hyr -B build/hyr`, `cmake --build build/hyr` and `ctest --test-dir build/hyr --output-on-failure` are the acceptance commands.
 
 Texture/asset streaming, narrow-phase collision response, 3D rasterization, GPU submission/presentation, input-device acquisition, scene serialization, animation, navigation, networking and an editor are not implemented in this increment. GPU backend names or hardware descriptions are never treated as proof of a usable device.

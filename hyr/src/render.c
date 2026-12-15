@@ -1,15 +1,20 @@
 #include "hyr/hyr.h"
 static uint32_t blend(uint32_t d, uint32_t s) {
-    uint32_t a=s>>24; if(a==255u) return s; if(!a) return d;
-    uint32_t ia=255u-a, r=(((s>>16)&255u)*a+((d>>16)&255u)*ia)/255u;
-    uint32_t g=(((s>>8)&255u)*a+((d>>8)&255u)*ia)/255u;
-    uint32_t b=((s&255u)*a+(d&255u)*ia)/255u;
-    return UINT32_C(0xff000000)|(r<<16)|(g<<8)|b;
+    uint32_t sa=s>>24, da=d>>24, inv=255u-sa;
+    uint32_t oa=sa+(da*inv+127u)/255u;
+    if (!oa) return 0u;
+    uint32_t rp=((s>>16)&255u)*sa+(((d>>16)&255u)*da*inv+127u)/255u;
+    uint32_t gp=((s>>8)&255u)*sa+(((d>>8)&255u)*da*inv+127u)/255u;
+    uint32_t bp=(s&255u)*sa+((d&255u)*da*inv+127u)/255u;
+    uint32_t r=(rp+oa/2u)/oa, g=(gp+oa/2u)/oa, b=(bp+oa/2u)/oa;
+    return (oa<<24)|(r<<16)|(g<<8)|b;
 }
-HyrStatus hyr_render(const HyrWorld *w,HyrSurface d,HyrCamera c,uint32_t clear) {
+HyrStatus hyr_render(const HyrWorld *w, HyrSurface d, HyrCamera c, uint32_t clear) {
     uint32_t order[HYR_MAX_ENTITIES],n=0;
     if(!w || !w->tick_hz || !d.pixels || !d.width || !d.height || d.width>16384u ||
        d.height>16384u || d.pitch_pixels<d.width || c.zoom<=0 || c.zoom>16*HYR_Q16_ONE) return HYR_INVALID;
+    if((size_t)d.pitch_pixels>SIZE_MAX/(size_t)d.height ||
+       (size_t)d.pitch_pixels*(size_t)d.height>d.buffer_bytes/sizeof(uint32_t)) return HYR_INVALID;
     for(uint32_t i=0;i<d.height;++i) for(uint32_t j=0;j<d.width;++j) d.pixels[(size_t)i*d.pitch_pixels+j]=clear;
     for(uint32_t i=0;i<HYR_MAX_ENTITIES;++i) {
         const HyrEntity *e=&w->entities[i];
