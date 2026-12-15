@@ -1,0 +1,325 @@
+# Reaper-authored stack bytecode virtual machine v1.
+#
+# Execution profile:
+# - verified REAPER_BC v1 only;
+# - one expression function at a time;
+# - typed caller-owned VM_VALUE_V1 arguments;
+# - i64/u64, bool, string and unit values;
+# - deterministic bounded instruction count and stack depth;
+# - no host I/O, filesystem, process, network, FFI or device access.
+#
+# This VM is intentionally an expression executor. It is not a general
+# control-flow VM: loops, calls, lazy operators and branch instructions belong
+# to a later bytecode version.
+
+import "bytecode.rpr" as bytecode
+
+export craft bytecode_vm_error(code, message) {
+    yield ["ERR", code, message]
+}
+
+export craft bytecode_vm_digit(character) {
+    when character == "0" { yield 0 }
+    when character == "1" { yield 1 }
+    when character == "2" { yield 2 }
+    when character == "3" { yield 3 }
+    when character == "4" { yield 4 }
+    when character == "5" { yield 5 }
+    when character == "6" { yield 6 }
+    when character == "7" { yield 7 }
+    when character == "8" { yield 8 }
+    when character == "9" { yield 9 }
+    yield -1
+}
+
+export craft bytecode_vm_parse_integer(raw, type_name) {
+    when kind(raw) != "text" or size(raw) == 0 {
+        yield bytecode_vm_error("RPR-VM-0001", "integer constant must be a non-empty decimal string")
+    }
+
+    vary negative := false
+    vary start := 0
+    when raw[0] == "-" {
+        when type_name != "i64" {
+            yield bytecode_vm_error("RPR-VM-0002", "unsigned integer constant cannot be negative")
+        }
+        change negative := true
+        change start := 1
+    }
+    when start >= size(raw) {
+        yield bytecode_vm_error("RPR-VM-0001", "integer constant has no digits")
+    }
+
+    vary magnitude := 0
+    vary index := start
+    vary limit := 9223372036854775807
+    when type_name == "u64" { change limit := 18446744073709551615 }
+    when negative { change limit := 9223372036854775808 }
+
+    loop while index < size(raw) {
+        make digit := bytecode_vm_digit(raw[index])
+        when digit < 0 {
+            yield bytecode_vm_error("RPR-VM-0001", "integer constant contains a non-decimal character")
+        }
+        when magnitude > (limit // 10) or (magnitude == (limit // 10) and digit > (limit % 10)) {
+            yield bytecode_vm_error("RPR-VM-0002", "integer constant is outside its declared bit width")
+        }
+        change magnitude := magnitude * 10 + digit
+        change index := index + 1
+    }
+
+    when negative { yield ["OK", 0 - magnitude] }
+    yield ["OK", magnitude]
+}
+
+export craft bytecode_vm_i64_valid(value) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= -9223372036854775808 and value <= 9223372036854775807
+}
+
+export craft bytecode_vm_u64_valid(value) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= 0 and value <= 18446744073709551615
+}
+
+export craft bytecode_vm_value_valid(value) {
+    when kind(value) != "list" or size(value) != 3 or value[0] != "VM_VALUE_V1" {
+        yield false
+    }
+    when value[1] == "i64" { yield bytecode_vm_i64_valid(value[2]) }
+    when value[1] == "u64" { yield bytecode_vm_u64_valid(value[2]) }
+    when value[1] == "bool" { yield kind(value[2]) == "boolean" }
+    when value[1] == "string" { yield kind(value[2]) == "text" }
+    when value[1] == "unit" { yield value[2] == nothing }
+    yield false
+}
+
+export craft bytecode_vm_value(type_name, value) {
+    make result := ["VM_VALUE_V1", type_name, value]
+    when not bytecode_vm_value_valid(result) {
+        yield bytecode_vm_error("RPR-VM-0003", "value does not match its declared Reaper VM type")
+    }
+    yield ["OK", result]
+}
+
+export craft bytecode_vm_pop(stack) {
+    when size(stack) == 0 {
+        yield bytecode_vm_error("RPR-VM-0004", "verified bytecode attempted to pop an empty stack")
+    }
+    vary remaining := []
+    vary index := 0
+    loop while index < size(stack) - 1 {
+        change remaining := push(remaining, stack[index])
+        change index := index + 1
+    }
+    yield ["OK", remaining, stack[size(stack) - 1]]
+}
+
+export craft bytecode_vm_constant(instruction) {
+    when size(instruction) != 3 {
+        yield bytecode_vm_error("RPR-VM-0005", "malformed PUSH_CONST instruction")
+    }
+    make type_name := instruction[1]
+    make raw := instruction[2]
+
+    when type_name == "i64" or type_name == "u64" {
+        make parsed := bytecode_vm_parse_integer(raw, type_name)
+        when parsed[0] != "OK" { yield parsed }
+        yield bytecode_vm_value(type_name, parsed[1])
+    }
+    when type_name == "bool" {
+        when raw == "true" { yield bytecode_vm_value("bool", true) }
+        when raw == "false" { yield bytecode_vm_value("bool", false) }
+        yield bytecode_vm_error("RPR-VM-0006", "boolean constant must be true or false")
+    }
+    when type_name == "string" {
+        yield bytecode_vm_value("string", raw)
+    }
+    when type_name == "unit" {
+        when raw == "nothing" or raw == nothing {
+            yield bytecode_vm_value("unit", nothing)
+        }
+        yield bytecode_vm_error("RPR-VM-0007", "unit constant must be nothing")
+    }
+    yield bytecode_vm_error("RPR-VM-0005", "constant type is outside bytecode v1")
+}
+
+export craft bytecode_vm_unary(value, operator) {
+    when not bytecode_vm_value_valid(value) {
+        yield bytecode_vm_error("RPR-VM-0003", "unary operand is not a valid VM value")
+    }
+    when operator == "+" {
+        when value[1] == "i64" or value[1] == "u64" { yield ["OK", value] }
+        yield bytecode_vm_error("RPR-VM-0010", "unary plus requires an integer")
+    }
+    when operator == "-" {
+        when value[1] != "i64" {
+            yield bytecode_vm_error("RPR-VM-0011", "unary minus requires a signed i64 value")
+        }
+        make result := 0 - value[2]
+        when not bytecode_vm_i64_valid(result) {
+            yield bytecode_vm_error("RPR-VM-0012", "signed integer overflow in unary minus")
+        }
+        yield bytecode_vm_value("i64", result)
+    }
+    when operator == "not" or operator == "!" {
+        when value[1] != "bool" {
+            yield bytecode_vm_error("RPR-VM-0013", "logical not requires a boolean")
+        }
+        yield bytecode_vm_value("bool", not value[2])
+    }
+    yield bytecode_vm_error("RPR-VM-0014", "unsupported unary bytecode operator")
+}
+
+export craft bytecode_vm_binary(left, right, operator) {
+    when not bytecode_vm_value_valid(left) or not bytecode_vm_value_valid(right) {
+        yield bytecode_vm_error("RPR-VM-0003", "binary operands must be valid VM values")
+    }
+
+    when operator == "++" {
+        when left[1] != "string" or right[1] != "string" {
+            yield bytecode_vm_error("RPR-VM-0020", "string concatenation requires two strings")
+        }
+        yield bytecode_vm_value("string", left[2] ++ right[2])
+    }
+
+    when operator == "==" or operator == "!=" {
+        when left[1] != right[1] {
+            yield bytecode_vm_error("RPR-VM-0021", "equality operands must have the same type")
+        }
+        when operator == "==" { yield bytecode_vm_value("bool", left[2] == right[2]) }
+        yield bytecode_vm_value("bool", left[2] != right[2])
+    }
+
+    when operator == "<" or operator == "<=" or operator == ">" or operator == ">=" {
+        when left[1] != right[1] or (left[1] != "i64" and left[1] != "u64") {
+            yield bytecode_vm_error("RPR-VM-0022", "ordered comparison requires two integers of the same width")
+        }
+        when operator == "<" { yield bytecode_vm_value("bool", left[2] < right[2]) }
+        when operator == "<=" { yield bytecode_vm_value("bool", left[2] <= right[2]) }
+        when operator == ">" { yield bytecode_vm_value("bool", left[2] > right[2]) }
+        yield bytecode_vm_value("bool", left[2] >= right[2])
+    }
+
+    when operator == "+" or operator == "-" or operator == "*" or operator == "//" or operator == "%" or operator == "**" {
+        when left[1] != right[1] or (left[1] != "i64" and left[1] != "u64") {
+            yield bytecode_vm_error("RPR-VM-0023", "arithmetic requires two integers of the same width")
+        }
+        when (operator == "//" or operator == "%") and right[2] == 0 {
+            yield bytecode_vm_error("RPR-VM-0024", "integer division by zero")
+        }
+        when operator == "**" and (right[2] < 0 or right[2] > 63) {
+            yield bytecode_vm_error("RPR-VM-0025", "integer exponent must be within 0..63")
+        }
+
+        vary result := 0
+        when operator == "+" { change result := left[2] + right[2] }
+        when operator == "-" { change result := left[2] - right[2] }
+        when operator == "*" { change result := left[2] * right[2] }
+        when operator == "//" { change result := left[2] // right[2] }
+        when operator == "%" { change result := left[2] % right[2] }
+        when operator == "**" { change result := left[2] ** right[2] }
+
+        when left[1] == "i64" and not bytecode_vm_i64_valid(result) {
+            yield bytecode_vm_error("RPR-VM-0026", "signed integer overflow")
+        }
+        when left[1] == "u64" and not bytecode_vm_u64_valid(result) {
+            yield bytecode_vm_error("RPR-VM-0027", "unsigned integer overflow or underflow")
+        }
+        yield bytecode_vm_value(left[1], result)
+    }
+
+    yield bytecode_vm_error("RPR-VM-0028", "unsupported binary bytecode operator")
+}
+
+export craft bytecode_vm_find_function(module_item, function_name) {
+    when kind(module_item) != "list" or size(module_item) != 3 or module_item[0] != "REAPER_BC" or module_item[1] != 1 {
+        yield bytecode_vm_error("RPR-VM-0030", "unsupported bytecode module or version")
+    }
+    make verified := bytecode["bc_verify"](module_item)
+    when verified[0] != "OK" {
+        yield bytecode_vm_error("RPR-VM-0031", "bytecode verification failed: " ++ verified[1])
+    }
+    vary found := nothing
+    each function_item in module_item[2] {
+        when function_item[1] == function_name {
+            when found != nothing {
+                yield bytecode_vm_error("RPR-VM-0032", "duplicate function identity in verified bytecode")
+            }
+            change found := function_item
+        }
+    }
+    when found == nothing {
+        yield bytecode_vm_error("RPR-VM-0033", "bytecode function was not found: " ++ function_name)
+    }
+    yield ["OK", found]
+}
+
+export craft bytecode_vm_execute(module_item, function_name, arguments) {
+    make selected := bytecode_vm_find_function(module_item, function_name)
+    when selected[0] != "OK" { yield selected }
+    make function_item := selected[1]
+    make parameters := function_item[2]
+    make code := function_item[3]
+
+    when size(code) > 65536 or size(parameters) > 128 {
+        yield bytecode_vm_error("RPR-VM-0034", "bytecode function exceeds the v1 execution budget")
+    }
+    when kind(arguments) != "list" or size(arguments) != size(parameters) {
+        yield bytecode_vm_error("RPR-VM-0035", "bytecode call argument count does not match its parameter count")
+    }
+    each argument in arguments {
+        when not bytecode_vm_value_valid(argument) {
+            yield bytecode_vm_error("RPR-VM-0003", "bytecode arguments must use valid VM_VALUE_V1 records")
+        }
+    }
+
+    vary stack := []
+    vary pc := 0
+    loop while pc < size(code) {
+        make instruction := code[pc]
+        when instruction[0] == "PUSH_CONST" {
+            make constant := bytecode_vm_constant(instruction)
+            when constant[0] != "OK" { yield constant }
+            change stack := push(stack, constant[1])
+        } otherwise {
+            when instruction[0] == "PUSH_ARG" {
+                when instruction[1] < 0 or instruction[1] >= size(arguments) {
+                    yield bytecode_vm_error("RPR-VM-0036", "PUSH_ARG references an argument outside the call frame")
+                }
+                change stack := push(stack, arguments[instruction[1]])
+            } otherwise {
+                when instruction[0] == "UNARY" {
+                    make popped := bytecode_vm_pop(stack)
+                    when popped[0] != "OK" { yield popped }
+                    change stack := popped[1]
+                    make evaluated := bytecode_vm_unary(popped[2], instruction[1])
+                    when evaluated[0] != "OK" { yield evaluated }
+                    change stack := push(stack, evaluated[1])
+                } otherwise {
+                    when instruction[0] == "BINARY" {
+                        make right_pop := bytecode_vm_pop(stack)
+                        when right_pop[0] != "OK" { yield right_pop }
+                        make left_pop := bytecode_vm_pop(right_pop[1])
+                        when left_pop[0] != "OK" { yield left_pop }
+                        change stack := left_pop[1]
+                        make evaluated := bytecode_vm_binary(left_pop[2], right_pop[2], instruction[1])
+                        when evaluated[0] != "OK" { yield evaluated }
+                        change stack := push(stack, evaluated[1])
+                    } otherwise {
+                        when instruction[0] == "RETURN" {
+                            when size(stack) != 1 {
+                                yield bytecode_vm_error("RPR-VM-0037", "RETURN requires exactly one runtime value")
+                            }
+                            yield ["OK", stack[0]]
+                        }
+                        yield bytecode_vm_error("RPR-VM-0038", "unknown opcode reached bytecode execution")
+                    }
+                }
+            }
+        }
+        when size(stack) > 65536 {
+            yield bytecode_vm_error("RPR-VM-0039", "bytecode operand stack exceeds the v1 bound")
+        }
+        change pc := pc + 1
+    }
+    yield bytecode_vm_error("RPR-VM-0040", "verified bytecode terminated without RETURN")
+}
