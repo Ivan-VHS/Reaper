@@ -19,7 +19,7 @@ This increment adds `stdlib/hope_you_rise_pipeline.rpr`:
 
 | Contract | What it validates | What it does not do |
 |---|---|---|
-| SoA scene table | Parallel entity/transform/resource/material/visual/layer columns, ordered stable slots, matching cardinality | Allocate ECS storage or execute systems |
+| SoA render-scene table | Parallel entity/transform/resource/material/visual/layer columns, ordered stable slots, matching cardinality; a render-facing projection of the simulation world | Replace DAK's canonical ECS, allocate simulation storage or execute gameplay systems |
 | Pipeline lifecycle | Target, shader/layout/variant digests, compiler/provider generation, queued → compiling → ready/fail/stale/retire transitions | Compile or execute GPU shaders |
 | Pipeline replacement | Compatible layout and target, matching provider generation, newer ready candidate | Swap a native pipeline or wait on GPU fences |
 | Asset package | Manifest shape, chunk identity, aligned non-overlapping byte ranges, stored/decoded budgets | Read, decompress, authenticate or upload files |
@@ -71,7 +71,7 @@ This is a target architecture, not a statement that these native providers alrea
 - **3D:** mesh instances, physically based materials, instancing, depth-tested transparency, clustered light lists and shadow maps.
 - **Gaussian splats:** a separate splat draw class in the same scene and camera space, composited with polygonal geometry under an explicit ordering/transparency policy.
 
-The scene contract uses structure-of-arrays columns rather than per-entity virtual object graphs. Systems consume only the columns they need. Stable entity handles include generations; resource IDs are resolved by generation-aware provider tables. Sorting and culling operate on compact draw records, not editor objects.
+The render scene contract uses structure-of-arrays columns rather than per-entity virtual object graphs. It is **not a second authoritative ECS**: DAK's existing C17 Game Engine Core remains the owner of simulation entities, fixed-step state, input/event queues and render/audio intent. HopeYouRise consumes a generation-bound snapshot/projection of that world for rendering. Systems consume only the columns they need. Stable entity handles include generations; resource IDs are resolved by generation-aware provider tables. Sorting and culling operate on compact draw records, not editor objects.
 
 ## GPU provider and WebGPU strategy
 
@@ -165,11 +165,28 @@ Editor, profiler, importers, optional codecs, sample content and neural weights 
 | Repository | Owns | First implementation gate |
 |---|---|---|
 | Reaper | HopeYouRise contracts, scene semantics, RenderIR, gameplay logic, shader/package metadata, deterministic replay policy and Studio tooling | Tree-walk/VM conformance, schemas, diagnostics and examples |
-| Pytyliki | Portable native ABI, memory/transfer primitives, asset decoder adapters, CPU fallbacks, measured native render/physics kernels | One real native provider/decoder with bounds, sanitizer and performance tests |
-| DAK | Window/display lifecycle, device discovery, trusted GPU provider, queue submission, memory mapping and capability enforcement | Host surface/device lifecycle and capability-gated provider; kernel maturity must not be overstated |
+| Pytyliki | Portable native ABI, memory/transfer primitives, asset decoder adapters, CPU fallbacks and measured native render/physics kernels | Existing backend binding is generic; a HopeYouRise provider is new work. Deliver one real native provider/decoder with bounds, sanitizer and performance tests |
+| DAK | Canonical C17 game simulation/ECS, world generations, fixed-step runtime, input/event queues, render/audio intent, window/display lifecycle, device discovery and capability enforcement | Preserve the current 2D runtime as simulation authority; add a render snapshot bridge, then a qualified host surface/device provider; kernel maturity must not be overstated |
 | VentuSample | Audio generation/DSP and versioned audio assets | Explicit game-audio resource bridge; current audio engine remains offline |
 
 Do not duplicate a renderer in Reaper and DAK. Reaper produces validated intent; a trusted provider executes it. Hardware descriptions never grant privilege.
+
+
+## Integration with the existing DAK game runtime
+
+DAK already has a distinct C17 game-runtime track. Its original core owns a deterministic 2D world, Q16.16 fixed-step simulation, generation-safe entity handles, bounded input/event queues and render/audio intent. The wider DAK runtime-services work adds separately qualified ECS/SoA, a 2D scene graph, a render-pass DAG, resource lifecycle, input, replay and related services; it is still a partial set of vertical slices, not a production renderer.
+
+HopeYouRise must not fork or replace that simulation ECS. The bridge is one-way and versioned:
+
+1. DAK commits a simulation tick and emits a stable, generation-bound render snapshot.
+2. Reaper/HopeYouRise maps the snapshot into the render-facing SoA scene table and validates transforms, camera, resources, layers and asset references.
+3. HopeYouRise emits ordered, API-neutral render intent and streaming requests.
+4. A DAK host service validates session/device generations and capabilities, then hands accepted work to a qualified Pytyliki/native provider.
+5. Present/complete/failure receipts return as evidence; they do not retroactively mutate authoritative simulation state.
+
+Q16.16 simulation remains deterministic and authoritative. Any interpolation, floating-point projection or neural visual pass is presentation-only. An unsupported GPU feature must not change gameplay state or tick results.
+
+Relevant repository sources: [DAK Game Engine Core](https://github.com/Ivan-VHS/DAK/blob/main/docs/DAK_GAME_ENGINE_CORE_V1.md), [DAK runtime-services integration PR #410](https://github.com/Ivan-VHS/DAK/pull/410), and [Pytyliki native backend binding](https://github.com/Ivan-VHS/Pytyliki/blob/main/docs/REAPER_BACKEND_BINDING_V1.md). The runtime-services PR is still a draft; it is a design/implementation track, not a completed engine release.
 
 ## Delivery gates
 
