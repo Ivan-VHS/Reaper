@@ -22,6 +22,15 @@ Reaper is a programming language for expressing ordered data transformations, ty
 
 ![Reaper Studio IDE preview](assets/screenshots/reaper-studio.png)
 
+
+## Reaper Retro — native classic-game workbench
+
+Reaper Retro adds a native C17 emulation core and a dedicated Tkinter workbench to Reaper Studio. The first executable guest profile is **CHIP-8** (64×32 display, 16-key keypad, bounded instruction execution and CPU/register inspection). Open the **Игры / Retro** menu or run `reaper-retro` to launch the workbench.
+
+The platform catalog also reserves explicit profiles for Game Boy/Color, NES, SNES, Sega Master System and Mega Drive, Atari 2600, Game Boy Advance and arcade boards. Those cores remain **planned**, not falsely advertised as runnable. MS-DOS/early PC is an external-host profile. No game ROMs or commercial BIOS files are bundled; the first native loader accepts user-provided `.ch8` and `.c8` images only.
+
+Build the native core with the normal CMake build. It is isolated behind the versioned `reaper-retro-c/v1` ABI and does not change Reaper language semantics.
+
 ## Desktop application
 
 [**Download Reaper Studio — Windows x64**](https://github.com/Ivan-VHS/Reaper/releases)
