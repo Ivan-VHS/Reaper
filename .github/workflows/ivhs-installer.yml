@@ -15,6 +15,7 @@ on:
   pull_request:
     paths:
       - "ivhs_installer/**"
+      - "scripts/ivhs_installer_entry.py"
       - "scripts/name_ivhs_installer_binary.py"
       - "tests/test_ivhs_installer.py"
       - "policy/ivhs_installer_v1.rpr"
