@@ -87,7 +87,7 @@ class UiMigrationGateTests(unittest.TestCase):
             root = Path(directory)
             path = root / "apps" / "Cargo.toml"
             path.parent.mkdir(parents=True)
-            path.write_text('[dependencies]\\nslint = "1.19.0"\\n', encoding="utf-8")
+            path.write_text('[dependencies]\nslint = "1.19.0"\n', encoding="utf-8")
             errors = validate_changes([("A", "apps/Cargo.toml")], INVENTORY, root)
         self.assertEqual(len(errors), 1)
 
