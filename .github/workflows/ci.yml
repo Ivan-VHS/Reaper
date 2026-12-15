@@ -123,6 +123,11 @@ jobs:
         run: |
           python -m reaper examples/framework_registry.rpr | tee framework-registry.txt
           grep -qx "REAPER_FRAMEWORK_REGISTRY_V1:PASS" framework-registry.txt
+      - name: Validate and execute Silko Hōrai framework
+        run: |
+          python -m reaper --check tests/silko_conformance.rpr
+          python -m reaper tests/silko_conformance.rpr | tee silko-conformance.txt
+          grep -qx "SILKO_FRAMEWORK_V1:PASS" silko-conformance.txt
       - name: Validate and execute Banka framework family
         run: |
           python -m reaper --check examples/banka_frameworks_smoke.rpr

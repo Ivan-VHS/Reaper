@@ -1,4 +1,4 @@
-# Reaper standard-library facade for the ten-framework suite.
+# Reaper standard-library facade for the eleven-framework suite.
 import "../frameworks/family.rpr" as suite
 
 export make framework_names := suite["framework_names"]

@@ -1,6 +1,6 @@
 # Reaper Framework Family
 
-Ten independent Reaper-source frameworks with a single family entry point and an application-facing standard-library facade.
+Eleven independent Reaper-source frameworks with a single family entry point and an application-facing standard-library facade.
 
 | Framework | Responsibility | Main capabilities |
 |---|---|---|
@@ -14,17 +14,18 @@ Ten independent Reaper-source frameworks with a single family entry point and an
 | Portable Bortable | Target and ABI portability | Target profiles, ABI validation, capability matrices and memory-region layout validation |
 | SWO | Engineering and release tooling | Workflow validation, quality gates, retry schedules, evidence tracking, waivers and release manifests |
 | ScoHOPE | Application foundation | App profiles, typed configuration scopes, environment compatibility, service readiness and extension contracts |
+| Silko | Inherited semantic context | Traceable memory fragments, evidence-aware context projection, deterministic resonance and ideal/reality separation |
 
 ## Reaper entry points
 
-- `frameworks/family.rpr`: exports all ten framework namespaces.
+- `frameworks/family.rpr`: exports all eleven framework namespaces.
 - `stdlib/frameworks.rpr`: Reaper-source facade for applications that want to discover and import a framework by name.
 - `frameworks/smoke.rpr`: positive and negative source-level integration checks; CI invokes it with the current reference runtime.
 - `language/framework-adoption.v1.json`: traceability for all 666 API contracts in the existing registry and the current 22 language feature records.
 
 ## Source budget
 
-Each framework has a target of exactly **666,666 Unicode code points** of implementation source. Current measured counts in this branch total **101,528 characters** across the ten `src/` directories. The exact count and remaining balance for each framework are recorded in `frameworks/manifest.json`.
+Each framework has a target of exactly **666,666 Unicode code points** of implementation source. Current measured counts in this branch total **112,643 characters** across the eleven `src/` directories. The exact count and remaining balance for each framework are recorded in `frameworks/manifest.json`.
 
 Only tracked `.rpr` files under each framework's `src/` directory count toward the target. Whitespace and comments count; docs, tests, manifests and generated files do not.
 
@@ -42,3 +43,8 @@ Package provenance metadata is not signature verification. Target/ABI validation
 ## Banka domain frameworks
 
 Fifteen Reaper-native domain profiles are specified in [Banka Domain Frameworks v1](../docs/BANKA_DOMAIN_FRAMEWORKS_V1.md) and implemented under [frameworks/banka](banka/README.md). They are exposed by the source registry under `banka-domains`.
+
+
+## Silko
+
+Silko is the Hōrai-inspired inherited-context framework. It is a Reaper-source module with explicit source-linked fragments, evidence classes, a bounded atmosphere and read-only contextual projections. See Silko (Silko/README.md) and the v1 specification (docs/SILKO_FRAMEWORK_V1.md). Native C17 parity is not claimed.
