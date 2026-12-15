@@ -1,8 +1,8 @@
 # HopeYouRise Engine v1
 
-**Language owner:** Reaper  
-**Contract:** `hope-you-rise.engine/v1`  
-**Source module:** `stdlib/hope_you_rise.rpr`  
+**Language owner:** Reaper
+**Contract:** `hope-you-rise.engine/v1`
+**Source module:** `stdlib/hope_you_rise.rpr`
 **Verification:** tree-walk and bytecode VM differential test in `tests/test_hope_you_rise.py`
 
 ## Purpose
