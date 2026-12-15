@@ -185,4 +185,38 @@ assert(vm["bytecode_vm_execute"](malformed_opcode, "expression", [])[0] == "ERR"
 make absent_function := vm["bytecode_vm_execute"](arithmetic_bc[1], "missing", [])
 assert(absent_function[0] == "ERR" and absent_function[1] == "RPR-VM-0033", "unknown bytecode function must fail explicitly")
 
+make boolean_payload := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "bool", true],
+        ["RETURN"]
+    ]]
+]]
+make boolean_payload_result := vm["bytecode_vm_execute"](boolean_payload, "expression", [])
+assert(boolean_payload_result == ["OK", ["VM_VALUE_V1", "bool", true]], "native boolean payload must remain a boolean")
+
+make bad_arity := vm["bytecode_vm_execute"](parameter_bc[1], "expression", [["VM_VALUE_V1", "i64", 42]])
+assert(bad_arity[0] == "ERR" and bad_arity[1] == "RPR-VM-0035", "argument arity mismatch must be rejected")
+
+make typed_mismatch := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "1"],
+        ["PUSH_CONST", "string", "one"],
+        ["BINARY", "+"],
+        ["RETURN"]
+    ]]
+]]
+make typed_mismatch_result := vm["bytecode_vm_execute"](typed_mismatch, "expression", [])
+assert(typed_mismatch_result[0] == "ERR" and typed_mismatch_result[1] == "RPR-VM-0023", "mixed-type arithmetic must fail explicitly")
+
+make signed_division_overflow := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "-9223372036854775808"],
+        ["PUSH_CONST", "i64", "-1"],
+        ["BINARY", "//"],
+        ["RETURN"]
+    ]]
+]]
+make signed_division_overflow_result := vm["bytecode_vm_execute"](signed_division_overflow, "expression", [])
+assert(signed_division_overflow_result[0] == "ERR" and signed_division_overflow_result[1] == "RPR-VM-0026", "INT64_MIN divided by negative one must overflow explicitly")
+
 emit "SELFHOST_BYTECODE_VM_OK"
