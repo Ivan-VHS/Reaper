@@ -855,7 +855,7 @@
       "id": "REAPER-WEB-UI-001",
       "name": "Reaper-native web UI descriptor tree and typed event boundary",
       "area": "frontend",
-      "status": "partial",
+      "status": "specified",
       "depends_on": [],
       "acceptance": [
         "reaper-source-positive",
