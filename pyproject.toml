@@ -43,7 +43,8 @@ reaper-embedded = "reaper.embedded:main"
 reaper-noo-tah = "reaper.noo_tah:main"
 reaper-toolchain = "reaper.toolchain_inventory:main"
 reaper-dak-audit = "reaper.dak_bridge:main"
-reaper-oplage-gpu-audit = "reaper.gpu_telemetry:main"\nivhs-installer = "ivhs_installer.cli:main"
+reaper-oplage-gpu-audit = "reaper.gpu_telemetry:main"
+ivhs-installer = "ivhs_installer.cli:main"
 kontexa = "kontexa.server:main"
 [project.gui-scripts]
 reaper-studio = "reaper.desktop:main"
@@ -55,4 +56,5 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "ko
 "reaper.apps" = ["manifest.json", "offline_content_catalog.v1.json"]
 "reaper.kora" = ["manifest.json"]
 "reaper.harvest_bundle" = ["chunk-*.b64"]
-"kontexa" = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]\n"ivhs_installer" = ["catalog.json"]
+"kontexa" = ["README.md", "jora.manifest.json", "web/*.html", "web/*.css", "web/*.js"]
+"ivhs_installer" = ["catalog.json"]
