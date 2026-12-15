@@ -34,8 +34,8 @@ craft valid_property_name(name) {
     make names := [
         "text", "label", "value", "placeholder", "alt", "url", "name",
         "input_type", "disabled", "checked", "required", "multiple",
-        "selected", "component", "accessible_name", "role", "min", "max",
-        "step", "tab_index", "busy", "expanded", "pressed"
+        "selected", "visible", "component", "accessible_name", "role", "min", "max",
+        "step", "tab_index", "busy", "expanded", "pressed", "visible"
     ]
     yield includes(names, name)
 }
