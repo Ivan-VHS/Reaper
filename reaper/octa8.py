@@ -37,19 +37,20 @@ def octa8_kind(value: Any) -> str:
     if isinstance(value, (list, tuple)):
         return "sequence"
     if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+            raise Octa8Error("OCTA-8 record keys must be text")
         return "record"
     raise Octa8Error(f"unsupported OCTA-8 value type: {type(value).__name__}")
 
 
-def _encode(value: Any, depth: int, budget: list[int]) -> dict[str, Any]:
+def _encode(value: Any, depth: int) -> dict[str, Any]:
     kind = octa8_kind(value)
-    budget[0] += 1
     if kind == "bytes":
         encoded: Any = base64.b64encode(bytes(value)).decode("ascii")
     elif kind == "sequence":
-        encoded = [_encode(item, depth + 1, budget) for item in value]
+        encoded = [_encode(item, depth + 1) for item in value]
     elif kind == "record":
-        encoded = {key: _encode(value[key], depth + 1, budget) for key in sorted(value)}
+        encoded = {key: _encode(value[key], depth + 1) for key in sorted(value)}
     else:
         encoded = value
     return {"kind": kind, "value": encoded}
@@ -57,16 +58,15 @@ def _encode(value: Any, depth: int, budget: list[int]) -> dict[str, Any]:
 
 def octa8_pack(value: Any) -> dict[str, Any]:
     """Encode a native value into the deterministic JSON wire envelope."""
-    return {"schema": SCHEMA, **_encode(value, 0, [0])}
+    return {"schema": SCHEMA, **_encode(value, 0)}
 
 
-def _decode(node: Any, depth: int, budget: list[int]) -> Any:
+def _decode(node: Any, depth: int) -> Any:
     if not isinstance(node, dict) or set(node) != {"kind", "value"}:
         raise Octa8Error("invalid OCTA-8 node")
     kind, value = node["kind"], node["value"]
     if kind not in KINDS:
         raise Octa8Error(f"unknown OCTA-8 kind: {kind!r}")
-    budget[0] += 1
     if kind == "null":
         if value is not None:
             raise Octa8Error("null kind must carry null")
@@ -100,10 +100,10 @@ def _decode(node: Any, depth: int, budget: list[int]) -> Any:
     if kind == "sequence":
         if not isinstance(value, list):
             raise Octa8Error("sequence kind must carry an array")
-        return [_decode(item, depth + 1, budget) for item in value]
+        return [_decode(item, depth + 1) for item in value]
     if not isinstance(value, dict):
         raise Octa8Error("record kind must carry an object")
-    return {key: _decode(value[key], depth + 1, budget) for key in sorted(value)}
+    return {key: _decode(value[key], depth + 1) for key in sorted(value)}
 
 
 def octa8_unpack(envelope: Any) -> Any:
@@ -112,7 +112,7 @@ def octa8_unpack(envelope: Any) -> Any:
         raise Octa8Error("invalid OCTA-8 envelope shape")
     if envelope.get("schema") != SCHEMA:
         raise Octa8Error("unsupported OCTA-8 schema")
-    return _decode({"kind": envelope["kind"], "value": envelope["value"]}, 0, [0])
+    return _decode({"kind": envelope["kind"], "value": envelope["value"]}, 0)
 
 
 def octa8_validate(envelope: Any) -> bool:
