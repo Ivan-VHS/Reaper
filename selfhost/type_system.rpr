@@ -47,6 +47,7 @@ export craft type_valid(type_value, parameters) {
         when name == "Region" and size(arguments) != 1 { yield false }
         when name == "BitPlane" or name == "BitSet" or name == "BitGrid" {
             when size(arguments) != 1 { yield false }
+            when kind(arguments[0]) != "list" { yield false }
             when size(arguments[0]) != 3 or arguments[0][0] != "TYPE_V1" or arguments[0][1] != "primitive" {
                 yield false
             }
