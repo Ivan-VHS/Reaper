@@ -25,8 +25,10 @@ DAK is not treated as a Linux alias. Its native host adapter can be added after 
 ## Integrity and extraction
 
 - GitHub API assets are retrieved over HTTPS from GitHub-controlled hosts only.
-- Publisher SHA-256 digests are verified when GitHub provides them. `--require-checksum` makes that requirement strict.
-- When the publisher does not provide a digest, v1 computes and records a local SHA-256 but clearly reports that publisher verification was unavailable.
+- The GitHub Release API asset digest is checked first when available.
+- If the API omits the archive digest, IVHS-Installer downloads `SHA256SUMS.txt` and verifies the exact archive entry. If both signals exist, they must agree.
+- `--require-checksum` refuses installation unless one of those publisher-provided SHA-256 signals verifies the archive.
+- If neither publisher signal is available and strict mode is off, v1 computes and records a local SHA-256 while clearly reporting that publisher verification was unavailable.
 - Downloads, expanded byte counts and archive entry counts are bounded.
 - Absolute paths, `..` traversal, symlinks, hard links and special files are rejected during extraction.
 - Archives are extracted into a staging directory and moved into the versioned install location only after extraction succeeds.
