@@ -39,6 +39,7 @@ typedef enum {
  * symbols, never JavaScript source or function pointers. Text payloads must
  * be valid UTF-8 before crossing this boundary. Larger text/byte payloads
  * carry an opaque host-owned payload_handle instead of being copied inline.
+ * The host keeps that buffer alive while the event is queued and dispatched.
  */
 typedef struct {
     uint64_t sequence;
