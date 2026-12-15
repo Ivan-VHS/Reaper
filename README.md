@@ -5,9 +5,9 @@
 **Главный центр приложения:** [Control Center](control-center/) · [Карта системы](CONTROL_CENTER.md).
 
 
-![Reaper unified UI/UX hero](docs/uiux/hero.svg)
+![Reaper — Flow Foundry](docs/uiux/hero.svg)
 
-**Unified UI/UX 2026:** shared components, accessibility and motion contract; [50-pattern product UX specification](docs/UTKA_UNIFIED_UI_UX_2026.md) (design inventory, not an implementation-status claim).
+**Visual atlas:** [Identity Profile](docs/visual-atlas/IDENTITY.md) · [Repository Atlas (SVG)](docs/visual-atlas/atlas.svg).
 
 
 **A flow-first language, semantic core and multi-surface compiler toolchain.**
