@@ -8,7 +8,7 @@ on:
       - ".github/auto-merge-omega-policy.v1.json"
   schedule:
     - cron: "*/20 * * * *"
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   update:
     name: Safely update eligible PR branches from main
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -64,13 +64,11 @@ jobs:
                 return 1
               fi
               echo "DISPATCH PR #$pr_number: $required_workflow on $head_branch"
-              dispatch_payload="$(jq -cn --arg ref "$head_branch" '{ref:$ref}')"
-              curl --fail --silent --show-error --request POST \
-                --header "Authorization: Bearer $GH_TOKEN" \
+              gh api --method POST \
                 --header "Accept: application/vnd.github+json" \
                 --header "X-GitHub-Api-Version: 2022-11-28" \
-                --data "$dispatch_payload" \
-                "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/$workflow_id/dispatches" >/dev/null
+                "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow_id/dispatches" \
+                -f "ref=$head_branch" >/dev/null
             done <<< "$required_workflows"
           }
 
@@ -146,7 +144,7 @@ jobs:
             echo "OK PR #$number: branch contains current main (ahead=$ahead_by, behind=$behind_by, compare=$compare_status, mergeable_state=$state)."
           }
 
-          if [[ "$EVENT_NAME" == "pull_request_target" ]]; then
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
             update_pr "$PR_NUMBER" "$PR_HEAD_SHA" "$PR_HEAD_REF" "$PR_HEAD_REPO" "$PR_BASE_REF" "$PR_DRAFT"
             exit 0
           fi
