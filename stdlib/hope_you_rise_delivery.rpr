@@ -2,6 +2,7 @@
 # These records validate build intent. They do not compile, package, access network,
 # execute I/O or claim deterministic behavior from an unqualified native host.
 import "./hope_you_rise_pipeline.rpr" as pipeline
+import "./hope_you_rise.rpr" as core
 
 export make HYRD_TARGET_SCHEMA := "hope-you-rise.target/v1"
 export make HYRD_FEATURE_SCHEMA := "hope-you-rise.feature-pack/v1"
@@ -199,7 +200,7 @@ export craft hyrd_replay_header_valid(header) {
         pipeline["hyrp_positive_valid"](header[1], pipeline["HYR_MAX_SAFE_INTEGER"]) and
         hyrd_digest_valid(header[2]) and
         pipeline["hyrp_text_valid"](header[3], 1, 64) and
-        pipeline["hyrp_positive_valid"](header[4], 1) and
+        pipeline["hyrp_positive_valid"](header[4], 1000) and
         header[4] <= 1000 and
         pipeline["hyrp_uint_valid"](header[5], 4294967295) and
         hyrd_digest_valid(header[6]) and
@@ -219,7 +220,7 @@ export craft hyrd_replay_record_valid(record, expected_sequence, previous_tick) 
         record[2] >= previous_tick and
         pipeline["hyrp_one_of"](record[3], HYRD_INPUT_KINDS) and
         pipeline["hyrp_uint_valid"](record[4], 4294967295) and
-        pipeline["hyrp_integer_between"](record[5], -2147483648, 2147483647) and
+        core["hyr_integer_between"](record[5], -2147483648, 2147483647) and
         hyrd_digest_valid(record[6])
 }
 
