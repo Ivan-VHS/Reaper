@@ -284,31 +284,36 @@ def validate_catalog(catalog: Any) -> None:
 
 
 def _dependency_order(graph: dict[str, list[str]], selected: list[str]) -> list[str]:
-    selected_set = set(selected)
-    if len(selected_set) != len(selected):
+    if len(set(selected)) != len(selected):
         raise InstallerError("package selection contains duplicates")
-    unknown_selected = selected_set - graph.keys()
-    if unknown_selected:
-        raise InstallerError(f"unknown package(s): {', '.join(sorted(unknown_selected))}")
-    pending: dict[str, set[str]] = {}
-    for package_id in selected:
-        dependencies = set(graph[package_id])
-        unknown = dependencies - graph.keys()
-        if unknown:
-            raise InstallerError(f"{package_id} depends on unknown package(s): {', '.join(sorted(unknown))}")
-        missing = dependencies - selected_set
-        if missing:
-            raise InstallerError(f"{package_id} requires package(s) outside the selection: {', '.join(sorted(missing))}")
-        pending[package_id] = dependencies
+
+    closure: set[str] = set()
+    pending_ids = list(selected)
+    while pending_ids:
+        package_id = pending_ids.pop()
+        if package_id not in graph:
+            raise InstallerError(f"unknown package: {package_id}")
+        if package_id in closure:
+            continue
+        closure.add(package_id)
+        dependencies = graph[package_id]
+        if not isinstance(dependencies, list):
+            raise InstallerError(f"{package_id} has an invalid dependency declaration")
+        for dependency in dependencies:
+            if not isinstance(dependency, str) or dependency not in graph:
+                raise InstallerError(f"{package_id} depends on unknown package: {dependency}")
+            pending_ids.append(dependency)
+
+    remaining = {package_id: set(graph[package_id]) for package_id in closure}
     order: list[str] = []
-    while pending:
-        ready = sorted(key for key, dependencies in pending.items() if not dependencies)
+    while remaining:
+        ready = sorted(package_id for package_id, dependencies in remaining.items() if not dependencies)
         if not ready:
-            raise InstallerError(f"package dependency cycle: {', '.join(sorted(pending))}")
+            raise InstallerError(f"package dependency cycle: {', '.join(sorted(remaining))}")
         for package_id in ready:
             order.append(package_id)
-            del pending[package_id]
-        for dependencies in pending.values():
+            del remaining[package_id]
+        for dependencies in remaining.values():
             dependencies.difference_update(ready)
     return order
 
