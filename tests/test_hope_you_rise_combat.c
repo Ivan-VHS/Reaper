@@ -232,7 +232,7 @@ static void test_contact_adjudication(void) {
     attack.world_generation = 1u;
     memset(&resolution, 0xA5, sizeof(resolution));
 
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_OK);
     assert(resolution.outcome == REAPER_HYR_OUTCOME_CLEAN_HIT);
     assert(resolution.target_damage_permille == 500u);
@@ -241,47 +241,47 @@ static void test_contact_adjudication(void) {
 
     contact.target_vulnerable = 0u;
     contact.kind = REAPER_HYR_CONTACT_BLOCKED;
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_OK);
     assert(resolution.outcome == REAPER_HYR_OUTCOME_BLOCKED);
     assert(resolution.target_damage_permille == 0u);
     assert(resolution.target_stamina_damage_permille > 0u);
 
     contact.kind = REAPER_HYR_CONTACT_PARRIED;
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_OK);
     assert(resolution.outcome == REAPER_HYR_OUTCOME_PARRIED);
     assert(resolution.attacker_hitstun_ticks == profile.recovery_ticks);
 
     contact.kind = REAPER_HYR_CONTACT_ARMORED;
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_OK);
     assert(resolution.outcome == REAPER_HYR_OUTCOME_ARMORED);
     assert(resolution.target_damage_permille == profile.damage_permille / 2u);
 
     contact.kind = REAPER_HYR_CONTACT_CLEAN;
     contact.tick = 102u;
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_CONTACT_NOT_ACTIVE);
     contact.tick = 110u;
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_CONTACT_NOT_ACTIVE);
 
     contact.tick = 103u;
     contact.world_generation = 2u;
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_STALE_HANDLE);
     contact.world_generation = 1u;
     contact.attack_sequence = 8u;
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_SEQUENCE_MISMATCH);
     contact.attack_sequence = 7u;
     contact.physics_confirmed = 0u;
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_UNCONFIRMED_CONTACT);
     contact.physics_confirmed = 1u;
     contact.same_team = 1u;
-    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
            REAPER_HYR_FRIENDLY_FIRE);
 }
 
