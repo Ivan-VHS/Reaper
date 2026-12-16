@@ -5,7 +5,7 @@
 
 export make GAME_FORGE_SCHEMA := "reaper.game-forge/v1"
 export make GAME_FORGE_VERSION := 1
-export make GAME_FORGE_COUNT := 24
+export make GAME_FORGE_COUNT := 25
 export make GAME_FORGE_STATES := [
     "reference_policy",
     "partial",
@@ -86,7 +86,10 @@ export craft game_forge_catalog() {
          ["game.simulation.fixed_tick", "game.telemetry.metrics"], ["telemetry.read"], ["reaper/apps/game_tuner.py", "examples/applications/game_tuner.rpr", "tests/test_application_examples.py"]],
         ["RPR-GF-024", "game.launch.task", "External game launch descriptor", "launch", "reaper", "platform-host", "partial",
          "Reaper validates argv, working directory and an allowlisted environment; only a trusted host may create the process.",
-         ["game.resource.lifecycle"], ["process.describe"], ["reaper/game_launch_contract.py", "tests/test_game_launch_contract.py", "docs/GAME_LAUNCH_TASK_CONTRACT.md"]]
+         ["game.resource.lifecycle"], ["process.describe"], ["reaper/game_launch_contract.py", "tests/test_game_launch_contract.py", "docs/GAME_LAUNCH_TASK_CONTRACT.md"]],
+        ["RPR-GF-025", "game.combat.rules", "Deterministic fighting-game combat rules", "combat", "reaper", "reaper", "partial",
+         "Move timing, guard resolution, hit confirmation, combo scaling, meter, input buffers and round outcomes are bounded deterministic policies; native collision and presentation remain backend-owned.",
+         ["game.simulation.fixed_tick", "game.input.timeline", "game.physics.world", "game.animation.graph"], ["combat.resolve", "combat.input.buffer"], ["games/hope_you_rise/fighter_core.rpr", "tests/test_hope_you_rise_fighter.py", "docs/HOPE_YOU_RISE_FIGHTER_V1.md"]]
     ]
 }
 
@@ -169,7 +172,7 @@ export craft game_forge_validate_catalog(rows) {
                 when kind(row[0]) != "text" or size(row[0]) == 0 { change valid := false }
                 when kind(row[1]) != "text" or size(row[1]) == 0 { change valid := false }
                 when kind(row[2]) != "text" or size(row[2]) == 0 { change valid := false }
-                when not contains(["world", "entity", "storage", "simulation", "input", "physics", "ai", "render", "audio", "resource", "persistence", "replay", "network", "scripting", "generation", "navigation", "animation", "presentation", "modding", "telemetry", "progression", "performance", "launch"], row[3]) { change valid := false }
+                when not contains(["world", "entity", "storage", "simulation", "input", "physics", "ai", "render", "audio", "resource", "persistence", "replay", "network", "scripting", "generation", "navigation", "animation", "presentation", "modding", "telemetry", "progression", "performance", "launch", "combat"], row[3]) { change valid := false }
                 when row[4] != "reaper" { change valid := false }
                 when not contains(["reaper", "pytyliki", "platform-host"], row[5]) { change valid := false }
                 when not contains(GAME_FORGE_STATES, row[6]) { change valid := false }
