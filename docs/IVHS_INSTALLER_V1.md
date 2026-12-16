@@ -17,52 +17,57 @@ IVHS-Installer is the unified first-party application installer for the Ivan-VHS
 
 ## Commands
 
-Build a standalone, self-contained zip application with Python 3.10+:
+Build the standalone IVHS coordinator (Python 3.10+):
 
 ```sh
 python tools/build_ivhs_installer_zipapp.py --output dist/ivhs-installer.pyz
 python dist/ivhs-installer.pyz host --json
 python dist/ivhs-installer.pyz catalog --json
+python dist/ivhs-installer.pyz plan --all --json
 ```
 
-Or install the Reaper package into an isolated Python environment:
+Install the Reaper package instead:
 
 ```sh
 python -m pip install .
-ivhs-installer host --json
-ivhs-installer catalog --json
-ivhs-installer plan --all --json
-ivhs-installer plan --app reaper-studio --target windows-x86_64 --json
+ivhs-installer plan --app reaper-studio --json
 ivhs-installer install --app reaper-studio
-ivhs-installer list --json
-ivhs-installer rollback reaper-studio
+ivhs-installer install --all
 ```
 
-The installer defaults to a per-user data directory. It does not request administrator privileges. Native system package formats remain unavailable until a trusted DAK adapter is registered.
+**Installation now routes through the DAK host broker by default.** The target machine must have the DAK `dak-app` command and its C11 `dak_app_install_policy` library available. The broker also requires GitHub CLI (`gh`) for build-attestation verification and an interactive approval bound to the exact app/version/target. Non-interactive install is denied unless the host embeds its own explicit approval callback.
+
+DAK installs to a per-user application-data root without elevation. MORA reads the DAK installed-app registry and asks separately before launch. The optional `--backend portable` mode is a development-only Reaper file-store fallback; it is not the default and does not authenticate publishers.
 
 ## Package discovery and trust
 
-Catalog entries bind one package ID to one exact GitHub repository and its GitHub Releases API endpoint. The installer:
+Catalog entries bind one package ID to an exact GitHub repository, release API, per-project security epoch and target-specific artifact filename, archive format and launch entrypoint. A release is selectable only when GitHub supplies a matching asset with a valid SHA-256 digest and a positive immutable release ID (used as a monotonic release sequence).
 
-1. Prefers stable, non-draft releases. Preview releases require an explicit flag.
-2. Accepts only a named artifact matched by the target selector.
-3. Requires a SHA-256 digest from the release asset metadata before installation.
-4. Requires HTTPS and a download URL under the declared repository's GitHub Releases path.
-5. Applies download, entry-count, per-file, total-unpacked and compression-ratio limits.
-6. Rejects absolute paths, traversal, duplicate entries, symlinks, hardlinks and special files.
-7. Extracts into a fresh staging directory and promotes the completed package atomically.
-8. Keeps previous versions for rollback and records the active version in local state.
+IVHS-Installer prefers stable non-draft releases; preview releases require explicit opt-in. It accepts HTTPS assets from the declared repository's GitHub Releases endpoint only, with bounded download size and timeouts.
 
-Downloaded package contents are never executed by IVHS-Installer. Installation is a bounded file operation; application launch, privileged changes, device access and native package-manager effects are separate capabilities.
+DAK then enforces the host transaction:
 
-## Initial catalog and platform status
+1. Recompute the downloaded archive SHA-256 and compare it with the release metadata.
+2. Verify GitHub build attestation for the exact archive and the exact publishing repository.
+3. Require a matching host target and C11 admission-policy approval of the package ID, version, repository, sequence, security epoch and payload bounds.
+4. Obtain explicit user consent for the exact app/version/target/digest.
+5. Extract to same-volume staging, reject traversal/absolute paths/hardlinks/devices/special files/duplicates/oversized entries, and allow only relative symlinks whose resolved targets remain within that package.
+6. Verify the declared entrypoint, atomically publish the immutable version and update the install registry.
+7. Keep previous versions for rollback; MORA validates the marker and every installed file hash before listing or launching.
 
-The initial catalog contains the published desktop products whose READMEs document Windows x64 package names: Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, Kaskad Workbench, Ynifed Workbench and MEMENTO RIFT Workbench.
+SHA-256 detects corruption but is not publisher authentication. GitHub artifact attestation is the publisher-build provenance gate. Neither catalog presence nor a generated source archive makes a project installable.
 
-The initial target selector is windows-x86_64 for those products. This is an honest release-target inventory, not a statement that all applications run on all operating systems. Additional targets can be registered only when the project publishes and tests a matching package.
+## Application and platform matrix
 
-At the time of this implementation, the inspected latest Reaper, Pytyliki, OPlague, VentuSample and Kaskad releases were preview releases without assets. Ynifed and MEMENTO had no releases in the inspected release list. Therefore a release plan can correctly report unavailable packages until publishers attach matching assets and SHA-256 metadata.
+The initial catalog contains Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, Kaskad Workbench, Ynifed Workbench and MEMENTO RIFT Workbench.
 
+| Host target | Package format | Maturity |
+|---|---|---|
+| Windows x86_64 | Project-specific ZIP | Release workflows being qualified |
+| Linux x86_64 | TAR.GZ with portable host files/AppDir where Qt is required | Release workflows being qualified |
+| macOS arm64 | ZIP containing a deployable `.app` bundle or app payload | Release workflows being qualified; Apple notarization not configured |
+
+Windows, Linux and macOS selectors are declared, but a target becomes supported only after its project's release build, native GUI smoke test, archive publication and GitHub attestation all succeed. Additional CPU architectures and OS families remain unavailable until independently built and tested. macOS GitHub build attestation is not Developer ID signing/notarization.
 ## Verification
 
 Run the installer tests:
@@ -81,10 +86,10 @@ ctest --test-dir build -R ivhs-installer-host --output-on-failure
 
 These checks cover the host profile ABI and the installer trust/install state behavior. They do not certify every OS/architecture combination or any application package that has not been published and tested.
 
-## Next integration steps
+## Remaining integration steps
 
-1. Add a versioned DAK adapter for platform-specific package formats, trust policy, explicit approval and recovery.
-2. Add Linux, macOS and further architecture selectors only alongside published, tested application artifacts.
-3. Add signed provenance and catalog signing/verification before distributing a central catalog mirror.
-4. Add reproducible package-build evidence and cross-platform release CI per application.
-5. Add application launch integration separately from installation, behind explicit per-app capabilities.
+1. Complete DAK adapter CI and merge its C11/host-broker/MORA changes after review.
+2. Run every application release matrix and fix platform-specific build or runtime failures before publishing a tag.
+3. Configure Apple Developer ID signing/notarization for public macOS distribution.
+4. Add further architectures only with matching builds, smoke tests and attested release assets.
+5. Add an authenticated catalog mirror and publisher key/attestation policy without weakening exact-repository verification.
