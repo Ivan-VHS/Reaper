@@ -72,7 +72,7 @@ The DAK/platform host owns real input capture, presentation, device scheduling a
 - Invalid frame fields, malformed handles, unknown enum values and out-of-range coordinates are rejected.
 - Outputs are written only on success.
 - Identical frame/memory/tick input produces identical action and score.
-- Attack sequence reuse or mismatched handles cannot produce an accepted hit.
+- Attack sequence reuse, mismatched handles or a contact from another world generation cannot produce an accepted hit.
 - Contacts outside the active phase, unconfirmed contacts and same-team contacts fail closed.
 - The adapter-authentication boundary is outside this library and is not implied by a boolean field.
 
