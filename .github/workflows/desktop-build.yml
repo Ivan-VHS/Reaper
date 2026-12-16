@@ -115,7 +115,7 @@ jobs:
 
   build-macos:
     name: macOS arm64 Reaper Studio
-    runs-on: macos-26
+    runs-on: macos-15
     permissions:
       contents: read
       id-token: write
