@@ -25,7 +25,7 @@ class GameForgeContractTests(unittest.TestCase):
             engine: self._run(CONTRACT_SOURCE, engine)
             for engine in ("treewalk", "vm")
         }
-        self.assertEqual(observed["treewalk"], ["game-forge:24"])
+        self.assertEqual(observed["treewalk"], ["game-forge:25"])
         self.assertEqual(observed["vm"], observed["treewalk"])
 
     def test_treewalk_and_vm_reject_invalid_graphs_and_records(self) -> None:
