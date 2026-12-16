@@ -43,6 +43,27 @@ EDITOR_FONT_MAX = 24
 def bounded_editor_font_size(current: int, delta: int) -> int:
     """Keep editor zoom predictable across high-DPI displays."""
     return max(EDITOR_FONT_MIN, min(EDITOR_FONT_MAX, int(current) + int(delta)))
+
+
+def build_motion_preferences(
+    reduce_motion: bool,
+    eco_visuals: bool,
+    motion_mode: str,
+    stiffness: int,
+    damping: int,
+    stagger_ms: int,
+) -> MotionPreferences:
+    """Build a complete, bounded preference record for Reaper Studio."""
+    mode = motion_mode if motion_mode in {"normal", "expressive", "reduced"} else "normal"
+    return MotionPreferences(
+        reduce_motion=bool(reduce_motion),
+        eco_visuals=bool(eco_visuals),
+        sync_to_bpm=False,
+        motion_mode=mode,
+        stiffness=max(80, min(520, int(stiffness))),
+        damping=max(6, min(50, int(damping))),
+        stagger_ms=max(0, min(180, int(stagger_ms))),
+    )
 STARTER = """craft double(value) {
     yield value * 2
 }
@@ -111,11 +132,11 @@ class ReaperStudio(tk.Tk):
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
-        """Paint the shared white-blue-red identity without changing editor layout."""
+        """Paint the shared IVHS black / white / yellow identity."""
         strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
         strip.pack(fill="x")
         strip.pack_propagate(False)
-        for color in ("#0039A6", "#FFFFFF", "#D52B1E"):
+        for color in ("#050505", "#FFFFFF", "#FFE600"):
             tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
                 side="left", fill="both", expand=True
             )
@@ -319,7 +340,6 @@ class ReaperStudio(tk.Tk):
             ("Сбросить размер текста", self.reset_editor_font),
             ("Профили встроенной C", self.embedded_show_targets),
             ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
-            ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
             ("Настройки движения", self.show_motion_settings),
@@ -454,7 +474,18 @@ class ReaperStudio(tk.Tk):
         buttons.pack(fill="x")
 
         def apply() -> None:
-            preferences = MotionPreferences(reduce_var.get(), eco_var.get(), False, expressive_var.get())
+            try:
+                preferences = build_motion_preferences(
+                    reduce_var.get(),
+                    eco_var.get(),
+                    mode_var.get(),
+                    stiffness_var.get(),
+                    damping_var.get(),
+                    stagger_var.get(),
+                )
+            except (TypeError, ValueError, OverflowError) as exc:
+                messagebox.showerror("Invalid motion settings", str(exc), parent=window)
+                return
             self._motion.update_preferences(preferences)
             self._drapery_accent.set_preferences(preferences)
             window.destroy()
