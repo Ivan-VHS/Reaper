@@ -56,6 +56,8 @@ assert(missed_hit[0] == "miss" and missed_hit[1] == 500, "unconfirmed contact mu
 
 assert(fight["hy_fighter_move_affordable"](super, 300), "meter cost must be affordable at exact boundary")
 assert(not fight["hy_fighter_move_affordable"](super, 299), "insufficient meter must reject the move")
+assert(fight["hy_fighter_pay_move"](super, 300) == [true, 0], "special move meter cost must be paid atomically")
+assert(fight["hy_fighter_pay_move"](super, 299) == [false, 299], "failed meter payment must not alter the balance")
 assert(fight["hy_fighter_meter_after_event"](980, 1000, 80) == 1000, "meter must clamp to its maximum")
 assert(fight["hy_fighter_meter_after_event"](10, 1000, -50) == 0, "meter must clamp to zero")
 
