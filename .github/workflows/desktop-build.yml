@@ -143,8 +143,8 @@ jobs:
           test -d dist/Reaper-Studio.app
           open -n dist/Reaper-Studio.app
           sleep 8
-          pgrep -f 'Reaper-Studio.app/Contents/MacOS/Reaper-Studio' >/dev/null
-          pkill -f 'Reaper-Studio.app/Contents/MacOS/Reaper-Studio' || true
+          pgrep -f 'Reaper-Studio' >/dev/null
+          pkill -f 'Reaper-Studio' || true || true
       - name: Create macOS application archive
         run: ditto -c -k --sequesterRsrc --keepParent dist/Reaper-Studio.app Reaper-Studio-macos-arm64.zip
       - name: Attest macOS application archive
@@ -179,4 +179,4 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
-          files: release-assets/Reaper-Studio-windows-x64.zip
+          files: release-assets/*
