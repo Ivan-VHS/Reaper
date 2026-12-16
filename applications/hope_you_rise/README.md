@@ -44,9 +44,10 @@ Public declarations: `include/reaper/hope_you_rise_combat.h`.
 - `reaper_hyr_memory_observe` updates a bounded opponent-action streak.
 - `reaper_hyr_attack_phase` and `reaper_hyr_cancel_admissible` implement
   exact tick-boundary attack timing.
-- `reaper_hyr_resolve_contact` validates an attack sequence and active window,
-  and the caller's active world generation, then returns a deterministic combat resolution. The caller applies the
-  returned health/stamina/state changes transactionally.
+- `reaper_hyr_resolve_contact` validates the attack sequence, active window
+  and caller-supplied current world generation, then returns a deterministic
+  combat resolution. The caller applies the returned health, stamina and state
+  changes transactionally.
 - `reaper_hyr_distance_q16` measures actual continuous distance; coordinates
   are not cell indices.
 
