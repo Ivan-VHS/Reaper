@@ -28,6 +28,7 @@ from reaper.parser import parse
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
 from reaper.plugins import PluginError, PluginManager
+from reaper.apps import list_apps as list_builtin_apps
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
@@ -258,6 +259,11 @@ class ReaperStudio(tk.Tk):
             label="Открыть Kaskad Research Workbench…",
             command=self.open_kaskad_workspace,
         )
+        tools_menu.add_command(
+            label="Каталог встроенных JSON-приложений…",
+            command=self.show_app_suite,
+            accelerator="Ctrl+Shift+A",
+        )
         menu.add_cascade(label="Инструменты и автоматизация", menu=tools_menu)
 
         extensions_menu = tk.Menu(menu, tearoff=False)
@@ -342,6 +348,7 @@ class ReaperStudio(tk.Tk):
             ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
+            ("Каталог встроенных JSON-приложений", self.show_app_suite),
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
         ]
@@ -520,6 +527,216 @@ class ReaperStudio(tk.Tk):
             table.insert("", "end", text=item["name"], values=(item["domain"], item["purpose"], item["primary_service"]))
         table.pack(fill="both", expand=True)
         ttk.Label(frame, text="Сервисы работают в Python reference runtime; нативная C17-паритетность не заявляется.").pack(anchor="w", pady=(8, 0))
+
+    def show_app_suite(self) -> None:
+        """Browse the exact built-in JSON application registry without executing it."""
+        try:
+            catalog = list_builtin_apps()
+            applications = catalog.get("applications", [])
+            if not isinstance(applications, list):
+                raise ValueError("The application registry did not return a list.")
+        except (OSError, ValueError, TypeError, RuntimeError) as exc:
+            messagebox.showerror(
+                "Application catalogue unavailable",
+                str(exc),
+                parent=self,
+            )
+            return
+
+        window = tk.Toplevel(self)
+        window.title("Reaper Studio · Built-in Applications")
+        window.geometry("1080x680")
+        window.minsize(820, 520)
+        window.transient(self)
+
+        root = ttk.Frame(window, padding=14)
+        root.pack(fill="both", expand=True)
+        header = ttk.Frame(root)
+        header.pack(fill="x")
+        ttk.Label(
+            header,
+            text="BUILT-IN APPLICATION SUITE",
+            style="PaneTitle.TLabel",
+        ).pack(side="left")
+        ttk.Label(
+            header,
+            text=f"{len(applications)} registered handlers · {catalog.get('runtime', 'reference runtime')}",
+            style="Muted.TLabel",
+        ).pack(side="right")
+
+        filter_row = ttk.Frame(root)
+        filter_row.pack(fill="x", pady=(10, 8))
+        query = tk.StringVar()
+        ttk.Label(filter_row, text="Поиск").pack(side="left")
+        search = ttk.Entry(filter_row, textvariable=query)
+        search.pack(side="left", fill="x", expand=True, padx=(8, 0))
+
+        split = ttk.Panedwindow(root, orient="horizontal")
+        split.pack(fill="both", expand=True)
+        left = ttk.Frame(split, padding=(0, 0, 8, 0))
+        right = ttk.Frame(split, padding=(8, 0, 0, 0))
+        split.add(left, weight=2)
+        split.add(right, weight=3)
+
+        table = ttk.Treeview(
+            left,
+            columns=("category", "scope"),
+            show="tree headings",
+            selectmode="browse",
+        )
+        table.heading("#0", text="Application")
+        table.heading("category", text="Category")
+        table.heading("scope", text="Execution boundary")
+        table.column("#0", width=175, stretch=True)
+        table.column("category", width=115, stretch=False)
+        table.column("scope", width=165, stretch=True)
+        scroll = ttk.Scrollbar(left, orient="vertical", command=table.yview)
+        table.configure(yscrollcommand=scroll.set)
+        table.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+
+        detail_title = tk.StringVar(value="Выберите приложение")
+        detail_meta = tk.StringVar(value="Registry-backed application details")
+        ttk.Label(
+            right,
+            textvariable=detail_title,
+            style="PaneTitle.TLabel",
+        ).pack(anchor="w")
+        ttk.Label(
+            right,
+            textvariable=detail_meta,
+            style="Muted.TLabel",
+        ).pack(anchor="w", pady=(2, 10))
+
+        details = ScrolledText(
+            right,
+            wrap="word",
+            font=("Cascadia Mono", 9),
+            height=18,
+            state="disabled",
+        )
+        details.pack(fill="both", expand=True)
+        details.configure(
+            background="#0A0A0A",
+            foreground="#FFFFFF",
+            insertbackground="#FFE600",
+            selectbackground="#CCA000",
+            selectforeground="#0A0A0A",
+            relief="flat",
+            highlightthickness=1,
+            highlightbackground="#4A4A4A",
+            highlightcolor="#F7FF00",
+        )
+
+        by_id = {
+            str(item.get("id", "")): item
+            for item in applications
+            if isinstance(item, dict) and item.get("id")
+        }
+
+        def write_details(value: str) -> None:
+            details.configure(state="normal")
+            details.delete("1.0", "end")
+            details.insert("1.0", value)
+            details.configure(state="disabled")
+
+        def render_detail(app_id: str) -> None:
+            item = by_id.get(app_id)
+            if item is None:
+                return
+            title = str(item.get("title", app_id))
+            category = str(item.get("category", "uncategorized"))
+            description = str(item.get("description", ""))
+            input_contract = str(item.get("input", "Not specified"))
+            scope = str(item.get("scope", "Not specified"))
+            detail_title.set(title)
+            detail_meta.set(f"{app_id}  ·  {category}")
+            write_details(
+                f"APPLICATION\n{title}\n\n"
+                f"ID\n{app_id}\n\n"
+                f"DESCRIPTION\n{description}\n\n"
+                f"INPUT CONTRACT\n{input_contract}\n\n"
+                f"EXECUTION BOUNDARY\n{scope}\n\n"
+                "RUNTIME\n"
+                f"{catalog.get('runtime', 'Reaper reference runtime')}\n\n"
+                "DISCOVERY COMMAND\n"
+                f"python -m reaper apps describe {app_id}\n\n"
+                "This catalogue reads the registered manifest only. "
+                "Use the documented CLI input contract for an explicit invocation. "
+                "Workspace mutation and build/verify handlers keep their plan-bound approval requirements."
+            )
+
+        def populate(*_args: object) -> None:
+            term = query.get().strip().casefold()
+            for row in table.get_children():
+                table.delete(row)
+            for app_id in sorted(by_id):
+                item = by_id[app_id]
+                searchable = " ".join(
+                    str(item.get(key, ""))
+                    for key in ("id", "title", "category", "description", "input", "scope")
+                ).casefold()
+                if term and term not in searchable:
+                    continue
+                table.insert(
+                    "",
+                    "end",
+                    iid=app_id,
+                    text=str(item.get("title", app_id)),
+                    values=(
+                        str(item.get("category", "")),
+                        str(item.get("scope", "")),
+                    ),
+                )
+            visible = table.get_children()
+            if visible:
+                table.selection_set(visible[0])
+                table.focus(visible[0])
+                render_detail(visible[0])
+            else:
+                detail_title.set("Совпадений нет")
+                detail_meta.set("Измените поисковый запрос")
+                write_details("No registered application matches the current filter.")
+
+        def copy_selected_id() -> None:
+            selection = table.selection()
+            if not selection:
+                return
+            window.clipboard_clear()
+            window.clipboard_append(selection[0])
+            self.status.set(f"Copied application ID: {selection[0]}")
+
+        def copy_discovery_command() -> None:
+            selection = table.selection()
+            if not selection:
+                return
+            command = f"python -m reaper apps describe {selection[0]}"
+            window.clipboard_clear()
+            window.clipboard_append(command)
+            self.status.set(f"Copied: {command}")
+
+        table.bind(
+            "<<TreeviewSelect>>",
+            lambda _event: render_detail(table.selection()[0]) if table.selection() else None,
+        )
+        query.trace_add("write", populate)
+        buttons = ttk.Frame(right)
+        buttons.pack(fill="x", pady=(8, 0))
+        ttk.Button(buttons, text="Копировать ID", command=copy_selected_id).pack(side="left")
+        ttk.Button(
+            buttons,
+            text="Копировать CLI-команду",
+            command=copy_discovery_command,
+            style="Primary.TButton",
+        ).pack(side="left", padx=8)
+        ttk.Label(
+            root,
+            text="19 JSON/CLI handlers · not 19 native GUI programs · host effects remain capability- and approval-gated.",
+            style="Muted.TLabel",
+        ).pack(anchor="w", pady=(9, 0))
+
+        populate()
+        search.focus_set()
 
     def _build_toolbar(self) -> None:
         bar = ttk.Frame(self, padding=(10, 8))
