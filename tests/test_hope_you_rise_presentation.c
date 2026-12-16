@@ -179,7 +179,8 @@ static void test_camera_zoom_and_render_clipping(void) {
 
     assert(hyr_presentation_render(&fighter, 1u, target, camera, 0u) == HYR_PRESENTATION_OK);
     assert(pixels[4u * 8u + 7u] == UINT32_C(0xffffffff));
-    assert(pixels[4u * 8u + 6u] == 0u);
+    assert(pixels[4u * 8u + 6u] == UINT32_C(0xffffffff));
+    assert(pixels[4u * 8u + 5u] == 0u);
 }
 
 static void test_invalid_frame_is_rejected_before_surface_clear(void) {
