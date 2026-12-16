@@ -227,6 +227,24 @@ static void test_duplicate_fighter_slots_and_short_surface_are_rejected(void) {
     assert(hyr_presentation_render(fighters, 1u, target, camera, 0u) == HYR_PRESENTATION_BUFFER_TOO_SMALL);
 }
 
+
+static void test_loop_counter_overflow_is_atomic(void) {
+    const HyrPresentationFrame frames[] = {
+        { 0u, 0u, 1u, 1u, 0, 0, 1u, 0u, 0u }
+    };
+    const HyrPresentationClip clip = { frames, 1u, 1u, 0u };
+    HyrPresentationPlayer player;
+    HyrPresentationPlayer before;
+    size_t required = 0u;
+
+    assert(hyr_presentation_animation_start(&clip, &player) == HYR_PRESENTATION_OK);
+    player.loops_completed = UINT32_MAX;
+    before = player;
+    assert(hyr_presentation_animation_advance(
+        &clip, &player, 1u, NULL, 0u, &required) == HYR_PRESENTATION_OVERFLOW);
+    assert(memcmp(&player, &before, sizeof(player)) == 0);
+}
+
 int main(void) {
     test_animation_timing_and_loop_events();
     test_animation_capacity_failure_is_atomic();
@@ -236,6 +254,7 @@ int main(void) {
     test_camera_zoom_and_render_clipping();
     test_invalid_frame_is_rejected_before_surface_clear();
     test_duplicate_fighter_slots_and_short_surface_are_rejected();
+    test_loop_counter_overflow_is_atomic();
     puts("HopeYouRise sprite presentation tests passed.");
     return 0;
 }
