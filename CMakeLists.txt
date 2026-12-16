@@ -32,6 +32,16 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Bounded C17 real-time combat simulation kernel for HopeYouRise.
+add_library(reaper_hope_you_rise_combat STATIC src/hope_you_rise_combat.c)
+target_include_directories(reaper_hope_you_rise_combat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_hope_you_rise_combat PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_hope_you_rise_combat PRIVATE /W4)
+else()
+    target_compile_options(reaper_hope_you_rise_combat PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Independent C17 leaf modules with explicit public ownership boundaries.
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -607,6 +617,13 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 endif()
 
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-hope-you-rise-combat-tests tests/test_hope_you_rise_combat.c)
+    target_link_libraries(reaper-hope-you-rise-combat-tests PRIVATE reaper_hope_you_rise_combat)
+    reaper_enable_native_test_assertions(reaper-hope-you-rise-combat-tests)
+    add_test(NAME native-hope-you-rise-combat COMMAND reaper-hope-you-rise-combat-tests)
+endif()
+
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
@@ -617,6 +634,8 @@ install(TARGETS reaper_ffi_shared
  RUNTIME DESTINATION bin
  ARCHIVE DESTINATION lib
 )
+install(TARGETS reaper_hope_you_rise_combat ARCHIVE DESTINATION lib)
+install(FILES include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
