@@ -91,6 +91,7 @@ class ReleaseSelectionTests(unittest.TestCase):
         )
         self.releases = [
             {
+                "id": 12001,
                 "tag_name": "v1.0.0",
                 "draft": False,
                 "prerelease": False,
@@ -115,9 +116,16 @@ class ReleaseSelectionTests(unittest.TestCase):
         self.assertEqual(plan.version, "v1.0.0")
         self.assertEqual(plan.sha256, "a" * 64)
         self.assertEqual(plan.archive_format, "zip")
+        self.assertEqual(plan.release_sequence, 12001)
+        self.assertEqual(plan.entrypoint, "Reaper-Studio.exe")
+        request = installer.build_dak_install_request(self.project, plan)
+        self.assertEqual(request["schema"], "dak.ivhs.app-install-request.v1")
+        self.assertEqual(request["target"], "windows-x86_64")
+        self.assertEqual(request["release_sequence"], 12001)
 
     def test_prereleases_are_excluded_by_default(self) -> None:
         preview_only = [{
+            "id": 12002,
             "tag_name": "preview-1",
             "draft": False,
             "prerelease": True,
@@ -157,6 +165,12 @@ class ReleaseSelectionTests(unittest.TestCase):
         self.assertFalse(plan.available)
         self.assertEqual(plan.reason, "asset-url-outside-trusted-release")
 
+    def test_release_without_monotonic_id_is_unavailable(self) -> None:
+        release = json.loads(json.dumps(self.releases[0]))
+        del release["id"]
+        plan = installer.resolve_release(self.project, "windows-x86_64", releases=[release])
+        self.assertFalse(plan.available)
+        self.assertEqual(plan.reason, "release-sequence-unavailable")
     def test_unpublished_target_is_unavailable(self) -> None:
         plan = installer.resolve_release(self.project, "linux-x86_64", releases=self.releases)
         self.assertFalse(plan.available)
