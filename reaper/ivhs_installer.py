@@ -270,7 +270,7 @@ def validate_catalog(catalog: Any) -> None:
     if not isinstance(projects, list) or not projects or len(projects) > 256:
         raise InstallerError("catalog projects must contain 1..256 entries")
     seen: set[str] = set()
-    allowed_project_keys = {"id", "name", "repository", "release_api", "dependencies", "artifacts"}
+    allowed_project_keys = {"id", "name", "repository", "release_api", "security_epoch", "dependencies", "artifacts"}
     for index, project in enumerate(projects):
         label = f"projects[{index}]"
         if not isinstance(project, dict) or set(project) != allowed_project_keys:
@@ -290,6 +290,9 @@ def validate_catalog(catalog: Any) -> None:
         expected_api = f"https://api.github.com/repos/{repository}/releases"
         if project.get("release_api") != expected_api:
             raise InstallerError(f"{label}.release_api must match its declared GitHub repository")
+        security_epoch = project.get("security_epoch")
+        if isinstance(security_epoch, bool) or not isinstance(security_epoch, int) or not 0 <= security_epoch <= 0xFFFFFFFF:
+            raise InstallerError(f"{label}.security_epoch must be an unsigned 32-bit integer")
         dependencies = project.get("dependencies")
         if not isinstance(dependencies, list) or len(dependencies) > 64:
             raise InstallerError(f"{label}.dependencies must be a bounded array")
@@ -303,7 +306,7 @@ def validate_catalog(catalog: Any) -> None:
         artifact_targets: set[str] = set()
         for artifact_index, artifact in enumerate(artifacts):
             artifact_label = f"{label}.artifacts[{artifact_index}]"
-            if not isinstance(artifact, dict) or set(artifact) != {"target", "pattern", "format"}:
+            if not isinstance(artifact, dict) or set(artifact) != {"target", "pattern", "format", "entrypoint", "arguments"}:
                 raise InstallerError(f"{artifact_label} has missing or unsupported fields")
             target = artifact.get("target")
             pattern = artifact.get("pattern")
@@ -321,6 +324,15 @@ def validate_catalog(catalog: Any) -> None:
                 raise InstallerError(f"{artifact_label}.pattern is not a valid regular expression") from error
             if archive_format not in {"zip", "tar.gz", "tar.xz", "tar.bz2"}:
                 raise InstallerError(f"{artifact_label}.format is unsupported")
+            entrypoint = artifact.get("entrypoint")
+            if not isinstance(entrypoint, str) or len(entrypoint) > 512:
+                raise InstallerError(f"{artifact_label}.entrypoint is invalid")
+            _safe_relative_path(entrypoint)
+            arguments = artifact.get("arguments")
+            if not isinstance(arguments, list) or len(arguments) > 32:
+                raise InstallerError(f"{artifact_label}.arguments must be a bounded array")
+            if any(not isinstance(argument, str) or not argument or len(argument) > 512 for argument in arguments):
+                raise InstallerError(f"{artifact_label}.arguments contains an invalid value")
     dependency_graph = {item["id"]: item["dependencies"] for item in projects}
     _dependency_order(dependency_graph, [item["id"] for item in projects])
 
