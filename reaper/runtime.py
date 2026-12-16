@@ -959,6 +959,14 @@ class Interpreter:
             if not isinstance(value, (UserFunction, Builtin, NativeFunction, FunctionAdapter)) and not getattr(value, "__reaper_bytecode__", False):
                 raise TypeError("expected a Reaper function")
 
+        def make_stream(values: Any) -> StreamValue:
+            source = sequence(values)
+            token = Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                source,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
 
         def require_result(value: Any) -> ResultValue:
             if not isinstance(value, ResultValue):
