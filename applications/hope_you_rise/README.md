@@ -55,8 +55,8 @@ Public declarations: `include/reaper/hope_you_rise_combat.h`.
 - Coordinates are bounded to ±256 world units in Q16.16.
 - No floating-point arithmetic, random sampling, wall-clock reads or dynamic
   allocation occur in the policy core.
-- Entity handles are generation-qualified. Invalid handles and stale sequences
-  fail closed.
+- Entity handles and combat frames are world-generation-qualified. Contacts from
+  another world generation or a mismatched attack sequence fail closed.
 - Decisions are stable for identical sensor, memory and tick inputs.
 - Attack phase boundaries use integer ticks, not animation frame estimates.
 - Physics contacts outside the active window, from mismatched sequences,
