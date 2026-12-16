@@ -118,6 +118,10 @@ class ResultValue:
     def err(cls, error: Any) -> "ResultValue":
         return cls(False, error=error)
 
+    @property
+    def is_err(self) -> bool:
+        return not self.is_ok
+
     def __repr__(self) -> str:
         return f"Ok({self.value!r})" if self.is_ok else f"Err({self.error!r})"
 
@@ -1111,7 +1115,7 @@ class Interpreter:
                 raise TypeError("RFC 3339 timestamp must be text")
             source = value.strip()
             if not re.fullmatch(
-                r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})",
+                r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})",
                 source,
             ):
                 raise ValueError("expected RFC 3339 timestamp with explicit timezone and up to 6 fractional digits")
