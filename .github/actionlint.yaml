@@ -1,0 +1,5 @@
+# Custom runner labels used by this repository's verified E2K build workflow.
+# Keep this list exact so actionlint still catches misspelled hosted runner names.
+self-hosted-runner:
+  labels:
+    - e2k
