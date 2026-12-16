@@ -56,6 +56,7 @@ static ReaperHyrContactEvidence make_contact(uint64_t tick) {
     contact.tick = tick;
     contact.world_generation = 1u;
     contact.physics_confirmed = 1u;
+    contact.target_vulnerable = 1u;
     contact.kind = REAPER_HYR_CONTACT_CLEAN;
     return contact;
 }
