@@ -103,6 +103,7 @@ typedef struct {
 } ReaperHyrCombatMemory;
 
 typedef struct {
+    uint64_t world_generation;
     uint64_t tick;
     ReaperHyrEntityHandle self;
     ReaperHyrEntityHandle target;
@@ -140,6 +141,7 @@ typedef struct {
     uint16_t utility_score;
     uint16_t confidence_permille;
     int32_t distance_q16;
+    uint64_t world_generation;
     uint64_t evaluated_tick;
 } ReaperHyrDecision;
 
@@ -166,6 +168,7 @@ typedef struct {
     ReaperHyrEntityHandle target;
     uint64_t sequence;
     uint64_t start_tick;
+    uint64_t world_generation;
 } ReaperHyrAttackInstance;
 
 typedef enum {
@@ -181,6 +184,7 @@ typedef struct {
     ReaperHyrEntityHandle target;
     uint64_t attack_sequence;
     uint64_t tick;
+    uint64_t world_generation;
     uint8_t physics_confirmed;
     uint8_t same_team;
     uint8_t target_vulnerable;
