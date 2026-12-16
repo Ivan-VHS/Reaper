@@ -39,7 +39,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 ## Compiler and runtime
 
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
-
+- [Понбл Fighter Profile v1](PONBL_FIGHTER_PROFILE_V1.md) — simultaneous two-fighter action admission, deterministic presentation ordering and bounded visual cue records; no renderer or combat outcome resolver is claimed.
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
 - [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 24 game-domain contracts, deterministic dependency validation, bounded tick/profile policies and explicit Pytyliki/platform-host ownership; not a game-engine runtime.
 - [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
@@ -114,7 +114,7 @@ For the currently supported `.rpr` slice, the normative sources are [Semantic Co
 - [GENREFLOW domain v1](GENREFLOW_DOMAIN_V1.md) — genre contracts, ownership across Reaper/VentuSample/Pytyliki/DAK, MIDI boundary and bootstrap maturity.
 - [Conformance corpus](../conformance/README.md) — versioned golden and differential seed suite.
 - [Semantic Core migration roadmap](REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md) — evidence-based status for the fifteen workstreams and staged acceptance gates.
-- [Early Mathematics Semantics v1](EARLY_MATHEMATICS_SEMANTICS_V1.md) — exact quantity, counting, part–whole, rational, measurement, geometry, pattern and time semantics; specified only.
+- [Early Mathematics Semantics v1](EARLY_MATH_SEMANTICS_V1.md) — exact quantity, counting, part–whole, rational, measurement, geometry, pattern and time semantics; specified only.
 - [Reaper System Features v1](REAPER_SYSTEM_FEATURES_V1.md) — ten bounded systems-language contracts and their implementation maturity.
 - [System Features ADR](ADR_SYSTEM_FEATURES_V1.md) — native ABI decisions and language integration gates.
 - [Snapshot integrity audit capability](SNAPSHOT_INTEGRITY_CAPABILITY.md) — bounded, read-only aggregate snapshot checks and transient no-persist comparison.
