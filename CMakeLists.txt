@@ -32,6 +32,16 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Headless HopeYouRise deterministic simulation core.
+add_library(reaper_hope_you_rise STATIC src/hope_you_rise.c)
+target_include_directories(reaper_hope_you_rise PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_hope_you_rise PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_hope_you_rise PRIVATE /W4)
+else()
+    target_compile_options(reaper_hope_you_rise PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Independent C17 leaf modules with explicit public ownership boundaries.
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -601,12 +611,18 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 if(REAPER_BUILD_TESTS)
-    add_executable(reaper-ui-extent-tests tests/test_ui_extent.c)
+    add_executable(reaper-hope-you-rise-tests tests/test_hope_you_rise.c)
+ target_link_libraries(reaper-hope-you-rise-tests PRIVATE reaper_hope_you_rise)
+ reaper_enable_native_test_assertions(reaper-hope-you-rise-tests)
+ add_test(NAME native-hope-you-rise-core COMMAND reaper-hope-you-rise-tests)
+
+ add_executable(reaper-ui-extent-tests tests/test_ui_extent.c)
     target_link_libraries(reaper-ui-extent-tests PRIVATE reaper_ui_extent)
     reaper_enable_native_test_assertions(reaper-ui-extent-tests)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 endif()
 
+install(TARGETS reaper_hope_you_rise ARCHIVE DESTINATION lib)
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
@@ -620,4 +636,4 @@ install(TARGETS reaper_ffi_shared
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise.h DESTINATION include/reaper)
