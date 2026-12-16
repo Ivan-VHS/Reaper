@@ -8,6 +8,7 @@
 static ReaperHyrCombatFrame make_frame(void) {
     ReaperHyrCombatFrame frame;
     memset(&frame, 0, sizeof(frame));
+    frame.world_generation = 1u;
     frame.tick = 100u;
     frame.self.slot = 1u;
     frame.self.generation = 1u;
@@ -53,6 +54,7 @@ static ReaperHyrContactEvidence make_contact(uint64_t tick) {
     contact.target.generation = 1u;
     contact.attack_sequence = 7u;
     contact.tick = tick;
+    contact.world_generation = 1u;
     contact.physics_confirmed = 1u;
     contact.kind = REAPER_HYR_CONTACT_CLEAN;
     return contact;
@@ -227,6 +229,7 @@ static void test_contact_adjudication(void) {
     attack.target.generation = 1u;
     attack.sequence = 7u;
     attack.start_tick = 100u;
+    attack.world_generation = 1u;
     memset(&resolution, 0xA5, sizeof(resolution));
 
     assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
@@ -265,6 +268,10 @@ static void test_contact_adjudication(void) {
            REAPER_HYR_CONTACT_NOT_ACTIVE);
 
     contact.tick = 103u;
+    contact.world_generation = 2u;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
+           REAPER_HYR_STALE_HANDLE);
+    contact.world_generation = 1u;
     contact.attack_sequence = 8u;
     assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, &resolution) ==
            REAPER_HYR_SEQUENCE_MISMATCH);
@@ -291,9 +298,10 @@ static void test_decision_is_deterministic_and_rejects_bad_frame(void) {
     assert(first.utility_score == second.utility_score);
     assert(first.confidence_permille == second.confidence_permille);
     assert(first.distance_q16 == second.distance_q16);
+    assert(first.world_generation == second.world_generation);
     assert(first.evaluated_tick == second.evaluated_tick);
 
-    frame.target.generation = 0u;
+    frame.world_generation = 0u;
     memset(&first, 0x5A, sizeof(first));
     second = first;
     assert(reaper_hyr_combat_decide(&frame, &memory, &first) ==
