@@ -46,6 +46,7 @@ Each attack has explicit integer-tick `windup`, `active` and `recovery` interval
 
 The policy accepts contact evidence only when:
 - attacker, target and attack sequence match the active attack instance;
+- both the attack and contact carry the caller-supplied active world generation;
 - the event tick is inside the active interval;
 - the trusted host adapter marks the collision evidence as confirmed;
 - the contact is not friendly fire.
