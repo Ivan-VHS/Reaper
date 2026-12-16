@@ -1,0 +1,37 @@
+name: HopeYouRise Combat C17
+
+on:
+  push:
+    branches: ["main", "feature/**"]
+    paths:
+      - "CMakeLists.txt"
+      - "include/reaper/hope_you_rise_combat.h"
+      - "src/hope_you_rise_combat.c"
+      - "tests/test_hope_you_rise_combat.c"
+      - ".github/workflows/hope-you-rise-combat.yml"
+  pull_request:
+    paths:
+      - "CMakeLists.txt"
+      - "include/reaper/hope_you_rise_combat.h"
+      - "src/hope_you_rise_combat.c"
+      - "tests/test_hope_you_rise_combat.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  combat-c17:
+    name: Isolated HopeYouRise C17 combat tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install C17 build tools
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake
+      - name: Configure the native test targets
+        run: cmake -S . -B build-hyr -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Build only the HopeYouRise combat test
+        run: cmake --build build-hyr --target reaper-hope-you-rise-combat-tests --parallel 2
+      - name: Run only the HopeYouRise combat test
+        run: ctest --test-dir build-hyr --output-on-failure -R "^hope-you-rise-combat-v1$"
