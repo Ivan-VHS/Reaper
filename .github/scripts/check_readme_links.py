@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 READMES = ("README.md", "README.ru.md", "README.uk.md", "README.zh-CN.md")
 MARKDOWN_LINK = re.compile(r"!?(?:\[[^\]]*\])\(\s*(?:<([^>]+)>|([^\s)]+))")
 HTML_LINK = re.compile(r"\b(?:href|src)\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
-FENCED_BLOCK = re.compile(r"(?ms)^" + chr(96) * 3 + r".*?^" + chr(96) * 3 + r"[ \t]*$")
+FENCE = re.compile(r"^\s*(?P<marker>" + chr(96) + r"{3,}|~{3,})(?P<tail>.*)$")
 def without_fenced_blocks(markdown: str) -> str:
     """Remove backtick and tilde fences without hiding surrounding Markdown."""
     visible = []
@@ -32,7 +32,7 @@ def without_fenced_blocks(markdown: str) -> str:
                 active_marker = ""
                 active_length = 0
 
-    return "\\n".join(visible)
+    return "\n".join(visible)
 
 
 def targets(markdown: str):
