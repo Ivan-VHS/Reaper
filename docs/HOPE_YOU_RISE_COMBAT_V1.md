@@ -86,7 +86,7 @@ The C17 regression target covers:
 - anti-repeat memory and deterministic decisions;
 - exact windup/active/recovery and cancellation boundaries;
 - clean, blocked, parried and armored contact outcomes;
-- sequence, tick, confirmation and friendly-fire rejection;
+- sequence, tick, world-generation, confirmation and friendly-fire rejection;
 - unchanged outputs after malformed input.
 
 The `.rpr` source is the canonical command/profile validator. Its runtime execution must be added to the Reaper conformance job when a non-Python execution harness is available; the C17 tests do not claim to validate the `.rpr` runtime.
