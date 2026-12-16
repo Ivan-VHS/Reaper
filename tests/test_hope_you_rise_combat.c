@@ -199,6 +199,31 @@ static void test_agents_adapt_and_replay_deterministically(void) {
     assert(first_view.health == second_view.health);
 }
 
+static void test_agent_counters_repeated_dodges(void) {
+    HyrCombatWorld world;
+    HyrCombatConfig config = make_config();
+    HyrCombatHandle agent;
+    HyrCombatHandle evader;
+    unsigned int cycle;
+    unsigned int tick;
+
+    assert(hyr_combat_world_init(&world, &config));
+    agent = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_AGENT);
+    evader = spawn_fighter(&world, 0, 0, 2u, HYR_FACING_W, HYR_CONTROL_PLAYER);
+    /* Hold the agent while the test records an observable repeated-evasion pattern. */
+    world.fighters[agent.slot].stun_ticks = 200u;
+    for (cycle = 0u; cycle < 3u; ++cycle) {
+        const HyrCombatFacing direction = cycle == 1u ? HYR_FACING_N : HYR_FACING_S;
+        assert(hyr_combat_command(&world, evader, HYR_ACTION_DODGE, direction) == HYR_COMBAT_OK);
+        for (tick = 0u; tick < 7u; ++tick) assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
+    }
+    assert(world.fighters[evader.slot].recent_action_count == 3u);
+    assert(world.fighters[agent.slot].stun_ticks > 0u);
+    world.fighters[agent.slot].stun_ticks = 0u;
+    assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
+    assert(fighter_view(&world, agent).action == HYR_ACTION_SPECIAL);
+}
+
 static void test_simultaneous_attacks_resolve_from_same_substep(void) {
     HyrCombatWorld world;
     HyrCombatConfig config = make_config();
@@ -260,6 +285,7 @@ int main(void) {
     test_slide_posture_and_high_attack_window();
     test_obstacle_and_arena_bounds();
     test_agents_adapt_and_replay_deterministically();
+    test_agent_counters_repeated_dodges();
     test_simultaneous_attacks_resolve_from_same_substep();
     test_blocking_and_attack_cancel_windows();
     puts("HopeYouRise real-time combat tests passed.");
