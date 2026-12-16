@@ -74,6 +74,10 @@ class InstallPlan:
     sha256: str = ""
     archive_format: str = ""
     size_bytes: int = 0
+    release_sequence: int = 0
+    security_epoch: int = 0
+    entrypoint: str = ""
+    arguments: tuple[str, ...] = ()
 
     @property
     def available(self) -> bool:
@@ -465,6 +469,26 @@ def resolve_release(
             size = asset.get("size", 0)
             if isinstance(size, bool) or not isinstance(size, int) or size < 0 or size > MAX_DOWNLOAD_BYTES:
                 return _unavailable(project, target, "asset-size-invalid")
+            sequence = release.get("id")
+            if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence <= 0:
+                return _unavailable(project, target, "release-sequence-unavailable")
+            entrypoint = selector.get("entrypoint")
+            if not isinstance(entrypoint, str) or not entrypoint.strip():
+                return _unavailable(project, target, "entrypoint-not-declared")
+            try:
+                entrypoint = _safe_relative_path(entrypoint)
+            except InstallerError:
+                return _unavailable(project, target, "entrypoint-invalid")
+            arguments = selector.get("arguments", [])
+            if not isinstance(arguments, list) or len(arguments) > 32 or any(
+                not isinstance(argument, str) or not argument or len(argument) > 512
+                or any(ord(char) < 32 for char in argument)
+                for argument in arguments
+            ):
+                return _unavailable(project, target, "launch-arguments-invalid")
+            security_epoch = project.get("security_epoch", 1)
+            if isinstance(security_epoch, bool) or not isinstance(security_epoch, int) or not 0 <= security_epoch <= 0xFFFFFFFF:
+                return _unavailable(project, target, "security-epoch-invalid")
             return InstallPlan(
                 package_id=project["id"],
                 name=project["name"],
@@ -477,6 +501,10 @@ def resolve_release(
                 sha256=digest,
                 archive_format=selector["format"],
                 size_bytes=size,
+                release_sequence=sequence,
+                security_epoch=security_epoch,
+                entrypoint=entrypoint,
+                arguments=tuple(arguments),
             )
     return _unavailable(project, target, "no-compatible-asset-in-release")
 
@@ -860,7 +888,26 @@ def install_verified_archive(
             pass
 
 
-def install_from_plan(
+def build_dak_install_request(project: dict[str, Any], plan: InstallPlan) -> dict[str, Any]:
+    if not plan.available:
+        raise InstallerError("cannot create a DAK request for an unavailable release")
+    return {
+        "schema": "dak.ivhs.app-install-request.v1",
+        "package_id": plan.package_id,
+        "name": plan.name,
+        "version": plan.version,
+        "repository": project["repository"],
+        "target": plan.target,
+        "sha256": plan.sha256,
+        "release_sequence": plan.release_sequence,
+        "security_epoch": plan.security_epoch,
+        "archive_format": plan.archive_format,
+        "entrypoint": plan.entrypoint,
+        "arguments": list(plan.arguments),
+    }
+
+
+def install_with_dak(
     project: dict[str, Any],
     plan: InstallPlan,
     *,
@@ -868,24 +915,74 @@ def install_from_plan(
 ) -> dict[str, Any]:
     if not plan.available:
         raise InstallerError(f"{plan.name} is unavailable for {plan.target}: {plan.reason}")
-    install_root = _prepare_install_root(root)
-    stage = Path(tempfile.mkdtemp(prefix=f"{plan.package_id}-download-", dir=install_root / ".staging"))
-    archive_path = stage / "package.archive"
-    try:
+    command = shutil.which("dak-app")
+    if not command and os.name == "nt":
+        command = shutil.which("dak-app.exe")
+    if not command:
+        raise InstallerError(
+            "DAK application broker is not installed; install the DAK host tools "
+            "and build dak_app_install_policy before installing applications"
+        )
+    with tempfile.TemporaryDirectory(prefix="ivhs-dak-install-") as temporary:
+        stage = Path(temporary)
+        archive_path = stage / plan.asset_name
+        request_path = stage / "dak-install-request.json"
         _download_asset(
             plan.download_url,
             project["repository"],
             archive_path,
             plan.size_bytes,
         )
+        request = build_dak_install_request(project, plan)
+        request_path.write_text(
+            json.dumps(request, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        args = [command, "install", "--request", str(request_path), "--archive", str(archive_path)]
+        if root is not None:
+            args.extend(["--root", str(Path(root).expanduser())])
+        try:
+            completed = subprocess.run(args, check=False, timeout=15 * 60)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise InstallerError(f"DAK host installation broker could not complete: {error}") from error
+        if completed.returncode != 0:
+            raise InstallerError(
+                f"DAK refused or failed to install {plan.package_id}@{plan.version} "
+                f"(exit {completed.returncode}); see DAK broker diagnostics"
+            )
+    return {
+        "status": "installed",
+        "backend": "dak",
+        "package_id": plan.package_id,
+        "name": plan.name,
+        "version": plan.version,
+        "target": plan.target,
+        "sha256": plan.sha256,
+        "provenance": "github-attestation-required-by-dak",
+    }
+
+
+def install_from_plan(
+    project: dict[str, Any],
+    plan: InstallPlan,
+    *,
+    root: str | Path | None,
+    backend: str = "dak",
+) -> dict[str, Any]:
+    if backend == "dak":
+        return install_with_dak(project, plan, root=root)
+    if backend != "portable":
+        raise InstallerError(f"unsupported install backend: {backend}")
+    if not plan.available:
+        raise InstallerError(f"{plan.name} is unavailable for {plan.target}: {plan.reason}")
+    install_root = _prepare_install_root(root)
+    stage = Path(tempfile.mkdtemp(prefix=f"{plan.package_id}-download-", dir=install_root / ".staging"))
+    archive_path = stage / "package.archive"
+    try:
+        _download_asset(plan.download_url, project["repository"], archive_path, plan.size_bytes)
         return install_verified_archive(
-            project,
-            archive_path,
-            root=install_root,
-            target=plan.target,
-            version=plan.version,
-            expected_sha256=plan.sha256,
-            archive_format=plan.archive_format,
+            project, archive_path, root=install_root, target=plan.target, version=plan.version,
+            expected_sha256=plan.sha256, archive_format=plan.archive_format,
         )
     finally:
         shutil.rmtree(stage, ignore_errors=True)
@@ -1003,6 +1100,7 @@ def _build_parser() -> argparse.ArgumentParser:
     selection.add_argument("--all", action="store_true", help="all catalog packages")
     install.add_argument("--root", help="user-space installation root")
     install.add_argument("--prerelease", action="store_true", help="include preview releases")
+    install.add_argument("--backend", choices=("dak", "portable"), default="dak", help="use the DAK host broker (default) or the development-only Reaper file store")
     install.add_argument("--json", action="store_true")
 
     installed = commands.add_parser("list", help="list installed packages and active versions")
@@ -1060,7 +1158,7 @@ def main(argv: list[str] | None = None) -> int:
                     })
                     continue
                 try:
-                    results.append(install_from_plan(project, plan, root=args.root))
+                    results.append(install_from_plan(project, plan, root=args.root, backend=args.backend))
                 except InstallerError as error:
                     failed = True
                     results.append({
