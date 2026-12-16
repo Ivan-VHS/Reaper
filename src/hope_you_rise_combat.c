@@ -92,6 +92,23 @@ static int valid_memory(const ReaperHyrCombatMemory *memory) {
            memory->last_observed_move < REAPER_HYR_OBSERVED_COUNT;
 }
 
+static uint8_t advance_streak(
+    uint8_t previous_move,
+    uint8_t streak,
+    ReaperHyrObservedMove current_move,
+    ReaperHyrObservedMove expected_move
+) {
+    if (current_move != expected_move) {
+        return 0u;
+    }
+    if (previous_move != (uint8_t)expected_move) {
+        return 1u;
+    }
+    return streak < REAPER_HYR_MAX_STREAK
+        ? (uint8_t)(streak + 1u)
+        : REAPER_HYR_MAX_STREAK;
+}
+
 static int valid_frame(const ReaperHyrCombatFrame *frame) {
     if (frame == NULL ||
         !valid_handle(&frame->self) ||
@@ -223,27 +240,16 @@ ReaperHyrStatus reaper_hyr_memory_observe(
     }
 
     previous = memory->last_observed_move;
-
-    memory->repeated_backstep = move == REAPER_HYR_OBSERVED_BACKSTEP
-        ? (previous == (uint8_t)move && memory->repeated_backstep < REAPER_HYR_MAX_STREAK
-            ? (uint8_t)(memory->repeated_backstep + 1u) : 1u)
-        : 0u;
-    memory->repeated_dodge_left = move == REAPER_HYR_OBSERVED_DODGE_LEFT
-        ? (previous == (uint8_t)move && memory->repeated_dodge_left < REAPER_HYR_MAX_STREAK
-            ? (uint8_t)(memory->repeated_dodge_left + 1u) : 1u)
-        : 0u;
-    memory->repeated_dodge_right = move == REAPER_HYR_OBSERVED_DODGE_RIGHT
-        ? (previous == (uint8_t)move && memory->repeated_dodge_right < REAPER_HYR_MAX_STREAK
-            ? (uint8_t)(memory->repeated_dodge_right + 1u) : 1u)
-        : 0u;
-    memory->repeated_block = move == REAPER_HYR_OBSERVED_BLOCK
-        ? (previous == (uint8_t)move && memory->repeated_block < REAPER_HYR_MAX_STREAK
-            ? (uint8_t)(memory->repeated_block + 1u) : 1u)
-        : 0u;
-    memory->repeated_attack = move == REAPER_HYR_OBSERVED_ATTACK
-        ? (previous == (uint8_t)move && memory->repeated_attack < REAPER_HYR_MAX_STREAK
-            ? (uint8_t)(memory->repeated_attack + 1u) : 1u)
-        : 0u;
+    memory->repeated_backstep = advance_streak(
+        previous, memory->repeated_backstep, move, REAPER_HYR_OBSERVED_BACKSTEP);
+    memory->repeated_dodge_left = advance_streak(
+        previous, memory->repeated_dodge_left, move, REAPER_HYR_OBSERVED_DODGE_LEFT);
+    memory->repeated_dodge_right = advance_streak(
+        previous, memory->repeated_dodge_right, move, REAPER_HYR_OBSERVED_DODGE_RIGHT);
+    memory->repeated_block = advance_streak(
+        previous, memory->repeated_block, move, REAPER_HYR_OBSERVED_BLOCK);
+    memory->repeated_attack = advance_streak(
+        previous, memory->repeated_attack, move, REAPER_HYR_OBSERVED_ATTACK);
     memory->last_observed_move = (uint8_t)move;
     return REAPER_HYR_OK;
 }
