@@ -239,7 +239,7 @@ class ReaperStudio(tk.Tk):
         diagnostics_menu.add_command(
             label="Инспекция AST",
             command=self.inspect_ast,
-            accelerator="Ctrl+Shift+A",
+            accelerator="Ctrl+Alt+A",
         )
         diagnostics_menu.add_command(
             label="Диагностика среды Node.js",
@@ -902,6 +902,7 @@ class ReaperStudio(tk.Tk):
             "<Control-f>": self.find_text, "<Control-g>": self.goto_line,
             "<F5>": self.run_source, "<Shift-F5>": self.check_source,
             "<Control-Shift-a>": self.inspect_ast,
+            "<Control-Alt-a>": self.show_app_suite,
             "<F9>": self.toggle_breakpoint,
             "<Control-plus>": lambda: self.adjust_editor_font(1),
             "<Control-equal>": lambda: self.adjust_editor_font(1),
