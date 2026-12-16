@@ -499,7 +499,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    span=Span.cover(left.span, token.span, closing.span),
+                    span=SourceSpan.cover(left.span, token.span, closing.span),
                 )
                 continue
 
@@ -543,7 +543,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            span=Span.cover(callee.span, token.span, closing.span),
+            span=SourceSpan.cover(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
@@ -568,7 +568,7 @@ class Parser:
             if token.kind == "(":
                 expression = self._expression()
                 closing = self._consume(")", "expected ')' after expression")
-                expression.span = Span.cover(token.span, expression.span, closing.span)
+                expression.span = SourceSpan.cover(token.span, expression.span, closing.span)
                 return expression
 
             if token.kind in {"TRUE", "FALSE"}:
@@ -600,7 +600,7 @@ class Parser:
                 "list",
                 token,
                 children=items,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
+                span=SourceSpan.cover(token.span, *(item.span for item in items), closing.span),
                 end_token=closing,
                 start_token=token,
             )
@@ -624,7 +624,7 @@ class Parser:
                 "map",
                 token,
                 children=entries,
-                span=Span.cover(token.span, *(item.span for item in entries), closing.span),
+                span=SourceSpan.cover(token.span, *(item.span for item in entries), closing.span),
                 end_token=closing,
                 start_token=token,
             )
