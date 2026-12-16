@@ -21,14 +21,7 @@ export make HYR_PRESENTATION_MOTIONS := [
     "knockout"
 ]
 
-export craft hyr_presentation_profile_valid(
-    atlas_width,
-    atlas_height,
-    pitch_pixels,
-    atlas_bytes,
-    frame_count,
-    tick_rate_hz
-) {
+export craft hyr_presentation_profile_valid(atlas_width, atlas_height, pitch_pixels, atlas_bytes, frame_count, tick_rate_hz) {
     when atlas_width < 1 { yield false } otherwise {
         when atlas_width > HYR_PRESENTATION_MAX_ATLAS_DIMENSION { yield false } otherwise {
             when atlas_height < 1 { yield false } otherwise {
