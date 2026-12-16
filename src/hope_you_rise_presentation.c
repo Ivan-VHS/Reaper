@@ -3,11 +3,6 @@
 #include <limits.h>
 #include <stdint.h>
 
-#define HYR_PRESENTATION_ARGB_ALPHA UINT32_C(0xff000000)
-#define HYR_PRESENTATION_RED_MASK UINT32_C(0x00ff0000)
-#define HYR_PRESENTATION_GREEN_MASK UINT32_C(0x0000ff00)
-#define HYR_PRESENTATION_BLUE_MASK UINT32_C(0x000000ff)
-
 static HyrPresentationResult validate_clip_shape(const HyrPresentationClip *clip) {
     uint16_t index;
 
@@ -340,7 +335,9 @@ static HyrPresentationResult validate_fighter(
 
     if (fighter == NULL || fighter->fighter.is_active != 1u ||
         fighter->fighter.handle.slot >= HYR_COMBAT_MAX_FIGHTERS ||
+        fighter->fighter.handle.reserved != 0u ||
         fighter->fighter.handle.generation == 0u ||
+        fighter->fighter.facing < HYR_FACING_E ||
         fighter->fighter.facing > HYR_FACING_NE ||
         fighter->flip_x > 1u || fighter->flip_y > 1u ||
         fighter->scale_x_q16 <= 0 || fighter->scale_y_q16 <= 0 ||
@@ -426,9 +423,7 @@ static void draw_fighter(
         for (destination_x = clip_left; destination_x < clip_right; ++destination_x) {
             const uint64_t local_x = (uint64_t)(destination_x - left);
             uint32_t source_x = (uint32_t)((local_x * frame->width) / (uint64_t)scaled_width);
-            const size_t atlas_index =
-                (size_t)(frame->y + source_y) * fighter->atlas.pitch_pixels +
-                (size_t)(frame->x + source_x);
+            size_t atlas_index;
             const size_t target_index =
                 (size_t)destination_y * target.pitch_pixels + (size_t)destination_x;
 
@@ -438,6 +433,9 @@ static void draw_fighter(
             if (mirror_x != 0) {
                 source_x = (uint32_t)frame->width - 1u - source_x;
             }
+            atlas_index =
+                (size_t)(frame->y + source_y) * fighter->atlas.pitch_pixels +
+                (size_t)(frame->x + source_x);
 
             target.pixels[target_index] = blend_pixel(
                 target.pixels[target_index],
