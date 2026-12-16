@@ -33,7 +33,7 @@ from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
-from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
+from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences, build_motion_preferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
@@ -46,25 +46,6 @@ def bounded_editor_font_size(current: int, delta: int) -> int:
     return max(EDITOR_FONT_MIN, min(EDITOR_FONT_MAX, int(current) + int(delta)))
 
 
-def build_motion_preferences(
-    reduce_motion: bool,
-    eco_visuals: bool,
-    motion_mode: str,
-    stiffness: int,
-    damping: int,
-    stagger_ms: int,
-) -> MotionPreferences:
-    """Build a complete, bounded preference record for Reaper Studio."""
-    mode = motion_mode if motion_mode in {"normal", "expressive", "reduced"} else "normal"
-    return MotionPreferences(
-        reduce_motion=bool(reduce_motion),
-        eco_visuals=bool(eco_visuals),
-        sync_to_bpm=False,
-        motion_mode=mode,
-        stiffness=max(80, min(520, int(stiffness))),
-        damping=max(6, min(50, int(damping))),
-        stagger_ms=max(0, min(180, int(stagger_ms))),
-    )
 STARTER = """craft double(value) {
     yield value * 2
 }
