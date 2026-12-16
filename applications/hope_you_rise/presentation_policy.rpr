@@ -1,0 +1,83 @@
+# HopeYouRise — Reaper-owned sprite and animation presentation policy.
+# Pixel decoding, atlas storage and CPU rasterization live in the bounded C17 leaf.
+
+export make HOPE_YOU_RISE_PRESENTATION_SCHEMA := "hope-you-rise.presentation/v1"
+export make HYR_PRESENTATION_PIXEL_FORMAT := "argb8888-straight-alpha"
+export make HYR_PRESENTATION_SAMPLING := "nearest-neighbour"
+export make HYR_PRESENTATION_MAX_ATLAS_DIMENSION := 16384
+export make HYR_PRESENTATION_MAX_FRAMES := 256
+export make HYR_PRESENTATION_MAX_FIGHTERS := 32
+export make HYR_PRESENTATION_MOTIONS := [
+    "idle",
+    "attack_light",
+    "attack_heavy",
+    "attack_special",
+    "dodge",
+    "backstep",
+    "slide",
+    "jump",
+    "block",
+    "hit_stun",
+    "knockout"
+]
+
+export craft hyr_presentation_profile_valid(
+    atlas_width,
+    atlas_height,
+    pitch_pixels,
+    atlas_bytes,
+    frame_count,
+    tick_rate_hz
+) {
+    when atlas_width < 1 { yield false } otherwise {
+        when atlas_width > HYR_PRESENTATION_MAX_ATLAS_DIMENSION { yield false } otherwise {
+            when atlas_height < 1 { yield false } otherwise {
+                when atlas_height > HYR_PRESENTATION_MAX_ATLAS_DIMENSION { yield false } otherwise {
+                    when pitch_pixels < atlas_width { yield false } otherwise {
+                        when pitch_pixels > HYR_PRESENTATION_MAX_ATLAS_DIMENSION { yield false } otherwise {
+                            when atlas_bytes < pitch_pixels * atlas_height * 4 { yield false } otherwise {
+                                when frame_count < 1 { yield false } otherwise {
+                                    when frame_count > HYR_PRESENTATION_MAX_FRAMES { yield false } otherwise {
+                                        when tick_rate_hz < 30 { yield false } otherwise {
+                                            yield tick_rate_hz <= 240
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export craft hyr_presentation_motion_for_combat(action, health, stun_ticks, posture) {
+    when health <= 0 { yield "knockout" } otherwise {
+        when stun_ticks > 0 { yield "hit_stun" } otherwise {
+            when posture == "airborne" { yield "jump" } otherwise {
+                when posture == "low" and action == "slide" { yield "slide" } otherwise {
+                    when action == "idle" { yield "idle" } otherwise {
+                        when action == "light_attack" { yield "attack_light" } otherwise {
+                            when action == "heavy_attack" { yield "attack_heavy" } otherwise {
+                                when action == "special" { yield "attack_special" } otherwise {
+                                    when action == "dodge" { yield "dodge" } otherwise {
+                                        when action == "backstep" { yield "backstep" } otherwise {
+                                            when action == "slide" { yield "slide" } otherwise {
+                                                when action == "jump" { yield "jump" } otherwise {
+                                                    when action == "block" { yield "block" } otherwise {
+                                                        yield "unsupported"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
