@@ -1,5 +1,15 @@
 # Reaper
 
+> **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
+
+**Главный центр приложения:** [Control Center](control-center/) · [Карта системы](CONTROL_CENTER.md).
+
+
+![Reaper — Flow Foundry](docs/uiux/hero.svg)
+
+**Visual atlas:** [Identity Profile](docs/visual-atlas/IDENTITY.md) · [Repository Atlas (SVG)](docs/visual-atlas/atlas.svg) · [Tooling Map (SVG)](docs/visual-atlas/TOOLING.svg).
+
+
 **A flow-first language, semantic core and multi-surface compiler toolchain.**
 
 Reaper is a programming language for expressing ordered data transformations, typed contracts and explicit effect boundaries. Source files use the .rpr extension. The Ukrainian KA source profile uses .ka files while sharing canonical language semantics.
@@ -149,6 +159,8 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
 - [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
 - [Studio guide](docs/REAPER_IDE.md)
 - [Documentation index](docs/README.md)
+- [Unified documentation standard](docs/UNIFIED_DOCUMENTATION_STANDARD.md)
+- [Documentation control](docs/DOCUMENTATION_CONTROL.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
