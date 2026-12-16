@@ -72,7 +72,7 @@ def safe_github_link(value, repository, label, errors):
     )
     valid = (
         not unsafe_path
-        parsed.scheme == "https"
+        and parsed.scheme == "https"
         and parsed.netloc == "github.com"
         and parsed.username is None
         and parsed.password is None
