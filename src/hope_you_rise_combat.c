@@ -203,7 +203,7 @@ static const HyrAttackSpec *hyr_attack_spec(HyrCombatAction action) {
         case HYR_ACTION_SLIDE: return &hyr_slide_attack;
         default: return NULL;
     }
- 
+}
 
 static int hyr_action_is_attack(HyrCombatAction action) {
     return hyr_attack_spec(action) != NULL;
@@ -623,4 +623,195 @@ static void hyr_apply_hits(HyrCombatWorld *world, const HyrPendingHit *pending, 
             }
         }
     }
+}
+
+                event.damage = (uint16_t)(accumulated_damage[index] > UINT16_MAX ? UINT16_MAX : accumulated_damage[index]);
+                hyr_emit_event(world, event);
+            }
+        }
+    }
+}
+
+int hyr_combat_q16_from_integer(int32_t value, int32_t *result) {
+    const int64_t scaled = (int64_t)value * HYR_COMBAT_Q16_ONE;
+    if (result == NULL || scaled < INT32_MIN || scaled > INT32_MAX) return 0;
+    *result = (int32_t)scaled;
+    return 1;
+}
+
+int hyr_combat_world_init(HyrCombatWorld *world, const HyrCombatConfig *config) {
+    if (world == NULL || hyr_config_valid(config) == 0) return 0;
+    memset(world, 0, sizeof(*world));
+    world->config = *config;
+    return 1;
+}
+
+HyrCombatResult hyr_combat_add_obstacle(HyrCombatWorld *world, const HyrCombatBounds *bounds) {
+    HyrCombatObstacle *obstacle;
+    if (world == NULL || hyr_config_valid(&world->config) == 0 || bounds == NULL) return HYR_COMBAT_INVALID_ARGUMENT;
+    if (hyr_rect_valid_inside_arena(world, bounds) == 0) return HYR_COMBAT_INVALID_ARGUMENT;
+    if (world->obstacle_count >= HYR_COMBAT_MAX_OBSTACLES) return HYR_COMBAT_CAPACITY_EXCEEDED;
+    obstacle = &world->obstacles[world->obstacle_count++];
+    obstacle->bounds = *bounds;
+    obstacle->is_active = 1u;
+    return HYR_COMBAT_OK;
+}
+
+HyrCombatResult hyr_combat_spawn(HyrCombatWorld *world, HyrCombatVec2 position,
+                                 int32_t radius_q16, uint8_t faction,
+                                 HyrCombatFacing facing, HyrCombatControl control,
+                                 HyrCombatHandle *handle) {
+    uint16_t index;
+    HyrCombatFighter *fighter = NULL;
+    if (world == NULL || handle == NULL || hyr_config_valid(&world->config) == 0 ||
+        !hyr_vec_valid(position) || !hyr_facing_valid(facing) ||
+        (control != HYR_CONTROL_PLAYER && control != HYR_CONTROL_AGENT) ||
+        radius_q16 < INT32_C(9830) || radius_q16 > INT32_C(65536) ||
+        !hyr_position_inside_arena(world, position, radius_q16) ||
+        !hyr_spawn_position_clear(world, position, radius_q16)) return HYR_COMBAT_INVALID_ARGUMENT;
+    if (world->active_fighters >= world->config.max_fighters) return HYR_COMBAT_CAPACITY_EXCEEDED;
+    for (index = 0u; index < world->config.max_fighters; ++index) {
+        if (world->fighters[index].active == 0u) { fighter = &world->fighters[index]; break; }
+    }
+    if (fighter == NULL) return HYR_COMBAT_CAPACITY_EXCEEDED;
+    if (fighter->generation == 0u) fighter->generation = 1u;
+    {
+        uint32_t generation = fighter->generation;
+        if (generation == 0u) generation = 1u;
+        memset(fighter, 0, sizeof(*fighter));
+        fighter->generation = generation;
+    }
+    fighter->position = position;
+    fighter->radius = radius_q16;
+    fighter->health = HYR_COMBAT_HEALTH_MAX;
+    fighter->stamina = HYR_COMBAT_STAMINA_MAX;
+    fighter->faction = faction;
+    fighter->facing = (uint8_t)facing;
+    fighter->control = (uint8_t)control;
+    fighter->action = HYR_ACTION_IDLE;
+    fighter->posture = HYR_POSTURE_STANDING;
+    fighter->active = 1u;
+    ++world->active_fighters;
+    handle->slot = index;
+    handle->reserved = 0u;
+    handle->generation = fighter->generation;
+    return HYR_COMBAT_OK;
+}
+
+HyrCombatResult hyr_combat_despawn(HyrCombatWorld *world, HyrCombatHandle handle) {
+    HyrCombatFighter *fighter = hyr_resolve_fighter(world, handle);
+    uint32_t next_generation;
+    if (fighter == NULL) return HYR_COMBAT_STALE_HANDLE;
+    next_generation = fighter->generation + 1u;
+    if (next_generation == 0u) next_generation = 1u;
+    memset(fighter, 0, sizeof(*fighter));
+    fighter->generation = next_generation;
+    --world->active_fighters;
+    return HYR_COMBAT_OK;
+}
+
+HyrCombatResult hyr_combat_command(HyrCombatWorld *world, HyrCombatHandle handle,
+                                   HyrCombatAction action, HyrCombatFacing direction) {
+    HyrCombatFighter *fighter = hyr_resolve_fighter(world, handle);
+    if (fighter == NULL) return HYR_COMBAT_STALE_HANDLE;
+    if (!hyr_action_valid(action) || !hyr_facing_valid(direction)) return HYR_COMBAT_INVALID_ARGUMENT;
+    if (fighter->stun_ticks > 0u || fighter->health == 0u) return HYR_COMBAT_INVALID_STATE;
+    if (fighter->action != HYR_ACTION_IDLE && fighter->action_elapsed_ticks < fighter->action_duration_ticks) {
+        if (hyr_action_is_attack((HyrCombatAction)fighter->action) != 0 && hyr_attack_locked(fighter) != 0)
+            return HYR_COMBAT_INVALID_STATE;
+    }
+    if (action == HYR_ACTION_IDLE) {
+        fighter->action = HYR_ACTION_IDLE;
+        fighter->action_elapsed_ticks = 0u;
+        fighter->action_duration_ticks = 0u;
+        fighter->posture = HYR_POSTURE_STANDING;
+        fighter->velocity.x = 0;
+        fighter->velocity.y = 0;
+        return HYR_COMBAT_OK;
+    }
+    return hyr_begin_action(world, handle.slot, fighter, action, direction);
+}
+
+HyrCombatResult hyr_combat_step(HyrCombatWorld *world) {
+    HyrPendingHit pending[HYR_COMBAT_MAX_FIGHTERS * HYR_COMBAT_MAX_FIGHTERS];
+    uint16_t index;
+    unsigned int substep;
+    size_t hit_count;
+    if (world == NULL || hyr_config_valid(&world->config) == 0) return HYR_COMBAT_INVALID_ARGUMENT;
+    for (index = 0u; index < world->config.max_fighters; ++index) {
+        HyrCombatFighter *fighter = &world->fighters[index];
+        if (fighter->active == 0u || fighter->health == 0u) continue;
+        if (fighter->stun_ticks > 0u) {
+            --fighter->stun_ticks;
+            if (fighter->stun_ticks == 0u) fighter->velocity.x = fighter->velocity.y = 0;
+            continue;
+        }
+        if (fighter->action != HYR_ACTION_IDLE && fighter->action_elapsed_ticks >= fighter->action_duration_ticks) {
+            fighter->action = HYR_ACTION_IDLE;
+            fighter->action_elapsed_ticks = 0u;
+            fighter->action_duration_ticks = 0u;
+            fighter->posture = HYR_POSTURE_STANDING;
+        }
+        hyr_run_agent(world, index, fighter);
+        if (fighter->action == HYR_ACTION_IDLE) {
+            fighter->velocity.x = (fighter->velocity.x * 3) / 4;
+            fighter->velocity.y = (fighter->velocity.y * 3) / 4;
+            if (fighter->stamina < HYR_COMBAT_STAMINA_MAX) {
+                const uint16_t restored = (uint16_t)(fighter->stamina + 8u);
+                fighter->stamina = restored > HYR_COMBAT_STAMINA_MAX ? HYR_COMBAT_STAMINA_MAX : restored;
+            }
+        }
+    }
+    for (substep = 0u; substep < HYR_SIMULATION_SUBSTEPS; ++substep) {
+        hyr_move_substep(world);
+        hit_count = hyr_collect_hits(world, pending, HYR_COMBAT_MAX_FIGHTERS * HYR_COMBAT_MAX_FIGHTERS);
+        hyr_apply_hits(world, pending, hit_count);
+    }
+    for (index = 0u; index < world->config.max_fighters; ++index) {
+        HyrCombatFighter *fighter = &world->fighters[index];
+        if (fighter->active == 0u || fighter->health == 0u) continue;
+        if (fighter->invulnerability_ticks > 0u) --fighter->invulnerability_ticks;
+        if (fighter->stun_ticks == 0u && fighter->action != HYR_ACTION_IDLE) {
+            ++fighter->action_elapsed_ticks;
+            if (fighter->action_elapsed_ticks >= fighter->action_duration_ticks) {
+                fighter->action = HYR_ACTION_IDLE;
+                fighter->action_elapsed_ticks = 0u;
+                fighter->action_duration_ticks = 0u;
+                fighter->posture = HYR_POSTURE_STANDING;
+            }
+        }
+    }
+    ++world->tick;
+    return HYR_COMBAT_OK;
+}
+
+HyrCombatResult hyr_combat_get_fighter(const HyrCombatWorld *world,
+                                       HyrCombatHandle handle,
+                                       HyrCombatFighterView *view) {
+    const HyrCombatFighter *fighter = hyr_resolve_fighter_const(world, handle);
+    if (fighter == NULL) return HYR_COMBAT_STALE_HANDLE;
+    if (view == NULL) return HYR_COMBAT_INVALID_ARGUMENT;
+    view->handle = handle;
+    view->position = fighter->position;
+    view->velocity = fighter->velocity;
+    view->facing = (HyrCombatFacing)fighter->facing;
+    view->action = (HyrCombatAction)fighter->action;
+    view->posture = (HyrCombatPosture)fighter->posture;
+    view->health = fighter->health;
+    view->stamina = fighter->stamina;
+    view->action_elapsed_ticks = fighter->action_elapsed_ticks;
+    view->stun_ticks = fighter->stun_ticks;
+    view->invulnerability_ticks = fighter->invulnerability_ticks;
+    view->faction = fighter->faction;
+    view->control = fighter->control;
+    view->is_active = fighter->active;
+    return HYR_COMBAT_OK;
+}
+
+int hyr_combat_event_pop(HyrCombatWorld *world, HyrCombatEvent *event) {
+    if (world == NULL || event == NULL || world->event_count == 0u) return 0;
+    *event = world->events[world->event_head];
+    world->event_head = (world->event_head + 1u) % HYR_COMBAT_EVENT_CAPACITY;
+    --world->event_count;
+    return 1;
 }
