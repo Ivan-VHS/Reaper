@@ -1,6 +1,7 @@
 #include "reaper/hope_you_rise_combat.h"
 
 #include <limits.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define REAPER_HYR_MAX_ENTITY_SLOT UINT32_C(1048575)
