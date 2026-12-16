@@ -362,6 +362,14 @@ class TypeChecker:
             return binding.type_name if binding else ANY
         if node.kind == "list":
             return f"List[{self._unify_all([self._expression(item) for item in children])}]"
+        if node.kind == "map":
+            if len(children) % 2:
+                self._report(node, "RPR-T0019", "map entries must contain key/value pairs")
+                return ANY
+            for offset in range(0, len(children), 2):
+                self._expression(children[offset])
+                self._expression(children[offset + 1])
+            return "Map"
         if node.kind == "index":
             collection_type = self._expression(children[0])
             index_type = self._expression(children[1])
