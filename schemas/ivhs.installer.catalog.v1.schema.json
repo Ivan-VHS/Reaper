@@ -29,12 +29,13 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name", "repository", "release_api", "dependencies", "artifacts"],
+        "required": ["id", "name", "repository", "release_api", "security_epoch", "dependencies", "artifacts"],
         "properties": {
           "id": {"type": "string", "pattern": "^[a-z][a-z0-9.-]{0,63}$"},
           "name": {"type": "string", "minLength": 1, "maxLength": 160},
           "repository": {"type": "string", "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"},
           "release_api": {"type": "string", "format": "uri", "pattern": "^https://api\\.github\\.com/repos/Ivan-VHS/[A-Za-z0-9._-]+/releases$"},
+          "security_epoch": {"type": "integer", "minimum": 0, "maximum": 4294967295},
           "dependencies": {
             "type": "array",
             "maxItems": 64,
@@ -47,11 +48,13 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["target", "pattern", "format"],
+              "required": ["target", "pattern", "format", "entrypoint", "arguments"],
               "properties": {
                 "target": {"type": "string", "pattern": "^[a-z0-9]+-[a-z0-9_]+$"},
                 "pattern": {"type": "string", "maxLength": 256},
-                "format": {"enum": ["zip", "tar.gz", "tar.xz", "tar.bz2"]}
+                "format": {"enum": ["zip", "tar.gz", "tar.xz", "tar.bz2"]},
+                "entrypoint": {"type": "string", "minLength": 1, "maxLength": 512},
+                "arguments": {"type": "array", "maxItems": 32, "items": {"type": "string", "minLength": 1, "maxLength": 512}}
               }
             }
           }
