@@ -168,6 +168,13 @@ static void test_memory_streaks_and_validation(void) {
     memory.repeated_block = 99u;
     assert(reaper_hyr_memory_observe(&memory, REAPER_HYR_OBSERVED_BLOCK) ==
            REAPER_HYR_INVALID_ARGUMENT);
+
+    memset(&memory, 0, sizeof(memory));
+    for (unsigned int index = 0u; index < 8u; ++index) {
+        assert(reaper_hyr_memory_observe(&memory, REAPER_HYR_OBSERVED_BACKSTEP) ==
+               REAPER_HYR_OK);
+    }
+    assert(memory.repeated_backstep == 4u);
 }
 
 static void test_attack_timing_and_cancel(void) {
