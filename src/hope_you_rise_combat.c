@@ -534,6 +534,7 @@ ReaperHyrStatus reaper_hyr_resolve_contact(
     const ReaperHyrAttackProfile *profile,
     const ReaperHyrAttackInstance *attack,
     const ReaperHyrContactEvidence *contact,
+    uint64_t current_world_generation,
     ReaperHyrContactResolution *resolution
 ) {
     ReaperHyrAttackPhase phase;
@@ -543,6 +544,7 @@ ReaperHyrStatus reaper_hyr_resolve_contact(
 
     if (!valid_attack_profile(profile) || attack == NULL ||
         contact == NULL || resolution == NULL ||
+        current_world_generation == 0u ||
         !valid_handle(&attack->attacker) ||
         !valid_handle(&attack->target) ||
         same_handle(&attack->attacker, &attack->target) ||
@@ -565,7 +567,8 @@ ReaperHyrStatus reaper_hyr_resolve_contact(
     if (contact->same_team != 0u) {
         return REAPER_HYR_FRIENDLY_FIRE;
     }
-    if (attack->world_generation != contact->world_generation) {
+    if (attack->world_generation != current_world_generation ||
+        contact->world_generation != current_world_generation) {
         return REAPER_HYR_STALE_HANDLE;
     }
     if (!same_handle(&attack->attacker, &contact->attacker) ||
