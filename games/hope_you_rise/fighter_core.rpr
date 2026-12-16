@@ -267,6 +267,17 @@ export craft hy_fighter_move_affordable(move, current_meter) {
     yield current_meter >= move[8]
 }
 
+export craft hy_fighter_pay_move(move, current_meter) {
+    when not hy_fighter_move_valid(move) or
+         not hy_fighter_integer_between(current_meter, 0, HY_FIGHTER_MAX_METER) {
+        yield []
+    }
+    when current_meter < move[8] {
+        yield [false, current_meter]
+    }
+    yield [true, current_meter - move[8]]
+}
+
 export craft hy_fighter_meter_after_event(current_meter, maximum_meter, delta) {
     when not hy_fighter_integer_between(maximum_meter, 1, HY_FIGHTER_MAX_METER) or
          not hy_fighter_integer_between(current_meter, 0, maximum_meter) or
@@ -297,7 +308,7 @@ export craft hy_fighter_stage_clamp(position, stage_left, stage_right, fighter_h
          not hy_fighter_integer_between(stage_right, -1048576, 1048576) or
          not hy_fighter_integer_between(fighter_half_width, 0, 4096) or
          stage_right - stage_left < fighter_half_width * 2 {
-        yield -1
+        yield nothing
     }
     when position < stage_left + fighter_half_width {
         yield stage_left + fighter_half_width
