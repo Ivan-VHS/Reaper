@@ -42,7 +42,7 @@ Handle бойца содержит слот `0..1` и ненулевое пок�
 
 `[schema, match_generation, round, tick, actor_handle, action_id, stage, channel, intensity_permille, cue_id]`
 
-Стадии: `telegraph`, `collision`, `reaction`, `exhaustion`, `victory`. Каналы: `pose`, `vfx`, `lighting`, `arena`, `ui`. Интенсивность ограничена диапазоном 0–1000. Cue ID монотонны в пределах пакета одного тика — это обеспечивает одинаковый порядок для replay и presentation consumers.
+Стадии: `telegraph`, `collision`, `reaction`, `exhaustion`, `victory`. Каналы: `pose`, `vfx`, `lighting`, `arena`, `ui`. Интенсивность ограничена диапазоном 0–1000. Cue ID монотонны в пределах пакета одного тика — это обеспечивает одинаковый порядок для replay и presentation consumers. Каждое cue дополнительно сверяется с конкретным action ID и generation-qualified handle из принятой пары; потерянные и посторонние эффекты отклоняются.
 
 Практическая визуальная грамматика из исходного design brief:
 
@@ -84,7 +84,7 @@ Handle бойца содержит слот `0..1` и ненулевое пок�
 - проверка полной пары из двух разных fighter slots;
 - проверка match/round/tick identity и generation-qualified handles;
 - стабильный presentation order без приоритета одной стороны;
-- монотонный cue batch и границы intensity;
+- монотонный cue batch, границы intensity и привязку каждого cue к действию принятой пары;
 - одинаковое поведение policy на tree-walk и bytecode VM — только после прохождения CI.
 
 Не реализовано этим increment:
