@@ -42,6 +42,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
 - [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 24 game-domain contracts, deterministic dependency validation, bounded tick/profile policies and explicit Pytyliki/platform-host ownership; not a game-engine runtime.
+- [HopeYouRise Real-Time Combat v1](HOPE_YOU_RISE_COMBAT_V1.md) — Reaper-owned online fighter decision policy, continuous Q16.16 sensor model, attack windows and contact adjudication; collision physics and presentation remain delegated.
 - [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
 - [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.
 - [Typed compiler IR](NATIVE_IR_EXECUTION.md) — HIR/MIR/LIR contracts and native-emission limits.
