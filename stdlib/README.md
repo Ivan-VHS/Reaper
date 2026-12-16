@@ -36,3 +36,15 @@ Import bounded game-command and simulation-profile validators with:
     emit valid
 
 The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
+
+## Понбл Fighter Policy v1
+
+Import simultaneous-action and presentation-cue validators with:
+
+    import "stdlib/ponbl_fighter.rpr" as fighter
+    make pair_ok := fighter["ponbl_fighter_pair_valid"](actions, 41, 1, 100)
+    emit pair_ok
+
+The module admits exactly two fighter actions for one match/round/tick and validates bounded
+visual cue batches. Presentation ordering is deterministic but never decides combat priority.
+See `docs/PONBL_FIGHTER_PROFILE_V1.md` for the contract and current implementation limits.
