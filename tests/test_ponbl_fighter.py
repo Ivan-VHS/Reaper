@@ -35,7 +35,10 @@ make collision := ["ponbl.fighter-cue.v1", 41, 1, 100, [1, 9], 1002, "collision"
 make cues := [telegraph, collision]
 assert(fighter["ponbl_fighter_cue_valid"](telegraph, 41, 1, 100), "telegraph cue is valid")
 assert(fighter["ponbl_fighter_cue_batch_valid"](cues, 41, 1, 100), "ordered cue batch is valid")
+assert(fighter["ponbl_fighter_cues_match_pair"](cues, pair, 41, 1, 100), "cues reference actions in the admitted pair")
 assert(fighter["ponbl_fighter_cue_batch_valid"]([], 41, 1, 100), "empty cue batch is valid")
+assert(fighter["ponbl_fighter_cues_match_pair"]([], pair, 41, 1, 100), "empty cue batch remains linked to the pair")
+assert(not fighter["ponbl_fighter_cues_match_pair"]([["ponbl.fighter-cue.v1", 41, 1, 100, [0, 7], 9999, "telegraph", "vfx", 700, 3]], pair, 41, 1, 100), "orphan action cue is rejected")
 assert(not fighter["ponbl_fighter_cue_valid"](["ponbl.fighter-cue.v1", 41, 1, 100, [0, 7], 1001, "telegraph", "vfx", 1001, 1], 41, 1, 100), "cue intensity is bounded")
 assert(not fighter["ponbl_fighter_cue_valid"](["ponbl.fighter-cue.v1", 41, 1, 100, [0, 7], 1001, "telegraph", "unknown", 700, 1], 41, 1, 100), "unknown visual channel is rejected")
 assert(not fighter["ponbl_fighter_cue_valid"](["ponbl.fighter-cue.v1", 41, 1, 100, [0, 7], 1001, "unknown", "vfx", 700, 1], 41, 1, 100), "unknown visual stage is rejected")
