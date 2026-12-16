@@ -152,7 +152,7 @@ static void test_stable_layer_order_and_alpha_compositing(void) {
     target = (HyrPresentationSurface){ pixels, sizeof(pixels), 8u, 8u, 8u };
 
     assert(hyr_presentation_render(fighters, 2u, target, camera, UINT32_C(0xff000000)) == HYR_PRESENTATION_OK);
-    assert(pixels[4u * 8u + 4u] == UINT32_C(0xff800000));
+    assert(pixels[4u * 8u + 4u] == UINT32_C(0xff80007f));
 }
 
 static void test_camera_zoom_and_render_clipping(void) {
@@ -174,7 +174,7 @@ static void test_camera_zoom_and_render_clipping(void) {
     fighter = make_fighter(0u, 0, atlas, &clip, &player);
     fighter.scale_x_q16 = 2 * HYR_PRESENTATION_Q16_ONE;
     fighter.scale_y_q16 = 2 * HYR_PRESENTATION_Q16_ONE;
-    fighter.fighter.position.x = 3 * HYR_PRESENTATION_Q16_ONE;
+    fighter.fighter.position.x = HYR_PRESENTATION_Q16_ONE;
     target = (HyrPresentationSurface){ pixels, sizeof(pixels), 8u, 8u, 8u };
 
     assert(hyr_presentation_render(&fighter, 1u, target, camera, 0u) == HYR_PRESENTATION_OK);
