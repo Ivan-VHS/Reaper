@@ -625,13 +625,6 @@ static void hyr_apply_hits(HyrCombatWorld *world, const HyrPendingHit *pending, 
     }
 }
 
-                event.damage = (uint16_t)(accumulated_damage[index] > UINT16_MAX ? UINT16_MAX : accumulated_damage[index]);
-                hyr_emit_event(world, event);
-            }
-        }
-    }
-}
-
 int hyr_combat_q16_from_integer(int32_t value, int32_t *result) {
     const int64_t scaled = (int64_t)value * HYR_COMBAT_Q16_ONE;
     if (result == NULL || scaled < INT32_MIN || scaled > INT32_MAX) return 0;
