@@ -137,6 +137,7 @@ class ReleaseSelectionTests(unittest.TestCase):
 
     def test_preview_can_be_selected_explicitly(self) -> None:
         preview_only = [{
+            "id": 12003,
             "tag_name": "preview-1",
             "draft": False,
             "prerelease": True,
@@ -171,8 +172,9 @@ class ReleaseSelectionTests(unittest.TestCase):
         plan = installer.resolve_release(self.project, "windows-x86_64", releases=[release])
         self.assertFalse(plan.available)
         self.assertEqual(plan.reason, "release-sequence-unavailable")
+
     def test_unpublished_target_is_unavailable(self) -> None:
-        plan = installer.resolve_release(self.project, "linux-x86_64", releases=self.releases)
+        plan = installer.resolve_release(self.project, "freebsd-x86_64", releases=self.releases)
         self.assertFalse(plan.available)
         self.assertEqual(plan.reason, "target-not-packaged")
 
