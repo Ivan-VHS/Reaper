@@ -250,6 +250,7 @@ ReaperHyrStatus reaper_hyr_resolve_contact(
     const ReaperHyrAttackProfile *profile,
     const ReaperHyrAttackInstance *attack,
     const ReaperHyrContactEvidence *contact,
+    uint64_t current_world_generation,
     ReaperHyrContactResolution *resolution
 );
 
