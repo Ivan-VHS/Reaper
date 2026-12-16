@@ -104,15 +104,14 @@ python reaper_desktop.py
 
 ## IVHS-Installer
 
-The first-party application installer validates the shared catalog, inspects compatible GitHub release assets, verifies SHA-256 digests and installs user-space archives transactionally with version history and rollback.
+The first-party application installer discovers versioned releases, verifies SHA-256 metadata, then hands installation to the DAK host broker for publisher-attestation verification, native admission, explicit approval and transactional per-user installation.
 
-- [IVHS-Installer v1 architecture and commands](docs/IVHS_INSTALLER_V1.md)
-- Standalone package: build `dist/ivhs-installer.pyz` with `tools/build_ivhs_installer_zipapp.py`; runs on Python 3.10+ without installing Reaper.
-- Native host profile: C17 ABI and CLI target `ivhs-installer-host` (optional sibling executable for the zipapp).
-- Portable CLI: `ivhs-installer host --json`, `catalog`, `plan`, `install`, `list`, `rollback`.
+- [IVHS-Installer architecture, trust model and platform matrix](docs/IVHS_INSTALLER_V1.md)
+- Standalone coordinator: `python tools/build_ivhs_installer_zipapp.py --output dist/ivhs-installer.pyz`
+- Portable commands: `host`, `catalog`, `plan`, `install`, `list`, `rollback`
+- Default install backend: DAK `dak-app` + C11 `dak_app_install_policy` + GitHub CLI `gh`
 
-Application availability depends on publishers attaching matching OS/architecture assets and SHA-256 release metadata. The initial catalog registers only documented Windows x64 package names; the installer reports unavailable packages rather than substituting source archives.
-
+Windows x64, Linux x86_64 and macOS arm64 package selectors are registered. A project/target is supported only after its release build, smoke test and GitHub artifact attestation pass; macOS notarization is a separate publisher requirement.
 ## Verify the repository
 
 ~~~sh
