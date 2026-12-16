@@ -40,6 +40,7 @@ from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
+from .system_functions import ReaperSystemFunctions
 
 
 def _is_register_number(value: Any) -> bool:
@@ -244,6 +245,7 @@ class Interpreter:
         self.maza = MazaManager(self, maza_poll_interval_ms)
         self.debugger = debugger
         self.consent_authority = consent_authority
+        self.system_functions = ReaperSystemFunctions(self)
         self.capsules = (
             CapsuleStore(
                 capsule_root,
