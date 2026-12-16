@@ -110,7 +110,7 @@ static uint8_t advance_streak(
 }
 
 static int valid_frame(const ReaperHyrCombatFrame *frame) {
-    if (frame == NULL ||
+    if (frame == NULL || frame->world_generation == 0u ||
         !valid_handle(&frame->self) ||
         !valid_handle(&frame->target) ||
         same_handle(&frame->self, &frame->target) ||
@@ -198,6 +198,7 @@ static void set_decision(
     decision->utility_score = score;
     decision->confidence_permille = confidence;
     decision->distance_q16 = distance_q16;
+    decision->world_generation = frame->world_generation;
     decision->evaluated_tick = frame->tick;
 }
 
@@ -551,7 +552,9 @@ ReaperHyrStatus reaper_hyr_resolve_contact(
         !valid_flag(contact->same_team) ||
         !valid_flag(contact->target_vulnerable) ||
         attack->sequence == 0u ||
-        contact->attack_sequence == 0u) {
+        contact->attack_sequence == 0u ||
+        attack->world_generation == 0u ||
+        contact->world_generation == 0u) {
         return REAPER_HYR_INVALID_ARGUMENT;
     }
 
@@ -560,6 +563,9 @@ ReaperHyrStatus reaper_hyr_resolve_contact(
     }
     if (contact->same_team != 0u) {
         return REAPER_HYR_FRIENDLY_FIRE;
+    }
+    if (attack->world_generation != contact->world_generation) {
+        return REAPER_HYR_STALE_HANDLE;
     }
     if (!same_handle(&attack->attacker, &contact->attacker) ||
         !same_handle(&attack->target, &contact->target) ||
