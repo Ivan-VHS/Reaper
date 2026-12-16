@@ -1,0 +1,104 @@
+# Reaper repository lifecycle policy v1.
+# Pure, deterministic decisions. Git, deploy and storage effects belong to audited host adapters.
+
+export craft semver_valid(version) {
+    when kind(version) != "list" {
+        yield false
+    }
+    when size(version) != 3 {
+        yield false
+    }
+    yield version[0] >= 0 and version[0] % 1 == 0 and
+          version[1] >= 0 and version[1] % 1 == 0 and
+          version[2] >= 0 and version[2] % 1 == 0
+}
+
+export craft semver_bump_major(version) {
+    when not semver_valid(version) {
+        yield []
+    }
+    yield [version[0] + 1, 0, 0]
+}
+
+export craft semver_bump_minor(version) {
+    when not semver_valid(version) {
+        yield []
+    }
+    yield [version[0], version[1] + 1, 0]
+}
+
+export craft semver_bump_patch(version) {
+    when not semver_valid(version) {
+        yield []
+    }
+    yield [version[0], version[1], version[2] + 1]
+}
+
+export craft changelog_heading(version) {
+    when not semver_valid(version) {
+        yield ""
+    }
+    yield "## [" ++ text(version[0]) ++ "." ++ text(version[1]) ++ "." ++ text(version[2]) ++ "]"
+}
+
+export craft quality_gate(lint_ok, format_ok, validation_ok, tests_ok, regression_ok, security_ok) {
+    yield lint_ok and format_ok and validation_ok and tests_ok and regression_ok and security_ok
+}
+
+export craft git_mutation_policy(branch_protected, has_conflicts, review_approved, checks_passed, lease_matches, force_explicit) {
+    make rebase_allowed := not branch_protected and not has_conflicts and checks_passed
+    make squash_allowed := not branch_protected and not has_conflicts and review_approved and checks_passed
+    make force_with_lease_allowed := not branch_protected and lease_matches and force_explicit
+    yield [rebase_allowed, squash_allowed, force_with_lease_allowed]
+}
+
+export craft deployment_gate(checks_passed, tests_passed, security_passed, artifact_signed, approvals, required_approvals) {
+    yield required_approvals > 0 and approvals >= required_approvals and
+          checks_passed and tests_passed and security_passed and artifact_signed
+}
+
+export craft release_gate(version, checks_passed, security_passed, changelog_ready, provenance_signed, approvals, required_approvals) {
+    yield semver_valid(version) and checks_passed and security_passed and
+          changelog_ready and provenance_signed and required_approvals > 0 and
+          approvals >= required_approvals
+}
+
+export craft rollback_ready(health_failed, previous_release_verified, snapshot_available, migrations_reversible) {
+    yield health_failed and previous_release_verified and snapshot_available and migrations_reversible
+}
+
+export craft cache_key_allowed(inputs_locked, toolchain_pinned, source_digest_present, platform_known) {
+    yield inputs_locked and toolchain_pinned and source_digest_present and platform_known
+}
+
+export craft incremental_rebuild_required(source_changed, dependency_changed, toolchain_changed, manifest_changed) {
+    yield source_changed or dependency_changed or toolchain_changed or manifest_changed
+}
+
+export craft benchmark_pass(baseline, candidate, allowed_regression_percent) {
+    when baseline <= 0 or candidate < 0 or allowed_regression_percent < 0 {
+        yield false
+    }
+    yield candidate * 100 <= baseline * (100 + allowed_regression_percent)
+}
+
+export craft worker_admission(running, worker_limit, queued, queue_limit) {
+    when running < 0 or worker_limit <= 0 or queued < 0 or queue_limit <= 0 {
+        yield false
+    }
+    yield running < worker_limit or queued < queue_limit
+}
+
+export craft alert_required(requests, errors, error_threshold_percent, latency_ms, latency_limit_ms) {
+    when requests <= 0 or errors < 0 or errors > requests {
+        yield false
+    }
+    when error_threshold_percent < 0 or error_threshold_percent > 100 or latency_limit_ms <= 0 {
+        yield false
+    }
+    yield errors * 100 >= requests * error_threshold_percent or latency_ms >= latency_limit_ms
+}
+
+export craft migration_gate(backward_compatible, rollback_supported, backup_verified) {
+    yield backward_compatible and rollback_supported and backup_verified
+}
