@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 
-from reaper.desktop import build_motion_preferences
+from reaper.ui_motion import build_motion_preferences
 
 from reaper.ui_motion import (
     DURATIONS_MS, MotionPreferences, Spring1D, PADDLE_EASING, WATER_EASING,
