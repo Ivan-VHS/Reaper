@@ -121,7 +121,7 @@
           "target": "linux-x86_64",
           "pattern": "^VentuSample-linux-x86_64\\.tar\\.gz$",
           "format": "tar.gz",
-          "entrypoint": "VentuSample",
+          "entrypoint": "AppRun",
           "arguments": []
         },
         {
@@ -214,7 +214,7 @@
           "target": "linux-x86_64",
           "pattern": "^MEMENTO-Desktop-linux-x86_64\\.tar\\.gz$",
           "format": "tar.gz",
-          "entrypoint": "memento-desktop",
+          "entrypoint": "AppRun",
           "arguments": []
         },
         {
