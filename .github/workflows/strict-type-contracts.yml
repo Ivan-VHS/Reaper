@@ -1,0 +1,70 @@
+name: Reaper Strict Type Contracts
+
+on:
+  push:
+    branches: [main, "feat/**", "feature/**", "fix/**"]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-strict-type-contracts-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  strict-contracts:
+    name: Reaper source and native fixed-width contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up the existing Reaper reference runner
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Reaper strict contract source
+        run: |
+          python -m reaper --check selfhost/strict_contracts.rpr
+          python -m reaper --check selfhost/strict_contracts_tests.rpr
+          python -m reaper --check applications/lolo/domain.rpr
+          python -m reaper --check applications/pomni/domain.rpr
+          python -m reaper --check applications/omni/domain.rpr
+
+      - name: Execute Reaper strict type and generic conformance
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m reaper selfhost/strict_contracts_tests.rpr | tee strict-contracts.txt
+          grep -qx "REAPER_STRICT_CONTRACTS_V1_OK" strict-contracts.txt
+          python -m reaper selfhost/typed_signature_tests.rpr | tee typed-signatures.txt
+          grep -qx "SELFHOST_TYPED_SIGNATURES_OK" typed-signatures.txt
+          python -m reaper selfhost/generic_types_tests.rpr | tee generic-types.txt
+          grep -qx "REAPER_GENERIC_INTERFACE_CONFORMANCE_OK" generic-types.txt
+
+      - name: Execute strict typed application regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m reaper applications/lolo/checks.rpr | tee lolo.txt
+          grep -q "PASS lolo.resolved_preference_is_not_consent" lolo.txt
+          python -m reaper applications/pomni/checks.rpr | tee pomni.txt
+          grep -q "PASS pomni.preference_is_not_commitment" pomni.txt
+          python -m reaper applications/omni/checks.rpr | tee omni.txt
+          grep -q "PASS omni.high_risk_second_confirmation" omni.txt
+
+      - name: Configure the isolated C17 strict-types target
+        run: cmake -S . -B build-strict-types -DCMAKE_BUILD_TYPE=Debug -DREAPER_BUILD_TESTS=ON
+
+      - name: Build only the strict domain type regression executable
+        run: cmake --build build-strict-types --target reaper-strict-types-v1-tests --parallel 2
+
+      - name: Run only the strict domain type regression
+        run: ctest --test-dir build-strict-types --output-on-failure -R '^native-strict-domain-types-v1$'
