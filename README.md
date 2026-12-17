@@ -29,6 +29,28 @@ Reaper is a programming language for expressing ordered data transformations, ty
 The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
 
 
+## Reaper2 — ecosystem launcher
+
+Reaper2 is the desktop catalog and per-user installer for the Reaper ecosystem. It lets users connect Reaper Studio and individual bundled utilities, and install pinned source checkouts for Pytyliki, OPlague and VentuSample.
+
+Run the launcher after installing the package:
+
+~~~sh
+reaper2
+~~~
+
+The command-line interface is also available:
+
+~~~sh
+reaper2 list
+reaper2 install reaper-studio tool-game-tuner
+reaper2 install pytyliki oplage ventusample
+reaper2 verify
+reaper2 update
+~~~
+
+Bundled tools are activated in the user's Reaper2 registry without copying their existing program files. External projects are checked out at fixed Git commits; the current ecosystem previews do not provide binary release assets, so source installation must not be confused with a ready-to-run desktop build. See [the Reaper2 implementation and trust boundary](docs/REAPER2_LAUNCHER_V1.md).
+
 ## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.
