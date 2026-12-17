@@ -45,7 +45,7 @@ export craft saas_service_feature_enabled(flag_config, tenant_id, plan) {
     yield saas["is_feature_enabled"](flag_config, tenant_id, plan)
 }
 # Conversational sentiment is not an executable command or capability grant.
-export craft message_action_gate(intent_code, explicit_command, capability_granted) {
+export craft message_action_gate(intent_code: text, explicit_command: bool, capability_granted: bool) -> text {
     when explicit_command {
         when capability_granted {
             yield "ALLOW_HOST_REQUEST"
