@@ -1,0 +1,4 @@
+# Custom labels assigned to the repository's native Elbrus E2K self-hosted runner.
+self-hosted-runner:
+  labels:
+    - e2k
