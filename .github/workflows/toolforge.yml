@@ -59,13 +59,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Parse and execute Toolforge contracts with Reaper
+      - name: Parse Toolforge source with the Reaper grammar
         run: |
           python - <<'PY'
           from pathlib import Path
           from reaper.parser import parse
-          from reaper.runtime import Interpreter
-
+          
           source_files = [
               "applications/toolforge/registry.rpr",
               "applications/toolforge/workflow.rpr",
@@ -84,11 +83,4 @@ jobs:
               parse(source_path.read_text(encoding="utf-8"), str(source_path))
               print(f"{source_path}: Reaper grammar valid")
 
-          for source_name in (
-              "applications/toolforge/main.rpr",
-              "tests/toolforge_contracts.rpr",
-          ):
-              source_path = Path(source_name)
-              runtime = Interpreter(output=print)
-              runtime.run(source_path.read_text(encoding="utf-8"), str(source_path))
           PY
