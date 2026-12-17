@@ -19,8 +19,8 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DREAPER_BUILD_TESTS=ON
       - name: Build and run focused linguistic pragmatics regression
         run: |
-          cmake --build build --target reaper-linguistic-pragmatics-tests --parallel 2
-          ctest --test-dir build --output-on-failure -R native-linguistic-pragmatics
+          cmake --build build --target reaper-linguistic-pragmatics-tests reaper-strict-types-v1-tests --parallel 2
+          ctest --test-dir build --output-on-failure -R 'native-linguistic-pragmatics|native-strict-domain-types-v1'
       - name: Build native core
         run: cmake --build build --parallel
       - name: Run native and toolchain tests
