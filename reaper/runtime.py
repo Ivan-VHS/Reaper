@@ -869,6 +869,27 @@ class Interpreter:
                 raise TypeError("get() key must be text")
             return record_fields(value).get(key, default)
 
+        def map_new() -> dict[str, Any]:
+            return {}
+
+        def map_alter(value: Any, key: Any, item: Any) -> dict[str, Any]:
+            if not isinstance(key, str):
+                raise TypeError("map key must be text")
+            result = dict(record_fields(value))
+            result[key] = item
+            if len(result) > self.max_collection_items:
+                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
+            return result
+
+        def map_values_transform(value: Any, function: Any) -> dict[str, Any]:
+            callback(function)
+            token = self._active_token or Token("BUILTIN", "map_values", 1, 1)
+            source = record_fields(value)
+            return {
+                key: self._call(function, [key, item], token)
+                for key, item in source.items()
+            }
+
         def value_kind(value: Any) -> str:
             return "map" if is_record(value) else self._kind(value)
 
