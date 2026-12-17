@@ -1,0 +1,37 @@
+name: Reaper Plan IR v1 conformance
+
+on:
+  pull_request:
+    paths:
+      - "docs/SPEC-REAPER-v1.0.md"
+      - "spec/reaper-plan-ir.v1.schema.json"
+      - "spec/conformance/plan-ir/**"
+      - "tools/plan_ir*.mjs"
+      - "tests/plan-ir-conformance.test.mjs"
+      - ".github/workflows/plan-ir-conformance.yml"
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "docs/SPEC-REAPER-v1.0.md"
+      - "spec/reaper-plan-ir.v1.schema.json"
+      - "spec/conformance/plan-ir/**"
+      - "tools/plan_ir*.mjs"
+      - "tests/plan-ir-conformance.test.mjs"
+      - ".github/workflows/plan-ir-conformance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan-ir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Validate positive and negative Plan IR corpus
+        run: node tools/plan_ir_conformance.mjs
+      - name: Run Plan IR conformance tests
+        run: node --test tests/plan-ir-conformance.test.mjs

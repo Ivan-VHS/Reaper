@@ -1,0 +1,180 @@
+name: Verified Mainline Auto-Merge
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verified-mainline-auto-merge-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  python-tests:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Validate automation roadmap contract
+        if: matrix.python-version == '3.12'
+        run: python scripts/validate_automation_roadmap.py --strict
+      - name: Compile package and tests
+        run: python -m compileall -q reaper tests
+      - name: Validate localized README links
+        run: python .github/scripts/check_readme_links.py
+      - name: Validate MOST Function Atlas — Stage 0.2
+        run: python tools/validate_most_functions.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate example
+        run: python -m reaper --check examples/flow.rpr
+      - name: Run example
+        run: python -m reaper examples/flow.rpr
+      - name: Validate Reaper framework client
+        run: python -m reaper --check examples/frameworks/manifest_client.rpr
+      - name: Run Reaper framework client
+        run: python -m reaper examples/frameworks/manifest_client.rpr
+
+  native-c:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
+    name: Native C build and tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install C and Python toolchains
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake python3
+      - name: Configure native build
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Build native core
+        run: cmake --build build --parallel
+      - name: Run native and toolchain tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Smoke-test native CLI
+        run: |
+          set -euo pipefail
+          bash -n .github/auto-merge-omega.sh
+          jq -e '
+            .schema_version == 1 and
+            .base_branch == "main" and
+            .merge_method == "squash" and
+            .require_human_approval == true and
+            .require_current_head_approval == true and
+            .require_resolved_review_threads == true and
+            .require_branch_protection == true and
+            .allow_branch_protection_bypass == false and
+            (.required_workflows | type == "array" and length > 0)
+          ' .github/auto-merge-omega-policy.v1.json >/dev/null
+
+
+  evaluate-and-enable:
+    if: >-
+      (github.event_name != 'pull_request_review' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name == 'pull_request_review' ||
+       ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+      checks: write
+    steps:
+      - name: Wait for all pull-request workflows on this exact commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REQUIRED_WORKFLOWS: '["CodeQL","Beelzebul security gate"]'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 54); do
+            payload="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${PR_HEAD_SHA}&per_page=100")"
+            state="$(jq -r \
+              --arg self "${GITHUB_WORKFLOW}" \
+              --arg sha "${PR_HEAD_SHA}" \
+              --argjson required "${REQUIRED_WORKFLOWS}" '
+                [.workflow_runs[]
+                  | select(.event == "pull_request" and .head_sha == $sha and .name != $self)]
+                | sort_by(.updated_at)
+                | group_by(.name)
+                | map(.[-1]) as $latest
+                | [$required[] as $name | select(([ $latest[].name ] | index($name)) == null)] as $missing
+                | [$required[] as $name
+                    | select(([ $latest[] | select(.name == $name and .status == "completed" and .conclusion == "success") ] | length) == 0
+                        and ([ $latest[] | select(.name == $name and .status == "completed") ] | length) > 0)] as $required_failed
+                | [$latest[] | select(.status == "completed"
+                    and (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))] as $failed
+                | [$latest[] | select(.status != "completed")] as $pending
+                | if ($missing | length) > 0 then
+                    "missing:" + ($missing | join(","))
+                  elif ($required_failed | length) > 0 then
+                    "required-failed:" + ($required_failed | join(","))
+                  elif ($failed | length) > 0 then
+                    "failed:" + ([ $failed[] | "\(.name)=\(.conclusion)" ] | join(","))
+                  elif ($pending | length) > 0 then
+                    "pending:" + ([ $pending[] | "\(.name)=\(.status)" ] | join(","))
+                  else "ready"
+                  end
+              ' <<< "$payload")"
+            echo "PR assurance attempt ${attempt}/54: ${state}"
+            case "$state" in
+              ready) exit 0 ;;
+              failed:*) echo "::error::A pull-request workflow failed: ${state}"; exit 1 ;;
+              *) sleep 10 ;;
+            esac
+          done
+          echo "::error::Timed out waiting for all pull-request assurance workflows."
+          exit 1
+
+      - name: Confirm validated PR head is unchanged
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          current_head="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.head.sha')"
+          if [ "${current_head}" != "${PR_HEAD_SHA}" ]; then
+            echo "Auto-merge blocked: PR head changed while validation was running."
+            exit 1
+          fi
+      - name: Check out trusted PNO evaluator from the base revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .pno-trusted
+          persist-credentials: false
+      - name: Set up Node.js for PNO
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Require independent approval for the current head
+        working-directory: .pno-trusted
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER_FILTER: ${{ github.event.pull_request.number || '' }}
+        run: bash .github/auto-merge-omega.sh
