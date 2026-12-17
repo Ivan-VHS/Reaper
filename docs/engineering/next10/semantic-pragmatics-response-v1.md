@@ -51,7 +51,7 @@ The native analyzer is a bounded recognizer. A production host/FFI adapter, conv
 
 ## Execution notes
 
-This forecast is a rolling plan, not a claim that all ten stages are complete. The current branch delivers stages 1–6 as source changes. The Russian research note is available at `docs/linguistics/semantic-pragmatics-thanks-but-hope-not.ru.md` (61,698 characters). Stage 7 is in progress: the C17 translation unit and standalone regression executable both compiled in the Native C workflow; the first test invocation was blocked by malformed workflow YAML, which has been corrected. A fresh PR run is needed to establish the CTest result. Stages 8–10 require later adapter/context work. No network send, persistent write, host action or background task is enabled by this change.
+This forecast is a rolling plan, not a claim that all ten stages are complete. The current branch delivers stages 1–6 as source changes and adds a separate strict Reaper contract-engine workstream. The Russian research note is available at `docs/linguistics/semantic-pragmatics-thanks-but-hope-not.ru.md` (61,698 characters). The new strict layer lives in `selfhost/strict_contracts.rpr` with Reaper-native fixtures in `selfhost/strict_contracts_tests.rpr`; the C17 fixed-width boundary is implemented in `include/reaper/strict_types_v1.h`, `src/strict_types_v1.c` and `tests/test_strict_types_v1.c`. Stage 7 is in progress: the C17 translation unit and standalone regression executable both compiled in the Native C workflow; the first test invocation was blocked by malformed workflow YAML, which has been corrected. A fresh PR run is needed to establish the CTest result. Stages 8–10 require later adapter/context work. No network send, persistent write, host action or background task is enabled by this change.
 
 ## Verification record
 
@@ -61,6 +61,10 @@ This forecast is a rolling plan, not a claim that all ten stages are complete. T
 - Native C workflow: the new C translation unit and standalone test executable both compiled and linked. The first focused step failed after compilation because the generated shell command had a malformed quote; the workflow YAML was rewritten and the fresh PR run is pending.
 - Native C build: CMake configure PASS. The new `src/linguistic_pragmatics.c` translation unit compiled in the full build, but the build stopped on errors in unchanged `src/ir.c`, `src/lower.c`, `src/lexer.c` and `src/harw.c`; CTest was skipped.
 - The focused pragmatics test executable was then changed to compile the C source directly rather than depend on `reaper_core`; its fresh execution evidence is pending.
+- Strict type workflow: `.github/workflows/strict-type-contracts.yml` was added to run Reaper strict/generic/signature fixtures, typed LoLo/Pomni/Omni gates, and the isolated C17 strict-types CTest target.
+- Strict type workflow run for the latest branch head: queued at the time this record was written; no pass is claimed.
+- New strict Reaper functions: recursive type equality/unification, effect-subset authorization, typed dispatch-plan construction, deterministic specialization keys, bounded specialization cache, Result/Option payload validation, fixed-width integer bounds, record-field validation and enum discriminator validation.
+- New C17 fixed-width functions: `rpr_integer_type_bounds` and `rpr_integer_cast_checked`, with explicit signed/unsigned conversion failures.
 - Reaper CI: existing GENREFLOW contract validation failed before application smoke checks.
 - Repository quality: failed in repository-wide Taplo formatting checks on unchanged `pyproject.toml` and `kontexa/pyproject.toml`; changed-file lint did not run in that attempt.
 - Native C17 compiler evidence: compilation stopped in unchanged lexer/compiler sources.
