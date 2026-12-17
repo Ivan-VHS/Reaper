@@ -357,8 +357,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-linguistic-system-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-linguistic-system-tests)
  add_test(NAME native-linguistic-system COMMAND reaper-linguistic-system-tests)
- add_executable(reaper-linguistic-pragmatics-tests tests/test_linguistic_pragmatics.c)
- target_link_libraries(reaper-linguistic-pragmatics-tests PRIVATE reaper_core)
+ add_executable(reaper-linguistic-pragmatics-tests
+     tests/test_linguistic_pragmatics.c
+     src/linguistic_pragmatics.c
+ )
+ target_include_directories(reaper-linguistic-pragmatics-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-linguistic-pragmatics-tests)
  add_test(NAME native-linguistic-pragmatics COMMAND reaper-linguistic-pragmatics-tests)
  add_executable(reaper-project-quality-tests tests/test_project_quality.c)
