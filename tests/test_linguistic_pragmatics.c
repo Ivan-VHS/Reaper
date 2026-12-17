@@ -51,6 +51,8 @@ static void test_negative_and_boundary_cases(void) {
 static void test_invalid_inputs_and_limits(void) {
     ReaperPragmaticAnalysis analysis;
     const char invalid_utf8[] = { (char)0xD0, '\0' };
+    static const char phrase[] = "спасибо но надеюсь что нет";
+    char invalid_after_phrase[sizeof phrase + 2u];
     char too_long[REAPER_LINGUISTIC_PRAGMATICS_MAX_INPUT_BYTES + 2u];
 
     assert(reaper_pragmatics_analyze_ru(NULL, &analysis) ==
@@ -58,6 +60,13 @@ static void test_invalid_inputs_and_limits(void) {
     assert(reaper_pragmatics_analyze_ru("спасибо", NULL) ==
            REAPER_PRAGMATICS_STATUS_INVALID_ARGUMENT);
     assert(reaper_pragmatics_analyze_ru(invalid_utf8, &analysis) ==
+           REAPER_PRAGMATICS_STATUS_INVALID_UTF8);
+
+    memcpy(invalid_after_phrase, phrase, sizeof phrase - 1u);
+    invalid_after_phrase[sizeof phrase - 1u] = ' ';
+    invalid_after_phrase[sizeof phrase] = (char)0xD0;
+    invalid_after_phrase[sizeof phrase + 1u] = '\0';
+    assert(reaper_pragmatics_analyze_ru(invalid_after_phrase, &analysis) ==
            REAPER_PRAGMATICS_STATUS_INVALID_UTF8);
 
     memset(too_long, 'a', sizeof too_long);
