@@ -477,3 +477,135 @@ export craft strict_enum_values_fit(values: list, underlying_type: text) -> list
     }
     yield ["OK", underlying_type, ""]
 }
+export craft strict_signature_find(signatures: list, name: text) -> list {
+    each signature in signatures {
+        when size(signature) == 6 and signature[0] == "FUNCTION_V1" and signature[1] == name {
+            yield ["OK", signature, ""]
+        }
+    }
+    yield strict_contract_error("RPR-STRICT-0046", "function signature was not found: " ++ name)
+}
+
+export craft strict_effect_graph_validate(signatures: list, call_edges: list) -> list {
+    when size(signatures) > 256 or size(call_edges) > 2048 {
+        yield strict_contract_error("RPR-STRICT-0047", "effect graph exceeds the v1 node or edge budget")
+    }
+
+    vary names := []
+    each signature in signatures {
+        make checked := type_system["function_signature_validate"](signature)
+        when checked[0] == "ERROR" {
+            yield strict_contract_error("RPR-STRICT-0048", checked[1])
+        }
+        when contains(names, signature[1]) {
+            yield strict_contract_error("RPR-STRICT-0049", "effect graph contains duplicate function name: " ++ signature[1])
+        }
+        change names := push(names, signature[1])
+    }
+
+    vary seen_edges := []
+    each edge in call_edges {
+        when size(edge) != 3 or edge[0] != "CALL_EDGE_V1" or edge[1] == "" or edge[2] == "" {
+            yield strict_contract_error("RPR-STRICT-0050", "call graph edge is malformed")
+        }
+        when not contains(names, edge[1]) or not contains(names, edge[2]) {
+            yield strict_contract_error("RPR-STRICT-0051", "call graph edge references an unknown function")
+        }
+        when contains(seen_edges, [edge[1], edge[2]]) {
+            yield strict_contract_error("RPR-STRICT-0052", "duplicate call graph edge")
+        }
+        change seen_edges := push(seen_edges, [edge[1], edge[2]])
+    }
+    yield ["OK", names, ""]
+}
+
+export craft strict_effect_closure(signatures: list, call_edges: list, root_name: text) -> list {
+    make graph := strict_effect_graph_validate(signatures, call_edges)
+    when graph[0] == "ERROR" {
+        yield graph
+    }
+    when not contains(graph[1], root_name) {
+        yield strict_contract_error("RPR-STRICT-0053", "effect closure root is unknown: " ++ root_name)
+    }
+
+    vary queue := [root_name]
+    vary visited := []
+    vary effects := []
+    vary index := 0
+
+    loop while index < size(queue) {
+        when size(queue) > 256 {
+            yield strict_contract_error("RPR-STRICT-0054", "effect closure queue exceeded its node budget")
+        }
+        make current_name := queue[index]
+        change index := index + 1
+        when contains(visited, current_name) {
+            # Call cycles are finite because the graph is visited by function identity.
+            nothing
+        } otherwise {
+            change visited := push(visited, current_name)
+            make found := strict_signature_find(signatures, current_name)
+            when found[0] == "ERROR" {
+                yield found
+            }
+            each effect in found[1][5] {
+                when not contains(effects, effect) {
+                    change effects := push(effects, effect)
+                }
+            }
+            each edge in call_edges {
+                when edge[1] == current_name and not contains(visited, edge[2]) {
+                    when not contains(queue, edge[2]) {
+                        change queue := push(queue, edge[2])
+                    }
+                }
+            }
+        }
+    }
+    yield ["OK", effects, visited]
+}
+
+export craft strict_effect_closure_authorize(signatures: list, call_edges: list, root_name: text, granted: list) -> list {
+    make closure := strict_effect_closure(signatures, call_edges, root_name)
+    when closure[0] == "ERROR" {
+        yield closure
+    }
+    make checked := strict_effects_authorize(closure[1], granted)
+    when checked[0] == "ERROR" {
+        yield checked
+    }
+    yield ["OK", closure[1], closure[2]]
+}
+
+export craft strict_record_value_validate(declared_fields: list, actual_fields: list) -> list {
+    when size(declared_fields) > 128 or size(actual_fields) > 128 {
+        yield strict_contract_error("RPR-STRICT-0055", "record value exceeds the v1 field limit")
+    }
+    make declared_check := strict_record_fields_validate(declared_fields, [])
+    when declared_check[0] == "ERROR" {
+        yield declared_check
+    }
+    make actual_check := strict_record_fields_validate(actual_fields, [])
+    when actual_check[0] == "ERROR" {
+        yield actual_check
+    }
+    when size(declared_fields) != size(actual_fields) {
+        yield strict_contract_error("RPR-STRICT-0056", "record value must contain exactly the declared fields")
+    }
+
+    each expected in declared_fields {
+        vary found := false
+        each actual in actual_fields {
+            when actual[0] == expected[0] {
+                change found := true
+                when not strict_type_equal(expected[1], actual[1]) {
+                    yield strict_contract_error("RPR-STRICT-0057", "record field value type mismatch: " ++ expected[0])
+                }
+            }
+        }
+        when not found {
+            yield strict_contract_error("RPR-STRICT-0058", "record value is missing declared field: " ++ expected[0])
+        }
+    }
+    yield ["OK", true, ""]
+}
