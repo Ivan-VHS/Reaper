@@ -248,16 +248,16 @@ int reaper_codegen_dak_dabi64_v1(
         "    ret\n"
         ".size dak_program, .-dak_program\n"
         ".section .note.GNU-stack,\"\",@progbits\n",
-        REAPER_DUCK_STATUS_ARITHMETIC_OVERFLOW,
-        REAPER_DUCK_STATUS_DIVISION_BY_ZERO,
-        REAPER_DUCK_STATUS_INVALID_POINTER,
-        REAPER_DUCK_STATUS_BAD_ALIGNMENT,
-        REAPER_DUCK_STATUS_INVALID_POINTER,
-        REAPER_DUCK_STATUS_BAD_MAGIC,
-        REAPER_DUCK_STATUS_VERSION_MISMATCH,
-        REAPER_DUCK_STATUS_BAD_FRAME_SIZE,
-        REAPER_DUCK_STATUS_INVALID_FLAGS,
-        REAPER_DUCK_STATUS_BAD_ARGUMENT_LAYOUT) < 0 || ferror(output)) {
+        REAPER_DAK_STATUS_ARITHMETIC_OVERFLOW,
+        REAPER_DAK_STATUS_DIVISION_BY_ZERO,
+        REAPER_DAK_STATUS_INVALID_POINTER,
+        REAPER_DAK_STATUS_BAD_ALIGNMENT,
+        REAPER_DAK_STATUS_INVALID_POINTER,
+        REAPER_DAK_STATUS_BAD_MAGIC,
+        REAPER_DAK_STATUS_VERSION_MISMATCH,
+        REAPER_DAK_STATUS_BAD_FRAME_SIZE,
+        REAPER_DAK_STATUS_INVALID_FLAGS,
+        REAPER_DAK_STATUS_BAD_ARGUMENT_LAYOUT) < 0 || ferror(output)) {
         return duck_codegen_fail(error, module->length - 1U, "failed to finish DABI64 assembly output");
     }
 
