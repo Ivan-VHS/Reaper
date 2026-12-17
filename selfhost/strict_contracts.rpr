@@ -1,0 +1,442 @@
+# Reaper-native strict contract engine v1.
+# All inputs are versioned Reaper type descriptors; no host execution occurs here.
+import "type_system.rpr" as type_system
+
+export craft strict_contract_error(code: text, message: text) -> list {
+    yield ["ERROR", code, message]
+}
+
+export craft strict_type_descriptor_valid(type_value: list, parameters: list) -> bool {
+    when size(type_value) < 3 {
+        yield false
+    }
+    yield type_system["type_valid"](type_value, parameters)
+}
+
+export craft strict_type_equal(left: list, right: list) -> bool {
+    when size(left) != size(right) {
+        yield false
+    }
+    when size(left) == 0 {
+        yield true
+    }
+    when left[0] != right[0] {
+        yield false
+    }
+    when size(left) == 2 and left[0] == "TYPE_VAR_V1" {
+        yield left[1] == right[1]
+    }
+    when size(left) >= 3 and left[0] == "TYPE_V1" {
+        when left[1] != right[1] {
+            yield false
+        }
+        when left[1] == "primitive" {
+            yield left[2] == right[2]
+        }
+        when left[1] == "parameter" {
+            when size(left) != 4 {
+                yield false
+            }
+            yield left[2] == right[2] and left[3] == right[3]
+        }
+        when left[1] == "generic" {
+            when size(left) != 4 or left[2] != right[2] or size(left[3]) != size(right[3]) {
+                yield false
+            }
+            vary index := 0
+            loop while index < size(left[3]) {
+                when not strict_type_equal(left[3][index], right[3][index]) {
+                    yield false
+                }
+                change index := index + 1
+            }
+            yield true
+        }
+    }
+    when size(left) == 3 and left[0] == "TYPE_APPLY_V1" {
+        when left[1] != right[1] or size(left[2]) != size(right[2]) {
+            yield false
+        }
+        vary index := 0
+        loop while index < size(left[2]) {
+            when not strict_type_equal(left[2][index], right[2][index]) {
+                yield false
+            }
+            change index := index + 1
+        }
+        yield true
+    }
+    yield left == right
+}
+
+export craft strict_type_unify(expected: list, actual: list, bindings: list) -> list {
+    when size(expected) < 2 or size(actual) < 2 {
+        yield strict_contract_error("RPR-STRICT-0001", "type unification requires versioned descriptors")
+    }
+
+    when size(expected) == 4 and expected[0] == "TYPE_V1" and expected[1] == "parameter" {
+        when size(actual) < 3 or actual[0] != "TYPE_V1" {
+            yield strict_contract_error("RPR-STRICT-0002", "generic argument is not a canonical type descriptor")
+        }
+        each binding in bindings {
+            when size(binding) == 2 and binding[0] == expected[2] {
+                when strict_type_equal(binding[1], actual) {
+                    yield ["OK", bindings, ""]
+                }
+                yield strict_contract_error("RPR-STRICT-0003", "generic type parameter received conflicting concrete types: " ++ expected[2])
+            }
+        }
+        make bounded := type_system["generic_bounds_validate"](actual, expected[3])
+        when bounded[0] == "ERROR" {
+            yield strict_contract_error("RPR-STRICT-0004", bounded[1])
+        }
+        yield ["OK", push(bindings, [expected[2], actual]), ""]
+    }
+
+    when size(expected) == 4 and expected[0] == "TYPE_V1" and expected[1] == "generic" {
+        when size(actual) != 4 or actual[0] != "TYPE_V1" or actual[1] != "generic" {
+            yield strict_contract_error("RPR-STRICT-0005", "generic type does not match a generic argument")
+        }
+        when expected[2] != actual[2] {
+            yield strict_contract_error("RPR-STRICT-0006", "generic type constructors differ: " ++ expected[2] ++ " and " ++ actual[2])
+        }
+        when size(expected[3]) != size(actual[3]) {
+            yield strict_contract_error("RPR-STRICT-0007", "generic type argument counts differ")
+        }
+        vary next_bindings := bindings
+        vary index := 0
+        loop while index < size(expected[3]) {
+            make unified := strict_type_unify(expected[3][index], actual[3][index], next_bindings)
+            when unified[0] == "ERROR" {
+                yield unified
+            }
+            change next_bindings := unified[1]
+            change index := index + 1
+        }
+        yield ["OK", next_bindings, ""]
+    }
+
+    when strict_type_equal(expected, actual) {
+        yield ["OK", bindings, ""]
+    }
+    yield strict_contract_error("RPR-STRICT-0008", "actual type does not satisfy the declared parameter type")
+}
+
+export craft strict_type_key(type_value: list) -> text {
+    when size(type_value) == 2 and type_value[0] == "TYPE_VAR_V1" {
+        yield "$" ++ type_value[1]
+    }
+    when size(type_value) == 3 and type_value[0] == "TYPE_V1" and type_value[1] == "primitive" {
+        yield type_value[2]
+    }
+    when size(type_value) == 4 and type_value[0] == "TYPE_V1" and type_value[1] == "parameter" {
+        yield "$" ++ type_value[2]
+    }
+    when size(type_value) == 4 and type_value[0] == "TYPE_V1" and type_value[1] == "generic" {
+        vary key := type_value[2] ++ "<"
+        vary index := 0
+        loop while index < size(type_value[3]) {
+            when index > 0 {
+                change key := key ++ ","
+            }
+            change key := key ++ strict_type_key(type_value[3][index])
+            change index := index + 1
+        }
+        yield key ++ ">"
+    }
+    yield "invalid-type"
+}
+
+export craft strict_type_substitute(type_value: list, bindings: list) -> list {
+    make substituted := type_system["generic_substitute"](type_value, bindings)
+    when substituted[0] == "ERROR" {
+        yield strict_contract_error("RPR-STRICT-0009", substituted[1])
+    }
+    yield ["OK", substituted[1], ""]
+}
+
+export craft strict_effects_authorize(required: list, granted: list) -> list {
+    make checked := type_system["effect_subset"](required, granted)
+    when checked[0] == "ERROR" {
+        yield strict_contract_error("RPR-STRICT-0010", checked[1])
+    }
+    yield ["OK", true, ""]
+}
+
+export craft strict_specialization_key(signature: list, bindings: list) -> list {
+    make validated := type_system["function_signature_validate"](signature)
+    when validated[0] == "ERROR" {
+        yield strict_contract_error("RPR-STRICT-0011", validated[1])
+    }
+
+    vary key := signature[1] ++ "("
+    vary index := 0
+    loop while index < size(signature[2]) {
+        make parameter := signature[2][index]
+        make resolved := strict_type_substitute(parameter[1], bindings)
+        when resolved[0] == "ERROR" {
+            yield resolved
+        }
+        when index > 0 {
+            change key := key ++ ","
+        }
+        change key := key ++ parameter[0] ++ ":" ++ strict_type_key(resolved[1])
+        change index := index + 1
+    }
+
+    make resolved_return := strict_type_substitute(signature[3], bindings)
+    when resolved_return[0] == "ERROR" {
+        yield resolved_return
+    }
+    change key := key ++ ")->" ++ strict_type_key(resolved_return[1])
+    change key := key ++ "!{"
+    vary effect_index := 0
+    loop while effect_index < size(signature[5]) {
+        when effect_index > 0 {
+            change key := key ++ ","
+        }
+        change key := key ++ signature[5][effect_index]
+        change effect_index := effect_index + 1
+    }
+    change key := key ++ "}"
+    yield ["OK", key, ""]
+}
+
+export craft strict_contract_plan(signature: list, actual_types: list, granted_effects: list) -> list {
+    make validated := type_system["function_signature_validate"](signature)
+    when validated[0] == "ERROR" {
+        yield strict_contract_error("RPR-STRICT-0012", validated[1])
+    }
+    when size(actual_types) != size(signature[2]) {
+        yield strict_contract_error("RPR-STRICT-0013", "call argument count does not match the strict signature")
+    }
+
+    vary bindings := []
+    vary specialized_parameters := []
+    vary index := 0
+    loop while index < size(signature[2]) {
+        make parameter := signature[2][index]
+        make unified := strict_type_unify(parameter[1], actual_types[index], bindings)
+        when unified[0] == "ERROR" {
+            yield unified
+        }
+        change bindings := unified[1]
+
+        make specialized := strict_type_substitute(parameter[1], bindings)
+        when specialized[0] == "ERROR" {
+            yield specialized
+        }
+        change specialized_parameters := push(
+            specialized_parameters,
+            [parameter[0], specialized[1]]
+        )
+        change index := index + 1
+    }
+
+    make effects_check := strict_effects_authorize(signature[5], granted_effects)
+    when effects_check[0] == "ERROR" {
+        yield effects_check
+    }
+    make result_type := strict_type_substitute(signature[3], bindings)
+    when result_type[0] == "ERROR" {
+        yield result_type
+    }
+    make cache_key := strict_specialization_key(signature, bindings)
+    when cache_key[0] == "ERROR" {
+        yield cache_key
+    }
+
+    yield [
+        "OK",
+        [
+            "DISPATCH_PLAN_V1",
+            signature[1],
+            specialized_parameters,
+            result_type[1],
+            bindings,
+            signature[5],
+            cache_key[1]
+        ],
+        ""
+    ]
+}
+
+export craft strict_contract_cache_validate(cache: list, capacity: i64) -> list {
+    when capacity < 0 or capacity > 256 {
+        yield strict_contract_error("RPR-STRICT-0014", "specialization cache capacity must be in 0..256")
+    }
+    when size(cache) > capacity {
+        yield strict_contract_error("RPR-STRICT-0015", "specialization cache exceeds its declared capacity")
+    }
+    vary keys := []
+    each entry in cache {
+        when size(entry) != 3 or entry[0] != "TYPE_CACHE_V1" or entry[1] == "" {
+            yield strict_contract_error("RPR-STRICT-0016", "specialization cache entry is malformed")
+        }
+        when contains(keys, entry[1]) {
+            yield strict_contract_error("RPR-STRICT-0017", "specialization cache contains a duplicate key")
+        }
+        change keys := push(keys, entry[1])
+    }
+    yield ["OK", keys, ""]
+}
+
+export craft strict_contract_cache_find(cache: list, key: text) -> list {
+    each entry in cache {
+        when size(entry) == 3 and entry[0] == "TYPE_CACHE_V1" and entry[1] == key {
+            yield ["OK", entry[2], ""]
+        }
+    }
+    yield ["NOT_FOUND", key, ""]
+}
+
+export craft strict_contract_cache_insert(cache: list, key: text, plan: list, capacity: i64) -> list {
+    make checked := strict_contract_cache_validate(cache, capacity)
+    when checked[0] == "ERROR" {
+        yield checked
+    }
+    when key == "" or size(plan) != 7 or plan[0] != "DISPATCH_PLAN_V1" {
+        yield strict_contract_error("RPR-STRICT-0018", "cache insertion requires a non-empty key and a dispatch plan")
+    }
+    when size(cache) >= capacity {
+        yield strict_contract_error("RPR-STRICT-0019", "specialization cache capacity is exhausted")
+    }
+    when strict_contract_cache_find(cache, key)[0] == "OK" {
+        yield strict_contract_error("RPR-STRICT-0020", "specialization cache key already exists")
+    }
+    yield ["OK", push(cache, ["TYPE_CACHE_V1", key, plan]), ""]
+}
+
+export craft strict_result_value(is_ok: bool, payload_type: list) -> list {
+    when is_ok {
+        yield ["RESULT_VALUE_V1", "ok", payload_type]
+    }
+    yield ["RESULT_VALUE_V1", "err", payload_type]
+}
+
+export craft strict_result_validate(value: list, result_type: list) -> list {
+    when size(value) != 3 or value[0] != "RESULT_VALUE_V1" {
+        yield strict_contract_error("RPR-STRICT-0021", "result value tag is malformed")
+    }
+    when size(result_type) != 4 or result_type[0] != "TYPE_V1" or result_type[1] != "generic" or result_type[2] != "Result" or size(result_type[3]) != 2 {
+        yield strict_contract_error("RPR-STRICT-0022", "declared result type must be Result<T, E>")
+    }
+    when value[1] == "ok" {
+        when not strict_type_equal(value[2], result_type[3][0]) {
+            yield strict_contract_error("RPR-STRICT-0023", "ok payload type does not match Result success type")
+        }
+        yield ["OK", true, ""]
+    }
+    when value[1] == "err" {
+        when not strict_type_equal(value[2], result_type[3][1]) {
+            yield strict_contract_error("RPR-STRICT-0024", "err payload type does not match Result error type")
+        }
+        yield ["OK", true, ""]
+    }
+    yield strict_contract_error("RPR-STRICT-0025", "result variant must be ok or err")
+}
+
+export craft strict_option_value(is_some: bool, payload_type: list) -> list {
+    when is_some {
+        yield ["OPTION_VALUE_V1", "some", payload_type]
+    }
+    yield ["OPTION_VALUE_V1", "none", ["TYPE_V1", "primitive", "Unit"]]
+}
+
+export craft strict_option_validate(value: list, option_type: list) -> list {
+    when size(value) != 3 or value[0] != "OPTION_VALUE_V1" {
+        yield strict_contract_error("RPR-STRICT-0026", "option value tag is malformed")
+    }
+    when size(option_type) != 4 or option_type[0] != "TYPE_V1" or option_type[1] != "generic" or option_type[2] != "Option" or size(option_type[3]) != 1 {
+        yield strict_contract_error("RPR-STRICT-0027", "declared option type must be Option<T>")
+    }
+    when value[1] == "none" {
+        yield ["OK", true, ""]
+    }
+    when value[1] == "some" {
+        when not strict_type_equal(value[2], option_type[3][0]) {
+            yield strict_contract_error("RPR-STRICT-0028", "some payload type does not match Option value type")
+        }
+        yield ["OK", true, ""]
+    }
+    yield strict_contract_error("RPR-STRICT-0029", "option variant must be some or none")
+}
+
+export craft strict_integer_range(type_name: text) -> list {
+    when type_name == "i8" { yield ["OK", -128, 127, true] }
+    when type_name == "u8" { yield ["OK", 0, 255, false] }
+    when type_name == "i16" { yield ["OK", -32768, 32767, true] }
+    when type_name == "u16" { yield ["OK", 0, 65535, false] }
+    when type_name == "i32" { yield ["OK", -2147483648, 2147483647, true] }
+    when type_name == "u32" { yield ["OK", 0, 4294967295, false] }
+    when type_name == "i64" { yield ["OK", -9223372036854775808, 9223372036854775807, true] }
+    when type_name == "u64" { yield ["OK", 0, 18446744073709551615, false] }
+    yield strict_contract_error("RPR-STRICT-0030", "unsupported fixed-width integer type: " ++ type_name)
+}
+
+export craft strict_integer_constant_fits(type_name: text, value: i64) -> bool {
+    make bounds := strict_integer_range(type_name)
+    when bounds[0] == "ERROR" {
+        yield false
+    }
+    yield value >= bounds[1] and value <= bounds[2]
+}
+
+export craft strict_type_is_numeric(type_value: list) -> bool {
+    when size(type_value) != 3 or type_value[0] != "TYPE_V1" or type_value[1] != "primitive" {
+        yield false
+    }
+    yield contains(["Int", "Float", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64"], type_value[2])
+}
+
+export craft strict_record_fields_validate(fields: list, required_names: list) -> list {
+    when size(fields) > 128 or size(required_names) > 128 {
+        yield strict_contract_error("RPR-STRICT-0031", "record field count exceeds the v1 bound")
+    }
+    vary seen := []
+    each field in fields {
+        when size(field) != 2 or field[0] == "" {
+            yield strict_contract_error("RPR-STRICT-0032", "record field must contain a name and type descriptor")
+        }
+        when contains(seen, field[0]) {
+            yield strict_contract_error("RPR-STRICT-0033", "record field name is duplicated: " ++ field[0])
+        }
+        when not strict_type_descriptor_valid(field[1], []) {
+            yield strict_contract_error("RPR-STRICT-0034", "record field has an invalid type descriptor: " ++ field[0])
+        }
+        change seen := push(seen, field[0])
+    }
+    each required in required_names {
+        when not contains(seen, required) {
+            yield strict_contract_error("RPR-STRICT-0035", "required record field is missing: " ++ required)
+        }
+    }
+    yield ["OK", seen, ""]
+}
+
+export craft strict_enum_values_validate(values: list) -> list {
+    when size(values) == 0 or size(values) > 256 {
+        yield strict_contract_error("RPR-STRICT-0036", "enum must contain between 1 and 256 values")
+    }
+    vary names := []
+    each value in values {
+        when size(value) != 2 or value[0] == "" {
+            yield strict_contract_error("RPR-STRICT-0037", "enum entry must contain a name and integer value")
+        }
+        when contains(names, value[0]) {
+            yield strict_contract_error("RPR-STRICT-0038", "enum name is duplicated: " ++ value[0])
+        }
+        vary prior := 0
+        loop while prior < size(names) {
+            when values[prior][1] == value[1] {
+                yield strict_contract_error("RPR-STRICT-0039", "enum discriminant is duplicated")
+            }
+            change prior := prior + 1
+        }
+        when kind(value[1]) != "number" {
+            yield strict_contract_error("RPR-STRICT-0040", "enum discriminant must be an integer value")
+        }
+        change names := push(names, value[0])
+    }
+    yield ["OK", names, ""]
+}
