@@ -5,3 +5,9 @@ when lolo["queue_has_room"](2, 4) == true { emit "PASS lolo.queue_room" } otherw
 when lolo["queue_has_room"](4, 4) == false { emit "PASS lolo.queue_limit" } otherwise { emit "FAIL lolo.queue_limit" }
 when lolo["outbound_decision"](true, true, true, false, true) == "QUEUE_LOCALLY" { emit "PASS lolo.offline_queue" } otherwise { emit "FAIL lolo.offline_queue" }
 when lolo["outbound_decision"](false, true, true, true, true) == "CONSENT_REQUIRED" { emit "PASS lolo.consent_gate" } otherwise { emit "FAIL lolo.consent_gate" }
+when lolo["reply_permission_decision"]("POLITE_NEGATIVE_EXPECTATION", false) == "CLARIFICATION_REQUIRED" { emit "PASS lolo.negative_hope_needs_context" } otherwise { emit "FAIL lolo.negative_hope_needs_context" }
+when lolo["outbound_decision_from_reply"]("CLARIFICATION_REQUIRED", true, true, true, true) == "CLARIFICATION_REQUIRED" { emit "PASS lolo.no_implicit_consent" } otherwise { emit "FAIL lolo.no_implicit_consent" }
+when lolo["outbound_decision_from_reply"]("EXPLICIT_CONSENT", true, true, false, true) == "QUEUE_LOCALLY" { emit "PASS lolo.explicit_consent_preserved" } otherwise { emit "FAIL lolo.explicit_consent_preserved" }
+when lolo["reply_delivery_decision"]("POLITE_NEGATIVE_EXPECTATION", false, false) == "CLARIFICATION_REQUIRED" { emit "PASS lolo.unresolved_negative_preference" } otherwise { emit "FAIL lolo.unresolved_negative_preference" }
+when lolo["reply_delivery_decision"]("POLITE_NEGATIVE_EXPECTATION", true, false) == "NEGATIVE_PREFERENCE_RECORDED" { emit "PASS lolo.resolved_preference_is_not_consent" } otherwise { emit "FAIL lolo.resolved_preference_is_not_consent" }
+when lolo["reply_delivery_decision"]("POLITE_NEGATIVE_EXPECTATION", false, true) == "EXPLICIT_CONSENT" { emit "PASS lolo.explicit_consent_is_independent" } otherwise { emit "FAIL lolo.explicit_consent_is_independent" }
