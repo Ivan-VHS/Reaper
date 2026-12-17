@@ -41,7 +41,7 @@ export craft saas_outbound_rate_check(bucket, now_epoch, max_requests, window_se
 }
 # Conversational intent is supplied by the bounded linguistic-pragmatics adapter.
 # A negative hope is not an explicit refusal and never grants sending consent.
-export craft reply_permission_decision(intent_code, explicit_consent) {
+export craft reply_permission_decision(intent_code: text, explicit_consent: bool) -> text {
     when explicit_consent {
         yield "EXPLICIT_CONSENT"
     } otherwise {
@@ -53,7 +53,7 @@ export craft reply_permission_decision(intent_code, explicit_consent) {
     }
 }
 
-export craft outbound_decision_from_reply(reply_signal, recipient_allowed, content_allowed, online, queue_open) {
+export craft outbound_decision_from_reply(reply_signal: text, recipient_allowed: bool, content_allowed: bool, online: bool, queue_open: bool) -> text {
     when reply_signal == "EXPLICIT_CONSENT" {
         yield outbound_decision(true, recipient_allowed, content_allowed, online, queue_open)
     } otherwise {
