@@ -64,3 +64,16 @@ export craft outbound_decision_from_reply(reply_signal: text, recipient_allowed:
         }
     }
 }
+# Context resolution and delivery permission remain separate inputs.
+export craft reply_delivery_decision(intent_code: text, antecedent_resolved: bool, explicit_consent: bool) -> text {
+    when explicit_consent {
+        yield "EXPLICIT_CONSENT"
+    }
+    when intent_code == "POLITE_NEGATIVE_EXPECTATION" {
+        when antecedent_resolved {
+            yield "NEGATIVE_PREFERENCE_RECORDED"
+        }
+        yield "CLARIFICATION_REQUIRED"
+    }
+    yield "CONSENT_REQUIRED"
+}
