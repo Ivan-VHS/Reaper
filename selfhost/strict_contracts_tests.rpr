@@ -136,4 +136,43 @@ assert(enum_out_of_range[0] == "ERROR" and enum_out_of_range[1] == "RPR-STRICT-0
 make enum_float := strict["strict_enum_values_validate"]([["Fraction", 1.5]])
 assert(enum_float[0] == "ERROR" and enum_float[1] == "RPR-STRICT-0040", "enum discriminant must be integral")
 
+
+# Transitive effect closure follows call edges, includes cycles once and fails closed.
+make entry_signature := types["function_signature"]("entry", [], types["type_primitive"]("Unit"), [], ["console"])
+make service_signature := types["function_signature"]("service", [], types["type_primitive"]("Unit"), [], ["network"])
+make storage_signature := types["function_signature"]("storage", [], types["type_primitive"]("Unit"), [], ["filesystem"])
+make graph_signatures := [entry_signature, service_signature, storage_signature]
+make graph_edges := [
+    ["CALL_EDGE_V1", "entry", "service"],
+    ["CALL_EDGE_V1", "service", "storage"],
+    ["CALL_EDGE_V1", "storage", "entry"]
+]
+make graph_check := strict["strict_effect_graph_validate"](graph_signatures, graph_edges)
+assert(graph_check[0] == "OK" and size(graph_check[1]) == 3, "valid effect graph must be accepted")
+make closure := strict["strict_effect_closure"](graph_signatures, graph_edges, "entry")
+assert(closure[0] == "OK" and size(closure[1]) == 3, "root effects must include every transitive callee effect")
+assert(contains(closure[1], "console") and contains(closure[1], "network") and contains(closure[1], "filesystem"), "effect closure must be complete")
+assert(size(closure[2]) == 3, "call cycles must visit each function exactly once")
+assert(strict["strict_effect_closure_authorize"](graph_signatures, graph_edges, "entry", ["console", "network", "filesystem", "clock"])[0] == "OK", "complete effect grant must authorize graph")
+make under_granted := strict["strict_effect_closure_authorize"](graph_signatures, graph_edges, "entry", ["console", "filesystem"])
+assert(under_granted[0] == "ERROR" and under_granted[1] == "RPR-STRICT-0010", "transitive network effect must not be hidden")
+make missing_callee := strict["strict_effect_graph_validate"](graph_signatures, [["CALL_EDGE_V1", "entry", "missing"]])
+assert(missing_callee[0] == "ERROR" and missing_callee[1] == "RPR-STRICT-0051", "call graph must reject unknown callees")
+make duplicate_edge := strict["strict_effect_graph_validate"](graph_signatures, [["CALL_EDGE_V1", "entry", "service"], ["CALL_EDGE_V1", "entry", "service"]])
+assert(duplicate_edge[0] == "ERROR" and duplicate_edge[1] == "RPR-STRICT-0052", "call graph must reject duplicate edges")
+
+# Strict record values require the exact named fields and their declared types.
+make declared_record := [["id", text_type], ["count", i32], ["payload", option_i32]]
+make actual_record := [["payload", option_i32], ["id", text_type], ["count", i32]]
+assert(strict["strict_record_value_validate"](declared_record, actual_record)[0] == "OK", "record field order must not change name/type identity")
+make wrong_record_type := [["id", text_type], ["count", u64], ["payload", option_i32]]
+make wrong_record_check := strict["strict_record_value_validate"](declared_record, wrong_record_type)
+assert(wrong_record_check[0] == "ERROR" and wrong_record_check[1] == "RPR-STRICT-0057", "record payload types must be exact")
+make missing_record_field := [["id", text_type], ["count", i32]]
+make missing_record_check := strict["strict_record_value_validate"](declared_record, missing_record_field)
+assert(missing_record_check[0] == "ERROR" and missing_record_check[1] == "RPR-STRICT-0056", "record values must not omit declared fields")
+make extra_record_field := [["id", text_type], ["count", i32], ["payload", option_i32], ["debug", types["type_primitive"]("Bool")]]
+make extra_record_check := strict["strict_record_value_validate"](declared_record, extra_record_field)
+assert(extra_record_check[0] == "ERROR" and extra_record_check[1] == "RPR-STRICT-0056", "record values must not include undeclared fields")
+
 emit "REAPER_STRICT_CONTRACTS_V1_OK"
