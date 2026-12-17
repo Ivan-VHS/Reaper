@@ -3293,9 +3293,9 @@
       "role": "limits",
       "path": "reaper/frameworks/30-base-layer/limits.rpr",
       "api": "valid_base_layer_limits",
-      "purpose": "Validate positive bounded core resource limits for a base profile.",
+      "purpose": "Validate a four-field positive integral capacity profile without fixed numeric ceilings.",
       "positive": {
-        "args": "([1000000, 256, 1048576, 64])",
+        "args": "([4294967296, 4294967296, 1099511627776, 4294967296])",
         "output": "true"
       },
       "negative": {
