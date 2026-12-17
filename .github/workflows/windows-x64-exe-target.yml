@@ -1,0 +1,83 @@
+name: Reaper Windows x64 PE32+ executable target
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "reaper/native_compiler.py"
+      - "reaper/build_cli.py"
+      - "reaper/cli.py"
+      - "tests/test_native_compiler.py"
+      - "tests/test_native_cli.py"
+      - "docs/NATIVE_COMPILER.md"
+      - "docs/TYPED_COMPILER_PIPELINE_V1.md"
+      - ".github/workflows/windows-x64-exe-target.yml"
+  pull_request:
+    paths:
+      - "reaper/native_compiler.py"
+      - "reaper/build_cli.py"
+      - "reaper/cli.py"
+      - "tests/test_native_compiler.py"
+      - "tests/test_native_cli.py"
+      - "docs/NATIVE_COMPILER.md"
+      - "docs/TYPED_COMPILER_PIPELINE_V1.md"
+      - ".github/workflows/windows-x64-exe-target.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install MinGW-w64 cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 file
+      - name: Install Reaper
+        run: python -m pip install -e .
+      - name: Run native compiler and CLI regression tests
+        run: |
+          python -m unittest discover -s tests -p test_native_compiler.py
+          python -m unittest discover -s tests -p test_native_cli.py
+      - name: Build Windows x64 executable from Reaper source
+        run: |
+          mkdir -p build
+          python -m reaper build examples/native_target_runtime_smoke.rpr \
+            --target windows-x64 \
+            --cc x86_64-w64-mingw32-gcc \
+            --output build/native-target-smoke.exe
+      - name: Verify PE32+ format and AMD64 machine
+        run: |
+          file build/native-target-smoke.exe
+          x86_64-w64-mingw32-objdump -f build/native-target-smoke.exe
+          x86_64-w64-mingw32-objdump -f build/native-target-smoke.exe | grep -q "file format pei-x86-64"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reaper-windows-x64-smoke
+          path: build/native-target-smoke.exe
+          if-no-files-found: error
+
+  execute-on-windows:
+    needs: cross-build
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: reaper-windows-x64-smoke
+          path: build
+      - name: Execute the cross-compiled Windows binary
+        shell: pwsh
+        run: |
+          $output = & .\build\native-target-smoke.exe
+          if ($LASTEXITCODE -ne 0 -or (($output -join "`n").Trim() -ne "42")) {
+            Write-Error "Unexpected native output: $output"
+            exit 1
+          }
