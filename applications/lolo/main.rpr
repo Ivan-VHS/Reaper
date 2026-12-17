@@ -10,3 +10,7 @@ emit "Conversation: Local contact | unread: 3"
 emit "Message state: " ++ message
 emit "Delivery decision: " ++ decision
 emit "Network sends require a separate approved host adapter"
+# Demo-only semantic label; the native analyzer/host adapter is not enabled here.
+make reply_gate := lolo["reply_permission_decision"]("POLITE_NEGATIVE_EXPECTATION", false)
+emit "Reply permission gate: " ++ reply_gate
+emit "No send is authorized by a negative expectation"
