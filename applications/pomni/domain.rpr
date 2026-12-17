@@ -51,3 +51,15 @@ export craft saas_note_search_page(records, query, page, page_size) {
     make matched := saas["search_records_by_query"](active, "title", query)
     yield saas["paginate_items"](matched, page, page_size)
 }
+# Ambiguous negative expectations must not become tasks or reminders automatically.
+export craft task_candidate_decision(intent_code, explicit_commitment) {
+    when explicit_commitment {
+        yield "READY_FOR_USER_REVIEW"
+    } otherwise {
+        when intent_code == "POLITE_NEGATIVE_EXPECTATION" {
+            yield "DO_NOT_CREATE_FROM_NEGATIVE_HOPE"
+        } otherwise {
+            yield "EXPLICIT_COMMITMENT_REQUIRED"
+        }
+    }
+}
