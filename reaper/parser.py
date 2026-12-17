@@ -526,7 +526,7 @@ class Parser:
                 closing = self._consume("]", "expected ']' after index")
                 left = Node(
                     "index", token, children=[left, index],
-                    span=_cover_source_spans(left.span, token.span, closing.span),
+                    _span_override=_cover_source_spans(left.span, token.span, closing.span),
                 )
                 continue
 
