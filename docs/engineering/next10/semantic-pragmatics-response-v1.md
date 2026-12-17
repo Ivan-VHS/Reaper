@@ -51,12 +51,14 @@ The native analyzer is a bounded recognizer. A production host/FFI adapter, conv
 
 ## Execution notes
 
-This forecast is a rolling plan, not a claim that all ten stages are complete. The current branch delivers stages 1–6 as source changes. Stages 7–10 require execution in the supported Reaper toolchain and later adapter/context work. No network send, persistent write, host action or background task is enabled by this change.
+This forecast is a rolling plan, not a claim that all ten stages are complete. The current branch delivers stages 1–6 as source changes. The Russian research note is available at `docs/linguistics/semantic-pragmatics-thanks-but-hope-not.ru.md` (61,698 characters). Stage 7 is in progress: the C17 translation unit and standalone regression executable both compiled in the Native C workflow; the first test invocation was blocked by malformed workflow YAML, which has been corrected. A fresh PR run is needed to establish the CTest result. Stages 8–10 require later adapter/context work. No network send, persistent write, host action or background task is enabled by this change.
 
 ## Verification record
 
 - Source inspection: complete for touched functions, CMake ownership and PR diff.
 - Repository structure workflow: PASS.
+- Russian semantic/pragmatic analysis: added as a 61,698-character research note, exceeding the requested 50,000-character scale.
+- Native C workflow: the new C translation unit and standalone test executable both compiled and linked. The first focused step failed after compilation because the generated shell command had a malformed quote; the workflow YAML was rewritten and the fresh PR run is pending.
 - Native C build: CMake configure PASS. The new `src/linguistic_pragmatics.c` translation unit compiled in the full build, but the build stopped on errors in unchanged `src/ir.c`, `src/lower.c`, `src/lexer.c` and `src/harw.c`; CTest was skipped.
 - The focused pragmatics test executable was then changed to compile the C source directly rather than depend on `reaper_core`; its fresh execution evidence is pending.
 - Reaper CI: existing GENREFLOW contract validation failed before application smoke checks.
