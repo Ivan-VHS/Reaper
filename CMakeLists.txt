@@ -607,6 +607,31 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
 endif()
 
+
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-elf64-loader-tests
+        tests/test_elf64_loader.c
+        src/elf64.c
+        src/elf64_link.c
+        src/elf64_loader.c
+    )
+    target_include_directories(reaper-elf64-loader-tests
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    reaper_enable_native_test_assertions(reaper-elf64-loader-tests)
+    if(MSVC)
+        target_compile_options(reaper-elf64-loader-tests PRIVATE /W4)
+    else()
+        target_compile_options(reaper-elf64-loader-tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+        )
+    endif()
+    add_test(
+        NAME native-elf64-loader-and-stack-capacity
+        COMMAND reaper-elf64-loader-tests
+    )
+endif()
+
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
