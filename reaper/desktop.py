@@ -34,6 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.retro_studio import RetroStudioWindow
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -238,6 +239,10 @@ class ReaperStudio(tk.Tk):
             command=self.open_kaskad_workspace,
         )
         menu.add_cascade(label="Инструменты и автоматизация", menu=tools_menu)
+
+        retro_menu = tk.Menu(menu, tearoff=False)
+        retro_menu.add_command(label="Открыть Reaper Retro…", command=self.open_retro_studio)
+        menu.add_cascade(label="Игры / Retro", menu=retro_menu)
 
         extensions_menu = tk.Menu(menu, tearoff=False)
         extensions_menu.add_command(
@@ -495,7 +500,7 @@ class ReaperStudio(tk.Tk):
         bar.pack(fill="x")
         for label, command in (
             ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Retro", self.open_retro_studio), ("Сохранить", self.save_file),
         ):
             ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
@@ -1460,6 +1465,9 @@ class ReaperStudio(tk.Tk):
             f"{plan['note']}"
         )
         self.status.set("План компиляции сформирован; компилятор не запускался")
+
+    def open_retro_studio(self) -> None:
+        RetroStudioWindow(self)
 
     def _on_close(self) -> None:
         if not self._confirm_discard():
