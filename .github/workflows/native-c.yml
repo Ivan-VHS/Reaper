@@ -20,22 +20,7 @@ jobs:
       - name: Build and run focused linguistic pragmatics regression
         run: |
           cmake --build build --target reaper-linguistic-pragmatics-tests --parallel 2
-          ctest --test-dir build --output-on-failure -R '^native-linguistic-pragmatics        run: cmake --build build --parallel
-      - name: Run native and toolchain tests
-        run: ctest --test-dir build --output-on-failure
-      - name: Smoke-test native CLI
-        run: |
-          ./build/reaper-c --version
-          ./build/reaper-c --evolution-status
-          ./build/reaper-c --frameworks
-          ./build/reaper-c --framework Jevron
-          ./build/reaper-c --tokens examples/hello.rpr
-          ./build/reaper-c --capabilities
-          ./build/reaper-c --capability operandu
-          ./build/reaper-c --frameworks
-          ./build/reaper-c --framework codex-no
-          ./build/reaper-c --framework-stats
-
+          ctest --test-dir build --output-on-failure -R native-linguistic-pragmatics
       - name: Build native core
         run: cmake --build build --parallel
       - name: Run native and toolchain tests
