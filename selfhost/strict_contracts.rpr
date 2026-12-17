@@ -539,10 +539,8 @@ export craft strict_effect_closure(signatures: list, call_edges: list, root_name
         }
         make current_name := queue[index]
         change index := index + 1
-        when contains(visited, current_name) {
+        when not contains(visited, current_name) {
             # Call cycles are finite because the graph is visited by function identity.
-            nothing
-        } otherwise {
             change visited := push(visited, current_name)
             make found := strict_signature_find(signatures, current_name)
             when found[0] == "ERROR" {
