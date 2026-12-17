@@ -973,6 +973,30 @@ class Interpreter:
             if not isinstance(value, (UserFunction, Builtin, NativeFunction, FunctionAdapter)) and not getattr(value, "__reaper_bytecode__", False):
                 raise TypeError("expected a Reaper function")
 
+        def map_values(values: Any, function: Any) -> Any:
+            callback(function)
+            token = self._active_token or Token("BUILTIN", "map", 1, 1)
+            if isinstance(values, StreamValue):
+                return values.map(lambda item: self._call(function, [item], token))
+            return [self._call(function, [item], token) for item in sequence(values)]
+
+        def filter_values(values: Any, function: Any) -> Any:
+            callback(function)
+            token = self._active_token or Token("BUILTIN", "filter", 1, 1)
+            if isinstance(values, StreamValue):
+                return values.filter(lambda item: self._call(function, [item], token))
+            return [item for item in sequence(values) if self._call(function, [item], token)]
+
+        def fold_values(values: Any, initial: Any, function: Any) -> Any:
+            callback(function)
+            token = self._active_token or Token("BUILTIN", "fold", 1, 1)
+            iterator = values.iter_fused() if isinstance(values, StreamValue) else iter(sequence(values))
+            result = initial
+            for item in iterator:
+                result = self._call(function, [result, item], token)
+            return result
+
+
 
         def require_result(value: Any) -> ResultValue:
             if not isinstance(value, ResultValue):
