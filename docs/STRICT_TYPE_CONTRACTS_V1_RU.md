@@ -98,6 +98,41 @@ Reaper API:
 
 Поддерживаемые целые представления: i8/u8/i16/u16/i32/u32/i64/u64. Enum entries требуют уникальных имён, уникальных целых discriminants и соответствия диапазону underlying type.
 
+## 2.7. Транзитивные эффекты графа вызовов
+
+Новые функции `strict_effect_graph_validate`, `strict_effect_closure` и `strict_effect_closure_authorize` проверяют versioned FUNCTION_V1 signatures и CALL_EDGE_V1 edges.
+
+- До 256 функций и 2048 рёбер.
+- Неизвестные вызываемые функции и повторяющиеся рёбра отклоняются.
+- Циклы вызовов обходятся через множество посещённых функций.
+- Эффекты корневой функции объединяются с эффектами всех достижимых вызываемых функций.
+- Авторизация проверяется для транзитивного множества, а не только для локальной сигнатуры.
+
+Таким образом, `entry -> service -> network` не может скрыть сетевой эффект от вызывающего кода.
+
+### 2.8. Resource lifecycle contract
+
+Новые функции `strict_resource_create`, `strict_resource_state_validate`, `strict_resource_transition` и `strict_resource_ledger_validate` задают ограниченную модель состояний ресурса:
+
+- OWNED, MOVED, DROPPED;
+- несколько совместимых shared borrows;
+- исключительное mutable borrow;
+- запрет пересечения shared и mutable borrows;
+- запрет move/drop при активных borrow;
+- запрет use-after-move и use-after-drop;
+- бюджет до 65 535 shared borrows на запись и до 512 записей в ledger.
+
+Это Reaper-authored проверяемый контракт жизненного цикла, а не утверждение, что production borrow checker и deterministic drop уже интегрированы во все backend.
+
+### 2.9. Typed record values
+
+Новые функции `strict_record_construct`, `strict_record_get` и `strict_record_update` работают с envelope `TYPED_RECORD_V1`:
+- schema identity проверяется при чтении и обновлении;
+- набор полей должен совпадать с объявленной схемой;
+- порядок полей не меняет проверку по имени;
+- тип поля проверяется точно;
+- обновление возвращает новый record value, не меняя входную запись.
+
 ## 3. Нативный C17 integer contract
 
 C17 layer предоставляет:
