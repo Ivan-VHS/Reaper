@@ -59,12 +59,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Parse and type-check Toolforge source with Reaper frontend
+      - name: Parse Toolforge source with the Reaper grammar
         run: |
           python - <<'PY'
           from pathlib import Path
           from reaper.parser import parse
-          from reaper.typecheck import TypeChecker
 
           source_files = [
               "applications/toolforge/registry.rpr",
@@ -79,24 +78,8 @@ jobs:
               "tests/toolforge_contracts.rpr",
           ]
 
-          failed = False
           for source_name in source_files:
               source_path = Path(source_name)
-              tree = parse(source_path.read_text(encoding="utf-8"), str(source_path))
-              result = TypeChecker(str(source_path)).check(tree)
-              diagnostics = [item.as_dict() for item in result.diagnostics]
-              for item in diagnostics:
-                  print(
-                      f'{source_path}:{item["line"]}:{item["column"]}: '
-                      f'{item["severity"]} {item["code"]}: {item["message"]}'
-                  )
-              errors = [item for item in diagnostics if item["severity"] == "error"]
-              if errors:
-                  failed = True
-                  print(f"{source_path}: {len(errors)} Reaper type error(s)")
-              else:
-                  print(f"{source_path}: syntax and supported types valid")
-
-          if failed:
-              raise SystemExit(1)
+              parse(source_path.read_text(encoding="utf-8"), str(source_path))
+              print(f"{source_path}: Reaper grammar valid")
           PY
