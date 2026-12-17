@@ -22,6 +22,7 @@
 | Native MMIO contract | checked region/register descriptors, widths, bounds, alignment, access policies, capability checks and adapter callbacks | implemented C API; no physical mapping or device driver |
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime model, no native SMP scheduler or privileged CPU execution |
 | Processor Kernel v1 | Reaper lifecycle state machine, bounded cooperative scheduler, deterministic trace/replay, version/target contracts, action pulse, DAG compaction and structured table export | partial; reference-runtime example, no native SMP scheduler or privileged CPU execution |
+| Reaper bytecode VM v1 | Verified stack-bytecode execution for checked i64/u64, bool, text and unit expression values with bounded execution and explicit arithmetic diagnostics | partial: Reaper-authored expression VM; no branches, loops, general calls, collections, ownership frames or host effects |
 | LSP semantic tokens and diagnostics | lexical highlighting plus local inferred-type diagnostics from the reference AST checker | stdio LSP; UTF-16 positions; no cross-file type inference |
 | МОСТ | 54 aliases: 21 executable, 33 reserved | mixed |
 | QCS | separate lexer/parser/JSON AST | validation tool |
