@@ -151,6 +151,7 @@ static int scan_phrase(const char *input, size_t length) {
     size_t offset = 0u;
     unsigned state = 0u;
     int token_overflow = 0;
+    int matched = 0;
 
     while (offset < length) {
         uint32_t codepoint = 0u;
@@ -164,7 +165,7 @@ static int scan_phrase(const char *input, size_t length) {
         if (is_token_separator(codepoint)) {
             if (token_length > 0u && !token_overflow) {
                 state = advance_pattern(state, token, token_length);
-                if (state == 6u) return 1;
+                if (state == 6u) matched = 1;
             }
             token_length = 0u;
             token_overflow = 0;
@@ -186,7 +187,7 @@ static int scan_phrase(const char *input, size_t length) {
     if (token_length > 0u && !token_overflow)
         state = advance_pattern(state, token, token_length);
 
-    return state == 6u ? 1 : 0;
+    return matched || state == 6u ? 1 : 0;
 }
 
 ReaperPragmaticsStatus reaper_pragmatics_analyze_ru(
