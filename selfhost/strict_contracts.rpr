@@ -353,6 +353,9 @@ export craft strict_option_validate(value: list, option_type: list) -> list {
     when size(option_type) != 4 or option_type[0] != "TYPE_V1" or option_type[1] != "generic" or option_type[2] != "Option" or size(option_type[3]) != 1 {
         yield strict_contract_error("RPR-STRICT-0027", "declared option type must be Option<T>")
     }
+    when not strict_type_descriptor_valid(option_type, []) {
+        yield strict_contract_error("RPR-STRICT-0043", "declared Option descriptor is invalid")
+    }
     when value[1] == "none" {
         when not strict_type_equal(value[2], ["TYPE_V1", "primitive", "Unit"]) {
             yield strict_contract_error("RPR-STRICT-0041", "none variant must not carry a payload")
@@ -396,9 +399,7 @@ export craft strict_unsigned_constant_fits(type_name: text, value: u64) -> bool 
     when bounds[0] == "ERROR" {
         yield false
     }
-    when bounds[3] {
-        yield value <= bounds[2]
-    }
+    # Signed types use their signed maximum; unsigned types use their unsigned maximum.
     yield value <= bounds[2]
 }
 
