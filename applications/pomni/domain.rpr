@@ -63,3 +63,16 @@ export craft task_candidate_decision(intent_code: text, explicit_commitment: boo
         }
     }
 }
+# A commitment can enter review without inventing a due date.
+export craft task_commitment_review(intent_code: text, explicit_commitment: bool, due_date_present: bool) -> text {
+    when explicit_commitment {
+        when due_date_present {
+            yield "READY_FOR_USER_REVIEW"
+        }
+        yield "READY_FOR_USER_REVIEW_WITHOUT_DUE_DATE"
+    }
+    when intent_code == "POLITE_NEGATIVE_EXPECTATION" {
+        yield "DO_NOT_CREATE_FROM_PREFERENCE"
+    }
+    yield "EXPLICIT_COMMITMENT_REQUIRED"
+}
