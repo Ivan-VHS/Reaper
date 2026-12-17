@@ -60,3 +60,22 @@ export craft message_action_gate(intent_code: text, explicit_command: bool, capa
         }
     }
 }
+# High-impact actions require a second confirmation after command and capability checks.
+export craft message_host_effect_gate(intent_code: text, explicit_command: bool, capability_granted: bool, risk_level: text) -> text {
+    when not explicit_command {
+        when intent_code == "POLITE_NEGATIVE_EXPECTATION" {
+            yield "NO_AUTOMATIC_HOST_ACTION"
+        }
+        yield "EXPLICIT_COMMAND_REQUIRED"
+    }
+    when not capability_granted {
+        yield "CAPABILITY_REQUIRED"
+    }
+    when risk_level == "critical" or risk_level == "high" {
+        yield "SECOND_CONFIRMATION_REQUIRED"
+    }
+    when risk_level != "low" and risk_level != "medium" {
+        yield "UNKNOWN_RISK_LEVEL"
+    }
+    yield "ALLOW_HOST_REQUEST"
+}
