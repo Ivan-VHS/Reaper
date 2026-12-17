@@ -52,7 +52,7 @@ export craft saas_note_search_page(records, query, page, page_size) {
     yield saas["paginate_items"](matched, page, page_size)
 }
 # Ambiguous negative expectations must not become tasks or reminders automatically.
-export craft task_candidate_decision(intent_code, explicit_commitment) {
+export craft task_candidate_decision(intent_code: text, explicit_commitment: bool) -> text {
     when explicit_commitment {
         yield "READY_FOR_USER_REVIEW"
     } otherwise {
