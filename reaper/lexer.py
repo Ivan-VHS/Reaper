@@ -84,7 +84,7 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],;")
+    _ONE_CHAR = set("+-*/%<>(){ , ">"\1[],;")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
@@ -345,6 +345,17 @@ class Lexer:
         ))
 
     def _glyph_operator(self) -> None:
+        triplet = self.source[self.index:self.index + 3]
+        if token_is_reserved(triplet) and self._triplet_is_balanced_delimiters(triplet):
+            start_line, start_column = self.line, self.column
+            start, byte_start = self.index, self.byte_index
+            for _ in range(3):
+                self._advance()
+            self._append_token(Token(
+                "CATALOG_OPERATOR", triplet, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
         glyph = match_glyph(self.source, self.index)
         if glyph is None or not self._triplet_is_balanced_delimiters(glyph):
             self._operator_or_punctuation()
