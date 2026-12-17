@@ -608,3 +608,186 @@ export craft strict_record_value_validate(declared_fields: list, actual_fields: 
     }
     yield ["OK", true, ""]
 }
+export craft strict_resource_create(name: text, resource_type: list) -> list {
+    when name == "" or not strict_type_descriptor_valid(resource_type, []) {
+        yield strict_contract_error("RPR-STRICT-0059", "resource name and declared type are required")
+    }
+    yield ["OK", ["RESOURCE_STATE_V1", name, resource_type, "OWNED", 0, false], ""]
+}
+
+export craft strict_resource_state_validate(state: list) -> list {
+    when size(state) != 6 or state[0] != "RESOURCE_STATE_V1" or state[1] == "" {
+        yield strict_contract_error("RPR-STRICT-0060", "resource state envelope is malformed")
+    }
+    when not strict_type_descriptor_valid(state[2], []) {
+        yield strict_contract_error("RPR-STRICT-0061", "resource state type descriptor is invalid")
+    }
+    when state[3] != "OWNED" and state[3] != "MOVED" and state[3] != "DROPPED" {
+        yield strict_contract_error("RPR-STRICT-0062", "resource ownership state is invalid")
+    }
+    when kind(state[4]) != "number" or state[4] < 0 {
+        yield strict_contract_error("RPR-STRICT-0063", "shared borrow count must be a non-negative integer")
+    }
+    when state[4] != state[4] // 1 {
+        yield strict_contract_error("RPR-STRICT-0064", "shared borrow count must be integral")
+    }
+    when state[5] != true and state[5] != false {
+        yield strict_contract_error("RPR-STRICT-0065", "mutable borrow marker must be boolean")
+    }
+    when state[3] != "OWNED" and (state[4] > 0 or state[5]) {
+        yield strict_contract_error("RPR-STRICT-0066", "moved or dropped resource cannot retain active borrows")
+    }
+    when state[4] > 0 and state[5] {
+        yield strict_contract_error("RPR-STRICT-0067", "shared and mutable borrows cannot overlap")
+    }
+    yield ["OK", state, ""]
+}
+
+export craft strict_resource_transition(state: list, action: text) -> list {
+    make checked := strict_resource_state_validate(state)
+    when checked[0] == "ERROR" {
+        yield checked
+    }
+    when state[3] != "OWNED" {
+        yield strict_contract_error("RPR-STRICT-0068", "moved or dropped resource cannot be accessed")
+    }
+
+    vary next_shared := state[4]
+    vary next_mutable := state[5]
+    vary next_owner := state[3]
+
+    when action == "borrow_shared" {
+        when next_mutable {
+            yield strict_contract_error("RPR-STRICT-0069", "shared borrow conflicts with an active mutable borrow")
+        }
+        when next_shared >= 65535 {
+            yield strict_contract_error("RPR-STRICT-0070", "shared borrow count exceeds the v1 resource budget")
+        }
+        change next_shared := next_shared + 1
+    } otherwise {
+        when action == "end_shared_borrow" {
+            when next_shared == 0 {
+                yield strict_contract_error("RPR-STRICT-0071", "no shared borrow is active")
+            }
+            change next_shared := next_shared - 1
+        } otherwise {
+            when action == "borrow_mut" {
+                when next_mutable or next_shared > 0 {
+                    yield strict_contract_error("RPR-STRICT-0072", "mutable borrow requires exclusive access")
+                }
+                change next_mutable := true
+            } otherwise {
+                when action == "end_mut_borrow" {
+                    when not next_mutable {
+                        yield strict_contract_error("RPR-STRICT-0073", "no mutable borrow is active")
+                    }
+                    change next_mutable := false
+                } otherwise {
+                    when action == "move" or action == "drop" {
+                        when next_mutable or next_shared > 0 {
+                            yield strict_contract_error("RPR-STRICT-0074", "resource cannot move or drop while borrowed")
+                        }
+                        when action == "move" {
+                            change next_owner := "MOVED"
+                        } otherwise {
+                            change next_owner := "DROPPED"
+                        }
+                    } otherwise {
+                        when action == "read" or action == "write" or action == "use" {
+                            when next_mutable {
+                                yield strict_contract_error("RPR-STRICT-0075", "owner access conflicts with an active mutable borrow")
+                            }
+                            when action == "write" and next_shared > 0 {
+                                yield strict_contract_error("RPR-STRICT-0076", "write conflicts with active shared borrows")
+                            }
+                        } otherwise {
+                            yield strict_contract_error("RPR-STRICT-0077", "unknown resource lifecycle action: " ++ action)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    yield ["OK", ["RESOURCE_STATE_V1", state[1], state[2], next_owner, next_shared, next_mutable], ""]
+}
+
+export craft strict_resource_ledger_validate(resources: list) -> list {
+    when size(resources) > 512 {
+        yield strict_contract_error("RPR-STRICT-0078", "resource ledger exceeds 512 entries")
+    }
+    vary names := []
+    each resource in resources {
+        make checked := strict_resource_state_validate(resource)
+        when checked[0] == "ERROR" {
+            yield checked
+        }
+        when contains(names, resource[1]) {
+            yield strict_contract_error("RPR-STRICT-0079", "resource ledger contains a duplicate identity: " ++ resource[1])
+        }
+        change names := push(names, resource[1])
+    }
+    yield ["OK", names, ""]
+}
+
+export craft strict_record_construct(schema_name: text, declared_fields: list, actual_fields: list) -> list {
+    when schema_name == "" {
+        yield strict_contract_error("RPR-STRICT-0080", "record schema name is required")
+    }
+    make checked := strict_record_value_validate(declared_fields, actual_fields)
+    when checked[0] == "ERROR" {
+        yield checked
+    }
+    yield ["OK", ["TYPED_RECORD_V1", schema_name, actual_fields], ""]
+}
+
+export craft strict_record_get(record_value: list, schema_name: text, declared_fields: list, field_name: text) -> list {
+    when size(record_value) != 3 or record_value[0] != "TYPED_RECORD_V1" or record_value[1] != schema_name {
+        yield strict_contract_error("RPR-STRICT-0081", "record identity does not match the requested schema")
+    }
+    make checked := strict_record_value_validate(declared_fields, record_value[2])
+    when checked[0] == "ERROR" {
+        yield checked
+    }
+    each field in record_value[2] {
+        when field[0] == field_name {
+            yield ["OK", field[1], ""]
+        }
+    }
+    yield strict_contract_error("RPR-STRICT-0082", "record field does not exist: " ++ field_name)
+}
+
+export craft strict_record_update(record_value: list, schema_name: text, declared_fields: list, field_name: text, next_type: list) -> list {
+    when size(record_value) != 3 or record_value[0] != "TYPED_RECORD_V1" or record_value[1] != schema_name {
+        yield strict_contract_error("RPR-STRICT-0083", "record identity does not match the update schema")
+    }
+    make checked := strict_record_value_validate(declared_fields, record_value[2])
+    when checked[0] == "ERROR" {
+        yield checked
+    }
+
+    vary field_exists := false
+    vary expected_type := nothing
+    each declared in declared_fields {
+        when declared[0] == field_name {
+            change field_exists := true
+            change expected_type := declared[1]
+        }
+    }
+    when not field_exists {
+        yield strict_contract_error("RPR-STRICT-0084", "cannot update an undeclared record field: " ++ field_name)
+    }
+    when not strict_type_equal(expected_type, next_type) {
+        yield strict_contract_error("RPR-STRICT-0085", "record update type does not match its declared field")
+    }
+
+    vary updated_fields := []
+    each field in record_value[2] {
+        when field[0] == field_name {
+            change updated_fields := push(updated_fields, [field_name, next_type])
+        } otherwise {
+            change updated_fields := push(updated_fields, field)
+        }
+    }
+    yield ["OK", ["TYPED_RECORD_V1", schema_name, updated_fields], ""]
+}
