@@ -6,5 +6,5 @@
   "primary_workstream": "domain-integration-engineering",
   "primary_language": "reaper",
   "selected_languages": ["c", "cmake", "reaper"],
-  "rationale": "Reaper owns application policy; C17 supplies a bounded UTF-8 recognizer used by the domain decision contracts."
+  "rationale": "Reaper owns product policy and strict source contracts; C17 supplies bounded UTF-8 analysis and exact fixed-width integer checks."
 }
