@@ -321,6 +321,9 @@ export craft strict_result_validate(value: list, result_type: list) -> list {
     when size(result_type) != 4 or result_type[0] != "TYPE_V1" or result_type[1] != "generic" or result_type[2] != "Result" or size(result_type[3]) != 2 {
         yield strict_contract_error("RPR-STRICT-0022", "declared result type must be Result<T, E>")
     }
+    when not strict_type_descriptor_valid(value[2], []) or not strict_type_descriptor_valid(result_type, []) {
+        yield strict_contract_error("RPR-STRICT-0042", "result payload or declared type descriptor is invalid")
+    }
     when value[1] == "ok" {
         when not strict_type_equal(value[2], result_type[3][0]) {
             yield strict_contract_error("RPR-STRICT-0023", "ok payload type does not match Result success type")
@@ -351,9 +354,15 @@ export craft strict_option_validate(value: list, option_type: list) -> list {
         yield strict_contract_error("RPR-STRICT-0027", "declared option type must be Option<T>")
     }
     when value[1] == "none" {
+        when not strict_type_equal(value[2], ["TYPE_V1", "primitive", "Unit"]) {
+            yield strict_contract_error("RPR-STRICT-0041", "none variant must not carry a payload")
+        }
         yield ["OK", true, ""]
     }
     when value[1] == "some" {
+        when not strict_type_descriptor_valid(value[2], []) or not strict_type_descriptor_valid(option_type, []) {
+            yield strict_contract_error("RPR-STRICT-0043", "option payload or declared type descriptor is invalid")
+        }
         when not strict_type_equal(value[2], option_type[3][0]) {
             yield strict_contract_error("RPR-STRICT-0028", "some payload type does not match Option value type")
         }
@@ -380,6 +389,17 @@ export craft strict_integer_constant_fits(type_name: text, value: i64) -> bool {
         yield false
     }
     yield value >= bounds[1] and value <= bounds[2]
+}
+
+export craft strict_unsigned_constant_fits(type_name: text, value: u64) -> bool {
+    make bounds := strict_integer_range(type_name)
+    when bounds[0] == "ERROR" {
+        yield false
+    }
+    when bounds[3] {
+        yield value <= bounds[2]
+    }
+    yield value <= bounds[2]
 }
 
 export craft strict_type_is_numeric(type_value: list) -> bool {
@@ -433,10 +453,27 @@ export craft strict_enum_values_validate(values: list) -> list {
             }
             change prior := prior + 1
         }
-        when kind(value[1]) != "number" {
+        when kind(value[1]) != "number" or value[1] != value[1] // 1 {
             yield strict_contract_error("RPR-STRICT-0040", "enum discriminant must be an integer value")
         }
         change names := push(names, value[0])
     }
     yield ["OK", names, ""]
+}
+
+export craft strict_enum_values_fit(values: list, underlying_type: text) -> list {
+    make bounds := strict_integer_range(underlying_type)
+    when bounds[0] == "ERROR" {
+        yield strict_contract_error("RPR-STRICT-0044", "enum base type must be a fixed-width integer")
+    }
+    make unique_values := strict_enum_values_validate(values)
+    when unique_values[0] == "ERROR" {
+        yield unique_values
+    }
+    each value in values {
+        when value[1] < bounds[1] or value[1] > bounds[2] {
+            yield strict_contract_error("RPR-STRICT-0045", "enum discriminant does not fit its declared base type: " ++ value[0])
+        }
+    }
+    yield ["OK", underlying_type, ""]
 }
