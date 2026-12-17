@@ -250,6 +250,7 @@ class Interpreter:
         )
         self.call_stack: list[str] = []
         self._active_vm: Any = None
+        self._active_token: Token | None = None
         self._current_environment: Environment | None = None
         self._ffi_libraries: list[Any] = []
         self.source_map: SourceMap | None = None
@@ -704,12 +705,16 @@ class Interpreter:
                     else f"{callee.minimum}..{callee.maximum}"
                 )
                 raise self._error(token, f"{callee.name}() expects {expected} arguments, got {len(arguments)}")
+            previous_token = self._active_token
+            self._active_token = token
             try:
                 return self.memory.track(callee.callback(*arguments))
             except ReaperRuntimeError:
                 raise
             except (TypeError, ValueError, OverflowError) as error:
                 raise self._error(token, f"{callee.name}(): {error}") from error
+            finally:
+                self._active_token = previous_token
         if isinstance(callee, NativeFunction):
             try:
                 return self.memory.track(callee(*arguments))
@@ -753,6 +758,15 @@ class Interpreter:
         register("maza_links", self.maza.links, 0, 0)
         register("maza_refresh", self.maza.refresh, 1, 1)
         register("maza_detach", self.maza.detach, 1, 1)
+
+        def make_stream(value: Any) -> StreamValue:
+            source = sequence(value)
+            token = self._active_token or Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                source,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
 
         def sequence(value: Any) -> Any:
             if not isinstance(value, (list, tuple, str, range)):
