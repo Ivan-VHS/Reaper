@@ -39,12 +39,12 @@ The native analyzer is a bounded recognizer. A production host/FFI adapter, conv
 | # | Stage / outcome | Dependency and acceptance gate | Risk / contingency | Confidence | Status |
 |---:|---|---|---|---|---|
 | 1 | Confirm ownership, app maturity and current contracts | Read router, local workstream map, app contracts, source, tests and CMake ownership | Ambiguous app target; use the three directly relevant foundations only | High | Verified by repository inspection |
-| 2 | Add a bounded C17 UTF-8 recognizer | Versioned header/source; input limit, UTF-8 validation, Cyrillic case folding, token boundaries; C regression tests | Overmatching; require the complete lexical sequence and test near-misses | High | Implemented; execution evidence pending |
-| 3 | Register native source and CTest target | Add source to core object group and a dedicated test target; CMake configure/build and CTest pass | Build graph mismatch; keep implementation in existing language-services group | High | Implemented; execution evidence pending |
+| 2 | Add a bounded C17 UTF-8 recognizer | Versioned header/source; input limit, UTF-8 validation, Cyrillic case folding, token boundaries; C regression tests | Overmatching; require the complete lexical sequence and test near-misses | High | Source compiled in the Native C build; dedicated regression executable now isolated from the legacy core dependency, test execution pending |
+| 3 | Register native source and CTest target | Add source to core object group and a dedicated test target; CMake configure/build and CTest pass | Existing core has unrelated compile failures; make the focused test executable independent of the full core link | High | Implemented; CMake configure succeeds; overall core build is blocked by unchanged legacy sources; focused test rerun pending |
 | 4 | Add LoLo reply-permission decision | Negative hope maps to clarification, never implicit consent; explicit consent path preserves existing queue policy | False consent inference; fail closed and test explicit/implicit paths separately | High | Implemented; Reaper runtime checks pending |
 | 5 | Add Pomni task-candidate decision | Negative hope alone does not create a task/reminder; explicit commitment may proceed to review | Overblocking legitimate tasks; retain explicit user confirmation path | High | Implemented; Reaper runtime checks pending |
 | 6 | Add Omni message-action gate | No host action without an explicit command and capability grant | A semantic label could be mistaken for an action; keep command and capability inputs independent | High | Implemented; Reaper runtime checks pending |
-| 7 | Verify malformed input, lexical boundaries and domain regressions | Run native pragmatics tests, full native suite and Reaper app smoke scenarios | Reaper runtime/CI may be unavailable in this execution context; report exact missing evidence | Medium | Ready |
+| 7 | Verify malformed input, lexical boundaries and domain regressions | Run native pragmatics tests, full native suite and Reaper app smoke scenarios | Current full core build and baseline project gates fail before CTest; focused test target was decoupled and needs a fresh run | Medium | Partially verified: structure gate PASS; new C translation unit compiled; full C build blocked by unchanged IR/lexer/harw sources; focused CTest and Reaper app smoke scenarios pending |
 | 8 | Add contextual resolution for quoted speech and the antecedent of `нет` | Versioned conversation-context contract and positive/negative/ambiguous fixtures | Context may be incomplete or private; retain unresolved state if evidence is absent | Medium | Predicted |
 | 9 | Add multilingual and pragmatic variants | Separate language-specific recognizers/lexicons, preserve canonical Reaper policy, test paraphrase and negation scope | Translation drift and sarcasm; keep per-language confidence and no hidden-state claims | Medium | Predicted |
 | 10 | Review adapter/UI integration and close evidence gaps | Explicit adapter contract, consent UX, source maps, audit and final CI evidence | FFI or host integration may remain disabled; deliver an adapter contract, not a fake runtime claim | Medium | Predicted |
@@ -55,8 +55,15 @@ This forecast is a rolling plan, not a claim that all ten stages are complete. T
 
 ## Verification record
 
-- Source inspection: complete for the touched application functions and CMake ownership.
-- C compiler execution: pending in an environment with repository source materialized.
-- Reaper parser/runtime execution: pending.
-- Full repository CI: pending.
+- Source inspection: complete for touched functions, CMake ownership and PR diff.
+- Repository structure workflow: PASS.
+- Native C build: CMake configure PASS. The new `src/linguistic_pragmatics.c` translation unit compiled in the full build, but the build stopped on errors in unchanged `src/ir.c`, `src/lower.c`, `src/lexer.c` and `src/harw.c`; CTest was skipped.
+- The focused pragmatics test executable was then changed to compile the C source directly rather than depend on `reaper_core`; its fresh execution evidence is pending.
+- Reaper CI: existing GENREFLOW contract validation failed before application smoke checks.
+- Repository quality: failed in repository-wide Taplo formatting checks on unchanged `pyproject.toml` and `kontexa/pyproject.toml`; changed-file lint did not run in that attempt.
+- Native C17 compiler evidence: compilation stopped in unchanged lexer/compiler sources.
+- Reaper parser/runtime application smoke scenarios: pending.
+- Several other ecosystem gates failed independently; they do not establish a defect in the touched files.
 - GitHub language inventory endpoint: not exposed by the connected repository fetch action in this run; manifest language selection follows changed source paths and repository ownership policy.
+
+Do not fix or format unrelated baseline files as part of this change. Re-run focused tests and capture the exact result before promoting this foundation slice.
