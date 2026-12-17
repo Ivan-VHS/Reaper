@@ -1,6 +1,9 @@
 # Strict Reaper-native type and call-contract conformance.
 import "type_system.rpr" as types
 import "strict_contracts.rpr" as strict
+import "lexer.rpr" as lexer
+import "program_parser.rpr" as frontend
+import "typed_signatures.rpr" as signatures
 
 make i32 := types["type_primitive"]("i32")
 make u64 := types["type_primitive"]("u64")
@@ -77,6 +80,12 @@ make full_cache := strict["strict_contract_cache_validate"]([["TYPE_CACHE_V1", "
 assert(full_cache[0] == "ERROR", "cache cannot exceed zero capacity")
 
 # Result and Option payloads must match the declared generic value type.
+make typed_source := "craft identity<T>(value: T) -> T {\nyield value\n}\ncraft parse(value: text) -> Result<Option<u64>, text> {\nyield ok(some(1))\n}\n"
+make typed_parse := frontend["parse_program"](lexer["tokenize"](typed_source))
+assert(typed_parse[0] == "OK", "strictly typed Reaper source must parse")
+make typed_validation := signatures["signature_validate_program"](typed_parse[1])
+assert(typed_validation[0] == "OK" and size(typed_validation[1]) == 2, "typed signatures and nested Result/Option contracts must validate")
+
 make result_ok := strict["strict_result_value"](true, i32)
 make result_err := strict["strict_result_value"](false, text_type)
 assert(strict["strict_result_validate"](result_ok, result_i32_text)[0] == "OK", "Result ok payload type must match T")
@@ -100,6 +109,8 @@ assert(not strict["strict_integer_constant_fits"]("i8", 128), "i8 overflow must 
 assert(not strict["strict_integer_constant_fits"]("u8", -1), "negative unsigned constant must fail")
 assert(strict["strict_integer_constant_fits"]("u32", 4294967295), "u32 maximum must pass")
 assert(not strict["strict_integer_constant_fits"]("u32", 4294967296), "u32 overflow must fail")
+assert(strict["strict_unsigned_constant_fits"]("u64", 18446744073709551615), "u64 maximum must pass through the unsigned constant path")
+assert(not strict["strict_unsigned_constant_fits"]("i8", 128), "signed upper bound must reject an oversized unsigned constant")
 assert(strict["strict_integer_range"]("f32")[0] == "ERROR", "non-integer types must not have integer bounds")
 
 make record_fields := [
@@ -120,5 +131,9 @@ make enum_duplicate_name := strict["strict_enum_values_validate"]([["Queued", 0]
 assert(enum_duplicate_name[0] == "ERROR" and enum_duplicate_name[1] == "RPR-STRICT-0038", "duplicate enum names must fail")
 make enum_duplicate_value := strict["strict_enum_values_validate"]([["Queued", 0], ["Running", 0]])
 assert(enum_duplicate_value[0] == "ERROR" and enum_duplicate_value[1] == "RPR-STRICT-0039", "duplicate enum discriminants must fail")
+make enum_out_of_range := strict["strict_enum_values_fit"]([["Idle", 0], ["Overflow", 256]], "u8")
+assert(enum_out_of_range[0] == "ERROR" and enum_out_of_range[1] == "RPR-STRICT-0045", "enum discriminant must fit its declared base type")
+make enum_float := strict["strict_enum_values_validate"]([["Fraction", 1.5]])
+assert(enum_float[0] == "ERROR" and enum_float[1] == "RPR-STRICT-0040", "enum discriminant must be integral")
 
 emit "REAPER_STRICT_CONTRACTS_V1_OK"
