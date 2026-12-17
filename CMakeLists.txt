@@ -145,6 +145,7 @@ reaper_add_source_module(reaper_language_services_objects
     src/godra.c
     src/music_genre.c
     src/linguistic_system.c
+    src/linguistic_pragmatics.c
 )
 
 reaper_add_source_module(reaper_architecture_services_objects
@@ -356,6 +357,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-linguistic-system-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-linguistic-system-tests)
  add_test(NAME native-linguistic-system COMMAND reaper-linguistic-system-tests)
+ add_executable(reaper-linguistic-pragmatics-tests tests/test_linguistic_pragmatics.c)
+ target_link_libraries(reaper-linguistic-pragmatics-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-linguistic-pragmatics-tests)
+ add_test(NAME native-linguistic-pragmatics COMMAND reaper-linguistic-pragmatics-tests)
  add_executable(reaper-project-quality-tests tests/test_project_quality.c)
  target_link_libraries(reaper-project-quality-tests PRIVATE reaper_core)
  add_test(NAME native-project-quality COMMAND reaper-project-quality-tests)
