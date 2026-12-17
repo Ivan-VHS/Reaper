@@ -12,3 +12,5 @@ emit "[" ++ state ++ "] " ++ title
 emit "Remaining effort: " ++ text(remaining) ++ " minutes"
 emit "Project progress: " ++ text(progress) ++ "%"
 emit "Reminder: " ++ reminder
+make task_gate := pomni["task_candidate_decision"]("POLITE_NEGATIVE_EXPECTATION", false)
+emit "Task extraction gate: " ++ task_gate
