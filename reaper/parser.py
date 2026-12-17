@@ -570,7 +570,7 @@ class Parser:
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
-            span=_cover_source_spans(callee.span, token.span, closing.span),
+            _span_override=_cover_source_spans(callee.span, token.span, closing.span),
         )
 
     def _prefix(self) -> Node:
