@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: reaper-strict-type-contracts-\${{ github.ref }}
+  group: reaper-strict-type-contracts
   cancel-in-progress: true
 
 jobs:
