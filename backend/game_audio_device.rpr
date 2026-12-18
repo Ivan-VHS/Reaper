@@ -64,7 +64,7 @@ export craft game_audio_buffer_valid(buffer, device) {
          not game_audio_integer_between(buffer[5], 1, GAME_AUDIO_MAX_BUFFER_BYTES) {
         yield false
     }
-    make bytes_per_sample := 2
+    vary bytes_per_sample := 2
     when device[5] == "f32" { change bytes_per_sample := 4 }
     yield buffer[3] * device[4] * bytes_per_sample <= buffer[5] and
         buffer[3] * device[4] * bytes_per_sample <= GAME_AUDIO_MAX_BUFFER_BYTES
