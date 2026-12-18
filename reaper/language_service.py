@@ -16,13 +16,13 @@ IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[^\W\d]\w*", re.UNICODE)
 DECLARATIONS = {"make","vary","reg","craft","scenario","fn","let","const","struct","enum","type"}
 DECL_ALIASES = {alias for alias, canonical in KEYWORD_ALIASES.items() if canonical in DECLARATIONS}
 DECL = re.compile(r"\b(" + "|".join(map(re.escape, sorted(DECLARATIONS | DECL_ALIASES))) + r")\s+([\w]+)")
-KEYWORDS = {"make","vary","change","craft","yield","emit","when","otherwise","each","in","loop","while","true","false","nothing","and","or","not","import","export","as"} | set(KEYWORD_ALIASES) | set(KEYWORD_ALIASES.values())
+KEYWORDS = {"make","vary","change","craft","yield","emit","when","otherwise","each","in","loop","while","true","false","nothing","and","or","not","import","export","as","attempt","recover","finally","throw"} | set(KEYWORD_ALIASES) | set(KEYWORD_ALIASES.values())
 BUILTINS = {
     "text", "number", "length", "range", "map", "keep", "fold", "sum",
     "min", "max", "sort", "reverse", "unique", "join", "split",
     "maza_status", "maza_links", "maza_refresh", "maza_detach",
     "error", "bug", "glitch", "mistake", "fault", "flaw", "defect",
-    "blunder", "issue", "error_kind", "error_code", "error_retryable",
+    "blunder", "screwup", "issue", "error_kind", "error_code", "error_retryable",
     "error_severity", "error_action",
 }
 
