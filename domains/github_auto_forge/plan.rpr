@@ -40,7 +40,7 @@ export craft forge_plan_validate(plan) {
 # Check rows are [check_id, state, required]. Skipped/unavailable checks are never passes.
 export craft forge_check_summary(checks) {
     when kind(checks) != "list" {
-        yield [FORGE_CHECK_SUMMARY_SCHEMA, false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+        yield [FORGE_CHECK_SUMMARY_SCHEMA, false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
     }
 
     vary total := 0
@@ -49,6 +49,7 @@ export craft forge_check_summary(checks) {
     vary failed := 0
     vary skipped_optional := 0
     vary skipped_required := 0
+    vary unavailable_optional := 0
     vary unavailable_required := 0
     vary timed_out := 0
     vary infrastructure_error := 0
@@ -96,6 +97,7 @@ export craft forge_check_summary(checks) {
                         change unavailable_required := unavailable_required + 1
                         change blockers := blockers + 1
                     }
+                    when not check[2] { change unavailable_optional := unavailable_optional + 1 }
                 }
                 when check[1] == "timed-out" {
                     change timed_out := timed_out + 1
@@ -122,12 +124,12 @@ export craft forge_check_summary(checks) {
         change valid := false
         change blockers := blockers + 1
     }
-    yield [FORGE_CHECK_SUMMARY_SCHEMA, valid, total, required_count, passed, failed, skipped_optional, skipped_required, unavailable_required, timed_out, infrastructure_error, unknown, blockers]
+    yield [FORGE_CHECK_SUMMARY_SCHEMA, valid, total, required_count, passed, failed, skipped_optional, skipped_required, unavailable_optional, unavailable_required, timed_out, infrastructure_error, unknown, blockers]
 }
 
 export craft forge_check_summary_well_formed(summary) {
     when kind(summary) != "list" { yield false }
-    when size(summary) != 13 { yield false }
+    when size(summary) != 14 { yield false }
     when summary[0] != FORGE_CHECK_SUMMARY_SCHEMA { yield false }
     when kind(summary[1]) != "boolean" or not summary[1] { yield false }
     when summary[2] < 1 or summary[3] < 1 { yield false }
@@ -136,7 +138,7 @@ export craft forge_check_summary_well_formed(summary) {
 
 export craft forge_check_summary_valid(summary) {
     when not forge_check_summary_well_formed(summary) { yield false }
-    when summary[12] != 0 { yield false }
+    when summary[13] != 0 { yield false }
     yield true
 }
 
