@@ -22,6 +22,7 @@ export craft parse_command(raw) {
     when line == "/exit" or line == "/quit" { yield ["exit", "", ""] }
     when line == "/new" { yield ["new", "", ""] }
     when line == "/history" { yield ["history", "", ""] }
+    when line == "/runtime" { yield ["runtime", "", ""] }
     when line == "/help" { yield ["help", "", ""] }
     when starts_with(line, "/mode ") {
         yield ["mode", trim(replace(line, "/mode ", "", 1)), ""]
