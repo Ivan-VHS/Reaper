@@ -8,6 +8,20 @@ from reaper import Interpreter
 
 
 class ModuleLoaderReloadTests(unittest.TestCase):
+    def test_packaged_system_standard_library_resolves_outside_source_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            importer = root / "main.rpr"
+            source = '''
+import "stdlib/system.rpr" as system
+emit size(system["revision_log"]())
+'''
+            for engine in ("treewalk", "vm"):
+                output: list[str] = []
+                interpreter = Interpreter(output=output.append)
+                interpreter.run(source, str(importer), engine=engine)
+                self.assertEqual(output, ["0"])
+
     def test_import_works_and_reload_replaces_cached_exports(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
