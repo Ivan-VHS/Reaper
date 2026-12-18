@@ -1,0 +1,31 @@
+name: Engineering platform matrix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engineering-platform-matrix-\${{ github.workflow }}-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-matrix:
+    uses: Ivan-VHS/SAM/.github/workflows/reusable-cross-platform-build.yml@d3eff890ce60fbefb5a35771708ed0d53291d5078300eb12c1f1df1bc83d1c0c
+    with:
+      project_kind: "python"
+      working_directory: "."
+      source_directory: "."
+      cmake_options: ""
+      linux_apt_packages: ""
+      python_version: "3.12"
+      python_compile_paths: "reaper tests"
+      python_test_command: "python -m unittest discover -s tests -v"
+      python_path: ""
+      python_build: true
+      go_version: "1.22.x"
