@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from pathlib import PurePosixPath
 from typing import Any
 
 from .errors import ReaperRuntimeError
@@ -48,6 +49,12 @@ class ModuleLoader:
             raise ModuleError("import path must be non-empty text")
         base = Path(importer).resolve().parent if not importer.startswith("<") else Path.cwd()
         target = (base / specifier).resolve()
+        if not target.is_file():
+            logical_path = PurePosixPath(specifier.replace("\\", "/"))
+            if logical_path.parts and logical_path.parts[0] == "stdlib" and not logical_path.is_absolute() and ".." not in logical_path.parts:
+                packaged_target = Path(__file__).resolve().parent.joinpath(*logical_path.parts)
+                if packaged_target.is_file():
+                    target = packaged_target.resolve()
         if target.suffix.casefold() not in supported_source_extensions():
             supported = ", ".join(sorted(supported_source_extensions()))
             raise ModuleError(f"unsupported Reaper module extension for {target}; expected one of: {supported}")
