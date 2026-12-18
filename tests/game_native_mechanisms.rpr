@@ -18,6 +18,13 @@ assert(solved_world[0] == "OK", "valid rigid body world must advance")
 assert(size(solved_world[2]) > 0, "solver must emit contact evidence")
 assert(solved_world[1][0][4] == 0, "inelastic collision must remove inward velocity against a static wall")
 assert(solved_world[1][0][2] < 0, "positional correction must separate the moving body")
+make moving_with_tangent := [5, 1, 0, 0, 131072, 65536, 0, 0, 0, 0, Q, Q, Q, 32768, Q, 0, 0, Q, 0]
+make friction_world := physics["game_physics_step"]([moving_with_tangent, wall], 0, 0)
+assert(friction_world[0] == "OK", "friction test world must solve")
+assert(friction_world[1][0][5] == 0, "Coulomb friction must remove tangential slip within its impulse limit")
+make impulse_body := [6, 1, 0, 0, 0, 0, 0, 0, 0, 0, Q, Q, Q, Q, Q, 0, 0, Q, 0]
+make off_center := physics["game_physics_apply_impulse"](impulse_body, 0, Q, Q, 0, 1)
+assert(off_center[4] == Q and off_center[6] == -Q, "off-centre impulse must change linear and angular velocity")
 make moving_body := [3, 1, 0, 0, Q, 0, 0, 0, 0, 0, Q, Q, 32768, 32768, Q, 0, 0, 0, 0]
 make integrated_world := physics["game_physics_step"]([moving_body], 0, 0)
 assert(integrated_world[0] == "OK" and integrated_world[1][0][2] == Q, "fixed-step integration must advance position by velocity")
