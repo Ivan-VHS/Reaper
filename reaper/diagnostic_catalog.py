@@ -152,7 +152,8 @@ def diagnose_exception(
     elif isinstance(error, MazaError):
         code = "RPR-E0110"
     elif isinstance(error, ReaperRuntimeError):
-        code = "RPR-E0100"
+        candidate = getattr(error, "code", None)
+        code = candidate if candidate in _DEFINITIONS else "RPR-E0100"
     else:
         code = "RPR-E0000"
 
@@ -177,10 +178,10 @@ def diagnose_exception(
     else:
         end_column = column + 1
 
-    definition = _localized_definition(code, definition_locale) or _DEFINITIONS[code]
+    definition = _localized_definition(code, definition_locale) or _DEFINITIONS.get(code, _DEFINITIONS["RPR-E0100"])
     return StructuredDiagnostic(
         code=code,
-        severity=definition["severity"],
+        severity=getattr(error, "severity", definition["severity"]),
         message=message,
         file=filename,
         range={"start":{"line":line,"character":column},
