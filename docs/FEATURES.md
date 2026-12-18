@@ -6,6 +6,7 @@
 | Reaper Pattern System (RPS) | pattern values, transactional captures, scans, text transformations and bounded tables | design proposal; not implemented |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
 | Engine Foundry | twenty Reaper engine profile operations, bounded caller-owned registry, lifecycle gates and cooperative reference dispatch | reference-runtime partial; native/privileged backends pending |
+| Reaper Game Engine Roadmap 0–100 | 101 Reaper-authored work-item contracts, stable IDs, dependency validation and maturity inventory | catalog/policy only; not a game-engine runtime |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |
 | Division | Euclidean divmod, quotient/remainder, divisibility | implemented |
