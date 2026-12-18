@@ -4,6 +4,7 @@
 
 export craft classify_source(path) {
     when ends_with(path, ".rpr") { yield "canonical-reaper-source" }
+    when ends_with(path, ".c.gz") { yield "temporary-platform-bootstrap" }
     when ends_with(path, ".c") or ends_with(path, ".h") {
         when starts_with(path, "native/") { yield "temporary-platform-bootstrap" }
         yield "forbidden-application-implementation"
