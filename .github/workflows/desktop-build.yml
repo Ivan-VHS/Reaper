@@ -68,7 +68,8 @@ jobs:
           $appVersion = "0.0.0"
           if ($env:GITHUB_REF_TYPE -eq "tag") { $appVersion = $env:GITHUB_REF_NAME.TrimStart("v") }
           $sourceRoot = (Resolve-Path "package").Path
-          $iscc = "\${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe" }
           $outputRoot = Join-Path $PWD "dist/installer"
           New-Item -ItemType Directory -Force -Path $outputRoot | Out-Null
           & $iscc "/DOutputDir=$outputRoot" "/DAppVersion=$appVersion" "/DAppSourceDir=$sourceRoot" "/DMainExecutable=Reaper-Studio.exe" "packaging/windows/installer.iss"
