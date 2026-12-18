@@ -66,11 +66,9 @@ jobs:
           fi
 
       - name: Check out the triggering repository
-        if: steps.prepare.outputs.enabled == 'true'
         uses: actions/checkout@v4
 
       - name: Check out the shared Reaper policy and native guard
-        if: steps.prepare.outputs.enabled == 'true'
         uses: actions/checkout@v4
         with:
           repository: Ivan-VHS/Reaper
@@ -78,7 +76,6 @@ jobs:
           path: .chatgpt-core
 
       - name: Compile and test the C17 privacy guard
-        if: steps.prepare.outputs.enabled == 'true'
         shell: bash
         run: |
           mkdir -p .chatgpt-core/.assistant-build
@@ -93,7 +90,6 @@ jobs:
             -o .chatgpt-core/.assistant-build/assistant_guard
 
       - name: Validate central and repository-local Reaper policies
-        if: steps.prepare.outputs.enabled == 'true'
         shell: bash
         run: |
           python3 -m pip install --no-deps -e .chatgpt-core
