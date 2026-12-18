@@ -39,7 +39,8 @@ export craft ponble_action_cost(action) {
     when action == "D" { yield PONBLE_DODGE_COST }
     when action == "R" { yield PONBLE_PARRY_COST }
     when action == "F" { yield PONBLE_FAKE_OUT_COST }
-    yield 0
+    # P/K costs are move-size dependent; this helper does not guess them.
+    yield -1
 }
 
 export craft ponble_action_admissible(action, stamina) {
@@ -47,7 +48,16 @@ export craft ponble_action_admissible(action, stamina) {
          not ponble_integer_between(stamina, 0, PONBLE_MAX_STAMINA) {
         yield false
     }
-    yield stamina >= ponble_action_cost(action)
+    vary cost := ponble_action_cost(action)
+    when cost < 0 { yield false }
+    yield stamina >= cost
+}
+
+export craft ponble_fake_out_admissible(already_used_this_round, stamina) {
+    when kind(already_used_this_round) != "boolean" or already_used_this_round {
+        yield false
+    }
+    yield ponble_action_admissible("F", stamina)
 }
 
 export craft ponble_stamina_recover(current, amount) {
@@ -69,8 +79,14 @@ export craft ponble_neutral_recover(current) {
     yield ponble_stamina_recover(current, 4)
 }
 
+export craft ponble_dodge_momentum(current_momentum) {
+    when not ponble_integer_between(current_momentum, 0, 100) { yield 0 }
+    when current_momentum + 18 > 100 { yield 100 }
+    yield current_momentum + 18
+}
+
 export craft ponble_parry_counter_damage(incoming_damage, is_ren) {
-    when not ponble_integer_between(incoming_damage, 0, 9007199254740991) or
+    when not ponble_integer_between(incoming_damage, 0, 1000000) or
          kind(is_ren) != "boolean" {
         yield 0
     }
@@ -100,8 +116,17 @@ export craft ponble_perfect_guard_counter(is_ren) {
     yield 120
 }
 
+export craft ponble_heat_points(action, consecutive_repeats) {
+    when (action != "P" and action != "K" and action != "G") or
+         not ponble_integer_between(consecutive_repeats, 0, 10) {
+        yield 0
+    }
+    when consecutive_repeats <= 3 { yield 0 }
+    yield consecutive_repeats - 3
+}
+
 export craft ponble_damage_after_heat(base_damage, heat_points, is_akira) {
-    when not ponble_integer_between(base_damage, 0, 9007199254740991) or
+    when not ponble_integer_between(base_damage, 0, 1000000) or
          not ponble_integer_between(heat_points, 0, 100) or
          kind(is_akira) != "boolean" {
         yield 0
@@ -117,8 +142,17 @@ export craft ponble_damage_after_heat(base_damage, heat_points, is_akira) {
     yield base_damage * retained_percent // 100
 }
 
+export craft ponble_priority_after_heat(base_priority, heat_points) {
+    when not ponble_integer_between(base_priority, 0, 10) or
+         not ponble_integer_between(heat_points, 0, 100) {
+        yield 0
+    }
+    when heat_points >= base_priority { yield 0 }
+    yield base_priority - heat_points
+}
+
 export craft ponble_overdrive_damage(base_damage, momentum) {
-    when not ponble_integer_between(base_damage, 0, 9007199254740991) or
+    when not ponble_integer_between(base_damage, 0, 1000000) or
          not ponble_integer_between(momentum, 0, 100) {
         yield 0
     }
@@ -128,23 +162,43 @@ export craft ponble_overdrive_damage(base_damage, momentum) {
     yield base_damage
 }
 
+export craft ponble_overdrive_momentum_after_trigger(momentum) {
+    when not ponble_integer_between(momentum, 0, 100) { yield 0 }
+    when momentum >= 100 { yield 35 }
+    yield momentum
+}
+
 export craft ponble_finisher_allowed(target_hp, maximum_hp, cell, move_code) {
-    when not ponble_integer_between(target_hp, 0, 9007199254740991) or
-         not ponble_integer_between(maximum_hp, 1, 9007199254740991) or
+    when not ponble_integer_between(target_hp, 0, 1000000) or
+         not ponble_integer_between(maximum_hp, 1, 1000000) or
          not ponble_integer_between(cell, 1, 8) {
         yield false
     }
-    when cell < 7 or cell > 8 or move_code != "PKPK" {
+    when cell != 8 or move_code != "PKPK" {
         yield false
     }
     yield target_hp * 100 < maximum_hp * 15
 }
 
+export craft ponble_finisher_damage(is_zero9) {
+    when kind(is_zero9) != "boolean" { yield 0 }
+    when is_zero9 { yield 440 }
+    yield 500
+}
+
 export craft ponble_desperation_ready(current_hp, maximum_hp, route) {
-    when not ponble_integer_between(current_hp, 0, 9007199254740991) or
-         not ponble_integer_between(maximum_hp, 1, 9007199254740991) or
+    when not ponble_integer_between(current_hp, 0, 1000000) or
+         not ponble_integer_between(maximum_hp, 1, 1000000) or
          not ponble_plan_valid(route) or size(route) != 5 {
         yield false
     }
     yield current_hp * 100 < maximum_hp * 35
+}
+
+export craft ponble_desperation_damage() {
+    yield 280
+}
+
+export craft ponble_desperation_priority() {
+    yield 8
 }
