@@ -11,7 +11,7 @@
 
 ## 2. Что внедряется этой волной
 
-- Общий нормативный документ: docs/REPOSITORY_STRUCTURE_STANDARD.md.
+- Общий нормативный документ: docs/REPOSITORY_TREE_IMPLEMENTATION_GUIDE_RU.md.
 - Индивидуальная карта дальнейшей миграции: docs/REORG_PLAN.md.
 - Read-only аудит tracked paths: scripts/repository-layout-audit.sh.
 - Ручной и PR-trigger workflow: .github/workflows/repository-layout-audit.yml.
