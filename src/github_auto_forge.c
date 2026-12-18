@@ -97,6 +97,9 @@ ReaperGitHubForgeDecision reaper_github_auto_forge_evaluate(
             if (duplicate_check_id(evidence->checks, index, check->id)) {
                 add_blocker(&decision.summary, REAPER_GITHUB_FORGE_BLOCK_DUPLICATE_CHECK_ID);
             }
+            if (check->required) {
+                ++decision.summary.required;
+            }
 
             switch (check->status) {
             case REAPER_GITHUB_FORGE_CHECK_PASSED:
@@ -148,6 +151,10 @@ ReaperGitHubForgeDecision reaper_github_auto_forge_evaluate(
                 add_blocker(&decision.summary, REAPER_GITHUB_FORGE_BLOCK_INVALID_INPUT);
             }
         }
+    }
+
+    if (decision.summary.required == 0u) {
+        add_blocker(&decision.summary, REAPER_GITHUB_FORGE_BLOCK_NO_REQUIRED_CHECKS);
     }
 
     if (evidence->ci_required) {
