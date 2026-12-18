@@ -631,11 +631,12 @@ export craft rpr_build_plan(files, rules, templates, context, settings) {
     yield ["rpr.plan.v1", changes, notes, issues, setting_changes, errors, status, [size(changes), size(notes), size(issues), size(setting_changes)]]
 }
 
-export craft rpr_github_pr_request(plan, context, settings, base_sha) {
+export craft rpr_github_pr_request(plan, context, settings, base_sha, snapshot_file_count) {
     when plan[0] != "rpr.plan.v1" { yield [false, "unsupported plan schema", []] }
     when plan[6] != "ready" { yield [false, "blocked plans cannot be sent to a host", []] }
     when settings[8] != "pull-request" { yield [false, "mode is not pull-request", []] }
-    when not rpr_nonempty_text(base_sha) { yield [false, "base commit SHA is required", []] }
+    when kind(base_sha) != "text" or size(base_sha) != 40 { yield [false, "a full 40-character base commit SHA is required", []] }
+    when kind(snapshot_file_count) != "number" or snapshot_file_count < 0 or snapshot_file_count > settings[0] { yield [false, "snapshot file count is outside the configured budget", []] }
     when not starts_with(settings[9], "rpr/") or not rpr_path_safe(settings[9]) { yield [false, "unsafe branch name", []] }
     make request := [
         "reaper.repo-rule.github-pr.v1",
@@ -648,6 +649,7 @@ export craft rpr_github_pr_request(plan, context, settings, base_sha) {
         plan[2],
         plan[3],
         plan[4],
+        [snapshot_file_count, settings[0], settings[1], settings[2], settings[3]],
         false,
         "create-branch-commit-open-pull-request"
     ]

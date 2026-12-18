@@ -1,6 +1,6 @@
 # Reaper Repository Rule Engine v1
 
-**Source:** `applications/repo_rule_engine/*.rpr`  
+**Source:** `tools/repo_rule_engine/*.rpr`  
 **Contract:** `reaper.repo-rule-engine/v1`  
 **Execution:** Reaper reference runtime / VM for the supported source slice  
 **Mode:** deterministic planning by default; privileged effects remain host-owned.
@@ -108,12 +108,18 @@ Additional safeguards include base-SHA requirements for a GitHub request, a rese
 
 Regular-expression matching from the old Python tool is intentionally not presented as implemented. The current Reaper source API exposes literal string operations, not the old Python `re` engine. Regex rules need a separately versioned, explicitly capability-gated host adapter and their own fixtures.
 
+## Native C17 host preflight
+
+The C17 implementation in include/reaper/repo_rule_host_contract.h and src/repo_rule_host_contract.c validates the typed GitHub request envelope before a privileged host adapter can perform remote work. It checks repository identity, a full base SHA-1, branch policy, title/control bytes, hard resource ceilings, duplicate paths, path traversal, .git exclusion, binary/symlink targets, symlinked parent paths, protected deletions and content limits. Its tests live in tests/test_repo_rule_host_contract.c.
+
+This C layer is an integration-boundary validator, not a second rules engine. Canonical rule, condition, template and plan semantics remain Reaper-owned. The validator performs no I/O, network request, Git operation or mutation; a host adapter must still enforce capabilities and compare the base SHA immediately before publication.
+
 ## Host boundary
 
 The engine can prepare two envelopes:
 
 - `reaper.repo-rule.local-transaction.v1` — staged changes, expected generation and an atomic stage/validate/commit-or-rollback request.
-- `reaper.repo-rule.github-pr.v1` — repository, base SHA, base branch, reserved feature branch, PR title/body, changes and `force_push=false`.
+- `reaper.repo-rule.github-pr.v1` — repository, base SHA, base branch, reserved feature branch, PR title/body, changes, snapshot/resource budgets and `force_push=false`.
 
 These are contracts for a trusted host adapter. The current Reaper source runtime has bounded JSON/file helpers but no built-in GitHub HTTP client or Git object transport. Therefore this module does **not** claim to download repositories, call GitHub REST, create branches, commit blobs or open PRs itself. Those operations must be implemented by an explicit host integration that receives the request envelope and checks caller-issued capabilities, expected branch SHA, quotas and repository permissions.
 
@@ -132,11 +138,14 @@ Remote changes must be delivered through a feature branch and Pull Request. Neve
 From the repository root:
 
 ```sh
-python -m reaper --check applications/repo_rule_engine/domain.rpr
-python -m reaper --check applications/repo_rule_engine/main.rpr
-python -m reaper --check applications/repo_rule_engine/checks.rpr
-python -m reaper applications/repo_rule_engine/checks.rpr
-python -m reaper --engine vm applications/repo_rule_engine/checks.rpr
+python -m reaper --check tools/repo_rule_engine/domain.rpr
+python -m reaper --check tools/repo_rule_engine/main.rpr
+python -m reaper --check tools/repo_rule_engine/checks.rpr
+python -m reaper tools/repo_rule_engine/checks.rpr
+python -m reaper --engine vm tools/repo_rule_engine/checks.rpr
+cmake -S . -B build/repo-rule-host -DREAPER_BUILD_TESTS=ON
+cmake --build build/repo-rule-host --target reaper-repo-rule-host-contract-tests
+ctest --test-dir build/repo-rule-host --output-on-failure -R native-repo-rule-host-contract
 ```
 
 Expected marker:

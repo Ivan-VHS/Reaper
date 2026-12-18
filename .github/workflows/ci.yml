@@ -103,15 +103,20 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Validate Reaper-native repository rule engine
         run: |
-          python -m reaper --check applications/repo_rule_engine/domain.rpr
-          python -m reaper --check applications/repo_rule_engine/main.rpr
-          python -m reaper --check applications/repo_rule_engine/checks.rpr
+          python -m reaper --check tools/repo_rule_engine/domain.rpr
+          python -m reaper --check tools/repo_rule_engine/main.rpr
+          python -m reaper --check tools/repo_rule_engine/checks.rpr
       - name: Run repository rule engine on Tree-walk and VM
         run: |
-          python -m reaper applications/repo_rule_engine/checks.rpr | tee repo-rule-engine-treewalk.txt
+          python -m reaper tools/repo_rule_engine/checks.rpr | tee repo-rule-engine-treewalk.txt
           grep -qx "REAPER_REPO_RULE_ENGINE_V1:PASS" repo-rule-engine-treewalk.txt
-          python -m reaper --engine vm applications/repo_rule_engine/checks.rpr | tee repo-rule-engine-vm.txt
+          python -m reaper --engine vm tools/repo_rule_engine/checks.rpr | tee repo-rule-engine-vm.txt
           grep -qx "REAPER_REPO_RULE_ENGINE_V1:PASS" repo-rule-engine-vm.txt
+      - name: Build and test C17 repository-rule host contract
+        run: |
+          cmake -S . -B build/repo-rule-host -DREAPER_BUILD_TESTS=ON
+          cmake --build build/repo-rule-host --target reaper-repo-rule-host-contract-tests
+          ctest --test-dir build/repo-rule-host --output-on-failure -R native-repo-rule-host-contract
       - name: Validate example
         run: python -m reaper --check examples/flow.rpr
       - name: Validate Semantic Vocabulary Engine v1 example

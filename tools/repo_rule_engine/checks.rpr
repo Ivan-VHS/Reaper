@@ -110,11 +110,11 @@ assert(skipped_fork[6] == "rejected", "forks must be excluded by default")
 
 make pr_settings := [20, 4096, 16384, 30, true, true, false, false, "pull-request", "rpr/autofix", "rpr: automatic fixes"]
 make pr_plan := rules["rpr_build_plan"](files, ruleset, templates, context, pr_settings)
-make pr_request := rules["rpr_github_pr_request"](pr_plan, context, pr_settings, "0123456789abcdef")
+make pr_request := rules["rpr_github_pr_request"](pr_plan, context, pr_settings, "0123456789abcdef0123456789abcdef01234567", size(files))
 assert(pr_request[0], "GitHub request must be prepared from a ready plan")
 assert(pr_request[2][10] == false, "GitHub request must forbid force push")
 assert(pr_request[2][3] == "main", "GitHub request must target the repository default branch")
-make no_sha := rules["rpr_github_pr_request"](pr_plan, context, pr_settings, "")
+make no_sha := rules["rpr_github_pr_request"](pr_plan, context, pr_settings, "", size(files))
 assert(not no_sha[0], "GitHub request must require a base SHA")
 
 emit "REAPER_REPO_RULE_ENGINE_V1:PASS"
