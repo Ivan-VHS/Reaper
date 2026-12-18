@@ -187,7 +187,7 @@ class TypeChecker:
     def _statement(self, node: Node) -> None:
         children = node.children or []
         if node.kind == "declare":
-            name, mutable = node.value
+            name, mutable = node.value[:2]
             value_type = self._infer(children[0])
             if name in self.scopes[-1]:
                 self._error(node, "duplicate-binding", f"'{name}' is already defined in this scope")
