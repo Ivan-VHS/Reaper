@@ -6,6 +6,7 @@ from reaper import ExecutionLimitError, Interpreter, LexError, ParseError, Reape
 from reaper.lexer import tokenize
 from reaper.parser import parse
 from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for_id, operator_by_glyph
+from reaper.diagnostic_catalog import diagnose_exception
 
 
 class LexerTests(unittest.TestCase):
@@ -358,6 +359,26 @@ class RuntimeTests(unittest.TestCase):
                 output: list[str] = []
                 Interpreter(output=output.append).run(source, engine=engine)
                 self.assertEqual(output, [kind, code, retryable, action], (kind, engine))
+
+    def test_typed_failure_codes_and_severities_reach_diagnostic_catalog(self) -> None:
+        expected = {
+            "error": ("RPR-R0100", "error"),
+            "bug": ("RPR-B0100", "error"),
+            "glitch": ("RPR-G0100", "warning"),
+            "mistake": ("RPR-M0100", "error"),
+            "fault": ("RPR-F0100", "error"),
+            "flaw": ("RPR-L0100", "error"),
+            "defect": ("RPR-D0100", "error"),
+            "blunder": ("RPR-U0100", "error"),
+            "screwup": ("RPR-S0100", "error"),
+            "issue": ("RPR-I0100", "warning"),
+        }
+        for kind, (code, severity) in expected.items():
+            with self.assertRaises(ReaperRuntimeError) as raised:
+                Interpreter().run(f'{kind}("diagnostic check")')
+            diagnostic = diagnose_exception(raised.exception)
+            self.assertEqual(diagnostic.code, code, kind)
+            self.assertEqual(diagnostic.severity, severity, kind)
 
     def test_typed_recovery_does_not_swallow_other_failure_kinds(self) -> None:
         for engine in ("treewalk", "vm"):
