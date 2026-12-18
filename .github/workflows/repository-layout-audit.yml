@@ -1,0 +1,22 @@
+name: Repository layout audit
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Read-only structure review
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Audit tracked repository layout
+        shell: bash
+        run: bash scripts/repository-layout-audit.sh
