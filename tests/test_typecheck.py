@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from reaper.typecheck import check_source
+from reaper.typecheck import BUILTIN_EFFECTS, SUPPORTED_EFFECTS, check_source
 
 
 class StaticTypeCheckerTests(unittest.TestCase):
@@ -154,6 +154,14 @@ class StaticTypeCheckerTests(unittest.TestCase):
         """)
         self.assertFalse(result.ok)
         self.assertIn("RPR-T0017", [item.code for item in result.diagnostics])
+
+    def test_builtin_effect_registry_is_complete_and_supported(self):
+        self.assertEqual(BUILTIN_EFFECTS["say"], "console")
+        self.assertEqual(BUILTIN_EFFECTS["file_open"], "filesystem")
+        self.assertEqual(BUILTIN_EFFECTS["ffi_open"], "native")
+        self.assertEqual(BUILTIN_EFFECTS["heap_collect"], "allocate")
+        self.assertEqual(BUILTIN_EFFECTS["consent_revoke"], "unsafe")
+        self.assertTrue(set(BUILTIN_EFFECTS.values()).issubset(SUPPORTED_EFFECTS))
 
     def test_function_effect_contracts_are_enforced(self):
         valid = check_source("""
