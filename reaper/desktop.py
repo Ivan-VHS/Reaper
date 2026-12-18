@@ -34,6 +34,7 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.mora_shell import initial_panel_widths, load_shell_layout
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 9
@@ -56,8 +57,12 @@ class ReaperStudio(tk.Tk):
         set_dpi_awareness()
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("1320x860")
-        self.minsize(920, 640)
+        self._shell_layout = load_shell_layout()
+        self.geometry("1440x900")
+        self.minsize(
+            self._shell_layout["window"]["minimum_width"],
+            self._shell_layout["window"]["minimum_height"],
+        )
         self._theme_name = apply_theme(self, "reaper-studio")
         self._editor_font_size = 11
         self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
@@ -111,11 +116,11 @@ class ReaperStudio(tk.Tk):
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
     def _build_brand_strip(self) -> None:
-        """Paint the shared white-blue-red identity without changing editor layout."""
+        """Paint the shared black, gold and white Mora identity."""
         strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
         strip.pack(fill="x")
         strip.pack_propagate(False)
-        for color in ("#0039A6", "#FFFFFF", "#D52B1E"):
+        for color in ("#070707", "#FFD700", "#FFFFFF"):
             tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
                 side="left", fill="both", expand=True
             )
@@ -249,6 +254,7 @@ class ReaperStudio(tk.Tk):
         settings_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
             ("system", "Системная"),
+            ("mora", "Mora · чёрный / золотой"),
             ("light", "Светлая"),
             ("dark", "Тёмная"),
             ("dawn", "Рассвет"),
@@ -513,16 +519,26 @@ class ReaperStudio(tk.Tk):
         ttk.Label(bar, textvariable=self.file_label, style="Muted.TLabel").pack(side="right", padx=8)
 
     def _build_workspace(self) -> None:
+        """Compose the three-zone Mora shell around the existing Reaper workspace."""
         outer = ttk.Panedwindow(self, orient="horizontal")
         outer.pack(fill="both", expand=True, padx=10, pady=(0, 8))
-        project = ttk.Frame(outer, width=245)
+        navigation_width, inspector_width = initial_panel_widths(self._shell_layout)
+        project = ttk.Frame(outer, width=navigation_width)
         main = ttk.Frame(outer)
+        inspector = ttk.Frame(outer, width=inspector_width)
         outer.add(project, weight=1)
-        outer.add(main, weight=4)
+        outer.add(main, weight=5)
+        outer.add(inspector, weight=1)
 
-        ttk.Label(project, text="ПРОЕКТ", style="PaneTitle.TLabel", padding=(5, 7)).pack(anchor="w")
+        ttk.Label(project, text="НАВИГАЦИЯ", style="PaneTitle.TLabel", padding=(8, 8)).pack(anchor="w")
+        ttk.Button(project, text="Открыть файл…", command=self.open_file, style="Toolbar.TButton").pack(fill="x", padx=6, pady=3)
+        ttk.Button(project, text="Папка проекта…", command=self.open_folder, style="Toolbar.TButton").pack(fill="x", padx=6, pady=3)
+        ttk.Button(project, text="Палитра команд  Ctrl+K", command=self.show_command_palette, style="Toolbar.TButton").pack(fill="x", padx=6, pady=3)
+        ttk.Button(project, text="Внутренние продукты", command=self.show_plugins, style="Toolbar.TButton").pack(fill="x", padx=6, pady=3)
+        ttk.Separator(project).pack(fill="x", padx=6, pady=(10, 4))
+        ttk.Label(project, text="ФАЙЛЫ ПРОЕКТА", style="PaneTitle.TLabel", padding=(8, 5)).pack(anchor="w")
         self.project_tree = ttk.Treeview(project, show="tree", selectmode="browse")
-        self.project_tree.pack(fill="both", expand=True)
+        self.project_tree.pack(fill="both", expand=True, padx=4, pady=(0, 4))
         self.project_tree.bind("<Double-1>", self._open_tree_selection)
         self.project_tree.bind("<Return>", self._open_tree_selection)
 
@@ -532,7 +548,7 @@ class ReaperStudio(tk.Tk):
         output_frame = ttk.Frame(panes)
         panes.add(editor_frame, weight=4)
         panes.add(output_frame, weight=1)
-        ttk.Label(editor_frame, text="ИСХОДНЫЙ КОД", style="PaneTitle.TLabel", padding=(4, 5)).pack(anchor="w")
+        ttk.Label(editor_frame, text="РАБОЧАЯ ОБЛАСТЬ  /  ИСХОДНЫЙ КОД", style="PaneTitle.TLabel", padding=(6, 7)).pack(anchor="w")
 
         editor_shell = ttk.Frame(editor_frame)
         editor_shell.pack(fill="both", expand=True)
@@ -610,6 +626,30 @@ class ReaperStudio(tk.Tk):
         self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 10))
         self.stack_view.pack(fill="both", expand=True)
 
+        ttk.Label(inspector, text="ИНСПЕКТОР", style="PaneTitle.TLabel", padding=(8, 8)).pack(anchor="w")
+        self.inspector_file = tk.StringVar(value="Untitled.rpr")
+        self.inspector_project = tk.StringVar(value="Папка проекта не выбрана")
+        self.inspector_cursor = tk.StringVar(value="Строка 1 · Колонка 1")
+        self.inspector_runtime = tk.StringVar(value="Локальная среда готова")
+        self.inspector_session = tk.StringVar(value="Ожидание команды")
+        inspector_body = ttk.Frame(inspector, padding=(10, 6))
+        inspector_body.pack(fill="both", expand=True)
+        for heading, variable in (
+            ("ТЕКУЩИЙ ФАЙЛ", self.inspector_file),
+            ("ПРОЕКТ", self.inspector_project),
+            ("КУРСОР", self.inspector_cursor),
+            ("СРЕДА", self.inspector_runtime),
+            ("СЕССИЯ", self.inspector_session),
+        ):
+            ttk.Label(inspector_body, text=heading, style="Muted.TLabel").pack(anchor="w", pady=(10, 2))
+            ttk.Label(inspector_body, textvariable=variable, wraplength=220, justify="left").pack(anchor="w", fill="x")
+        ttk.Separator(inspector_body).pack(fill="x", pady=14)
+        ttk.Label(inspector_body, text="MORA SHELL", style="PaneTitle.TLabel").pack(anchor="w")
+        ttk.Label(
+            inspector_body,
+            text="Навигация · рабочая область · инспектор\nЛокальная сессия · без скрытого сетевого обмена",
+            wraplength=220, justify="left",
+        ).pack(anchor="w", pady=(5, 0))
     def _build_statusbar(self) -> None:
         self.status = tk.StringVar(value="Готово · Reaper Studio")
         self.cursor_status = tk.StringVar(value="Стр. 1, Столб. 1")
@@ -738,6 +778,8 @@ class ReaperStudio(tk.Tk):
         name = self.current_file.name if self.current_file else "Untitled.rpr"
         marker = " •" if self._dirty else ""
         self.file_label.set(name + marker)
+        if hasattr(self, "inspector_file"):
+            self.inspector_file.set(name + marker)
         self.title(f"{APP_TITLE} — {name}{marker}")
 
     def _on_modified(self, _event: tk.Event | None = None) -> None:
@@ -872,6 +914,8 @@ class ReaperStudio(tk.Tk):
             return
         self.project_root = Path(folder)
         self._populate_project_tree()
+        if hasattr(self, "inspector_project"):
+            self.inspector_project.set(self.project_root.name)
         self.status.set(f"Проект: {self.project_root}")
 
     def _populate_project_tree(self) -> None:
@@ -1380,7 +1424,10 @@ class ReaperStudio(tk.Tk):
     def _update_cursor_status(self, _event: tk.Event | None = None) -> None:
         try:
             line, column = self.editor.index("insert").split(".")
+            position = f"Строка {line} · Колонка {int(column) + 1}"
             self.cursor_status.set(f"Стр. {line}, Столб. {int(column) + 1}")
+            if hasattr(self, "inspector_cursor"):
+                self.inspector_cursor.set(position)
         except (tk.TclError, ValueError):
             pass
         self._redraw_line_numbers()
