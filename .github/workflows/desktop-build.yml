@@ -81,4 +81,6 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
-          files: |\n            release-assets/Reaper-Studio-windows-x64.zip\n            release-assets/runtime/*.whl
+          files: |
+            release-assets/Reaper-Studio-windows-x64.zip
+            release-assets/runtime/*.whl
