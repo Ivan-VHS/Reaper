@@ -50,6 +50,8 @@ REAPER_KEYWORD_ALIASES = {
     "небезопасно": "unsafe", "внешний": "extern", "где": "where",
     "уничтожить": "drop", "для_каждого": "for", "прервать": "break",
     "продолжить": "continue", "отложить": "defer",
+    "попытка": "attempt", "обработать": "recover",
+    "наконец": "finally", "бросить": "throw",
     "raise": "throw", "fail": "throw",
 }
 
