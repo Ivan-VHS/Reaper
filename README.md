@@ -68,6 +68,8 @@ A successful native build proves only the targets and cases exercised by that bu
 
 ## Requirements and installation
 
+For the isolated Windows/Linux/macOS bootstrap, backend boundaries and release acceptance gates, see [Runtime installation](docs/RUNTIME_INSTALLATION.md).
+
 - Python 3.10 or newer for the package and reference runtime.
 - CMake 3.16 or newer and a C17-capable compiler for native targets.
 - Git.
