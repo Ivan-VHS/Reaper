@@ -51,6 +51,7 @@ HOVER = {
     "flaw": "Design or invariant failure: review the logic or invariant.",
     "defect": "Component contract failure: repair the violated component contract.",
     "blunder": "Incorrect call sequence or API usage: correct the call order.",
+    "screwup": "Operational or procedural mishap: non-retryable; correct the procedure.",
     "issue": "Warning-severity condition represented as a catchable failure.",
     "error_kind": "Return the typed failure kind from a value bound by recover.",
     "error_code": "Return the stable diagnostic code from a recovered failure.",
