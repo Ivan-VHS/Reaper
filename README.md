@@ -149,6 +149,20 @@ Use python -m reaper --help for the complete option list. Native FFI loading is 
                  +------ diagnostics ------+
 ~~~
 
+## HYR / HopeYouRise standalone game engine
+
+HYR is an independently buildable C17 2D runtime in `hyr/`. Reaper composes it with separately tested combat and sprite-presentation policy libraries; the game rules remain in Reaper contracts rather than being hard-coded into the operating system.
+
+Build the engine alone:
+
+```sh
+cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
+cmake --build build/hyr --parallel
+ctest --test-dir build/hyr --output-on-failure
+```
+
+The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation`. Duck consumes HYR through a user-space host boundary for input, session rights and surface presentation. HYR is never a kernel module. Current engine limits and ownership boundaries are documented in [HYR Engine v1](docs/HYR_ENGINE_V1.md).
+
 ## Documentation and contribution
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
