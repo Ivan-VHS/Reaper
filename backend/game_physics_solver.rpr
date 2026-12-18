@@ -264,41 +264,43 @@ export craft game_physics_solve_pair(body_a, body_b) {
         yield [false, body_a, body_b, []]
     }
 
+    vary solved_a := body_a
+    vary solved_b := body_b
     make normal_x := contact[0]
     make normal_y := contact[1]
     make penetration := contact[2]
     make contact_x := contact[3]
     make contact_y := contact[4]
-    make radius_a_x := contact_x - body_a[2]
-    make radius_a_y := contact_y - body_a[3]
-    make radius_b_x := contact_x - body_b[2]
-    make radius_b_y := contact_y - body_b[3]
-    make velocity_a := game_physics_contact_velocity(body_a, radius_a_x, radius_a_y)
-    make velocity_b := game_physics_contact_velocity(body_b, radius_b_x, radius_b_y)
+    make radius_a_x := contact_x - solved_a[2]
+    make radius_a_y := contact_y - solved_a[3]
+    make radius_b_x := contact_x - solved_b[2]
+    make radius_b_y := contact_y - solved_b[3]
+    make velocity_a := game_physics_contact_velocity(solved_a, radius_a_x, radius_a_y)
+    make velocity_b := game_physics_contact_velocity(solved_b, radius_b_x, radius_b_y)
     make relative_x := velocity_b[0] - velocity_a[0]
     make relative_y := velocity_b[1] - velocity_a[1]
     make normal_velocity := game_physics_dot(relative_x, relative_y, normal_x, normal_y)
     make normal_mass := game_physics_effective_mass(
-        body_a, radius_a_x, radius_a_y, body_b, radius_b_x, radius_b_y,
+        solved_a, radius_a_x, radius_a_y, solved_b, radius_b_x, radius_b_y,
         normal_x, normal_y
     )
     vary normal_impulse := 0
 
     when normal_velocity < 0 and normal_mass > 0 {
-        make restitution := game_physics_min(body_a[16], body_b[16])
+        make restitution := game_physics_min(solved_a[16], solved_b[16])
         make impact_speed := ((GAME_PHYSICS_SCALE + restitution) * (-normal_velocity)) // GAME_PHYSICS_SCALE
         change normal_impulse := (impact_speed * GAME_PHYSICS_SCALE) // normal_mass
         make impulse_x := (normal_impulse * normal_x) // GAME_PHYSICS_SCALE
         make impulse_y := (normal_impulse * normal_y) // GAME_PHYSICS_SCALE
-        change body_a := game_physics_apply_impulse(
-            body_a, radius_a_x, radius_a_y, impulse_x, impulse_y, -1
+        change solved_a := game_physics_apply_impulse(
+            solved_a, radius_a_x, radius_a_y, impulse_x, impulse_y, -1
         )
-        change body_b := game_physics_apply_impulse(
-            body_b, radius_b_x, radius_b_y, impulse_x, impulse_y, 1
+        change solved_b := game_physics_apply_impulse(
+            solved_b, radius_b_x, radius_b_y, impulse_x, impulse_y, 1
         )
 
-        make after_a := game_physics_contact_velocity(body_a, radius_a_x, radius_a_y)
-        make after_b := game_physics_contact_velocity(body_b, radius_b_x, radius_b_y)
+        make after_a := game_physics_contact_velocity(solved_a, radius_a_x, radius_a_y)
+        make after_b := game_physics_contact_velocity(solved_b, radius_b_x, radius_b_y)
         make after_relative_x := after_b[0] - after_a[0]
         make after_relative_y := after_b[1] - after_a[1]
         make tangent_x := -normal_y
@@ -307,12 +309,12 @@ export craft game_physics_solve_pair(body_a, body_b) {
             after_relative_x, after_relative_y, tangent_x, tangent_y
         )
         make tangent_mass := game_physics_effective_mass(
-            body_a, radius_a_x, radius_a_y, body_b, radius_b_x, radius_b_y,
+            solved_a, radius_a_x, radius_a_y, solved_b, radius_b_x, radius_b_y,
             tangent_x, tangent_y
         )
         when tangent_mass > 0 {
             make raw_tangent_impulse := ((-tangent_velocity) * GAME_PHYSICS_SCALE) // tangent_mass
-            make friction := game_physics_min(body_a[17], body_b[17])
+            make friction := game_physics_min(solved_a[17], solved_b[17])
             make friction_limit := (friction * normal_impulse) // GAME_PHYSICS_SCALE
             vary tangent_impulse := raw_tangent_impulse
             when tangent_impulse > friction_limit {
@@ -323,46 +325,46 @@ export craft game_physics_solve_pair(body_a, body_b) {
             }
             make tangent_impulse_x := (tangent_impulse * tangent_x) // GAME_PHYSICS_SCALE
             make tangent_impulse_y := (tangent_impulse * tangent_y) // GAME_PHYSICS_SCALE
-            change body_a := game_physics_apply_impulse(
-                body_a, radius_a_x, radius_a_y,
+            change solved_a := game_physics_apply_impulse(
+                solved_a, radius_a_x, radius_a_y,
                 tangent_impulse_x, tangent_impulse_y, -1
             )
-            change body_b := game_physics_apply_impulse(
-                body_b, radius_b_x, radius_b_y,
+            change solved_b := game_physics_apply_impulse(
+                solved_b, radius_b_x, radius_b_y,
                 tangent_impulse_x, tangent_impulse_y, 1
             )
         }
     }
 
-    make inverse_mass_total := body_a[10] + body_b[10]
+    make inverse_mass_total := solved_a[10] + solved_b[10]
     when penetration > GAME_PHYSICS_POSITION_SLOP and inverse_mass_total > 0 {
         make correction_depth := ((penetration - GAME_PHYSICS_POSITION_SLOP) *
                                   GAME_PHYSICS_POSITION_CORRECTION_NUMERATOR) //
                                   GAME_PHYSICS_POSITION_CORRECTION_DENOMINATOR
         make correction_per_mass := (correction_depth * GAME_PHYSICS_SCALE) // inverse_mass_total
-        make move_a := (correction_per_mass * body_a[10]) // GAME_PHYSICS_SCALE
-        make move_b := (correction_per_mass * body_b[10]) // GAME_PHYSICS_SCALE
+        make move_a := (correction_per_mass * solved_a[10]) // GAME_PHYSICS_SCALE
+        make move_b := (correction_per_mass * solved_b[10]) // GAME_PHYSICS_SCALE
         make correction_a_x := (move_a * normal_x) // GAME_PHYSICS_SCALE
         make correction_a_y := (move_a * normal_y) // GAME_PHYSICS_SCALE
         make correction_b_x := (move_b * normal_x) // GAME_PHYSICS_SCALE
         make correction_b_y := (move_b * normal_y) // GAME_PHYSICS_SCALE
-        change body_a := [
-            body_a[0], body_a[1], body_a[2] - correction_a_x, body_a[3] - correction_a_y,
-            body_a[4], body_a[5], body_a[6], body_a[7], body_a[8], body_a[9],
-            body_a[10], body_a[11], body_a[12], body_a[13], body_a[14], body_a[15],
-            body_a[16], body_a[17], body_a[18]
+        change solved_a := [
+            solved_a[0], solved_a[1], solved_a[2] - correction_a_x, solved_a[3] - correction_a_y,
+            solved_a[4], solved_a[5], solved_a[6], solved_a[7], solved_a[8], solved_a[9],
+            solved_a[10], solved_a[11], solved_a[12], solved_a[13], solved_a[14], solved_a[15],
+            solved_a[16], solved_a[17], solved_a[18]
         ]
-        change body_b := [
-            body_b[0], body_b[1], body_b[2] + correction_b_x, body_b[3] + correction_b_y,
-            body_b[4], body_b[5], body_b[6], body_b[7], body_b[8], body_b[9],
-            body_b[10], body_b[11], body_b[12], body_b[13], body_b[14], body_b[15],
-            body_b[16], body_b[17], body_b[18]
+        change solved_b := [
+            solved_b[0], solved_b[1], solved_b[2] + correction_b_x, solved_b[3] + correction_b_y,
+            solved_b[4], solved_b[5], solved_b[6], solved_b[7], solved_b[8], solved_b[9],
+            solved_b[10], solved_b[11], solved_b[12], solved_b[13], solved_b[14], solved_b[15],
+            solved_b[16], solved_b[17], solved_b[18]
         ]
     }
 
     yield [
-        true, body_a, body_b,
-        [body_a[0], body_b[0], normal_x, normal_y, penetration, normal_impulse]
+        true, solved_a, solved_b,
+        [solved_a[0], solved_b[0], normal_x, normal_y, penetration, normal_impulse]
     ]
 }
 
