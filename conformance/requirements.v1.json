@@ -324,6 +324,60 @@
       ],
       "status": "partial",
       "limitation": "The Reaper-native registry and bounded validators are domain policy for the reference runtime and bytecode VM. Native AOT support, target-specific physics/render/audio mechanisms and trusted-host I/O are not implemented by this contract."
+    },
+    {
+      "id": "RPR-GAME-002",
+      "title": "Reaper 101-stage game-engine roadmap catalog and evidence maturity",
+      "spec": {
+        "file": "docs/REAPER_GAME_ENGINE_ROADMAP_100_V1.md",
+        "section": "## Evidence-based maturity"
+      },
+      "implementation": [
+        "backend/game_engine_roadmap_100.rpr",
+        "tests/game_engine_roadmap_100.rpr",
+        "docs/REAPER_GAME_ENGINE_ROADMAP_100_V1.md",
+        "conformance/manifest.v1.json"
+      ],
+      "positive_cases": [
+        "game-engine-roadmap-101"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The 101-stage catalog, metadata validation and maturity inventory are Reaper-authored and fixture-tested. Catalog entries are not implementations of OS, GPU, audio, network or storage mechanisms."
+    },
+    {
+      "id": "RPR-GAME-003",
+      "title": "Bounded Reaper game-domain logic and intent validation",
+      "spec": {
+        "file": "docs/REAPER_GAME_ENGINE_LOGIC_V1.md",
+        "section": "## Implemented Reaper logic"
+      },
+      "implementation": [
+        "backend/game_engine_logic.rpr",
+        "tests/game_engine_logic.rpr",
+        "docs/REAPER_GAME_ENGINE_LOGIC_V1.md",
+        "conformance/manifest.v1.json"
+      ],
+      "positive_cases": [
+        "game-engine-logic-reaper-v1"
+      ],
+      "negative_cases": [],
+      "negative_required": false,
+      "tests": [
+        {
+          "file": "tests/test_conformance.py",
+          "function": "test_treewalk_and_vm_match_every_fixture"
+        }
+      ],
+      "status": "partial",
+      "limitation": "The module implements bounded deterministic calculations and envelope validators in Reaper. It is not a complete game engine: platform input, native memory, GPU/audio execution, durable persistence, network cryptography and device mechanisms remain external and unqualified."
     }
   ]
 }
