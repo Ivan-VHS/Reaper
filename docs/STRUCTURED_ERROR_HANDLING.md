@@ -52,6 +52,7 @@ Each English term is an executable failure constructor and a distinct recovery f
 | `flaw(message)` | Broken design assumption or invariant | No | Review design/invariant |
 | `defect(message)` | Component contract or implementation defect | No | Repair component contract |
 | `blunder(message)` | Incorrect call order or API usage | No | Correct call sequence |
+| `screwup(message)` | Operational or procedural mishap | No | Correct procedure |
 | `issue(message)` | Warning-severity condition requiring triage | No | Triage condition |
 
 Every kind has its own stable diagnostic code in the `RPR-*` namespace. The `retryable` flag is metadata, not an instruction to retry automatically. Reaper never retries user code implicitly. In particular, a retry should be bounded and controlled by the caller's policy.
