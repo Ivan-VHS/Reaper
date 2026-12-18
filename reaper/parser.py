@@ -351,7 +351,7 @@ class Parser:
 
         self._consume(")", "expected ')' after parameters")
 
-        return_type = self._type_expression() if self._match("->") else None
+        return_type = self._type_expression() if self._match("::", "->") else None
         effects: tuple[str, ...] | None = None
         if self._check("IDENT") and self._peek().value == "effects":
             self._advance()
