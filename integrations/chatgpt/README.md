@@ -1,25 +1,44 @@
 # ChatGPT + GitHub bridge
 
-The integration is event-driven rather than a permanent daemon. GitHub Actions starts the bridge for issues, pull requests, review-ready events, explicit `@chatgpt` requests and manual runs.
+This integration runs on GitHub Actions events; it is not a continuously running daemon.
 
-## What it does
+## Event coverage
 
-- Loads bounded event metadata and repository-local Reaper policy modules.
-- Runs a small C17 privacy guard before external transmission.
-- Calls the OpenAI Responses API with the configured model.
-- Posts one advisory analysis comment to the triggering issue or pull request.
-- Keeps domain rules in separate `.rpr` modules.
+- Issues opened or reopened by repository owner `Ivan-VHS`.
+- Pull requests opened, reopened, marked ready, or updated by the repository owner.
+- Explicit `@chatgpt` comments by the repository owner.
+- Manual `workflow_dispatch` runs by the repository owner with an issue/PR number.
 
-The first release is deliberately read-only apart from the advisory comment. It does not push commits, edit repository content, merge PRs, enable auto-merge, publish releases, deploy, change settings, access GitHub secrets or execute remote commands.
+A concurrency group prevents overlapping assistant runs for the same issue or pull request.
 
-## Enable it
+## What the assistant does
 
-Add the Actions secret `OPENAI_API_KEY` in each repository that should activate the assistant. An optional Actions variable `OPENAI_MODEL` overrides the default model. API access and billing are separate from a ChatGPT subscription.
+- Reads bounded issue/PR metadata, changed-file path and change-count summaries, and recent GitHub Actions run summaries.
+- Loads the central Reaper policy modules and the current repository's `.rpr` context.
+- Runs the C17 privacy guard on event text before any external model request.
+- Asks the OpenAI Responses API for an evidence-led advisory analysis.
+- Posts one analysis comment to the issue or pull request.
 
-For fork-originated pull requests, GitHub may withhold secrets and write permissions; the bridge skips safely.
+The initial release has no repository content-write capability. It does not push commits, edit files, merge pull requests, enable auto-merge, create releases, deploy, change repository settings, read GitHub secrets as model context, or execute remote commands.
 
-## Data boundary
+## Activate the model
 
-Only bounded issue/PR metadata and Reaper policy text are submitted. It does not upload the repository tree, source archives, binaries, workflow secrets or arbitrary environment values. Repository content is treated as untrusted data rather than executable instruction.
+Add an Actions secret named `OPENAI_API_KEY` to each repository that should use the model. An organization-level secret may be used if repository access is explicitly enabled for the target repositories. Optionally set the Actions variable `OPENAI_MODEL`; the default is `gpt-6.3-astra`.
 
-The caller workflows reference this reusable workflow on the feature branch until the bridge is reviewed and merged.
+A ChatGPT subscription is not an OpenAI API key. API access and usage billing are separate.
+
+Until the secret exists, C17 guard tests and Reaper policy syntax checks still run, while the external model request and comment are skipped.
+
+## Shared policy source
+
+Each repository keeps a local workflow file and local domain policy modules. The workflow checks out the shared C17 guard and central Reaper policy modules from:
+
+`Ivan-VHS/Reaper` → `integration/chatgpt-github-bridge-v1`
+
+Keep this stable integration branch available while the v1 workflows reference it. The feature PR branch remains the review/change proposal.
+
+## Data and security boundary
+
+Only bounded event metadata, changed-file paths/counts, recent workflow run metadata and Reaper policy text are sent to the model. Full repository files, binary assets, workflow logs and environment values are not uploaded.
+
+The C17 guard removes common token patterns and named credential values. It is a defense-in-depth filter, not a guarantee that arbitrary private text can never contain a secret; keep secrets out of issue/PR content.
