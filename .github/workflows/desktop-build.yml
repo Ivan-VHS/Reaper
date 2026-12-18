@@ -187,10 +187,10 @@ jobs:
                   for p in files
               ],
           }
-          (root / "RELEASE-MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
-          with (root / "SHA256SUMS.txt").open("w", encoding="ascii", newline="\\n") as stream:
+          (root / "RELEASE-MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          with (root / "SHA256SUMS.txt").open("w", encoding="ascii", newline="\n") as stream:
               for path in sorted(p for p in root.iterdir() if p.is_file() and p.name != "SHA256SUMS.txt"):
-                  stream.write(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\\n")
+                  stream.write(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n")
           PY
           cd release-assets
           sha256sum --check SHA256SUMS.txt
