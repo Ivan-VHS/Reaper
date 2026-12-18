@@ -15,6 +15,7 @@ export craft forge_plan_new(repository, base_branch, target, mode, goal, max_rou
 export craft forge_plan_validate(value) { yield plan["forge_plan_validate"](value) }
 export craft forge_target_contract(target) { yield router["forge_target_contract"](target) }
 export craft forge_check_summary(checks) { yield plan["forge_check_summary"](checks) }
+export craft forge_check_summary_valid(summary) { yield plan["forge_check_summary_valid"](summary) }
 
 export craft forge_decide(plan_value, checks) {
     make summary := plan["forge_check_summary"](checks)
