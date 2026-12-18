@@ -8,6 +8,8 @@ import "src/context/files.rpr" as files
 import "src/prompt/guard.rpr" as prompt_guard
 import "src/prompt/sections.rpr" as prompt_sections
 import "src/provider/bridge.rpr" as provider_bridge
+import "src/provider/request_contract.rpr" as request_contract
+import "src/platform/runtime_gate.rpr" as runtime_gate
 import "src/cache/key_builder.rpr" as cache_keys
 import "src/cache/store.rpr" as cache_store
 import "src/patch/apply.rpr" as patch_apply
@@ -32,6 +34,10 @@ craft submit_prompt(state, host, cache_path, user_text, file_context) {
     when prompt_guard.contains_secret_marker(prompt) {
         yield ["error", "Запрос остановлен: обнаружен маркер, похожий на секрет. Удали ключ или токен из текста и повтори."]
     }
+
+    make native_request := request_contract.build_request(state["model"], modes.instructions(state["mode"]), prompt, state["previous_response_id"])
+    when native_request[0] != "ok" { yield ["error", native_request[1]] }
+    when not request_contract.request_contract_valid(native_request[1]) { yield ["error", "Request rejected by the Reaper host-effect contract."] }
 
     make request_key := cache_keys.build(state["model"], state["mode"], modes.instructions(state["mode"]), prompt, state["previous_response_id"])
     make now_seconds := provider_bridge.now_epoch_seconds(host)
@@ -94,7 +100,11 @@ craft run_apply(state, host, action) {
 
 craft main() {
     emit "Reaper ChatGPT Code Helper — Responses API"
-    emit "Исходный код приложения — Reaper (.rpr); HTTPS и атомарная запись — ограниченный C17 host adapter."
+    emit "Логика приложения — Reaper (.rpr). HTTPS/запись пока идут через временный C17 host adapter; нативный Reaper backend ещё не готов."
+    make native_status := runtime_gate.evaluate_native_readiness(runtime_gate.native_gate_report())
+    when native_status[0] != "ready" {
+        emit "NATIVE REAPER STATUS: BLOCKED (" ++ text(size(native_status[1])) ++ " обязательных gates не пройдены). /runtime — список."
+    }
     make library_path := trim(ask("Путь к libreaper_chatgpt_host (DLL/SO): "))
     make opened := provider_bridge.open_bridge(library_path)
     when opened[0] != "ok" {
@@ -137,6 +147,11 @@ craft main() {
                         when command[0] == "history" {
                             show_history(state)
                         } otherwise {
+                            when command[0] == "runtime" {
+                                make status := runtime_gate.evaluate_native_readiness(runtime_gate.native_gate_report())
+                                emit "Native Reaper runtime: " ++ upper(status[0])
+                                each blocker in status[1] { emit " - " ++ blocker }
+                            } otherwise {
                             when command[0] == "mode" {
                                 when modes.valid_mode(command[1]) {
                                     change state := session.switch_mode(state, lower(trim(command[1])))
