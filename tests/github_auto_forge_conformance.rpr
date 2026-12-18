@@ -26,6 +26,8 @@ make unavailable_required := forge["forge_check_summary"]([["native", "not-avail
 assert(not forge["forge_check_summary_valid"](unavailable_required), "unavailable required check counted as green")
 make no_checks := forge["forge_check_summary"]([])
 assert(not forge["forge_check_summary_valid"](no_checks), "empty check set counted as green")
+make optional_only := forge["forge_check_summary"]([["optional-lint", "passed", false]])
+assert(not forge["forge_check_summary_valid"](optional_only), "all-optional checks counted as green")
 
 assert(forge["forge_path_risk"](["src", "github_auto_forge.c"])[0] == "allow", "ordinary source path rejected")
 assert(forge["forge_path_risk"](["src", "..", "outside.c"])[0] == "deny", "path traversal accepted")
