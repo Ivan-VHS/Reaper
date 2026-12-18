@@ -507,7 +507,9 @@
         "finally-on-error",
         "finally-on-function-return",
         "treewalk-vm-parity",
-        "execution-limit-not-catchable"
+        "execution-limit-not-catchable",
+        "operational-screwup-classification",
+        "english-and-russian-keyword-aliases"
       ]
     },
     {
