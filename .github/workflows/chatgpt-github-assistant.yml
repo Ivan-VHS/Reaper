@@ -29,11 +29,10 @@ on:
         required: false
         type: number
         default: 0
-      model:
-        description: "OpenAI Responses API model override"
-        required: false
-        type: string
-        default: "gpt-6.3-astra"
+
+concurrency:
+  group: chatgpt-assistant-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -43,7 +42,15 @@ permissions:
 
 jobs:
   assistant:
-    if: github.event_name != 'issue_comment' || contains(github.event.comment.body, '@chatgpt')
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.actor == 'Ivan-VHS') ||
+      (github.event_name == 'issue_comment' &&
+       contains(github.event.comment.body, '@chatgpt') &&
+       contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'issues' &&
+       contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) ||
+      (github.event_name == 'pull_request' &&
+       contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 6
     permissions:
