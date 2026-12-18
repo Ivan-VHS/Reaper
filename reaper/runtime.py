@@ -40,7 +40,7 @@ from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
-from .system_functions import OverrideAuthority, ReaperSystemFunctions
+from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
 
 
 def _is_register_number(value: Any) -> bool:
@@ -198,6 +198,10 @@ class _ContinueSignal(Exception):
     """Internal control-flow signal consumed by the nearest loop."""
 
 
+class _BreakSignal(Exception):
+    """Internal control-flow signal consumed by the nearest loop."""
+
+
 class Interpreter:
     def __init__(
         self,
@@ -252,6 +256,7 @@ class Interpreter:
             if capsule_root is not None else None
         )
         self.call_stack: list[str] = []
+        self._worker_budgets: list[dict[str, Any]] = []
         self._active_vm: Any = None
         self._active_token: Token | None = None
         self._current_environment: Environment | None = None
