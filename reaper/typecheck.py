@@ -15,6 +15,7 @@ from typing import Any
 from .errors import ReaperError
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
+from .source_profile import localize_type_message
 
 def _integer_literal_value(node: Node) -> int | None:
     if node.kind == "literal" and isinstance(node.value, int) and not isinstance(node.value, bool):
