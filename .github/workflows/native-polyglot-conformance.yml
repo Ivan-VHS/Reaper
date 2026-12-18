@@ -75,13 +75,13 @@ jobs:
             -o "$RUNNER_TEMP/ivhs-native-objc.o"
           clang -x objective-c -fobjc-arc \
             -I examples/native-languages/embedded-c/include \
-            examples/native-languages/objective-c/interop.m \
+            examples/native-languages/objective-c/interop.m -x none \
             "$RUNNER_TEMP/ivhs-native-objc.o" -framework Foundation \
             -o "$RUNNER_TEMP/ivhs-native-objc"
           "$RUNNER_TEMP/ivhs-native-objc"
           clang++ -std=c++20 -x objective-c++ -fobjc-arc \
             -I examples/native-languages/embedded-c/include \
-            examples/native-languages/objective-c/interop.mm \
+            examples/native-languages/objective-c/interop.mm -x none \
             "$RUNNER_TEMP/ivhs-native-objc.o" -framework Foundation \
             -o "$RUNNER_TEMP/ivhs-native-objcpp"
           "$RUNNER_TEMP/ivhs-native-objcpp"
