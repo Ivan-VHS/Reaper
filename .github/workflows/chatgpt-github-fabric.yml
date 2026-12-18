@@ -216,9 +216,16 @@ jobs:
                 -d "$body" >/dev/null
             fi
           else
-            {
-              echo "## ChatGPT × GitHub Fabric"
-              echo ""
-              printf '%s\n' "$answer"
-            } >> "$GITHUB_STEP_SUMMARY"
+            if jq -e --arg action "write.step_summary" '
+              (.allowed_actions | index($action)) != null and
+              (.denied_actions | index($action)) == null
+            ' "$RUNNER_TEMP/cghf-profile.json" >/dev/null; then
+              {
+                echo "## ChatGPT × GitHub Fabric"
+                echo ""
+                printf '%s\\n' "$answer"
+              } >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "The profile denies publishing this report."
+            fi
           fi
