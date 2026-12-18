@@ -7,7 +7,7 @@ from typing import Any
 from .debugger import DebuggerStopped
 from .errors import ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
-from .runtime import Builtin, Environment, _is_register_number
+from .runtime import Builtin, Environment, _ReturnSignal, _is_register_number
 from .lexer import Token
 from .source import SourceSpan
 from .ir import SourceMapEntry
@@ -22,6 +22,13 @@ _OPCODES = {
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
+
+
+class _VMReturn(Exception):
+    """Internal return signal raised by bytecode RETURN instructions."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
 
 
 @dataclass(frozen=True, slots=True)
