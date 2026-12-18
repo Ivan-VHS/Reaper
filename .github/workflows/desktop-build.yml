@@ -34,6 +34,26 @@ jobs:
           python -m reaper examples/flow.rpr
       - name: Build standalone desktop application
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio reaper_desktop.py
+      - name: Build installable Python runtime wheel
+        run: |
+          python -m pip wheel . --no-deps --wheel-dir dist
+          python -c "import glob, zipfile; wheels=glob.glob('dist/reaper_lang-*.whl'); assert len(wheels)==1, wheels; archive=zipfile.ZipFile(wheels[0]); names=set(archive.namelist()); assert 'reaper/__init__.py' in names; assert 'reaper/cli.py' in names; print(wheels[0])"
+      - name: Install and smoke-test packaged runtime wheel
+        shell: pwsh
+        run: |
+          $wheel = (Get-Item "dist/reaper_lang-*.whl").FullName
+          $envDir = Join-Path $env:RUNNER_TEMP "reaper-runtime-wheel"
+          python -m venv $envDir
+          $wheelPython = Join-Path $envDir "Scripts/python.exe"
+          $reaper = Join-Path $envDir "Scripts/reaper.exe"
+          & $wheelPython -m pip install --no-deps $wheel
+          if ($LASTEXITCODE -ne 0) { throw "Runtime wheel install failed." }
+          & $reaper --version
+          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper CLI did not start." }
+          & $reaper --check (Join-Path $PWD "examples/flow.rpr")
+          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper source check failed." }
+          & $reaper --engine vm (Join-Path $PWD "examples/flow.rpr")
+          if ($LASTEXITCODE -ne 0) { throw "Installed Reaper VM smoke test failed." }
       - name: Qualify the real Reaper Studio window, DPI and monitor transitions
         shell: pwsh
         run: |
@@ -52,6 +72,13 @@ jobs:
           path: Reaper-Studio-windows-x64.zip
           if-no-files-found: error
           retention-days: 30
+      - name: Upload installable runtime wheel
+        uses: actions/upload-artifact@v7
+        with:
+          name: Reaper-runtime-wheel
+          path: dist/reaper_lang-*.whl
+          if-no-files-found: error
+          retention-days: 30
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: build-windows
@@ -63,7 +90,13 @@ jobs:
         with:
           name: Reaper-Studio-windows-x64
           path: release-assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: Reaper-runtime-wheel
+          path: release-assets/runtime
       - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
-          files: release-assets/Reaper-Studio-windows-x64.zip
+          files: |
+            release-assets/Reaper-Studio-windows-x64.zip
+            release-assets/runtime/*.whl

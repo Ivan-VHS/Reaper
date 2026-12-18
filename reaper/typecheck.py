@@ -15,6 +15,7 @@ from typing import Any
 from .errors import ReaperError
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
+from .source_profile import localize_type_message, span_for_node
 
 def _integer_literal_value(node: Node) -> int | None:
     if node.kind == "literal" and isinstance(node.value, int) and not isinstance(node.value, bool):
@@ -83,6 +84,36 @@ BUILTIN_RETURN: dict[str, str] = {
     "ffi_bind": "Function", "ffi_close": "Nothing", "pytyliki_open": "Bridge",
     "maza_status": "Map", "maza_links": "List[Any]",
     "maza_refresh": "Map", "maza_detach": "Bool",
+}
+
+SUPPORTED_EFFECTS = frozenset({
+    "console",
+    "file.read",
+    "file.write",
+    "process",
+    "clock",
+    "network",
+    "device.read",
+    "device.write",
+    "randomness",
+})
+
+BUILTIN_EFFECTS: dict[str, str] = {
+    "say": "console",
+    "ask": "console",
+    "file_open": "file.read",
+    "file_read": "file.read",
+    "file_write": "file.write",
+    "file_close": "file.write",
+    "with_file": "file.write",
+    "read_json": "file.read",
+    "write_json": "file.write",
+    "app_run": "process",
+    "ffi_open": "device.read",
+    "ffi_bind": "device.read",
+    "ffi_close": "device.write",
+    "pytyliki_open": "device.read",
+    "maza_refresh": "network",
 }
 
 

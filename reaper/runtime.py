@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from datetime import datetime
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -40,6 +41,7 @@ from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
+from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
 
 
 def _is_register_number(value: Any) -> bool:
@@ -87,7 +89,18 @@ class Environment:
             if binding.register and not _is_register_number(value):
                 location = f"{filename}:{token.line}:{token.column}: " if token is not None else ""
                 raise ReaperRuntimeError(f"{location}register '{name}' only accepts finite numeric values")
-            binding.value = value
+            if isinstance(binding.value, FixedInteger):
+                try:
+                    if isinstance(value, FixedInteger) and value.type_name != binding.value.type_name:
+                        raise ValueError(
+                            f"cannot assign {value.type_name} to {binding.value.type_name} binding"
+                        )
+                    binding.value = FixedInteger(value, binding.value.type_name)
+                except (TypeError, ValueError) as error:
+                    location = f"{filename}:{token.line}:{token.column}: " if token is not None else ""
+                    raise ReaperRuntimeError(f"{location}{error}") from error
+            else:
+                binding.value = value
             return
         if self.parent is not None:
             self.parent.change(name, value, token, filename)
@@ -197,6 +210,10 @@ class _ContinueSignal(Exception):
     """Internal control-flow signal consumed by the nearest loop."""
 
 
+class _BreakSignal(Exception):
+    """Internal control-flow signal consumed by the nearest loop."""
+
+
 class Interpreter:
     def __init__(
         self,
@@ -214,6 +231,7 @@ class Interpreter:
         capsule_root: str | None = None,
         max_capsule_bytes: int = 8 * 1024 * 1024,
         max_capsule_snapshots: int = 16,
+        override_authority: OverrideAuthority | None = None,
     ) -> None:
         if (
             max_steps < 1
@@ -240,6 +258,7 @@ class Interpreter:
         self.maza = MazaManager(self, maza_poll_interval_ms)
         self.debugger = debugger
         self.consent_authority = consent_authority
+        self.system_functions = ReaperSystemFunctions(self, override_authority)
         self.capsules = (
             CapsuleStore(
                 capsule_root,
@@ -249,6 +268,7 @@ class Interpreter:
             if capsule_root is not None else None
         )
         self.call_stack: list[str] = []
+        self._worker_budgets: list[dict[str, Any]] = []
         self._active_vm: Any = None
         self._active_token: Token | None = None
         self._current_environment: Environment | None = None
@@ -378,8 +398,12 @@ class Interpreter:
                 raise self._error(node.token, f"cannot export undefined local name '{name}'")
             environment.exports.add(name)
         elif node.kind == "declare":
-            name, mutable = node.value
-            environment.define(name, self._evaluate(children[0], environment), mutable)
+            name, mutable = node.value[:2]
+            declared_type = node.value[2] if len(node.value) > 2 else None
+            value = self._evaluate(children[0], environment)
+            if declared_type is not None:
+                value = self._fixed_integer(value, declared_type, node.token)
+            environment.define(name, value, mutable)
         elif node.kind == "register":
             value = self._evaluate(children[0], environment)
             if not _is_register_number(value):
@@ -561,6 +585,12 @@ class Interpreter:
         raise self._error(token, "unary '-' expects a number")
 
     def _binary(self, operator: str, left: Any, right: Any, token: Token) -> Any:
+        fixed_type = left.type_name if isinstance(left, FixedInteger) else None
+        right_fixed_type = right.type_name if isinstance(right, FixedInteger) else None
+        if fixed_type is not None and right_fixed_type is not None and fixed_type != right_fixed_type:
+            raise self._error(token, f"cannot combine fixed-width values of type {fixed_type} and {right_fixed_type}")
+        if fixed_type is None:
+            fixed_type = right_fixed_type
         if operator == "..":
             if type(left) is not int or type(right) is not int:
                 raise self._error(token, "'...' inclusive ranges require whole-number bounds")
@@ -754,6 +784,23 @@ class Interpreter:
         def register(name: str, callback: Callable[..., Any], minimum: int, maximum: int | None = None) -> None:
             self.globals.define(name, Builtin(name, callback, minimum, maximum))
 
+        def max_or(left: Any, right: Any) -> Any:
+            if isinstance(left, bool) or isinstance(right, bool):
+                raise TypeError("max_or() expects comparable non-boolean values")
+            try:
+                return left if left >= right else right
+            except TypeError as error:
+                raise TypeError("max_or() arguments must be mutually comparable") from error
+
+        def analysis_empty() -> dict[str, Any]:
+            return {
+                "total_lines": 0,
+                "valid_lines": 0,
+                "malformed_lines": 0,
+                "server_errors": 0,
+                "by_service": {},
+            }
+
         register("maza_status", self.maza.status, 1, 1)
         register("maza_links", self.maza.links, 0, 0)
         register("maza_refresh", self.maza.refresh, 1, 1)
@@ -828,8 +875,8 @@ class Interpreter:
             return sequence(self._range(*arguments))
 
         def bounded_size(value: Any) -> int:
-            if not isinstance(value, (str, list, tuple, dict, range, MemoryBuffer, MemoryView)):
-                raise TypeError("expected text, list, map, range, memory buffer, or view")
+            if not isinstance(value, (str, list, tuple, dict, range)):
+                raise TypeError("expected text, list, map, or range")
             try:
                 size = len(value)
             except OverflowError as error:
@@ -973,13 +1020,70 @@ class Interpreter:
                     source = value.strip()
                     digits = source[1:] if source[:1] in {"+", "-"} else source
                     if not digits or not digits.isascii() or not digits.isdigit():
-                        raise ValueError("text must contain a whole decimal number")
+                        raise ValueError("expected ASCII decimal digits")
                     return int(source, 10)
                 raise TypeError("expected a whole number or decimal integer text")
             except (TypeError, ValueError, OverflowError):
                 if fallback is not None:
                     return to_integer(fallback)
                 raise
+
+        def is_finite_value(value: Any) -> bool:
+            return (
+                isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and (not isinstance(value, float) or math.isfinite(value))
+            )
+
+        def to_float_value(value: Any) -> float:
+            if isinstance(value, bool):
+                raise TypeError("to_float() does not accept booleans")
+            if isinstance(value, (int, float)):
+                try:
+                    result = float(value)
+                except OverflowError as error:
+                    raise ValueError("to_float() requires a finite number") from error
+            elif isinstance(value, str):
+                source = value.strip()
+                if not re.fullmatch(
+                    r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
+                    source,
+                    flags=re.ASCII,
+                ):
+                    raise ValueError("expected ASCII decimal number")
+                result = float(source)
+            else:
+                raise TypeError("to_float() expects a number or decimal number text")
+            if not math.isfinite(result):
+                raise ValueError("to_float() requires a finite number")
+            return result
+
+        def parse_rfc3339_value(value: Any) -> datetime:
+            if not isinstance(value, str):
+                raise TypeError("parse_rfc3339() expects timestamp text")
+            source = value.strip()
+            if not re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+                source,
+                flags=re.ASCII,
+            ):
+                raise ValueError(
+                    "expected RFC3339 timestamp with an explicit timezone and up to 6 fractional digits"
+                )
+            normalized = source[:-1] + "+00:00" if source.endswith("Z") else source
+            try:
+                parsed = datetime.fromisoformat(normalized)
+            except ValueError as error:
+                raise ValueError("invalid RFC3339 timestamp") from error
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValueError("RFC3339 timestamp must include an explicit timezone")
+            return parsed
+
+        def parse_result(converter: Callable[[Any], Any], value: Any) -> ResultValue:
+            try:
+                return ResultValue.ok(converter(value))
+            except (TypeError, ValueError, OverflowError) as error:
+                return ResultValue.err(str(error))
 
         def integer(value: Any, label: str) -> int:
             if isinstance(value, bool) or not isinstance(value, int):
@@ -1163,11 +1267,8 @@ class Interpreter:
                 history.append(value)
             return history
 
-        register("ok", ResultValue.ok, 1, 1)
-        register("err", ResultValue.err, 1, 1)
         register("some", OptionValue.some, 1, 1)
         register("none", OptionValue.none, 0, 0)
-        register("result_is_ok", lambda value: require_result(value).is_ok, 1, 1)
         register("result_is_err", lambda value: not require_result(value).is_ok, 1, 1)
         register("result_value", result_value, 1, 1)
         register("result_error", result_error, 1, 1)
@@ -1209,7 +1310,6 @@ class Interpreter:
         register("range", bounded_range, 1, 3)
         register("push", push, 2, 2)
         register("concat", concat, 0, None)
-        register("join", join, 2, 2)
         register("extend", extend, 2, 2)
         register("first", lambda values: _first(sequence(values)), 1, 1)
         register("rest", lambda values: sequence(values)[1:], 1, 1)
@@ -1227,22 +1327,14 @@ class Interpreter:
         register("map_values", map_values_transform, 2, 2)
         register("split_limit", split_limit, 3, 3)
         register("is_finite", is_finite_value, 1, 1)
-        register("to_int", to_int_value, 1, 1)
         register("to_float", to_float_value, 1, 1)
-        register("try_int", lambda value: parse_result(to_int_value, value), 1, 1)
+        register("try_int", lambda value: parse_result(to_integer, value), 1, 1)
         register("try_float", lambda value: parse_result(to_float_value, value), 1, 1)
         register("parse_rfc3339", parse_rfc3339_value, 1, 1)
         register("try_rfc3339", lambda value: parse_result(parse_rfc3339_value, value), 1, 1)
         register("ok", ResultValue.ok, 1, 1)
         register("err", ResultValue.err, 1, 1)
-        register("map_ok", result_map_ok, 2, 2)
-        register("map_err", result_map_err, 2, 2)
-        register("zip_ok", zip2_ok, 2, 2)
-        register("zip3_ok", zip3_ok, 3, 3)
         register("result_is_ok", lambda value: require_result(value).is_ok, 1, 1)
-        register("result_is_err", lambda value: require_result(value).is_err, 1, 1)
-        register("result_value", lambda value: require_result(value).value, 1, 1)
-        register("result_error", lambda value: require_result(value).error, 1, 1)
         register("max_or", max_or, 2, 2)
         register("analysis_empty", analysis_empty, 0, 0)
         register("chunk", lambda values, width: self._chunk(sequence(values), width), 2, 2)
@@ -1328,20 +1420,21 @@ class Interpreter:
         register("research_kernel_catalog", research_kernel_catalog, 0, 1)
         register("research_kernel_plan", research_kernel_plan, 2, 2)
 
-        register("_contract_graph_check", self.system_functions.contract_graph_check, 1, 1)
-        register("_arena_slot", self.system_functions.arena_slot, 2, 2)
-        register("_worker_budget", self.system_functions.worker_budget, 5, 5)
-        register("_diff_reconcile", self.system_functions.diff_reconcile, 3, 3)
-        register("_reconcile_apply", self.system_functions.reconcile_apply, 3, 3)
-        register("_ephemeral_match", self.system_functions.ephemeral_match, 2, 2)
-        register("_guarded_mutation", self.system_functions.guarded_mutation, 5, 5)
-        register("_revision_log", self.system_functions.revision_log, 0, 0)
-        register("_lease_window", self.system_functions.lease_window, 3, 3)
-        register("_latency_measure", self.system_functions.latency_measure, 3, 3)
-        register("_latency_report", self.system_functions.latency_report, 0, 0)
-        register("_latency_reset", self.system_functions.latency_reset, 0, 0)
-        register("_local_only_check", self.system_functions.local_only_check, 3, 3)
-        register("_rollback_plan_check", self.system_functions.rollback_plan_check, 3, 3)
+        register("system_contract_graph_check", self.system_functions.contract_graph_check, 1, 1)
+        register("system_arena_slot", self.system_functions.arena_slot, 2, 2)
+        register("system_worker_budget", self.system_functions.worker_budget, 5, 5)
+        register("system_diff_reconcile", self.system_functions.diff_reconcile, 3, 3)
+        register("system_reconcile_apply", self.system_functions.reconcile_apply, 3, 3)
+        register("system_ephemeral_match", self.system_functions.ephemeral_match, 2, 2)
+        register("system_guarded_mutation", self.system_functions.guarded_mutation, 5, 5)
+        register("system_revision_log", self.system_functions.revision_log, 0, 0)
+        register("system_lease_window", self.system_functions.lease_window, 3, 3)
+        register("system_latency_measure", self.system_functions.latency_measure, 3, 3)
+        register("system_latency_report", self.system_functions.latency_report, 0, 0)
+        register("system_latency_reset", self.system_functions.latency_reset, 0, 0)
+        register("system_local_only_check", self.system_functions.local_only_check, 3, 3)
+        register("system_rollback_plan_check", self.system_functions.rollback_plan_check, 3, 3)
+
 
         def consent_check(token: Any, subject: Any, purpose: Any, scope: Any) -> bool:
             if self.consent_authority is None:
@@ -1497,6 +1590,7 @@ class Interpreter:
         register("pytyliki_benchmark", lambda bridge, count: self._require_pytyliki(bridge).benchmark(count), 2, 2)
         register("pytyliki_analyze_file", lambda bridge, path: self._require_pytyliki(bridge).analyze_file(path), 2, 2)
         register("pytyliki_write_json", lambda bridge, path: self._require_pytyliki(bridge).write_json(path), 2, 2)
+        from . import embedded
         register("embedded_targets", embedded.embedded_targets, 0, 0)
         register("embedded_profile", embedded.embedded_profile, 1, 1)
         register("embedded_toolchain", embedded.embedded_toolchain, 1, 1)
@@ -1625,6 +1719,7 @@ class Interpreter:
         from .gpu_telemetry import normalize_oplage_gpu_snapshot, load_oplage_gpu_snapshot
         from .ventusample import ventusample_metrics, compare_ventusample_packs
         from .native import pytyliki_norm, pytyliki_dot, pytyliki_distance, pytyliki_orthogonal
+        from .apps import run_app as run_application
         register("read_json", read_json, 1, 1)
         register("write_json", write_json, 2, 2)
         register("app_run", run_application, 2, 2)
@@ -1657,6 +1752,19 @@ class Interpreter:
         register("octa8_digest", _octa8.octa8_digest, 1, 1)
         register("octa8_assert_kind", _octa8.octa8_assert_kind, 2, 2)
         register("octa8_map", octa8_map_language, 2, 2)
+
+    def _fixed_integer(self, value: Any, type_name: str, token: Token) -> FixedInteger:
+        if not is_fixed_integer_type(type_name):
+            raise self._error(token, f"unsupported fixed-width integer type '{type_name}'")
+        if isinstance(value, FixedInteger) and value.type_name != type_name:
+            raise self._error(
+                token,
+                f"cannot initialize {type_name} with {value.type_name}; use a value of the same fixed-width type",
+            )
+        try:
+            return FixedInteger(value, type_name)
+        except (TypeError, ValueError) as error:
+            raise self._error(token, str(error)) from error
 
     @staticmethod
     def _require_pytyliki(value: Any) -> PytylikiBridge:
@@ -1941,10 +2049,14 @@ class Interpreter:
         *,
         span: Span | None = None,
     ) -> ReaperRuntimeError:
+        if not isinstance(token, Token):
+            candidate = getattr(token, "token", None)
+            if isinstance(candidate, Token):
+                token = candidate
         selected_span = span
         if selected_span is None:
             selected_span = token.span if token.kind != "BUILTIN" else self._active_span
-        mode = selected_span.syntax_mode if selected_span is not None else self.syntax_mode
+        mode = getattr(selected_span, "syntax_mode", getattr(token, "syntax_mode", self.syntax_mode))
         return ReaperRuntimeError(
             f"{self.filename}:{token.line}:{token.column}: {message}",
             code="RPR-R0001",

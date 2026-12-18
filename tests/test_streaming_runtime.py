@@ -114,6 +114,31 @@ emit result_is_err(excessive_precision)
         )
         self.assertEqual(output, ["503", "18.4", "true", "datetime", "true", "true"])
 
+    def test_strict_conversion_and_finite_value_builtins(self) -> None:
+        output = self.run_source(
+            """
+emit is_finite(12)
+emit is_finite(1.25)
+emit is_finite("not-a-number")
+emit to_int("-503")
+emit to_float("18.4")
+emit kind(parse_rfc3339("2026-11-24T02:45:00Z"))
+"""
+        )
+        self.assertEqual(output, ["true", "true", "false", "-503", "18.4", "datetime"])
+
+        for source, message in (
+            ('emit to_int(true)', "booleans"),
+            ('emit to_int(1.5)', "whole number"),
+            ('emit to_int("１２")', "ASCII decimal digits"),
+            ('emit to_float(false)', "booleans"),
+            ('emit to_float("NaN")', "ASCII decimal number"),
+            ('emit parse_rfc3339("2026-11-24T02:45:00")', "explicit timezone"),
+        ):
+            with self.subTest(source=source):
+                with self.assertRaisesRegex(Exception, message):
+                    self.run_source(source)
+
     def test_map_alter_is_atomic_and_analysis_has_standard_empty_shape(self) -> None:
         output = self.run_source(
             """

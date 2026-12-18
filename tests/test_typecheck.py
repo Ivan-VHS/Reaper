@@ -75,6 +75,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
 
     def test_typed_parameters_and_return_types_are_checked(self):
         valid = check_source("""
+        @mode flow
         craft add(left: Int, right: Int) -> Int {
             yield left + right
         }
@@ -83,6 +84,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertTrue(valid.ok, valid.as_dict())
 
         invalid_argument = check_source("""
+        @mode flow
         craft add(left: Int, right: Int) -> Int {
             yield left + right
         }
@@ -93,6 +95,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
 
     def test_explicit_return_type_is_checked(self):
         result = check_source("""
+        @mode flow
         craft invalid() -> Int {
             yield "not an integer"
         }
@@ -102,6 +105,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
 
     def test_generic_function_infers_type_arguments(self):
         result = check_source("""
+        @mode flow
         craft identity<T>(value: T) -> T {
             yield value
         }
@@ -116,6 +120,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
 
     def test_generic_trait_bounds_reject_unsupported_types(self):
         result = check_source("""
+        @mode flow
         craft twice<T: Numeric>(value: T) -> T {
             yield value * 2
         }
@@ -129,6 +134,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
 
     def test_result_and_option_generic_types_are_checked(self):
         result = check_source("""
+        @mode flow
         craft parse_count(value: Int) -> Result<Int, Text> {
             when value >= 0 {
                 yield ok(value)
@@ -148,6 +154,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
 
     def test_result_and_option_type_arity_is_checked(self):
         result = check_source("""
+        @mode flow
         craft invalid() -> Result<Int> {
             yield ok(1)
         }
@@ -157,6 +164,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
 
     def test_function_effect_contracts_are_enforced(self):
         valid = check_source("""
+        @mode flow
         craft announce(message: Text) -> Nothing effects(console) {
             say(message)
         }
@@ -167,6 +175,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertTrue(valid.ok, valid.as_dict())
 
         invalid = check_source("""
+        @mode flow
         craft announce(message: Text) -> Nothing effects(console) {
             say(message)
         }
@@ -179,6 +188,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
 
     def test_unknown_effect_names_are_rejected(self):
         result = check_source("""
+        @mode flow
         craft run() -> Nothing effects(telepathy) {
             yield nothing
         }
@@ -189,7 +199,7 @@ class StaticTypeCheckerTests(unittest.TestCase):
     def test_reference_types_are_preserved_in_signature_metadata(self):
         from reaper.parser import parse
 
-        tree = parse("craft borrow(value: &Item) -> &Item { yield value }")
+        tree = parse("@mode flow\ncraft borrow(value: &Item) -> &Item { yield value }")
         signature = tree.children[0].metadata
         self.assertEqual(signature["parameter_types"], ("&Item",))
         self.assertEqual(signature["return_type"], "&Item")
