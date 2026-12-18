@@ -1,0 +1,43 @@
+name: Ecosystem Repository Registry
+
+on:
+  pull_request:
+    paths:
+      - "ecosystem/repository_registry.v1.rpr"
+      - ".architecture/ecosystem-repository-registry.v1.json"
+      - "schemas/ecosystem-repository-registry.v1.schema.json"
+      - "docs/ECOSYSTEM_REPOSITORY_INTEGRATION_V1.md"
+      - ".github/workflows/ecosystem-repository-registry.yml"
+  push:
+    branches: [main, "chore/**", "feat/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecosystem-repository-registry-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate JSON syntax
+        run: |
+          python -m json.tool .architecture/ecosystem-repository-registry.v1.json > /dev/null
+          python -m json.tool schemas/ecosystem-repository-registry.v1.schema.json > /dev/null
+      - name: Check Reaper registry source
+        run: python -m reaper --check ecosystem/repository_registry.v1.rpr
+      - name: Execute Reaper registry conformance fixture
+        run: |
+          set -euo pipefail
+          python -m reaper ecosystem/repository_registry.v1.rpr | tee ecosystem-repository-registry.txt
+          grep -qx "ECOSYSTEM_REPOSITORY_REGISTRY_V1:PASS" ecosystem-repository-registry.txt
