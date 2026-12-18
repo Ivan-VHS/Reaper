@@ -49,6 +49,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install C toolchain and libcurl
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake libcurl4-openssl-dev
+      - name: Restore compressed C17 adapter source
+        run: gzip -dc applications/chatgpt_code_helper/native/chatgpt_host.c.gz > applications/chatgpt_code_helper/native/chatgpt_host.c
       - name: Configure
         run: cmake -S applications/chatgpt_code_helper/native -B build/chatgpt-host -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Build
