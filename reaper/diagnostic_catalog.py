@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import asdict, dataclass
 import re
-from .errors import ExecutionLimitError, LexError, ParseError, ReaperError, ReaperRuntimeError
+from .errors import FAILURE_KINDS, ExecutionLimitError, LexError, ParseError, ReaperError, ReaperRuntimeError
 from .maza import MazaError
 
 _DEFINITIONS = {
@@ -16,6 +16,29 @@ _DEFINITIONS = {
     "RPR-W0001": {"code":"RPR-W0001","severity":"warning","title":"Incomplete delimiter","summary":"The document contains an opening delimiter without a matching closer.","causes":"The user may still be typing, or the closing delimiter may have been omitted.","help":"Add the matching closing delimiter. This warning is intentionally non-fatal while editing an incomplete document."},
 
 }
+
+_FAILURE_TEXT = {
+    "error": ("Generic runtime failure", "A runtime operation failed without a more specific classification.", "The operation returned an invalid state or violated a runtime contract.", "Inspect the operation and its inputs before retrying."),
+    "bug": ("Program bug", "Program logic or implementation behaved incorrectly.", "An invalid assumption, incorrect branch, or implementation defect.", "Inspect the source and add a regression test before retrying."),
+    "glitch": ("Transient glitch", "A temporary interruption prevented the operation from completing.", "A short-lived dependency, service, or transport disruption.", "Retry only through a bounded retry policy after checking whether the operation is safe to repeat."),
+    "mistake": ("Input mistake", "The supplied input or requested operation is invalid.", "A malformed value, missing field, or incorrect user-supplied parameter.", "Correct the input; repeating the same operation will not resolve this failure."),
+    "fault": ("Environment or resource fault", "An environment, dependency, or resource prevented the operation from completing.", "An unavailable resource, exhausted handle, dependency failure, or host condition.", "Restore the resource or environment, then retry only when the operation is safe to repeat."),
+    "flaw": ("Design flaw", "A design assumption or invariant is not valid for this execution.", "A missing invariant, incomplete design constraint, or invalid model assumption.", "Review the design and strengthen the invariant before retrying."),
+    "defect": ("Component defect", "A component did not satisfy its documented contract.", "An inconsistent interface, broken precondition, or invalid component result.", "Repair the component contract and add a conformance test."),
+    "blunder": ("Usage blunder", "An API or operation was invoked in the wrong order or context.", "A call-order mistake, invalid lifecycle sequence, or API misuse.", "Correct the call sequence and verify the component lifecycle."),
+    "screwup": ("Operational screwup", "An operational or procedural step was performed incorrectly.", "An incorrect procedure, deployment step, or manual operation.", "Correct the procedure and verify the resulting state before continuing."),
+    "issue": ("Warning-level issue", "A condition requires triage but is classified as a warning.", "A degraded state or non-fatal condition that still needs attention.", "Triage the condition and decide whether it needs remediation."),
+}
+for _kind, _spec in FAILURE_KINDS.items():
+    _title, _summary, _causes, _help = _FAILURE_TEXT[_kind]
+    _DEFINITIONS[_spec["code"]] = {
+        "code": _spec["code"],
+        "severity": _spec["severity"],
+        "title": _title,
+        "summary": _summary,
+        "causes": _causes,
+        "help": _help,
+    }
 
 _UKRAINIAN_TEXT = {
     "RPR-E0000": (
