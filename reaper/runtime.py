@@ -1562,6 +1562,7 @@ class Interpreter:
         register("pytyliki_benchmark", lambda bridge, count: self._require_pytyliki(bridge).benchmark(count), 2, 2)
         register("pytyliki_analyze_file", lambda bridge, path: self._require_pytyliki(bridge).analyze_file(path), 2, 2)
         register("pytyliki_write_json", lambda bridge, path: self._require_pytyliki(bridge).write_json(path), 2, 2)
+        from . import embedded
         register("embedded_targets", embedded.embedded_targets, 0, 0)
         register("embedded_profile", embedded.embedded_profile, 1, 1)
         register("embedded_toolchain", embedded.embedded_toolchain, 1, 1)
