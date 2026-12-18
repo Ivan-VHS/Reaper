@@ -121,6 +121,8 @@
       "maturity": "source_only",
       "reaper_relationship": "Reaper owns general language and federation policy; Ynifed owns decision snapshots, YNI manifest semantics, provenance, archive lifecycle and read-only impact traces.",
       "local_authority": [
+        ".architecture/reaper-integration-profile.v1.json",
+        "docs/REAPER_INTEGRATION_BOUNDARY_V1.md",
         ".vhs/workstream-map.v1.json",
         "AGENTS.md",
         "src/**/*.rpr",
@@ -137,6 +139,8 @@
       "maturity": "source_only",
       "reaper_relationship": "Uses Reaper source-level contracts for policy and workflow semantics; MEMENTO owns RIFT domain state, persistence, undo and presentation behavior.",
       "local_authority": [
+        ".architecture/reaper-integration-profile.v1.json",
+        "docs/REAPER_INTEGRATION_BOUNDARY_V1.md",
         "AGENTS.md",
         "rift/*.rpr",
         "tests/rift_contract_checks.rpr"
@@ -152,6 +156,8 @@
       "maturity": "ci_conformance",
       "reaper_relationship": "Uses Reaper as the canonical readable policy source and CI conformance runtime; SAM owns merge eligibility, queue planning, receipts and the GitHub auto-merge actuator.",
       "local_authority": [
+        ".architecture/reaper-integration-profile.v1.json",
+        "docs/REAPER_INTEGRATION_BOUNDARY_V1.md",
         "policy/merge_queue_policy.rpr",
         "contracts/merge_gate.v1.json",
         ".github/workflows/polyglot-contracts.yml"
@@ -167,6 +173,8 @@
       "maturity": "documentation_only",
       "reaper_relationship": "Uses the shared code and repository governance standard for technical assets only; Kungen's curriculum, historical sources and practice guidance remain Kungen-owned.",
       "local_authority": [
+        ".architecture/reaper-integration-profile.v1.json",
+        "docs/REAPER_INTEGRATION_BOUNDARY_V1.md",
         "docs/reference/practitioner-standard.md",
         "docs/UNIFIED_DOCUMENTATION_STANDARD.md",
         ".github/workflows/validate-docs.yml"
