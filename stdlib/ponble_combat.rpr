@@ -79,6 +79,14 @@ export craft ponble_neutral_recover(current) {
     yield ponble_stamina_recover(current, 4)
 }
 
+export craft ponble_defense_effective(action, unblockable) {
+    when (action != "D" and action != "R") or
+         kind(unblockable) != "boolean" or unblockable {
+        yield false
+    }
+    yield true
+}
+
 export craft ponble_dodge_momentum(current_momentum) {
     when not ponble_integer_between(current_momentum, 0, 100) { yield 0 }
     when current_momentum + 18 > 100 { yield 100 }
