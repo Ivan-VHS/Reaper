@@ -7,7 +7,7 @@ from typing import Any, Callable
 
 from .errors import ReaperRuntimeError
 from .lexer import Token
-from .streaming import ResultValue
+from .runtime import ResultValue
 
 BUILTIN_NAMES = frozenset({
     "ok", "err", "is_ok", "is_err", "unwrap", "unwrap_or", "result_map",
