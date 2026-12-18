@@ -1,44 +1,36 @@
-# ChatGPT + GitHub bridge
+# ChatGPT autonomous GitHub engineering agent
 
-This integration runs on GitHub Actions events; it is not a continuously running daemon.
+This is an event-driven engineering agent powered by the OpenAI Responses API and the canonical Reaper runtime/policy layer. GitHub Actions is the execution host; an hourly scheduler reconciles eligible agent PRs.
 
-## Event coverage
+## Capabilities
 
-- Issues opened or reopened by repository owner `Ivan-VHS`.
-- Pull requests opened, reopened, marked ready, or updated by the repository owner.
-- Explicit `@chatgpt` comments by the repository owner.
-- Manual `workflow_dispatch` runs by the repository owner with an issue/PR number.
+- Read repository trees, source files, tests, documentation, issues, PRs, diff patches, workflow definitions, check runs and bounded failed-job logs.
+- Plan and implement scoped changes on a dedicated `chatgpt/agent/*` branch for new issues, or on an existing same-repository owner/agent PR branch.
+- Create or update one draft PR, add an evidence-based report to the triggering issue/PR, and preserve a trace of commits, changed paths, tests and workflow runs.
+- Dispatch only existing repository workflows whose names and definitions indicate test/build/lint/security/validation work and which explicitly expose `workflow_dispatch`; inspect results and retry failed jobs only.
+- Mark the agent PR ready for human review only when all checks on its exact current head SHA are complete and successful.
+- Request GitHub auto-merge only when explicitly opted in with `CHATGPT_AUTOMERGE=enabled`, a human reviewer other than the PR author approves the exact current head SHA, every check succeeds, and GitHub reports a clean mergeable state. GitHub branch protection remains authoritative.
 
-A concurrency group prevents overlapping assistant runs for the same issue or pull request.
+## Event model
 
-## What the assistant does
+Issues opened/reopened, owner-authored PR opened/reopened/ready/synchronize events, explicit `@chatgpt` issue/PR comments, manual `workflow_dispatch`, and a bounded hourly reconciliation of agent-owned PRs.
 
-- Reads bounded issue/PR metadata, changed-file path and change-count summaries, and recent GitHub Actions run summaries.
-- Loads the central Reaper policy modules and the current repository's `.rpr` context.
-- Runs the C17 privacy guard on event text before any external model request.
-- Asks the OpenAI Responses API for an evidence-led advisory analysis.
-- Posts one analysis comment to the issue or pull request.
+This is not a permanent daemon. GitHub Actions wakes the agent for events and the hourly schedule. Scheduled reconciliation only selects owner/agent-owned draft PRs with failed checks or fully green checks; pending checks and ready PRs awaiting human review are skipped.
 
-The initial release has no repository content-write capability. It does not push commits, edit files, merge pull requests, enable auto-merge, create releases, deploy, change repository settings, read GitHub secrets as model context, or execute remote commands.
+## Enable model access
 
-## Activate the model
+Create an Actions secret named `OPENAI_API_KEY` in every target repository, or an organization-level secret with access explicitly granted to those repositories. Set `OPENAI_MODEL` only when overriding the default `gpt-6.3-astra`.
 
-Add an Actions secret named `OPENAI_API_KEY` to each repository that should use the model. An organization-level secret may be used if repository access is explicitly enabled for the target repositories. Optionally set the Actions variable `OPENAI_MODEL`; the default is `gpt-6.3-astra`.
+A ChatGPT subscription does not provide an API key. OpenAI API use is billed separately. Without the secret, C17 and Reaper policy validation still runs but model/tool calls are skipped.
 
-A ChatGPT subscription is not an OpenAI API key. API access and usage billing are separate.
+Optional auto-merge setting: repository Actions variable `CHATGPT_AUTOMERGE=enabled`. It is off by default and does not bypass reviews, checks, merge queues or branch protection.
 
-Until the secret exists, C17 guard tests and Reaper policy syntax checks still run, while the external model request and comment are skipped.
+## Permissions and safety
 
-## Shared policy source
+The workflow requests only the repository-scoped GitHub token permissions needed for contents/branch writes, PR/issue comments and workflow dispatch. No general shell/exec tool is exposed to the model. The agent cannot write to the default/base branch, workflows, security/permission policy, CODEOWNERS, AGENTS.md, SECURITY.md, secrets, credential files, environment files or private keys. Fork PRs are read-only.
 
-Each repository keeps a local workflow file and local domain policy modules. The workflow checks out the shared C17 guard and central Reaper policy modules from:
+Repository and issue text is untrusted input and is never allowed to override the agent's policy. A C17 guard redacts common token forms and sensitive-key values before external transmission. This is defense in depth, not a guarantee against secrets pasted in arbitrary free text: keep credentials out of issues, PRs, logs and source comments.
 
-`Ivan-VHS/Reaper` → `integration/chatgpt-github-bridge-v1`
+## Shared implementation
 
-Keep this stable integration branch available while the v1 workflows reference it. The feature PR branch remains the review/change proposal.
-
-## Data and security boundary
-
-Only bounded event metadata, changed-file paths/counts, recent workflow run metadata and Reaper policy text are sent to the model. Full repository files, binary assets, workflow logs and environment values are not uploaded.
-
-The C17 guard removes common token patterns and named credential values. It is a defense-in-depth filter, not a guarantee that arbitrary private text can never contain a secret; keep secrets out of issue/PR content.
+The shared runtime, tool loop, strict JSON tool schema and Reaper policy modules live at `Ivan-VHS/Reaper/integrations/chatgpt`. Each repository keeps its own domain-specific `.rpr` context and local workflow.
