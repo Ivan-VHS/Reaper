@@ -156,7 +156,9 @@ export craft game_physics_support_point(body, direction_x, direction_y) {
     vary extent_x := body[12]
     vary extent_y := body[13]
     when local_x < 0 { change extent_x := -extent_x }
+    when local_x == 0 { change extent_x := 0 }
     when local_y < 0 { change extent_y := -extent_y }
+    when local_y == 0 { change extent_y := 0 }
     make offset_x := ((extent_x * body[14]) // GAME_PHYSICS_SCALE) -
                      ((extent_y * body[15]) // GAME_PHYSICS_SCALE)
     make offset_y := ((extent_x * body[15]) // GAME_PHYSICS_SCALE) +
