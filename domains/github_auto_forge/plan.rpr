@@ -103,6 +103,10 @@ export craft forge_check_summary(checks) {
                     change infrastructure_error := infrastructure_error + 1
                     when check[2] { change blockers := blockers + 1 }
                 }
+                when check[1] == "unknown" {
+                    change unknown := unknown + 1
+                    change blockers := blockers + 1
+                }
                 when not contains(FORGE_CHECK_STATES, check[1]) {
                     change valid := false
                     change unknown := unknown + 1
