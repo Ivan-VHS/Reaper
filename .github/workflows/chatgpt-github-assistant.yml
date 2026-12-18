@@ -1,4 +1,5 @@
 name: ChatGPT Autonomous GitHub Agent
+# Shared Reaper runtime pinned: 62c36db8ff70ffe5e183ec0e59b1456cd4661fa0
 
 on:
   issues:
