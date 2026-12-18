@@ -88,9 +88,10 @@ static int sensitive_key_at(const char *input,
                             size_t offset,
                             size_t *key_end) {
     static const char *const keys[] = {
-        "authorization", "api_key", "api-key", "access_token",
-        "refresh_token", "token", "password", "secret", "private_key",
-        "private-key", "client_secret"
+        "authorization", "api_key", "api-key", "openai_api_key",
+        "github_token", "gh_token", "access_token", "refresh_token",
+        "token", "password", "secret", "private_key", "private-key",
+        "gh_app_private_key", "client_secret"
     };
     size_t key_start = offset;
     size_t index;
