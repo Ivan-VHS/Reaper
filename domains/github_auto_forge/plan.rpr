@@ -40,10 +40,11 @@ export craft forge_plan_validate(plan) {
 # Check rows are [check_id, state, required]. Skipped/unavailable checks are never passes.
 export craft forge_check_summary(checks) {
     when kind(checks) != "list" {
-        yield [FORGE_CHECK_SUMMARY_SCHEMA, false, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+        yield [FORGE_CHECK_SUMMARY_SCHEMA, false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
     }
 
     vary total := 0
+    vary required_count := 0
     vary passed := 0
     vary failed := 0
     vary skipped_optional := 0
@@ -77,6 +78,7 @@ export craft forge_check_summary(checks) {
                     change valid := false
                     change blockers := blockers + 1
                 }
+                when check[2] { change required_count := required_count + 1 }
                 when check[1] == "passed" { change passed := passed + 1 }
                 when check[1] == "failed" {
                     change failed := failed + 1
@@ -116,25 +118,25 @@ export craft forge_check_summary(checks) {
         }
     }
 
-    when total == 0 {
+    when total == 0 or required_count == 0 {
         change valid := false
         change blockers := blockers + 1
     }
-    yield [FORGE_CHECK_SUMMARY_SCHEMA, valid, total, passed, failed, skipped_optional, skipped_required, unavailable_required, timed_out, infrastructure_error, unknown, blockers]
+    yield [FORGE_CHECK_SUMMARY_SCHEMA, valid, total, required_count, passed, failed, skipped_optional, skipped_required, unavailable_required, timed_out, infrastructure_error, unknown, blockers]
 }
 
 export craft forge_check_summary_well_formed(summary) {
     when kind(summary) != "list" { yield false }
-    when size(summary) != 12 { yield false }
+    when size(summary) != 13 { yield false }
     when summary[0] != FORGE_CHECK_SUMMARY_SCHEMA { yield false }
     when kind(summary[1]) != "boolean" or not summary[1] { yield false }
-    when summary[2] < 1 { yield false }
+    when summary[2] < 1 or summary[3] < 1 { yield false }
     yield true
 }
 
 export craft forge_check_summary_valid(summary) {
     when not forge_check_summary_well_formed(summary) { yield false }
-    when summary[11] != 0 { yield false }
+    when summary[12] != 0 { yield false }
     yield true
 }
 
