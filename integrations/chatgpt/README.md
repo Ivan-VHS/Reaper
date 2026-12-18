@@ -1,6 +1,6 @@
 # ChatGPT autonomous GitHub engineering agent
 
-This is an event-driven engineering agent powered by the OpenAI Responses API and the canonical Reaper runtime/policy layer. GitHub Actions is the execution host; the hourly scheduler reconciles eligible agent PRs.
+This is an event-driven engineering agent powered by the OpenAI Responses API and the canonical Reaper runtime/policy layer. GitHub Actions is the execution host; an hourly scheduler reconciles eligible agent PRs.
 
 ## Capabilities
 
