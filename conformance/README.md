@@ -19,7 +19,7 @@ Run the executable source-language seed corpus:
 python -m unittest tests.test_conformance -v
 ```
 
-The existing harness runs fixtures on the tree-walk compatibility implementation and bytecode VM, checks normalized AST/IR golden snapshots, and compiles/runs only fixtures whose manifest explicitly marks native support. The Game Forge registry, 101-stage roadmap catalog and Reaper game-logic fixtures are native-unsupported because their imported list/catalog surface is outside the current scalar AOT subset. These fixtures verify only their Reaper contracts, not native platform execution.
+The existing harness runs fixtures on the tree-walk compatibility implementation and bytecode VM, checks normalized AST/IR golden snapshots, and compiles/runs only fixtures whose manifest explicitly marks native support. The Game Forge registry, 101-stage roadmap catalog, game-logic fixtures and game-native-mechanisms fixture are native-unsupported because their imported list/catalog surface is outside the current scalar AOT subset. The System Runtime host-operation registry has a separate native C17 regression; its fake adapter does not access physical devices. These fixtures verify only their Reaper contracts, not native platform execution.
 
 ## Plan IR v1 suite
 
