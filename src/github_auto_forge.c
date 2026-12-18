@@ -32,7 +32,7 @@ static int duplicate_check_id(
 ) {
     size_t index;
     for (index = 0u; index < before; ++index) {
-        if (strcmp(checks[index].id, id) == 0) {
+        if (valid_check_id(checks[index].id) && strcmp(checks[index].id, id) == 0) {
             return 1;
         }
     }
