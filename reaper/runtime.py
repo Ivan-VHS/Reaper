@@ -569,6 +569,12 @@ class Interpreter:
         raise self._error(token, "unary '-' expects a number")
 
     def _binary(self, operator: str, left: Any, right: Any, token: Token) -> Any:
+        fixed_type = left.type_name if isinstance(left, FixedInteger) else None
+        right_fixed_type = right.type_name if isinstance(right, FixedInteger) else None
+        if fixed_type is not None and right_fixed_type is not None and fixed_type != right_fixed_type:
+            raise self._error(token, f"cannot combine fixed-width values of type {fixed_type} and {right_fixed_type}")
+        if fixed_type is None:
+            fixed_type = right_fixed_type
         if operator == "..":
             if type(left) is not int or type(right) is not int:
                 raise self._error(token, "'...' inclusive ranges require whole-number bounds")
