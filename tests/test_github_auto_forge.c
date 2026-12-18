@@ -89,6 +89,20 @@ static void ci_security_revision_and_rollback_are_mandatory(void) {
     }
 }
 
+static void all_optional_checks_cannot_release(void) {
+    const ReaperGitHubForgeCheck checks[] = {
+        {"optional-lint", REAPER_GITHUB_FORGE_CHECK_PASSED, 0},
+        {"optional-docs", REAPER_GITHUB_FORGE_CHECK_SKIPPED, 0}
+    };
+    ReaperGitHubForgeEvidence evidence = complete_evidence(checks, 2u);
+    evidence.trusted_maintainer_approval = 1;
+    {
+        ReaperGitHubForgeDecision decision = reaper_github_auto_forge_evaluate(&evidence);
+        assert(decision.state == REAPER_GITHUB_FORGE_BLOCKED);
+        assert((decision.blockers & REAPER_GITHUB_FORGE_BLOCK_NO_REQUIRED_CHECKS) != 0u);
+    }
+}
+
 static void empty_and_invalid_inputs_fail_closed(void) {
     ReaperGitHubForgeDecision decision = reaper_github_auto_forge_evaluate(NULL);
     assert(decision.state == REAPER_GITHUB_FORGE_BLOCKED);
@@ -117,7 +131,8 @@ int main(void) {
     required_fail_skip_unavailable_and_timeout_block();
     infrastructure_and_unknown_states_fail_closed();
     ci_security_revision_and_rollback_are_mandatory();
+    all_optional_checks_cannot_release();
     empty_and_invalid_inputs_fail_closed();
-    puts("native GitHub Auto-Forge gate tests: 5 groups passed");
+    puts("native GitHub Auto-Forge gate tests: 6 groups passed");
     return 0;
 }
