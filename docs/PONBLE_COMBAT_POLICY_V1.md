@@ -18,23 +18,23 @@ The native C++20 game remains authoritative for rendering, input polling, animat
 - `tests/ponble_combat_policy.rpr` — positive and negative source-level assertions.
 - `tests/test_ponble_combat_policy.py` — runs the same source through the tree-walk reference runtime and bytecode VM.
 
-The implementation uses only the currently documented .rpr surface: `export make`, `export craft`, lists, `kind`, `size`, `each`, `when`, `yield`, calls, `and`, `or`, `not`, arithmetic and `//`. It does not depend on proposed V.E.R.S.E. syntax or reserved tokens.
+The numeric helpers bound combat values to one million to keep integer arithmetic deterministic within the portable range. The implementation uses only the currently documented .rpr surface: `export make`, `export craft`, lists, `kind`, `size`, `each`, `when`, `yield`, calls, `and`, `or`, `not`, arithmetic and `//`. It does not depend on proposed V.E.R.S.E. syntax or reserved tokens.
 
 ## Rules represented
 
 | Rule | Reaper policy |
 |---|---|
 | Input grammar | Only `P`, `K`, `G`, `F`, `D`, `R`; at most ten raw inputs |
-| Defensive costs | Dodge 22 stamina; Parry 20 |
+| Action admission | Dodge 22 stamina; Parry 20; Fake-Out 14 once per round. P/K move stamina is size-dependent and is deliberately not guessed by this helper. |
 | Fake-Out | 14 stamina |
 | Stamina | Guard +12; neutral +4; clamp at 100 |
 | Parry counter | Greater of 55 or one fifth of incoming base damage; Ren receives +30% |
 | Perfect Guard | `G` or `R` during the final 200 ms of the current 780 ms cell; unblockable attacks cannot be perfect-guarded |
 | Perfect Guard counter | 120; Ren 156 |
-| Anti-spam heat | Standard damage penalty 15% per heat point; Akira 10%; damage floors at zero |
-| Overdrive | At 100 Momentum, next damage value receives +25% |
-| Arena finisher | `PKPK` in cell 7 or 8 when target HP is strictly below 15% of maximum |
-| Desperation | Below 35% HP and a five-input route; the route itself is not claimed to be an approved character formula |
+| Anti-spam heat | After three identical P/K/G inputs, each further repeat adds one heat point; standard damage penalty 15% and priority −1 per point; Akira P-containing routes use 10% damage penalty |
+| Overdrive | At 100 Momentum, next damage receives +25% and the meter is consumed down to 35 |
+| Arena finisher | Final-cell `PKPK` when target HP is strictly below 15% of maximum; 440 damage for Zero-9, 500 for other fighters |
+| Desperation | Below 35% HP and a five-input route; current tuning is 280 damage / priority 8. Placeholder character routes are not treated as approved formulas |
 
 ## Deliberate exclusions
 
