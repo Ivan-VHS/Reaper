@@ -754,6 +754,23 @@ class Interpreter:
         def register(name: str, callback: Callable[..., Any], minimum: int, maximum: int | None = None) -> None:
             self.globals.define(name, Builtin(name, callback, minimum, maximum))
 
+        def max_or(left: Any, right: Any) -> Any:
+            if isinstance(left, bool) or isinstance(right, bool):
+                raise TypeError("max_or() expects comparable non-boolean values")
+            try:
+                return left if left >= right else right
+            except TypeError as error:
+                raise TypeError("max_or() arguments must be mutually comparable") from error
+
+        def analysis_empty() -> dict[str, Any]:
+            return {
+                "total_lines": 0,
+                "valid_lines": 0,
+                "malformed_lines": 0,
+                "server_errors": 0,
+                "by_service": {},
+            }
+
         register("maza_status", self.maza.status, 1, 1)
         register("maza_links", self.maza.links, 0, 0)
         register("maza_refresh", self.maza.refresh, 1, 1)
@@ -1670,6 +1687,7 @@ class Interpreter:
         from .gpu_telemetry import normalize_oplage_gpu_snapshot, load_oplage_gpu_snapshot
         from .ventusample import ventusample_metrics, compare_ventusample_packs
         from .native import pytyliki_norm, pytyliki_dot, pytyliki_distance, pytyliki_orthogonal
+        from .apps import run_app as run_application
         register("read_json", read_json, 1, 1)
         register("write_json", write_json, 2, 2)
         register("app_run", run_application, 2, 2)
