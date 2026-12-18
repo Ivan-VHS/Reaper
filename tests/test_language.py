@@ -340,6 +340,7 @@ class RuntimeTests(unittest.TestCase):
             "flaw": ("RPR-L0100", "false", "review-invariant-or-design"),
             "defect": ("RPR-D0100", "false", "repair-component-contract"),
             "blunder": ("RPR-U0100", "false", "correct-call-sequence"),
+            "screwup": ("RPR-S0100", "false", "correct-procedure"),
             "issue": ("RPR-I0100", "false", "triage-condition"),
         }
         for kind, (code, retryable, action) in cases.items():
