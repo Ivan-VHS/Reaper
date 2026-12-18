@@ -2,6 +2,9 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+#ifndef OutputDir
+  #define OutputDir "dist\\installer"
+#endif
 #ifndef AppSourceDir
   #define AppSourceDir "package"
 #endif
