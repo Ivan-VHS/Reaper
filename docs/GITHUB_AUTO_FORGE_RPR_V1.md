@@ -53,7 +53,7 @@ Each check is [check_id, state, required]. States are:
 - infrastructure-error
 - unknown
 
-An empty check set and a suite with no required checks are invalid. Required skipped/unavailable/timed-out/infrastructure-error/failed checks block progress. Unknown states always block. Optional skipped or unavailable checks remain visible and are not reported as passed. A healthy fix baseline produces no-op, not an unnecessary AI patch.
+An empty check set and a suite with no required checks are invalid. Required skipped/unavailable/timed-out/infrastructure-error/failed checks block progress. Unknown states always block. Optional skipped and unavailable checks remain separately counted and are never reported as passed. A healthy fix baseline produces no-op, not an unnecessary AI patch.
 
 ## Patch and release policy
 
