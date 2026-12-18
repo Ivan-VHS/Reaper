@@ -26,7 +26,7 @@ Reaper is a programming language for expressing ordered data transformations, ty
 
 [**Download Reaper Studio — Windows x64**](https://github.com/Ivan-VHS/Reaper/releases)
 
-The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
+Version tags (v*) publish both the standalone Reaper Studio desktop ZIP and a universal Python runtime wheel (reaper_lang-<version>-py3-none-any.whl). The wheel installs the reference CLI/runtime separately from Studio; Reaper Studio continues to use the same documented runtime and host paths.
 
 
 ## Language model
