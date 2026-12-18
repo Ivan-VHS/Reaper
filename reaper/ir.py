@@ -140,6 +140,9 @@ class _Lowerer:
             else:
                 self.emit("CONST", None, node)
             self.emit("RETURN", None, node)
+        elif node.kind == "throw":
+            self.expression(children[0])
+            self.emit("THROW", None, node)
         elif node.kind == "function":
             name, parameters = node.value
             nested = _Lowerer(self.source_name)
@@ -152,6 +155,23 @@ class _Lowerer:
             )
             self.emit("MAKE_FUNCTION", function, node.token)
             self.emit("DEFINE", (name, False), node.token)
+        elif node.kind == "attempt":
+            handler_specs, has_final = node.value
+
+            def lower_block(block: Node, name: str) -> IRFunction:
+                nested = _Lowerer(self.source_name)
+                nested.scoped_block(block)
+                return IRFunction(name, (), tuple(nested.code), span=block.span)
+
+            body_code = lower_block(children[0], "__attempt_body__")
+            cursor = 1
+            handler_code = []
+            for index, (kind, name) in enumerate(handler_specs):
+                handler_block = lower_block(children[cursor], f"__recover_{kind or 'all'}_{index}__")
+                handler_code.append((kind, name, handler_block))
+                cursor += 1
+            final_code = lower_block(children[cursor], "__attempt_finally__") if has_final else None
+            self.emit("ATTEMPT", (body_code, tuple(handler_code), final_code), node)
         elif node.kind == "when":
             self.expression(children[0])
             no_jump = self.emit("JUMP_IF_FALSE", None, node)
@@ -333,7 +353,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW",
 }
 
 
@@ -354,6 +374,13 @@ def lower(tree: Node, source_name: str = "<memory>") -> CanonicalIR:
             if instruction.op == "MAKE_FUNCTION":
                 function = instruction.argument
                 map_code(function.code, function.name)
+            elif instruction.op == "ATTEMPT":
+                body_code, handlers, final_code = instruction.argument
+                map_code(body_code.code, f"{scope}::<attempt-body>")
+                for kind, name, handler_code in handlers:
+                    map_code(handler_code.code, f"{scope}::<recover:{kind or 'all'}:{name}>")
+                if final_code is not None:
+                    map_code(final_code.code, f"{scope}::<attempt-finally>")
 
     map_code(code, "<module>")
     module = CanonicalIR(
@@ -484,6 +511,33 @@ def verify(module: CanonicalIR) -> None:
                 if len(set(function.parameters)) != len(function.parameters):
                     raise IRVerificationError(f"{where}: function parameter names must be unique")
                 check(function.code, function.name)
+
+            elif op == "ATTEMPT":
+                if not isinstance(argument, tuple) or len(argument) != 3:
+                    raise IRVerificationError(f"{where}: ATTEMPT requires (body, handlers, finally)")
+                body_code, handlers, final_code = argument
+
+                def check_attempt_block(block: Any, block_label: str) -> None:
+                    if not isinstance(block, IRFunction):
+                        raise IRVerificationError(f"{where}: {block_label} must be an IRFunction block")
+                    if block.parameters:
+                        raise IRVerificationError(f"{where}: {block_label} cannot have parameters")
+                    validate_span(block.span, where)
+                    check(block.code, block_label)
+
+                check_attempt_block(body_code, f"{label}::<attempt-body>")
+                if not isinstance(handlers, tuple):
+                    raise IRVerificationError(f"{where}: recovery handlers must be an immutable tuple")
+                for handler_index, handler in enumerate(handlers):
+                    if not isinstance(handler, tuple) or len(handler) != 3:
+                        raise IRVerificationError(f"{where}: recovery handler {handler_index} is malformed")
+                    kind, name, handler_block = handler
+                    if kind is not None and (not isinstance(kind, str) or not kind):
+                        raise IRVerificationError(f"{where}: recovery kind must be text or null")
+                    require_name(name, where)
+                    check_attempt_block(handler_block, f"{label}::<recover:{kind or 'all'}:{name}>")
+                if final_code is not None:
+                    check_attempt_block(final_code, f"{label}::<attempt-finally>")
 
             elif op == "IMPORT":
                 if not isinstance(argument, tuple) or len(argument) != 2:

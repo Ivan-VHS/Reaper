@@ -50,12 +50,16 @@ REAPER_KEYWORD_ALIASES = {
     "небезопасно": "unsafe", "внешний": "extern", "где": "where",
     "уничтожить": "drop", "для_каждого": "for", "прервать": "break",
     "продолжить": "continue", "отложить": "defer",
+    "попытка": "attempt", "обработать": "recover",
+    "наконец": "finally", "бросить": "throw",
+    "raise": "throw", "fail": "throw",
 }
 
 CLASSIC_KEYWORD_ALIASES = {
     "let": "make", "var": "vary", "set": "change",
     "fn": "craft", "return": "yield", "print": "emit",
     "if": "when", "else": "otherwise", "for": "each",
+    "raise": "throw", "fail": "throw",
 }
 
 MOST_UK_KEYWORD_ALIASES = {
@@ -83,6 +87,7 @@ KA_KEYWORD_ALIASES = {
     "імпорт": "import", "імпортувати": "import",
     "експорт": "export", "експортувати": "export", "як": "as",
     "продовжити": "continue",
+    "raise": "throw", "fail": "throw",
 }
 
 CORE_KEYWORDS = frozenset({
@@ -93,7 +98,7 @@ CORE_KEYWORDS = frozenset({
     "const", "let", "mut", "return", "if", "else", "match", "region",
     "raw", "arena", "signal", "async", "await", "test", "comptime",
     "requires", "ensures", "unsafe", "extern", "drop", "where", "for",
-    "break", "continue", "defer",
+    "break", "continue", "defer", "attempt", "recover", "finally", "throw",
 })
 
 _PROFILES: dict[str, SyntaxProfile] = {}
