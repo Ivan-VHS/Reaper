@@ -52,7 +52,7 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME native-language-contracts COMMAND ivhs_native_tests)
 
-    add_executable(ivhs_native_cpp_tests tests/native_language_cpp_tests.cpp)
+    add_executable(ivhs_native_cpp_tests cpp/native_language_cpp_tests.cpp)
     target_link_libraries(ivhs_native_cpp_tests PRIVATE ivhs_native)
     if(MSVC)
         target_compile_options(ivhs_native_cpp_tests PRIVATE /W4 /WX /permissive-)
