@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   reaper-runtime:
-    name: Reaper source conformance
+    name: Reaper source conformance (reference bootstrap)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -48,7 +48,7 @@ jobs:
           python -m reaper --engine vm applications/chatgpt_code_helper/tests/native_ui_stream.rpr
 
   native-host:
-    name: C17 HTTPS adapter tests
+    name: Transitional C17 HTTPS bridge (removal gate)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
