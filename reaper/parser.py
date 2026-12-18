@@ -390,8 +390,8 @@ class Parser:
 
         name = self._consume("IDENT", "expected a type name")
         type_name = name.value
-        arguments: list[str] = []
         if self._match("<"):
+            arguments: list[str] = []
             self._skip_newlines()
             if self._check(">"):
                 raise self._error(self._peek(), "generic type arguments cannot be empty")
@@ -401,14 +401,12 @@ class Parser:
                 if not self._match(",", ";"):
                     break
                 self._skip_newlines()
-        self._consume(")", "expected ')' after parameters")
-        previous_loop_depth = self.loop_depth
-        self.loop_depth = 0
-        try:
-            body = self._block()
-        finally:
-            self.loop_depth = previous_loop_depth
-        return Node("function", token, value=(name.value, params), children=[body])
+            self._consume(">", "expected '>' after generic type arguments")
+            type_name = f"{type_name}<{', '.join(arguments)}>"
+        if borrowed:
+            prefix = "mut " if mutable_borrow else ""
+            return f"&{prefix}{type_name}"
+        return type_name
 
     def _when(self, token: Token) -> Node:
         condition = self._expression()
