@@ -973,7 +973,7 @@ class Interpreter:
                     source = value.strip()
                     digits = source[1:] if source[:1] in {"+", "-"} else source
                     if not digits or not digits.isascii() or not digits.isdigit():
-                        raise ValueError("text must contain a whole decimal number")
+                        raise ValueError("expected ASCII decimal digits")
                     return int(source, 10)
                 raise TypeError("expected a whole number or decimal integer text")
             except (TypeError, ValueError, OverflowError):
@@ -987,25 +987,6 @@ class Interpreter:
                 and not isinstance(value, bool)
                 and (not isinstance(value, float) or math.isfinite(value))
             )
-
-        def to_int_value(value: Any) -> int:
-            if isinstance(value, bool):
-                raise TypeError("to_int() does not accept booleans")
-            if isinstance(value, int):
-                return value
-            if isinstance(value, float):
-                if not math.isfinite(value):
-                    raise ValueError("to_int() requires a finite number")
-                if not value.is_integer():
-                    raise ValueError("to_int() requires a whole number")
-                return int(value)
-            if isinstance(value, str):
-                source = value.strip()
-                digits = source[1:] if source[:1] in {"+", "-"} else source
-                if not digits or not digits.isascii() or not digits.isdigit():
-                    raise ValueError("expected ASCII decimal digits")
-                return int(source, 10)
-            raise TypeError("to_int() expects a whole number or decimal integer text")
 
         def to_float_value(value: Any) -> float:
             if isinstance(value, bool):
@@ -1303,9 +1284,8 @@ class Interpreter:
         register("map_values", map_values_transform, 2, 2)
         register("split_limit", split_limit, 3, 3)
         register("is_finite", is_finite_value, 1, 1)
-        register("to_int", to_int_value, 1, 1)
         register("to_float", to_float_value, 1, 1)
-        register("try_int", lambda value: parse_result(to_int_value, value), 1, 1)
+        register("try_int", lambda value: parse_result(to_integer, value), 1, 1)
         register("try_float", lambda value: parse_result(to_float_value, value), 1, 1)
         register("parse_rfc3339", parse_rfc3339_value, 1, 1)
         register("try_rfc3339", lambda value: parse_result(parse_rfc3339_value, value), 1, 1)
