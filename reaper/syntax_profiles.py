@@ -50,12 +50,14 @@ REAPER_KEYWORD_ALIASES = {
     "небезопасно": "unsafe", "внешний": "extern", "где": "where",
     "уничтожить": "drop", "для_каждого": "for", "прервать": "break",
     "продолжить": "continue", "отложить": "defer",
+    "raise": "throw", "fail": "throw",
 }
 
 CLASSIC_KEYWORD_ALIASES = {
     "let": "make", "var": "vary", "set": "change",
     "fn": "craft", "return": "yield", "print": "emit",
     "if": "when", "else": "otherwise", "for": "each",
+    "raise": "throw", "fail": "throw",
 }
 
 MOST_UK_KEYWORD_ALIASES = {
@@ -83,6 +85,7 @@ KA_KEYWORD_ALIASES = {
     "імпорт": "import", "імпортувати": "import",
     "експорт": "export", "експортувати": "export", "як": "as",
     "продовжити": "continue",
+    "raise": "throw", "fail": "throw",
 }
 
 CORE_KEYWORDS = frozenset({
