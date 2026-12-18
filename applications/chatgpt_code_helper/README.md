@@ -28,7 +28,8 @@ Reaper's current runtime does not provide an HTTP client. The C17 adapter is the
 Linux:
 
 ```sh
-sudo apt-get install build-essential cmake libcurl4-openssl-dev
+sudo apt-get install build-essential cmake libcurl4-openssl-dev gzip
+gzip -dc native/chatgpt_host.c.gz > native/chatgpt_host.c
 cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build/native --parallel
 ctest --test-dir build/native --output-on-failure
@@ -37,6 +38,8 @@ ctest --test-dir build/native --output-on-failure
 Windows (Visual Studio developer prompt; install a libcurl package and expose its CMake config):
 
 ```powershell
+# Install gzip (for example through Git for Windows) and restore the checked-in source:
+gzip -dc native/chatgpt_host.c.gz > native/chatgpt_host.c
 cmake -S native -B build/native -A x64 -DBUILD_TESTING=ON
 cmake --build build/native --config Release
 ctest --test-dir build/native -C Release --output-on-failure
