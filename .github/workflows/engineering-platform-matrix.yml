@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   native-matrix:
-    uses: Ivan-VHS/SAM/.github/workflows/reusable-cross-platform-build.yml@d3eff890ce60fbefb5a35771708ed0d53291d5078300eb12c1f1df1bc83d1c0c
+    uses: Ivan-VHS/SAM/.github/workflows/reusable-cross-platform-build.yml@ea2d56eb74d50eee1283c951446dcd413461ba80815e52c5d84cd195fffb86b4
     with:
       project_kind: "python"
       working_directory: "."
