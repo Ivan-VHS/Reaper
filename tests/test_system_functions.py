@@ -42,7 +42,7 @@ class ReaperSystemFunctionTests(unittest.TestCase):
             )
             source = f'''
 import "{SYSTEM_MODULE.as_posix()}" as system
-make input := read_json("input.json")
+make input := read_json("{(work / 'input.json').as_posix()}")
 
 craft accept(before, after) {{
     yield size(after) == 2
