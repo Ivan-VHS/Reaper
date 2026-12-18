@@ -31,6 +31,65 @@ ANY = "Any"
 NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
 
+SUPPORTED_EFFECTS = frozenset({
+    "console",
+    "filesystem",
+    "network",
+    "process",
+    "native",
+    "memory",
+    "persistent",
+    "consent",
+})
+
+# Effects are attached only to built-ins which cross a host or persistent
+# runtime boundary. Pure collection, arithmetic and text helpers stay pure.
+BUILTIN_EFFECTS: dict[str, str] = {
+    "say": "console",
+    "ask": "console",
+    "absolute_path": "filesystem",
+    "path_exists": "filesystem",
+    "path_is_file": "filesystem",
+    "path_is_dir": "filesystem",
+    "file_open": "filesystem",
+    "file_read": "filesystem",
+    "file_write": "filesystem",
+    "file_close": "filesystem",
+    "with_file": "filesystem",
+    "read_json": "filesystem",
+    "write_json": "filesystem",
+    "app_run": "process",
+    "ffi_open": "native",
+    "ffi_bind": "native",
+    "ffi_close": "native",
+    "pytyliki_open": "native",
+    "pytyliki_cpu_profile": "native",
+    "pytyliki_benchmark": "native",
+    "pytyliki_analyze_file": "native",
+    "pytyliki_write_json": "native",
+    "pytyliki_embedded_targets": "native",
+    "pytyliki_embedded_inspect": "native",
+    "pytyliki_plugin_catalog": "native",
+    "pytyliki_plugin_info": "native",
+    "pytyliki_embedded_profiles": "native",
+    "pytyliki_embedded_budget": "native",
+    "capsule_checkpoint": "persistent",
+    "capsule_save": "persistent",
+    "capsule_restore": "persistent",
+    "capsule_load": "persistent",
+    "capsule_verify": "persistent",
+    "capsule_list": "persistent",
+    "heap_collect": "memory",
+    "region_begin": "memory",
+    "region_end": "memory",
+    "consent_check": "consent",
+    "consent_revoke": "consent",
+    "maza_status": "network",
+    "maza_links": "network",
+    "maza_refresh": "network",
+    "maza_detach": "network",
+}
+
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "divmod_euclidean": (2, 2), "euclidean_divmod": (2, 2),
     "quotient": (2, 2), "remainder": (2, 2), "is_divisible": (2, 2),
