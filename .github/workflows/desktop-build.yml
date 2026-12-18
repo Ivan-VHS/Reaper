@@ -91,7 +91,7 @@ jobs:
         include:
           - os: ubuntu-24.04
             platform: linux-x86_64
-          - os: macos-14
+          - os: macos-15-intel
             platform: macos-native
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
