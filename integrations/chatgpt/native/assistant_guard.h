@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 
-#define ASSISTANT_GUARD_MAX_INPUT 16384u
+#define ASSISTANT_GUARD_MAX_INPUT 65536u
 
 /*
  * Redact common credential forms in a bounded event payload.
