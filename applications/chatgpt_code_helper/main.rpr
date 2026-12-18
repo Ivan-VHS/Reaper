@@ -1,5 +1,6 @@
 # Reaper-native ChatGPT Code Helper.
-# Run with: python -m reaper --allow-native-ffi main.rpr
+# This application logic is Reaper source. The current launch command still uses
+# the Python-hosted reference runtime and the temporary native HTTPS adapter.
 
 import "src/core/modes.rpr" as modes
 import "src/core/commands.rpr" as commands
@@ -15,7 +16,7 @@ import "src/cache/store.rpr" as cache_store
 import "src/patch/apply.rpr" as patch_apply
 
 craft help_text() {
-    yield "Команды:\n  /mode ask|fix|review|refactor — режим ответа\n  /model <имя> — сменить модель\n  /file <путь> [вопрос] — отправить файл из workspace\n  /save <путь> — атомарно сохранить последний ответ\n  /apply [--preview|--dry-run] — проверить или применить unified diff из последнего ответа\n  /history — история текущего сеанса\n  /new — сбросить контекст Responses API\n  /exit — выход"
+    yield "Команды:\n  /mode ask|fix|review|refactor — режим ответа\n  /model <имя> — сменить модель\n  /file <путь> [вопрос] — отправить файл из workspace\n  /save <путь> — атомарно сохранить последний ответ\n  /apply [--preview|--dry-run] — проверить или применить unified diff\n  /history — история сеанса\n  /runtime — состояние нативного Reaper backend\n  /new — сбросить контекст Responses API\n  /exit — выход"
 }
 
 craft build_prompt(mode, user_text, file_context) {
@@ -28,18 +29,21 @@ craft build_prompt(mode, user_text, file_context) {
 }
 
 craft submit_prompt(state, host, cache_path, user_text, file_context) {
+    make instructions := modes.instructions(state["mode"])
     make prompt := build_prompt(state["mode"], user_text, file_context)
     when size(prompt) == 0 { yield ["error", "Пустой запрос."] }
     when size(prompt) > 24000 { yield ["error", "Промпт превышает лимит 24 000 символов."] }
     when prompt_guard.contains_secret_marker(prompt) {
-        yield ["error", "Запрос остановлен: обнаружен маркер, похожий на секрет. Удали ключ или токен из текста и повтори."]
+        yield ["error", "Запрос остановлен: обнаружен маркер, похожий на секрет. Удали ключ или токен и повтори."]
     }
 
-    make native_request := request_contract.build_request(state["model"], modes.instructions(state["mode"]), prompt, state["previous_response_id"])
+    make native_request := request_contract.build_request(state["model"], instructions, prompt, state["previous_response_id"])
     when native_request[0] != "ok" { yield ["error", native_request[1]] }
-    when not request_contract.request_contract_valid(native_request[1]) { yield ["error", "Request rejected by the Reaper host-effect contract."] }
+    when not request_contract.request_contract_valid(native_request[1]) {
+        yield ["error", "Request rejected by the Reaper host-effect contract."]
+    }
 
-    make request_key := cache_keys.build(state["model"], state["mode"], modes.instructions(state["mode"]), prompt, state["previous_response_id"])
+    make request_key := cache_keys.build(state["model"], state["mode"], instructions, prompt, state["previous_response_id"])
     make now_seconds := provider_bridge.now_epoch_seconds(host)
     make cached := cache_store.lookup(cache_path, request_key, now_seconds, 3600)
     when cached[0] == "hit" {
@@ -47,7 +51,7 @@ craft submit_prompt(state, host, cache_path, user_text, file_context) {
         yield ["ok", next_state, cached[2], "cache"]
     }
 
-    make response := provider_bridge.send_request(host, state["model"], modes.instructions(state["mode"]), prompt, state["previous_response_id"])
+    make response := provider_bridge.send_request(host, state["model"], instructions, prompt, state["previous_response_id"])
     when response[0] != "ok" {
         yield ["error", "OpenAI API error (HTTP " ++ text(response[2]) ++ "): " ++ response[1]]
     }
@@ -67,15 +71,23 @@ craft show_history(state) {
     yield true
 }
 
+craft show_native_runtime_status() {
+    make status := runtime_gate.evaluate_native_readiness(runtime_gate.native_gate_report())
+    emit "Native Reaper runtime: " ++ upper(status[0])
+    each blocker in status[1] {
+        emit " - " ++ blocker
+    }
+    yield status[0]
+}
+
 craft save_answer(state, host, relative_path) {
     when size(state["last_answer"]) == 0 {
         yield ["error", "Пока нечего сохранять: нет ответа модели."]
     }
     when not files.valid_workspace_path(relative_path) {
-        yield ["error", "Путь должен быть относительным путём внутри workspace; .., абсолютные пути и обратные слеши запрещены."]
+        yield ["error", "Путь должен быть относительным и находиться внутри workspace."]
     }
-    make saved := provider_bridge.write_workspace_file(host, state["workspace_root"], relative_path, state["last_answer"])
-    yield saved
+    yield provider_bridge.write_workspace_file(host, state["workspace_root"], relative_path, state["last_answer"])
 }
 
 craft run_apply(state, host, action) {
@@ -89,9 +101,9 @@ craft run_apply(state, host, action) {
         yield ["ok", summary_text ++ "Режим preview: файлы не изменялись."]
     }
     when action == "dry-run" {
-        yield ["ok", summary_text ++ "Dry-run пройден: все контекстные строки совпали; файлы не изменялись."]
+        yield ["ok", summary_text ++ "Dry-run пройден: контекст совпал; файлы не изменялись."]
     }
-    make answer := lower(trim(ask(summary_text ++ "Применить эти изменения? Введи yes для подтверждения: ")))
+    make answer := lower(trim(ask(summary_text ++ "Применить изменения? Введи yes для подтверждения: ")))
     when answer != "yes" and answer != "y" {
         yield ["ok", "Применение отменено. Файлы не изменялись."]
     }
@@ -100,11 +112,10 @@ craft run_apply(state, host, action) {
 
 craft main() {
     emit "Reaper ChatGPT Code Helper — Responses API"
-    emit "Логика приложения — Reaper (.rpr). HTTPS/запись пока идут через временный C17 host adapter; нативный Reaper backend ещё не готов."
-    make native_status := runtime_gate.evaluate_native_readiness(runtime_gate.native_gate_report())
-    when native_status[0] != "ready" {
-        emit "NATIVE REAPER STATUS: BLOCKED (" ++ text(size(native_status[1])) ++ " обязательных gates не пройдены). /runtime — список."
-    }
+    emit "Логика приложения — Reaper (.rpr)."
+    emit "ВНИМАНИЕ: Python reference runtime и C17 HTTPS bridge пока являются временными bootstrap-компонентами."
+    show_native_runtime_status()
+
     make library_path := trim(ask("Путь к libreaper_chatgpt_host (DLL/SO): "))
     make opened := provider_bridge.open_bridge(library_path)
     when opened[0] != "ok" {
@@ -132,100 +143,88 @@ craft main() {
     while running {
         make line := ask("[" ++ state["mode"] ++ "] > ")
         make command := commands.parse_command(line)
-        when command[0] == "empty" {
-        } otherwise {
-            when command[0] == "exit" {
-                change running := false
+
+        when command[0] == "exit" {
+            change running := false
+        }
+        when command[0] == "help" {
+            emit help_text()
+        }
+        when command[0] == "runtime" {
+            show_native_runtime_status()
+        }
+        when command[0] == "new" {
+            change state := session.reset_context(state)
+            emit "Контекст Responses API сброшен."
+        }
+        when command[0] == "history" {
+            show_history(state)
+        }
+        when command[0] == "mode" {
+            when modes.valid_mode(command[1]) {
+                change state := session.switch_mode(state, lower(trim(command[1])))
+                emit "Режим переключён; контекст сброшен."
             } otherwise {
-                when command[0] == "help" {
-                    emit help_text()
+                emit "Неизвестный режим. Используй ask, fix, review или refactor."
+            }
+        }
+        when command[0] == "model" {
+            when size(trim(command[1])) > 0 and size(command[1]) <= 128 {
+                change state := session.set_model(state, trim(command[1]))
+                emit "Модель установлена: " ++ state["model"]
+            } otherwise {
+                emit "Имя модели должно содержать от 1 до 128 символов."
+            }
+        }
+        when command[0] == "save" {
+            make saved := save_answer(state, host, command[1])
+            when saved[0] == "ok" {
+                emit "Сохранено: " ++ command[1]
+            } otherwise {
+                emit saved[1]
+            }
+        }
+        when command[0] == "apply" {
+            make applied := run_apply(state, host, command[1])
+            emit applied[1]
+        }
+        when command[0] == "error" {
+            emit command[1]
+        }
+
+        vary user_text := ""
+        vary file_context := ""
+        when command[0] == "prompt" {
+            change user_text := command[1]
+        }
+        when command[0] == "file" {
+            when not files.valid_workspace_path(command[1]) {
+                emit "Путь файла должен быть относительным путём внутри workspace."
+            } otherwise {
+                make read_result := files.read_workspace_file(workspace_root, command[1], 20000)
+                when read_result[0] != "ok" {
+                    emit read_result[1]
                 } otherwise {
-                    when command[0] == "new" {
-                        change state := session.reset_context(state)
-                        emit "Контекст Responses API сброшен."
+                    when prompt_guard.contains_secret_marker(read_result[1]) {
+                        emit "Файл содержит маркер, похожий на секрет; отправка отменена."
                     } otherwise {
-                        when command[0] == "history" {
-                            show_history(state)
-                        } otherwise {
-                            when command[0] == "runtime" {
-                                make status := runtime_gate.evaluate_native_readiness(runtime_gate.native_gate_report())
-                                emit "Native Reaper runtime: " ++ upper(status[0])
-                                each blocker in status[1] { emit " - " ++ blocker }
-                            } otherwise {
-                            when command[0] == "mode" {
-                                when modes.valid_mode(command[1]) {
-                                    change state := session.switch_mode(state, lower(trim(command[1])))
-                                    emit "Режим переключён; контекст сброшен."
-                                } otherwise {
-                                    emit "Неизвестный режим. Используй ask, fix, review или refactor."
-                                }
-                            } otherwise {
-                                when command[0] == "model" {
-                                    when size(trim(command[1])) > 0 and size(command[1]) <= 128 {
-                                        change state := session.set_model(state, trim(command[1]))
-                                        emit "Модель установлена: " ++ state["model"]
-                                    } otherwise {
-                                        emit "Имя модели должно содержать от 1 до 128 символов."
-                                    }
-                                } otherwise {
-                                    when command[0] == "save" {
-                                        make saved := save_answer(state, host, command[1])
-                                        when saved[0] == "ok" {
-                                            emit "Сохранено: " ++ command[1]
-                                        } otherwise {
-                                            emit saved[1]
-                                        }
-                                    } otherwise {
-                                        when command[0] == "apply" {
-                                            make applied := run_apply(state, host, command[1])
-                                            emit applied[1]
-                                        } otherwise {
-                                            when command[0] == "error" {
-                                                emit command[1]
-                                            } otherwise {
-                                                vary user_text := command[1]
-                                                vary file_context := ""
-                                                when command[0] == "file" {
-                                                    when not files.valid_workspace_path(command[1]) {
-                                                        emit "Путь файла должен быть относительным путём внутри workspace."
-                                                        change user_text := ""
-                                                    } otherwise {
-                                                        make read_result := files.read_workspace_file(workspace_root, command[1], 20000)
-                                                        when read_result[0] != "ok" {
-                                                            emit read_result[1]
-                                                            change user_text := ""
-                                                        } otherwise {
-                                                            when prompt_guard.contains_secret_marker(read_result[1]) {
-                                                                emit "Файл содержит маркер, похожий на секрет; содержимое не будет отправлено."
-                                                                change user_text := ""
-                                                            } otherwise {
-                                                                change file_context := prompt_guard.render_file_context(command[1], read_result[1])
-                                                                change user_text := command[2]
-                                                                when size(trim(user_text)) == 0 {
-                                                                    change user_text := "Разбери этот файл, объясни структуру, найди ошибки и предложи улучшения."
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                when size(trim(user_text)) > 0 {
-                                                    make result := submit_prompt(state, host, cache_path, user_text, file_context)
-                                                    when result[0] == "ok" {
-                                                        change state := result[1]
-                                                        emit result[2]
-                                                        when result[3] == "cache" { emit "[cache hit]" }
-                                                    } otherwise {
-                                                        emit result[1]
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        change file_context := prompt_guard.render_file_context(command[1], read_result[1])
+                        change user_text := command[2]
+                        when size(trim(user_text)) == 0 {
+                            change user_text := "Разбери этот файл, объясни структуру, найди ошибки и предложи улучшения."
                         }
                     }
                 }
+            }
+        }
+        when size(trim(user_text)) > 0 {
+            make result := submit_prompt(state, host, cache_path, user_text, file_context)
+            when result[0] == "ok" {
+                change state := result[1]
+                emit result[2]
+                when result[3] == "cache" { emit "[cache hit]" }
+            } otherwise {
+                emit result[1]
             }
         }
     }
