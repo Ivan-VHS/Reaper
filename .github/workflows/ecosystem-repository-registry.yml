@@ -6,6 +6,7 @@ on:
       - "ecosystem/repository_registry.v1.rpr"
       - ".architecture/ecosystem-repository-registry.v1.json"
       - "schemas/ecosystem-repository-registry.v1.schema.json"
+      - "schemas/reaper-integration-profile.v1.schema.json"
       - "docs/ECOSYSTEM_REPOSITORY_INTEGRATION_V1.md"
       - ".github/workflows/ecosystem-repository-registry.yml"
   push:
@@ -34,6 +35,7 @@ jobs:
         run: |
           python -m json.tool .architecture/ecosystem-repository-registry.v1.json > /dev/null
           python -m json.tool schemas/ecosystem-repository-registry.v1.schema.json > /dev/null
+          python -m json.tool schemas/reaper-integration-profile.v1.schema.json > /dev/null
       - name: Check Reaper registry source
         run: python -m reaper --check ecosystem/repository_registry.v1.rpr
       - name: Execute Reaper registry conformance fixture
