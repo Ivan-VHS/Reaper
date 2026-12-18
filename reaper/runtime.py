@@ -1435,6 +1435,21 @@ class Interpreter:
         register("system_local_only_check", self.system_functions.local_only_check, 3, 3)
         register("system_rollback_plan_check", self.system_functions.rollback_plan_check, 3, 3)
 
+        register("_contract_graph_check", self.system_functions.contract_graph_check, 1, 1)
+        register("_arena_slot", self.system_functions.arena_slot, 2, 2)
+        register("_worker_budget", self.system_functions.worker_budget, 5, 5)
+        register("_diff_reconcile", self.system_functions.diff_reconcile, 3, 3)
+        register("_reconcile_apply", self.system_functions.reconcile_apply, 3, 3)
+        register("_ephemeral_match", self.system_functions.ephemeral_match, 2, 2)
+        register("_guarded_mutation", self.system_functions.guarded_mutation, 5, 5)
+        register("_revision_log", self.system_functions.revision_log, 0, 0)
+        register("_lease_window", self.system_functions.lease_window, 3, 3)
+        register("_latency_measure", self.system_functions.latency_measure, 3, 3)
+        register("_latency_report", self.system_functions.latency_report, 0, 0)
+        register("_latency_reset", self.system_functions.latency_reset, 0, 0)
+        register("_local_only_check", self.system_functions.local_only_check, 3, 3)
+        register("_rollback_plan_check", self.system_functions.rollback_plan_check, 3, 3)
+
         def consent_check(token: Any, subject: Any, purpose: Any, scope: Any) -> bool:
             if self.consent_authority is None:
                 raise ReaperRuntimeError(
