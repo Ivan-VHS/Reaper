@@ -67,7 +67,7 @@ export craft game_store_commit_admissible(transaction, observed_state,
         transaction[9] == "committed"
 }
 
-export game_store_recovery_decision(transaction, durable_generation,
+export craft game_store_recovery_decision(transaction, durable_generation,
                                     target_generation, temporary_generation) {
     when not game_store_transaction_valid(transaction) or
          not game_store_integer_between(durable_generation, 0, 9007199254740991) or
