@@ -24,6 +24,8 @@ make skipped_required := forge["forge_check_summary"]([["integration", "skipped"
 assert(not forge["forge_check_summary_valid"](skipped_required), "skipped required check counted as green")
 make unavailable_required := forge["forge_check_summary"]([["native", "not-available", true]])
 assert(not forge["forge_check_summary_valid"](unavailable_required), "unavailable required check counted as green")
+make unavailable_optional := forge["forge_check_summary"]([["docs-preview", "not-available", false], ["unit", "passed", true]])
+assert(unavailable_optional[8] == 1, "optional unavailable check was lost from the summary")
 make no_checks := forge["forge_check_summary"]([])
 assert(not forge["forge_check_summary_valid"](no_checks), "empty check set counted as green")
 make optional_only := forge["forge_check_summary"]([["optional-lint", "passed", false]])
