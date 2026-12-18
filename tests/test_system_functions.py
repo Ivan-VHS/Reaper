@@ -152,9 +152,9 @@ emit rollback_result["ok"]
                             for item in conflicting_parents["errors"]))
 
     def test_script_cannot_issue_its_own_override_token(self) -> None:
-        with self.assertRaisesRegex(Exception, "unknown name '_override_issue'"):
+        with self.assertRaisesRegex(Exception, "unknown name 'override_issue'"):
             Interpreter(output=lambda _line: None, override_authority=OverrideAuthority()).run(
-                '_override_issue("mutation:override", 30000)'
+                'override_issue("mutation:override", 30000)'
             )
 
     def test_lease_remaining_includes_future_start_delay(self) -> None:
@@ -174,7 +174,7 @@ emit rollback_result["ok"]
 craft allocate() {
     yield [1, 2, 3, 4, 5, 6]
 }
-make result := _worker_budget(1000, 1, allocate, [], nothing)
+make result := system_worker_budget(1000, 1, allocate, [], nothing)
 emit result["status"]
 emit result["isolation"]
 '''
@@ -199,7 +199,7 @@ emit result["isolation"]
     def test_automatic_mutation_requires_validator(self) -> None:
         source = '''
 craft reject(before, after) { yield false }
-make result := _guarded_mutation([1], [2], "auto", reject, nothing)
+make result := system_guarded_mutation([1], [2], "auto", reject, nothing)
 '''
         with self.assertRaisesRegex(Exception, "strict validator"):
             Interpreter(output=lambda _line: None).run(source)
@@ -221,7 +221,7 @@ craft work() {
     make scratch := [1, 2, 3]
     yield 9
 }
-make result := _arena_slot(work, 1)
+make result := system_arena_slot(work, 1)
 '''
         interpreter = Interpreter(output=lambda _line: None)
         with self.assertRaisesRegex(Exception, "memory limit"):
