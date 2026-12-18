@@ -3,7 +3,7 @@
   #define AppVersion "0.0.0"
 #endif
 #ifndef OutputDir
-  #define OutputDir "dist\\installer"
+  #define OutputDir "dist\installer"
 #endif
 #ifndef AppSourceDir
   #define AppSourceDir "package"
@@ -22,7 +22,7 @@ DefaultGroupName={#ProductName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputDir=..\..\dist\installer
+OutputDir={#OutputDir}
 OutputBaseFilename={#ProductName}-Setup-{#AppVersion}-windows-x64
 Compression=lzma2
 SolidCompression=yes
