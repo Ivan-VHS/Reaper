@@ -177,6 +177,30 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertFalse(invalid.ok)
         self.assertIn("RPR-EFF0002", [item.code for item in invalid.diagnostics])
 
+    def test_builtin_effect_contracts_are_enforced(self):
+        valid = check_source("""
+        craft run() -> Nothing effects(console) {
+            say("ready")
+        }
+        """)
+        self.assertTrue(valid.ok, valid.as_dict())
+
+        invalid = check_source("""
+        craft run() -> Nothing effects() {
+            say("ready")
+        }
+        """)
+        self.assertFalse(invalid.ok)
+        self.assertIn("RPR-EFF0002", [item.code for item in invalid.diagnostics])
+
+        filesystem = check_source("""
+        craft run() -> Nothing effects() {
+            file_open("state.json")
+        }
+        """)
+        self.assertFalse(filesystem.ok)
+        self.assertIn("RPR-EFF0002", [item.code for item in filesystem.diagnostics])
+
     def test_unknown_effect_names_are_rejected(self):
         result = check_source("""
         craft run() -> Nothing effects(telepathy) {
