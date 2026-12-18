@@ -140,6 +140,9 @@ class _Lowerer:
             else:
                 self.emit("CONST", None, node)
             self.emit("RETURN", None, node)
+        elif node.kind == "throw":
+            self.expression(children[0])
+            self.emit("THROW", None, node)
         elif node.kind == "function":
             name, parameters = node.value
             nested = _Lowerer(self.source_name)
@@ -350,7 +353,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW",
 }
 
 
