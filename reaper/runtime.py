@@ -2016,7 +2016,7 @@ class Interpreter:
         selected_span = span
         if selected_span is None:
             selected_span = token.span if token.kind != "BUILTIN" else self._active_span
-        mode = selected_span.syntax_mode if selected_span is not None else self.syntax_mode
+        mode = getattr(selected_span, "syntax_mode", getattr(token, "syntax_mode", self.syntax_mode))
         return ReaperRuntimeError(
             f"{self.filename}:{token.line}:{token.column}: {message}",
             code="RPR-R0001",
