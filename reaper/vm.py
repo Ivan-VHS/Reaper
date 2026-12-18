@@ -293,7 +293,7 @@ class VirtualMachine:
                         _kind, recover_name, recover_code = selected
                         recovery_environment = Environment(environment)
                         recovery_environment.define(recover_name, error.as_failure_context())
-                        self._execute(recover_code, environment, allow_return)
+                        self._execute(recover_code, recovery_environment, allow_return)
                 finally:
                     if final_code is not None:
                         self._execute(final_code, environment, allow_return)
